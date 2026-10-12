@@ -18,6 +18,8 @@
 
 package com.wire.kalium.logic.feature.conversation
 
+import com.wire.kalium.logic.data.conversation.Conversation.ProtocolInfo.MLSCapable.GroupState.PENDING_JOIN
+import com.wire.kalium.logic.data.conversation.Conversation.ProtocolInfo.MLSCapable.GroupState.PENDING_WELCOME_MESSAGE
 import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.common.error.NetworkFailure
 import com.wire.kalium.logic.data.client.ClientRepository
@@ -42,6 +44,7 @@ import com.wire.kalium.util.DateTimeUtil
 import io.mockative.any
 import io.mockative.coEvery
 import io.mockative.coVerify
+import io.mockative.eq
 import io.mockative.every
 import io.mockative.mock
 import io.mockative.once
@@ -192,6 +195,51 @@ class JoinExistingMLSConversationsUseCaseTest {
         }.wasInvoked(exactly = 3)
     }
 
+    @Test
+    fun givenPendingWelcomeConversation_whenInvokingUseCaseWithoutIncludingThem_thenConversationIsNotJoined() = runTest {
+        val (arrangement, joinExistingMLSConversationsUseCase) = Arrangement()
+            .withIsMLSSupported(true)
+            .withHasRegisteredMLSClient(true)
+            .withConversationsInGroupState(PENDING_JOIN, emptyList())
+            .withConversationsInGroupState(PENDING_WELCOME_MESSAGE, listOf(Arrangement.MLS_PENDING_WELCOME_CONVERSATION))
+            .withJoinExistingMLSConversationSuccessful()
+            .arrange()
+
+        joinExistingMLSConversationsUseCase().shouldSucceed()
+
+        coVerify {
+            arrangement.conversationRepository.getConversationsByGroupState(eq(PENDING_WELCOME_MESSAGE))
+        }.wasNotInvoked()
+        coVerify {
+            arrangement.joinExistingMLSConversationUseCase.invoke(any(), any(), any(), any())
+        }.wasNotInvoked()
+    }
+
+    @Test
+    fun givenPendingWelcomeConversation_whenInvokingUseCaseIncludingThem_thenConversationIsJoined() = runTest {
+        val (arrangement, joinExistingMLSConversationsUseCase) = Arrangement()
+            .withIsMLSSupported(true)
+            .withHasRegisteredMLSClient(true)
+            .withConversationsInGroupState(PENDING_JOIN, listOf(Arrangement.MLS_CONVERSATION1))
+            .withConversationsInGroupState(PENDING_WELCOME_MESSAGE, listOf(Arrangement.MLS_PENDING_WELCOME_CONVERSATION))
+            .withJoinExistingMLSConversationSuccessful()
+            .arrange()
+
+        joinExistingMLSConversationsUseCase(allowJoinByExternalCommit = true, includePendingWelcome = true).shouldSucceed()
+
+        coVerify {
+            arrangement.joinExistingMLSConversationUseCase.invoke(
+                any(),
+                eq(Arrangement.MLS_PENDING_WELCOME_CONVERSATION.id),
+                any(),
+                eq(true),
+            )
+        }.wasInvoked(exactly = once)
+        coVerify {
+            arrangement.joinExistingMLSConversationUseCase.invoke(any(), eq(Arrangement.MLS_CONVERSATION1.id), any(), any())
+        }.wasInvoked(exactly = once)
+    }
+
     private class Arrangement(
         private val maxConcurrentJoins: Int = 4,
         private val maxThrottleRetries: Int = 3,
@@ -222,6 +270,15 @@ class JoinExistingMLSConversationsUseCaseTest {
         ) = apply {
             coEvery {
                 conversationRepository.getConversationsByGroupState(any())
+            }.returns(Either.Right(conversations))
+        }
+
+        suspend fun withConversationsInGroupState(
+            groupState: Conversation.ProtocolInfo.MLSCapable.GroupState,
+            conversations: List<Conversation>
+        ) = apply {
+            coEvery {
+                conversationRepository.getConversationsByGroupState(eq(groupState))
             }.returns(Either.Right(conversations))
         }
 
@@ -312,6 +369,16 @@ class JoinExistingMLSConversationsUseCaseTest {
                     cipherSuite = CipherSuite.MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519
                 )
             ).copy(id = ConversationId("id2", "domain"))
+
+            val MLS_PENDING_WELCOME_CONVERSATION = TestConversation.GROUP(
+                Conversation.ProtocolInfo.MLS(
+                    GroupID("group-pending-welcome"),
+                    PENDING_WELCOME_MESSAGE,
+                    epoch = 0UL,
+                    keyingMaterialLastUpdate = DateTimeUtil.currentInstant(),
+                    cipherSuite = CipherSuite.MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519
+                )
+            ).copy(id = ConversationId("id-pending-welcome", "domain"))
         }
     }
 }

@@ -97,10 +97,67 @@ internal class JoinExistingMLSConversationUseCaseImpl(
                 Either.Left(StorageFailure.DataNotFound)
             }, { conversation ->
                 withContext(dispatcher) {
-                    joinOrEstablishMLSGroupAndRetry(transactionContext, conversation, mlsPublicKeys, allowJoinByExternalCommit)
+                    refreshConversationMetadataIfNeeded(
+                        transactionContext = transactionContext,
+                        conversation = conversation,
+                        currentPublicKeys = mlsPublicKeys,
+                        allowJoinByExternalCommit = allowJoinByExternalCommit
+                    ).flatMap { refreshedConversation ->
+                        joinOrEstablishMLSGroupAndRetry(
+                            transactionContext,
+                            refreshedConversation.conversation,
+                            refreshedConversation.publicKeys,
+                            allowJoinByExternalCommit
+                        )
+                    }
                 }
             })
         }
+
+    private suspend fun refreshConversationMetadataIfNeeded(
+        transactionContext: CryptoTransactionContext,
+        conversation: Conversation,
+        currentPublicKeys: MLSPublicKeys?,
+        allowJoinByExternalCommit: Boolean,
+    ): Either<CoreFailure, RefreshedConversation> {
+        val protocol = conversation.protocol as? Conversation.ProtocolInfo.MLSCapable
+            ?: return Either.Right(RefreshedConversation(conversation, currentPublicKeys))
+        val needsRefresh = when (protocol.groupState) {
+            // The local epoch still comes from the event that created the conversation (usually 0),
+            // which would establish a new group instead of joining the existing one.
+            Conversation.ProtocolInfo.MLSCapable.GroupState.PENDING_WELCOME_MESSAGE -> allowJoinByExternalCommit
+            else -> false
+        }
+
+        return when {
+            !needsRefresh ->
+                Either.Right(RefreshedConversation(conversation, currentPublicKeys))
+
+            conversation.type == Conversation.Type.OneOnOne -> {
+                logger.d("Refreshing oneOnOne conversation metadata before rejoining ${conversation.id.toLogString()}")
+                conversationRepository.getConversationMembers(conversation.id).flatMap { members ->
+                    fetchMLSOneToOneConversation(transactionContext, members.otherThanSelf()).map { refreshedConversation ->
+                        RefreshedConversation(
+                            conversation = refreshedConversation,
+                            publicKeys = refreshedConversation.mlsPublicKeys ?: currentPublicKeys
+                        )
+                    }
+                }
+            }
+
+            else -> {
+                logger.d("Refreshing conversation metadata before rejoining ${conversation.id.toLogString()}")
+                fetchConversation(transactionContext, conversation.id).flatMap {
+                    conversationRepository.getConversationById(conversation.id).map { refreshedConversation ->
+                        RefreshedConversation(
+                            conversation = refreshedConversation,
+                            publicKeys = currentPublicKeys
+                        )
+                    }
+                }
+            }
+        }
+    }
 
     private suspend fun joinOrEstablishMLSGroupAndRetry(
         transactionContext: CryptoTransactionContext,
@@ -127,7 +184,7 @@ internal class JoinExistingMLSConversationUseCaseImpl(
                         // Re-fetch the current epoch and try again
                         if (conversation.type == Conversation.Type.OneOnOne) {
                             conversationRepository.getConversationMembers(conversation.id).flatMap {
-                                fetchMLSOneToOneConversation(transactionContext, it.first()).map {
+                                fetchMLSOneToOneConversation(transactionContext, it.otherThanSelf()).map {
                                     it.mlsPublicKeys
                                 }
                             }
@@ -260,6 +317,9 @@ internal class JoinExistingMLSConversationUseCaseImpl(
         }
     }
 
+    // One-on-one members include the self user, but the conversation must be fetched with the other user.
+    private fun List<UserId>.otherThanSelf(): UserId = firstOrNull { it != selfUserId } ?: first()
+
     private fun Conversation.logData(
         failure: CoreFailure? = null
     ): Map<String, Any> = buildMap {
@@ -293,4 +353,9 @@ internal class JoinExistingMLSConversationUseCaseImpl(
             }
         }
     }
+
+    private data class RefreshedConversation(
+        val conversation: Conversation,
+        val publicKeys: MLSPublicKeys?
+    )
 }
