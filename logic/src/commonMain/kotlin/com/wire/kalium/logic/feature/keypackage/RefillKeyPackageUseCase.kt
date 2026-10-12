@@ -27,6 +27,7 @@ import com.wire.kalium.common.functional.foldToEitherWhileRight
 import com.wire.kalium.common.functional.getOrElse
 import com.wire.kalium.common.functional.right
 import com.wire.kalium.common.logger.kaliumLogger
+import com.wire.kalium.logic.configuration.UserConfigRepository
 import com.wire.kalium.logic.data.client.CryptoTransactionProvider
 import com.wire.kalium.logic.data.client.toModel
 import com.wire.kalium.logic.data.conversation.ClientId
@@ -48,6 +49,10 @@ internal sealed class RefillKeyPackagesResult {
  *
  * Each batch is generated in its own MLS transaction and uploaded only after it commits, so the backend never gets
  * key packages whose private keys could still be rolled back. Don't call this from inside another crypto transaction.
+ *
+ * If no key packages were left, other clients could not add this client to new MLS groups. In that case
+ * pending MLS conversations are flagged to be joined by external commit, before uploading, so the flag
+ * survives a failed upload or a restart.
  */
 @Mockable
 internal interface RefillKeyPackagesUseCase {
@@ -61,6 +66,7 @@ internal class RefillKeyPackagesUseCaseImpl(
     private val keyPackageLimitsProvider: KeyPackageLimitsProvider,
     private val currentClientIdProvider: CurrentClientIdProvider,
     private val transactionProvider: CryptoTransactionProvider,
+    private val userConfigRepository: UserConfigRepository,
 ) : RefillKeyPackagesUseCase {
     override suspend operator fun invoke(): RefillKeyPackagesResult {
         val selfClientId = currentClientIdProvider().getOrElse {
@@ -72,13 +78,15 @@ internal class RefillKeyPackagesUseCaseImpl(
             .flatMap { cipherSuite -> keyPackageRepository.getAvailableKeyPackageCount(selfClientId, cipherSuite) }
             .flatMap {
                 kaliumLogger.i("Key packages: Found ${it.count} available key packages")
-                val pool = keyPackageLimitsProvider.keyPackagePool()
-                if (pool.needsRefill(it.count)) {
-                    kaliumLogger.i("Key packages: Refilling key packages to ${pool.targetSize}...")
-                    uploadInBatches(selfClientId, pool.missingKeyPackages(it.count))
-                } else {
-                    kaliumLogger.i("Key packages: Refill not needed")
-                    Either.Right(Unit)
+                flagPendingConversationsIfDepleted(it.count).flatMap { _ ->
+                    val pool = keyPackageLimitsProvider.keyPackagePool()
+                    if (pool.needsRefill(it.count)) {
+                        kaliumLogger.i("Key packages: Refilling key packages to ${pool.targetSize}...")
+                        uploadInBatches(selfClientId, pool.missingKeyPackages(it.count))
+                    } else {
+                        kaliumLogger.i("Key packages: Refill not needed")
+                        Either.Right(Unit)
+                    }
                 }
             }.fold({ failure ->
                 RefillKeyPackagesResult.Failure(failure)
@@ -95,4 +103,12 @@ internal class RefillKeyPackagesUseCaseImpl(
             }.flatMap { keyPackages -> keyPackageRepository.uploadKeyPackages(clientId, keyPackages) }
         }
     }
+
+    private suspend fun flagPendingConversationsIfDepleted(availableCount: Int): Either<CoreFailure, Unit> =
+        if (availableCount == 0) {
+            kaliumLogger.i("Key packages: None left, pending MLS conversations will be joined by external commit")
+            userConfigRepository.setShouldJoinPendingMLSConversations(true)
+        } else {
+            Either.Right(Unit)
+        }
 }

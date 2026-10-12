@@ -163,4 +163,17 @@ class UserConfigDAOTest : BaseDatabaseTest() {
         userConfigDAO.setShouldFetchE2EITrustAnchors(true)
         assertTrue(userConfigDAO.getShouldFetchE2EITrustAnchorHasRun())
     }
+
+    @Test
+    fun givenShouldJoinPendingMLSConversationsIsUpdated_whenObserving_thenLatestValueIsEmitted() = runTest {
+        userConfigDAO.observeShouldJoinPendingMLSConversations().test {
+            assertFalse(awaitItem())
+
+            userConfigDAO.setShouldJoinPendingMLSConversations(true)
+            assertTrue(awaitItem())
+
+            userConfigDAO.setShouldJoinPendingMLSConversations(false)
+            assertFalse(awaitItem())
+        }
+    }
 }

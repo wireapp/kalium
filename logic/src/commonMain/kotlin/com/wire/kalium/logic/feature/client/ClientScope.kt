@@ -126,6 +126,7 @@ public class ClientScope @OptIn(DelicateKaliumApi::class) internal constructor(
             keyPackageLimitsProvider = keyPackageLimitsProvider,
             currentClientIdProvider = clientIdProvider,
             transactionProvider = transactionProvider,
+            userConfigRepository = userConfigRepository,
         )
 
     public val observeCurrentClientId: ObserveCurrentClientIdUseCase

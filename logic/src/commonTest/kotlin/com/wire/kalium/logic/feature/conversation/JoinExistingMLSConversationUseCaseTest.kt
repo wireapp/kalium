@@ -251,6 +251,58 @@ class JoinExistingMLSConversationUseCaseTest {
         joinExistingMLSConversationsUseCase(arrangement.transactionContext, Arrangement.MLS_CONVERSATION1.id).shouldFail()
     }
 
+    @Test
+    fun givenPendingWelcomeConversation_whenJoiningByExternalCommit_thenRefreshMetadataInsteadOfEstablishingNewGroup() = runTest {
+        val (arrangement, joinExistingMLSConversationUseCase) = Arrangement(testKaliumDispatcher)
+            .withIsMLSSupported(true)
+            .withHasRegisteredMLSClient(true)
+            .withGetConversationsByIdSequentially(
+                Arrangement.MLS_PENDING_WELCOME_GROUP_CONVERSATION,
+                Arrangement.MLS_PENDING_WELCOME_REFRESHED_GROUP_CONVERSATION
+            )
+            .withFetchConversationSuccessful()
+            .withFetchingGroupInfoSuccessful()
+            .withJoinByExternalCommitSuccessful()
+            .arrange()
+
+        joinExistingMLSConversationUseCase(
+            arrangement.transactionContext,
+            Arrangement.MLS_PENDING_WELCOME_GROUP_CONVERSATION.id
+        ).shouldSucceed()
+
+        coVerify {
+            arrangement.fetchConversation(any(), eq(Arrangement.MLS_PENDING_WELCOME_GROUP_CONVERSATION.id), any())
+        }.wasInvoked(exactly = once)
+        coVerify {
+            arrangement.mlsConversationRepository.joinGroupByExternalCommit(any(), eq(Arrangement.GROUP_ID3), any())
+        }.wasInvoked(exactly = once)
+        coVerify {
+            arrangement.mlsConversationRepository.establishMLSGroup(any(), any(), any(), any(), any())
+        }.wasNotInvoked()
+    }
+
+    @Test
+    fun givenPendingWelcomeConversation_whenExternalCommitIsNotAllowed_thenMetadataIsNotRefreshed() = runTest {
+        val (arrangement, joinExistingMLSConversationUseCase) = Arrangement(testKaliumDispatcher)
+            .withIsMLSSupported(true)
+            .withHasRegisteredMLSClient(true)
+            .withGetConversationsByIdSuccessful(Arrangement.MLS_PENDING_WELCOME_REFRESHED_GROUP_CONVERSATION)
+            .arrange()
+
+        joinExistingMLSConversationUseCase(
+            arrangement.transactionContext,
+            Arrangement.MLS_PENDING_WELCOME_REFRESHED_GROUP_CONVERSATION.id,
+            allowJoinByExternalCommit = false
+        ).shouldSucceed()
+
+        coVerify {
+            arrangement.fetchConversation(any(), any(), any())
+        }.wasNotInvoked()
+        coVerify {
+            arrangement.mlsConversationRepository.joinGroupByExternalCommit(any(), any(), any())
+        }.wasNotInvoked()
+    }
+
     private class Arrangement(var dispatcher: KaliumDispatcher = TestKaliumDispatcher) :
         CryptoTransactionProviderArrangement by CryptoTransactionProviderArrangementImpl() {
         val featureSupport = mock(FeatureSupport::class)
@@ -306,6 +358,13 @@ class JoinExistingMLSConversationUseCaseTest {
                     conversationRepository.getConversationById(any())
                 }.returns(Either.Right(conversation))
             }
+
+        suspend fun withGetConversationsByIdSequentially(vararg conversations: Conversation) = apply {
+            var call = 0
+            coEvery {
+                conversationRepository.getConversationById(any())
+            }.invokes { _ -> Either.Right(conversations[minOf(call++, conversations.lastIndex)]) }
+        }
 
         suspend fun withFetchConversationSuccessful() = apply {
             coEvery {
@@ -388,6 +447,26 @@ class JoinExistingMLSConversationUseCaseTest {
             val GROUP_ID2 = GroupID("group2")
             val GROUP_ID3 = GroupID("group3")
             val GROUP_ID_ONE_ON_ONE = GroupID("group-one-on-ne")
+
+            val MLS_PENDING_WELCOME_GROUP_CONVERSATION = TestConversation.GROUP(
+                Conversation.ProtocolInfo.MLS(
+                    GROUP_ID3,
+                    Conversation.ProtocolInfo.MLSCapable.GroupState.PENDING_WELCOME_MESSAGE,
+                    epoch = 0UL,
+                    keyingMaterialLastUpdate = DateTimeUtil.currentInstant(),
+                    cipherSuite = CipherSuite.MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519
+                )
+            ).copy(id = ConversationId("id-pending-welcome", "domain"))
+
+            val MLS_PENDING_WELCOME_REFRESHED_GROUP_CONVERSATION = TestConversation.GROUP(
+                Conversation.ProtocolInfo.MLS(
+                    GROUP_ID3,
+                    Conversation.ProtocolInfo.MLSCapable.GroupState.PENDING_WELCOME_MESSAGE,
+                    epoch = 2UL,
+                    keyingMaterialLastUpdate = DateTimeUtil.currentInstant(),
+                    cipherSuite = CipherSuite.MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519
+                )
+            ).copy(id = ConversationId("id-pending-welcome", "domain"))
             val GROUP_ID_SELF = GroupID("group-self")
             val LOCAL_GROUP_EPOCH = 7UL
 
