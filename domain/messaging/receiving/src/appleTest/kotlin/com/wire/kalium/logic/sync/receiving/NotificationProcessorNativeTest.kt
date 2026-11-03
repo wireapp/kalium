@@ -4625,10 +4625,17 @@ class NotificationProcessorNativeTest {
     }
 
     @Test
-    fun lostNativeGroupRejoinsInsteadOfFailingTheNotification() = runTest(timeout = TEST_TIMEOUT) {
+    fun lostNativeGroupRejoinsInsteadOfFailingTheNotification() = lostNativeGroupRejoins(isSelfConversation = false)
+
+    @Test
+    fun lostNotesGroupRejoinsWithoutTakingAVerificationSnapshot() = lostNativeGroupRejoins(isSelfConversation = true)
+
+    private fun lostNativeGroupRejoins(isSelfConversation: Boolean) = runTest(timeout = TEST_TIMEOUT) {
         withContext(Dispatchers.Default) {
-            withFixture(true) { fixture ->
-                val lost = fixture.event("lost", fixture.encrypt("lost"))
+            withFixture(true, senderId = if (isSelfConversation) SELF else SENDER) { fixture ->
+                if (isSelfConversation) fixture.seedDeleteForMeTarget()
+                val lostCiphertext = fixture.encrypt("lost")
+                val lost = fixture.event("lost", lostCiphertext)
                 val older = fixture.event("older", fixture.encrypt("older"))
                 val groupInfo = checkNotNull(fixture.transport.bundle).groupInfoBundle.payload.drop(4).toByteArray()
                 val transporter = object : MLSTransporter {
@@ -4639,7 +4646,14 @@ class NotificationProcessorNativeTest {
                 val recoveryFactory: (AppleAccountRuntime) -> MLSReceiveRecovery = { runtime ->
                     val api = object : ConversationApi by runtime.network.conversationApi {
                         override suspend fun fetchConversationDetails(conversationId: com.wire.kalium.network.api.model.ConversationId) =
-                            NetworkResponse.Success(fixture.creationResponse().copy(epoch = 1uL), emptyMap(), 200)
+                            NetworkResponse.Success(
+                                fixture.creationResponse().copy(
+                                    epoch = 1uL,
+                                    type = if (isSelfConversation) ConversationResponse.Type.SELF else ConversationResponse.Type.GROUP,
+                                ),
+                                emptyMap(),
+                                200,
+                            )
                         override suspend fun fetchGroupInfo(conversationId: com.wire.kalium.network.api.model.QualifiedID) =
                             NetworkResponse.Success(groupInfo, emptyMap(), 200)
                     }
@@ -4650,8 +4664,21 @@ class NotificationProcessorNativeTest {
                     checkNotNull(fixture.openMLS(runtime)).transaction { it.wipeConversation(GROUP_ID) }
                     runtime.database.conversationDAO.updateConversationGroupState(ConversationEntity.GroupState.PENDING_WELCOME_MESSAGE, GROUP_ID)
                 })
-                assertIs<Either.Right<*>>(fixture.receive(listOf(lost, older), older.id, recoveryFactory = recoveryFactory, mlsTransport = transporter))
+                var verificationSnapshots = 0
+                assertIs<Either.Right<*>>(
+                    fixture.receive(
+                        listOf(lost, older), older.id, recoveryFactory = recoveryFactory, mlsTransport = transporter,
+                        decorateMLSContext = { context -> object : MlsCoreCryptoContext by context {
+                            override suspend fun getGroupState(groupId: String): com.wire.kalium.cryptography.E2EIConversationState {
+                                verificationSnapshots++
+                                return context.getGroupState(groupId)
+                            }
+                        } },
+                    )
+                )
+                if (isSelfConversation) assertEquals(0, verificationSnapshots)
                 assertIs<Either.Right<*>>(fixture.open { runtime ->
+                    assertNotNull(runtime.database.messageDAO.getMessageById(lostEpochWarningId(lost.id, lostCiphertext), CONVERSATION_ID))
                     assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(lost.id)).isProcessed)
                     assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(older.id)).isProcessed)
                     val protocol = checkNotNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID)).protocolInfo

@@ -114,6 +114,31 @@ class FetchMLSVerificationStatusUseCaseTest {
     }
 
     @Test
+    fun givenSelfConversation_whenNotVerifiedStatusComes_thenNoStatusUpdateNorSystemMessage() = runTest {
+        val selfConversation = MockConversation.self(MockConversation.MLS_PROTOCOL_INFO).copy(
+            mlsVerificationStatus = Conversation.VerificationStatus.VERIFIED
+        )
+        val (arrangement, handler) = arrange {
+            withGetMLSClientSuccess()
+            withIsGroupVerified(E2EIConversationState.NOT_VERIFIED)
+            withConversationByMLSGroupId(Either.Right(selfConversation))
+        }
+
+        handler(MockConversation.GROUP_ID)
+        advanceUntilIdle()
+
+        verifySuspend(VerifyMode.not) {
+            arrangement.conversationRepository.updateMlsVerificationStatus(any(), any())
+        }
+        verifySuspend(VerifyMode.not) {
+            arrangement.persistMessageUseCase.invoke(any<Message.System>())
+        }
+        verifySuspend(VerifyMode.not) {
+            arrangement.conversationRepository.setDegradedConversationNotifiedFlag(any(), any())
+        }
+    }
+
+    @Test
     fun givenDegradedConversation_whenNotVerifiedStatusComes_thenNothingChanged() = runTest {
         val conversationDetails = MockConversation.group(teamId = TestTeam.TEAM_ID).copy(
             mlsVerificationStatus = Conversation.VerificationStatus.DEGRADED
@@ -286,6 +311,8 @@ class FetchMLSVerificationStatusUseCaseTest {
             withUpdateVerificationStatus(Either.Right(Unit))
             withPersistingMessage(Either.Right(Unit))
             withSetDegradedConversationNotifiedFlag(Either.Right(Unit))
+            // by default the conversation is a regular one, tests can override it
+            withConversationByMLSGroupId(Either.Right(MockConversation.MLS_CONVERSATION))
             block()
             this to FetchMLSVerificationStatusUseCaseImpl(
                 mlsClientProvider = mlsClientProvider,

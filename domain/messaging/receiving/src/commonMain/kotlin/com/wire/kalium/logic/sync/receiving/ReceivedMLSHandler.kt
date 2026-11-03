@@ -66,7 +66,9 @@ internal class ReceivedMLSHandler(
     ): List<ReceivedPayload> {
         val metadata = conversations.recovered(result.response, context)
         val groupId = result.groupId
-        snapshotVerification(context, event.conversationId, groupId, result.warningId, event.messageInstant)
+        if (metadata.creation.conversation.type != ConversationEntity.Type.SELF) {
+            snapshotVerification(context, event.conversationId, groupId, result.warningId, event.messageInstant)
+        }
         touchedGroups += groupId
         decryptedConversations += event.conversationId
         return listOf(

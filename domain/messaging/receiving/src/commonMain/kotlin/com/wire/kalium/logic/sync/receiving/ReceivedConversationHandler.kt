@@ -104,7 +104,7 @@ internal class ReceivedConversationHandler(
         return update
     }
 
-    suspend fun recovered(response: ConversationResponse, context: MlsCoreCryptoContext): ReceivedPayload {
+    suspend fun recovered(response: ConversationResponse, context: MlsCoreCryptoContext): ReceivedPayload.Creation {
         val id = response.id.toModel()
         val groupId = checkNotNull(response.groupId)
         stageFetched(response, context)
