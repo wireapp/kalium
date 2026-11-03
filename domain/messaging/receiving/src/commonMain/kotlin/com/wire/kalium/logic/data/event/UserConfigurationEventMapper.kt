@@ -21,6 +21,7 @@ package com.wire.kalium.logic.data.event
 import com.wire.kalium.logic.data.conversation.folders.toFolder
 import com.wire.kalium.logic.data.event.Event.UserProperty.ReadReceiptModeSet
 import com.wire.kalium.logic.data.event.Event.UserProperty.ScreenshotCensoringModeSet
+import com.wire.kalium.logic.data.event.Event.UserProperty.ShowNotesModeSet
 import com.wire.kalium.logic.data.event.Event.UserProperty.TypingIndicatorModeSet
 import com.wire.kalium.logic.data.featureConfig.FeatureConfigMapper
 import com.wire.kalium.logic.data.featureConfig.toModel
@@ -30,6 +31,7 @@ import com.wire.kalium.network.api.authenticated.featureConfigs.FeatureConfigDat
 import com.wire.kalium.network.api.authenticated.notification.EventContentDTO
 import com.wire.kalium.network.api.authenticated.properties.PropertyKey.WIRE_RECEIPT_MODE
 import com.wire.kalium.network.api.authenticated.properties.PropertyKey.WIRE_SCREENSHOT_CENSORING_MODE
+import com.wire.kalium.network.api.authenticated.properties.PropertyKey.WIRE_SHOW_NOTES
 import com.wire.kalium.network.api.authenticated.properties.PropertyKey.WIRE_TYPING_INDICATOR_MODE
 import com.wire.kalium.network.api.model.getCompleteAssetOrNull
 import com.wire.kalium.network.api.model.getPreviewAssetOrNull
@@ -61,6 +63,11 @@ fun updateUserProperties(
                 WIRE_SCREENSHOT_CENSORING_MODE.key -> ScreenshotCensoringModeSet(
                     id,
                     fieldKeyValue.value == 1
+                )
+
+                WIRE_SHOW_NOTES.key -> ShowNotesModeSet(
+                    id,
+                    fieldKeyValue.value != 0
                 )
 
                 else -> unknown(
@@ -103,6 +110,7 @@ fun deleteUserProperties(
         WIRE_RECEIPT_MODE.key -> ReadReceiptModeSet(id, false)
         WIRE_TYPING_INDICATOR_MODE.key -> TypingIndicatorModeSet(id, true)
         WIRE_SCREENSHOT_CENSORING_MODE.key -> ScreenshotCensoringModeSet(id, false)
+        WIRE_SHOW_NOTES.key -> ShowNotesModeSet(id, false)
         else -> unknown(
             id = id,
             eventContentDTO = eventContentDTO,

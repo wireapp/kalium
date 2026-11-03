@@ -102,6 +102,47 @@ class UserConfigurationEventMapperTest {
         assertEquals(Event.UserProperty.TypingIndicatorModeSet(EVENT_ID, true), result)
     }
 
+    private fun setEvent(value: Int) = updateUserProperties(
+        SELF_USER_ID,
+        EVENT_ID,
+        EventContentDTO.UserProperty.PropertiesSetDTO(PropertyKey.WIRE_SHOW_NOTES.key, EventContentDTO.FieldKeyNumberValue(value))
+    )
+
+    @Test
+    fun givenShowNotesSetToOne_whenMapping_thenShowNotesIsEnabled() {
+        val event = assertIs<Event.UserProperty.ShowNotesModeSet>(setEvent(1))
+
+        assertEquals(true, event.value)
+    }
+
+    @Test
+    fun givenShowNotesSetToZero_whenMapping_thenShowNotesIsDisabled() {
+        val event = assertIs<Event.UserProperty.ShowNotesModeSet>(setEvent(0))
+
+        assertEquals(false, event.value)
+    }
+
+    @Test
+    fun givenShowNotesDeleted_whenMapping_thenShowNotesIsDisabled() {
+        val event = deleteUserProperties(
+            EVENT_ID,
+            EventContentDTO.UserProperty.PropertiesDeleteDTO(PropertyKey.WIRE_SHOW_NOTES.key)
+        )
+
+        assertEquals(false, assertIs<Event.UserProperty.ShowNotesModeSet>(event).value)
+    }
+
+    @Test
+    fun givenUnknownKey_whenMapping_thenEventIsUnknown() {
+        val event = updateUserProperties(
+            SELF_USER_ID,
+            EVENT_ID,
+            EventContentDTO.UserProperty.PropertiesSetDTO("SOME_UNKNOWN_KEY", EventContentDTO.FieldKeyNumberValue(1))
+        )
+
+        assertIs<Event.Unknown>(event)
+    }
+
     private fun propertiesSet(key: PropertyKey, value: EventContentDTO.FieldKeyValue) =
         EventContentDTO.UserProperty.PropertiesSetDTO(key = key.key, value = value)
 
