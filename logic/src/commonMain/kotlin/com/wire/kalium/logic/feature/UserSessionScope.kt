@@ -2031,6 +2031,7 @@ public class UserSessionScope internal constructor(
             MessageCompositeEditHandlerImpl(messageRepository),
             callingMessageHandler,
             PollVoteHandlerImpl(pollMessageRepository),
+            selfConversationIdProvider,
             userId
         )
 
