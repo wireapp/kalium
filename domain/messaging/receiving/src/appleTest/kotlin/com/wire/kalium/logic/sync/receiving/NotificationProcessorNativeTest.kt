@@ -4068,6 +4068,55 @@ class NotificationProcessorNativeTest {
     }
 
     @Test
+    fun selfConversationClearingItselfPreservesLaterMessagesAndIsReplaySafe() = runTest {
+        withContext(Dispatchers.Default) {
+            for (mls in listOf(false, true)) withFixture(mls, senderId = SELF) { fixture ->
+                // CONVERSATION_ID becomes a self conversation, and it is both the carrier and the target of the clear
+                fixture.seedDeleteForMeTarget()
+                fixture.seed(storedText("old", sender = SELF).copy(date = TIME - 1.seconds), storedText("same", sender = SELF))
+                val clear = fixture.encrypt("clear", MessageContent.Cleared(CONVERSATION_ID.toModel(), TIME, false))
+                val later = fixture.encrypt("later")
+                fixture.releasePrepared()
+                val event = fixture.batch("notification", fixture.event("clear", clear), fixture.event("later", later))
+                repeat(2) {
+                    assertIs<Either.Right<*>>(fixture.receive(listOf(event), event.id))
+                    assertIs<Either.Right<*>>(fixture.open { runtime ->
+                        val db = runtime.database
+                        assertNull(db.messageDAO.getMessageById("old", CONVERSATION_ID))
+                        assertNull(db.messageDAO.getMessageById("same", CONVERSATION_ID))
+                        assertNotNull(db.messageDAO.getMessageById("later", CONVERSATION_ID))
+                        assertNotNull(db.conversationDAO.getConversationById(CONVERSATION_ID))
+                        assertNotNull(db.metadataDAO.valueByKey(clearReplayKey(CONVERSATION_ID, "clear", CONVERSATION_ID)))
+                        fixture.verifyPendingConversationCleanup(runtime, CONVERSATION_ID)
+                    })
+                }
+            }
+        }
+    }
+
+    @Test
+    fun selfConversationCannotBeRemovedByItsOwnClearSignal() = runTest {
+        withContext(Dispatchers.Default) {
+            for (mls in listOf(false, true)) withFixture(mls, senderId = SELF) { fixture ->
+                fixture.seedDeleteForMeTarget()
+                fixture.seed(storedText("old", sender = SELF).copy(date = TIME - 1.seconds))
+                val clear = fixture.encrypt("clear", MessageContent.Cleared(CONVERSATION_ID.toModel(), TIME, true))
+                val later = fixture.encrypt("later")
+                fixture.releasePrepared()
+                val event = fixture.batch("notification", fixture.event("clear", clear), fixture.event("later", later))
+                assertIs<Either.Right<*>>(fixture.receive(listOf(event), event.id))
+                assertIs<Either.Right<*>>(fixture.open { runtime ->
+                    val db = runtime.database
+                    assertNotNull(db.conversationDAO.getConversationById(CONVERSATION_ID))
+                    assertNotNull(db.messageDAO.getMessageById("old", CONVERSATION_ID))
+                    assertNotNull(db.messageDAO.getMessageById("later", CONVERSATION_ID))
+                    assertNull(db.metadataDAO.valueByKey(clearReplayKey(CONVERSATION_ID, "clear", CONVERSATION_ID)))
+                })
+            }
+        }
+    }
+
+    @Test
     fun legacyConversationCleanupRequestsAreDiscardedWithoutDeletion() = runTest(timeout = TEST_TIMEOUT) {
         withContext(Dispatchers.Default) {
             withFixture(false) { fixture ->

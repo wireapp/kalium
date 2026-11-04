@@ -330,7 +330,8 @@ internal class ReceivedMessageHandler(
         val action = conversationClear(unpacked.senderUserId == selfUserId, isSelfConversation(carrier), content.needToRemoveLocally)
         if (action == ConversationClear.IGNORE) return
         val targetId = content.conversationId.toDao()
-        if (targetId == carrier.id) return
+        // Only a self conversation (Notes) can signal its own clear, and only to clear its content
+        if (targetId == carrier.id && action != ConversationClear.CONTENT) return
         val target = data.conversations.getConversationById(targetId)
         // The content of a self conversation (Notes) can be cleared, but the conversation itself is never removed
         if (target?.type == ConversationEntity.Type.SELF && action != ConversationClear.CONTENT) return

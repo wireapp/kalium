@@ -66,10 +66,10 @@ internal class ClearConversationContentUseCaseImpl(
     ): ClearConversationContentUseCase.Result =
         currentClientIdProvider().flatMap { currentClientId ->
             selfConversationIdProvider().flatMap { selfConversationIds ->
-                // Clearing a self conversation (Notes) is signaled once, through the other self conversation,
-                // so the receivers get a single event. The self conversation itself is never removed.
+                // Clearing a self conversation (Notes) is signaled once, inside the conversation itself, so the other
+                // devices that are part of it get a single event. The self conversation itself is never removed.
                 val isSelfTarget = conversationId in selfConversationIds
-                val carriers = if (isSelfTarget) selfConversationIds.filter { it != conversationId } else selfConversationIds
+                val carriers = if (isSelfTarget) listOf(conversationId) else selfConversationIds
                 val removeLocally = needToRemoveConversation && !isSelfTarget
                 carriers.foldToEitherWhileRight(Unit) { selfConversationId, _ ->
                     val regularMessage = Message.Signaling(

@@ -156,7 +156,7 @@ class ClearConversationContentUseCaseTest {
     }
 
     @Test
-    fun givenAMlsSelfConversationTarget_whenInvoking_thenTheClearIsSentOnceThroughTheOtherSelfConversationAndNeverRemoves() = runTest {
+    fun givenAMlsSelfConversationTarget_whenInvoking_thenTheClearIsSentOnceInsideItselfAndNeverRemoves() = runTest {
         val (arrangement, useCase) = Arrangement()
             .withClearConversationContent(true)
             .withCurrentClientId(true)
@@ -170,7 +170,7 @@ class ClearConversationContentUseCaseTest {
         assertIs<ClearConversationContentUseCase.Result.Success>(result)
         val sent = sentMessages.single()
         val content = assertIs<MessageContent.Cleared>(sent.content)
-        assertEquals(selfConversationId, sent.conversationId)
+        assertEquals(mlsSelfConversationId, sent.conversationId)
         assertEquals(mlsSelfConversationId, content.conversationId)
         assertEquals(false, content.needToRemoveLocally)
         with(arrangement) {
@@ -197,19 +197,21 @@ class ClearConversationContentUseCaseTest {
     }
 
     @Test
-    fun givenTheProteusSelfConversationAsTarget_whenInvoking_thenNoSignalIsSentButTheContentIsClearedLocally() = runTest {
+    fun givenTheProteusSelfConversationAsTarget_whenInvoking_thenTheClearIsSentOnceInsideItselfAndTheContentIsClearedLocally() = runTest {
         val (arrangement, useCase) = Arrangement()
             .withClearConversationContent(true)
             .withCurrentClientId(true)
-            .withMessageSending(true)
             .withClearConversationAssetsLocally(true)
             .withSelfConversationIds(listOf(selfConversationId))
             .arrange()
+        val sentMessages = arrangement.captureSentMessages()
 
         val result = useCase(selfConversationId)
 
         assertIs<ClearConversationContentUseCase.Result.Success>(result)
-        verifySuspend(VerifyMode.not) { arrangement.messageSender.sendMessage(any(), any()) }
+        val sent = sentMessages.single()
+        assertEquals(selfConversationId, sent.conversationId)
+        assertEquals(selfConversationId, assertIs<MessageContent.Cleared>(sent.content).conversationId)
         verifySuspend(VerifyMode.exactly(1)) { arrangement.conversationRepository.clearContent(selfConversationId) }
     }
 

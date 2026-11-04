@@ -65,14 +65,16 @@ internal class ClearConversationContentHandlerImpl(
 
         val action = conversationClear(isSelfSender, isMessageInSelfConversation, messageContent.needToRemoveLocally)
         if (action == ConversationClear.IGNORE) return
-        if (messageContent.conversationId == message.conversationId) return
 
         val target = conversationRepository.getConversationById(messageContent.conversationId).getOrFail {
             if (it != StorageFailure.DataNotFound) throw KaliumSyncException("Conversation target lookup failed", it)
             null
         }
+        val isSelfTarget = target?.type == Conversation.Type.Self
         // The content of a self conversation (Notes) can be cleared, but the conversation itself is never removed
-        if (target?.type == Conversation.Type.Self && action != ConversationClear.CONTENT) return
+        if (isSelfTarget && action != ConversationClear.CONTENT) return
+        // Only a self conversation (Notes) can signal its own clear, for any other conversation the carrier can't be the target
+        if (messageContent.conversationId == message.conversationId && !isSelfTarget) return
         // Recovery must also work after the NSE has already removed the target conversation.
         if (recoverNSEClear(message, messageContent)) return
         if (target == null) return

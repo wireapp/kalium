@@ -116,11 +116,45 @@ class ClearConversationContentHandlerTest {
             withMessageSentInSelfConversation(true)
             everySuspend { conversationRepository.getConversationById(CONVERSATION_ID) } returns
                 Either.Right(MockConversation.self(teamId = TestTeam.TEAM_ID).copy(id = CONVERSATION_ID))
+            everySuspend { conversationRepository.getConversationById(SELF_CONVERSATION_ID) } returns
+                Either.Right(MockConversation.self(MockConversation.MLS_PROTOCOL_INFO).copy(id = SELF_CONVERSATION_ID))
         }
-        // the carrier can never be cleared, and a self conversation target is never removed
-        handler.handle(arrangement.transactionContext, OWN_MESSAGE, MessageContent.Cleared(SELF_CONVERSATION_ID, Instant.DISTANT_PAST, false))
+        // removing a self conversation is never allowed, neither signaled from another one nor from itself
         handler.handle(arrangement.transactionContext, OWN_MESSAGE, MessageContent.Cleared(SELF_CONVERSATION_ID, Instant.DISTANT_PAST, true))
         handler.handle(arrangement.transactionContext, OWN_MESSAGE, MessageContent.Cleared(CONVERSATION_ID, Instant.DISTANT_PAST, true))
+        assertNoCleanup(arrangement)
+    }
+
+    @Test
+    fun selfConversationClearingItselfClearsContentOnly() = runTest {
+        val (arrangement, handler) = Arrangement().arrange {
+            withMessageSentInSelfConversation(true)
+            everySuspend { conversationRepository.getConversationById(SELF_CONVERSATION_ID) } returns
+                Either.Right(MockConversation.self(MockConversation.MLS_PROTOCOL_INFO).copy(id = SELF_CONVERSATION_ID))
+        }
+
+        handler.handle(arrangement.transactionContext, OWN_MESSAGE, MessageContent.Cleared(SELF_CONVERSATION_ID, Instant.DISTANT_PAST, false))
+
+        verifySuspend(VerifyMode.exactly(1)) { arrangement.clearConversationAssetsLocally(SELF_CONVERSATION_ID) }
+        verifySuspend(VerifyMode.exactly(1)) { arrangement.conversationRepository.clearContent(SELF_CONVERSATION_ID) }
+        verifySuspend(VerifyMode.not) { arrangement.deleteConversation(any(), any()) }
+    }
+
+    @Test
+    fun aNonSelfConversationCannotSignalItsOwnClear() = runTest {
+        val (arrangement, handler) = Arrangement().arrange(recoverNSEClear = { _, _ ->
+            error("A rejected clear must not trigger recovery")
+        }) {
+            withMessageSentInSelfConversation(true)
+        }
+
+        // carrier and target are the same regular (group) conversation
+        handler.handle(
+            arrangement.transactionContext,
+            OWN_MESSAGE.copy(conversationId = CONVERSATION_ID),
+            MessageContent.Cleared(CONVERSATION_ID, Instant.DISTANT_PAST, false)
+        )
+
         assertNoCleanup(arrangement)
     }
 
