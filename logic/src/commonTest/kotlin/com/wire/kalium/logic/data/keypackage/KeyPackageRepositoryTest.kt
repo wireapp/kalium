@@ -62,13 +62,12 @@ import kotlin.test.assertIs
 internal class KeyPackageRepositoryTest {
 
     @Test
-    fun givenExistingClient_whenUploadingKeyPackages_thenKeyPackagesShouldBeGeneratedAndPassedToApi() = runTest {
+    fun givenExistingClient_whenUploadingKeyPackages_thenKeyPackagesShouldBeEncodedAndPassedToApi() = runTest {
         val (arrangement, keyPackageRepository) = Arrangement()
-            .withGeneratingKeyPackagesSuccessful()
             .withUploadingKeyPackagesSuccessful()
             .arrange()
 
-        keyPackageRepository.uploadNewKeyPackages(arrangement.mlsContext, Arrangement.SELF_CLIENT_ID, 1)
+        keyPackageRepository.uploadKeyPackages(Arrangement.SELF_CLIENT_ID, Arrangement.KEY_PACKAGES).shouldSucceed()
 
         coVerify {
             arrangement.keyPackageApi.uploadKeyPackages(eq(Arrangement.SELF_CLIENT_ID.value), eq(Arrangement.KEY_PACKAGES_BASE64))
