@@ -33,7 +33,9 @@ pin. A rule and the API it checks change in one pull request, and CI runs the ru
 
 `EnforceTestCoreUIWaitRule` stays outside Kalium because it targets Android UI tests. It moves to an app-side rule
 set loaded next to this one. Detekt loads every rule set on the `detektPlugins` configuration, so each app can add
-its own set. Rule-set ids and Maven coordinates must not overlap.
+its own set. Rule-set ids, Maven coordinates and `RuleSetProvider` class names must not overlap. Never load both
+coordinates at once: both jars ship `com.wire.detekt.WireRuleSetProvider`, only one is loaded, and the other's rules
+stop running without an error.
 
 An app switches in one change: replace `detektPlugins("com.wire:detekt-rules:<version>")` with
 `detektPlugins("com.wire.kalium:detekt-rules")`, delete `wireDetektRulesRepo()`, and move

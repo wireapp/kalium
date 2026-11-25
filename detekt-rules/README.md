@@ -23,7 +23,8 @@ that jar with these sources as soon as the app bumps its Kalium pointer, and rul
 An app opts in by changing `detektPlugins("com.wire:detekt-rules:<version>")` to
 `detektPlugins("com.wire.kalium:detekt-rules")`, and by deleting its `wireDetektRulesRepo()` ivy repository. Do this
 in the same change that moves `EnforceTestCoreUIWaitRule` into an app-side rule set, so no rule stops running. Bumping
-the Kalium pointer alone changes nothing for the app.
+the Kalium pointer alone changes nothing for the app. Never declare both coordinates: both jars ship
+`com.wire.detekt.WireRuleSetProvider`, only one is loaded, and the other jar's rules silently stop running.
 
 The rules are in the `WireRuleSet` rule set. Configure them under `WireRuleSet:` in `detekt/detekt.yml`.
 
