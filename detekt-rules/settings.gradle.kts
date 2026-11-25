@@ -11,7 +11,7 @@ dependencyResolutionManagement {
     repositories {
         mavenCentral()
     }
-    // Share Kalium's versions so the rules compile against the same detekt and Kotlin that run them.
+    // Share Kalium's versions so the rules compile against the same detekt that runs them.
     versionCatalogs {
         create("libs") {
             from(files("../gradle/libs.versions.toml"))
