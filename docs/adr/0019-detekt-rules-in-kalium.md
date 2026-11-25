@@ -19,9 +19,14 @@ Rules that check Kalium's logging API, such as log-safety rules, must change in 
 ## Decision
 
 Keep the rules in `detekt-rules/`, a standalone Gradle build, and include it from `settings.gradle.kts` with
-`includeBuild("detekt-rules")`. Consumers declare `detektPlugins("com.wire:detekt-rules")` with no version, and
-Gradle builds the rules from source. The rules compile against the detekt and Kotlin versions in
+`includeBuild("detekt-rules")`. Consumers declare `detektPlugins("com.wire.kalium:detekt-rules")` with no version,
+and Gradle builds the rules from source. The rules compile against the detekt and Kotlin versions in
 `gradle/libs.versions.toml`.
+
+The build publishes `com.wire.kalium:detekt-rules`, not `com.wire:detekt-rules`. The apps still pin the external jar
+under `com.wire:detekt-rules:<version>`, and Gradle substitutes an included build for any dependency with a matching
+coordinate, whatever the version. A shared coordinate would swap the apps' jar for these sources on the Kalium bump
+and silently drop `EnforceTestCoreUIWaitRule`. With a distinct coordinate each app switches in its own change.
 
 The rules have one version per Kalium commit. wire-android and wire-prism get that version through their Kalium
 pin. A rule and the API it checks change in one pull request, and CI runs the rule tests.
@@ -29,6 +34,10 @@ pin. A rule and the API it checks change in one pull request, and CI runs the ru
 `EnforceTestCoreUIWaitRule` stays outside Kalium because it targets Android UI tests. It moves to an app-side rule
 set loaded next to this one. Detekt loads every rule set on the `detektPlugins` configuration, so each app can add
 its own set. Rule-set ids and Maven coordinates must not overlap.
+
+An app switches in one change: replace `detektPlugins("com.wire:detekt-rules:<version>")` with
+`detektPlugins("com.wire.kalium:detekt-rules")`, delete `wireDetektRulesRepo()`, and move
+`EnforceTestCoreUIWaitRule` into the app's own rule set. Until then the app keeps the external jar.
 
 ## Options considered
 

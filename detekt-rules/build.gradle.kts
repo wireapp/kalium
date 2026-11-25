@@ -4,8 +4,10 @@ plugins {
     kotlin("jvm") version libs.versions.kotlin
 }
 
-// Resolved by consumers as `com.wire:detekt-rules` through Gradle's included-build substitution.
-group = "com.wire"
+// Resolved by consumers as `com.wire.kalium:detekt-rules` through Gradle's included-build substitution.
+// Not `com.wire`: the apps still pin the external jar `com.wire:detekt-rules:<version>`, and a shared coordinate
+// would make Gradle replace that jar with this build, dropping rules that live only in the jar.
+group = "com.wire.kalium"
 
 dependencies {
     compileOnly(libs.detekt.api)

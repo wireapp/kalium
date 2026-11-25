@@ -9,9 +9,21 @@ Kalium's `detekt` task loads the rules with an unversioned plugin dependency. Gr
 
 ```kotlin
 dependencies {
-    detektPlugins("com.wire:detekt-rules")
+    detektPlugins("com.wire.kalium:detekt-rules")
 }
 ```
+
+The coordinate is `com.wire.kalium:detekt-rules`, not `com.wire:detekt-rules`. wire-android and wire-prism still
+pin the external jar `com.wire:detekt-rules:<version>`. If this build used the same coordinate, Gradle would replace
+that jar with these sources as soon as the app bumps its Kalium pointer, and rules missing here, such as
+`EnforceTestCoreUIWaitRule`, would stop running without any error.
+
+### Switch an app to these rules
+
+An app opts in by changing `detektPlugins("com.wire:detekt-rules:<version>")` to
+`detektPlugins("com.wire.kalium:detekt-rules")`, and by deleting its `wireDetektRulesRepo()` ivy repository. Do this
+in the same change that moves `EnforceTestCoreUIWaitRule` into an app-side rule set, so no rule stops running. Bumping
+the Kalium pointer alone changes nothing for the app.
 
 The rules are in the `WireRuleSet` rule set. Configure them under `WireRuleSet:` in `detekt/detekt.yml`.
 

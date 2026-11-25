@@ -32,7 +32,7 @@ dependencies {
     detektPlugins("io.gitlab.arturbosch.detekt:detekt-formatting:$detektVersion")
     detektPlugins("io.gitlab.arturbosch.detekt:detekt-rules-libraries:$detektVersion")
     // Built from source by the `detekt-rules` included build, so it always matches this commit.
-    detektPlugins("com.wire:detekt-rules")
+    detektPlugins("com.wire.kalium:detekt-rules")
 }
 
 detekt {

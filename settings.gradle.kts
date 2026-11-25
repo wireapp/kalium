@@ -39,7 +39,7 @@ rootDir
         include(":$projectPath")
     }
 
-// Wire's custom detekt rules, built from source. Resolved as `com.wire:detekt-rules`.
+// Wire's custom detekt rules, built from source. Resolved as `com.wire.kalium:detekt-rules`.
 includeBuild("detekt-rules")
 
 pluginManagement {
