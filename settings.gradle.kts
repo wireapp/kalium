@@ -23,6 +23,8 @@
 
 // Assume that all folders that contain a build.gradle.kts and are not buildSrc should be included
 val pluginsDirectory = file("plugins").toPath()
+// detekt-rules is an included build, not a project of this build.
+val detektRulesDirectory = file("detekt-rules").toPath()
 rootDir
     .walk()
     .maxDepth(3)
@@ -30,11 +32,15 @@ rootDir
     .filter {
         it.name != "buildSrc" && it.isDirectory &&
                 !it.toPath().startsWith(pluginsDirectory) &&
+                !it.toPath().startsWith(detektRulesDirectory) &&
                 file("${it.absolutePath}/build.gradle.kts").exists()
     }.forEach {
         val projectPath = it.relativeTo(rootDir).path.replace(File.separator, ":")
         include(":$projectPath")
     }
+
+// Wire's custom detekt rules, built from source. Resolved as `com.wire:detekt-rules`.
+includeBuild("detekt-rules")
 
 pluginManagement {
     includeBuild("plugins/apple-avs-runtime")
