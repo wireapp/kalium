@@ -8,7 +8,9 @@ package com.wire.kalium.logic.sync.receiving
 import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.common.error.ProteusFailure
 import com.wire.kalium.cryptography.exceptions.ProteusException
+import com.wire.kalium.logic.data.conversation.ClientId
 import com.wire.kalium.logic.data.event.Event
+import com.wire.kalium.logic.data.message.MessageContent
 import com.wire.kalium.logic.data.message.decryptionFailureContent
 import com.wire.kalium.logic.data.message.decryptionFailureMessage
 import com.wire.kalium.logic.data.user.UserId
@@ -44,3 +46,17 @@ internal fun receivedProteusDecryptionFailure(
     )
     return ReceivedPayload.DecryptionFailure(message)
 }
+
+/** The app's row for an MLS message it cannot decrypt, under the same event identity. */
+internal fun receivedMLSDecryptionFailure(event: Event.Conversation.NewMLSMessage, selfUserId: UserId) =
+    ReceivedPayload.DecryptionFailure(
+        decryptionFailureMessage(
+            eventId = event.id,
+            conversationId = event.conversationId,
+            messageInstant = event.messageInstant,
+            senderUserId = event.senderUserId,
+            senderClientId = ClientId(""),
+            content = MessageContent.FailedDecryption(isDecryptionResolved = false, senderUserId = event.senderUserId),
+            selfUserId = selfUserId,
+        )
+    )

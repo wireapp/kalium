@@ -1143,7 +1143,9 @@ class NotificationProcessorNativeTest {
                     fetchMeeting = fixture::meetingDTO,
                     decorateMLSContext = { context -> object : MlsCoreCryptoContext by context {
                         override suspend fun processWelcomeMessage(message: ByteArray): String {
-                            if (failure == "native") error("Meeting welcome interrupted")
+                            // Only a transient failure keeps the Welcome pending.
+                            if (failure == "native") throw CommonizedMLSException(
+                                MLSFailure.TransportUnavailable, IllegalStateException("Meeting welcome interrupted"))
                             return context.processWelcomeMessage(message)
                         }
                         override suspend fun getGroupState(groupId: String): com.wire.kalium.cryptography.E2EIConversationState {
@@ -5304,7 +5306,7 @@ class NotificationProcessorNativeTest {
     }
 
     @Test
-    fun mlsMalformedCiphertextWithoutTypedFailureKeepsQueue() = runTest(timeout = TEST_TIMEOUT) {
+    fun mlsMalformedCiphertextIsAFailedDecryption() = runTest(timeout = TEST_TIMEOUT) {
         withContext(Dispatchers.Default) {
             withFixture(true) { fixture ->
                 val event = fixture.batch("notification", fixture.event("first", fixture.encrypt("first")),
@@ -5312,28 +5314,68 @@ class NotificationProcessorNativeTest {
                 val tail = fixture.event("tail", fixture.encrypt("tail"))
                 val next = fixture.encrypt("next")
                 fixture.releasePrepared()
-                repeat(2) {
-                    var reported: com.wire.kalium.common.error.MLSFailure? = null
-                    assertIs<Either.Left<*>>(fixture.receive(listOf(event, tail), event.id, decorateMLSContext = { real ->
-                        object : MlsCoreCryptoContext by real {
-                            override suspend fun decryptMessage(groupId: MLSGroupId, message: ByteArray): MLSDecryptResult = try {
-                                real.decryptMessage(groupId, message)
-                            } catch (failure: Exception) {
-                                reported = com.wire.kalium.common.error.commonizeMLSException(failure).failure
-                                throw failure
-                            }
+                var reported: com.wire.kalium.common.error.MLSFailure? = null
+                assertIs<Either.Right<*>>(fixture.receive(listOf(event, tail), event.id, decorateMLSContext = { real ->
+                    object : MlsCoreCryptoContext by real {
+                        override suspend fun decryptMessage(groupId: MLSGroupId, message: ByteArray): MLSDecryptResult = try {
+                            real.decryptMessage(groupId, message)
+                        } catch (failure: Exception) {
+                            reported = com.wire.kalium.common.error.commonizeMLSException(failure).failure
+                            throw failure
                         }
-                    }))
-                    assertTrue(reported is com.wire.kalium.common.error.MLSFailure.Other ||
-                        reported is com.wire.kalium.common.error.MLSFailure.Generic)
-                    println("MLS_UNCLASSIFIED_INPUT_FAILURE: $reported")
-                    assertIs<Either.Right<*>>(fixture.open { runtime ->
-                        assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
-                        assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(tail.id)).isProcessed)
-                        assertNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
-                        assertNull(runtime.database.messageDAO.getMessageById(event.id, CONVERSATION_ID))
-                    })
-                }
+                    }
+                }))
+                // The app tells the user about both.
+                assertTrue(reported is com.wire.kalium.common.error.MLSFailure.Other ||
+                    reported is com.wire.kalium.common.error.MLSFailure.Generic)
+                println("MLS_UNCLASSIFIED_INPUT_FAILURE: $reported")
+                assertIs<Either.Right<*>>(fixture.open { runtime ->
+                    assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
+                    assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(tail.id)).isProcessed)
+                    assertNotNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
+                    // The app's row: the event's identity and claimed sender, unresolved.
+                    val message = assertIs<MessageEntity.Regular>(runtime.database.messageDAO.getMessageById(event.id, CONVERSATION_ID))
+                    val content = assertIs<MessageEntityContent.FailedDecryption>(message.content)
+                    assertEquals(SELF.toDao(), message.senderUserId)
+                    assertEquals(SELF.toDao(), content.senderUserId)
+                    assertEquals(TIME, message.date)
+                    assertNull(content.code)
+                    assertFalse(content.isDecryptionResolved)
+                })
+                assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(emptyList(), event.id)).value)
+                assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
+            }
+        }
+    }
+
+    @Test
+    fun mlsDecryptFailuresFollowTheApp() = runTest(timeout = TEST_TIMEOUT) {
+        withContext(Dispatchers.Default) {
+            // A possible wrong external sender is left for the app, an ignored failure is consumed, a transient one retried.
+            val cases = listOf(
+                MLSFailure.Other("The message's signature is invalid") to NotificationAppWork.MLS_INVALID_SIGNATURE,
+                MLSFailure.InvalidCredentials to null,
+                MLSFailure.TransportUnavailable to null,
+            )
+            for ((failure, work) in cases) withFixture(true) { fixture ->
+                val bad = fixture.encrypt("bad")
+                val event = fixture.event("bad", bad)
+                val next = fixture.encrypt("next")
+                fixture.releasePrepared()
+                fixture.receive(listOf(event), event.id, decorateMLSContext = { real ->
+                    object : MlsCoreCryptoContext by real {
+                        override suspend fun decryptMessage(groupId: MLSGroupId, message: ByteArray): MLSDecryptResult =
+                            if (message.contentEquals(bad)) throw CommonizedMLSException(failure, IllegalStateException("$failure"))
+                            else real.decryptMessage(groupId, message)
+                    }
+                })
+                assertEquals(work, fixture.receivedAppWork, "$failure")
+                assertIs<Either.Right<*>>(fixture.open { runtime ->
+                    assertEquals(failure == MLSFailure.InvalidCredentials,
+                        checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed, "$failure")
+                    assertNull(runtime.database.messageDAO.getMessageById(event.id, CONVERSATION_ID), "$failure")
+                })
+                assertIs<Either.Right<*>>(fixture.decryptAndCheck(bad, "bad"))
                 assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
             }
         }
@@ -7637,7 +7679,9 @@ class NotificationProcessorNativeTest {
                 assertIs<Either.Left<*>>(fixture.receive(emptyList(), "notification",
                     fetchConversation = { fixture.selfConversationResponse() },
                     decorateMLSContext = { context -> object : MlsCoreCryptoContext by context {
-                        override suspend fun processWelcomeMessage(message: ByteArray): String = error("welcome failed")
+                        // Only a transient failure keeps the Welcome pending.
+                        override suspend fun processWelcomeMessage(message: ByteArray): String =
+                            throw CommonizedMLSException(MLSFailure.TransportUnavailable, IllegalStateException("welcome failed"))
                     } }))
                 assertIs<Either.Right<*>>(fixture.open { runtime ->
                     assertNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID))
@@ -7960,6 +8004,34 @@ class NotificationProcessorNativeTest {
         }
     }
 
+
+    @Test
+    fun unprocessableWelcomeIsDroppedForALaterJoin() = runTest(timeout = TEST_TIMEOUT) {
+        withContext(Dispatchers.Default) {
+            withFixture(true, newConversation = true) { fixture ->
+                val welcome = fixture.welcomeEvent()
+                val text = fixture.event("text", fixture.encrypt("first"))
+                fixture.releasePrepared()
+                assertIs<Either.Right<*>>(fixture.receive(listOf(welcome), welcome.id, fetchConversation = { fixture.creationResponse() },
+                    decorateMLSContext = { context -> object : MlsCoreCryptoContext by context {
+                        override suspend fun processWelcomeMessage(message: ByteArray): String = error("Welcome cannot be processed")
+                    } }))
+                assertIs<Either.Right<*>>(fixture.open { runtime ->
+                    assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(welcome.id)).isProcessed)
+                    val protocol = checkNotNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID)).protocolInfo
+                    assertEquals(ConversationEntity.GroupState.PENDING_WELCOME_MESSAGE,
+                        assertIs<ConversationEntity.ProtocolInfo.MLS>(protocol).groupState)
+                    assertFalse(checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationExists(GROUP_ID) })
+                    // The app joins pending conversations by external commit once its sync is live.
+                    assertTrue(runtime.database.userConfigDAO.observeShouldJoinPendingMLSConversations().first())
+                })
+                // The next message rejoins the group too.
+                var fetches = 0
+                fixture.receive(listOf(text), text.id, recoveryFactory = { fixture.unavailableRecovery(it) { fetches++ } })
+                assertEquals(1, fetches)
+            }
+        }
+    }
 
     @Test
     fun welcomeUnavailableConversationDoesNotBlockFollowingMessage() = runTest(timeout = TEST_TIMEOUT) {
@@ -10983,6 +11055,31 @@ class NotificationProcessorNativeTest {
                 })
                 assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(emptyList(), target)).value)
                 assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
+            }
+        }
+    }
+
+    @Test
+    fun restrictedAssetIsANoOpAsInTheApp() = runTest(timeout = TEST_TIMEOUT) {
+        withContext(Dispatchers.Default) {
+            withFixture(false) { fixture ->
+                fixture.releasePrepared()
+                val restricted = com.wire.kalium.logic.sync.receiver.conversation.message.MessageUnpackResult.ApplicationMessage(
+                    CONVERSATION_ID.toModel(), TIME, SENDER, com.wire.kalium.logic.data.conversation.ClientId(SENDER_CLIENT),
+                    ProtoContent.Readable("restricted", MessageContent.RestrictedAsset("text/plain", 1, "file.txt"), false,
+                        Conversation.LegalHoldStatus.UNKNOWN),
+                )
+                assertIs<Either.Right<*>>(fixture.open { runtime ->
+                    runtime.database.writeMessageEffects {
+                        ReceivedMessageHandler(this, SELF, false, { Either.Right(Unit) },
+                            com.wire.kalium.logic.configuration.UserConfigDataSource(prefs, config, lazy {
+                                com.wire.kalium.logic.featureFlags.BuildFileRestrictionState.NoRestriction
+                            }), {},
+                            mutableListOf(), mutableListOf(),
+                        ).handle(restricted, emptyList(), replayingSelfRemoval = false, isMLS = false)
+                    }
+                    assertNull(runtime.database.messageDAO.getMessageById("restricted", CONVERSATION_ID))
+                })
             }
         }
     }

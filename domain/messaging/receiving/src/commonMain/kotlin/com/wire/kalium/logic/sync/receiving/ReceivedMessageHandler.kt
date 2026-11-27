@@ -171,9 +171,11 @@ internal class ReceivedMessageHandler(
         // Legal-hold state and embedded legal-hold effects are deliberately app-only.
         when (val content = unpacked.content.messageContent) {
             is MessageContent.Text, is MessageContent.Knock, is MessageContent.Location, is MessageContent.Unknown,
-            is MessageContent.Composite, is MessageContent.Poll, is MessageContent.Asset, is MessageContent.Multipart ->
-                storeRegular(unpacked, conversation, laterMessages)
-            is MessageContent.Ignored, is MessageContent.History -> Unit
+            is MessageContent.Composite, is MessageContent.Poll, is MessageContent.Asset, is MessageContent.Multipart,
+            is MessageContent.FailedDecryption -> storeRegular(unpacked, conversation, laterMessages)
+            // Like the app; in-call emoji and hand raises returned above.
+            is MessageContent.Ignored, is MessageContent.History, is MessageContent.RestrictedAsset,
+            is MessageContent.InCallEmoji, is MessageContent.InCallHandRaise -> Unit
             is MessageContent.ClientAction -> persistMessage(unpacked.toSignalingMessage(selfUserId).cryptoSessionResetMessage()).orThrow()
             is MessageContent.DataTransfer -> trackingIdentifier(unpacked, content)
             is MessageContent.TextEdited, is MessageContent.CompositeEdited, is MessageContent.MultipartEdited -> edit(unpacked)
@@ -215,7 +217,6 @@ internal class ReceivedMessageHandler(
             is MessageContent.LegalHold -> Unit
             is MessageContent.Calling -> handleCalling(unpacked, content, conversation, isMLS)
             is MessageContent.Availability -> updateUserAvailability(data.users, unpacked.senderUserId, content.status)
-            else -> error("Message contains unsupported required work")
         }
     }
 
