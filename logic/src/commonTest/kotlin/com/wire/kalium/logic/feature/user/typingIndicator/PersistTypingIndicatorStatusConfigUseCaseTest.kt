@@ -81,7 +81,7 @@ class PersistTypingIndicatorStatusConfigUseCaseTest {
 
         val persistTypingIndicatorStatusConfig = PersistTypingIndicatorStatusConfigUseCaseImpl(userPropertyRepository)
 
-        suspend fun withSuccessfulCall() = apply {
+        suspend fun withSuccessfulCall(): Arrangement = apply {
             everySuspend {
                 userPropertyRepository.setTypingIndicatorEnabled()
             } returns Either.Right(Unit)
@@ -89,7 +89,7 @@ class PersistTypingIndicatorStatusConfigUseCaseTest {
             return this
         }
 
-        suspend fun withSuccessfulCallToDelete() = apply {
+        suspend fun withSuccessfulCallToDelete(): Arrangement = apply {
             everySuspend {
                 userPropertyRepository.removeTypingIndicatorProperty()
             } returns Either.Right(Unit)
@@ -97,7 +97,7 @@ class PersistTypingIndicatorStatusConfigUseCaseTest {
             return this
         }
 
-        suspend fun withFailureCallToRepo() = apply {
+        suspend fun withFailureCallToRepo(): Arrangement = apply {
             everySuspend {
                 userPropertyRepository.setTypingIndicatorEnabled()
             } returns Either.Left(CoreFailure.Unknown(RuntimeException("Some error")))
