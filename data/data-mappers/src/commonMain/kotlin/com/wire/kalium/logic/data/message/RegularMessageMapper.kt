@@ -361,6 +361,7 @@ fun MessageEntityContent.Regular.toMessageContent(hidden: Boolean, selfUserId: U
         }
         MessageContent.Multipart(
             value = messageBody,
+            linkPreviews = linkPreview.map { LinkPreviewMapperImpl().fromDaoToModel(it) },
             mentions = mentions.map { it.toModel(selfUserId = selfUserId) },
             quotedMessageReference = quotedMessageId?.let {
                 MessageContent.QuoteReference(
