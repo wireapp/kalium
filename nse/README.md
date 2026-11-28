@@ -29,7 +29,6 @@ certificate pins. Match these build switches to the app's `KaliumConfigs`:
 | `guestRoomLink` | `true` | Guest-link feature support |
 | `selfDeletingMessages` | `true` | Self-deleting message feature support |
 | `drivePermissionsEnabled` | `false` | Drive membership permissions |
-| `linkPreviewEnabled` | `false` | Optional incoming preview-image download |
 | `allowedFileExtensions` | `null` | Unrestricted file types; an empty list allows none |
 
 For each push, create `KaliumNSERequest` with the qualified user identity, target
@@ -85,8 +84,8 @@ Supported, with the app's authorization, mapping and replay rules:
 
 - Messages: text, edits, explicit deletion and delete-for-me, reactions, ephemeral
   messages, knocks, locations, composite messages and button actions, assets,
-  multipart content with Cells attachments, quotes, link-preview metadata and, with
-  `linkPreviewEnabled`, preview images. Image failure leaves text usable.
+  multipart content with Cells attachments, quotes and link-preview metadata. Preview
+  images are downloaded by the app when the message is shown.
 - Receipts, cross-device last-read, and member mute/archive preferences.
 - Conversations: Proteus and MLS creation, including channels, meetings, one-to-one
   conversations and prepared-client welcomes; rename, receipt mode, message timer,
@@ -257,7 +256,7 @@ Reports are written under `nse/build/reports/swift-receiving/`.
 
 Choose one scenario, such as `--ordinary-events`, `--typing-events`,
 `--calling-events`, `--access-changes-events`, `--member-role-events`,
-`--accepted-connection-events`, `--preview-image-events` or `--creation-events`.
+`--accepted-connection-events`, `--preview-events` or `--creation-events`.
 `--help` lists every supported scenario. `--skip-build` uses already linked
 artifacts and should only be used when those artifacts match the source being
 checked.

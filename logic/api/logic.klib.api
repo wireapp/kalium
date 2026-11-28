@@ -1720,12 +1720,8 @@ abstract interface com.wire.kalium.logic.feature.message.linkpreview/GenerateLin
     abstract suspend fun invoke(kotlin/String, kotlin.collections/List<com.wire.kalium.logic.data.message.mention/MessageMention> = ...): com.wire.kalium.logic.data.message.linkpreview/MessageLinkPreview? // com.wire.kalium.logic.feature.message.linkpreview/GenerateLinkPreviewUseCase.invoke|invoke(kotlin.String;kotlin.collections.List<com.wire.kalium.logic.data.message.mention.MessageMention>){}[0]
 }
 
-abstract interface com.wire.kalium.logic.feature.message.linkpreview/LinkPreviewImagesResolver { // com.wire.kalium.logic.feature.message.linkpreview/LinkPreviewImagesResolver|null[0]
-    abstract fun invoke(com.wire.kalium.logic.data.id/QualifiedID, kotlin/String) // com.wire.kalium.logic.feature.message.linkpreview/LinkPreviewImagesResolver.invoke|invoke(com.wire.kalium.logic.data.id.QualifiedID;kotlin.String){}[0]
-}
-
 abstract interface com.wire.kalium.logic.feature.message.linkpreview/ResolveLinkPreviewImagesUseCase { // com.wire.kalium.logic.feature.message.linkpreview/ResolveLinkPreviewImagesUseCase|null[0]
-    abstract fun invoke(com.wire.kalium.logic.data.id/QualifiedID, kotlin/String) // com.wire.kalium.logic.feature.message.linkpreview/ResolveLinkPreviewImagesUseCase.invoke|invoke(com.wire.kalium.logic.data.id.QualifiedID;kotlin.String){}[0]
+    abstract suspend fun invoke(com.wire.kalium.logic.data.id/QualifiedID, kotlin/String) // com.wire.kalium.logic.feature.message.linkpreview/ResolveLinkPreviewImagesUseCase.invoke|invoke(com.wire.kalium.logic.data.id.QualifiedID;kotlin.String){}[0]
 }
 
 abstract interface com.wire.kalium.logic.feature.message/GetNotificationsUseCase { // com.wire.kalium.logic.feature.message/GetNotificationsUseCase|null[0]
@@ -5730,6 +5726,8 @@ final class com.wire.kalium.logic.feature.message/MessageScope { // com.wire.kal
         final fun <get-removeMessageDraftUseCase>(): com.wire.kalium.logic.feature.message.draft/RemoveMessageDraftUseCase // com.wire.kalium.logic.feature.message/MessageScope.removeMessageDraftUseCase.<get-removeMessageDraftUseCase>|<get-removeMessageDraftUseCase>(){}[0]
     final val resetSession // com.wire.kalium.logic.feature.message/MessageScope.resetSession|{}resetSession[0]
         final fun <get-resetSession>(): com.wire.kalium.logic.feature.sessionreset/ResetSessionUseCase // com.wire.kalium.logic.feature.message/MessageScope.resetSession.<get-resetSession>|<get-resetSession>(){}[0]
+    final val resolveLinkPreviewImages // com.wire.kalium.logic.feature.message/MessageScope.resolveLinkPreviewImages|{}resolveLinkPreviewImages[0]
+        final fun <get-resolveLinkPreviewImages>(): com.wire.kalium.logic.feature.message.linkpreview/ResolveLinkPreviewImagesUseCase // com.wire.kalium.logic.feature.message/MessageScope.resolveLinkPreviewImages.<get-resolveLinkPreviewImages>|<get-resolveLinkPreviewImages>(){}[0]
     final val retryFailedMessage // com.wire.kalium.logic.feature.message/MessageScope.retryFailedMessage|{}retryFailedMessage[0]
         final fun <get-retryFailedMessage>(): com.wire.kalium.logic.feature.message/RetryFailedMessageUseCase // com.wire.kalium.logic.feature.message/MessageScope.retryFailedMessage.<get-retryFailedMessage>|<get-retryFailedMessage>(){}[0]
     final val retryFailedMessageAndAwait // com.wire.kalium.logic.feature.message/MessageScope.retryFailedMessageAndAwait|{}retryFailedMessageAndAwait[0]

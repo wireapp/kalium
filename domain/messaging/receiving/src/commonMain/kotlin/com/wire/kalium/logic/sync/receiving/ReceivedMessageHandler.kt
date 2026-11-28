@@ -77,7 +77,6 @@ internal class ReceivedMessageHandler(
     private val persistMessage: PersistMessageUseCase,
     private val userConfig: UserConfigRepository,
     private val deleteFile: (String) -> Unit,
-    private val previewImages: ReceivedLinkPreviewImages,
     private val calls: MutableList<ReceivedCallEvent>,
     private val meetingAlerts: MutableList<LocalNotification.Meeting>,
 ) {
@@ -420,12 +419,11 @@ internal class ReceivedMessageHandler(
         // SQL commit/native abort. Its canonical message survives in the target.
         val existing = original ?: rekeyed ?: migratedMessage(storedId, conversation)
         if (existing != null && content !is MessageContent.Asset) {
-            val regular = requireSupportedRegular(existing)
+            requireSupportedRegular(existing)
             check(existing.senderUserId == unpacked.senderUserId.toDao()) {
                 "Received message identity conflicts with stored state"
             }
             candidates += MessageCandidate(existing.id, existing.conversationId)
-            if (content is MessageContent.Text) previewImages.resolve(data, mapper.fromEntity(regular))
             return
         }
         // Persist the deadline for the app's expiration executor; NSE does not run deletion timers.
@@ -443,7 +441,6 @@ internal class ReceivedMessageHandler(
             message = message.withGroupReceiptMode(receiptMapper.fromEntityToModel(it))
         }
         data.messages.insertReceivedMessage(mapper.toEntity(message), message.content.shouldUpdateConversationOrder())
-        if (content is MessageContent.Text) previewImages.resolve(data, message)
         candidates += MessageCandidate(
             message.id,
             message.conversationId.toDao(),

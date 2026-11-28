@@ -12,6 +12,5 @@ data class ReceivingOptions(
     val guestRoomLink: Boolean = true,
     val selfDeletingMessages: Boolean = true,
     val drivePermissionsEnabled: Boolean = false,
-    val linkPreviewEnabled: Boolean = false,
     val fileRestrictionState: BuildFileRestrictionState = BuildFileRestrictionState.NoRestriction,
 )

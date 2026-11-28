@@ -6347,6 +6347,7 @@ public final class com/wire/kalium/logic/feature/message/MessageScope {
 	public final fun getOpenMessageTimeline ()Lcom/wire/kalium/logic/feature/message/OpenMessageTimelineUseCase;
 	public final fun getRemoveMessageDraftUseCase ()Lcom/wire/kalium/logic/feature/message/draft/RemoveMessageDraftUseCase;
 	public final fun getResetSession ()Lcom/wire/kalium/logic/feature/sessionreset/ResetSessionUseCase;
+	public final fun getResolveLinkPreviewImages ()Lcom/wire/kalium/logic/feature/message/linkpreview/ResolveLinkPreviewImagesUseCase;
 	public final fun getRetryFailedMessage ()Lcom/wire/kalium/logic/feature/message/RetryFailedMessageUseCase;
 	public final fun getRetryFailedMessageAndAwait ()Lcom/wire/kalium/logic/feature/message/RetryFailedMessageAndAwaitUseCase;
 	public final fun getSaveMessageDraftUseCase ()Lcom/wire/kalium/logic/feature/message/draft/SaveMessageDraftUseCase;
@@ -6657,10 +6658,6 @@ public final class com/wire/kalium/logic/feature/message/linkpreview/GenerateLin
 	public static synthetic fun invoke$default (Lcom/wire/kalium/logic/feature/message/linkpreview/GenerateLinkPreviewUseCase;Ljava/lang/String;Ljava/util/List;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 }
 
-public abstract interface class com/wire/kalium/logic/feature/message/linkpreview/LinkPreviewImagesResolver {
-	public abstract fun invoke (Lcom/wire/kalium/logic/data/id/QualifiedID;Ljava/lang/String;)V
-}
-
 public final class com/wire/kalium/logic/feature/message/linkpreview/LinkPreviewTarget {
 	public fun <init> (Ljava/lang/String;I)V
 	public final fun component1 ()Ljava/lang/String;
@@ -6675,7 +6672,7 @@ public final class com/wire/kalium/logic/feature/message/linkpreview/LinkPreview
 }
 
 public abstract interface class com/wire/kalium/logic/feature/message/linkpreview/ResolveLinkPreviewImagesUseCase {
-	public abstract fun invoke (Lcom/wire/kalium/logic/data/id/QualifiedID;Ljava/lang/String;)V
+	public abstract fun invoke (Lcom/wire/kalium/logic/data/id/QualifiedID;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public final class com/wire/kalium/logic/feature/message/poll/SendPollMessageUseCase {

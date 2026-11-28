@@ -16,7 +16,6 @@ struct ReceiveFixture {
                 certificatePins: [:],
                 guestRoomLink: true,
                 selfDeletingMessages: true, drivePermissionsEnabled: false,
-                linkPreviewEnabled: account["linkPreviewEnabled"] as? Bool ?? false,
                 allowedFileExtensions: account["allowedFileExtensions"] as? [String]
             )
             let receiver = KaliumNSEReceiver(configuration: configuration)

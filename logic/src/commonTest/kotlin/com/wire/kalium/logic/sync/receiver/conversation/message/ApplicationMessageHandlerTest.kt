@@ -43,7 +43,6 @@ import com.wire.kalium.logic.data.message.receipt.ReceiptType
 import com.wire.kalium.logic.data.user.UserAvailabilityStatus
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.data.user.UserRepository
-import com.wire.kalium.logic.feature.message.linkpreview.LinkPreviewImagesResolver
 import com.wire.kalium.logic.framework.TestEvent
 import com.wire.kalium.logic.framework.TestMessage
 import com.wire.kalium.logic.framework.TestUser
@@ -405,55 +404,6 @@ class ApplicationMessageHandlerTest {
         // then
         verifySuspend(VerifyMode.exactly(1)) {
             arrangement.callingMessageHandler.handle(any(), callingContent)
-        }
-    }
-
-    @Test
-    fun givenTextMessageWithLinkPreviewImage_whenHandling_thenLinkPreviewResolutionIsTriggered() = runTest {
-        val messageId = "messageId"
-        val textContent = MessageContent.Text(
-            value = "hello https://example.com",
-            linkPreviews = listOf(
-                com.wire.kalium.logic.data.message.linkpreview.MessageLinkPreview(
-                    url = "https://example.com",
-                    urlOffset = 6,
-                    image = com.wire.kalium.logic.data.message.linkpreview.LinkPreviewAsset(
-                        mimeType = "image/png",
-                        assetDataPath = null,
-                        assetDataSize = 0,
-                        assetHeight = 100,
-                        assetWidth = 100,
-                        assetKey = "asset-key",
-                        assetToken = "asset-token",
-                        assetDomain = "wire.com",
-                        otrKey = byteArrayOf(1),
-                        sha256Key = byteArrayOf(2)
-                    )
-                )
-            )
-        )
-        val protoContent = ProtoContent.Readable(
-            messageUid = messageId,
-            messageContent = textContent,
-            expectsReadConfirmation = false,
-            legalHoldStatus = Conversation.LegalHoldStatus.DISABLED
-        )
-        val (arrangement, messageHandler) = Arrangement()
-            .withPersistingMessageReturning(Either.Right(Unit))
-            .arrange()
-
-        val messageEvent = TestEvent.newMessageEvent(Base64.encode("Hello".encodeToByteArray()))
-        messageHandler.handleContent(
-            arrangement.transactionContext,
-            messageEvent.conversationId,
-            messageEvent.messageInstant,
-            messageEvent.senderUserId,
-            messageEvent.senderClientId,
-            protoContent
-        )
-
-        verify(VerifyMode.exactly(1)) {
-            arrangement.linkPreviewImagesResolver.invoke(messageEvent.conversationId, messageId)
         }
     }
 
@@ -905,7 +855,6 @@ class ApplicationMessageHandlerTest {
         val buttonActionHandler = mock<ButtonActionHandler>(MockMode.autoUnit)
         val messageCompositeEditHandler = mock<MessageCompositeEditHandler>(MockMode.autoUnit)
         val callingMessageHandler = mock<CallingMessageHandler>(MockMode.autoUnit)
-        val linkPreviewImagesResolver = mock<LinkPreviewImagesResolver>(MockMode.autoUnit)
         val pollVoteHandler = mock<PollVoteHandler>(MockMode.autoUnit)
 
         private val applicationMessageHandler = ApplicationMessageHandlerImpl(
@@ -929,7 +878,6 @@ class ApplicationMessageHandlerTest {
             buttonActionHandler,
             messageCompositeEditHandler,
             callingMessageHandler,
-            linkPreviewImagesResolver,
             pollVoteHandler,
             TestUser.SELF.id,
             kaliumLogger,
@@ -939,9 +887,6 @@ class ApplicationMessageHandlerTest {
             everySuspend {
                 persistMessage.invoke(any())
             }.returns(result)
-            every {
-                linkPreviewImagesResolver.invoke(any(), any())
-            } returns Unit
         }
 
         fun withFileSharingEnabled() = apply {
