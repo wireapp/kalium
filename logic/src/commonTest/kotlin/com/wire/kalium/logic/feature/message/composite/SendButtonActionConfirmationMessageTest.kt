@@ -20,11 +20,11 @@ package com.wire.kalium.logic.feature.message.composite
 import com.wire.kalium.logic.data.conversation.ClientId
 import com.wire.kalium.logic.data.id.CurrentClientIdProvider
 import com.wire.kalium.logic.data.id.ConversationId
+import com.wire.kalium.logic.sync.SyncStateObserver
 import com.wire.kalium.messaging.sending.MessageTarget
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.messaging.sending.MessageSender
-import com.wire.kalium.logic.sync.SyncManager
 import dev.mokkery.MockMode
 import dev.mokkery.answering.returns
 import dev.mokkery.everySuspend
@@ -80,7 +80,7 @@ class SendButtonActionConfirmationMessageTest {
 
     private class Arrangement {
         val messageSender = mock<MessageSender>(mode = MockMode.autoUnit)
-        val syncManager = mock<SyncManager>(mode = MockMode.autoUnit)
+        val syncManager = mock<SyncStateObserver>(mode = MockMode.autoUnit)
         val currentClientIdProvider = mock<CurrentClientIdProvider>(mode = MockMode.autoUnit)
 
         private lateinit var useCase: SendButtonActionConfirmationMessageUseCase

@@ -34,7 +34,7 @@ import com.wire.kalium.logic.framework.TestClient
 import com.wire.kalium.logic.framework.TestMessage
 import com.wire.kalium.logic.framework.TestTeam
 import com.wire.kalium.logic.framework.TestUser
-import com.wire.kalium.logic.sync.SyncManager
+import com.wire.kalium.logic.sync.SyncStateObserver
 import com.wire.kalium.logic.util.shouldSucceed
 import com.wire.kalium.messaging.sending.MessageSender
 import com.wire.kalium.messaging.sending.MessageTarget
@@ -318,7 +318,7 @@ class SendConfirmationUseCaseTest {
 
     private class Arrangement {
         private val currentClientIdProvider = mock<CurrentClientIdProvider>(mode = MockMode.autoUnit)
-        private val syncManager = mock<SyncManager>(mode = MockMode.autoUnit)
+        private val syncManager = mock<SyncStateObserver>(mode = MockMode.autoUnit)
         val messageSender = mock<MessageSender>(mode = MockMode.autoUnit)
         private val conversationRepository = mock<ConversationRepository>(mode = MockMode.autoUnit)
         val messageRepository = mock<MessageRepository>(mode = MockMode.autoUnit)

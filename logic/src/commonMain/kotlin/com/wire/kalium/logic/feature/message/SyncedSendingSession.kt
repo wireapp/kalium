@@ -24,7 +24,7 @@ import com.wire.kalium.common.functional.Either
 import com.wire.kalium.cryptography.CryptoTransactionContext
 import com.wire.kalium.logic.data.client.CryptoTransactionProvider
 import com.wire.kalium.logic.data.sync.SyncState
-import com.wire.kalium.logic.sync.SyncManager
+import com.wire.kalium.logic.sync.SyncStateObserver
 import com.wire.kalium.messaging.sending.SendingSession
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
@@ -32,7 +32,7 @@ import kotlin.time.Duration.Companion.seconds
 
 /** The app's session for the sender: live means the app's sync manager reached live. */
 internal class SyncedSendingSession(
-    private val syncManager: SyncManager,
+    private val syncManager: SyncStateObserver,
     private val transactionProvider: CryptoTransactionProvider,
 ) : SendingSession {
 
