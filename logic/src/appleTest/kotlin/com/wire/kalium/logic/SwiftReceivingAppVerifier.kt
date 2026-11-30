@@ -215,11 +215,7 @@ fun runSwiftReceivingAppVerifier(args: Array<String>) = runTest {
                     assertEquals(user.domain, image.assetDomain)
                     assertEquals(10, image.assetWidth)
                     assertEquals(20, image.assetHeight)
-                    if (account["linkPreviewEnabled"]?.jsonPrimitive?.boolean == true) {
-                        assertEquals(account["assetText"]?.jsonPrimitive?.content,
-                            FileSystem.SYSTEM.read(checkNotNull(image.assetDataPath)) { readUtf8() })
-                        println("APP_PREVIEW_IMAGE_PASSED")
-                    } else assertNull(image.assetDataPath)
+                    assertNull(image.assetDataPath)
                     println("APP_PREVIEW_METADATA_PASSED")
                 }
                 if (account["multipartEvents"]?.jsonPrimitive?.boolean == true) {

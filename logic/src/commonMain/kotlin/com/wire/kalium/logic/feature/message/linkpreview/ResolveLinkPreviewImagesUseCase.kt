@@ -28,27 +28,26 @@ import com.wire.kalium.logic.data.message.Message
 import com.wire.kalium.logic.data.message.MessageRepository
 import com.wire.kalium.logic.data.message.linkpreview.hasRemoteAssetData
 import com.wire.kalium.util.KaliumDispatcher
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
- * Opportunistically resolves remotely-backed link preview images into persistent local files.
- *
- * This is intentionally fire-and-forget. It is safe to invoke from receiver paths and UI paths.
+ * Downloads a message's link preview images that have no local file yet and stores their paths.
+ * The UI calls it when the message is shown; receiving never downloads preview images.
  */
 public interface ResolveLinkPreviewImagesUseCase {
-    public operator fun invoke(conversationId: ConversationId, messageId: String)
+    public suspend operator fun invoke(conversationId: ConversationId, messageId: String)
 }
 
 internal class ResolveLinkPreviewImagesUseCaseImpl(
     private val messageRepository: MessageRepository,
     private val assetRepository: AssetRepository,
-    private val scope: CoroutineScope,
+    private val linkPreviewEnabled: Boolean,
     private val dispatcher: KaliumDispatcher
 ) : ResolveLinkPreviewImagesUseCase {
 
-    override fun invoke(conversationId: ConversationId, messageId: String) {
-        scope.launch(dispatcher.io) {
+    override suspend fun invoke(conversationId: ConversationId, messageId: String) {
+        if (!linkPreviewEnabled) return
+        withContext(dispatcher.io) {
             messageRepository.getMessageById(conversationId, messageId).onSuccess { message ->
                 resolveMessage(conversationId, messageId, message)
             }

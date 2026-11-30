@@ -147,7 +147,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.TimeoutCancellationException
-import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.job
@@ -5535,186 +5534,16 @@ class NotificationProcessorNativeTest {
     }
 
     @Test
-    fun previewImagesProteus() = previewImages(false)
-
-    @Test
-    fun previewImagesMLS() = previewImages(true)
-
-    @Test
-    fun previewImagesSQLFailure() = previewImages(true, sqlFailure = true)
-
-    @Test
-    fun previewImageFailuresDoNotBlockText() = runTest {
-        for (mls in listOf(false, true)) for (failure in listOf("network", "hash")) withContext(Dispatchers.Default) {
-            withFixture(mls) { fixture ->
-                val event = fixture.previewEvent()
-                val tail = fixture.event("tail", fixture.encrypt("tail"))
-                val next = fixture.encrypt("next")
-                fixture.releasePrepared()
-                assertIs<Either.Right<*>>(fixture.receive(listOf(event, tail), event.id,
-                    linkPreviewEnabled = true, downloadPreview = { sink ->
-                        if (failure == "network") error("Preview download unavailable")
-                        sink.write(okio.Buffer().writeUtf8("invalid"), 7)
-                    }))
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    fixture.verifyPreviewMetadata(runtime, downloaded = false, includeTail = true)
-                    assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
-                    val directory = runtime.assetDirectory.toPath().resolve("nse-previews")
-                    assertTrue(FileSystem.SYSTEM.list(directory).isEmpty())
-                })
-                fixture.verifyProcessedText(tail, "tail")
-                assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
-            }
-        }
-    }
-
-    @Test
-    fun previewImagesBeforeCommitReplay() = previewImages(true, Interruption.BEFORE_COMMIT)
-
-    @Test
-    fun previewImagesAfterCommitReplay() = previewImages(true, Interruption.AFTER_COMMIT)
-
-    @Test
-    fun previewImagesMarkerReplay() = previewImages(false, Interruption.MARKER)
-
-    @Test
-    fun previewImagesCachedAsset() = previewImages(false, cached = true)
-
-    @Test
-    fun previewImagesMissingCachedFile() = previewImages(true, cached = true, missing = true)
-
-    private fun previewImages(mls: Boolean, interruption: Interruption? = null, sqlFailure: Boolean = false,
-        cached: Boolean = false, missing: Boolean = false,
-    ) = runTest {
-        withContext(Dispatchers.Default) {
-            withFixture(mls) { fixture ->
-                val event = fixture.previewEvent()
-                val tail = fixture.event("tail", fixture.encrypt("tail"))
-                val next = fixture.encrypt("next")
-                fixture.releasePrepared()
-                var downloads = 0
-                val download: suspend (okio.Sink) -> Unit = { sink ->
-                    downloads++
-                    kotlinx.coroutines.delay(25) // Exercise native transaction suspension, not a synchronous stub.
-                    val bytes = fixture.encryptedAsset
-                    sink.write(okio.Buffer().write(bytes), bytes.size.toLong())
-                }
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    val root = runtime.assetDirectory.toPath().resolve("nse-previews")
-                    FileSystem.SYSTEM.createDirectories(root)
-                    FileSystem.SYSTEM.write(root.resolve("abandoned")) { writeUtf8("partial") }
-                    if (cached) {
-                        val path = root.resolve("cached")
-                        if (!missing) FileSystem.SYSTEM.write(path) { writeUtf8(ASSET_TEXT) }
-                        runtime.database.assetDAO.insertAsset(AssetEntity("preview-image", SELF.domain, path.toString(),
-                            ASSET_TEXT.encodeToByteArray().size.toLong(), downloadedDate = 1))
-                    }
-                })
-                if (sqlFailure || interruption != null) {
-                    if (sqlFailure) fixture.sql("CREATE TRIGGER fail_preview_image BEFORE INSERT ON MessageTextContent " +
-                        "WHEN NEW.message_id = 'preview-quoted' BEGIN SELECT RAISE(ABORT, 'preview image'); END")
-                    assertIs<Either.Left<*>>(fixture.receive(listOf(event, tail), event.id, interruption,
-                        linkPreviewEnabled = true, downloadPreview = download))
-                    assertIs<Either.Right<*>>(fixture.open { runtime ->
-                        assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
-                        assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(tail.id)).isProcessed)
-                        if (sqlFailure) {
-                            assertNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
-                            assertTrue(runtime.database.assetDAO.getAssets().isEmpty())
-                            assertTrue(FileSystem.SYSTEM.list(runtime.assetDirectory.toPath().resolve("nse-previews")).isEmpty())
-                        } else fixture.verifyPreviewMetadata(runtime, downloaded = true)
-                    })
-                    if (sqlFailure) fixture.sql("DROP TRIGGER fail_preview_image")
-                    if (interruption == Interruption.MARKER) fixture.sql("DROP TRIGGER interrupt_receive")
-                }
-                assertIs<Either.Right<*>>(fixture.receive(listOf(event, tail), event.id,
-                    linkPreviewEnabled = true, downloadPreview = download))
-                assertEquals(if (cached && !missing) 0 else if (sqlFailure) 2 else 1, downloads)
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    fixture.verifyPreviewMetadata(runtime, downloaded = true, includeTail = true)
-                    assertEquals(1, FileSystem.SYSTEM.list(runtime.assetDirectory.toPath().resolve("nse-previews")).size)
-                })
-                fixture.verifyProcessedText(tail, "tail")
-                assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
-            }
-        }
-    }
-
-    @Test
-    fun previewImagesLaterEditKeepsCanonicalReplay() = runTest {
-        withContext(Dispatchers.Default) {
-            withFixture(true) { fixture ->
-                val initial = fixture.previewEvent()
-                val event = fixture.batch("notification", initial, fixture.event("edit", fixture.encrypt("preview-edit",
-                    MessageContent.TextEdited("first", "edited")), Instant.fromEpochMilliseconds(TIME.toEpochMilliseconds() + 1_000)))
-                val tail = fixture.event("tail", fixture.encrypt("tail"))
-                fixture.releasePrepared()
-                var downloads = 0
-                val download: suspend (okio.Sink) -> Unit = { sink ->
-                    downloads++
-                    kotlinx.coroutines.delay(25)
-                    sink.write(okio.Buffer().write(fixture.encryptedAsset), fixture.encryptedAsset.size.toLong())
-                }
-                assertIs<Either.Left<*>>(fixture.receive(listOf(event, tail), event.id, Interruption.BEFORE_COMMIT,
-                    linkPreviewEnabled = true, downloadPreview = download))
-                assertIs<Either.Right<*>>(fixture.receive(listOf(event, tail), event.id,
-                    linkPreviewEnabled = true, downloadPreview = download))
-                assertEquals(1, downloads)
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
-                    val message = assertIs<MessageEntity.Regular>(runtime.database.messageDAO.getMessageById("preview-edit", CONVERSATION_ID))
-                    val content = assertIs<MessageEntityContent.Text>(message.content)
-                    assertEquals("edited", content.messageBody)
-                    assertTrue(content.linkPreview.isEmpty())
-                    val asset = checkNotNull(runtime.database.assetDAO.getAssetByKey("preview-image").first())
-                    assertEquals(ASSET_TEXT, FileSystem.SYSTEM.read(asset.dataPath.toPath()) { readUtf8() })
-                })
-                fixture.verifyProcessedText(tail, "tail")
-            }
-        }
-    }
-
-    @Test
-    fun previewImagesTimeoutRollsBackAndRetries() = runTest {
-        withContext(Dispatchers.Default) {
-            withFixture(true) { fixture ->
-                val event = fixture.previewEvent()
-                val tail = fixture.event("tail", fixture.encrypt("tail"))
-                fixture.releasePrepared()
-                assertFailsWith<TimeoutCancellationException> {
-                    withTimeout(1_000) {
-                        fixture.receive(listOf(event, tail), event.id, linkPreviewEnabled = true, downloadPreview = { sink ->
-                            sink.write(okio.Buffer().writeUtf8("partial"), 7)
-                            awaitCancellation()
-                        })
-                    }
-                }
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
-                    assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
-                    assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(tail.id)).isProcessed)
-                    assertTrue(FileSystem.SYSTEM.list(runtime.assetDirectory.toPath().resolve("nse-previews")).isEmpty())
-                })
-                assertIs<Either.Right<*>>(fixture.receive(listOf(event, tail), event.id, linkPreviewEnabled = true, downloadPreview = { sink ->
-                    sink.write(okio.Buffer().write(fixture.encryptedAsset), fixture.encryptedAsset.size.toLong())
-                }))
-                assertIs<Either.Right<*>>(fixture.open { fixture.verifyPreviewMetadata(it, downloaded = true, includeTail = true) })
-                fixture.verifyProcessedText(tail, "tail")
-            }
-        }
-    }
-
-    @Test
     fun previewMetadataProteus() = previewMetadata(false)
 
     @Test
     fun previewMetadataMLS() = previewMetadata(true)
 
     @Test
-    fun previewMetadataEnabledWithoutImage() = previewMetadata(true, image = false, enabled = true)
+    fun previewMetadataWithoutImage() = previewMetadata(true, image = false)
 
     @Test
-    fun previewMetadataEnabledIncompleteImage() = previewMetadata(false, complete = false, enabled = true)
+    fun previewMetadataIncompleteImage() = previewMetadata(false, complete = false)
 
     @Test
     fun previewMetadataSQLFailure() = previewMetadata(true, sqlFailure = true)
@@ -5729,7 +5558,7 @@ class NotificationProcessorNativeTest {
     fun previewMetadataMarkerReplay() = previewMetadata(false, Interruption.MARKER)
 
     private fun previewMetadata(mls: Boolean, interruption: Interruption? = null, sqlFailure: Boolean = false,
-        image: Boolean = true, complete: Boolean = true, enabled: Boolean = false,
+        image: Boolean = true, complete: Boolean = true,
     ) = runTest {
         withContext(Dispatchers.Default) {
             withFixture(mls) { fixture ->
@@ -5751,8 +5580,7 @@ class NotificationProcessorNativeTest {
                         if (interruption == Interruption.MARKER) fixture.sql("DROP TRIGGER interrupt_receive")
                     })
                 }
-                val received = assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event, tail), event.id,
-                    linkPreviewEnabled = enabled)).value
+                val received = assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event, tail), event.id)).value
                 if (interruption != Interruption.AFTER_COMMIT && interruption != Interruption.MARKER) {
                     assertEquals("preview-quoted", received?.text)
                     assertEquals(true, received?.shouldNotify)
@@ -5761,27 +5589,6 @@ class NotificationProcessorNativeTest {
                 assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(emptyList(), event.id)).value)
                 fixture.verifyProcessedText(tail, "tail")
                 assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
-            }
-        }
-    }
-
-    @Test
-    fun previewImageNetworkErrorKeepsTextAndReplay() = runTest {
-        withContext(Dispatchers.Default) {
-            withFixture(true) { fixture ->
-                val event = fixture.previewEvent()
-                val tail = fixture.event("tail", fixture.encrypt("tail"))
-                fixture.releasePrepared()
-                val received = assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(
-                    listOf(event, tail), event.id, linkPreviewEnabled = true)).value
-                assertEquals("preview-quoted", received?.text)
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
-                    fixture.verifyPreviewMetadata(runtime, downloaded = false, includeTail = true)
-                })
-                assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(
-                    listOf(event, tail), event.id, linkPreviewEnabled = true)).value)
-                fixture.verifyProcessedText(tail, "tail")
             }
         }
     }
@@ -10972,8 +10779,7 @@ class NotificationProcessorNativeTest {
                         assertIs<Either.Right<*>>(fixture.open { fixture.verifyAssets(it) })
                     }
                     if (account["previewEvents"]?.jsonPrimitive?.boolean == true) {
-                        assertIs<Either.Right<*>>(fixture.open { fixture.verifyPreviewMetadata(it,
-                            downloaded = account["linkPreviewEnabled"]?.jsonPrimitive?.boolean == true) })
+                        assertIs<Either.Right<*>>(fixture.open { fixture.verifyPreviewMetadata(it) })
                     }
                     if (account["multipartEvents"]?.jsonPrimitive?.boolean == true) {
                         assertIs<Either.Right<*>>(fixture.open { fixture.verifyMultipart(it, edited = true) })
@@ -11642,7 +11448,7 @@ class NotificationProcessorNativeTest {
                 MessageContent.Text("preview-quoted", quotedMessageReference = MessageContent.QuoteReference("first", hash, false)))))
         }
 
-        suspend fun verifyPreviewMetadata(runtime: AppleAccountRuntime, image: Boolean = true, complete: Boolean = true, downloaded: Boolean = false, includeTail: Boolean = false) {
+        suspend fun verifyPreviewMetadata(runtime: AppleAccountRuntime, image: Boolean = true, complete: Boolean = true, includeTail: Boolean = false) {
             val database = runtime.database
             val content = assertIs<MessageEntityContent.Text>(
                 assertIs<MessageEntity.Regular>(database.messageDAO.getMessageById("first", CONVERSATION_ID)).content)
@@ -11652,13 +11458,7 @@ class NotificationProcessorNativeTest {
             assertEquals("summary", preview.summary)
             assertEquals("https://example.com/permanent", preview.permanentUrl)
             assertEquals(SELF.toDao(), content.mentions.single().userId)
-            if (downloaded) {
-                val path = checkNotNull(preview.imageLocalPath).toPath()
-                assertEquals(ASSET_TEXT, FileSystem.SYSTEM.read(path) { readUtf8() })
-                val asset = checkNotNull(database.assetDAO.getAssetByKey("preview-image").first())
-                assertEquals(path.toString(), asset.dataPath)
-                assertEquals(ASSET_TEXT.encodeToByteArray().size.toLong(), asset.dataSize)
-            } else assertTrue(preview.imageLocalPath.isNullOrEmpty())
+            assertTrue(preview.imageLocalPath.isNullOrEmpty())
             if (image) {
                 assertEquals("preview-image", preview.imageAssetKey)
                 assertEquals("token-preview-image", preview.imageAssetToken)
@@ -11666,7 +11466,7 @@ class NotificationProcessorNativeTest {
                 assertContentEquals(if (complete) KEY else byteArrayOf(), preview.imageOtrKey?.hexToByteArray())
                 assertContentEquals(assetHash, preview.imageSha256?.hexToByteArray())
             }
-            if (!downloaded) assertTrue(database.assetDAO.getAssets().isEmpty())
+            assertTrue(database.assetDAO.getAssets().isEmpty())
             val quote = assertIs<MessageEntityContent.Text>(
                 assertIs<MessageEntity.Regular>(database.messageDAO.getMessageById("preview-quoted", CONVERSATION_ID)).content)
             assertEquals(true, quote.quotedMessage?.isVerified)
@@ -12624,8 +12424,6 @@ class NotificationProcessorNativeTest {
             fetchProfilesRequest: (suspend (ListUserRequest) -> ListUsersDTO)? = null,
             refreshSession: ((AppleAccountRuntime) -> SessionRefreshSuggestedEventHandler)? = null,
             allowedFileExtensions: List<String>? = null,
-            linkPreviewEnabled: Boolean = false,
-            downloadPreview: (suspend (okio.Sink) -> Unit)? = null,
             deleteFile: (String) -> Unit = { FileSystem.SYSTEM.delete(it.toPath(), mustExist = false) },
             hasCredential: (suspend (com.wire.kalium.cryptography.MLSCiphersuite) -> Boolean)? = null,
             transactionCheckpoint: suspend (String) -> Unit = {},
@@ -12716,19 +12514,7 @@ class NotificationProcessorNativeTest {
                     } catch (failure: KaliumException) { NetworkResponse.Error(failure) }
                 },
                 deleteFile = deleteFile,
-                assetDirectory = runtime.assetDirectory,
-                assetApi = object : com.wire.kalium.network.api.base.authenticated.asset.AssetApi by runtime.network.assetApi {
-                    override suspend fun downloadAsset(assetId: String, assetDomain: String?, assetToken: String?, tempFileSink: okio.Sink)
-                        : NetworkResponse<Unit> {
-                        assertEquals("preview-image", assetId)
-                        assertEquals(SELF.domain, assetDomain)
-                        assertEquals("token-preview-image", assetToken)
-                        if (downloadPreview == null) return NetworkResponse.Error(KaliumException.NoNetwork())
-                        downloadPreview(tempFileSink)
-                        return NetworkResponse.Success(Unit, emptyMap(), 200)
-                    }
-                },
-                options = ReceivingOptions(linkPreviewEnabled = linkPreviewEnabled, fileRestrictionState = allowedFileExtensions?.let {
+                options = ReceivingOptions(fileRestrictionState = allowedFileExtensions?.let {
                     com.wire.kalium.logic.featureFlags.BuildFileRestrictionState.AllowSome(it)
                 } ?: com.wire.kalium.logic.featureFlags.BuildFileRestrictionState.NoRestriction),
                 conversationApi = conversationApi,

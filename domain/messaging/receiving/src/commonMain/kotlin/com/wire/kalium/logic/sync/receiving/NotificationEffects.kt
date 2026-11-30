@@ -82,7 +82,6 @@ internal class NotificationEffects(
     private val mlsEnabled: Boolean,
     private val options: ReceivingOptions,
     private val deleteFile: (String) -> Unit,
-    private val previewImages: ReceivedLinkPreviewImages,
     private val serverConfigLinks: com.wire.kalium.logic.configuration.server.ServerConfig.Links,
 ) {
     @Suppress("LongMethod", "CyclomaticComplexMethod")
@@ -129,7 +128,6 @@ internal class NotificationEffects(
                 persistMessage = persistMessage,
                 userConfig = userConfigRepository,
                 deleteFile = deleteFile,
-                previewImages = previewImages,
                 calls = calls,
                 meetingAlerts = meetingAlerts,
             )
