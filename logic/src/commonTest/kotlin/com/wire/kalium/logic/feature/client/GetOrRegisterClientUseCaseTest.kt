@@ -363,14 +363,14 @@ class GetOrRegisterClientUseCaseTest {
             } returns result
         }
 
-        suspend fun withPersistHasConsumableNotifications(hasConsumableNotifications: Boolean) = apply {
+        suspend fun withPersistHasConsumableNotifications(hasConsumableNotifications: Boolean): Arrangement = apply {
             everySuspend {
                 clientRepository.persistClientHasConsumableNotifications(hasConsumableNotifications)
             } returns Either.Right(Unit)
             return this
         }
 
-        suspend fun withClearHasConsumableNotifications(result: Either<StorageFailure, Unit>) = apply {
+        suspend fun withClearHasConsumableNotifications(result: Either<StorageFailure, Unit>): Arrangement = apply {
             everySuspend {
                 clientRepository.clearClientHasConsumableNotifications()
             } returns result

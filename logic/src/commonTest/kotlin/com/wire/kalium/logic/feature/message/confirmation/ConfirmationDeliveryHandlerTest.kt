@@ -29,7 +29,7 @@ import com.wire.kalium.logic.data.conversation.ConversationRepository
 import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.feature.message.MessageOperationResult
 import com.wire.kalium.logic.framework.TestMessage
-import com.wire.kalium.logic.sync.SyncManager
+import com.wire.kalium.logic.sync.SyncStateObserver
 import dev.mokkery.MockMode
 import dev.mokkery.answering.calls
 import dev.mokkery.answering.returns
@@ -274,7 +274,7 @@ class ConfirmationDeliveryHandlerTest {
 
     private class Arrangement {
 
-        val syncManager: SyncManager = mock<SyncManager>(mode = MockMode.autoUnit)
+        val syncManager: SyncStateObserver = mock<SyncStateObserver>(mode = MockMode.autoUnit)
         val sendDeliverSignal: SendDeliverSignalUseCase = mock<SendDeliverSignalUseCase>(mode = MockMode.autoUnit)
         val conversationRepository = mock<ConversationRepository>(mode = MockMode.autoUnit)
 

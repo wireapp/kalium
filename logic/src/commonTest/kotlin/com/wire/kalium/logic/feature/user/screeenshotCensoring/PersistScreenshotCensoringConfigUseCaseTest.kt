@@ -95,7 +95,7 @@ class PersistScreenshotCensoringConfigUseCaseTest {
 
         val persistScreenshotCensoringConfig = PersistScreenshotCensoringConfigUseCaseImpl(userPropertyRepository)
 
-        suspend fun withSuccessfulCall() = apply {
+        suspend fun withSuccessfulCall(): Arrangement = apply {
             everySuspend {
                 userPropertyRepository.setScreenshotCensoringEnabled()
             } returns Either.Right(Unit)
@@ -103,7 +103,7 @@ class PersistScreenshotCensoringConfigUseCaseTest {
             return this
         }
 
-        suspend fun withSuccessfulDeleteCall() = apply {
+        suspend fun withSuccessfulDeleteCall(): Arrangement = apply {
             everySuspend {
                 userPropertyRepository.deleteScreenshotCensoringProperty()
             } returns Either.Right(Unit)
@@ -111,7 +111,7 @@ class PersistScreenshotCensoringConfigUseCaseTest {
             return this
         }
 
-        suspend fun withFailureToCallRepo() = apply {
+        suspend fun withFailureToCallRepo(): Arrangement = apply {
             everySuspend {
                 userPropertyRepository.setScreenshotCensoringEnabled()
             } returns Either.Left(CoreFailure.Unknown(RuntimeException("Some error")))
@@ -119,7 +119,7 @@ class PersistScreenshotCensoringConfigUseCaseTest {
             return this
         }
 
-        suspend fun withFailureToDeleteInRepo() = apply {
+        suspend fun withFailureToDeleteInRepo(): Arrangement = apply {
             everySuspend {
                 userPropertyRepository.deleteScreenshotCensoringProperty()
             } returns Either.Left(CoreFailure.Unknown(RuntimeException("Some error")))

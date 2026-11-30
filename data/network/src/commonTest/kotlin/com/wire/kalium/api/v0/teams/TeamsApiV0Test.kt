@@ -19,7 +19,7 @@
 package com.wire.kalium.api.v0.teams
 
 import com.wire.kalium.api.ApiTest
-import com.wire.kalium.api.json.model.ErrorResponseJson
+import com.wire.kalium.mocks.responses.ErrorResponseJson
 import com.wire.kalium.mocks.responses.ServiceDetailsResponseJson
 import com.wire.kalium.mocks.responses.TeamsResponsesJson
 import com.wire.kalium.network.api.authenticated.teams.PasswordRequest

@@ -19,10 +19,10 @@
 package com.wire.kalium.api.v0.user.register
 
 import com.wire.kalium.api.ApiTest
-import com.wire.kalium.api.json.model.ErrorResponseJson
 import com.wire.kalium.mocks.extensions.toJsonString
 import com.wire.kalium.mocks.mocks.user.UserMocks
 import com.wire.kalium.mocks.responses.ActivationRequestJson
+import com.wire.kalium.mocks.responses.ErrorResponseJson
 import com.wire.kalium.mocks.responses.RegisterAccountJson
 import com.wire.kalium.mocks.responses.RequestActivationCodeJson
 import io.ktor.http.HttpStatusCode

@@ -17,6 +17,7 @@
  */
 package com.wire.kalium.logic.feature.analytics
 
+import com.wire.kalium.logic.sync.SyncStateObserver
 import kotlin.uuid.Uuid
 import com.wire.kalium.logger.KaliumLogger
 import com.wire.kalium.logic.cache.SelfConversationIdProvider
@@ -30,7 +31,6 @@ import com.wire.kalium.messaging.sending.MessageSender
 import com.wire.kalium.common.functional.flatMap
 import com.wire.kalium.common.functional.foldToEitherWhileRight
 import com.wire.kalium.common.logger.kaliumLogger
-import com.wire.kalium.logic.sync.SyncManager
 import kotlin.time.Clock
 
 public interface AnalyticsIdentifierManager {
@@ -58,7 +58,7 @@ internal fun AnalyticsIdentifierManager(
     selfUserId: UserId,
     selfClientIdProvider: CurrentClientIdProvider,
     selfConversationIdProvider: SelfConversationIdProvider,
-    syncManager: SyncManager,
+    syncManager: SyncStateObserver,
     defaultLogger: KaliumLogger = kaliumLogger
 ) = object : AnalyticsIdentifierManager {
 

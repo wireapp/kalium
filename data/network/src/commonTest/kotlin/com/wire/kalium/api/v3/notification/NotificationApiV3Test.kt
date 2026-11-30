@@ -20,7 +20,7 @@ package com.wire.kalium.api.v3.notification
 
 import com.wire.kalium.api.ApiTest
 import com.wire.kalium.api.TEST_BACKEND_CONFIG
-import com.wire.kalium.api.json.model.ErrorResponseJson
+import com.wire.kalium.mocks.responses.ErrorResponseJson
 import com.wire.kalium.network.AuthenticatedWebSocketClient
 import com.wire.kalium.network.api.v3.authenticated.NotificationApiV3
 import com.wire.kalium.network.exceptions.KaliumException

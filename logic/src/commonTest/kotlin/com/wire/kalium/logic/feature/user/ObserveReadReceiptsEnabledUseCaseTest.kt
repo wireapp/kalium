@@ -81,7 +81,7 @@ class ObserveReadReceiptsEnabledUseCaseTest {
 
         val observeReadReceiptsEnabled = ObserveReadReceiptsEnabledUseCaseImpl(userPropertyRepository)
 
-        suspend fun withSuccessfulState() = apply {
+        suspend fun withSuccessfulState(): Arrangement = apply {
             everySuspend {
                 userPropertyRepository.observeReadReceiptsStatus()
             } returns flowOf(Either.Right(true))
@@ -89,7 +89,7 @@ class ObserveReadReceiptsEnabledUseCaseTest {
             return this
         }
 
-        suspend fun withFailureState() = apply {
+        suspend fun withFailureState(): Arrangement = apply {
             everySuspend {
                 userPropertyRepository.observeReadReceiptsStatus()
             } returns flowOf(Either.Left(StorageFailure.DataNotFound))
