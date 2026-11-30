@@ -33,6 +33,7 @@ import com.wire.kalium.logic.test_util.TestKaliumDispatcher
 import com.wire.kalium.logic.util.ServerTimeHandler
 import com.wire.kalium.network.api.base.authenticated.notification.WebSocketEvent
 import dev.mokkery.answering.returns
+import dev.mokkery.answering.sequentiallyReturns
 import dev.mokkery.every
 import dev.mokkery.everySuspend
 import dev.mokkery.matcher.any
@@ -53,6 +54,8 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertIs
+import kotlin.time.Clock
+import kotlin.time.Instant
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class EventGathererTest {
@@ -220,6 +223,52 @@ class EventGathererTest {
         }
 
     @Test
+    fun givenNoLastSavedEventIdAndRecentEmptyStreamMarker_whenGathering_thenShouldReceiveLiveEventsAndRefreshMarker() =
+        runTest(testScope) {
+            val (arrangement, eventGatherer) = Arrangement()
+                .withLastEventIdReturning(Either.Left(StorageFailure.DataNotFound))
+                .withRecentEmptyNotificationStreamMarker(true)
+                .withMarkNotificationStreamEmptyReturning(Either.Right(Unit))
+                .withLocalEventsReturning(flowOf(listOf()))
+                .withLiveEventsReturning(Either.Right(flowOf(IncrementalSyncPhase.ReadyToProcess)))
+                .arrange()
+
+            eventGatherer.gatherEvents().test {
+                assertIs<EventStreamData.IsUpToDate>(awaitItem())
+                cancelAndIgnoreRemainingEvents()
+            }
+
+            verifySuspend(VerifyMode.exactly(1)) {
+                arrangement.eventRepository.liveEvents()
+            }
+            verifySuspend(VerifyMode.exactly(1)) {
+                arrangement.eventRepository.markNotificationStreamEmpty(Arrangement.NOW)
+            }
+        }
+
+    @Test
+    fun givenPendingEventsProvideCursor_whenConnectingFromEmptyStream_thenShouldNotRefreshMarker() = runTest(testScope) {
+        val (arrangement, eventGatherer) = Arrangement()
+            .withLastEventIdReturningSequentially(
+                Either.Left(StorageFailure.DataNotFound),
+                Either.Right("firstPendingEventId"),
+            )
+            .withRecentEmptyNotificationStreamMarker(true)
+            .withLocalEventsReturning(flowOf(listOf()))
+            .withLiveEventsReturning(Either.Right(flowOf(IncrementalSyncPhase.ReadyToProcess)))
+            .arrange()
+
+        eventGatherer.gatherEvents().test {
+            assertIs<EventStreamData.IsUpToDate>(awaitItem())
+            cancelAndIgnoreRemainingEvents()
+        }
+
+        verifySuspend(VerifyMode.not) {
+            arrangement.eventRepository.markNotificationStreamEmpty(any())
+        }
+    }
+
+    @Test
     fun givenSomeEventsThenNoEvents_whenGathering_thenUpToDateIsEmitted() = runTest {
         val event1 = TestEvent.memberJoin().wrapInEnvelope()
 
@@ -246,6 +295,7 @@ class EventGathererTest {
 
         companion object {
             val testScope = TestKaliumDispatcher.main
+            val NOW: Instant = Instant.fromEpochMilliseconds(1_796_000_000_000)
         }
 
         val eventRepository = mock<EventRepository>()
@@ -255,7 +305,26 @@ class EventGathererTest {
         init {
             runBlocking {
                 withIsClientAsyncNotificationsCapableReturning(false)
+                withRecentEmptyNotificationStreamMarker(false)
             }
+        }
+
+        suspend fun withRecentEmptyNotificationStreamMarker(result: Boolean) = apply {
+            everySuspend {
+                eventRepository.hasRecentEmptyNotificationStreamMarker(any())
+            } returns result
+        }
+
+        suspend fun withMarkNotificationStreamEmptyReturning(either: Either<StorageFailure, Unit>) = apply {
+            everySuspend {
+                eventRepository.markNotificationStreamEmpty(any())
+            } returns either
+        }
+
+        suspend fun withLastEventIdReturningSequentially(vararg results: Either<StorageFailure, String>) = apply {
+            everySuspend {
+                eventRepository.lastSavedEventId()
+            } sequentiallyReturns results.toList()
         }
 
         fun withIsClientAsyncNotificationsCapableReturning(value: Boolean) = apply {
@@ -285,6 +354,9 @@ class EventGathererTest {
         fun arrange() = this to EventGathererImpl(
             isClientAsyncNotificationsCapableProvider = isClientAsyncNotificationsCapableProvider,
             eventRepository = eventRepository,
+            clock = object : Clock {
+                override fun now(): Instant = NOW
+            },
         )
     }
 }
