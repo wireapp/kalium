@@ -11713,8 +11713,10 @@ class NotificationProcessorNativeTest {
             assertEquals(true, content.quotedMessage?.isVerified)
             assertEquals("first", content.quotedMessageId)
             if (edited) assertTrue(content.mentions.isEmpty()) else assertEquals(SELF.toDao(), content.mentions.single().userId)
-            // The app currently omits multipart previews when mapping rows back to the model.
-            assertTrue(content.linkPreview.isEmpty())
+            if (edited) assertTrue(content.linkPreview.isEmpty()) else content.linkPreview.single().let { preview ->
+                assertEquals("https://example.com", preview.url)
+                assertEquals("preview", preview.title)
+            }
             assertEquals(if (edited) null else "preview", sqlValue("SELECT title FROM MessageLinkPreview WHERE message_id = '$id'"))
             assertEquals(listOf("cell-two", "cell-one"), content.attachments.map { it.assetId })
             assertEquals(listOf("cell-two", "cell-one"), database.messageAttachments.getAttachments(id, CONVERSATION_ID).map { it.assetId })
