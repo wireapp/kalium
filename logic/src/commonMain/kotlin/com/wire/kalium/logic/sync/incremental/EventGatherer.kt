@@ -20,8 +20,9 @@ package com.wire.kalium.logic.sync.incremental
 
 import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.common.error.StorageFailure
-import com.wire.kalium.common.functional.flatMap
-import com.wire.kalium.common.functional.mapLeft
+import com.wire.kalium.common.functional.Either
+import com.wire.kalium.common.functional.fold
+import com.wire.kalium.common.functional.map
 import com.wire.kalium.common.functional.onFailure
 import com.wire.kalium.common.functional.onSuccess
 import com.wire.kalium.common.logger.kaliumLogger
@@ -41,6 +42,8 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.transform
+import kotlin.time.Clock
+import kotlin.time.Instant
 
 /**
  * Orchestrates the reception of events from remote sources,
@@ -69,6 +72,7 @@ internal interface EventGatherer {
 internal class EventGathererImpl(
     private val isClientAsyncNotificationsCapableProvider: IsClientAsyncNotificationsCapableProvider,
     private val eventRepository: EventRepository,
+    private val clock: Clock = Clock.System,
     logger: KaliumLogger = kaliumLogger,
 ) : EventGatherer {
 
@@ -112,15 +116,40 @@ internal class EventGathererImpl(
         eventRepository.liveEvents()
     } else {
         // in the old system we fetch pending events from the notification stream based on last saved event id
-        eventRepository.lastSavedEventId().flatMap {
-            eventRepository.liveEvents()
-        }.mapLeft {
-            when (it) {
-                is StorageFailure.DataNotFound -> // last saved event ID not found, perform slow sync again to get it
-                    CoreFailure.SyncEventOrClientNotFound
-
-                else -> it
+        eventRepository.lastSavedEventId().fold({ failure ->
+            when {
+                failure !is StorageFailure.DataNotFound -> Either.Left(failure)
+                eventRepository.hasRecentEmptyNotificationStreamMarker(clock.now()) -> liveEventsFromEmptyNotificationStream()
+                // last saved event ID not found, perform slow sync again to get it
+                else -> Either.Left(CoreFailure.SyncEventOrClientNotFound)
             }
+        }, {
+            eventRepository.liveEvents()
+        })
+    }
+
+    /**
+     * Pending events are fetched from the beginning of the stream. If they still provide no cursor, the marker
+     * is refreshed so its age measures time spent offline, not time since the last slow sync.
+     */
+    private suspend fun liveEventsFromEmptyNotificationStream(): Either<CoreFailure, Flow<IncrementalSyncPhase>> {
+        val connectingAt = clock.now()
+        var hasRefreshedMarker = false
+        return eventRepository.liveEvents().map { phases ->
+            phases.onEach { phase ->
+                if (phase == IncrementalSyncPhase.ReadyToProcess && !hasRefreshedMarker) {
+                    hasRefreshedMarker = true
+                    refreshEmptyNotificationStreamMarker(connectingAt)
+                }
+            }
+        }
+    }
+
+    private suspend fun refreshEmptyNotificationStreamMarker(connectingAt: Instant) {
+        val hasNoCursor = eventRepository.lastSavedEventId().fold({ it is StorageFailure.DataNotFound }, { false })
+        if (hasNoCursor) {
+            eventRepository.markNotificationStreamEmpty(connectingAt)
+                .onFailure { logger.w("$TAG Unable to refresh the empty notification stream marker: $it") }
         }
     }
 

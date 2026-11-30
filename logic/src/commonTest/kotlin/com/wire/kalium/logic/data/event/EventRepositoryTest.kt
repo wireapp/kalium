@@ -46,6 +46,7 @@ import com.wire.kalium.network.api.authenticated.notification.NotificationRespon
 import com.wire.kalium.network.api.authenticated.notification.SynchronizationDataDTO
 import com.wire.kalium.network.api.base.authenticated.notification.NotificationApi
 import com.wire.kalium.network.api.base.authenticated.notification.WebSocketEvent
+import com.wire.kalium.network.api.model.GenericAPIErrorResponse
 import com.wire.kalium.network.exceptions.KaliumException
 import com.wire.kalium.network.tools.KtxSerializer
 import com.wire.kalium.network.utils.NetworkResponse
@@ -75,6 +76,7 @@ import kotlinx.coroutines.flow.consumeAsFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Instant
 
 class EventRepositoryTest {
@@ -113,6 +115,60 @@ class EventRepositoryTest {
 
         val result = eventRepository.lastSavedEventId()
         result.shouldSucceed { assertEquals(eventId, it) }
+    }
+
+    @Test
+    fun givenNoNotificationVisibleToClient_whenFetchingMostRecentEventId_thenShouldFailWithNotificationStreamEmpty() = runTest {
+        val notificationsNotFound = KaliumException.InvalidRequestError(
+            GenericAPIErrorResponse(code = 404, message = "Some notifications not found", label = "not-found")
+        )
+        val (_, eventRepository) = Arrangement()
+            .withMostRecentNotificationReturning(NetworkResponse.Error(notificationsNotFound))
+            .arrange()
+
+        eventRepository.fetchMostRecentEventId()
+            .shouldFail {
+                assertIs<CoreFailure.NotificationStreamEmpty>(it)
+            }
+    }
+
+    @Test
+    fun givenNotFoundWithOtherLabel_whenFetchingMostRecentEventId_thenShouldPropagateServerFailure() = runTest {
+        val (_, eventRepository) = Arrangement()
+            .withMostRecentNotificationReturning(NetworkResponse.Error(TestNetworkException.notFound))
+            .arrange()
+
+        eventRepository.fetchMostRecentEventId()
+            .shouldFail {
+                assertIs<NetworkFailure.ServerMiscommunication>(it)
+            }
+    }
+
+    @Test
+    fun givenClearingLastSavedEventId_whenCleared_thenShouldAlsoClearEmptyNotificationStreamMarker() = runTest {
+        val (arrangement, eventRepository) = Arrangement().arrange()
+
+        eventRepository.clearLastSavedEventId()
+
+        verifySuspend(VerifyMode.exactly(1)) {
+            arrangement.metaDAO.deleteValue(LAST_SAVED_EVENT_ID_KEY)
+        }
+        verifySuspend(VerifyMode.exactly(1)) {
+            arrangement.metaDAO.deleteValue(NOTIFICATION_STREAM_EMPTY_SINCE_KEY)
+        }
+    }
+
+    @Test
+    fun givenEmptyStreamMarker_whenCheckingIfRecent_thenOnlyAgesWithinMaxAgeAreRecent() = runTest {
+        val markedAt = Instant.fromEpochMilliseconds(MARKED_AT_MILLIS)
+        val maxAge = EventRepository.EMPTY_NOTIFICATION_STREAM_MARKER_MAX_AGE
+        val (_, eventRepository) = Arrangement()
+            .withStoredValue(NOTIFICATION_STREAM_EMPTY_SINCE_KEY, MARKED_AT_MILLIS.toString())
+            .arrange()
+
+        assertTrue(eventRepository.hasRecentEmptyNotificationStreamMarker(markedAt + maxAge))
+        assertFalse(eventRepository.hasRecentEmptyNotificationStreamMarker(markedAt + maxAge + 1.milliseconds))
+        assertFalse(eventRepository.hasRecentEmptyNotificationStreamMarker(markedAt - 1.milliseconds))
     }
 
     @Test
@@ -569,6 +625,8 @@ class EventRepositoryTest {
 
     private companion object {
         const val LAST_SAVED_EVENT_ID_KEY = "last_processed_event_id"
+        const val NOTIFICATION_STREAM_EMPTY_SINCE_KEY = "legacy_notification_stream_empty_since"
+        const val MARKED_AT_MILLIS = 1_796_000_000_000L
         val MEMBER_JOIN_EVENT = EventContentDTO.Conversation.MemberJoinDTO(
             MockConversation.NETWORK_ID,
             MockConversation.NETWORK_USER_ID1,
@@ -623,6 +681,18 @@ class EventRepositoryTest {
             everySuspend {
                 notificationApi.notificationsByBatch(any(), any(), any())
             }.returns(result)
+        }
+
+        suspend fun withMostRecentNotificationReturning(result: NetworkResponse<EventResponse>) = apply {
+            everySuspend {
+                notificationApi.mostRecentNotification(any())
+            }.returns(result)
+        }
+
+        suspend fun withStoredValue(key: String, value: String?) = apply {
+            everySuspend {
+                metaDAO.valueByKey(key)
+            }.returns(value)
         }
 
         suspend fun withOldestNotificationReturning(result: NetworkResponse<EventResponseToStore>) = apply {
