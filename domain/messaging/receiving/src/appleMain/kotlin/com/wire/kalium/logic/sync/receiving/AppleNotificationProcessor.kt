@@ -68,8 +68,6 @@ public suspend fun AppleAccountRuntime.notificationProcessor(
         meetingApi = network.meetingApi,
         conversationApi = network.conversationApi,
         deleteFile = { FileSystem.SYSTEM.delete(it.toPath(), mustExist = false) },
-        assetApi = network.assetApi,
-        assetDirectory = assetDirectory,
         clientApi = network.clientApi,
         selfApi = network.selfApi,
         apiVersion = sessionManager.serverConfig().metaData.commonApiVersion.version,

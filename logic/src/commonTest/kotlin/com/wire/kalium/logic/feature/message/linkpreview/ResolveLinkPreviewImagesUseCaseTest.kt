@@ -154,6 +154,22 @@ class ResolveLinkPreviewImagesUseCaseTest {
         }
     }
 
+    @Test
+    fun givenLinkPreviewDisabled_whenInvoked_thenDoesNothing() = runTest {
+        val (arrangement, useCase) = Arrangement(this)
+            .withMessage(TEST_MESSAGE)
+            .arrange(linkPreviewEnabled = false)
+
+        useCase(MockConversation.ID, TEST_MESSAGE.id)
+
+        verifySuspend(VerifyMode.not) {
+            arrangement.messageRepository.getMessageById(any(), any())
+        }
+        verifySuspend(VerifyMode.not) {
+            arrangement.assetRepository.fetchPrivateDecodedAsset(any(), any(), any(), any(), any(), any(), any(), any())
+        }
+    }
+
     private class Arrangement(
         private val scope: CoroutineScope
     ) {
@@ -182,10 +198,10 @@ class ResolveLinkPreviewImagesUseCaseTest {
             } returns Either.Left(NetworkFailure.NoNetworkConnection(null))
         }
 
-        fun arrange() = this to ResolveLinkPreviewImagesUseCaseImpl(
+        fun arrange(linkPreviewEnabled: Boolean = true) = this to ResolveLinkPreviewImagesUseCaseImpl(
             messageRepository = messageRepository,
             assetRepository = assetRepository,
-            scope = scope,
+            linkPreviewEnabled = linkPreviewEnabled,
             dispatcher = scope.testKaliumDispatcher
         )
     }

@@ -120,6 +120,8 @@ import com.wire.kalium.logic.feature.message.linkpreview.GenerateLinkPreviewUseC
 import com.wire.kalium.logic.feature.message.linkpreview.GenerateLinkPreviewUseCaseImpl
 import com.wire.kalium.logic.feature.message.linkpreview.DetectLinkPreviewTargetUseCase
 import com.wire.kalium.logic.feature.message.linkpreview.DetectLinkPreviewTargetUseCaseImpl
+import com.wire.kalium.logic.feature.message.linkpreview.ResolveLinkPreviewImagesUseCase
+import com.wire.kalium.logic.feature.message.linkpreview.ResolveLinkPreviewImagesUseCaseImpl
 import com.wire.kalium.logic.feature.message.receipt.SendConfirmationUseCase
 import com.wire.kalium.logic.feature.selfDeletingMessages.ObserveSelfDeletionTimerSettingsForConversationUseCase
 import com.wire.kalium.logic.feature.sessionreset.ResetSessionUseCase
@@ -704,4 +706,7 @@ public class MessageScope internal constructor(
 
     public val detectLinkPreviewTarget: DetectLinkPreviewTargetUseCase
         get() = DetectLinkPreviewTargetUseCaseImpl()
+
+    public val resolveLinkPreviewImages: ResolveLinkPreviewImagesUseCase
+        get() = ResolveLinkPreviewImagesUseCaseImpl(messageRepository, assetRepository, linkPreviewEnabled, dispatcher)
 }

@@ -84,8 +84,6 @@ class NotificationProcessor(
     private val meetingApi: com.wire.kalium.network.api.base.authenticated.meeting.MeetingApi,
     private val teamsApi: com.wire.kalium.network.api.base.authenticated.TeamsApi,
     private val deleteFile: (String) -> Unit,
-    assetApi: com.wire.kalium.network.api.base.authenticated.asset.AssetApi,
-    assetDirectory: String,
     private val clientApi: com.wire.kalium.network.api.base.authenticated.client.ClientApi,
     private val apiVersion: Int,
     private val selfApi: com.wire.kalium.network.api.base.authenticated.self.SelfApi,
@@ -99,7 +97,6 @@ class NotificationProcessor(
     private var accountInvalidated = false
     private val unpacker = ProteusMessageUnpackerImpl(selfUserId)
     private val events = database.notificationEventStore
-    private val previewImages = ReceivedLinkPreviewImages(options.linkPreviewEnabled, assetApi, assetDirectory)
 
     /**
      * Sync-to-live scan after a bounded catch-up: processes every stored pending event without fetching,
@@ -144,7 +141,6 @@ class NotificationProcessor(
         diagnostics?.stage = "LOAD_QUEUE"
         terminalAccountResult()?.let { return it }
         cleanupConversations()
-        previewImages.cleanupAbandoned(database.assetDAO)
         database.eventDAO.setAllUnprocessedEventsAsPending()
         var scannedId = 0L
         val deferred = mutableSetOf<NotificationDependency>()
@@ -359,21 +355,14 @@ class NotificationProcessor(
             throw failure
         }
         diagnostics?.stage = "PERSIST"
-        return try {
-            NotificationEffects(
-                database = database,
-                selfUserId = selfUserId,
-                mlsEnabled = mls != null,
-                options = options,
-                deleteFile = deleteFile,
-                previewImages = previewImages,
-                serverConfigLinks = serverConfigLinks,
-            ).persist(decoded, verifications)
-        } finally {
-            // SQL may have committed even when withContext reports cancellation. Preserve all
-            // canonical references before deleting files from a failed or interrupted attempt.
-            kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { previewImages.cleanupCreated(database.assetDAO) }
-        }
+        return NotificationEffects(
+            database = database,
+            selfUserId = selfUserId,
+            mlsEnabled = mls != null,
+            options = options,
+            deleteFile = deleteFile,
+            serverConfigLinks = serverConfigLinks,
+        ).persist(decoded, verifications)
     }
 
     @Suppress("CyclomaticComplexMethod", "LongMethod", "LongParameterList")
