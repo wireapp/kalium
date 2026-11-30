@@ -231,16 +231,6 @@ class CoreCryptoCentralImpl(
     private fun requirePkiEnvironment(): PkiEnvironment =
         checkNotNull(pkiEnvironment) { "PKI environment has not been configured" }
 
-    @Suppress("TooGenericExceptionCaught")
-    override suspend fun exportDatabaseCopy(destinationPath: String) {
-        try {
-            com.wire.crypto.exportDatabaseCopy(database, destinationPath)
-        } catch (exception: Exception) {
-            kaliumLogger.e("Exporting crypto database copy failed: $exception")
-            throw exception
-        }
-    }
-
     override suspend fun close(): Unit = withContext(NonCancellable) {
         pkiEnvironmentMutex.withLock {
             closeFailure?.let { throw it }
