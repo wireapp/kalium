@@ -72,7 +72,6 @@ public data class KaliumShareConfiguration(
     public val guestRoomLink: Boolean = true,
     public val selfDeletingMessages: Boolean = true,
     public val drivePermissionsEnabled: Boolean = false,
-    public val linkPreviewEnabled: Boolean = false,
     /** Null allows all file types; a list must match the app's BuildFileRestrictionState.AllowSome. */
     public val allowedFileExtensions: List<String>? = null,
 )
@@ -496,7 +495,6 @@ public class KaliumShareSender(
         guestRoomLink = configuration.guestRoomLink,
         selfDeletingMessages = configuration.selfDeletingMessages,
         drivePermissionsEnabled = configuration.drivePermissionsEnabled,
-        linkPreviewEnabled = configuration.linkPreviewEnabled,
         fileRestrictionState = configuration.allowedFileExtensions?.let {
             BuildFileRestrictionState.AllowSome(it)
         } ?: BuildFileRestrictionState.NoRestriction

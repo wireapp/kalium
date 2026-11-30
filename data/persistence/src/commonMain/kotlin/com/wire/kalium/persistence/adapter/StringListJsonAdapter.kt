@@ -1,6 +1,6 @@
 /*
  * Wire
- * Copyright (C) 2024 Wire Swiss GmbH
+ * Copyright (C) 2026 Wire Swiss GmbH
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -15,10 +15,14 @@
  * You should have received a copy of the GNU General Public License
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
+package com.wire.kalium.persistence.adapter
 
-package com.wire.kalium.api.json.model
+import app.cash.sqldelight.ColumnAdapter
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 
-import com.wire.kalium.mocks.responses.ErrorResponseJson
+internal object StringListJsonAdapter : ColumnAdapter<List<String>, String> {
+    override fun decode(databaseValue: String): List<String> = Json.decodeFromString(databaseValue)
 
-@Deprecated("Use the Mocks one instead", ReplaceWith("com.wire.kalium.mocks.responses.ErrorResponseJson"))
-typealias ErrorResponseJson = ErrorResponseJson
+    override fun encode(value: List<String>): String = Json.encodeToString(value)
+}

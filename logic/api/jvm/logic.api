@@ -4046,6 +4046,7 @@ public final class com/wire/kalium/logic/feature/conversation/ConversationScope 
 	public final fun getGetConversationUnreadEventsCountUseCase ()Lcom/wire/kalium/logic/feature/conversation/GetConversationUnreadEventsCountUseCase;
 	public final fun getGetConversations ()Lcom/wire/kalium/logic/feature/conversation/GetConversationsUseCase;
 	public final fun getGetFavoriteFolder ()Lcom/wire/kalium/logic/feature/conversation/folder/GetFavoriteFolderUseCase;
+	public final fun getGetLocallyDeletedConversationIdsUseCase ()Lcom/wire/kalium/logic/feature/conversation/delete/GetLocallyDeletedConversationIdsUseCase;
 	public final fun getGetMembersToMention ()Lcom/wire/kalium/logic/feature/conversation/MembersToMentionUseCase;
 	public final fun getGetOneToOneConversation ()Lcom/wire/kalium/logic/feature/conversation/GetOneToOneConversationDetailsUseCase;
 	public final fun getGetOrCreateOneToOneConversationUseCase ()Lcom/wire/kalium/logic/feature/conversation/GetOrCreateOneToOneConversationUseCase;
@@ -4889,6 +4890,35 @@ public abstract interface class com/wire/kalium/logic/feature/conversation/creat
 
 public abstract interface class com/wire/kalium/logic/feature/conversation/delete/DeleteConversationLocallyUseCase {
 	public abstract fun invoke (Lcom/wire/kalium/logic/data/id/QualifiedID;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public abstract interface class com/wire/kalium/logic/feature/conversation/delete/GetLocallyDeletedConversationIdsResult {
+}
+
+public final class com/wire/kalium/logic/feature/conversation/delete/GetLocallyDeletedConversationIdsResult$Failure : com/wire/kalium/logic/feature/conversation/delete/GetLocallyDeletedConversationIdsResult {
+	public fun <init> (Lcom/wire/kalium/common/error/CoreFailure;)V
+	public final fun component1 ()Lcom/wire/kalium/common/error/CoreFailure;
+	public final fun copy (Lcom/wire/kalium/common/error/CoreFailure;)Lcom/wire/kalium/logic/feature/conversation/delete/GetLocallyDeletedConversationIdsResult$Failure;
+	public static synthetic fun copy$default (Lcom/wire/kalium/logic/feature/conversation/delete/GetLocallyDeletedConversationIdsResult$Failure;Lcom/wire/kalium/common/error/CoreFailure;ILjava/lang/Object;)Lcom/wire/kalium/logic/feature/conversation/delete/GetLocallyDeletedConversationIdsResult$Failure;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getFailure ()Lcom/wire/kalium/common/error/CoreFailure;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/wire/kalium/logic/feature/conversation/delete/GetLocallyDeletedConversationIdsResult$Success : com/wire/kalium/logic/feature/conversation/delete/GetLocallyDeletedConversationIdsResult {
+	public fun <init> (Ljava/util/List;)V
+	public final fun component1 ()Ljava/util/List;
+	public final fun copy (Ljava/util/List;)Lcom/wire/kalium/logic/feature/conversation/delete/GetLocallyDeletedConversationIdsResult$Success;
+	public static synthetic fun copy$default (Lcom/wire/kalium/logic/feature/conversation/delete/GetLocallyDeletedConversationIdsResult$Success;Ljava/util/List;ILjava/lang/Object;)Lcom/wire/kalium/logic/feature/conversation/delete/GetLocallyDeletedConversationIdsResult$Success;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getConversationIds ()Ljava/util/List;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class com/wire/kalium/logic/feature/conversation/delete/GetLocallyDeletedConversationIdsUseCase {
+	public abstract fun invoke (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public abstract interface class com/wire/kalium/logic/feature/conversation/delete/MarkConversationAsDeletedLocallyUseCase {
@@ -6395,6 +6425,7 @@ public final class com/wire/kalium/logic/feature/message/MessageScope {
 	public final fun getOpenMessageTimeline ()Lcom/wire/kalium/logic/feature/message/OpenMessageTimelineUseCase;
 	public final fun getRemoveMessageDraftUseCase ()Lcom/wire/kalium/logic/feature/message/draft/RemoveMessageDraftUseCase;
 	public final fun getResetSession ()Lcom/wire/kalium/logic/feature/sessionreset/ResetSessionUseCase;
+	public final fun getResolveLinkPreviewImages ()Lcom/wire/kalium/logic/feature/message/linkpreview/ResolveLinkPreviewImagesUseCase;
 	public final fun getRetryFailedMessage ()Lcom/wire/kalium/logic/feature/message/RetryFailedMessageUseCase;
 	public final fun getRetryFailedMessageAndAwait ()Lcom/wire/kalium/logic/feature/message/RetryFailedMessageAndAwaitUseCase;
 	public final fun getSaveMessageDraftUseCase ()Lcom/wire/kalium/logic/feature/message/draft/SaveMessageDraftUseCase;
@@ -6705,10 +6736,6 @@ public final class com/wire/kalium/logic/feature/message/linkpreview/GenerateLin
 	public static synthetic fun invoke$default (Lcom/wire/kalium/logic/feature/message/linkpreview/GenerateLinkPreviewUseCase;Ljava/lang/String;Ljava/util/List;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 }
 
-public abstract interface class com/wire/kalium/logic/feature/message/linkpreview/LinkPreviewImagesResolver {
-	public abstract fun invoke (Lcom/wire/kalium/logic/data/id/QualifiedID;Ljava/lang/String;)V
-}
-
 public final class com/wire/kalium/logic/feature/message/linkpreview/LinkPreviewTarget {
 	public fun <init> (Ljava/lang/String;I)V
 	public final fun component1 ()Ljava/lang/String;
@@ -6723,7 +6750,7 @@ public final class com/wire/kalium/logic/feature/message/linkpreview/LinkPreview
 }
 
 public abstract interface class com/wire/kalium/logic/feature/message/linkpreview/ResolveLinkPreviewImagesUseCase {
-	public abstract fun invoke (Lcom/wire/kalium/logic/data/id/QualifiedID;Ljava/lang/String;)V
+	public abstract fun invoke (Lcom/wire/kalium/logic/data/id/QualifiedID;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public final class com/wire/kalium/logic/feature/message/poll/SendPollMessageUseCase {

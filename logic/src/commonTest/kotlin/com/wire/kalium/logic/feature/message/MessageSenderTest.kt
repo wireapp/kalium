@@ -29,6 +29,7 @@ import com.wire.kalium.logic.feature.asset.AudioNormalizedLoudnessBuilderMock
 import com.wire.kalium.logic.data.asset.UploadedAssetId
 import com.wire.kalium.cryptography.utils.AES256Key
 import com.wire.kalium.cryptography.utils.SHA256Key
+import com.wire.kalium.logic.sync.SyncStateObserver
 import kotlinx.coroutines.awaitCancellation
 import okio.Path.Companion.toPath
 import com.wire.kalium.common.error.CoreFailure
@@ -66,7 +67,6 @@ import com.wire.kalium.logic.framework.TestMessage
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.logic.feature.mls.FakeMLSMissingUsersRejectionHandler
 import com.wire.kalium.logic.framework.TestUser
-import com.wire.kalium.logic.sync.SyncManager
 import com.wire.kalium.logic.sync.receiver.handler.legalhold.LegalHoldHandler
 import com.wire.kalium.logic.util.arrangement.provider.CryptoTransactionProviderArrangement
 import com.wire.kalium.logic.util.arrangement.provider.CryptoTransactionProviderArrangementImpl
@@ -1960,7 +1960,7 @@ class MessageSenderTest {
         val sessionEstablisher = mock<SessionEstablisher>(mode = MockMode.autoUnit)
         val messageEnvelopeCreator: MessageEnvelopeCreator = mock<MessageEnvelopeCreator>(mode = MockMode.autoUnit)
         val mlsMessageCreator: MLSMessageCreator = mock<MLSMessageCreator>(mode = MockMode.autoUnit)
-        val syncManager = mock<SyncManager>(mode = MockMode.autoUnit)
+        val syncManager = mock<SyncStateObserver>(mode = MockMode.autoUnit)
         val syncState = MutableStateFlow<SyncState>(SyncState.Live)
         val userRepository = mock<UserRepository>(mode = MockMode.autoUnit)
         val mlsMissingUsersMessageRejectionHandler = FakeMLSMissingUsersRejectionHandler()

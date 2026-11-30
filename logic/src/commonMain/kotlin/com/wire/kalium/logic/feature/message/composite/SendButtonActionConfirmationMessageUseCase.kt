@@ -25,7 +25,7 @@ import com.wire.kalium.logic.data.id.CurrentClientIdProvider
 import com.wire.kalium.logic.data.message.Message
 import com.wire.kalium.logic.data.message.MessageContent
 import com.wire.kalium.logic.data.user.UserId
-import com.wire.kalium.logic.sync.SyncManager
+import com.wire.kalium.logic.sync.SyncStateObserver
 import com.wire.kalium.messaging.sending.MessageSender
 import com.wire.kalium.messaging.sending.MessageTarget
 import kotlin.time.Clock
@@ -41,7 +41,7 @@ import kotlin.uuid.Uuid
  */
 public class SendButtonActionConfirmationMessageUseCase internal constructor(
     private val messageSender: MessageSender,
-    private val syncManager: SyncManager,
+    private val syncManager: SyncStateObserver,
     private val currentClientIdProvider: CurrentClientIdProvider,
     private val selfUserId: UserId
 ) {

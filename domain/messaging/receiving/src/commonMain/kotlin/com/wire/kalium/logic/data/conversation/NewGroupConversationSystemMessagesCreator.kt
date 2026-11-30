@@ -74,6 +74,7 @@ interface NewGroupConversationSystemMessagesCreator {
         conversationTeamId: String?,
         isCellEnabled: Boolean,
         instant: Instant = Clock.System.now(),
+        messageId: String = LocalId.generate(),
     ): Either<CoreFailure, Unit>
 
     suspend fun conversationAppsAccessIfEnabled(
@@ -101,7 +102,7 @@ class NewGroupConversationSystemMessagesCreatorImpl(
     private val selfUserId: UserId,
 ) : NewGroupConversationSystemMessagesCreator {
 
-    override suspend fun conversationStarted(conversation: ConversationEntity) = run {
+    override suspend fun conversationStarted(conversation: ConversationEntity): Either<CoreFailure, Unit> = run {
         if (!conversation.type.isGroup) {
             return Either.Right(Unit)
         }
@@ -111,7 +112,11 @@ class NewGroupConversationSystemMessagesCreatorImpl(
         )
     }
 
-    override suspend fun conversationStarted(creatorId: UserId, conversation: ConversationResponse, instant: Instant) = run {
+    override suspend fun conversationStarted(
+        creatorId: UserId,
+        conversation: ConversationResponse,
+        instant: Instant
+    ): Either<CoreFailure, Unit> = run {
         if (conversation.type != ConversationResponse.Type.GROUP) {
             return Either.Right(Unit)
         }
@@ -139,7 +144,7 @@ class NewGroupConversationSystemMessagesCreatorImpl(
         )
     )
 
-    override suspend fun conversationReadReceiptStatus(conversation: Conversation) = run {
+    override suspend fun conversationReadReceiptStatus(conversation: Conversation): Either<CoreFailure, Unit> = run {
         if (conversation.type !is Conversation.Type.Group || !isSelfATeamMember()) {
             return Either.Right(Unit)
         }
@@ -151,7 +156,10 @@ class NewGroupConversationSystemMessagesCreatorImpl(
         )
     }
 
-    override suspend fun conversationReadReceiptStatus(conversation: ConversationResponse, instant: Instant) = run {
+    override suspend fun conversationReadReceiptStatus(
+        conversation: ConversationResponse,
+        instant: Instant
+    ): Either<CoreFailure, Unit> = run {
         if (conversation.type != ConversationResponse.Type.GROUP || !isSelfATeamMember()) {
             return Either.Right(Unit)
         }
@@ -260,6 +268,7 @@ class NewGroupConversationSystemMessagesCreatorImpl(
         conversationTeamId: String?,
         isCellEnabled: Boolean,
         instant: Instant,
+        messageId: String,
     ): Either<CoreFailure, Unit> = run {
         if (!isCellEnabled) {
             return Either.Right(Unit)
@@ -269,7 +278,7 @@ class NewGroupConversationSystemMessagesCreatorImpl(
 
         persistMessage(
             Message.System(
-                LocalId.generate(),
+                messageId,
                 if (isViewer) MessageContent.CellViewerAccessMessage else MessageContent.CellEditorAccessMessage,
                 conversationId,
                 instant,

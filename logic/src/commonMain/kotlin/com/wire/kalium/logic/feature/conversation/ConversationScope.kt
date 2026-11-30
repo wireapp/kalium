@@ -29,6 +29,8 @@ import com.wire.kalium.logic.data.connection.ConnectionRepository
 import com.wire.kalium.logic.data.conversation.ConversationGroupRepository
 import com.wire.kalium.logic.data.conversation.ConversationRepository
 import com.wire.kalium.logic.data.conversation.JoinExistingMLSConversationUseCase
+import com.wire.kalium.logic.data.conversation.LocalDeletionRepository
+import com.wire.kalium.logic.data.conversation.LocalDeletionRepositoryImpl
 import com.wire.kalium.logic.data.conversation.mls.PendingActionsRepository
 import com.wire.kalium.logic.data.conversation.MLSConversationRepository
 import com.wire.kalium.logic.data.conversation.NewGroupConversationSystemMessagesCreator
@@ -49,6 +51,7 @@ import com.wire.kalium.logic.data.sync.SlowSyncRepository
 import com.wire.kalium.logic.data.team.TeamRepository
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.data.user.UserRepository
+import com.wire.kalium.logic.sync.SyncStateObserver
 import com.wire.kalium.userstorage.di.UserStorage
 import com.wire.kalium.logic.feature.connection.MarkConnectionRequestAsNotifiedUseCase
 import com.wire.kalium.logic.feature.connection.MarkConnectionRequestAsNotifiedUseCaseImpl
@@ -64,6 +67,8 @@ import com.wire.kalium.logic.feature.conversation.createconversation.GroupConver
 import com.wire.kalium.logic.feature.conversation.delete.DeleteConversationLocallyUseCase
 import com.wire.kalium.logic.feature.conversation.delete.DeleteConversationLocallyUseCaseImpl
 import com.wire.kalium.logic.feature.conversation.delete.DeleteConversationUseCase
+import com.wire.kalium.logic.feature.conversation.delete.GetLocallyDeletedConversationIdsUseCase
+import com.wire.kalium.logic.feature.conversation.delete.GetLocallyDeletedConversationIdsUseCaseImpl
 import com.wire.kalium.logic.feature.conversation.delete.MarkConversationAsDeletedLocallyUseCase
 import com.wire.kalium.logic.feature.conversation.delete.MarkConversationAsDeletedLocallyUseCaseImpl
 import com.wire.kalium.logic.feature.conversation.folder.AddConversationToFavoritesUseCase
@@ -104,7 +109,6 @@ import com.wire.kalium.logic.feature.publicuser.RefreshUsersWithoutMetadataUseCa
 import com.wire.kalium.logic.feature.team.DeleteTeamConversationUseCase
 import com.wire.kalium.logic.feature.team.DeleteTeamConversationUseCaseImpl
 import com.wire.kalium.logic.feature.user.ObserveSelfUserUseCaseImpl
-import com.wire.kalium.logic.sync.SyncManager
 import com.wire.kalium.logic.sync.receiver.conversation.MemberJoinEventHandler
 import com.wire.kalium.logic.sync.receiver.conversation.RenamedConversationEventHandler
 import com.wire.kalium.logic.sync.receiver.handler.CodeUpdateHandlerImpl
@@ -121,7 +125,7 @@ public class ConversationScope internal constructor(
     private val connectionRepository: ConnectionRepository,
     private val userRepository: UserRepository,
     private val conversationFolderRepository: ConversationFolderRepository,
-    private val syncManager: SyncManager,
+    private val syncManager: SyncStateObserver,
     private val mlsConversationRepository: MLSConversationRepository,
     private val currentClientIdProvider: CurrentClientIdProvider,
     private val messageSender: MessageSender,
@@ -367,10 +371,16 @@ public class ConversationScope internal constructor(
         )
 
     public val markConversationAsDeletedLocallyUseCase: MarkConversationAsDeletedLocallyUseCase
-        get() = MarkConversationAsDeletedLocallyUseCaseImpl(conversationRepository)
+        get() = MarkConversationAsDeletedLocallyUseCaseImpl(localDeletionRepository)
+
+    public val getLocallyDeletedConversationIdsUseCase: GetLocallyDeletedConversationIdsUseCase
+        get() = GetLocallyDeletedConversationIdsUseCaseImpl(localDeletionRepository)
 
     public val deleteConversationLocallyUseCase: DeleteConversationLocallyUseCase
-        get() = DeleteConversationLocallyUseCaseImpl(clearConversationContent)
+        get() = DeleteConversationLocallyUseCaseImpl(clearConversationContent, localDeletionRepository)
+
+    private val localDeletionRepository: LocalDeletionRepository
+        get() = LocalDeletionRepositoryImpl(userStorage.database.conversationDAO, userStorage.database.pendingActionDAO)
 
     public val joinConversationViaCode: JoinConversationViaCodeUseCase
         get() = JoinConversationViaCodeUseCase(
