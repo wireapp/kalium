@@ -30,7 +30,7 @@ import com.wire.kalium.logic.data.conversation.ConversationRepository
 import com.wire.kalium.logic.data.conversation.MutedConversationStatus
 import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.id.TeamId
-import com.wire.kalium.logic.sync.SyncManager
+import com.wire.kalium.logic.sync.SyncStateObserver
 import com.wire.kalium.util.time.UNIX_FIRST_DATE
 import dev.mokkery.MockMode
 import dev.mokkery.answering.returns
@@ -419,7 +419,7 @@ class UpdateConversationAccessUseCaseTest {
     private class Arrangement {
         val conversationRepository = mock<ConversationRepository>(mode = MockMode.autoUnit)
         val conversationGroupRepository = mock<ConversationGroupRepository>(mode = MockMode.autoUnit)
-        val syncManager = mock<SyncManager>(mode = MockMode.autoUnit)
+        val syncManager = mock<SyncStateObserver>(mode = MockMode.autoUnit)
 
         val updateConversationAccess: UpdateConversationAccessRoleUseCase = UpdateConversationAccessRoleUseCaseImpl(
             conversationRepository,

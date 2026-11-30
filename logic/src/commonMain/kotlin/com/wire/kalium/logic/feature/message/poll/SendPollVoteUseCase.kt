@@ -29,7 +29,7 @@ import com.wire.kalium.logic.data.message.Message
 import com.wire.kalium.logic.data.message.MessageContent
 import com.wire.kalium.logic.data.message.PollMessageRepository
 import com.wire.kalium.logic.data.user.UserId
-import com.wire.kalium.logic.sync.SyncManager
+import com.wire.kalium.logic.sync.SyncStateObserver
 import com.wire.kalium.messaging.sending.MessageSender
 import com.wire.kalium.util.KaliumDispatcher
 import com.wire.kalium.util.KaliumDispatcherImpl
@@ -47,7 +47,7 @@ import kotlin.uuid.Uuid
 public class SendPollVoteUseCase internal constructor(
     private val messageSender: MessageSender,
     private val pollMessageRepository: PollMessageRepository,
-    private val syncManager: SyncManager,
+    private val syncManager: SyncStateObserver,
     private val currentClientIdProvider: CurrentClientIdProvider,
     private val selfUserId: UserId,
     private val dispatcher: KaliumDispatcher = KaliumDispatcherImpl,

@@ -19,6 +19,7 @@
 package com.wire.kalium.logic.feature.message
 
 import com.wire.kalium.common.functional.flatMap
+import com.wire.kalium.logic.sync.SyncStateObserver
 import com.wire.kalium.messaging.sending.MessageSendFailureHandler
 import com.wire.kalium.messaging.sending.MessageSendFailureHandlerImpl
 import com.wire.kalium.messaging.sending.MessageSenderImpl
@@ -127,7 +128,6 @@ import com.wire.kalium.logic.feature.user.ObserveFileSharingStatusUseCase
 import com.wire.kalium.logic.featureFlags.FeatureSupport
 import com.wire.kalium.logic.sync.SendPendingAssetMessageUseCase
 import com.wire.kalium.logic.sync.SendPendingAssetMessageUseCaseImpl
-import com.wire.kalium.logic.sync.SyncManager
 import com.wire.kalium.logic.sync.receiver.asset.AudioNormalizedLoudnessScheduler
 import com.wire.kalium.logic.sync.receiver.handler.legalhold.LegalHoldHandler
 import com.wire.kalium.logic.util.MessageContentEncoder
@@ -160,7 +160,7 @@ public class MessageScope internal constructor(
     private val assetRepository: AssetRepository,
     private val reactionRepository: ReactionRepository,
     private val receiptRepository: ReceiptRepository,
-    private val syncManager: SyncManager,
+    private val syncManager: SyncStateObserver,
     private val slowSyncRepository: SlowSyncRepository,
     private val messageSendingScheduler: MessageSendingScheduler,
     private val audioNormalizedLoudnessScheduler: AudioNormalizedLoudnessScheduler,

@@ -84,7 +84,7 @@ class PersistReadReceiptsStatusConfigUseCaseTest {
 
         val persistReadReceiptsStatusConfig = PersistReadReceiptsStatusConfigUseCaseImpl(userPropertyRepository)
 
-        suspend fun withSuccessfulCall() = apply {
+        suspend fun withSuccessfulCall(): Arrangement = apply {
             everySuspend {
                 userPropertyRepository.setReadReceiptsEnabled()
             } returns Either.Right(Unit)
@@ -92,7 +92,7 @@ class PersistReadReceiptsStatusConfigUseCaseTest {
             return this
         }
 
-        suspend fun withSuccessfulCallToDelete() = apply {
+        suspend fun withSuccessfulCallToDelete(): Arrangement = apply {
             everySuspend {
                 userPropertyRepository.deleteReadReceiptsProperty()
             } returns Either.Right(Unit)
@@ -100,7 +100,7 @@ class PersistReadReceiptsStatusConfigUseCaseTest {
             return this
         }
 
-        suspend fun withFailureToCallRepo() = apply {
+        suspend fun withFailureToCallRepo(): Arrangement = apply {
             everySuspend {
                 userPropertyRepository.setReadReceiptsEnabled()
             } returns Either.Left(CoreFailure.Unknown(RuntimeException("Some error")))
