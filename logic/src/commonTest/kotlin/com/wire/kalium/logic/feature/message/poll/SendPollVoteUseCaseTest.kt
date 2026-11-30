@@ -26,7 +26,7 @@ import com.wire.kalium.logic.data.message.MessageContent
 import com.wire.kalium.logic.data.message.PollMessageRepository
 import com.wire.kalium.logic.framework.TestClient
 import com.wire.kalium.logic.framework.TestUser
-import com.wire.kalium.logic.sync.SyncManager
+import com.wire.kalium.logic.sync.SyncStateObserver
 import com.wire.kalium.logic.test_util.testKaliumDispatcher
 import com.wire.kalium.messaging.sending.MessageSender
 import com.wire.kalium.util.KaliumDispatcher
@@ -105,7 +105,7 @@ class SendPollVoteUseCaseTest {
     private class Arrangement(dispatcher: KaliumDispatcher) {
         val messageSender = mock<MessageSender>(MockMode.autoUnit)
         val pollMessageRepository = mock<PollMessageRepository>(MockMode.autoUnit)
-        val syncManager = mock<SyncManager>(MockMode.autoUnit)
+        val syncManager = mock<SyncStateObserver>(MockMode.autoUnit)
 
         val useCase = SendPollVoteUseCase(
             messageSender = messageSender,

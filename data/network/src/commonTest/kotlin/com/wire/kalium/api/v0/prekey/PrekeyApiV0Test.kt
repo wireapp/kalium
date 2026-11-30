@@ -21,7 +21,7 @@ package com.wire.kalium.api.v0.prekey
 import com.wire.kalium.api.ApiTest
 import com.wire.kalium.api.json.model.DomainToUserIdToClientToPreKeyMapJson
 import com.wire.kalium.api.json.model.DomainToUserIdToClientsMapJson
-import com.wire.kalium.api.json.model.ErrorResponseJson
+import com.wire.kalium.mocks.responses.ErrorResponseJson
 import com.wire.kalium.network.api.base.authenticated.prekey.ListPrekeysResponse
 import com.wire.kalium.network.api.base.authenticated.prekey.PreKeyApi
 import com.wire.kalium.network.api.authenticated.prekey.PreKeyDTO

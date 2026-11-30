@@ -102,7 +102,7 @@ class NewGroupConversationSystemMessagesCreatorImpl(
     private val selfUserId: UserId,
 ) : NewGroupConversationSystemMessagesCreator {
 
-    override suspend fun conversationStarted(conversation: ConversationEntity) = run {
+    override suspend fun conversationStarted(conversation: ConversationEntity): Either<CoreFailure, Unit> = run {
         if (!conversation.type.isGroup) {
             return Either.Right(Unit)
         }
@@ -112,7 +112,11 @@ class NewGroupConversationSystemMessagesCreatorImpl(
         )
     }
 
-    override suspend fun conversationStarted(creatorId: UserId, conversation: ConversationResponse, instant: Instant) = run {
+    override suspend fun conversationStarted(
+        creatorId: UserId,
+        conversation: ConversationResponse,
+        instant: Instant
+    ): Either<CoreFailure, Unit> = run {
         if (conversation.type != ConversationResponse.Type.GROUP) {
             return Either.Right(Unit)
         }
@@ -140,7 +144,7 @@ class NewGroupConversationSystemMessagesCreatorImpl(
         )
     )
 
-    override suspend fun conversationReadReceiptStatus(conversation: Conversation) = run {
+    override suspend fun conversationReadReceiptStatus(conversation: Conversation): Either<CoreFailure, Unit> = run {
         if (conversation.type !is Conversation.Type.Group || !isSelfATeamMember()) {
             return Either.Right(Unit)
         }
@@ -152,7 +156,10 @@ class NewGroupConversationSystemMessagesCreatorImpl(
         )
     }
 
-    override suspend fun conversationReadReceiptStatus(conversation: ConversationResponse, instant: Instant) = run {
+    override suspend fun conversationReadReceiptStatus(
+        conversation: ConversationResponse,
+        instant: Instant
+    ): Either<CoreFailure, Unit> = run {
         if (conversation.type != ConversationResponse.Type.GROUP || !isSelfATeamMember()) {
             return Either.Right(Unit)
         }

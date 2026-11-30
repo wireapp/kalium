@@ -465,7 +465,6 @@ import com.wire.kalium.logic.sync.SyncExecutor
 import com.wire.kalium.logic.sync.SyncExecutorImpl
 import com.wire.kalium.logic.sync.SyncRetryController
 import com.wire.kalium.logic.sync.SyncSuspension
-import com.wire.kalium.logic.sync.SyncManager
 import com.wire.kalium.logic.sync.SyncShutdownCoordinator
 import com.wire.kalium.logic.sync.SyncStateObserver
 import com.wire.kalium.logic.sync.SyncStateObserverImpl
@@ -1025,6 +1024,7 @@ public class UserSessionScope internal constructor(
             localEventRepository,
             conversationMessageTimerEventHandler,
             userStorage.database.conversationDAO,
+            userStorage.database.memberDAO,
             authenticatedNetworkContainer.conversationApi,
             newConversationMembersRepository,
             userRepository,
@@ -1240,7 +1240,7 @@ public class UserSessionScope internal constructor(
             kaliumFileSystem = kaliumFileSystem,
             refreshConversationsWithoutMetadata = conversations.refreshConversationsWithoutMetadata,
             userSessionScope = this,
-            waitUntilSyncLive = syncManager::waitUntilLive,
+            waitUntilSyncLive = syncStateObserver.value::waitUntilLive,
         )
 
     internal val persistMessage: PersistMessageUseCase
@@ -1344,7 +1344,7 @@ public class UserSessionScope internal constructor(
         get() = SlowSlowSyncCriteriaProviderImpl(clientRepository, logoutRepository)
 
     @Deprecated("Use syncStateObserver instead", ReplaceWith("syncStateObserver"))
-    public val syncManager: SyncManager
+    public val syncManager: SyncStateObserver
         get() = syncStateObserver.value
 
     internal val syncStateObserver: Lazy<SyncStateObserver> = lazy {
@@ -2256,7 +2256,7 @@ public class UserSessionScope internal constructor(
             userId,
             clientIdProvider,
             selfConversationIdProvider,
-            syncManager,
+            syncStateObserver.value,
             userScopedLogger
         )
 
@@ -2534,7 +2534,7 @@ public class UserSessionScope internal constructor(
         get() = slowSyncRepository.slowSyncStatus
 
     public val observeSyncState: ObserveSyncStateUseCase
-        get() = ObserveSyncStateUseCaseImpl(syncManager)
+        get() = ObserveSyncStateUseCaseImpl(syncStateObserver.value)
 
     private val avsSyncStateReporter: AvsSyncStateReporter by lazy {
         AvsSyncStateReporterImpl(
@@ -2606,7 +2606,7 @@ public class UserSessionScope internal constructor(
             connectionRepository,
             userRepository,
             conversationFolderRepository,
-            syncManager,
+            syncStateObserver.value,
             mlsConversationRepository,
             clientIdProvider,
             messages.messageSender,
@@ -2667,7 +2667,7 @@ public class UserSessionScope internal constructor(
             userId,
             assetRepository,
             eventRepository,
-            syncManager,
+            syncStateObserver.value,
             slowSyncRepository,
             messageSendingScheduler,
             selfConversationIdProvider,
@@ -2729,7 +2729,7 @@ public class UserSessionScope internal constructor(
             assetRepository,
             reactionRepository,
             receiptRepository,
-            syncManager,
+            syncStateObserver.value,
             slowSyncRepository,
             messageSendingScheduler,
             audioNormalizedLoudnessScheduler,
@@ -2779,7 +2779,7 @@ public class UserSessionScope internal constructor(
             userRepository,
             userConfigRepository,
             accountRepository,
-            syncManager,
+            syncStateObserver.value,
             assetRepository,
             teamRepository,
             globalScope.sessionRepository,
