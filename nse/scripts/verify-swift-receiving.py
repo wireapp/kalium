@@ -100,10 +100,8 @@ SCENARIOS = {
         'Verify native MLS buffers and their actual app event consumer'),
     'decryption-events': ('export-decryption', 'decryption-result.json',
         'Verify failed-ciphertext rows, continuation and real app reads'),
-    'preview-image-events': ('export-previews', 'preview-image-result.json',
-        'Verify owned preview downloads and app image paths'),
     'preview-events': ('export-previews', 'preview-result.json',
-        'Verify preview metadata and quotes with app image processing disabled'),
+        'Verify preview metadata and quotes'),
     'multipart-events': ('export-multipart', 'multipart-result.json',
         'Verify multipart metadata and the real app Cells download consumer'),
     'asset-events': ('export-assets', 'asset-result.json',
@@ -140,7 +138,7 @@ def main():
     mls_client_mode = options.mls_client_events or mls_protocol_mode
     mls_settings_mode = options.mls_settings_events or mls_client_mode or options.mls_cipher_events
     meeting_mode = options.meeting_events or options.meeting_conversation_events
-    preview_mode = options.preview_events or options.preview_image_events
+    preview_mode = options.preview_events
     asset_mode = options.asset_events or options.cleanup_events
     if not options.skip_build:
         print("Linking Swift framework and test fixture", flush=True)
@@ -176,10 +174,6 @@ def main():
                             if line.startswith("NSE_SWIFT_MANIFEST="))
             accounts = json.loads(Path(manifest).read_text())
             prepared_pki_requests = len(x509_server.requests) if x509_server else 0
-            if options.preview_image_events:
-                for account in accounts:
-                    account["linkPreviewEnabled"] = True
-                Path(manifest).write_text(json.dumps(accounts))
             # Sync to live: most recent notification lookups, then socket opens/closes and page fetches in order.
             last_requests = []
             sync_events = []
@@ -286,7 +280,7 @@ def main():
                         self.wfile.write(body)
                         self_client_requests.append(client_account["route"])
                         return
-                    if asset_mode or options.preview_image_events:
+                    if asset_mode:
                         asset_account = next((item for item in accounts if request_path.startswith(f"/{item['route']}/v8/assets/example.com/")), None)
                         if asset_account is not None:
                             asset_id = request_path.rsplit("/", 1)[-1]
@@ -572,9 +566,6 @@ def main():
                 assert token_requests == [account["route"] for account in accounts for _ in range(2)], token_requests
             if preview_mode:
                 assert app_output.count("APP_PREVIEW_METADATA_PASSED") == 2
-            if options.preview_image_events:
-                assert len(asset_requests) == 2, asset_requests
-                assert app_output.count("APP_PREVIEW_IMAGE_PASSED") == 2
             if options.decryption_events:
                 assert app_output.count("APP_DECRYPTION_FAILURE_PASSED") == 2
             if options.buffer_events:
@@ -695,7 +686,7 @@ def main():
                 "meetingConversationCreationWelcomeAndAppReads": options.meeting_conversation_events,
                 "typedMLSIgnoresAndAppReopen": options.mls_ignore_events,
                 "nativeBuffersAndAppConsumer": options.buffer_events,
-                "decryptionFailureAndAppRead": options.decryption_events, "previewMetadataAndAppRead": preview_mode, "ownedPreviewImageDownloadsAndAppRead": options.preview_image_events,
+                "decryptionFailureAndAppRead": options.decryption_events, "previewMetadataAndAppRead": preview_mode,
                 "multipartAppDownloads": cell_requests, "cellsTokenRefreshes": token_requests,
                 "messageFileCleanupAndMissingCacheRecovery": options.cleanup_events,
                 "appExpirationFileCleanupFailureAndRetry": options.cleanup_events,

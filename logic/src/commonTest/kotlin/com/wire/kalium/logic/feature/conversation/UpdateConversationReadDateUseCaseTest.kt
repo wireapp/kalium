@@ -34,9 +34,9 @@ import com.wire.kalium.logic.feature.message.receipt.SendConfirmationUseCase
 import com.wire.kalium.logic.framework.TestClient
 import com.wire.kalium.logic.framework.TestTeam
 import com.wire.kalium.logic.framework.TestUser
-import com.wire.kalium.logic.sync.SyncManager
 import com.wire.kalium.common.logger.kaliumLogger
 import com.wire.kalium.logic.featureFlags.FeatureSupport
+import com.wire.kalium.logic.sync.SyncStateObserver
 import com.wire.kalium.messaging.sending.MessageSender
 import com.wire.kalium.messaging.sending.MessageTarget
 import dev.mokkery.MockMode
@@ -307,7 +307,7 @@ class UpdateConversationReadDateUseCaseTest {
         val conversationRepository = mock<ConversationRepository>(mode = MockMode.autoUnit)
         val messageSender = mock<MessageSender>(mode = MockMode.autoUnit)
         val receiptMessageRepository = mock<MessageRepository>(mode = MockMode.autoUnit)
-        private val syncManager = mock<SyncManager>(mode = MockMode.autoUnit)
+        private val syncManager = mock<SyncStateObserver>(mode = MockMode.autoUnit)
         private val userPropertyRepository = mock<UserPropertyRepository>(mode = MockMode.autoUnit)
         var sendConfirmation: SendConfirmationUseCase = mock<SendConfirmationUseCase>(mode = MockMode.autoUnit)
         val featureSupport = mock<FeatureSupport>(mode = MockMode.autoUnit)
