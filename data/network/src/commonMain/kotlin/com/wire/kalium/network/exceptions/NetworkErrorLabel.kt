@@ -48,6 +48,8 @@ internal object NetworkErrorLabel {
     const val ENTERPRISE_SERVICE_NOT_ENABLED = "enterprise-service-not-enabled"
     const val MLS_STALE_MESSAGE = "mls-stale-message"
     const val MEETING_NOT_FOUND = "meeting-not-found"
+    const val WRONG_MEETING_PASSWORD = "invalid-meeting-password"
+    const val INVITATION_LINK_FEATURE_UNAVAILABLE = "id-feature-error"
 
     // connection
     const val BAD_CONNECTION_UPDATE = "bad-conn-update"
