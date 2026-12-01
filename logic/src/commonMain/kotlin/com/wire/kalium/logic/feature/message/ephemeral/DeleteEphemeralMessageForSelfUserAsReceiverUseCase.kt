@@ -17,6 +17,7 @@
  */
 package com.wire.kalium.logic.feature.message.ephemeral
 
+import com.wire.kalium.logic.sync.SyncStateObserver
 import kotlin.uuid.Uuid
 import com.wire.kalium.logger.KaliumLogger.Companion.ApplicationFlow.ASSETS
 import com.wire.kalium.common.error.CoreFailure
@@ -40,7 +41,6 @@ import com.wire.kalium.common.functional.onFailure
 import com.wire.kalium.common.functional.onSuccess
 import com.wire.kalium.common.logger.kaliumLogger
 import com.wire.kalium.logic.feature.message.MessageOperationResult
-import com.wire.kalium.logic.sync.SyncManager
 import kotlin.time.Clock
 
 /**
@@ -65,7 +65,7 @@ internal class DeleteEphemeralMessageForSelfUserAsReceiverUseCaseImpl(
     private val messageSender: MessageSender,
     private val selfUserId: UserId,
     private val selfConversationIdProvider: SelfConversationIdProvider,
-    private val syncManager: SyncManager,
+    private val syncManager: SyncStateObserver,
 ) : DeleteEphemeralMessageForSelfUserAsReceiverUseCase {
 
     override suspend fun invoke(conversationId: ConversationId, messageId: String): MessageOperationResult =

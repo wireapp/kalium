@@ -115,21 +115,25 @@ internal open class NotificationApiV0 internal constructor(
     }
 
     @Deprecated("Starting API v8 prefer consumeLiveEvents instead", ReplaceWith("consumeLiveEvents(clientId)"))
-    override suspend fun listenToLiveEvents(clientId: String): NetworkResponse<Flow<WebSocketEvent<EventResponseToStore>>> =
-        mostRecentNotification(clientId).mapSuccess {
-            flow {
-                // TODO: Delete this once we can intercept and handle token refresh when connecting WebSocket
-                //       WebSocket requests are not intercept-able, and they throw
-                //       exceptions when the backend returns 401 instead of triggering a token refresh.
-                //       This call to lastNotification will make sure that if the token is expired, it will be refreshed
-                //       before attempting to open the websocket
+    override suspend fun listenToLiveEvents(clientId: String): NetworkResponse<Flow<WebSocketEvent<EventResponseToStore>>> {
+        // TODO: Delete this once we can intercept and handle token refresh when connecting WebSocket
+        //       WebSocket requests are not intercept-able, and they throw
+        //       exceptions when the backend returns 401 instead of triggering a token refresh.
+        //       This call to lastNotification will make sure that if the token is expired, it will be refreshed
+        //       before attempting to open the websocket. The result is ignored, e.g. it is 404 when the stream is empty.
+        mostRecentNotification(clientId)
+        return NetworkResponse.Success(
+            value = flow {
                 val webSocketSession = authenticatedWebSocketClient.createWebSocketSession(clientId) {
                     setWSSUrl(Url(serverLinks.webSocket), PATH_AWAIT)
                     parameter(CLIENT_QUERY_KEY, clientId)
                 }
                 emitWebSocketEvents(webSocketSession)
-            }
-        }
+            },
+            headers = emptyMap(),
+            httpCode = HttpStatusCode.OK.value
+        )
+    }
 
     override suspend fun consumeLiveEvents(
         clientId: String,

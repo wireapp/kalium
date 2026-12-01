@@ -19,20 +19,20 @@ package com.wire.kalium.logic.util.arrangement
 
 import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.common.functional.Either
-import com.wire.kalium.logic.sync.SyncManager
+import com.wire.kalium.logic.sync.SyncStateObserver
 import dev.mokkery.everySuspend
 import dev.mokkery.MockMode
 import dev.mokkery.answering.returns
 import dev.mokkery.mock
 
 internal interface SyncManagerArrangement {
-        val syncManager: SyncManager
+        val syncManager: SyncStateObserver
 
     suspend fun withWaitUntilLiveOrFailure(result: Either<CoreFailure, Unit>)
 }
 
 internal class SyncManagerArrangementImpl : SyncManagerArrangement {
-        override val syncManager: SyncManager = mock<SyncManager>(mode = MockMode.autoUnit)
+        override val syncManager: SyncStateObserver = mock<SyncStateObserver>(mode = MockMode.autoUnit)
     override suspend fun withWaitUntilLiveOrFailure(result: Either<CoreFailure, Unit>) {
         everySuspend {
             syncManager.waitUntilLiveOrFailure()

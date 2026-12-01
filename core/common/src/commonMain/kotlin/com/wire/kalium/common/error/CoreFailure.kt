@@ -106,6 +106,9 @@ sealed interface CoreFailure {
      */
     data object SyncEventOrClientNotFound : FeatureFailure()
 
+    /** No notification in the legacy stream is visible to this client (`GET /notifications/last` returned 404). */
+    data object NotificationStreamEmpty : FeatureFailure()
+
     /**
      * No common Protocol found in order to establish a conversation between parties.
      * Could be, for example, that the desired user only supports Proteus, but we only support MLS.

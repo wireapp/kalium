@@ -17,6 +17,7 @@
  */
 package com.wire.kalium.logic.data.meeting
 
+import app.cash.turbine.test
 import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.common.error.NetworkFailure
 import com.wire.kalium.common.error.StorageFailure
@@ -50,6 +51,7 @@ import com.wire.kalium.network.api.authenticated.conversation.ConvProtocol
 import com.wire.kalium.network.api.authenticated.conversation.ConversationRenameResponse
 import com.wire.kalium.network.api.authenticated.conversation.ConversationResponse
 import com.wire.kalium.network.api.authenticated.conversation.ConversationResponseDTO
+import com.wire.kalium.network.api.authenticated.meeting.MeetingInvitationsRequest
 import com.wire.kalium.network.api.authenticated.meeting.RotateMeetingLinkRequest
 import com.wire.kalium.network.api.authenticated.meeting.MeetingDTO
 import com.wire.kalium.network.api.authenticated.meeting.MeetingFrequencyDTO
@@ -64,8 +66,9 @@ import com.wire.kalium.persistence.dao.meeting.MeetingDao
 import com.wire.kalium.persistence.dao.meeting.MeetingEntity
 import com.wire.kalium.persistence.dao.meeting.MeetingOccurrenceDetailsEntity
 import com.wire.kalium.persistence.dao.meeting.MeetingOccurrenceEntity
-import com.wire.kalium.persistence.dao.meeting.MeetingReminderEntity
 import com.wire.kalium.persistence.dao.meeting.MeetingOccurrencesGenerator.GenerationLimit
+import com.wire.kalium.persistence.dao.meeting.MeetingParticipantEntity
+import com.wire.kalium.persistence.dao.meeting.MeetingReminderEntity
 import dev.mokkery.MockMode
 import dev.mokkery.answering.returns
 import dev.mokkery.answering.throws
@@ -76,18 +79,16 @@ import dev.mokkery.mock
 import dev.mokkery.verify.VerifyMode
 import dev.mokkery.verifySuspend
 import io.ktor.http.HttpStatusCode
-import app.cash.turbine.test
-import com.wire.kalium.persistence.dao.meeting.MeetingParticipantEntity
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
-import kotlin.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
+import kotlin.time.Instant
 import com.wire.kalium.network.api.model.ConversationId as ApiConversationId
 import com.wire.kalium.network.api.model.MeetingId as NetworkMeetingId
 import com.wire.kalium.network.api.model.UserId as ApiUserId
@@ -1382,6 +1383,178 @@ class MeetingRepositoryTest {
             .arrange()
 
         assertEquals(entities.map { arrangement.meetingMapper.fromDaoToModel(it) }, repository.getMeetingRemindersWithin(start, end))
+    }
+
+    @Test
+    fun givenChangedEmailInvitees_whenUpdating_thenOnlyAddedAndRemovedAddressesUseInvitationEndpoints() = runTest {
+        val meetingId = MeetingId("meeting1", "domain")
+        val meeting = UPDATE_MEETING.copy(invitedEmails = listOf("kept@example.com", "added@example.com"))
+        val response = upsertMeetingResponse(epoch = 1UL).copy(invitedEmails = meeting.invitedEmails)
+        val conversationId = response.conversationId.toModel()
+        val arrangement = Arrangement()
+            .withStoredMeeting(MEETING_ENTITY.copy(
+                meetingId = meetingId.toDao(), conversationId = conversationId.toDao(),
+                invitedEmails = listOf("KEPT@example.com", "removed@example.com")
+            ))
+            .withConversation(meetingConversation(conversationId = conversationId))
+            .withConversationMembers(conversationId, listOf(TestUser.SELF.id) + meeting.otherParticipants)
+            .withUpdateMeetingSuccess(meetingId, meeting, response)
+            .withChangeConversationNameSuccess(conversationId, meeting.title)
+            .withPersistConversationsSuccess()
+            .withInsertOrIgnoreIncompleteUsersSuccess(listOf(response.creatorId.toModel()))
+            .withFetchUsersIfUnknownSuccess(setOf(response.creatorId.toModel()))
+        everySuspend { arrangement.meetingApi.addInvitations(any(), any()) } returns
+            NetworkResponse.Success(Unit, mapOf(), HttpStatusCode.OK.value)
+        everySuspend { arrangement.meetingApi.deleteInvitations(any(), any()) } returns
+            NetworkResponse.Success(Unit, mapOf(), HttpStatusCode.OK.value)
+        val (_, repository) = arrangement.arrange()
+
+        val result = repository.updateMeeting(meetingId, meeting, transactionContext = arrangement.transactionContext)
+
+        assertTrue(result.isRight())
+        verifySuspend(VerifyMode.exactly(1)) {
+            arrangement.meetingApi.addInvitations(meetingId.toApi(), MeetingInvitationsRequest(listOf("added@example.com")))
+            arrangement.meetingApi.deleteInvitations(meetingId.toApi(), MeetingInvitationsRequest(listOf("removed@example.com")))
+            arrangement.meetingDao.upsertMeetings(
+                meetings = listOf(requireNotNull(arrangement.meetingMapper.fromApiToDao(response.toMeetingDTO()))),
+                generateOccurrencesWindow = any(),
+            )
+        }
+        verifySuspend(VerifyMode.exactly(0)) { arrangement.meetingApi.fetchMeeting(any()) }
+    }
+
+    @Test
+    fun givenInvitationRequestFails_whenUpdating_thenFailureIsReturnedAndMeetingIsNotUpdated() = runTest {
+        val meetingId = MeetingId("meeting1", "domain")
+        val arrangement = Arrangement().withStoredMeeting(MEETING_ENTITY.copy(meetingId = meetingId.toDao()))
+        everySuspend { arrangement.meetingApi.addInvitations(any(), any()) } returns NetworkResponse.Error(TestNetworkException.generic)
+        val (_, repository) = arrangement.arrange()
+
+        val result = repository.updateMeeting(
+            meetingId, UPDATE_MEETING.copy(invitedEmails = listOf("added@example.com")),
+            transactionContext = arrangement.transactionContext,
+        )
+
+        assertTrue(result is Either.Left)
+        verifySuspend(VerifyMode.exactly(0)) {
+            arrangement.meetingApi.updateMeeting(any(), any())
+            arrangement.meetingApi.fetchMeeting(any())
+        }
+    }
+
+    @Test
+    fun givenOneInvitationRequestFails_whenUpdating_thenReturnsFailureWithoutFetchingOrUpdatingMeeting() = runTest {
+        listOf(true, false).forEach { removalFails ->
+            val meetingId = MeetingId("meeting1", "domain")
+            val arrangement = Arrangement()
+                .withStoredMeeting(MEETING_ENTITY.copy(
+                    meetingId = meetingId.toDao(),
+                    invitedEmails = listOf("removed@example.com")
+                ))
+            everySuspend { arrangement.meetingApi.addInvitations(any(), any()) } returns if (removalFails) {
+                NetworkResponse.Success(Unit, mapOf(), HttpStatusCode.OK.value)
+            } else {
+                NetworkResponse.Error(TestNetworkException.generic)
+            }
+            everySuspend { arrangement.meetingApi.deleteInvitations(any(), any()) } returns if (removalFails) {
+                NetworkResponse.Error(TestNetworkException.generic)
+            } else {
+                NetworkResponse.Success(Unit, mapOf(), HttpStatusCode.OK.value)
+            }
+            val (_, repository) = arrangement.arrange()
+
+            val result = repository.updateMeeting(
+                meetingId,
+                UPDATE_MEETING.copy(invitedEmails = listOf("added@example.com")),
+                transactionContext = arrangement.transactionContext,
+            )
+
+            assertTrue(result is Either.Left)
+            verifySuspend(VerifyMode.exactly(1)) {
+                arrangement.meetingApi.addInvitations(meetingId.toApi(), MeetingInvitationsRequest(listOf("added@example.com")))
+                arrangement.meetingApi.deleteInvitations(meetingId.toApi(), MeetingInvitationsRequest(listOf("removed@example.com")))
+            }
+            verifySuspend(VerifyMode.exactly(0)) {
+                arrangement.meetingApi.updateMeeting(any(), any())
+                arrangement.meetingApi.fetchMeeting(any())
+                arrangement.meetingDao.upsertMeetings(any(), any(), any())
+            }
+        }
+    }
+
+    @Test
+    fun givenGuestJoinSucceeds_whenJoining_thenPersistConversationAndMeetingWithoutRemovingOtherMeetings() = runTest {
+        val meeting = upsertMeetingResponse()
+        val creatorId = meeting.creatorId.toModel()
+        val (arrangement, repository) = Arrangement()
+            .withPersistConversationsSuccess()
+            .withInsertOrIgnoreIncompleteUsersSuccess(listOf(creatorId))
+            .withFetchUsersIfUnknownSuccess(setOf(creatorId))
+            .arrange()
+        everySuspend { arrangement.meetingApi.joinViaCode("domain", "key", "code", "password") } returns
+            NetworkResponse.Success(meeting, mapOf(), HttpStatusCode.OK.value)
+        val entity = requireNotNull(arrangement.meetingMapper.fromApiToDao(meeting.toMeetingDTO()))
+
+        val result = repository.joinViaCode("domain", "key", "code", "password", arrangement.transactionContext)
+
+        assertEquals(Either.Right(arrangement.meetingMapper.fromDaoToModel(entity)), result)
+        verifySuspend(VerifyMode.exactly(1)) {
+            arrangement.persistConversations(
+                transactionContext = arrangement.transactionContext,
+                conversations = listOf(meeting.conversation),
+                invalidateMembers = true,
+                reason = ConversationSyncReason.Other,
+            )
+            arrangement.meetingDao.upsertMeetings(listOf(entity), any(), false)
+        }
+        verifySuspend(VerifyMode.not) {
+            arrangement.conversationRepository.fetchConversationListDetails(any())
+        }
+    }
+
+    @Test
+    fun givenGuestConversationPersistenceFails_whenJoining_thenDoNotPersistMeeting() = runTest {
+        val meeting = upsertMeetingResponse()
+        val creatorId = meeting.creatorId.toModel()
+        val failure = StorageFailure.DataNotFound
+        val (arrangement, repository) = Arrangement()
+            .withPersistConversationsFailure(failure)
+            .withInsertOrIgnoreIncompleteUsersSuccess(listOf(creatorId))
+            .withFetchUsersIfUnknownSuccess(setOf(creatorId))
+            .arrange()
+        everySuspend { arrangement.meetingApi.joinViaCode("domain", "key", "code", null) } returns
+            NetworkResponse.Success(meeting, mapOf(), HttpStatusCode.OK.value)
+
+        val result = repository.joinViaCode("domain", "key", "code", null, arrangement.transactionContext)
+
+        assertEquals(Either.Left(failure), result)
+        verifySuspend(VerifyMode.exactly(1)) {
+            arrangement.persistConversations(
+                transactionContext = arrangement.transactionContext,
+                conversations = listOf(meeting.conversation),
+                invalidateMembers = true,
+                reason = ConversationSyncReason.Other,
+            )
+        }
+        verifySuspend(VerifyMode.not) {
+            arrangement.conversationRepository.fetchConversationListDetails(any())
+            arrangement.meetingDao.upsertMeetings(any(), any(), any())
+        }
+    }
+
+    @Test
+    fun givenGuestJoinFails_whenJoining_thenDoNotPersistMeetingOrConversation() = runTest {
+        val (arrangement, repository) = Arrangement().arrange()
+        everySuspend { arrangement.meetingApi.joinViaCode("domain", "key", "code", null) } returns
+            NetworkResponse.Error(TestNetworkException.generic)
+
+        val result = repository.joinViaCode("domain", "key", "code", null, arrangement.transactionContext)
+
+        assertIs<Either.Left<CoreFailure>>(result)
+        verifySuspend(VerifyMode.not) {
+            arrangement.persistConversations(any(), any(), any(), any())
+            arrangement.meetingDao.upsertMeetings(any(), any(), any())
+        }
     }
 
     inner class Arrangement {

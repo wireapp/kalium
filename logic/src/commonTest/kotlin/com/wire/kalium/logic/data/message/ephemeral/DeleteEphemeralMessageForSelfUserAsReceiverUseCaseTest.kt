@@ -28,13 +28,13 @@ import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.cache.SelfConversationIdProvider
 import com.wire.kalium.logic.data.asset.AssetRepository
 import com.wire.kalium.logic.data.id.CurrentClientIdProvider
+import com.wire.kalium.logic.sync.SyncStateObserver
 import com.wire.kalium.messaging.sending.MessageTarget
 import com.wire.kalium.logic.feature.message.ephemeral.DeleteEphemeralMessageForSelfUserAsReceiverUseCase
 import com.wire.kalium.logic.feature.message.ephemeral.DeleteEphemeralMessageForSelfUserAsReceiverUseCaseImpl
 import com.wire.kalium.common.error.StorageFailure
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.logic.util.shouldSucceed
-import com.wire.kalium.logic.sync.SyncManager
 import com.wire.kalium.messaging.sending.MessageSender
 import dev.mokkery.answering.returns
 import dev.mokkery.everySuspend
@@ -222,7 +222,7 @@ class DeleteEphemeralMessageForSelfUserAsReceiverUseCaseTest {
         val messageSender = mock<MessageSender>()
         val selfConversationIdProvider = mock<SelfConversationIdProvider>()
         val assetRepository = mock<AssetRepository>()
-        val syncManager = mock<SyncManager>()
+        val syncManager = mock<SyncStateObserver>()
 
         private val useCase: DeleteEphemeralMessageForSelfUserAsReceiverUseCase =
             DeleteEphemeralMessageForSelfUserAsReceiverUseCaseImpl(

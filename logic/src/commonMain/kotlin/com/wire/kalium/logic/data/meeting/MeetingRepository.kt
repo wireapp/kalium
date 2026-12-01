@@ -57,6 +57,7 @@ import com.wire.kalium.network.api.authenticated.conversation.ConvProtocol
 import com.wire.kalium.network.api.authenticated.conversation.ConversationRenameResponse
 import com.wire.kalium.network.api.authenticated.meeting.MeetingDTO
 import com.wire.kalium.network.api.authenticated.meeting.RotateMeetingLinkRequest
+import com.wire.kalium.network.api.authenticated.meeting.MeetingInvitationsRequest
 import com.wire.kalium.network.api.authenticated.meeting.UpsertMeetingResponse
 import com.wire.kalium.network.api.authenticated.meeting.toMeetingDTO
 import com.wire.kalium.network.api.base.authenticated.meeting.MeetingApi
@@ -134,6 +135,14 @@ internal interface MeetingRepository {
     suspend fun getNextMeetingReminder(from: Instant): MeetingReminder?
     suspend fun getMeetingRemindersWithin(startInclusive: Instant, endExclusive: Instant): List<MeetingReminder>
     suspend fun rotateMeetingLink(meetingId: MeetingId, password: String?): Either<CoreFailure, Meeting>
+
+    suspend fun joinViaCode(
+        domain: String,
+        key: String,
+        code: String,
+        password: String?,
+        transactionContext: CryptoTransactionContext,
+    ): Either<CoreFailure, Meeting>
 }
 
 @Suppress("LongParameterList", "TooManyFunctions", "LargeClass")
@@ -320,7 +329,10 @@ internal class MeetingDataSource(
         wrapStorageRequest {
             meetingDAO.getMeeting(meetingId.toDao())
         }.flatMap { meetingEntity ->
-            conversationRepository.getConversationById(conversationId = meetingEntity.conversationId.toModel())
+            updateInvitations(meetingEntity.invitedEmails, meetingId, meeting)
+                .flatMap {
+                    conversationRepository.getConversationById(conversationId = meetingEntity.conversationId.toModel())
+                }
         }.flatMap { conversation ->
             currentMembersForUpdate(conversation).flatMap { currentMembers ->
                 wrapApiRequest {
@@ -367,6 +379,22 @@ internal class MeetingDataSource(
         } else {
             Either.Right(emptyList())
         }
+    }
+
+    private suspend fun updateInvitations(
+        existing: List<String>,
+        meetingId: MeetingId,
+        meeting: UpdateMeeting,
+    ): Either<CoreFailure, Unit> {
+        val toAdd = meeting.invitedEmails.filter { email -> existing.none { it.equals(email, ignoreCase = true) } }
+        val toRemove = existing.filter { email -> meeting.invitedEmails.none { it.equals(email, ignoreCase = true) } }
+        val adding = if (toAdd.isEmpty()) Either.Right(Unit) else wrapApiRequest {
+            meetingApi.addInvitations(meetingId.toApi(), MeetingInvitationsRequest(toAdd))
+        }
+        val removing = if (toRemove.isEmpty()) Either.Right(Unit) else wrapApiRequest {
+            meetingApi.deleteInvitations(meetingId.toApi(), MeetingInvitationsRequest(toRemove))
+        }
+        return adding.flatMap { removing }
     }
 
     private suspend fun updateMembers(
@@ -541,6 +569,36 @@ internal class MeetingDataSource(
     ) : CoreFailure.FeatureFailure()
     data class UpdateConversationNameFailure(val conversationId: ConversationId, val reason: CoreFailure) : CoreFailure.FeatureFailure()
     data object MeetingNotSupportedFailure : CoreFailure.FeatureFailure()
+
+    override suspend fun joinViaCode(
+        domain: String,
+        key: String,
+        code: String,
+        password: String?,
+        transactionContext: CryptoTransactionContext,
+    ): Either<CoreFailure, Meeting> = wrapApiRequest {
+        meetingApi.joinViaCode(domain, key, code, password)
+    }.flatMap { response ->
+        val entity = meetingMapper.fromApiToDao(response.toMeetingDTO())
+            ?: return@flatMap Either.Left(MeetingNotSupportedFailure)
+        val creatorId = entity.creatorId.toModel()
+        userRepository.insertOrIgnoreIncompleteUsers(listOf(creatorId))
+        userRepository.fetchUsersIfUnknownByIds(setOf(creatorId))
+        persistConversations(
+            transactionContext = transactionContext,
+            conversations = listOf(response.conversation),
+            invalidateMembers = true,
+            reason = ConversationSyncReason.Other,
+        ).flatMap {
+            wrapStorageRequest {
+                meetingDAO.upsertMeetings(
+                    meetings = listOf(entity),
+                    generateOccurrencesWindow = GenerationLimit.Window(occurrenceOutdatedThreshold(), occurrenceGenerationUntil())
+                )
+                meetingMapper.fromDaoToModel(entity)
+            }
+        }
+    }
 }
 
 internal data class CreateNewMeetingResult(

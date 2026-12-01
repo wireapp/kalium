@@ -85,7 +85,17 @@ kotlin {
     }
 }
 
+// iOS CI runs this module on several runners. scripts/ios/test-shard.py writes each runner's tests.
+val iosTestShard = providers.gradleProperty("receivingIosTestShardFile")
+    .map { path -> rootProject.file(path).readLines() }
+    .orNull
+
 // Receiving integration tests use the simulator Keychain for account tokens and CoreCrypto.
 tasks.withType<KotlinNativeSimulatorTest>().configureEach {
     standalone.set(false)
+    if (iosTestShard != null) {
+        // An empty include filter would run every test.
+        check(iosTestShard.isNotEmpty()) { "receivingIosTestShardFile lists no tests" }
+        iosTestShard.forEach(filter::includeTestsMatching)
+    }
 }

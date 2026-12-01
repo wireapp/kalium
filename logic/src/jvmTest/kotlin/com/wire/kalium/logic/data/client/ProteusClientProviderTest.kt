@@ -1,20 +1,12 @@
 package com.wire.kalium.logic.data.client
 
-import com.wire.kalium.common.error.StorageFailure
-import com.wire.kalium.common.functional.left
-import com.wire.kalium.common.functional.right
 import com.wire.kalium.cryptography.exceptions.ProteusStorageMigrationException
-import com.wire.kalium.logic.data.id.CurrentClientIdProvider
-import com.wire.kalium.logic.framework.TestClient
 import com.wire.kalium.logic.framework.TestUser
-import com.wire.kalium.logic.util.shouldFail
 import com.wire.kalium.persistence.dbPassphrase.PassphraseStorage
 import com.wire.kalium.util.FileUtil
 import com.wire.kalium.util.KaliumDispatcherImpl
 import dev.mokkery.answering.calls
-import dev.mokkery.answering.returns
 import dev.mokkery.every
-import dev.mokkery.everySuspend
 import dev.mokkery.matcher.any
 import dev.mokkery.mock
 import dev.mokkery.verify.VerifyMode
@@ -31,7 +23,6 @@ import kotlin.io.path.deleteExisting
 import kotlin.io.path.exists
 import kotlin.test.assertFails
 import kotlin.test.assertFalse
-import kotlin.test.assertIs
 
 class ProteusClientProviderTest {
 
@@ -64,44 +55,8 @@ class ProteusClientProviderTest {
         assertFalse(Paths.get(arrangement.rootProteusPath).exists())
     }
 
-    @Test
-    fun givenNoClient_whenExportingDB_thenReturnsFailure() = runTest {
-        val (_, proteusClientProvider) = Arrangement()
-            .withCurrentClientIdFailure(StorageFailure.DataNotFound)
-            .arrange()
-
-        proteusClientProvider.exportCryptoDB("/tmp/keystore").shouldFail {
-            assertIs<StorageFailure.DataNotFound>(it)
-        }
-    }
-
-    @Test
-    fun givenProteusClientNotInitialized_whenExportingDB_thenReturnsDataNotFound() = runTest {
-        val (_, proteusClientProvider) = Arrangement()
-            .withProteusDatabase()
-            .arrange()
-
-        // Proteus client is not initialized, so should return DataNotFound
-        proteusClientProvider.exportCryptoDB("/tmp/keystore").shouldFail {
-            assertIs<StorageFailure.DataNotFound>(it)
-        }
-    }
-
-    @Test
-    fun givenDBDoesNotExist_whenExportingDB_thenReturnsFailure() = runTest {
-        val (_, proteusClientProvider) = Arrangement()
-            .withProteusClient()
-            .arrange()
-
-        // Proteus client was never initialized, so it should fail
-        proteusClientProvider.exportCryptoDB("/tmp/keystore").shouldFail {
-            assertIs<StorageFailure.DataNotFound>(it)
-        }
-    }
-
     private class Arrangement {
 
-        val currentClientIdProvider: CurrentClientIdProvider = mock<CurrentClientIdProvider>()
         val passphraseStorage = mock<PassphraseStorage>()
         val proteusMigrationRecoveryHandler = mock<ProteusMigrationRecoveryHandler>()
         val rootProteusPath = "/tmp/rootProteusPath_${System.nanoTime()}"
@@ -111,8 +66,6 @@ class ProteusClientProviderTest {
             runBlocking {
                 // getPassphrase is a regular (non-suspend) function
                 every { passphraseStorage.getPassphrase(any()) }.calls { passphraseBase64 }
-                // currentClientIdProvider is a suspend function
-                everySuspend { currentClientIdProvider() }.returns(TestClient.CLIENT_ID.right())
             }
         }
 
@@ -129,32 +82,12 @@ class ProteusClientProviderTest {
             rootProteusPath.resolve("prekeys").createFile()
         }
 
-        fun withProteusDatabase() = apply {
-            val dbPath = "$rootProteusPath/$KEYSTORE_NAME"
-            FileUtil.mkDirs(dbPath)
-        }
-
-        fun withProteusClient() = apply {
-            // Create the directory structure for Proteus client
-            val root = Paths.get(rootProteusPath)
-            if (!root.exists()) {
-                root.createDirectory()
-            }
-        }
-
-        fun withCurrentClientIdFailure(failure: StorageFailure) = apply {
-            runBlocking {
-                everySuspend { currentClientIdProvider() }.returns(failure.left())
-            }
-        }
-
         fun arrange() = this to ProteusClientProviderImpl(
             rootProteusPath = rootProteusPath,
             userId = TestUser.USER_ID,
             passphraseStorage = passphraseStorage,
             dispatcher = KaliumDispatcherImpl,
             proteusMigrationRecoveryHandler = proteusMigrationRecoveryHandler,
-            currentClientIdProvider = currentClientIdProvider,
         )
 
         companion object {

@@ -19,9 +19,9 @@
 package com.wire.kalium.api.v0.user.self
 
 import com.wire.kalium.api.ApiTest
-import com.wire.kalium.api.json.model.ErrorResponseJson
 import com.wire.kalium.mocks.extensions.toJsonString
 import com.wire.kalium.mocks.mocks.user.UserMocks
+import com.wire.kalium.mocks.responses.ErrorResponseJson
 import com.wire.kalium.network.api.model.SupportedProtocolDTO
 import com.wire.kalium.network.api.v0.authenticated.SelfApiV0
 import com.wire.kalium.network.exceptions.KaliumException

@@ -136,7 +136,6 @@ class ReopenableCoreCryptoCentral(
         use { it.startX509CredentialAcquisition(config, existingCredentialRef) }
     override suspend fun installCredential(credential: CryptoCredential) = use { it.installCredential(credential) }
     override suspend fun checkCredentials() = use { it.checkCredentials() }
-    override suspend fun exportDatabaseCopy(destinationPath: String) = use { it.exportDatabaseCopy(destinationPath) }
 
     private abstract inner class Client<T> {
         private val clientMutex = Mutex()

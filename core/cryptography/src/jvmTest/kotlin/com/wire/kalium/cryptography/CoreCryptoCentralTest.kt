@@ -18,41 +18,11 @@
 
 package com.wire.kalium.cryptography
 
-import kotlinx.coroutines.test.runTest
-import java.io.File
-import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
-import kotlin.test.assertTrue
 
 class CoreCryptoCentralTest {
-
-    @Test
-    fun givenCoreCryptoCentral_whenExportingDatabaseCopy_thenExportFileIsCreated() = runTest {
-        val root = Files.createTempDirectory("cc-export-test").toFile()
-        val keyStorePath = root.resolve("keystore").absolutePath
-        val exportPath = root.resolve("keystore_export").absolutePath
-        val passphrase = ByteArray(32) { 0 }
-
-        try {
-            val central = coreCryptoCentral(keyStorePath, passphrase)
-            try {
-                central.exportDatabaseCopy(exportPath)
-
-                val originalDbFile = File("$keyStorePath/keystore")
-                val exportedDbFile = File(exportPath)
-
-                assertTrue(originalDbFile.exists())
-                assertTrue(exportedDbFile.exists())
-                assertTrue(exportedDbFile.length() > 0)
-            } finally {
-                central.close()
-            }
-        } finally {
-            root.deleteRecursively()
-        }
-    }
 
     @Test
     fun givenShortHexClientId_whenConvertingToCoreCrypto_thenItIsZeroPadded() {
