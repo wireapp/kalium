@@ -47,12 +47,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # `shard` selects modules. `test-half` splits receiving's tests over two runners.
+        # `shard` selects modules. `test-shard` selects receiving's tests; keep one entry per RECEIVING_TEST_SHARDS.
         include:
           - { name: logic, shard: logic }
           - { name: data, shard: data }
-          - { name: receiving-1, shard: receiving, test-half: "1" }
-          - { name: receiving-2, shard: receiving, test-half: "2" }
+          - { name: receiving-1, shard: receiving, test-shard: "1" }
+          - { name: receiving-2, shard: receiving, test-shard: "2" }
           - { name: extensions, shard: extensions }
     permissions:
       contents: read # required to read repository metadata in private repositories
@@ -62,6 +62,8 @@ jobs:
     runs-on: macos-26
     timeout-minutes: 90
     env:
+      # Number of runners that split receiving's tests by a hash of each test name.
+      RECEIVING_TEST_SHARDS: 2
       # Parallelize across runners, not competing native links on the same 7 GB Mac.
       GRADLE_OPTS: -Dorg.gradle.workers.max=1 -Dorg.gradle.parallel=false -Dorg.gradle.jvmargs="-Xmx4g -XX:+UseParallelGC"
 
@@ -164,6 +166,16 @@ jobs:
         if: needs.test-selection.outputs.skip-tests != 'true' && steps.build-tests.outputs.has-tests == 'true'
         run: python3 scripts/boot-ios-simulator.py
 
+      - name: Select receiving test shard
+        if: needs.test-selection.outputs.skip-tests != 'true' && steps.build-tests.outputs.has-tests == 'true' && matrix.test-shard != ''
+        # Fails if any shard is empty or if the shards do not run every listed test exactly once.
+        run: |
+          python3 scripts/ios-test-shard.py --udid "$KALIUM_IOS_SIMULATOR_UDID" \
+            --binary domain/messaging/receiving/build/bin/iosSimulatorArm64/debugTest/test.kexe \
+            --shards "$RECEIVING_TEST_SHARDS" --shard "$TEST_SHARD" --output build/ci/ios-test-shard.txt
+        env:
+          TEST_SHARD: ${{ matrix.test-shard }}
+
       - name: Install X.509 fixture dependencies
         if: needs.test-selection.outputs.skip-tests != 'true' && steps.build-tests.outputs.has-tests == 'true'
         run: |
@@ -178,14 +190,14 @@ jobs:
           while IFS= read -r task; do
             [[ -z "$task" ]] || test_tasks+=("$task")
           done < build/ci/ios-test-tasks.txt
-          half_args=()
-          [[ -z "$TEST_HALF" ]] || half_args=("-PreceivingIosTestHalf=$TEST_HALF")
+          shard_args=()
+          [[ -z "$TEST_SHARD" ]] || shard_args=("-PreceivingIosTestShardFile=build/ci/ios-test-shard.txt")
           # Receiving's X.509 tests call a local test CA that the booted simulator must trust.
           "$RUNNER_TEMP/ios-tests-venv/bin/python" nse/scripts/with-x509-fixture.py "$KALIUM_IOS_SIMULATOR_UDID" \
             ./gradlew --console=plain -Dorg.gradle.logging.level=lifecycle \
-            -Dorg.gradle.jvmargs="-Xmx1g -XX:+UseParallelGC" --profile --continue "${half_args[@]}" "${test_tasks[@]}"
+            -Dorg.gradle.jvmargs="-Xmx1g -XX:+UseParallelGC" --profile --continue "${shard_args[@]}" "${test_tasks[@]}"
         env:
-          TEST_HALF: ${{ matrix.test-half }}
+          TEST_SHARD: ${{ matrix.test-shard }}
           GITHUB_USER: ${{ github.actor }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -206,6 +218,7 @@ jobs:
             build/reports/profile/**
             build/affected-tests/**
             build/ci/ios-test-tasks.txt
+            build/ci/ios-test-shard.txt
             build/ci/ios-runner-memory.log
 
       - name: Generate aggregated iOS test report
@@ -266,8 +279,8 @@ jobs:
           key: ${{ steps.gradle-dependencies.outputs.cache-primary-key }}
 
       - name: Save iOS shard build outputs
-        # Both receiving halves build the same binaries. Only the first saves them.
-        if: ${{ always() && github.event_name == 'push' && github.ref == 'refs/heads/develop' && matrix.test-half != '2' && steps.build-tests.outcome == 'success' && steps.setup-gradle.outputs.cache-enabled == 'true' && steps.setup-gradle.outputs.cache-read-only != 'true' && steps.gradle-outputs.outcome == 'success' && steps.gradle-outputs.outputs.cache-hit != 'true' }}
+        # All receiving shards build the same binaries. Only the first saves them.
+        if: ${{ always() && github.event_name == 'push' && github.ref == 'refs/heads/develop' && (matrix.test-shard == '' || matrix.test-shard == '1') && steps.build-tests.outcome == 'success' && steps.setup-gradle.outputs.cache-enabled == 'true' && steps.setup-gradle.outputs.cache-read-only != 'true' && steps.gradle-outputs.outcome == 'success' && steps.gradle-outputs.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@27d5ce7f107fe9357f9df03efb73ab90386fccae
         with:
           path: ~/.gradle/caches/build-cache-*
