@@ -40,7 +40,7 @@ class AppleMissedCallPersistenceTest {
                 assertFalse(results.single().shouldNotify)
                 val message = assertNotNull(db.messageDAO.getMessageById("missed-call:start", CONVERSATION))
                 assertEquals(MessageEntityContent.MissedCall, message.content)
-                assertTrue(journal.signals().isEmpty())
+                assertTrue(journal.historySignals().isEmpty())
                 // An app callback queued before the extension outcome uses the same message identity.
                 assertTrue(CallSignalJournal(db).persistMissedCall(source.missedCallSource(), SELF))
                 assertEquals(message, db.messageDAO.getMessageById("missed-call:start", CONVERSATION))
@@ -117,7 +117,14 @@ class AppleMissedCallPersistenceTest {
             val second = evaluateCallingEvents(listOf(start, end), self, "abc123", db)
             assertEquals(1, second.count { it.type == ReceivedCallType.MISSED })
             assertNotNull(db.messageDAO.getMessageById("missed-call:late-conference", CONVERSATION))
-            assertTrue(journal.signals().isEmpty())
+            assertTrue(journal.historySignals().isEmpty())
+            val replay = CallSignalJournal(db)
+            val next = replay.append(event("next", "CONFSTART", session = "next-session"))
+            val pendingEnd = replay.signals().first()
+            assertEquals(end.payload, pendingEnd.payload)
+            assertEquals(listOf(pendingEnd.id, next.id), replay.signals().map { it.id })
+            replay.submitted(pendingEnd.id, "engine")
+            assertEquals(listOf(next.id), replay.signals().map { it.id })
         }
     }
 
@@ -216,8 +223,8 @@ class AppleMissedCallPersistenceTest {
         isMLS = false,
     )
 
-    private fun event(id: String, type: String) = ReceivedCallEvent(
-        payload = """{"version":"3.0","type":"$type","sessid":"call","resp":false}""",
+    private fun event(id: String, type: String, session: String = "call") = ReceivedCallEvent(
+        payload = """{"version":"3.0","type":"$type","sessid":"$session","resp":false}""",
         conversationId = CONVERSATION, senderId = SENDER, senderClientId = "def456",
         time = Clock.System.now() - 1.seconds, isGroup = true, isMLS = true, messageId = id,
     )

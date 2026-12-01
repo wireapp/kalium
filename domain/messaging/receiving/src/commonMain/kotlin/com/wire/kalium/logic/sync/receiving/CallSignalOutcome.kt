@@ -69,6 +69,9 @@ private fun CallSignalPayload.ends(source: CallSignalRecord, start: CallSignalPa
     }
 }
 
+internal fun CallSignalRecord.isConferenceEndRequest(): Boolean =
+    parseCallSignal()?.let { it.type == "CONFEND" && !it.response } == true
+
 internal fun CallSignalRecord.conferenceHistoryEvidence(): CallSignalRecord? {
     val parsed = parseCallSignal()
     if (parsed == null || parsed.type !in setOf("GROUPSTART", "CONFSTART", "CONFEND", "REJECT")) return null
