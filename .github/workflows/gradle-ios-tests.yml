@@ -42,12 +42,18 @@ jobs:
         run: ./gradlew -p buildSrc test --tests DagCommandTaskTest --max-workers=2 -Dorg.gradle.jvmargs="-Xmx2g -XX:+UseParallelGC"
 
   ios-tests:
-    name: iOS Tests (${{ matrix.shard }})
+    name: iOS Tests (${{ matrix.name }})
     needs: test-selection
     strategy:
       fail-fast: false
       matrix:
-        shard: [logic, data, receiving, extensions]
+        # `shard` selects modules. `test-half` splits receiving's tests over two runners.
+        include:
+          - { name: logic, shard: logic }
+          - { name: data, shard: data }
+          - { name: receiving-1, shard: receiving, test-half: "1" }
+          - { name: receiving-2, shard: receiving, test-half: "2" }
+          - { name: extensions, shard: extensions }
     permissions:
       contents: read # required to read repository metadata in private repositories
       issues: read # required to find related pull requests in private repositories
@@ -172,11 +178,14 @@ jobs:
           while IFS= read -r task; do
             [[ -z "$task" ]] || test_tasks+=("$task")
           done < build/ci/ios-test-tasks.txt
+          half_args=()
+          [[ -z "$TEST_HALF" ]] || half_args=("-PreceivingIosTestHalf=$TEST_HALF")
           # Receiving's X.509 tests call a local test CA that the booted simulator must trust.
           "$RUNNER_TEMP/ios-tests-venv/bin/python" nse/scripts/with-x509-fixture.py "$KALIUM_IOS_SIMULATOR_UDID" \
             ./gradlew --console=plain -Dorg.gradle.logging.level=lifecycle \
-            -Dorg.gradle.jvmargs="-Xmx1g -XX:+UseParallelGC" --profile --continue "${test_tasks[@]}"
+            -Dorg.gradle.jvmargs="-Xmx1g -XX:+UseParallelGC" --profile --continue "${half_args[@]}" "${test_tasks[@]}"
         env:
+          TEST_HALF: ${{ matrix.test-half }}
           GITHUB_USER: ${{ github.actor }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -192,7 +201,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
-          name: ios-build-timings-${{ matrix.shard }}
+          name: ios-build-timings-${{ matrix.name }}
           path: |
             build/reports/profile/**
             build/affected-tests/**
@@ -207,7 +216,7 @@ jobs:
         if: ${{ always() && needs.test-selection.outputs.skip-tests != 'true' }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
-            name: test-reports-ios-${{ matrix.shard }}
+            name: test-reports-ios-${{ matrix.name }}
             path: |
               build/reports/tests/iosSimulatorArm64Test/**
               ./**/build/reports/tests/**
@@ -216,7 +225,7 @@ jobs:
         if: ${{ always() && needs.test-selection.outputs.skip-tests != 'true' }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
-            name: test-results-ios-${{ matrix.shard }}
+            name: test-results-ios-${{ matrix.name }}
             path: |
               ./**/build/test-results/testDebugUnitTest/**/*.xml
               ./**/build/test-results/**/*.xml
@@ -230,7 +239,7 @@ jobs:
         uses: EnricoMi/publish-unit-test-result-action/macos@c950f6fb443cb5af20a377fd0dfaa78838901040
         if: ${{ always() && needs.test-selection.outputs.skip-tests != 'true' && steps.build-tests.outputs.has-tests == 'true' && hashFiles('**/build/test-results/iosSimulatorArm64Test/**/*.xml') != '' }}
         with:
-          check_name: iOS Test Results (${{ matrix.shard }})
+          check_name: iOS Test Results (${{ matrix.name }})
           action_fail_on_inconclusive: true
           # Native test logs can exceed the XML parser's default CDATA limit.
           large_files: true
@@ -257,7 +266,8 @@ jobs:
           key: ${{ steps.gradle-dependencies.outputs.cache-primary-key }}
 
       - name: Save iOS shard build outputs
-        if: ${{ always() && github.event_name == 'push' && github.ref == 'refs/heads/develop' && steps.build-tests.outcome == 'success' && steps.setup-gradle.outputs.cache-enabled == 'true' && steps.setup-gradle.outputs.cache-read-only != 'true' && steps.gradle-outputs.outcome == 'success' && steps.gradle-outputs.outputs.cache-hit != 'true' }}
+        # Both receiving halves build the same binaries. Only the first saves them.
+        if: ${{ always() && github.event_name == 'push' && github.ref == 'refs/heads/develop' && matrix.test-half != '2' && steps.build-tests.outcome == 'success' && steps.setup-gradle.outputs.cache-enabled == 'true' && steps.setup-gradle.outputs.cache-read-only != 'true' && steps.gradle-outputs.outcome == 'success' && steps.gradle-outputs.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@27d5ce7f107fe9357f9df03efb73ab90386fccae
         with:
           path: ~/.gradle/caches/build-cache-*

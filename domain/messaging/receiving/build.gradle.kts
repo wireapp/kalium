@@ -85,7 +85,19 @@ kotlin {
     }
 }
 
+// iOS CI runs this module on two runners. NotificationProcessorNativeTest takes nearly all of the
+// test time, so half 1 runs its methods that start with these letters and half 2 runs every other test.
+val firstHalfTests = listOf("m", "p", "r", "s", "t")
+    .map { "com.wire.kalium.logic.sync.receiving.NotificationProcessorNativeTest.$it*" }
+val testHalf = providers.gradleProperty("receivingIosTestHalf").orNull
+
 // Receiving integration tests use the simulator Keychain for account tokens and CoreCrypto.
 tasks.withType<KotlinNativeSimulatorTest>().configureEach {
     standalone.set(false)
+    when (testHalf) {
+        null -> Unit
+        "1" -> firstHalfTests.forEach(filter::includeTestsMatching)
+        "2" -> firstHalfTests.forEach(filter::excludeTestsMatching)
+        else -> error("receivingIosTestHalf must be 1 or 2, was $testHalf")
+    }
 }
