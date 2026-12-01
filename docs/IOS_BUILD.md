@@ -169,11 +169,18 @@ affected-module data is available, and for all modules otherwise.
 
 ### CI test groups
 
-The iOS workflow runs four macOS jobs in parallel, with each module's tests assigned once:
+The iOS workflow runs five macOS jobs in parallel, with each test assigned once:
 
 - `logic`: `:logic`, whose native test binary is the largest.
 - `data`: `:data:persistence`, `:data:network` and `:core:cryptography`.
-- `receiving`: `:domain:messaging:receiving`, whose integration tests are the longest-running suite.
+- `receiving-1` and `receiving-2`: `:domain:messaging:receiving`, whose integration tests are the
+  longest-running suite. Both jobs build the same binary. `scripts/ios-test-shard.py` lists its
+  tests and assigns each to shard `crc32(Class.method) % RECEIVING_TEST_SHARDS + 1`, so new tests
+  join a shard automatically. The job fails if a shard is empty or if the binary's test runner
+  does not select exactly the assigned tests for every shard. The job passes its shard's list to
+  Gradle with `-PreceivingIosTestShardFile`. Without that property, the module runs all its tests.
+  To change the shard count, change `RECEIVING_TEST_SHARDS` and keep one `receiving-<n>` matrix
+  entry per shard.
 - `extensions`: `:nse`, `:share` and all remaining modules. New modules enter this group automatically.
 
 Each job selects affected tests, links its binaries with one Gradle worker and a 4 GB heap,
@@ -195,11 +202,12 @@ Develop pushes and manual workflow runs select every eligible module. PRs and me
 runs select affected modules; edits to the iOS workflow or fixture scripts select the full suite.
 
 Only develop pushes write caches. Dependency downloads and Gradle tooling are shared, with
-the `logic` job as the single writer; each group saves its own Gradle task-output cache. Tests
-may fail without discarding the cache from a successful build. These cache keys differ from
-the previous single-job layout, so the first develop run must populate them before PRs can
-restore them. Cold jobs still compile shared dependencies independently; the split trades
-more runner work for less elapsed time and less memory contention per runner.
+the `logic` job as the single writer; each group saves its own Gradle task-output cache,
+and `receiving-1` saves for all receiving jobs. Tests may fail without discarding the cache
+from a successful build. These cache keys differ from the previous single-job layout, so the
+first develop run must populate them before PRs can restore them. Cold jobs still compile
+shared dependencies independently; the split trades more runner work for less elapsed time
+and less memory contention per runner.
 
 ## Troubleshooting
 
