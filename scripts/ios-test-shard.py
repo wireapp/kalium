@@ -19,7 +19,7 @@ def list_tests(udid, binary, gradle_filter=None):
     output = subprocess.run(
         ["xcrun", "simctl", "spawn", udid, binary, *filter_args, "--ktest_list_tests"],
         check=True,
-        capture_output=True,
+        stdout=subprocess.PIPE,
         text=True,
     ).stdout
     tests, suite = [], None
