@@ -227,6 +227,22 @@ class JoinExistingMLSConversationsUseCaseTest {
     }
 
     @Test
+    fun givenPendingGroupFailure_WhenJoinExistingMLSConversationUseCase_ThenEnqueueForegroundRecovery() = runTest {
+        val (arrangement, joinExistingMLSConversationsUseCase) = Arrangement()
+            .withIsMLSSupported(true)
+            .withHasRegisteredMLSClient(true)
+            .withGetConversationsByGroupStateSuccessful(listOf(Arrangement.MLS_CONVERSATION1))
+            .withJoinExistingMLSConversationFailure(MLSFailure.Other("The conversation with the specified id is pending"))
+            .arrange()
+
+        joinExistingMLSConversationsUseCase().shouldSucceed()
+
+        verifySuspend(VerifyMode.exactly(1)) {
+            arrangement.pendingActionsRepository.enqueuePendingMLSGroupJoin(Arrangement.MLS_CONVERSATION1.id)
+        }
+    }
+
+    @Test
     fun givenNetworkFailure_WhenJoinExistingMLSConversationUseCase_ThenPropagateFailure() = runTest {
         val (arrangement, joinExistingMLSConversationsUseCase) = Arrangement().withIsMLSSupported(true).withHasRegisteredMLSClient(true)
             .withGetConversationsByGroupStateSuccessful(listOf(Arrangement.MLS_CONVERSATION1))
@@ -249,6 +265,9 @@ class JoinExistingMLSConversationsUseCaseTest {
 
         verifySuspend(VerifyMode.exactly(2)) {
             arrangement.joinExistingMLSConversationUseCase.invoke(any(), any(), any(), any())
+        }
+        verifySuspend(VerifyMode.not) {
+            arrangement.pendingActionsRepository.enqueuePendingMLSGroupJoin(any())
         }
     }
 
