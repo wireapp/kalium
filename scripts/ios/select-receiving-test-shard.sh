@@ -9,6 +9,6 @@ if [[ "$entries" != "$RECEIVING_TEST_SHARDS" ]]; then
   echo "::error::RECEIVING_TEST_SHARDS is $RECEIVING_TEST_SHARDS but the matrix has $entries receiving entries."
   exit 1
 fi
-python3 scripts/ios-test-shard.py --udid "$KALIUM_IOS_SIMULATOR_UDID" \
+python3 scripts/ios/test-shard.py --udid "$KALIUM_IOS_SIMULATOR_UDID" \
   --binary domain/messaging/receiving/build/bin/iosSimulatorArm64/debugTest/test.kexe \
   --shards "$RECEIVING_TEST_SHARDS" --shard "$TEST_SHARD" --output build/ci/ios-test-shard.txt

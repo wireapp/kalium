@@ -85,7 +85,7 @@ kotlin {
     }
 }
 
-// iOS CI runs this module on several runners. scripts/ios-test-shard.py writes each runner's tests.
+// iOS CI runs this module on several runners. scripts/ios/test-shard.py writes each runner's tests.
 val iosTestShard = providers.gradleProperty("receivingIosTestShardFile")
     .map { path -> rootProject.file(path).readLines() }
     .orNull
