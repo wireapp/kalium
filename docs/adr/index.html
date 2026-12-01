@@ -2234,6 +2234,89 @@ anonymous.</p>
                 </div>
             </div>
             
+            <div class="panel panel-default">
+                <div class="panel-heading adr-pending">
+                    <h4 class="panel-title">
+                        <a data-toggle="collapse" href="#collapse18">18. Hash-sharded iOS receiving tests</a>
+
+                        
+                        <i class="adr-icon fas fa-fw fa-hourglass-half"></i>
+                        
+
+                    </h4>
+                </div>
+                <div id="collapse18" class="panel-collapse collapse">
+                    <div class="panel-body"><h1>18. Hash-sharded iOS receiving tests</h1>
+<p>Date: 2026-12-01</p>
+<h2>Status</h2>
+<p>Proposed</p>
+<h2>Context</h2>
+<p>iOS CI runs the affected iOS tests in parallel macOS jobs called shards. Before this decision, the
+workflow had four shards: <code>logic</code>, <code>data</code>, <code>receiving</code> and <code>extensions</code>. Each shard runs whole
+modules.</p>
+<p>The <code>receiving</code> shard runs one Gradle task, <code>:domain:messaging:receiving:iosSimulatorArm64Test</code>. It
+was the slowest shard. Over the 95 successful pull request runs from 2026-11-24 to 2026-12-01, its
+job took a median of 44.1 minutes, against 32.9 minutes for <code>logic</code>, the next slowest shard. It
+finished last in 70 of those 95 runs, so it set the length of the iOS check on most pull requests.</p>
+<p>A split by module, package or class cannot balance this shard. One class,
+<code>NotificationProcessorNativeTest</code>, takes about 98% of the module's test time: 1433 of 1453 seconds
+in the measured runs. Its 494 tests are short, with a median of 1.5 seconds and a maximum of
+27 seconds.</p>
+<p>A first split assigned that class's methods to two halves by the first letter of each method name.
+The halves were balanced, but the patterns were chosen by hand. A renamed or moved class made the
+first half run zero tests, and the job still passed. The Kotlin Gradle plugin sets
+<code>failOnNoMatchingTests = false</code> on native test tasks, so Gradle does not report an include filter
+that matches nothing.</p>
+<h2>Decision</h2>
+<p>Split the <code>receiving</code> tests into <code>N</code> shards by a stable hash of each test name.</p>
+<ol>
+<li>Each receiving shard builds the test binary and boots the simulator, as every shard does.</li>
+<li><code>scripts/ios-test-shard.py</code> lists the tests in the binary with <code>--ktest_list_tests</code>.</li>
+<li>The script assigns each test to shard <code>crc32(&lt;class&gt;.&lt;method&gt;) % N + 1</code>.</li>
+<li>The script checks every shard, not only its own. It fails if any shard is empty, or if the
+runner's own filter for a shard does not select exactly that shard's tests.</li>
+<li>The script writes the job's tests to an include list, one exact test name per line.</li>
+<li>The test task reads the list through <code>-PreceivingIosTestShardFile=&lt;file&gt;</code>. The build fails if the
+file is empty.</li>
+</ol>
+<p><code>N</code> is <code>RECEIVING_TEST_SHARDS</code> in <code>.github/workflows/gradle-ios-tests.yml</code>. The workflow has one
+matrix entry for each shard: <code>receiving-1</code> to <code>receiving-&lt;N&gt;</code>. A step fails the job if <code>N</code> and the
+number of entries differ.</p>
+<p>Without the property, the test task runs every test, as it did before. Local runs and the other
+shards do not change.</p>
+<p>The Kotlin/Native test runner has no escape for <code>*</code>, <code>,</code> and <code>=</code> in a filter. The script replaces
+these characters with <code>*</code> in a test's pattern. If the wider pattern then matches another test, the
+shard check fails.</p>
+<h2>Consequences</h2>
+<ul>
+<li>A new or renamed test goes to a shard without an edit. Every listed test runs in exactly one
+shard, and the job fails before the tests run if the split is wrong.</li>
+<li>A change to the shard count is one number and one matrix entry for each shard.</li>
+<li>The balance depends on the hash, not on measured times. With <code>N = 2</code>, per-test times from earlier
+runs put the shards at 13.7 and 12.1 minutes of test time, against 12.9 and 12.9 for the
+hand-picked split. Adding or removing tests can move a test to another shard.</li>
+<li>Each shard repeats the fixed job work: setup, the build of the test binaries, the simulator boot
+and the X.509 fixture install. That work takes about 15 to 23 minutes. More shards reduce the test
+time, not this fixed work, and each one adds one macOS job to every run.</li>
+<li>The first green run of the hash split took 41.7 minutes for the iOS check. Three runs without
+the split on the same day took 47.0 to 52.3 minutes. The receiving test step took 16.9 and 18.1
+minutes in the two shards, against 29.7 to 31.3 minutes in one job. That run had a cold build
+cache, because the test files changed.</li>
+<li>After the split, the <code>logic</code> shard sets the length of the iOS check. In the run above it took
+38.1 minutes, against 38.7 for the slower receiving shard, and 26 of those minutes were the build
+of its test binaries. More receiving shards do not shorten the check until that build gets
+faster.</li>
+<li>Only <code>receiving-1</code> saves the build-output cache on develop, so the shards do not write the same
+cache key at the same time.</li>
+<li>Timing-based assignment gives a better balance but needs stored test times and a fallback for
+new tests. A split of <code>NotificationProcessorNativeTest</code> into smaller classes would allow a
+class-level split and smaller test files. That refactor is larger than this decision and is not
+needed for it.</li>
+</ul>
+</div>
+                </div>
+            </div>
+            
         </div>
         <footer>
             Generated with &lt;3 using ADR Viewer
