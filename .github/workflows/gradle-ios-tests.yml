@@ -170,7 +170,7 @@ jobs:
         if: needs.test-selection.outputs.skip-tests != 'true' && steps.build-tests.outputs.has-tests == 'true' && matrix.test-shard != ''
         # Fails if any shard is empty or if the shards do not run every listed test exactly once.
         run: |
-          entries=$(grep -c 'shard: receiving, test-shard:' .github/workflows/gradle-ios-tests.yml)
+          entries=$(grep -cE '^ *- \{ name: receiving-[0-9]+, shard: receiving, test-shard:' .github/workflows/gradle-ios-tests.yml)
           if [[ "$entries" != "$RECEIVING_TEST_SHARDS" ]]; then
             echo "::error::RECEIVING_TEST_SHARDS is $RECEIVING_TEST_SHARDS but the matrix has $entries receiving entries."
             exit 1
