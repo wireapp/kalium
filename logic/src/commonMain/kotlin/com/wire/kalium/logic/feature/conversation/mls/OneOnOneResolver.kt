@@ -42,8 +42,6 @@ import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.data.user.UserRepository
 import com.wire.kalium.logic.failure.NoClientsForUser
 import com.wire.kalium.logic.feature.protocol.OneOnOneProtocolSelector
-import com.wire.kalium.network.exceptions.KaliumException
-import com.wire.kalium.network.exceptions.isTooManyRequests
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -173,45 +171,20 @@ internal class OneOnOneResolverImpl(
     private suspend fun handleBatchEntryFailure(
         user: OtherUser,
         failure: CoreFailure
-    ) = when {
-        failure.isThrottleFailure() -> {
-            kaliumLogger.w("Resolving one-on-one failed due to throttling, propagating failure.")
-            Either.Left(failure)
-        }
-
-        failure.isRetryableOnForeground() -> {
-            enqueueForForegroundRecovery(user.id, failure)
-            Either.Right(Unit)
-        }
-
-        failure is CoreFailure.NoCommonProtocolFound -> {
-            kaliumLogger.e("Resolving one-on-one failed $failure, skipping")
-            Either.Right(Unit)
-        }
-
-        failure is NetworkFailure.FederatedBackendFailure -> {
-            kaliumLogger.e("Resolving one-on-one failed $failure, skipping")
-            Either.Right(Unit)
-        }
-
-        failure is NetworkFailure.ServerMiscommunication -> {
-            if (failure.kaliumException is KaliumException.InvalidRequestError) {
-                kaliumLogger.e("Resolving one-on-one failed $failure, skipping")
-                Either.Right(Unit)
-            } else {
-                kaliumLogger.e("Resolving one-on-one failed $failure, propagating failure for retry")
-                Either.Left(failure)
-            }
-        }
-
-        failure is MLSFailure -> {
-            enqueueForForegroundRecovery(user.id, failure)
-            Either.Right(Unit)
-        }
-
-        else -> {
+    ) = when (failure.mlsJoinFailureResolution()) {
+        MLSJoinFailureResolution.FAIL_SYNC -> {
             kaliumLogger.e("Resolving one-on-one failed $failure, propagating failure for retry")
             Either.Left(failure)
+        }
+
+        MLSJoinFailureResolution.SKIP -> {
+            kaliumLogger.e("Resolving one-on-one failed $failure, skipping")
+            Either.Right(Unit)
+        }
+
+        MLSJoinFailureResolution.QUEUE_FOR_RECOVERY -> {
+            enqueueForForegroundRecovery(user.id, failure)
+            Either.Right(Unit)
         }
     }
 
@@ -222,10 +195,6 @@ internal class OneOnOneResolverImpl(
         )
         pendingActionsRepository.enqueuePendingOneOnOneResolution(userId)
     }
-
-    private fun CoreFailure.isThrottleFailure(): Boolean =
-        this is NetworkFailure.ServerMiscommunication &&
-            (kaliumException as? KaliumException.InvalidRequestError)?.isTooManyRequests() == true
 
     private suspend fun fetchAllOtherUsersIfNeeded(synchronizeUsers: Boolean) = if (synchronizeUsers) {
         userRepository.fetchAllOtherUsers()
