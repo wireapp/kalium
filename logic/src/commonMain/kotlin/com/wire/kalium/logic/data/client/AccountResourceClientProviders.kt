@@ -19,7 +19,6 @@ internal fun ProteusClientProvider.guardedBy(access: AccountResourceAccess?): Pr
         override suspend fun close() = access.withAccess { provider.close() }
         override suspend fun getOrCreate() = access.withAccess { provider.getOrCreate() }
         override suspend fun getOrError() = access.withAccess { provider.getOrError() }
-        override suspend fun exportCryptoDB(exportPath: String) = access.withAccess { provider.exportCryptoDB(exportPath) }
     }
 }
 
@@ -33,6 +32,5 @@ internal fun MLSClientProvider.guardedBy(access: AccountResourceAccess?): MLSCli
         override suspend fun clearLocalFiles() = access.withAccess { provider.clearLocalFiles() }
         override suspend fun close() = access.withAccess { provider.close() }
         override suspend fun getOrFetchMLSConfig() = access.withAccess { provider.getOrFetchMLSConfig() }
-        override suspend fun exportCryptoDB(exportPath: String) = access.withAccess { provider.exportCryptoDB(exportPath) }
     }
 }

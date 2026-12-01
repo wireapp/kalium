@@ -25,7 +25,7 @@ import com.wire.kalium.common.functional.flatMapLeft
 import com.wire.kalium.common.functional.foldToEitherWhileRight
 import com.wire.kalium.common.functional.isRight
 import com.wire.kalium.common.functional.map
-import com.wire.kalium.common.functional.nullableFold
+import com.wire.kalium.common.functional.fold
 import com.wire.kalium.common.functional.onFailure
 import com.wire.kalium.common.functional.right
 import com.wire.kalium.common.logger.kaliumLogger
@@ -59,7 +59,9 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.flow
+import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
+import kotlin.time.Instant
 import kotlin.time.measureTime
 import kotlin.time.measureTimedValue
 
@@ -90,6 +92,7 @@ internal class SlowSyncWorkerImpl(
     private val transactionProvider: CryptoTransactionProvider,
     private val optimizer: OptimizeDatabaseUseCase,
     private val syncMeetings: SyncMeetingsUseCase,
+    private val clock: Clock = Clock.System,
     logger: KaliumLogger = kaliumLogger,
     private val onJoinProgress: (SlowSyncProgress) -> Unit = {},
 ) : SlowSyncWorker {
@@ -160,7 +163,7 @@ internal class SlowSyncWorkerImpl(
                 }
                 .continueWithStep(SlowSyncStep.OPTIMIZE_DB, ::optimizeDatabase)
                 .flatMap {
-                    saveLastSavedEventIdIfNeeded(lastSavedEventIdState.lastSavedEventIdToSaveOnSuccess)
+                    saveStreamPositionIfNeeded(lastSavedEventIdState.streamPositionToSaveOnSuccess)
                 }
                 .onFailure {
                     throw KaliumSyncException("Failure during SlowSync", it)
@@ -169,35 +172,66 @@ internal class SlowSyncWorkerImpl(
         logger.i("SlowSync took $timeTaken")
     }
 
-    private suspend fun saveLastSavedEventIdIfNeeded(lastSavedEventIdToSaveOnSuccess: String?) =
-        if (lastSavedEventIdToSaveOnSuccess != null) {
-            logger.i("Saving last saved event ID to complete SlowSync: $lastSavedEventIdToSaveOnSuccess")
-            eventRepository.updateLastSavedEventId(lastSavedEventIdToSaveOnSuccess)
-        } else {
-            logger.i("Skipping saving last saved event ID to complete SlowSync")
-            Either.Right(Unit)
+    private suspend fun saveStreamPositionIfNeeded(streamPositionToSaveOnSuccess: StreamPositionToSave): Either<CoreFailure, Unit> =
+        when (streamPositionToSaveOnSuccess) {
+            is StreamPositionToSave.EventId -> {
+                logger.i("Saving last saved event ID to complete SlowSync: ${streamPositionToSaveOnSuccess.eventId}")
+                eventRepository.updateLastSavedEventId(streamPositionToSaveOnSuccess.eventId)
+            }
+
+            is StreamPositionToSave.EmptyNotificationStream -> {
+                logger.i("Marking the notification stream as empty to complete SlowSync")
+                eventRepository.markNotificationStreamEmpty(streamPositionToSaveOnSuccess.since)
+            }
+
+            StreamPositionToSave.None -> {
+                logger.i("Skipping saving last saved event ID to complete SlowSync")
+                Either.Right(Unit)
+            }
         }
 
     private suspend fun getLastSavedEventIdState(
         isClientAsyncNotificationsCapable: Boolean
     ): LastSavedEventIdState {
         val hasLastEventId = eventRepository.lastSavedEventId().isRight()
-        val lastSavedEventIdToSaveOnSuccess = if (hasLastEventId) {
-            logger.i("Last saved event ID already exists, skipping fetch")
-            null
-        } else if (isClientAsyncNotificationsCapable) {
-            logger.i("Last saved event ID does not exist, but async notifications are enabled, skipping fetch")
-            null
-        } else {
-            logger.i("Last saved event ID does not exist, fetching most recent event ID from remote")
-            eventRepository.fetchMostRecentEventId().onFailure {
-                throw KaliumSyncException("Failure during SlowSync. Unable to fetch most recent event ID", it)
-            }.nullableFold({ null }, { it })
+        val isStreamMarkedEmpty = !hasLastEventId && !isClientAsyncNotificationsCapable &&
+            eventRepository.hasRecentEmptyNotificationStreamMarker(clock.now())
+        val streamPositionToSaveOnSuccess = when {
+            hasLastEventId -> {
+                logger.i("Last saved event ID already exists, skipping fetch")
+                StreamPositionToSave.None
+            }
+
+            isClientAsyncNotificationsCapable -> {
+                logger.i("Last saved event ID does not exist, but async notifications are enabled, skipping fetch")
+                StreamPositionToSave.None
+            }
+
+            isStreamMarkedEmpty -> {
+                logger.i("Notification stream was already marked as empty, skipping fetch")
+                StreamPositionToSave.None
+            }
+
+            else -> fetchMostRecentStreamPosition()
         }
         return LastSavedEventIdState(
-            hasExistingLastSavedEventId = hasLastEventId,
-            lastSavedEventIdToSaveOnSuccess = lastSavedEventIdToSaveOnSuccess
+            hasExistingLastSavedEventId = hasLastEventId || isStreamMarkedEmpty,
+            streamPositionToSaveOnSuccess = streamPositionToSaveOnSuccess
         )
+    }
+
+    private suspend fun fetchMostRecentStreamPosition(): StreamPositionToSave {
+        logger.i("Last saved event ID does not exist, fetching most recent event ID from remote")
+        val fetchStartedAt = clock.now()
+        return eventRepository.fetchMostRecentEventId().fold({ failure ->
+            if (failure !is CoreFailure.NotificationStreamEmpty) {
+                throw KaliumSyncException("Failure during SlowSync. Unable to fetch most recent event ID", failure)
+            }
+            logger.w("No notification is visible to this client, incremental sync will start from the beginning of the stream")
+            StreamPositionToSave.EmptyNotificationStream(since = fetchStartedAt)
+        }, { eventId ->
+            StreamPositionToSave.EventId(eventId)
+        })
     }
 
     private suspend fun FlowCollector<SlowSyncStep>.performStep(
@@ -225,6 +259,12 @@ internal class SlowSyncWorkerImpl(
 
     private data class LastSavedEventIdState(
         val hasExistingLastSavedEventId: Boolean,
-        val lastSavedEventIdToSaveOnSuccess: String?,
+        val streamPositionToSaveOnSuccess: StreamPositionToSave,
     )
+
+    private sealed interface StreamPositionToSave {
+        data object None : StreamPositionToSave
+        data class EventId(val eventId: String) : StreamPositionToSave
+        data class EmptyNotificationStream(val since: Instant) : StreamPositionToSave
+    }
 }

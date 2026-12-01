@@ -19,12 +19,8 @@
 package com.wire.kalium.logic.data.client
 
 import com.wire.kalium.common.error.CoreFailure
-import com.wire.kalium.common.error.StorageFailure
 import com.wire.kalium.common.error.wrapProteusRequest
 import com.wire.kalium.common.functional.Either
-import com.wire.kalium.common.functional.fold
-import com.wire.kalium.common.functional.left
-import com.wire.kalium.common.functional.right
 import com.wire.kalium.common.logger.kaliumLogger
 import com.wire.kalium.common.logger.logStructuredJson
 import com.wire.kalium.cryptography.CoreCryptoCentral
@@ -34,7 +30,6 @@ import com.wire.kalium.cryptography.coreCryptoCentral
 import com.wire.kalium.cryptography.exceptions.ProteusStorageMigrationException
 import com.wire.kalium.logger.KaliumLogLevel
 import com.wire.kalium.logger.obfuscateId
-import com.wire.kalium.logic.data.id.CurrentClientIdProvider
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.util.SecurityHelperImpl
 import com.wire.kalium.persistence.dbPassphrase.PassphraseStorage
@@ -47,7 +42,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
-internal interface ProteusClientProvider : CryptoBackupExporter {
+internal interface ProteusClientProvider {
     suspend fun clearLocalFiles()
     suspend fun close()
 
@@ -63,16 +58,14 @@ internal interface ProteusClientProvider : CryptoBackupExporter {
     suspend fun getOrError(): Either<CoreFailure, ProteusClient>
 }
 
-@Suppress("LongParameterList") // Inject the native factory without changing provider consumers.
 internal class ProteusClientProviderImpl(
     private val rootProteusPath: String,
     private val userId: UserId,
     private val passphraseStorage: PassphraseStorage,
-    private val currentClientIdProvider: CurrentClientIdProvider,
     private val dispatcher: KaliumDispatcher = KaliumDispatcherImpl,
     private val proteusMigrationRecoveryHandler: ProteusMigrationRecoveryHandler,
     private val coreCryptoCentralFactory: suspend (String, ByteArray) -> CoreCryptoCentral = { root, key -> coreCryptoCentral(root, key) }
-) : ProteusClientProvider, CryptoBackupExporter {
+) : ProteusClientProvider {
 
     private var _proteusClient: ProteusClient? = null
     private var _coreCryptoCentral: CoreCryptoCentral? = null
@@ -173,36 +166,7 @@ internal class ProteusClientProviderImpl(
         }
     }
 
-    @Suppress("TooGenericExceptionCaught")
-    override suspend fun exportCryptoDB(exportPath: String): Either<CoreFailure, CryptoBackupMetadata> {
-        return withContext(dispatcher.io) {
-            currentClientIdProvider().fold(
-                { return@withContext it.left() },
-                { clientId ->
-                    val central = mutex.withLock { _coreCryptoCentral }
-                        ?: return@withContext StorageFailure.DataNotFound.left()
-
-                    try {
-                        central.exportDatabaseCopy(exportPath)
-                    } catch (e: Exception) {
-                        return@withContext CoreFailure.Unknown(e).left()
-                    }
-
-                    val dbSecret = SecurityHelperImpl(passphraseStorage)
-                        .proteusDBSecret(userId, rootProteusPath)
-
-                    CryptoBackupMetadata(
-                        dbPath = exportPath,
-                        passphrase = dbSecret.passphrase,
-                        clientId = clientId
-                    ).right()
-                }
-            )
-        }
-    }
-
     private companion object {
-        const val KEYSTORE_NAME = "keystore"
         const val TAG = "ProteusClientProvider"
     }
 }

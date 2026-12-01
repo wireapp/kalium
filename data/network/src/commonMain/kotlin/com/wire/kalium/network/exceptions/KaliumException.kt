@@ -228,8 +228,6 @@ val KaliumException.InvalidRequestError.authenticationCodeFailure: Authenticatio
         errorResponse.label == it.responseLabel
     }
 
-fun KaliumException.InvalidRequestError.isUserNotFound(): Boolean = errorResponse.label == NetworkErrorLabel.USER_NOT_FOUND
-fun KaliumException.InvalidRequestError.isNoCryptoState(): Boolean = errorResponse.label == NetworkErrorLabel.NO_CRYPTO_STATE
 fun KaliumException.InvalidRequestError.isMlsStaleMessage(): Boolean = errorResponse.label == MLS_STALE_MESSAGE
 fun KaliumException.InvalidRequestError.isMissingLegalHoldConsent(): Boolean = errorResponse.label == MISSING_LEGALHOLD_CONSENT
 fun KaliumException.InvalidRequestError.isAccountSuspended(): Boolean = errorResponse.label == ACCOUNT_SUSPENDED

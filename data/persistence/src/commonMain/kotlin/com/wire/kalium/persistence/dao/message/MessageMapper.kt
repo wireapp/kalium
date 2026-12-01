@@ -985,6 +985,7 @@ object MessageMapper {
 
             MessageEntity.ContentType.MULTIPART -> MessageEntityContent.Multipart(
                 messageBody = text,
+                linkPreview = messageLinkPreviewFromJsonString(linkPreviews),
                 mentions = messageMentionsFromJsonString(mentions),
                 quotedMessageId = quotedMessageId,
                 quotedMessage = quotedMessageContentType?.let {

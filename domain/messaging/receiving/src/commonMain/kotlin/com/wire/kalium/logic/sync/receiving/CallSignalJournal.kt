@@ -76,6 +76,7 @@ data class CallPresentationRecord(
 internal data class CallSignalJournalState(
     @SerialName("signals") val signals: List<CallSignalRecord> = emptyList(),
     @SerialName("presentations") val presentations: List<CallPresentationRecord> = emptyList(),
+    @SerialName("handledCalls") val handledCalls: List<MissedCallSource> = emptyList(),
     @SerialName("pendingMissedCalls") val pendingMissedCalls: List<MissedCallSource> = emptyList(),
 )
 
@@ -195,7 +196,9 @@ class CallSignalJournal(private val database: UserDatabaseBuilder) : CallSignalS
         val caller = source.caller
         val conversation = conversations.getConversationById(conversationId) ?: return@writeMessageEffects false
         if (caller == self || conversation.type == ConversationEntity.Type.MEETING) return@writeMessageEffects false
-        val handled = reconcileCallSignals(read(metadata).signals, setOf(source.messageId), self, Clock.System.now().toEpochMilliseconds())
+        val state = read(metadata)
+        if (source in state.handledCalls) return@writeMessageEffects false
+        val handled = reconcileCallSignals(state.signals, setOf(source.messageId), self, Clock.System.now().toEpochMilliseconds())
             .any { !it.missed && it.source.missedCallSource() == source }
         if (handled) return@writeMessageEffects false
         val message = Message.System(
@@ -222,7 +225,7 @@ class CallSignalJournal(private val database: UserDatabaseBuilder) : CallSignalS
     suspend fun completeNotification(
         source: CallSignalRecord,
         evaluatedIds: Set<String>,
-        handledElsewhere: Boolean = false,
+        handled: Boolean = false,
     ) = database.writeMessageEffects {
         val state = read(metadata)
         val session = source.sessionId()
@@ -243,10 +246,10 @@ class CallSignalJournal(private val database: UserDatabaseBuilder) : CallSignalS
                         else -> null
                     }
                 },
-                // A later AVS close can still reference this presentation after the answer evidence is gone.
-                presentations = if (handledElsewhere) state.presentations.map {
-                    if (it.id == source.id) it.copy(missedCallSource = null) else it
-                } else state.presentations,
+                // Native callbacks can arrive after NSE cleanup, even after the app resumes hours later.
+                handledCalls = if (handled) {
+                    (state.handledCalls + source.missedCallSource()).distinct().takeLast(MAX_SIGNALS)
+                } else state.handledCalls,
                 pendingMissedCalls = state.pendingMissedCalls.filterNot { it == source.missedCallSource() },
             )
         )

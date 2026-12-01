@@ -857,7 +857,6 @@ public class UserSessionScope internal constructor(
             userId = userId,
             passphraseStorage = globalPreferences.passphraseStorage,
             proteusMigrationRecoveryHandler = proteusMigrationRecoveryHandler,
-            currentClientIdProvider = clientIdProvider,
             coreCryptoCentralFactory = coreCryptoCentralFactory,
         ).guardedBy(resourceAccess)
     }
