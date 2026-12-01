@@ -229,7 +229,7 @@ class NotificationProcessor(
 
     private suspend fun withoutCalls(message: ReceivedMessageResult?) = ReceivedNotificationResult(
         message = message,
-        callSignalsPending = CallSignalJournal(database).signals().any { it.submittedGeneration == null },
+        callSignalsPending = CallSignalJournal(database).pendingNotificationSignals().isNotEmpty(),
     )
 
     /** An opaque MLS payload may hide a buffered self-control (availability or call rejection).
@@ -238,7 +238,7 @@ class NotificationProcessor(
     private suspend fun withoutPresentation(message: ReceivedMessageResult?, reason: String) = ReceivedNotificationResult(
         message = message?.copy(shouldNotify = false, mayPreview = false, text = null, suppressionReason = reason),
         presentationReason = reason,
-        callSignalsPending = CallSignalJournal(database).signals().any { it.submittedGeneration == null },
+        callSignalsPending = CallSignalJournal(database).pendingNotificationSignals().isNotEmpty(),
     )
 
     @Suppress("ReturnCount") // Every unknown dependency fails closed before any speculative transaction.
@@ -270,7 +270,7 @@ class NotificationProcessor(
 
     private suspend fun withPendingCalls(message: ReceivedMessageResult?, reason: String? = null): ReceivedNotificationResult {
         diagnostics?.stage = "PRESENTATION"
-        val pending = CallSignalJournal(database).signals().filter { it.submittedGeneration == null }
+        val pending = CallSignalJournal(database).pendingNotificationSignals()
         val events = pending.map {
             ReceivedCallEvent(
                 it.payload,

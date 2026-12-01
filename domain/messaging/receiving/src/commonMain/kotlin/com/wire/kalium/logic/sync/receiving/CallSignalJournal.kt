@@ -43,6 +43,7 @@ data class CallSignalRecord(
     @SerialName("incomingGeneration") val incomingGeneration: String? = null,
     @SerialName("ready") val ready: Boolean = false,
     @SerialName("missedNotificationClaimed") val missedNotificationClaimed: Boolean = false,
+    @SerialName("pendingConferenceEnd") val pendingConferenceEnd: Boolean = false,
 )
 
 /** The small durable identity needed after the signaling payload expires. */
@@ -128,12 +129,17 @@ interface CallSignalStore {
  */
 @Suppress("TooManyFunctions") // Signal, presentation and deferred-history updates share the same transactional journal.
 class CallSignalJournal(private val database: UserDatabaseBuilder) : CallSignalStore {
-    override suspend fun signals(): List<CallSignalRecord> = historySignals().filter {
-        Clock.System.now().toEpochMilliseconds() - it.storedAtMillis < SIGNAL_RETENTION_MS
+    override suspend fun signals(): List<CallSignalRecord> = read(database.metadataDAO).signals.filter {
+        it.ready && (it.pendingConferenceEnd || Clock.System.now().toEpochMilliseconds() - it.storedAtMillis < SIGNAL_RETENTION_MS)
     }
 
+    internal suspend fun pendingNotificationSignals(): List<CallSignalRecord> =
+        signals().filter { !it.pendingConferenceEnd && it.submittedGeneration == null }
+
     /** History evidence can outlive the payloads that AVS is willing to replay. */
-    suspend fun historySignals(): List<CallSignalRecord> = read(database.metadataDAO).signals.filter { it.ready }
+    suspend fun historySignals(): List<CallSignalRecord> = read(database.metadataDAO).signals.filter {
+        it.ready && !it.pendingConferenceEnd
+    }
 
     override suspend fun deferMissedCall(source: MissedCallSource) = database.writeMessageEffects {
         val state = read(metadata)
@@ -173,8 +179,12 @@ class CallSignalJournal(private val database: UserDatabaseBuilder) : CallSignalS
     override suspend fun submitted(id: String, generation: String, atMillis: Long) = database.writeMessageEffects {
         val state = read(metadata)
         val acknowledged = state.copy(
-            signals = state.signals.map {
-                if (it.id == id) it.copy(submittedGeneration = generation, submittedAtMillis = atMillis) else it
+            signals = state.signals.mapNotNull { signal ->
+                when {
+                    signal.id != id -> signal
+                    signal.pendingConferenceEnd -> null
+                    else -> signal.copy(submittedGeneration = generation, submittedAtMillis = atMillis)
+                }
             },
         )
         write(metadata, acknowledged.reconcilingSuppressedCancellation(id, generation))
@@ -227,7 +237,15 @@ class CallSignalJournal(private val database: UserDatabaseBuilder) : CallSignalS
         write(
             metadata,
             state.copy(
-                signals = state.signals.filterNot { it.id in completed },
+                signals = state.signals.mapNotNull { signal ->
+                    when {
+                        signal.id !in completed -> signal
+                        // A suspended AVS handle can still own this conference after a local Leave.
+                        signal.submittedGeneration == null && signal.isConferenceEndRequest() ->
+                            signal.copy(pendingConferenceEnd = true)
+                        else -> null
+                    }
+                },
                 // Native callbacks can arrive after NSE cleanup, even after the app resumes hours later.
                 handledCalls = if (handled) {
                     (state.handledCalls + source.missedCallSource()).distinct().takeLast(MAX_SIGNALS)
@@ -373,7 +391,7 @@ class CallSignalJournal(private val database: UserDatabaseBuilder) : CallSignalS
             return state.copy(
                 signals = state.signals.mapNotNull { signal ->
                     when {
-                        now - signal.storedAtMillis < SIGNAL_RETENTION_MS -> signal
+                        signal.pendingConferenceEnd || now - signal.storedAtMillis < SIGNAL_RETENTION_MS -> signal
                         state.pendingMissedCalls.any {
                             it.conversation.value == signal.conversationValue && it.conversation.domain == signal.conversationDomain
                         } -> signal

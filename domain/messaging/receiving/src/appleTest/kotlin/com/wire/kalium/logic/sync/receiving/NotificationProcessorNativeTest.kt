@@ -3428,7 +3428,7 @@ class NotificationProcessorNativeTest {
                 assertIs<Either.Right<*>>(fixture.receive(listOf(start, end), end.id))
                 assertTrue(fixture.receivedCalls.isEmpty()) // Terminal signals were consumed after persisting history.
                 assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertTrue(CallSignalJournal(runtime.database).signals().isEmpty())
+                    assertTrue(CallSignalJournal(runtime.database).historySignals().isEmpty())
                     val missed = assertNotNull(runtime.database.messageDAO.getMessageById("missed-call:start", CONVERSATION_ID))
                     assertEquals(MessageEntityContent.MissedCall, missed.content)
                 })

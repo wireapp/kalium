@@ -146,6 +146,26 @@ class CallSignalJournalTest {
     }
 
     @Test
+    fun conferenceEndSurvivesSuspensionUntilBothConsumersFinish() = runTest {
+        for (appFirst in listOf(false, true)) withJournal { journal, database ->
+            val end = journal.append(start("end", payload = """{"version":"3.0","type":"CONFEND","sessid":"old","resp":false}"""))
+            if (appFirst) journal.submitted(end.id, "engine")
+            journal.completeNotification(end, setOf(end.id))
+            assertTrue(journal.historySignals().isEmpty())
+            if (!appFirst) {
+                val metadata = database.builder.metadataDAO
+                val serializer = CallSignalJournalState.serializer()
+                val state = checkNotNull(metadata.getSerializable(CallSignalJournal.KEY, serializer))
+                val expired = state.signals.single().copy(storedAtMillis = 0)
+                metadata.putSerializable(CallSignalJournal.KEY, state.copy(signals = listOf(expired)), serializer)
+                assertEquals(end.payload, journal.signals().single().payload)
+                journal.submitted(end.id, "engine")
+            }
+            assertTrue(journal.signals().isEmpty())
+        }
+    }
+
+    @Test
     fun tiedStartsKeepOneIdentityAcrossAdaptersAndEngineGenerations() = runTest {
         withJournal { journal, _ ->
             val first = journal.append(start("first"))
