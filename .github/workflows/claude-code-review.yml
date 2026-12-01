@@ -48,14 +48,7 @@ jobs:
         env:
           ISSUE_NUMBER: ${{ github.event.issue.number }}
           REVIEW_COMMENT_PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: |
-          # For issue_comment events, use github.event.issue.number
-          # For pull_request_review_comment events, use github.event.pull_request.number
-          if [ "$ISSUE_NUMBER" != "" ]; then
-            echo "pr_number=$ISSUE_NUMBER" >> $GITHUB_OUTPUT
-          else
-            echo "pr_number=$REVIEW_COMMENT_PR_NUMBER" >> $GITHUB_OUTPUT
-          fi
+        run: scripts/ci/get-pr-number.sh
 
       - name: Post initial comment
         id: initial-comment

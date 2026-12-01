@@ -31,15 +31,7 @@ jobs:
 
       - name: Check Kotlin ABI (JVM and Android dumps)
         if: github.event_name == 'pull_request'
-        run: |
-          echo "::notice::Apple klib ABI dump is not validated on pull requests (needs macOS). The merge queue runs the full check."
-          # On Linux the Apple targets are unsupported, and checkKotlinAbi would fail on the inferred klib dump.
-          # Regenerate the dumps and compare only the JVM and Android ones with the checked-in files.
-          ./gradlew :logic:updateKotlinAbi -Pkotlin.native.enableKlibsCrossCompilation=false
-          if ! git diff --exit-code -- logic/api/jvm logic/api/android; then
-            echo "::error::The public JVM or Android API of logic changed. Run ./gradlew :logic:updateKotlinAbi on macOS and commit the dumps."
-            exit 1
-          fi
+        run: scripts/ci/check-kotlin-abi-jvm-android.sh
 
       - name: Check Kotlin ABI
         if: github.event_name != 'pull_request'
