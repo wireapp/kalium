@@ -2271,7 +2271,7 @@ that matches nothing.</p>
 <p>Split the <code>receiving</code> tests into <code>N</code> shards by a stable hash of each test name.</p>
 <ol>
 <li>Each receiving shard builds the test binary and boots the simulator, as every shard does.</li>
-<li><code>scripts/ios-test-shard.py</code> lists the tests in the binary with <code>--ktest_list_tests</code>.</li>
+<li><code>scripts/ios/test-shard.py</code> lists the tests in the binary with <code>--ktest_list_tests</code>.</li>
 <li>The script assigns each test to shard <code>crc32(&lt;class&gt;.&lt;method&gt;) % N + 1</code>.</li>
 <li>The script checks every shard, not only its own. It fails if any shard is empty, or if the
 runner's own filter for a shard does not select exactly that shard's tests.</li>

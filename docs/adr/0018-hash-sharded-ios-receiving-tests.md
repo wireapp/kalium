@@ -33,7 +33,7 @@ that matches nothing.
 Split the `receiving` tests into `N` shards by a stable hash of each test name.
 
 1. Each receiving shard builds the test binary and boots the simulator, as every shard does.
-2. `scripts/ios-test-shard.py` lists the tests in the binary with `--ktest_list_tests`.
+2. `scripts/ios/test-shard.py` lists the tests in the binary with `--ktest_list_tests`.
 3. The script assigns each test to shard `crc32(<class>.<method>) % N + 1`.
 4. The script checks every shard, not only its own. It fails if any shard is empty, or if the
    runner's own filter for a shard does not select exactly that shard's tests.
