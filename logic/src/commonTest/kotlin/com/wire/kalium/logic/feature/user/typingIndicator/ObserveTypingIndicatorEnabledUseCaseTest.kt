@@ -80,7 +80,7 @@ class ObserveTypingIndicatorEnabledUseCaseTest {
 
         val observeTypingIndicatorEnabled = ObserveTypingIndicatorEnabledUseCaseImpl(userPropertyRepository)
 
-        suspend fun withSuccessfulState() = apply {
+        suspend fun withSuccessfulState(): Arrangement = apply {
             everySuspend {
                 userPropertyRepository.observeTypingIndicatorStatus()
             } returns flowOf(Either.Right(true))
@@ -88,7 +88,7 @@ class ObserveTypingIndicatorEnabledUseCaseTest {
             return this
         }
 
-        suspend fun withFailureState() = apply {
+        suspend fun withFailureState(): Arrangement = apply {
             everySuspend {
                 userPropertyRepository.observeTypingIndicatorStatus()
             } returns flowOf(Either.Left(StorageFailure.DataNotFound))

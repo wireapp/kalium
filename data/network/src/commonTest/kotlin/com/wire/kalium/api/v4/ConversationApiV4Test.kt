@@ -19,7 +19,7 @@
 package com.wire.kalium.api.v4
 
 import com.wire.kalium.api.ApiTest
-import com.wire.kalium.api.json.model.ErrorResponseJson
+import com.wire.kalium.mocks.responses.ErrorResponseJson
 import com.wire.kalium.mocks.responses.EventContentDTOJson
 import com.wire.kalium.mocks.responses.conversation.CreateConversationRequestJson
 import com.wire.kalium.mocks.responses.conversation.SendTypingStatusNotificationRequestJson
