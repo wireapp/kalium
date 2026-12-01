@@ -38,6 +38,8 @@ import dev.mokkery.answering.calls
 import com.wire.kalium.logic.configuration.UserConfigRepository
 import com.wire.kalium.logic.data.call.EndCallOnMLSResetUseCase
 import com.wire.kalium.logic.data.conversation.mls.MLSAdditionResult
+import com.wire.kalium.logic.data.conversation.resetMLSConversation.ResetMLSConversationResult
+import com.wire.kalium.logic.data.conversation.resetMLSConversation.ResetMLSConversationUseCaseImpl
 import com.wire.kalium.logic.data.id.GroupID
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.featureFlags.KaliumConfigs

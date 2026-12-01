@@ -1,6 +1,6 @@
 /*
  * Wire
- * Copyright (C) 2025 Wire Swiss GmbH
+ * Copyright (C) 2026 Wire Swiss GmbH
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -15,7 +15,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
-package com.wire.kalium.logic.data.conversation
+package com.wire.kalium.logic.data.conversation.resetMLSConversation
 
 import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.common.error.NetworkFailure
@@ -37,6 +37,11 @@ import com.wire.kalium.cryptography.MlsCoreCryptoContext
 import com.wire.kalium.logic.configuration.UserConfigRepository
 import com.wire.kalium.logic.data.call.EndCallOnMLSResetUseCase
 import com.wire.kalium.logic.data.client.CryptoTransactionProvider
+import com.wire.kalium.logic.data.conversation.Conversation
+import com.wire.kalium.logic.data.conversation.ConversationRepository
+import com.wire.kalium.logic.data.conversation.ConversationSyncReason
+import com.wire.kalium.logic.data.conversation.FetchConversationUseCase
+import com.wire.kalium.logic.data.conversation.MLSConversationRepository
 import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.id.GroupID
 import com.wire.kalium.logic.data.id.toCrypto
@@ -128,21 +133,20 @@ internal class ResetMLSConversationUseCaseImpl(
         val mlsContext = mls ?: return errorNotMlsConversation()
 
         return getMlsProtocolInfo(conversationId)
-            .flatMap { localProtocolInfo ->
-                val localGroupId = localProtocolInfo.groupId
-                // The stored epoch may be stale, so only the local MLS group's epoch is trusted. When it can't be read
-                // (the group is missing, or only pending after a rejected external commit), the backend epoch is used.
+            .map { it.groupId }
+            .flatMap { groupId ->
                 val localEpoch = wrapMLSRequest {
-                    mlsContext.conversationEpoch(localGroupId.toCrypto())
+                    mlsContext.conversationEpoch(groupId.toCrypto())
                 }.onFailure {
                     logger.w("Failed to get local epoch for reset conversation: $it. Using the remote epoch.")
                 }.getOrNull()
 
-                if (localEpoch != null) {
-                    resetConversationWithRetryOnMlsStaleMessage(conversationId, mlsContext, localGroupId, localEpoch)
-                } else {
-                    resetWithRemoteInfo(conversationId, mlsContext, localGroupId, previousEpoch = null)
-                }
+                resetConversationWithRetryOnMlsStaleMessage(
+                    conversationId = conversationId,
+                    mlsContext = mlsContext,
+                    localGroupId = groupId,
+                    epoch = localEpoch
+                )
             }
             .flatMap {
                 fetchConversation(this, conversationId)
@@ -182,9 +186,12 @@ internal class ResetMLSConversationUseCaseImpl(
         conversationId: ConversationId,
         mlsContext: MlsCoreCryptoContext,
         localGroupId: GroupID,
-        epoch: ULong,
-    ): Either<CoreFailure, Unit> =
-        performReset(conversationId, mlsContext, localGroupId, epoch)
+        epoch: ULong?,
+    ): Either<CoreFailure, Unit> {
+        // Without a local epoch there is nothing to try first, so the backend's epoch is used straight away.
+        if (epoch == null) return resetWithRemoteInfo(conversationId, mlsContext, localGroupId, previousEpoch = null)
+
+        return performReset(conversationId, mlsContext, localGroupId, epoch)
             .flatMapLeft { failure ->
                 if (!failure.isMlsStaleMessageConflict()) return@flatMapLeft failure.left()
 
@@ -196,6 +203,7 @@ internal class ResetMLSConversationUseCaseImpl(
                     previousEpoch = epoch
                 )
             }
+    }
 
     /**
      * Resets with the backend's epoch. [previousEpoch] is the epoch already rejected as stale, or null when no reset
@@ -297,31 +305,3 @@ private fun CoreFailure.isMlsStaleMessageConflict(): Boolean =
         val exception = kaliumException
         exception is KaliumException.InvalidRequestError && exception.isMlsStaleMessage()
     }
-
-public sealed class ResetMLSConversationResult {
-    /**
-     * Indicates the reset MLS conversation operation completed successfully or no further action is needed.
-     */
-    public data object Success : ResetMLSConversationResult()
-
-    /**
-     * Indicates the reset MLS conversation operation failed.
-     * @param error The error that occurred during the operation.
-     */
-    public data class Failure(val error: CoreFailure) : ResetMLSConversationResult()
-
-    /**
-     * Converts this result to an Either type for internal Kalium use or JVM/Android clients.
-     * This function is hidden from iOS/Swift to maintain a clean Swift API.
-     *
-     * @return Either.Right(Unit) for Success, Either.Left(error) for Failure
-     */
-    @OptIn(ExperimentalObjCRefinement::class)
-    @HiddenFromObjC
-    @Suppress("konsist.kaliumLogicModuleShouldNotExposeEitherTypesInPublicAPI")
-    public fun toEither(): Either<CoreFailure, Unit> =
-        when (this) {
-            is Success -> Either.Right(Unit)
-            is Failure -> Either.Left(error)
-        }
-}
