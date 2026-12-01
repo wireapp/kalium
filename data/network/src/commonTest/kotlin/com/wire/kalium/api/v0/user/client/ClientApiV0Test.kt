@@ -19,8 +19,8 @@
 package com.wire.kalium.api.v0.user.client
 
 import com.wire.kalium.api.ApiTest
-import com.wire.kalium.api.json.model.ErrorResponseJson
 import com.wire.kalium.mocks.responses.ClientResponseJson
+import com.wire.kalium.mocks.responses.ErrorResponseJson
 import com.wire.kalium.mocks.responses.RegisterClientRequestJson
 import com.wire.kalium.mocks.responses.RegisterTokenJson
 import com.wire.kalium.mocks.responses.UpdateClientRequestJson

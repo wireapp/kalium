@@ -113,6 +113,8 @@ class CallManagerIncomingLifecycleTest {
                             federated, qualified, com.wire.kalium.logic.data.call.VideoStateCheckerImpl(), mock(MockMode.autoUnit), mock(MockMode.autoUnit), network, types, config, KaliumConfigs(),
                             mock(MockMode.autoUnit), mock(MockMode.autoUnit), mock(MockMode.autoUnit), self, avs = native)
                         val journal = mock<CallSignalStore>()
+                        everySuspend { journal.deferMissedCall(any()) } returns Unit
+                        everySuspend { journal.flushMissedCalls(any()) } returns Unit
                         val signals = mutableListOf<CallSignalRecord>()
                         everySuspend { journal.signals() } calls { signals.toList() }
                         everySuspend { journal.append(any()) } calls {
@@ -124,7 +126,7 @@ class CallManagerIncomingLifecycleTest {
                                 ready = true,
                             ).also { signals.add(it) }
                         }
-                        everySuspend { journal.submitted(any(), any()) } calls {
+                        everySuspend { journal.submitted(any(), any(), any()) } calls {
                             val index = signals.indexOfFirst { record -> record.id == it.arg<String>(0) }
                             signals[index] = signals[index].copy(submittedGeneration = it.arg(1))
                         }
@@ -133,7 +135,9 @@ class CallManagerIncomingLifecycleTest {
                             incomingReferences.send(it.arg(0))
                             null
                         }
-                        everySuspend { journal.closed(any(), any(), any(), any()) } returns null
+                        everySuspend { journal.presentations() } returns emptyList()
+                        everySuspend { journal.persistMissedCall(any(), any()) } returns true
+                        everySuspend { journal.closed(any(), any(), any(), any(), any()) } returns null
                         manager.attachSignalJournal(journal)
                         try {
                             manager.waitUntilInitialized()

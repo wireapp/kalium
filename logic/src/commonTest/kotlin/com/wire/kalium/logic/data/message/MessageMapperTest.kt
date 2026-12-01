@@ -175,6 +175,27 @@ internal class MessageMapperTest {
     }
 
     @Test
+    fun givenMultipartEntityContentWithLinkPreview_whenMappingToMessageContent_thenLinkPreviewIsKept() {
+        // Given
+        val url = "https://wire.com"
+        val multipartEntityContent = MessageEntityContent.Multipart(
+            messageBody = "see $url",
+            linkPreview = listOf(MessageEntity.LinkPreview(url, 4, url, "Wire", "Summary"))
+        )
+
+        // When
+        val messageContent = multipartEntityContent.toMessageContent(false, TestUser.SELF.id)
+
+        // Then
+        assertIs<MessageContent.Multipart>(messageContent, "Content should be of type Multipart")
+        val linkPreview = messageContent.linkPreviews.single()
+        assertEquals(url, linkPreview.url, "Link preview URL should match")
+        assertEquals(4, linkPreview.urlOffset, "Link preview offset should match")
+        assertEquals("Wire", linkPreview.title, "Link preview title should match")
+        assertEquals("Summary", linkPreview.summary, "Link preview summary should match")
+    }
+
+    @Test
     fun givenMemberChangeFederationRemoved_whenMappingToMessageEntityContent_thenMessageEntityContentShouldMatchFederationRemoved() {
         // Given
         val memberUserIdList = listOf(
