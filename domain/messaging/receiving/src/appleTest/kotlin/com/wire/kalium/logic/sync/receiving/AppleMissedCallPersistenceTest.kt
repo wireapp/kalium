@@ -162,13 +162,25 @@ class AppleMissedCallPersistenceTest {
             )
             val end = event("answered-end", "CONFEND")
             val journal = CallSignalJournal(db)
-            listOf(start, answer).forEach { journal.append(it) }
+            val source = journal.append(start)
+            journal.submitted(source.id, "engine")
+            val presentation = assertNotNull(journal.incoming(
+                IncomingCallReference(CONVERSATION, SENDER, start.senderClientId, start.time.epochSeconds), true, false, "engine"
+            ))
+            journal.deferMissedCall(assertNotNull(presentation.missedCallSource))
+            journal.append(answer)
             val ongoing = evaluateCallingEvents(listOf(start, answer), UserId(SELF.value, SELF.domain), "abc123", db)
             assertTrue(ongoing.none { it.type == ReceivedCallType.MISSED })
             assertEquals(2, journal.signals().size) // Keep the ongoing conference available to the full engine.
             journal.append(end)
             val results = evaluateCallingEvents(listOf(start, answer, end), UserId(SELF.value, SELF.domain), "abc123", db)
             assertTrue(results.none { it.type == ReceivedCallType.MISSED })
+            // The resumed engine closes the old ringing presentation after submitting CONFEND.
+            journal.submitted(journal.signals().single().id, "engine")
+            val resumed = journal.presentations().single()
+            assertEquals(presentation.id, resumed.id)
+            resumed.missedCallSource?.let { journal.deferMissedCall(it) }
+            journal.flushMissedCalls(SELF)
             assertNull(db.messageDAO.getMessageById("missed-call:answered-conference", CONVERSATION))
         }
     }

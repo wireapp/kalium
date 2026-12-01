@@ -219,7 +219,11 @@ class CallSignalJournal(private val database: UserDatabaseBuilder) : CallSignalS
     }
 
     /** Forget only signals evaluated by the extension for this session, never a newer call. */
-    suspend fun completeNotification(source: CallSignalRecord, evaluatedIds: Set<String>) = database.writeMessageEffects {
+    suspend fun completeNotification(
+        source: CallSignalRecord,
+        evaluatedIds: Set<String>,
+        handledElsewhere: Boolean = false,
+    ) = database.writeMessageEffects {
         val state = read(metadata)
         val session = source.sessionId()
         val completed = state.signals.filter {
@@ -239,6 +243,10 @@ class CallSignalJournal(private val database: UserDatabaseBuilder) : CallSignalS
                         else -> null
                     }
                 },
+                // A later AVS close can still reference this presentation after the answer evidence is gone.
+                presentations = if (handledElsewhere) state.presentations.map {
+                    if (it.id == source.id) it.copy(missedCallSource = null) else it
+                } else state.presentations,
                 pendingMissedCalls = state.pendingMissedCalls.filterNot { it == source.missedCallSource() },
             )
         )
