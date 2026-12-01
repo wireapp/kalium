@@ -113,17 +113,12 @@ class ProtectedJvmDatabaseTest {
         assumeTrue(System.getProperty("os.name") == "Mac OS X" && !keychain.isNullOrBlank())
         val root = createTempDirectory("kalium-db-restart").toFile()
         try {
-            val classpath = generateSequence(javaClass.classLoader) { it.parent }
-                .filterIsInstance<URLClassLoader>()
-                .flatMap { it.urLs.asSequence() }
-                .map { File(it.toURI()).path }
-                .toList() + System.getProperty("java.class.path").split(File.pathSeparator)
             val java = File(System.getProperty("java.home"), "bin/java").path
             for (action in listOf("write", "read")) {
                 val log = root.resolve("$action.log")
                 val process = ProcessBuilder(
                     java, "-Dorg.sqlite.lib.path=${System.getProperty("org.sqlite.lib.path")}",
-                    "-cp", classpath.distinct().joinToString(File.pathSeparator),
+                    "-cp", testClasspath(),
                     ProtectedDatabaseRestartProbe::class.java.name, root.path, checkNotNull(keychain), action
                 ).redirectErrorStream(true).redirectOutput(log).start()
                 try {
@@ -136,6 +131,53 @@ class ProtectedJvmDatabaseTest {
         } finally {
             root.deleteRecursively()
         }
+    }
+
+    @Test
+    fun firstOpenRequiresAUsableKey() {
+        val root = createTempDirectory("kalium-first-open").toFile()
+        try {
+            for (store in listOf(
+                JvmStorageKeyStore { _, _ -> error("Key unavailable") },
+                JvmStorageKeyStore { _, _ -> byteArrayOf() },
+            )) {
+                assertFailsWith<IllegalStateException> {
+                    protectedGlobalDatabaseProvider(root, store, Dispatchers.IO).close()
+                }
+                assertFalse(root.resolve(FileNameUtil.globalDBName()).exists())
+            }
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun firstOpenWithStockJdbcDriverCreatesNoDatabase() {
+        val root = createTempDirectory("kalium-stock-jdbc").toFile()
+        try {
+            val log = root.resolve("probe.log")
+            val java = File(System.getProperty("java.home"), "bin/java").path
+            val process = ProcessBuilder(java, "-cp", testClasspath(), StockJdbcProbe::class.java.name, root.path)
+                .redirectErrorStream(true).redirectOutput(log).start()
+            try {
+                assertTrue(process.waitFor(30, TimeUnit.SECONDS))
+                assertEquals(0, process.exitValue(), log.readText().takeLast(3000))
+                assertFalse(root.resolve(FileNameUtil.globalDBName()).exists())
+            } finally {
+                if (process.isAlive) process.destroyForcibly().waitFor()
+            }
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    private fun testClasspath(): String {
+        val entries = generateSequence(javaClass.classLoader) { it.parent }
+            .filterIsInstance<URLClassLoader>()
+            .flatMap { it.urLs.asSequence() }
+            .map { File(it.toURI()).path }
+            .toList() + System.getProperty("java.class.path").split(File.pathSeparator)
+        return entries.distinct().joinToString(File.pathSeparator)
     }
 
     private class TestKeyStore : JvmStorageKeyStore {
@@ -151,6 +193,17 @@ class ProtectedJvmDatabaseTest {
             }
             return key.copyOf()
         }
+    }
+}
+
+object StockJdbcProbe {
+    @JvmStatic
+    fun main(args: Array<String>) {
+        val store = JvmStorageKeyStore { _, _ -> throw AssertionError("Key requested before engine validation") }
+        val error = assertFailsWith<IllegalStateException> {
+            protectedGlobalDatabaseProvider(File(args.single()), store, Dispatchers.IO).close()
+        }
+        assertTrue(error.message.orEmpty().contains("SQLCipher"))
     }
 }
 
