@@ -65,6 +65,12 @@ class AppleAvsIncomingLifecycleTest {
                         }
                         kotlin.test.assertEquals("incoming:true", incoming)
                         kotlin.test.assertEquals("closed:$reason", ended, "type=$type termination=$termination")
+                        if (type >= 2 && termination == "cancel") {
+                            // Keep the full engine alive, as it is when the app resumes from suspension.
+                            receive(signal("CONFSTART", session = "c50d876375ad34cd5fcf37e582f2706f"),
+                                time = now + 2u)
+                            kotlin.test.assertEquals("incoming:true", withTimeout(3000) { callbacks.events.receive() })
+                        }
                         if (type == 0 && termination == "answer") {
                             receive(signal("SETUP", session = "new-call"), time = now + 2u)
                             val restarted = withTimeoutOrNull(3000) { callbacks.events.receive() }
