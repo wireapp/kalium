@@ -204,8 +204,8 @@ internal class OneOnOneResolverImpl(
             }
         }
 
-        failure is MLSFailure.MessageRejected -> {
-            kaliumLogger.e("Resolving one-on-one failed $failure, skipping")
+        failure is MLSFailure -> {
+            enqueueForForegroundRecovery(user.id, failure)
             Either.Right(Unit)
         }
 

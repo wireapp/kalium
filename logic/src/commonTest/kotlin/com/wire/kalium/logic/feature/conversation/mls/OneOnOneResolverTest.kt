@@ -99,6 +99,48 @@ class OneOnOneResolverTest {
     }
 
     @Test
+    fun givenRejectedCommit_whenResolvingInBackground_thenQueueRecoveryWithoutFailingBatch() = runTest {
+        val (arrangement, resolver) = arrange {
+            withGetUsersWithOneOnOneConversationReturning(listOf(OTHER_USER))
+            withGetProtocolForUser(Either.Right(SupportedProtocol.MLS))
+            withMigrateToMLSReturns(
+                Either.Left(MLSFailure.MessageRejected(NetworkFailure.MlsMessageRejectedFailure.InvalidLeafNodeSignature))
+            )
+        }
+
+        resolver.resolveAllOneOnOneConversations(arrangement.transactionContext).shouldSucceed()
+
+        verifySuspend(VerifyMode.exactly(1)) {
+            arrangement.pendingActionsRepository.enqueuePendingOneOnOneResolution(OTHER_USER.id)
+        }
+    }
+
+    @Test
+    fun givenOneUserFailsWithMLSFailure_whenResolveAllOneOnOneConversations_thenOtherUsersAreStillResolved() = runTest {
+        val oneOnOneUsers = listOf(TestUser.OTHER.copy(id = TestUser.OTHER_USER_ID), TestUser.OTHER.copy(id = TestUser.OTHER_USER_ID_2))
+        val (arrangement, resolver) = arrange {
+            withGetUsersWithOneOnOneConversationReturning(oneOnOneUsers)
+            withGetProtocolForUser(Either.Right(SupportedProtocol.MLS))
+            withMigrateToMLSReturns(Either.Right(MockConversation.ID))
+        }
+        everySuspend {
+            arrangement.oneOnOneMigrator.migrateToMLS(mokkeryAny(), oneOnOneUsers.first(), mokkeryAny())
+        } returns Either.Left(MLSFailure.Other("The conversation with the specified id is pending"))
+
+        resolver.resolveAllOneOnOneConversations(arrangement.transactionContext).shouldSucceed()
+
+        verifySuspend(VerifyMode.exactly(1)) {
+            arrangement.oneOnOneMigrator.migrateToMLS(mokkeryAny(), oneOnOneUsers.last(), mokkeryAny())
+        }
+        verifySuspend(VerifyMode.exactly(1)) {
+            arrangement.pendingActionsRepository.enqueuePendingOneOnOneResolution(oneOnOneUsers.first().id)
+        }
+        verifySuspend(VerifyMode.not) {
+            arrangement.pendingActionsRepository.enqueuePendingOneOnOneResolution(oneOnOneUsers.last().id)
+        }
+    }
+
+    @Test
     fun givenListOneOnOneUsers_whenResolveAllOneOnOneConversations_thenResolveOneOnOneForEachUser() = runTest {
         val oneOnOneUsers = listOf(TestUser.OTHER.copy(id = TestUser.OTHER_USER_ID), TestUser.OTHER.copy(id = TestUser.OTHER_USER_ID_2))
         val (arrangement, resolver) = arrange {
