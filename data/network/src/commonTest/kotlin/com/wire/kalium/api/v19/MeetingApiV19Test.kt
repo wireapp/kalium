@@ -65,6 +65,46 @@ internal class MeetingApiV19Test : ApiTest() {
         assertContains(assertIs<APINotSupported>(error.kException).errorBody, "API V19")
     }
 
+    @Test
+    fun givenGuestLink_whenJoining_thenReturnsMeetingAndConversation() = runTest {
+        listOf("Secret123!", null).forEach { password ->
+            val client = mockAuthenticatedNetworkClient(meetingResponse(hasPassword = password != null), HttpStatusCode.OK, assertion = {
+                assertPost()
+                assertPathEqual("/meeting/wire.test/key/code/join")
+                assertAuthorizationHeaderExist()
+                if (password == null) {
+                    assertNoQueryParams()
+                } else {
+                    assertQueryParameter("password", password)
+                }
+            })
+
+            val response = assertIs<NetworkResponse.Success<UpsertMeetingResponse>>(
+                MeetingApiV19(client).joinViaCode("wire.test", "key", "code", password)
+            )
+
+            assertEquals(MEETING_ID, response.value.meetingId)
+            assertEquals(
+                ConversationResponseJson.v3.serializableData.copy(epoch = null, accessRole = null),
+                response.value.conversation,
+            )
+            assertEquals(password != null, response.value.hasPassword)
+        }
+    }
+
+    @Test
+    fun givenApiV18_whenJoiningViaCode_thenDoesNotSendRequest() = runTest {
+        val client = mockAuthenticatedNetworkClient("", HttpStatusCode.OK, assertion = {
+            fail("Joining through a guest link requires API v19")
+        })
+
+        val error = assertIs<NetworkResponse.Error>(
+            MeetingApiV18(client).joinViaCode("wire.test", "key", "code", null)
+        )
+
+        assertContains(assertIs<APINotSupported>(error.kException).errorBody, "API V19")
+    }
+
     private fun meetingResponse(hasPassword: Boolean) = """
         {"qualified_id":{"id":"meeting-id","domain":"wire.test"},
          "qualified_conversation":{"id":"conversation","domain":"wire.test"},

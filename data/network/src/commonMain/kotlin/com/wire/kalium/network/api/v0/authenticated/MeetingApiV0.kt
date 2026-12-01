@@ -59,6 +59,6 @@ internal open class MeetingApiV0 internal constructor() : MeetingApi {
     override suspend fun deleteInvitations(meetingId: MeetingId, request: MeetingInvitationsRequest): NetworkResponse<Unit> =
         getApiNotSupportedError("deleteInvitations", MIN_API_VERSION_MEETINGS_GUESTS_LINKS)
 
-    override suspend fun joinViaCode(domain: String, key: String, code: String, password: String?): NetworkResponse<MeetingDTO> =
+    override suspend fun joinViaCode(domain: String, key: String, code: String, password: String?): NetworkResponse<UpsertMeetingResponse> =
         getApiNotSupportedError("joinViaCode", MeetingApi.MIN_API_VERSION_MEETINGS_GUESTS_LINKS)
 }

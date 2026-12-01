@@ -40,7 +40,7 @@ interface MeetingApi : BaseApi {
     suspend fun deleteInvitations(meetingId: MeetingId, request: MeetingInvitationsRequest): NetworkResponse<Unit>
 
     /** Joins through a guest link. Available from API 19; password is sent as a query parameter. */
-    suspend fun joinViaCode(domain: String, key: String, code: String, password: String?): NetworkResponse<MeetingDTO>
+    suspend fun joinViaCode(domain: String, key: String, code: String, password: String?): NetworkResponse<UpsertMeetingResponse>
 
     companion object {
         const val MIN_API_VERSION_MEETINGS = 17

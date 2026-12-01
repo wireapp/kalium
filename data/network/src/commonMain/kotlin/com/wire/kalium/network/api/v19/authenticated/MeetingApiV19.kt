@@ -9,7 +9,6 @@ import com.wire.kalium.network.AuthenticatedNetworkClient
 import com.wire.kalium.network.api.authenticated.meeting.MeetingInvitationsRequest
 import com.wire.kalium.network.api.authenticated.meeting.RotateMeetingLinkRequest
 import com.wire.kalium.network.api.authenticated.meeting.CreateMeetingRequest
-import com.wire.kalium.network.api.authenticated.meeting.MeetingDTO
 import com.wire.kalium.network.api.authenticated.meeting.UpdateMeetingRequest
 import com.wire.kalium.network.api.authenticated.meeting.UpsertMeetingResponse
 import com.wire.kalium.network.api.model.MeetingId
@@ -54,7 +53,7 @@ internal class MeetingApiV19 internal constructor(
         }
     }
 
-    override suspend fun joinViaCode(domain: String, key: String, code: String, password: String?): NetworkResponse<MeetingDTO> =
+    override suspend fun joinViaCode(domain: String, key: String, code: String, password: String?): NetworkResponse<UpsertMeetingResponse> =
         wrapRequest {
             httpClient.post {
                 url { appendPathSegments("meeting", domain, key, code, "join", encodeSlash = true) }

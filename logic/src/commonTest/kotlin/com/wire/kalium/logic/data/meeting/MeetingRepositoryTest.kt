@@ -1430,30 +1430,61 @@ class MeetingRepositoryTest {
 
     @Test
     fun givenGuestJoinSucceeds_whenJoining_thenPersistConversationAndMeetingWithoutRemovingOtherMeetings() = runTest {
-        val meeting = meetingDTO()
+        val meeting = upsertMeetingResponse()
         val creatorId = meeting.creatorId.toModel()
         val (arrangement, repository) = Arrangement()
-            .withFetchConversationsSuccess()
             .withPersistConversationsSuccess()
             .withInsertOrIgnoreIncompleteUsersSuccess(listOf(creatorId))
             .withFetchUsersIfUnknownSuccess(setOf(creatorId))
             .arrange()
         everySuspend { arrangement.meetingApi.joinViaCode("domain", "key", "code", "password") } returns
             NetworkResponse.Success(meeting, mapOf(), HttpStatusCode.OK.value)
-        val entity = requireNotNull(arrangement.meetingMapper.fromApiToDao(meeting))
+        val entity = requireNotNull(arrangement.meetingMapper.fromApiToDao(meeting.toMeetingDTO()))
 
         val result = repository.joinViaCode("domain", "key", "code", "password", arrangement.transactionContext)
 
         assertEquals(Either.Right(arrangement.meetingMapper.fromDaoToModel(entity)), result)
         verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.conversationRepository.fetchConversationListDetails(listOf(meeting.conversationId.toModel()))
             arrangement.persistConversations(
                 transactionContext = arrangement.transactionContext,
-                conversations = listOf(ConversationRepositoryTest.CONVERSATION_RESPONSE),
+                conversations = listOf(meeting.conversation),
                 invalidateMembers = true,
-                reason = any(),
+                reason = ConversationSyncReason.Other,
             )
             arrangement.meetingDao.upsertMeetings(listOf(entity), any(), false)
+        }
+        verifySuspend(VerifyMode.not) {
+            arrangement.conversationRepository.fetchConversationListDetails(any())
+        }
+    }
+
+    @Test
+    fun givenGuestConversationPersistenceFails_whenJoining_thenDoNotPersistMeeting() = runTest {
+        val meeting = upsertMeetingResponse()
+        val creatorId = meeting.creatorId.toModel()
+        val failure = StorageFailure.DataNotFound
+        val (arrangement, repository) = Arrangement()
+            .withPersistConversationsFailure(failure)
+            .withInsertOrIgnoreIncompleteUsersSuccess(listOf(creatorId))
+            .withFetchUsersIfUnknownSuccess(setOf(creatorId))
+            .arrange()
+        everySuspend { arrangement.meetingApi.joinViaCode("domain", "key", "code", null) } returns
+            NetworkResponse.Success(meeting, mapOf(), HttpStatusCode.OK.value)
+
+        val result = repository.joinViaCode("domain", "key", "code", null, arrangement.transactionContext)
+
+        assertEquals(Either.Left(failure), result)
+        verifySuspend(VerifyMode.exactly(1)) {
+            arrangement.persistConversations(
+                transactionContext = arrangement.transactionContext,
+                conversations = listOf(meeting.conversation),
+                invalidateMembers = true,
+                reason = ConversationSyncReason.Other,
+            )
+        }
+        verifySuspend(VerifyMode.not) {
+            arrangement.conversationRepository.fetchConversationListDetails(any())
+            arrangement.meetingDao.upsertMeetings(any(), any(), any())
         }
     }
 

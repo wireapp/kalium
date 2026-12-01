@@ -531,15 +531,18 @@ internal class MeetingDataSource(
         transactionContext: CryptoTransactionContext,
     ): Either<CoreFailure, Meeting> = wrapApiRequest {
         meetingApi.joinViaCode(domain, key, code, password)
-    }.flatMap { meetingDTO ->
-        val entity = meetingMapper.fromApiToDao(meetingDTO)
+    }.flatMap { response ->
+        val entity = meetingMapper.fromApiToDao(response.toMeetingDTO())
             ?: return@flatMap Either.Left(MeetingNotSupportedFailure)
         val creatorId = entity.creatorId.toModel()
         userRepository.insertOrIgnoreIncompleteUsers(listOf(creatorId))
         userRepository.fetchUsersIfUnknownByIds(setOf(creatorId))
-        conversationRepository.fetchConversationListDetails(listOf(meetingDTO.conversationId.toModel())).flatMap {
-            persistConversations(transactionContext, it.conversationsFound, true)
-        }.flatMap {
+        persistConversations(
+            transactionContext = transactionContext,
+            conversations = listOf(response.conversation),
+            invalidateMembers = true,
+            reason = ConversationSyncReason.Other,
+        ).flatMap {
             wrapStorageRequest {
                 meetingDAO.upsertMeetings(
                     meetings = listOf(entity),
