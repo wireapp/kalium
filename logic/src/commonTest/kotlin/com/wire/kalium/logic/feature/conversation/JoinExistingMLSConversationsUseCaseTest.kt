@@ -21,6 +21,7 @@ package com.wire.kalium.logic.feature.conversation
 import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.common.error.MLSFailure
 import com.wire.kalium.common.error.NetworkFailure
+import com.wire.kalium.common.error.StorageFailure
 import com.wire.kalium.logic.data.MockConversation
 import com.wire.kalium.logic.data.client.ClientRepository
 import com.wire.kalium.logic.data.conversation.Conversation
@@ -257,9 +258,9 @@ class JoinExistingMLSConversationsUseCaseTest {
     }
 
     @Test
-    fun givenOtherFailure_WhenJoinExistingMLSConversationUseCase_ThenReturnUnit() = runTest {
+    fun givenConversationDataNotFound_WhenJoinExistingMLSConversationUseCase_ThenSkipWithoutQueueing() = runTest {
         val (arrangement, joinExistingMLSConversationsUseCase) = Arrangement().withIsMLSSupported(true).withHasRegisteredMLSClient(true)
-            .withGetConversationsByGroupStateSuccessful().withJoinExistingMLSConversationFailure().arrange()
+            .withGetConversationsByGroupStateSuccessful().withJoinExistingMLSConversationFailure(StorageFailure.DataNotFound).arrange()
 
         joinExistingMLSConversationsUseCase().shouldSucceed()
 
