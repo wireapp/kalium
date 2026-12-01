@@ -4,12 +4,16 @@
 # Reads: ARTIFACT_NAME, ATTESTATION_URL, GITHUB_STEP_SUMMARY, GRADLE_TASKS, PLATFORM.
 set -e
 
-echo "## Build Summary — $PLATFORM" >> $GITHUB_STEP_SUMMARY
-echo "**Artifact**: $ARTIFACT_NAME" >> $GITHUB_STEP_SUMMARY
-echo "**Gradle tasks**: \`$GRADLE_TASKS\`" >> $GITHUB_STEP_SUMMARY
-echo "**Checksums**: \`$ARTIFACT_NAME-SHA256SUMS.txt\`" >> $GITHUB_STEP_SUMMARY
-echo "**Attestation**: $ATTESTATION_URL" >> $GITHUB_STEP_SUMMARY
-echo "**Generated files**:" >> $GITHUB_STEP_SUMMARY
-ls "release/$ARTIFACT_NAME/" | while read file; do
-  echo "- \`$file\`" >> $GITHUB_STEP_SUMMARY
-done
+{
+  echo "## Build Summary — $PLATFORM"
+  echo "**Artifact**: $ARTIFACT_NAME"
+  echo "**Gradle tasks**: \`$GRADLE_TASKS\`"
+  echo "**Checksums**: \`$ARTIFACT_NAME-SHA256SUMS.txt\`"
+  echo "**Attestation**: $ATTESTATION_URL"
+  echo "**Generated files**:"
+  # The release folder holds only files this workflow names, so ls output is safe to read.
+  # shellcheck disable=SC2012
+  ls "release/$ARTIFACT_NAME/" | while read -r file; do
+    echo "- \`$file\`"
+  done
+} >> "$GITHUB_STEP_SUMMARY"

@@ -1,5 +1,7 @@
-set -x
 #!/bin/bash
+# The sed calls use regex back-references, which parameter expansion can't express.
+# shellcheck disable=SC2001
+set -x
 
 # Makes all paths relative to project root so it can be run from anywhere
 parent_path=$(
