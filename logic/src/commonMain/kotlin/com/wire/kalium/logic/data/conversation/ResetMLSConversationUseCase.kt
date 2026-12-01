@@ -18,7 +18,6 @@
 package com.wire.kalium.logic.data.conversation
 
 import com.wire.kalium.common.error.CoreFailure
-import com.wire.kalium.common.error.MLSFailure
 import com.wire.kalium.common.error.NetworkFailure
 import com.wire.kalium.common.error.wrapMLSRequest
 import com.wire.kalium.common.functional.Either
@@ -26,6 +25,7 @@ import com.wire.kalium.common.functional.flatMap
 import com.wire.kalium.common.functional.flatMapLeft
 import com.wire.kalium.common.functional.fold
 import com.wire.kalium.common.functional.getOrFail
+import com.wire.kalium.common.functional.getOrNull
 import com.wire.kalium.common.functional.left
 import com.wire.kalium.common.functional.map
 import com.wire.kalium.common.functional.onFailure
@@ -129,15 +129,20 @@ internal class ResetMLSConversationUseCaseImpl(
 
         return getMlsProtocolInfo(conversationId)
             .flatMap { localProtocolInfo ->
-                getLocalResetInfo(mlsContext, localProtocolInfo)
-                    .flatMap { epoch ->
-                        resetConversationWithRetryOnMlsStaleMessage(
-                            conversationId = conversationId,
-                            mlsContext = mlsContext,
-                            localGroupId = localProtocolInfo.groupId,
-                            epoch = epoch
-                        )
-                    }
+                val localGroupId = localProtocolInfo.groupId
+                // The stored epoch may be stale, so only the local MLS group's epoch is trusted. When it can't be read
+                // (the group is missing, or only pending after a rejected external commit), the backend epoch is used.
+                val localEpoch = wrapMLSRequest {
+                    mlsContext.conversationEpoch(localGroupId.toCrypto())
+                }.onFailure {
+                    logger.w("Failed to get local epoch for reset conversation: $it. Using the remote epoch.")
+                }.getOrNull()
+
+                if (localEpoch != null) {
+                    resetConversationWithRetryOnMlsStaleMessage(conversationId, mlsContext, localGroupId, localEpoch)
+                } else {
+                    resetWithRemoteInfo(conversationId, mlsContext, localGroupId, previousEpoch = null)
+                }
             }
             .flatMap {
                 fetchConversation(this, conversationId)
@@ -173,21 +178,6 @@ internal class ResetMLSConversationUseCaseImpl(
             }
     }
 
-    private suspend fun getLocalResetInfo(
-        mlsContext: MlsCoreCryptoContext,
-        protocolInfo: Conversation.ProtocolInfo.MLSCapable
-    ): Either<CoreFailure, ULong> =
-        wrapMLSRequest {
-            mlsContext.conversationEpoch(protocolInfo.groupId.toCrypto())
-        }.flatMapLeft {
-            logger.e("Failed to get local epoch for reset conversation: $it.")
-            if (it is MLSFailure.ConversationNotFound) {
-                protocolInfo.epoch.right()
-            } else {
-                it.left()
-            }
-        }
-
     private suspend fun resetConversationWithRetryOnMlsStaleMessage(
         conversationId: ConversationId,
         mlsContext: MlsCoreCryptoContext,
@@ -199,7 +189,7 @@ internal class ResetMLSConversationUseCaseImpl(
                 if (!failure.isMlsStaleMessageConflict()) return@flatMapLeft failure.left()
 
                 logger.w("MLS stale message during reset for ${conversationId.toLogString()}, refetching conversation and retrying.")
-                retryResetWithRemoteInfo(
+                resetWithRemoteInfo(
                     conversationId = conversationId,
                     mlsContext = mlsContext,
                     localGroupId = localGroupId,
@@ -207,11 +197,15 @@ internal class ResetMLSConversationUseCaseImpl(
                 )
             }
 
-    private suspend fun retryResetWithRemoteInfo(
+    /**
+     * Resets with the backend's epoch. [previousEpoch] is the epoch already rejected as stale, or null when no reset
+     * was attempted yet because the local epoch is unknown.
+     */
+    private suspend fun resetWithRemoteInfo(
         conversationId: ConversationId,
         mlsContext: MlsCoreCryptoContext,
         localGroupId: GroupID,
-        previousEpoch: ULong,
+        previousEpoch: ULong?,
     ): Either<CoreFailure, Unit> =
         fetchResetInfo(conversationId)
             .flatMap { remoteInfo ->
@@ -236,7 +230,7 @@ internal class ResetMLSConversationUseCaseImpl(
                 performReset(conversationId, mlsContext, localGroupId, remoteInfo.epoch)
                     .flatMapLeft { retryFailure ->
                         if (!retryFailure.isMlsStaleMessageConflict()) return@flatMapLeft retryFailure.left()
-                        retryResetWithRemoteInfo(
+                        resetWithRemoteInfo(
                             conversationId = conversationId,
                             mlsContext = mlsContext,
                             localGroupId = localGroupId,
