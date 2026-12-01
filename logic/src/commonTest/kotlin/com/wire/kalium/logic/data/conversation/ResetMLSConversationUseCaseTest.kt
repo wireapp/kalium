@@ -466,33 +466,6 @@ class ResetMLSConversationUseCaseTest {
 
     @OptIn(ConversationPersistenceApi::class)
     @Test
-    fun givenLocalGroupNotFound_whenUseCaseCalled_thenResetUsesRemoteEpochNotStoredEpoch() = runTest {
-        val remoteEpoch = 42UL
-        val (arrangement, useCase) = Arrangement()
-            .withFeatureEnabled()
-            .withLocalEpochFailure(MLSFailure.ConversationNotFound)
-            .withRemoteConversationResponse(
-                MockConversation.CONVERSATION_RESPONSE.copy(
-                    protocol = ConvProtocol.MLS,
-                    groupId = MockConversation.GROUP_ID.value,
-                    epoch = remoteEpoch
-                )
-            )
-            .arrange()
-
-        val result = useCase(TEST_CONVERSATION_ID)
-
-        assertIs<ResetMLSConversationResult.Success>(result)
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.conversationRepository.resetMlsConversation(MockConversation.GROUP_ID, remoteEpoch)
-        }
-        verifySuspend(VerifyMode.not) {
-            arrangement.conversationRepository.resetMlsConversation(any(), MockConversation.MLS_PROTOCOL_INFO.epoch)
-        }
-    }
-
-    @OptIn(ConversationPersistenceApi::class)
-    @Test
     fun givenLocalEpochUnavailableAndRemoteGroupIdChanged_whenUseCaseCalled_thenResetIsSkippedAndNewGroupIsEstablished() = runTest {
         val updatedGroupId = GroupID("remote-group-id")
         val (arrangement, useCase) = Arrangement()

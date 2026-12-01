@@ -52,8 +52,6 @@ import com.wire.kalium.network.api.authenticated.conversation.ConversationRespon
 import com.wire.kalium.network.exceptions.KaliumException
 import com.wire.kalium.network.exceptions.isMlsStaleMessage
 import com.wire.kalium.util.ConversationPersistenceApi
-import kotlin.experimental.ExperimentalObjCRefinement
-import kotlin.native.HiddenFromObjC
 
 /**
  * Reset an MLS conversation which cannot be recovered by any other means.
@@ -188,7 +186,6 @@ internal class ResetMLSConversationUseCaseImpl(
         localGroupId: GroupID,
         epoch: ULong?,
     ): Either<CoreFailure, Unit> {
-        // Without a local epoch there is nothing to try first, so the backend's epoch is used straight away.
         if (epoch == null) return resetWithRemoteInfo(conversationId, mlsContext, localGroupId, previousEpoch = null)
 
         return performReset(conversationId, mlsContext, localGroupId, epoch)
@@ -205,10 +202,7 @@ internal class ResetMLSConversationUseCaseImpl(
             }
     }
 
-    /**
-     * Resets with the backend's epoch. [previousEpoch] is the epoch already rejected as stale, or null when no reset
-     * was attempted yet because the local epoch is unknown.
-     */
+    /** [previousEpoch] is the epoch the backend already rejected as stale, or null if no reset was attempted yet. */
     private suspend fun resetWithRemoteInfo(
         conversationId: ConversationId,
         mlsContext: MlsCoreCryptoContext,
