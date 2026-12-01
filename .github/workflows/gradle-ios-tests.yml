@@ -119,43 +119,14 @@ jobs:
             ${{ runner.os }}-${{ runner.arch }}-konan-
 
       - name: Record runner memory in the background
-        run: |
-          mkdir -p build/ci
-          # The runner stops this process when the job ends.
-          nohup bash -c 'while true; do
-            date -u
-            sysctl vm.swapusage
-            vm_stat
-            ps -axo pid,ppid,%cpu,rss,comm | sort -k4 -nr | head -15
-            sleep 60
-          done' \
-            > build/ci/ios-runner-memory.log 2>&1 &
+        run: scripts/ios/record-runner-memory.sh
 
       - name: Build iOS test binaries
         id: build-tests
         # Develop and manual runs select the full suite, partitioned into disjoint groups.
         # PR and merge-queue runs keep using affected-module detection.
         # Link before booting the simulator: together they exceed the runner's memory and swap for hours.
-        run: |
-          gradle_args=(--console=plain -Dorg.gradle.logging.level=lifecycle --profile)
-          selection_args=("--ios-shard=$IOS_TEST_SHARD")
-          if [[ "$RUN_ALL_TESTS" == "true" ]]; then
-            selection_args+=(--all-modules)
-          fi
-          # Finish selection before building, so one Gradle daemon can be reused.
-          ./gradlew "${gradle_args[@]}" iOSOnlyAffectedTest --list-only "${selection_args[@]}"
-          cp build/affected-tests/iOSOnlyAffectedTest.txt build/ci/ios-test-tasks.txt
-
-          link_tasks=()
-          while IFS= read -r task; do
-            [[ -z "$task" ]] || link_tasks+=("${task%iosSimulatorArm64Test}linkDebugTestIosSimulatorArm64")
-          done < build/ci/ios-test-tasks.txt
-          if (( ${#link_tasks[@]} > 0 )); then
-            ./gradlew "${gradle_args[@]}" "${link_tasks[@]}"
-            echo "has-tests=true" >> "$GITHUB_OUTPUT"
-          fi
-          # Release the daemon heap for the simulator. The test run only executes the linked binaries.
-          ./gradlew --stop
+        run: scripts/ios/build-test-binaries.sh
         env:
           IOS_TEST_SHARD: ${{ matrix.shard }}
           RUN_ALL_TESTS: ${{ github.event_name == 'push' || github.event_name == 'workflow_dispatch' }}
@@ -169,15 +140,7 @@ jobs:
       - name: Select receiving test shard
         if: needs.test-selection.outputs.skip-tests != 'true' && steps.build-tests.outputs.has-tests == 'true' && matrix.test-shard != ''
         # Fails if any shard is empty or if the shards do not run every listed test exactly once.
-        run: |
-          entries=$(grep -cE '^ *- \{ name: receiving-[0-9]+, shard: receiving, test-shard:' .github/workflows/gradle-ios-tests.yml)
-          if [[ "$entries" != "$RECEIVING_TEST_SHARDS" ]]; then
-            echo "::error::RECEIVING_TEST_SHARDS is $RECEIVING_TEST_SHARDS but the matrix has $entries receiving entries."
-            exit 1
-          fi
-          python3 scripts/ios-test-shard.py --udid "$KALIUM_IOS_SIMULATOR_UDID" \
-            --binary domain/messaging/receiving/build/bin/iosSimulatorArm64/debugTest/test.kexe \
-            --shards "$RECEIVING_TEST_SHARDS" --shard "$TEST_SHARD" --output build/ci/ios-test-shard.txt
+        run: scripts/ios/select-receiving-test-shard.sh
         env:
           TEST_SHARD: ${{ matrix.test-shard }}
 
@@ -190,17 +153,7 @@ jobs:
       - name: iOS Tests
         id: ios-tests
         if: needs.test-selection.outputs.skip-tests != 'true' && steps.build-tests.outputs.has-tests == 'true'
-        run: |
-          test_tasks=()
-          while IFS= read -r task; do
-            [[ -z "$task" ]] || test_tasks+=("$task")
-          done < build/ci/ios-test-tasks.txt
-          shard_args=()
-          [[ -z "$TEST_SHARD" ]] || shard_args=("-PreceivingIosTestShardFile=build/ci/ios-test-shard.txt")
-          # Receiving's X.509 tests call a local test CA that the booted simulator must trust.
-          "$RUNNER_TEMP/ios-tests-venv/bin/python" nse/scripts/with-x509-fixture.py "$KALIUM_IOS_SIMULATOR_UDID" \
-            ./gradlew --console=plain -Dorg.gradle.logging.level=lifecycle \
-            -Dorg.gradle.jvmargs="-Xmx1g -XX:+UseParallelGC" --profile --continue "${shard_args[@]}" "${test_tasks[@]}"
+        run: scripts/ios/run-tests.sh
         env:
           TEST_SHARD: ${{ matrix.test-shard }}
           GITHUB_USER: ${{ github.actor }}

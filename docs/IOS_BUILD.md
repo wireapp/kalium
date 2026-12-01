@@ -174,7 +174,7 @@ The iOS workflow runs five macOS jobs in parallel, with each test assigned once:
 - `logic`: `:logic`, whose native test binary is the largest.
 - `data`: `:data:persistence`, `:data:network` and `:core:cryptography`.
 - `receiving-1` and `receiving-2`: `:domain:messaging:receiving`, whose integration tests are the
-  longest-running suite. Both jobs build the same binary. `scripts/ios-test-shard.py` lists its
+  longest-running suite. Both jobs build the same binary. `scripts/ios/test-shard.py` lists its
   tests and assigns each to shard `crc32(Class.method) % RECEIVING_TEST_SHARDS + 1`, so new tests
   join a shard automatically. The job fails if a shard is empty or if the binary's test runner
   does not select exactly the assigned tests for every shard. The job passes its shard's list to
