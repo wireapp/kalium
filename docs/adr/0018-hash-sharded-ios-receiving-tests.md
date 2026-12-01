@@ -63,7 +63,7 @@ shard check fails.
 - Each shard repeats the fixed job work: setup, the build of the test binaries, the simulator boot
   and the X.509 fixture install. That work takes about 15 to 23 minutes. More shards reduce the test
   time, not this fixed work, and each one adds one macOS job to every run.
-- The first measured run of the two-shard split took 31.5 minutes for the iOS check, against a
+- The first measured run with two receiving shards, using the hand-picked split, took 31.5 minutes for the iOS check, against a
   median of 46.4 minutes before. That run restored a warm build cache, so cold-cache runs take
   longer.
 - Only `receiving-1` saves the build-output cache on develop, so the shards do not write the same
