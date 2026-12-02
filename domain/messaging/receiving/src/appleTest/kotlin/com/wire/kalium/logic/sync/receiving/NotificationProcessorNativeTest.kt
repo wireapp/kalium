@@ -4519,7 +4519,7 @@ class NotificationProcessorNativeTest {
                     })
                     val result = assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(deleted), deleted.id, recoveryFactory = { fixture.unavailableRecovery(it) })).value
                     assertEquals(ReceivedNotificationType.CONVERSATION_DELETED, result?.type)
-                    assertEquals(!meeting, result?.shouldNotify)
+                    assertEquals(false, result?.shouldNotify)
                     assertIs<Either.Right<*>>(fixture.open { runtime ->
                         assertNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID))
                         assertFalse(checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationExists(GROUP_ID) })
