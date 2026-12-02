@@ -108,7 +108,8 @@ internal class ReceivedMessageHandler(
             "Deletion after earlier conversation effects requires replayable conversation metadata"
         }
         val sender = event.senderUserId?.let { data.users.getNameAndHandle(it.toDao()) }
-        if (conversation.type == ConversationEntity.Type.MEETING && event.senderUserId != selfUserId) {
+        val deletedBySelf = event.senderUserId == selfUserId
+        if (conversation.type == ConversationEntity.Type.MEETING && !deletedBySelf) {
             meetingAlerts += data.meetingCancellations(event.id, id, event.dateTime, event.senderUserId)
         }
         data.assets.deleteConversationFiles(id, deleteFile)
@@ -126,7 +127,7 @@ internal class ReceivedMessageHandler(
             event.id, id,
             deletion = ReceivedMessageResult(
                 messageId = event.id, conversationValue = id.value, conversationDomain = id.domain,
-                text = null, shouldNotify = conversation.type != ConversationEntity.Type.MEETING, mayPreview = true,
+                text = null, shouldNotify = !deletedBySelf && conversation.type != ConversationEntity.Type.MEETING, mayPreview = true,
                 type = ReceivedNotificationType.CONVERSATION_DELETED, conversationName = conversation.name, senderName = sender?.name,
             )
         )
