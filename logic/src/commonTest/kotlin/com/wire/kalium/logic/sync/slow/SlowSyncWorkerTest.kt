@@ -64,6 +64,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFails
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
+import kotlin.time.Clock
+import kotlin.time.Instant
 
 @OptIn(DebugKaliumApi::class)
 class SlowSyncWorkerTest {
@@ -555,6 +557,52 @@ class SlowSyncWorkerTest {
     }
 
     @Test
+    fun givenEmptyNotificationStream_whenEverythingSucceeds_thenShouldMarkStreamEmptyInsteadOfSavingEventId() = runTest {
+        val (arrangement, slowSyncWorker) = Arrangement().apply {
+            withLastSavedEventIdReturning(Either.Left(StorageFailure.DataNotFound))
+            withFetchMostRecentEventReturning(Either.Left(CoreFailure.NotificationStreamEmpty))
+            withMarkNotificationStreamEmptyReturning(Either.Right(Unit))
+        }.withAllStepsSucceeding(allowJoinByExternalCommit = true)
+            .arrange()
+
+        slowSyncWorker.slowSyncStepsFlow(successfullyMigration).collect()
+
+        verifySuspend(VerifyMode.exactly(1)) {
+            arrangement.eventRepository.markNotificationStreamEmpty(NOW)
+        }
+        verifySuspend(VerifyMode.not) {
+            arrangement.eventRepository.updateLastSavedEventId(any())
+        }
+        verifySuspend(VerifyMode.exactly(1)) {
+            arrangement.joinMLSConversations.invoke(true, true, any(), any())
+        }
+    }
+
+    @Test
+    fun givenRecentEmptyNotificationStreamMarker_whenWorking_thenShouldNotFetchAndShouldSkipExternalCommitJoins() = runTest {
+        val (arrangement, slowSyncWorker) = Arrangement().apply {
+            withLastSavedEventIdReturning(Either.Left(StorageFailure.DataNotFound))
+            withRecentEmptyNotificationStreamMarker(true)
+        }.withAllStepsSucceeding(allowJoinByExternalCommit = false)
+            .arrange()
+
+        slowSyncWorker.slowSyncStepsFlow(successfullyMigration).collect()
+
+        verifySuspend(VerifyMode.not) {
+            arrangement.eventRepository.fetchMostRecentEventId()
+        }
+        verifySuspend(VerifyMode.not) {
+            arrangement.eventRepository.markNotificationStreamEmpty(any())
+        }
+        verifySuspend(VerifyMode.exactly(1)) {
+            arrangement.joinMLSConversations.invoke(true, false, any(), any())
+        }
+        verifySuspend(VerifyMode.exactly(1)) {
+            arrangement.oneOnOneResolver.resolveAllOneOnOneConversations(any(), false, false)
+        }
+    }
+
+    @Test
     fun givenFetchedEventIdAndEverythingSucceeds_whenWorking_thenShouldUpdateLastSavedEventId() = runTest {
         val fetchedEventId = "aTestEventId"
         val (arrangement, slowSyncWorker) = Arrangement().apply {
@@ -782,6 +830,7 @@ class SlowSyncWorkerTest {
         init {
             runBlocking {
                 withLastSavedEventIdReturning(Either.Right("LastSavedEventId"))
+                withRecentEmptyNotificationStreamMarker(false)
                 withIsClientAsyncNotificationsCapableReturning(false)
                 withTransactionReturning(Either.Right(Unit))
                 withSyncUserPropertiesSuccess()
@@ -806,8 +855,23 @@ class SlowSyncWorkerTest {
             isClientAsyncNotificationsCapableProvider = isClientAsyncNotificationsCapableProvider,
             transactionProvider = cryptoTransactionProvider,
             syncMeetings = syncMeetings,
-            optimizer = optimizeDatabase
+            optimizer = optimizeDatabase,
+            clock = object : Clock {
+                override fun now(): Instant = NOW
+            }
         )
+
+        fun withAllStepsSucceeding(allowJoinByExternalCommit: Boolean) = withSyncSelfUserSuccess()
+            .withUpdateSupportedProtocolsSuccess()
+            .withSyncFeatureConfigsSuccess()
+            .withSyncConversationsSuccess()
+            .withSyncConnectionsSuccess()
+            .withSyncSelfTeamSuccess()
+            .withFetchLegalHoldStatusSuccess()
+            .withSyncContactsSuccess()
+            .withSyncMeetingsSuccess()
+            .withJoinMLSConversationsSuccess(allowJoinByExternalCommit = allowJoinByExternalCommit)
+            .withResolveOneOnOneConversationsSuccess(allowJoinByExternalCommit = allowJoinByExternalCommit)
 
         fun withSyncSelfUserFailure() = apply {
             everySuspend {
@@ -971,6 +1035,7 @@ class SlowSyncWorkerTest {
     }
 
     private companion object {
+        val NOW: Instant = Instant.fromEpochMilliseconds(1_796_000_000_000)
         val failure = Either.Left(CoreFailure.Unknown(null))
         val success = Either.Right(Unit)
 

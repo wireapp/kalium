@@ -13,7 +13,9 @@ import com.wire.kalium.cryptography.WireIdentity
 import com.wire.kalium.logic.data.conversation.DecryptedMessageBundle
 import com.wire.kalium.logic.data.conversation.processMLSWelcome
 import com.wire.kalium.logic.data.conversation.decryptMLSMessage
+import com.wire.kalium.logic.data.conversation.isPastEpochDecryptFailure
 import com.wire.kalium.logic.data.conversation.mlsEpochWarningMessage
+import com.wire.kalium.logic.data.conversation.mlsMessageHeader
 import com.wire.kalium.logic.data.conversation.proposalCommitDeadline
 import com.wire.kalium.logic.data.event.Event
 import com.wire.kalium.logic.data.id.ConversationId
@@ -22,7 +24,10 @@ import com.wire.kalium.logic.data.id.toDao
 import com.wire.kalium.logic.data.id.toModel
 import com.wire.kalium.logic.data.message.ProtoContentMapperImpl
 import com.wire.kalium.logic.data.user.UserId
+import com.wire.kalium.common.logger.kaliumLogger
 import com.wire.kalium.logic.sync.receiver.conversation.message.MessageUnpackResult
+import com.wire.kalium.logic.data.message.getType
+import com.wire.kalium.logic.sync.receiver.conversation.message.isAcceptedDelivery
 import com.wire.kalium.logic.sync.receiver.conversation.message.unpack
 import com.wire.kalium.network.api.authenticated.notification.EventContentDTO
 import com.wire.kalium.util.DateTimeUtil
@@ -51,21 +56,13 @@ internal class ReceivedMLSHandler(
     private val wipedGroups = mutableSetOf<String>()
     private val verifications = linkedMapOf<String, MLSVerification>()
 
-    suspend fun resume(context: MlsCoreCryptoContext, event: Event.Conversation.NewMLSMessage): List<ReceivedPayload>? {
-        val receiver = recovery ?: return null
-        return if (receiver.wasProcessed(context, event)) emptyList() else {
-            check(event.conversationId !in removed) { "Account no longer belongs to the MLS group" }
-            receiver.resume(context, event)?.let { recovered(context, event, it) }
-        }
-    }
-
     private suspend fun recovered(
         context: MlsCoreCryptoContext,
         event: Event.Conversation.NewMLSMessage,
         result: MLSReceiveRecoveryResult,
     ): List<ReceivedPayload> {
         val metadata = conversations.recovered(result.response, context)
-        val groupId = result.operation.groupId
+        val groupId = result.groupId
         snapshotVerification(context, event.conversationId, groupId, result.warningId, event.messageInstant)
         touchedGroups += groupId
         decryptedConversations += event.conversationId
@@ -98,20 +95,36 @@ internal class ReceivedMLSHandler(
             removed += event.conversationId
             return emptyList()
         }
+        val message = Base64.decode(event.content)
+        val lostGroup = event.conversationId !in welcomed && !context.conversationExists(protocol.groupId)
+        // A Welcome can establish a newer group before the stored metadata names it.
+        // That payload is not lost, so it stays pending for the app instead of triggering a rejoin.
+        if (lostGroup && mlsMessageHeader(message)?.groupId?.contentEquals(Base64.decode(protocol.groupId)) == false) {
+            throw NotificationAppHandoff(NotificationAppWork.MLS_GROUP_MISMATCH)
+        }
+        // A group CoreCrypto lacks here was lost locally, so rejoin it.
+        if (recovery != null && lostGroup) {
+            return recovery.recover(context, event, protocol.groupId)?.let { recovered(context, event, it) } ?: emptyList()
+        }
+        // A conversation still waiting for a Welcome while CoreCrypto has the group only lost its SQL update.
+        val adoptGroup = protocol.groupState == ConversationEntity.GroupState.PENDING_WELCOME_MESSAGE &&
+            event.conversationId !in welcomed && context.conversationExists(protocol.groupId)
         check(
-            protocol.groupState == ConversationEntity.GroupState.ESTABLISHED || event.conversationId in welcomed || previousRemoval != null
+            protocol.groupState == ConversationEntity.GroupState.ESTABLISHED || event.conversationId in welcomed ||
+                previousRemoval != null || adoptGroup
         ) {
             "MLS conversation requires recovery"
         }
         // Team removal changes SQL membership without removing the native client.
         // MLS decryption and the lifecycle state above determine whether receiving can continue.
         val epoch = context.conversationEpoch(protocol.groupId)
-        val result = decryptMLSMessage(context, Base64.decode(event.content), GroupID(protocol.groupId))
+        val result = decryptMLSMessage(context, message, GroupID(protocol.groupId))
         if (result is Either.Left && result.value == MLSFailure.WrongEpoch) {
             recovery?.recover(context, event, protocol.groupId)?.let { return recovered(context, event, it) }
         }
         val staleCommit = result is Either.Left && result.value == MLSFailure.StaleCommit
-        val noBundles = result is Either.Left && result.value in listOf(
+        val pastEpoch = result is Either.Left && isPastEpochDecryptFailure(result.value, message) { epoch }
+        val noBundles = pastEpoch || result is Either.Left && result.value in listOf(
             MLSFailure.StaleCommit, MLSFailure.StaleProposal, MLSFailure.DuplicateMessage,
             MLSFailure.BufferedFutureMessage, MLSFailure.BufferedCommit,
             MLSFailure.SelfCommitIgnored, MLSFailure.MessageEpochTooOld,
@@ -144,7 +157,7 @@ internal class ReceivedMLSHandler(
                 }
                 is DecryptedMessageBundle.Text -> {
                     val message = bundle.unpack(event.conversationId, event.messageInstant, mapper)
-                    if (message is MessageUnpackResult.ApplicationMessage) {
+                    if (message is MessageUnpackResult.ApplicationMessage && acceptDelivery(message)) {
                         effects += ReceivedPayload.Application(message, isMLS = true)
                     }
                 }
@@ -153,10 +166,26 @@ internal class ReceivedMLSHandler(
         if (event.conversationId !in removed && (staleCommit || context.conversationEpoch(protocol.groupId) != epoch)) {
             snapshotVerification(context, event.conversationId, protocol.groupId, payloadId, event.messageInstant)
         }
+        if (adoptGroup && event.conversationId !in removed) {
+            val epoch = context.conversationEpoch(protocol.groupId)
+            conversations.established(event.conversationId, protocol.groupId, epoch)
+            effects += ReceivedPayload.MLSEstablished(event.conversationId, protocol.groupId, epoch)
+        }
         decryptedConversations += event.conversationId
         touchedGroups += protocol.groupId
         return effects
     }
+
+    /** Applies [isAcceptedDelivery], logging content rejected for having been sent as targeted and/or transient. */
+    private fun acceptDelivery(message: MessageUnpackResult.ApplicationMessage): Boolean =
+        message.isAcceptedDelivery().also { accepted ->
+            if (!accepted) {
+                kaliumLogger.w(
+                    "Rejected ${message.content.messageContent.getType()} message received as " +
+                        "targeted = ${message.targeted}, transient = ${message.transient}"
+                )
+            }
+        }
 
     suspend fun welcome(context: MlsCoreCryptoContext, content: EventContentDTO.Conversation.MLSWelcomeDTO, payloadId: String): Boolean {
         val id = content.qualifiedConversation.toModel()

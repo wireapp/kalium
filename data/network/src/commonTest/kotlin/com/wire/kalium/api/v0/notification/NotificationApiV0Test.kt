@@ -20,7 +20,7 @@ package com.wire.kalium.api.v0.notification
 
 import com.wire.kalium.api.ApiTest
 import com.wire.kalium.api.TEST_BACKEND_CONFIG
-import com.wire.kalium.api.json.model.ErrorResponseJson
+import com.wire.kalium.mocks.responses.ErrorResponseJson
 import com.wire.kalium.mocks.responses.NotificationEventsResponseJson
 import com.wire.kalium.network.AuthenticatedWebSocketClient
 import com.wire.kalium.network.api.authenticated.notification.EventContentDTO
@@ -181,7 +181,7 @@ internal class NotificationApiV0Test : ApiTest() {
     }
 
     @Test
-    fun givenFailureLastNotificationResponse_whenListeningToLiveEvents_thenTheResponseIsParsedCorrectly() = runTest {
+    fun givenFailureLastNotificationResponse_whenListeningToLiveEvents_thenShouldIgnoreItAndReturnTheWebSocketFlow() = runTest {
         val networkClient = mockAuthenticatedNetworkClient(
             ErrorResponseJson.valid.rawJson,
             statusCode = HttpStatusCode.BadRequest,
@@ -189,7 +189,7 @@ internal class NotificationApiV0Test : ApiTest() {
         val notificationsApi = NotificationApiV0(networkClient, fakeWebsocketClient(), TEST_BACKEND_CONFIG.links)
         val result = notificationsApi.listenToLiveEvents("")
 
-        assertIs<NetworkResponse.Error>(result)
+        assertTrue(result.isSuccessful())
     }
 
     @Test

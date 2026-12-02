@@ -37,6 +37,7 @@ import kotlinx.cinterop.sizeOf
 import kotlinx.cinterop.usePinned
 import kotlinx.cinterop.value
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
@@ -109,10 +110,15 @@ class ApplePreviewHttpEngineTest {
                 val parameters = nw_parameters_create_secure_tcp({ _ -> }, NW_PARAMETERS_DEFAULT_CONFIGURATION)
                 val native = checkNotNull(nw_connection_create(endpoint, parameters))
                 nw_connection_set_queue(native, dispatch_queue_create("preview-regression", null))
-                nw_connection_start(native)
                 val connection = NetworkPreviewConnection(native)
                 try {
-                    assertFailsWith<IllegalStateException> { connection.read() }
+                    // The handshake failure leaves the connection waiting, and Network.framework never
+                    // completes a receive registered after that. Register the receive before starting.
+                    val failure = async(start = CoroutineStart.UNDISPATCHED) {
+                        assertFailsWith<IllegalStateException> { connection.read() }
+                    }
+                    nw_connection_start(native)
+                    failure.await()
                 } finally {
                     clientFinished.complete(Unit)
                     connection.close()

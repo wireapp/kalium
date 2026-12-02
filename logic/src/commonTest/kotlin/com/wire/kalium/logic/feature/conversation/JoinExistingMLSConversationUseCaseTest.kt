@@ -22,6 +22,7 @@ import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.common.error.NetworkFailure
 import com.wire.kalium.common.error.StorageFailure
 import com.wire.kalium.common.functional.Either
+import com.wire.kalium.logic.data.MockConversation
 import com.wire.kalium.logic.data.client.ClientRepository
 import com.wire.kalium.logic.data.conversation.Conversation
 import com.wire.kalium.logic.data.conversation.ConversationRepository
@@ -36,9 +37,10 @@ import com.wire.kalium.logic.data.conversation.mls.MLSAdditionResult
 import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.id.GroupID
 import com.wire.kalium.logic.data.mls.CipherSuite
+import com.wire.kalium.logic.data.mls.MLSPublicKeys
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.featureFlags.FeatureSupport
-import com.wire.kalium.logic.framework.TestConversation
+import com.wire.kalium.logic.framework.TestTeam
 import com.wire.kalium.logic.framework.TestUser
 import com.wire.kalium.logic.test_util.TestKaliumDispatcher
 import com.wire.kalium.logic.test_util.testKaliumDispatcher
@@ -173,6 +175,75 @@ class JoinExistingMLSConversationUseCaseTest {
                     groupID = Arrangement.GROUP_ID3,
                     members = members,
                     publicKeys = any(),
+                    allowSkippingUsersWithoutKeyPackages = false
+                )
+            }
+        }
+
+    @Test
+    fun givenGroupHostedOnAnotherBackendWithZeroEpoch_whenInvokingUseCase_ThenDoNotEstablishMlsGroup() =
+        runTest {
+            val remoteGroup = Arrangement.MLS_UNESTABLISHED_GROUP_CONVERSATION.copy(id = ConversationId("id3", "other.domain"))
+            val (arrangement, joinExistingMLSConversationsUseCase) = Arrangement(testKaliumDispatcher)
+                .withIsMLSSupported(true)
+                .withHasRegisteredMLSClient(true)
+                .withGetConversationsByIdSuccessful(remoteGroup)
+                .arrange()
+
+            joinExistingMLSConversationsUseCase(arrangement.transactionContext, remoteGroup.id).shouldSucceed()
+
+            verifySuspend(VerifyMode.not) {
+                arrangement.mlsConversationRepository.establishMLSGroup(any(), any(), any(), any(), any())
+            }
+        }
+
+    @Test
+    fun givenOneOnOneHostedOnAnotherBackendWithZeroEpochAndNoKeys_whenInvokingUseCase_ThenDoNotEstablishMlsGroup() =
+        runTest {
+            val remoteOneOnOne = Arrangement.MLS_UNESTABLISHED_ONE_ONE_ONE_CONVERSATION.copy(
+                id = ConversationId("one-on-one", "other.domain")
+            )
+            val (arrangement, joinExistingMLSConversationsUseCase) = Arrangement(testKaliumDispatcher)
+                .withIsMLSSupported(true)
+                .withHasRegisteredMLSClient(true)
+                .withGetConversationsByIdSuccessful(remoteOneOnOne)
+                .arrange()
+
+            joinExistingMLSConversationsUseCase(arrangement.transactionContext, remoteOneOnOne.id).shouldSucceed()
+
+            verifySuspend(VerifyMode.not) {
+                arrangement.mlsConversationRepository.establishMLSGroup(any(), any(), any(), any(), any())
+            }
+        }
+
+    @Test
+    fun givenOneOnOneHostedOnAnotherBackendWithZeroEpochAndKeys_whenInvokingUseCase_ThenEstablishWithTheseKeys() =
+        runTest {
+            val members = listOf(TestUser.USER_ID, TestUser.OTHER_USER_ID)
+            val remoteOneOnOne = Arrangement.MLS_UNESTABLISHED_ONE_ONE_ONE_CONVERSATION.copy(
+                id = ConversationId("one-on-one", "other.domain")
+            )
+            val hostingBackendKeys = MLSPublicKeys(removal = mapOf("ed25519" to "hosting-key"))
+            val (arrangement, joinExistingMLSConversationsUseCase) = Arrangement(testKaliumDispatcher)
+                .withIsMLSSupported(true)
+                .withHasRegisteredMLSClient(true)
+                .withGetConversationsByIdSuccessful(remoteOneOnOne)
+                .withGetConversationMembersSuccessful(members)
+                .withEstablishMLSGroupSuccessful(MLSAdditionResult(emptySet(), emptySet(), emptySet()))
+                .arrange()
+
+            joinExistingMLSConversationsUseCase(
+                arrangement.transactionContext,
+                remoteOneOnOne.id,
+                hostingBackendKeys
+            ).shouldSucceed()
+
+            verifySuspend(VerifyMode.exactly(1)) {
+                arrangement.mlsConversationRepository.establishMLSGroup(
+                    mlsContext = any(),
+                    groupID = Arrangement.GROUP_ID_ONE_ON_ONE,
+                    members = members,
+                    publicKeys = hostingBackendKeys,
                     allowSkippingUsersWithoutKeyPackages = false
                 )
             }
@@ -325,6 +396,29 @@ class JoinExistingMLSConversationUseCaseTest {
         }
         verifySuspend(VerifyMode.not) {
             arrangement.mlsConversationRepository.establishMLSGroup(any(), any(), any(), any(), any())
+        }
+    }
+
+    @Test
+    fun givenPendingWelcomeTeamOneOnOne_whenJoiningByExternalCommit_thenJoinItsOwnGroupNotThePeersOneOnOne() = runTest {
+        val teamOneOnOne = Arrangement.MLS_PENDING_WELCOME_GROUP_CONVERSATION.copy(type = Conversation.Type.OneOnOne)
+        val (arrangement, joinExistingMLSConversationsUseCase) = Arrangement(testKaliumDispatcher)
+            .withIsMLSSupported(true)
+            .withHasRegisteredMLSClient(true)
+            .withGetConversationsByIdSequentially(
+                teamOneOnOne,
+                Arrangement.MLS_PENDING_WELCOME_REFRESHED_GROUP_CONVERSATION.copy(type = Conversation.Type.OneOnOne)
+            )
+            .withFetchConversationSuccessful()
+            .withFetchingGroupInfoSuccessful()
+            .withJoinByExternalCommitSuccessful()
+            .arrange()
+
+        joinExistingMLSConversationsUseCase(arrangement.transactionContext, teamOneOnOne.id).shouldSucceed()
+
+        verifySuspend(VerifyMode.not) { arrangement.fetchMLSOneToOneConversation(any(), any()) }
+        verifySuspend(VerifyMode.exactly(1)) {
+            arrangement.mlsConversationRepository.joinGroupByExternalCommit(any(), Arrangement.GROUP_ID3, any())
         }
     }
 
@@ -513,104 +607,114 @@ class JoinExistingMLSConversationUseCaseTest {
             val GROUP_ID_SELF = GroupID("group-self")
             val LOCAL_GROUP_EPOCH = 7UL
 
-            val MLS_CONVERSATION1 = TestConversation.GROUP(
-                Conversation.ProtocolInfo.MLS(
+            val MLS_CONVERSATION1 = MockConversation.group(
+                teamId = TestTeam.TEAM_ID,
+                protocolInfo = Conversation.ProtocolInfo.MLS(
                     GROUP_ID1,
                     Conversation.ProtocolInfo.MLSCapable.GroupState.PENDING_JOIN,
                     epoch = 1UL,
                     keyingMaterialLastUpdate = DateTimeUtil.currentInstant(),
                     cipherSuite = CipherSuite.MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519
-                )
+                ),
             ).copy(id = ConversationId("id1", "domain"))
 
-            val MLS_CONVERSATION2 = TestConversation.GROUP(
-                Conversation.ProtocolInfo.MLS(
+            val MLS_CONVERSATION2 = MockConversation.group(
+                teamId = TestTeam.TEAM_ID,
+                protocolInfo = Conversation.ProtocolInfo.MLS(
                     GROUP_ID2,
                     Conversation.ProtocolInfo.MLSCapable.GroupState.PENDING_JOIN,
                     epoch = 1UL,
                     keyingMaterialLastUpdate = DateTimeUtil.currentInstant(),
                     cipherSuite = CipherSuite.MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519
-                )
+                ),
             ).copy(id = ConversationId("id2", "domain"))
 
-            val MLS_UNESTABLISHED_GROUP_CONVERSATION = TestConversation.GROUP(
-                Conversation.ProtocolInfo.MLS(
+            val MLS_UNESTABLISHED_GROUP_CONVERSATION = MockConversation.group(
+                teamId = TestTeam.TEAM_ID,
+                protocolInfo = Conversation.ProtocolInfo.MLS(
                     GROUP_ID3,
                     Conversation.ProtocolInfo.MLSCapable.GroupState.PENDING_JOIN,
                     epoch = 0UL,
                     keyingMaterialLastUpdate = DateTimeUtil.currentInstant(),
                     cipherSuite = CipherSuite.MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519
-                )
+                ),
             ).copy(id = ConversationId("id3", "domain"))
 
-            val MLS_PENDING_AFTER_RESET_GROUP_CONVERSATION = TestConversation.GROUP(
-                Conversation.ProtocolInfo.MLS(
+            val MLS_PENDING_AFTER_RESET_GROUP_CONVERSATION = MockConversation.group(
+                teamId = TestTeam.TEAM_ID,
+                protocolInfo = Conversation.ProtocolInfo.MLS(
                     GROUP_ID3,
                     Conversation.ProtocolInfo.MLSCapable.GroupState.PENDING_AFTER_RESET,
                     epoch = 0UL,
                     keyingMaterialLastUpdate = DateTimeUtil.currentInstant(),
                     cipherSuite = CipherSuite.MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519
-                )
+                ),
             ).copy(id = ConversationId("id-pending-after-reset", "domain"))
 
-            val MLS_RESET_REJOINED_GROUP_CONVERSATION = TestConversation.GROUP(
-                Conversation.ProtocolInfo.MLS(
+            val MLS_RESET_REJOINED_GROUP_CONVERSATION = MockConversation.group(
+                teamId = TestTeam.TEAM_ID,
+                protocolInfo = Conversation.ProtocolInfo.MLS(
                     GROUP_ID3,
                     Conversation.ProtocolInfo.MLSCapable.GroupState.PENDING_AFTER_RESET,
                     epoch = 2UL,
                     keyingMaterialLastUpdate = DateTimeUtil.currentInstant(),
                     cipherSuite = CipherSuite.MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519
-                )
+                ),
             ).copy(id = ConversationId("id-pending-after-reset", "domain"))
 
-            val MLS_PENDING_WELCOME_GROUP_CONVERSATION = TestConversation.GROUP(
-                Conversation.ProtocolInfo.MLS(
+            val MLS_PENDING_WELCOME_GROUP_CONVERSATION = MockConversation.group(
+                teamId = TestTeam.TEAM_ID,
+                protocolInfo = Conversation.ProtocolInfo.MLS(
                     GROUP_ID3,
                     Conversation.ProtocolInfo.MLSCapable.GroupState.PENDING_WELCOME_MESSAGE,
                     epoch = 0UL,
                     keyingMaterialLastUpdate = DateTimeUtil.currentInstant(),
                     cipherSuite = CipherSuite.MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519
-                )
+                ),
             ).copy(id = ConversationId("id-pending-welcome", "domain"))
 
-            val MLS_PENDING_WELCOME_REFRESHED_GROUP_CONVERSATION = TestConversation.GROUP(
-                Conversation.ProtocolInfo.MLS(
+            val MLS_PENDING_WELCOME_REFRESHED_GROUP_CONVERSATION = MockConversation.group(
+                teamId = TestTeam.TEAM_ID,
+                protocolInfo = Conversation.ProtocolInfo.MLS(
                     GROUP_ID3,
                     Conversation.ProtocolInfo.MLSCapable.GroupState.PENDING_WELCOME_MESSAGE,
                     epoch = 2UL,
                     keyingMaterialLastUpdate = DateTimeUtil.currentInstant(),
                     cipherSuite = CipherSuite.MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519
-                )
+                ),
             ).copy(id = ConversationId("id-pending-welcome", "domain"))
 
-            val MLS_ESTABLISHED_GROUP_CONVERSATION = TestConversation.GROUP(
-                Conversation.ProtocolInfo.MLS(
+            val MLS_ESTABLISHED_GROUP_CONVERSATION = MockConversation.group(
+                teamId = TestTeam.TEAM_ID,
+                protocolInfo = Conversation.ProtocolInfo.MLS(
                     GROUP_ID3,
                     Conversation.ProtocolInfo.MLSCapable.GroupState.ESTABLISHED,
                     epoch = 0UL,
                     keyingMaterialLastUpdate = DateTimeUtil.currentInstant(),
                     cipherSuite = CipherSuite.MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519
-                )
+                ),
             ).copy(id = ConversationId("id4", "domain"))
 
-            val MLS_UNESTABLISHED_SELF_CONVERSATION = TestConversation.SELF(
-                Conversation.ProtocolInfo.MLS(
+            val MLS_UNESTABLISHED_SELF_CONVERSATION = MockConversation.self(
+                teamId = TestTeam.TEAM_ID,
+                protocolInfo = Conversation.ProtocolInfo.MLS(
                     GROUP_ID_SELF,
                     Conversation.ProtocolInfo.MLSCapable.GroupState.PENDING_JOIN,
                     epoch = 0UL,
                     keyingMaterialLastUpdate = DateTimeUtil.currentInstant(),
                     cipherSuite = CipherSuite.MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519
-                )
+                ),
             ).copy(id = ConversationId("self", "domain"))
 
-            val MLS_UNESTABLISHED_ONE_ONE_ONE_CONVERSATION = TestConversation.ONE_ON_ONE(
-                Conversation.ProtocolInfo.MLS(
+            val MLS_UNESTABLISHED_ONE_ONE_ONE_CONVERSATION = MockConversation.oneOnOne(
+                teamId = TestTeam.TEAM_ID,
+                protocolInfo = Conversation.ProtocolInfo.MLS(
                     GROUP_ID_ONE_ON_ONE,
                     Conversation.ProtocolInfo.MLSCapable.GroupState.PENDING_JOIN,
                     epoch = 0UL,
                     keyingMaterialLastUpdate = DateTimeUtil.currentInstant(),
                     cipherSuite = CipherSuite.MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519
-                )
+                ),
             ).copy(id = ConversationId("one-on-one", "domain"))
         }
     }

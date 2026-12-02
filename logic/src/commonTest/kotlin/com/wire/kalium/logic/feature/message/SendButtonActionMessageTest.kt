@@ -27,7 +27,7 @@ import com.wire.kalium.logic.data.message.CompositeMessageRepository
 import com.wire.kalium.logic.data.message.MessageMetadataRepository
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.feature.message.composite.SendButtonActionMessageUseCase
-import com.wire.kalium.logic.sync.SyncManager
+import com.wire.kalium.logic.sync.SyncStateObserver
 import com.wire.kalium.messaging.sending.MessageSender
 import dev.mokkery.MockMode
 import dev.mokkery.answering.returns
@@ -158,7 +158,7 @@ class SendButtonActionMessageTest {
     private class Arrangement {
         val messageMetadataRepository = mock<MessageMetadataRepository>(mode = MockMode.autoUnit)
         val messageSender = mock<MessageSender>(mode = MockMode.autoUnit)
-        val syncManager = mock<SyncManager>(mode = MockMode.autoUnit)
+        val syncManager = mock<SyncStateObserver>(mode = MockMode.autoUnit)
         val compositeMessageRepository = mock<CompositeMessageRepository>(mode = MockMode.autoUnit)
         val currentClientIdProvider = mock<CurrentClientIdProvider>(mode = MockMode.autoUnit)
 

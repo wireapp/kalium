@@ -42,12 +42,18 @@ jobs:
         run: ./gradlew -p buildSrc test --tests DagCommandTaskTest --max-workers=2 -Dorg.gradle.jvmargs="-Xmx2g -XX:+UseParallelGC"
 
   ios-tests:
-    name: iOS Tests (${{ matrix.shard }})
+    name: iOS Tests (${{ matrix.name }})
     needs: test-selection
     strategy:
       fail-fast: false
       matrix:
-        shard: [logic, data, receiving, extensions]
+        # `shard` selects modules. `test-shard` selects receiving's tests; keep one entry per RECEIVING_TEST_SHARDS.
+        include:
+          - { name: logic, shard: logic }
+          - { name: data, shard: data }
+          - { name: receiving-1, shard: receiving, test-shard: "1" }
+          - { name: receiving-2, shard: receiving, test-shard: "2" }
+          - { name: extensions, shard: extensions }
     permissions:
       contents: read # required to read repository metadata in private repositories
       issues: read # required to find related pull requests in private repositories
@@ -56,6 +62,8 @@ jobs:
     runs-on: macos-26
     timeout-minutes: 90
     env:
+      # Number of runners that split receiving's tests by a hash of each test name.
+      RECEIVING_TEST_SHARDS: 2
       # Parallelize across runners, not competing native links on the same 7 GB Mac.
       GRADLE_OPTS: -Dorg.gradle.workers.max=1 -Dorg.gradle.parallel=false -Dorg.gradle.jvmargs="-Xmx4g -XX:+UseParallelGC"
 
@@ -111,43 +119,14 @@ jobs:
             ${{ runner.os }}-${{ runner.arch }}-konan-
 
       - name: Record runner memory in the background
-        run: |
-          mkdir -p build/ci
-          # The runner stops this process when the job ends.
-          nohup bash -c 'while true; do
-            date -u
-            sysctl vm.swapusage
-            vm_stat
-            ps -axo pid,ppid,%cpu,rss,comm | sort -k4 -nr | head -15
-            sleep 60
-          done' \
-            > build/ci/ios-runner-memory.log 2>&1 &
+        run: scripts/ios/record-runner-memory.sh
 
       - name: Build iOS test binaries
         id: build-tests
         # Develop and manual runs select the full suite, partitioned into disjoint groups.
         # PR and merge-queue runs keep using affected-module detection.
         # Link before booting the simulator: together they exceed the runner's memory and swap for hours.
-        run: |
-          gradle_args=(--console=plain -Dorg.gradle.logging.level=lifecycle --profile)
-          selection_args=("--ios-shard=$IOS_TEST_SHARD")
-          if [[ "$RUN_ALL_TESTS" == "true" ]]; then
-            selection_args+=(--all-modules)
-          fi
-          # Finish selection before building, so one Gradle daemon can be reused.
-          ./gradlew "${gradle_args[@]}" iOSOnlyAffectedTest --list-only "${selection_args[@]}"
-          cp build/affected-tests/iOSOnlyAffectedTest.txt build/ci/ios-test-tasks.txt
-
-          link_tasks=()
-          while IFS= read -r task; do
-            [[ -z "$task" ]] || link_tasks+=("${task%iosSimulatorArm64Test}linkDebugTestIosSimulatorArm64")
-          done < build/ci/ios-test-tasks.txt
-          if (( ${#link_tasks[@]} > 0 )); then
-            ./gradlew "${gradle_args[@]}" "${link_tasks[@]}"
-            echo "has-tests=true" >> "$GITHUB_OUTPUT"
-          fi
-          # Release the daemon heap for the simulator. The test run only executes the linked binaries.
-          ./gradlew --stop
+        run: scripts/ios/build-test-binaries.sh
         env:
           IOS_TEST_SHARD: ${{ matrix.shard }}
           RUN_ALL_TESTS: ${{ github.event_name == 'push' || github.event_name == 'workflow_dispatch' }}
@@ -158,6 +137,13 @@ jobs:
         if: needs.test-selection.outputs.skip-tests != 'true' && steps.build-tests.outputs.has-tests == 'true'
         run: python3 scripts/boot-ios-simulator.py
 
+      - name: Select receiving test shard
+        if: needs.test-selection.outputs.skip-tests != 'true' && steps.build-tests.outputs.has-tests == 'true' && matrix.test-shard != ''
+        # Fails if any shard is empty or if the shards do not run every listed test exactly once.
+        run: scripts/ios/select-receiving-test-shard.sh
+        env:
+          TEST_SHARD: ${{ matrix.test-shard }}
+
       - name: Install X.509 fixture dependencies
         if: needs.test-selection.outputs.skip-tests != 'true' && steps.build-tests.outputs.has-tests == 'true'
         run: |
@@ -167,16 +153,9 @@ jobs:
       - name: iOS Tests
         id: ios-tests
         if: needs.test-selection.outputs.skip-tests != 'true' && steps.build-tests.outputs.has-tests == 'true'
-        run: |
-          test_tasks=()
-          while IFS= read -r task; do
-            [[ -z "$task" ]] || test_tasks+=("$task")
-          done < build/ci/ios-test-tasks.txt
-          # Receiving's X.509 tests call a local test CA that the booted simulator must trust.
-          "$RUNNER_TEMP/ios-tests-venv/bin/python" nse/scripts/with-x509-fixture.py "$KALIUM_IOS_SIMULATOR_UDID" \
-            ./gradlew --console=plain -Dorg.gradle.logging.level=lifecycle \
-            -Dorg.gradle.jvmargs="-Xmx1g -XX:+UseParallelGC" --profile --continue "${test_tasks[@]}"
+        run: scripts/ios/run-tests.sh
         env:
+          TEST_SHARD: ${{ matrix.test-shard }}
           GITHUB_USER: ${{ github.actor }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -192,11 +171,12 @@ jobs:
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
-          name: ios-build-timings-${{ matrix.shard }}
+          name: ios-build-timings-${{ matrix.name }}
           path: |
             build/reports/profile/**
             build/affected-tests/**
             build/ci/ios-test-tasks.txt
+            build/ci/ios-test-shard.txt
             build/ci/ios-runner-memory.log
 
       - name: Generate aggregated iOS test report
@@ -207,7 +187,7 @@ jobs:
         if: ${{ always() && needs.test-selection.outputs.skip-tests != 'true' }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
-            name: test-reports-ios-${{ matrix.shard }}
+            name: test-reports-ios-${{ matrix.name }}
             path: |
               build/reports/tests/iosSimulatorArm64Test/**
               ./**/build/reports/tests/**
@@ -216,7 +196,7 @@ jobs:
         if: ${{ always() && needs.test-selection.outputs.skip-tests != 'true' }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
-            name: test-results-ios-${{ matrix.shard }}
+            name: test-results-ios-${{ matrix.name }}
             path: |
               ./**/build/test-results/testDebugUnitTest/**/*.xml
               ./**/build/test-results/**/*.xml
@@ -230,7 +210,7 @@ jobs:
         uses: EnricoMi/publish-unit-test-result-action/macos@c950f6fb443cb5af20a377fd0dfaa78838901040
         if: ${{ always() && needs.test-selection.outputs.skip-tests != 'true' && steps.build-tests.outputs.has-tests == 'true' && hashFiles('**/build/test-results/iosSimulatorArm64Test/**/*.xml') != '' }}
         with:
-          check_name: iOS Test Results (${{ matrix.shard }})
+          check_name: iOS Test Results (${{ matrix.name }})
           action_fail_on_inconclusive: true
           # Native test logs can exceed the XML parser's default CDATA limit.
           large_files: true
@@ -257,7 +237,8 @@ jobs:
           key: ${{ steps.gradle-dependencies.outputs.cache-primary-key }}
 
       - name: Save iOS shard build outputs
-        if: ${{ always() && github.event_name == 'push' && github.ref == 'refs/heads/develop' && steps.build-tests.outcome == 'success' && steps.setup-gradle.outputs.cache-enabled == 'true' && steps.setup-gradle.outputs.cache-read-only != 'true' && steps.gradle-outputs.outcome == 'success' && steps.gradle-outputs.outputs.cache-hit != 'true' }}
+        # All receiving shards build the same binaries. Only the first saves them.
+        if: ${{ always() && github.event_name == 'push' && github.ref == 'refs/heads/develop' && (matrix.test-shard == '' || matrix.test-shard == '1') && steps.build-tests.outcome == 'success' && steps.setup-gradle.outputs.cache-enabled == 'true' && steps.setup-gradle.outputs.cache-read-only != 'true' && steps.gradle-outputs.outcome == 'success' && steps.gradle-outputs.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@27d5ce7f107fe9357f9df03efb73ab90386fccae
         with:
           path: ~/.gradle/caches/build-cache-*

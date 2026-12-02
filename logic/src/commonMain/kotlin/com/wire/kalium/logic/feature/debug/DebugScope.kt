@@ -58,6 +58,7 @@ import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.data.user.UserRepository
 import com.wire.kalium.logic.feature.message.ProteusRecipientsDataSource
 import com.wire.kalium.logic.feature.message.SyncedSendingSession
+import com.wire.kalium.logic.sync.SyncStateObserver
 import com.wire.kalium.messaging.sending.MessageSendFailureHandler
 import com.wire.kalium.messaging.sending.MessageSendFailureHandlerImpl
 import com.wire.kalium.messaging.sending.MessageSenderImpl
@@ -75,7 +76,6 @@ import com.wire.kalium.logic.feature.message.ephemeral.DeleteEphemeralMessageFor
 import com.wire.kalium.logic.feature.message.ephemeral.EphemeralMessageDeletionHandlerImpl
 import com.wire.kalium.logic.feature.notificationToken.SendFCMTokenToAPIUseCaseImpl
 import com.wire.kalium.logic.feature.notificationToken.SendFCMTokenUseCase
-import com.wire.kalium.logic.sync.SyncManager
 import com.wire.kalium.logic.sync.incremental.EventProcessor
 import com.wire.kalium.logic.sync.receiver.handler.legalhold.LegalHoldHandler
 import com.wire.kalium.logic.util.MessageContentEncoder
@@ -110,7 +110,7 @@ public class DebugScope internal constructor(
     private val userId: UserId,
     private val assetRepository: AssetRepository,
     private val eventRepository: EventRepository,
-    private val syncManager: SyncManager,
+    private val syncManager: SyncStateObserver,
     private val slowSyncRepository: SlowSyncRepository,
     private val messageSendingScheduler: MessageSendingScheduler,
     private val selfConversationIdProvider: SelfConversationIdProvider,
@@ -129,6 +129,7 @@ public class DebugScope internal constructor(
     private val certificateRevocationListRepository: CertificateRevocationListRepository,
     public val resetMLSKeyPackages: ResetMLSKeyPackagesUseCase,
     public val recoverMLSConversations: RecoverMLSConversationsForUserUseCase,
+    private val targetedAndTransientMLSMessagesEnabled: Boolean,
     logger: KaliumLogger,
     internal val dispatcher: KaliumDispatcher = KaliumDispatcherImpl,
 ) {
@@ -213,6 +214,8 @@ public class DebugScope internal constructor(
             commitPendingProposals = mlsConversationRepository::commitPendingProposals,
             joinConversation = { context, conversationId -> joinExistingMLSConversationUseCaseProvider()(context, conversationId) },
             encrypt = mlsConversationRepository::encryptMessage,
+            encryptTransient = mlsConversationRepository::encryptTransientMessage,
+            encryptTargeted = mlsConversationRepository::encryptTargetedMessage,
             selfUserId = userId,
             protoContentMapper = protoContentMapper
         )
@@ -239,7 +242,8 @@ public class DebugScope internal constructor(
             enqueueSelfDeletion = { message, expirationData ->
                 ephemeralMessageDeletionHandler.enqueueSelfDeletion(message, expirationData)
             },
-            scope = scope
+            scope = scope,
+            targetedAndTransientMLSMessagesEnabled = targetedAndTransientMLSMessagesEnabled
         )
 
     private val deleteEphemeralMessageForSelfUserAsReceiver: DeleteEphemeralMessageForSelfUserAsReceiverUseCaseImpl

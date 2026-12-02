@@ -181,7 +181,7 @@ open class OnlyAffectedTestTask : DefaultTask() {
             "gradle.properties",
             "settings.gradle.kts",
         ) + if (configuration == TestTaskConfiguration.IOS_TEST_TASK) {
-            listOf(".github/workflows/gradle-ios-tests.yml", "scripts/boot-ios-simulator.py", "nse/scripts")
+            listOf(".github/workflows/gradle-ios-tests.yml", "scripts/boot-ios-simulator.py", "scripts/ios", "nse/scripts")
         } else {
             emptyList()
         }

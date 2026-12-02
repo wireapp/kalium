@@ -20,7 +20,6 @@ package com.wire.kalium.logic.data.client
 
 import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.common.error.MLSFailure
-import com.wire.kalium.common.error.StorageFailure
 import com.wire.kalium.common.error.wrapMLSRequest
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.functional.flatMap
@@ -59,7 +58,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.cancellation.CancellationException
 
-internal interface MLSClientProvider : CryptoBackupExporter {
+internal interface MLSClientProvider {
     suspend fun isMLSClientInitialised(): Boolean
 
     suspend fun getMLSClient(clientId: ClientId? = null): Either<CoreFailure, MLSClient>
@@ -86,7 +85,7 @@ internal class MLSClientProviderImpl(
     private val coreCryptoCentralFactory: suspend (String, ByteArray) -> CoreCryptoCentral = { rootDir, passphrase ->
         coreCryptoCentral(rootDir = rootDir, passphrase = passphrase)
     },
-) : MLSClientProvider, CryptoBackupExporter {
+) : MLSClientProvider {
 
     private var mlsClient: MLSClient? = null
     private var coreCryptoCentral: CoreCryptoCentral? = null
@@ -210,35 +209,6 @@ internal class MLSClientProviderImpl(
             }
         }
     }
-
-    @Suppress("TooGenericExceptionCaught")
-    override suspend fun exportCryptoDB(exportPath: String): Either<CoreFailure, CryptoBackupMetadata> =
-        withContext(dispatchers.io) {
-            currentClientIdProvider().fold(
-                { return@withContext it.left() },
-                { clientId ->
-                    val location = "$rootKeyStorePath/${clientId.value}"
-                    val rootDir = "$location/$KEYSTORE_NAME"
-                    val cc = coreCryptoCentralMutex.withLock { coreCryptoCentral }
-                        ?: return@withContext StorageFailure.DataNotFound.left()
-
-                    try {
-                        cc.exportDatabaseCopy(exportPath)
-                    } catch (e: Exception) {
-                        return@withContext CoreFailure.Unknown(e).left()
-                    }
-
-                    val dbSecret = SecurityHelperImpl(passphraseStorage)
-                        .mlsDBSecret(userId, rootDir)
-
-                    CryptoBackupMetadata(
-                        dbPath = exportPath,
-                        passphrase = dbSecret.passphrase,
-                        clientId = clientId
-                    ).right()
-                }
-            )
-        }
 
     private companion object {
         const val KEYSTORE_NAME = "keystore"

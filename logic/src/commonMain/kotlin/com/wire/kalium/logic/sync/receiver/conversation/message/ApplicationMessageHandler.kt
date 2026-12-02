@@ -21,7 +21,6 @@ package com.wire.kalium.logic.sync.receiver.conversation.message
 import com.wire.kalium.logic.data.call.CallHandIdentity
 import com.wire.kalium.logic.data.call.CallRepository
 import com.wire.kalium.common.functional.getOrElse
-import com.wire.kalium.common.functional.onSuccess
 import com.wire.kalium.common.logger.kaliumLogger
 import com.wire.kalium.common.logger.logStructuredJson
 import com.wire.kalium.cryptography.CryptoTransactionContext
@@ -56,12 +55,12 @@ import com.wire.kalium.logic.sync.receiver.handler.MessageMultipartEditHandler
 import com.wire.kalium.logic.sync.receiver.handler.MessageTextEditHandler
 import com.wire.kalium.logic.sync.receiver.handler.PollVoteHandler
 import com.wire.kalium.logic.sync.receiver.handler.ReceiptMessageHandler
-import com.wire.kalium.logic.feature.message.linkpreview.LinkPreviewImagesResolver
 import com.wire.kalium.logic.util.MessageContentEncoder
 import kotlin.time.Instant
 
 internal interface ApplicationMessageHandler {
 
+    /** Processes decrypted [content] after the delivery policy has been checked by [NewMessageEventHandler]. */
     @Suppress("LongParameterList")
     suspend fun handleContent(
         transactionContext: CryptoTransactionContext,
@@ -107,7 +106,6 @@ internal class ApplicationMessageHandlerImpl(
     private val buttonActionHandler: ButtonActionHandler,
     private val messageCompositeEditHandler: MessageCompositeEditHandler,
     private val callingMessageHandler: CallingMessageHandler,
-    private val resolveLinkPreviewImages: LinkPreviewImagesResolver,
     private val pollVoteHandler: PollVoteHandler,
     private val selfUserId: UserId,
     baseLogger: KaliumLogger = kaliumLogger,
@@ -124,26 +122,21 @@ internal class ApplicationMessageHandlerImpl(
         senderClientId: ClientId,
         content: ProtoContent.Readable
     ) {
+        val applicationMessage = MessageUnpackResult.ApplicationMessage(
+            conversationId,
+            messageInstant,
+            senderUserId,
+            senderClientId,
+            content
+        )
         when (content.messageContent) {
             is MessageContent.Regular -> {
-                val message = MessageUnpackResult.ApplicationMessage(
-                    conversationId,
-                    messageInstant,
-                    senderUserId,
-                    senderClientId,
-                    content
-                ).toRegularMessage(selfUserId)
+                val message = applicationMessage.toRegularMessage(selfUserId)
                 processMessage(message)
             }
 
             is MessageContent.Signaling -> {
-                val signalingMessage = MessageUnpackResult.ApplicationMessage(
-                    conversationId,
-                    messageInstant,
-                    senderUserId,
-                    senderClientId,
-                    content
-                ).toSignalingMessage(selfUserId)
+                val signalingMessage = applicationMessage.toSignalingMessage(selfUserId)
                 processSignaling(transactionContext, signalingMessage)
             }
         }
@@ -296,9 +289,7 @@ internal class ApplicationMessageHandlerImpl(
                 )
             )
         )
-        persistMessage(adjustedMessage).onSuccess {
-            resolveLinkPreviewImages(adjustedMessage.conversationId, adjustedMessage.id)
-        }
+        persistMessage(adjustedMessage)
     }
 
     private suspend fun verifyMessageQuote(

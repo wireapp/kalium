@@ -22,13 +22,16 @@ import com.wire.kalium.common.error.MLSFailure
 import com.wire.kalium.common.error.NetworkFailure
 import com.wire.kalium.common.error.StorageFailure
 import com.wire.kalium.common.functional.Either
+import com.wire.kalium.logic.data.MockConversation
 import com.wire.kalium.logic.data.conversation.Conversation
 import com.wire.kalium.logic.data.conversation.ConversationRepository
 import com.wire.kalium.logic.data.conversation.JoinExistingMLSConversationUseCase
+import com.wire.kalium.logic.data.conversation.MLSConversationRepository
 import com.wire.kalium.logic.data.conversation.mls.PendingActionsRepository
 import com.wire.kalium.logic.data.id.ConversationId
-import com.wire.kalium.logic.framework.TestConversation
+import com.wire.kalium.logic.framework.TestTeam
 import com.wire.kalium.logic.sync.SyncStateObserver
+import com.wire.kalium.logic.test_util.TestNetworkException
 import com.wire.kalium.logic.util.arrangement.provider.CryptoTransactionProviderArrangement
 import com.wire.kalium.logic.util.arrangement.provider.CryptoTransactionProviderArrangementImpl
 import dev.mokkery.MockMode
@@ -56,7 +59,7 @@ class RecoverPendingMLSGroupJoinsUseCaseTest {
 
     @Test
     fun givenRecoverySucceeds_whenInvoked_thenAcknowledgesRecoveredConversations() = runTest {
-        val pendingConversationIds = listOf(TestConversation.ID, TestConversation.id(2))
+        val pendingConversationIds = listOf(MockConversation.ID, MockConversation.id(2))
         val (arrangement, useCase) = Arrangement()
             .withSyncWaitResult(Either.Right(Unit))
             .withPendingConversationIds(pendingConversationIds)
@@ -67,13 +70,14 @@ class RecoverPendingMLSGroupJoinsUseCaseTest {
         useCase()
 
         verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.pendingActionsRepository.acknowledgePendingMLSGroupJoins(pendingConversationIds)
+            arrangement.pendingActionsRepository.acknowledgePendingMLSGroupJoins(listOf(MockConversation.ID))
+            arrangement.pendingActionsRepository.acknowledgePendingMLSGroupJoins(listOf(MockConversation.id(2)))
         }
     }
 
     @Test
     fun givenRecoveryFails_whenInvoked_thenDoesNotAcknowledgePendingConversations() = runTest {
-        val pendingConversationIds = listOf(TestConversation.ID)
+        val pendingConversationIds = listOf(MockConversation.ID)
         val (arrangement, useCase) = Arrangement()
             .withSyncWaitResult(Either.Right(Unit))
             .withPendingConversationIds(pendingConversationIds)
@@ -90,7 +94,7 @@ class RecoverPendingMLSGroupJoinsUseCaseTest {
 
     @Test
     fun givenLegacyRecoveryFailsWithBackendConflict_whenInvoked_thenAcknowledgesPendingConversation() = runTest {
-        val pendingConversationIds = listOf(TestConversation.ID)
+        val pendingConversationIds = listOf(MockConversation.ID)
         val failure = MLSFailure.FederatedBackendConflict(listOf("backend-a.example", "backend-b.example"))
         val (arrangement, useCase) = Arrangement()
             .withSyncWaitResult(Either.Right(Unit))
@@ -102,14 +106,14 @@ class RecoverPendingMLSGroupJoinsUseCaseTest {
         useCase()
 
         verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.conversationRepository.setConversationDeletedLocally(TestConversation.ID, true)
+            arrangement.conversationRepository.setConversationDeletedLocally(MockConversation.ID, true)
             arrangement.pendingActionsRepository.acknowledgePendingMLSGroupJoins(pendingConversationIds)
         }
     }
 
     @Test
     fun givenDirectConflictAndDeletionFails_whenInvoked_thenStopsPendingRecovery() = runTest {
-        val pendingConversationIds = listOf(TestConversation.ID)
+        val pendingConversationIds = listOf(MockConversation.ID)
         val failure = NetworkFailure.FederatedBackendFailure.ConflictingBackends(listOf("backend-a.example", "backend-b.example"))
         val (arrangement, useCase) = Arrangement()
             .withSyncWaitResult(Either.Right(Unit))
@@ -121,15 +125,15 @@ class RecoverPendingMLSGroupJoinsUseCaseTest {
         useCase()
 
         verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.conversationRepository.setConversationDeletedLocally(TestConversation.ID, true)
+            arrangement.conversationRepository.setConversationDeletedLocally(MockConversation.ID, true)
             arrangement.pendingActionsRepository.acknowledgePendingMLSGroupJoins(pendingConversationIds)
         }
     }
 
     @Test
     fun givenSomeRecoveriesFail_whenInvoked_thenAcknowledgesOnlySuccessfulConversations() = runTest {
-        val failedConversationId = TestConversation.ID
-        val successfulConversationId = TestConversation.id(2)
+        val failedConversationId = MockConversation.ID
+        val successfulConversationId = MockConversation.id(2)
         val pendingConversationIds = listOf(failedConversationId, successfulConversationId)
         val (arrangement, useCase) = Arrangement()
             .withSyncWaitResult(Either.Right(Unit))
@@ -148,7 +152,7 @@ class RecoverPendingMLSGroupJoinsUseCaseTest {
 
     @Test
     fun givenJoinSucceedsButConversationIsStillPending_whenInvoked_thenDoesNotAcknowledgeRecovery() = runTest {
-        val pendingConversationIds = listOf(TestConversation.ID)
+        val pendingConversationIds = listOf(MockConversation.ID)
         val (arrangement, useCase) = Arrangement()
             .withSyncWaitResult(Either.Right(Unit))
             .withPendingConversationIds(pendingConversationIds)
@@ -161,6 +165,33 @@ class RecoverPendingMLSGroupJoinsUseCaseTest {
         verifySuspend(VerifyMode.not) { arrangement.pendingActionsRepository.acknowledgePendingMLSGroupJoins(any()) }
     }
 
+    @Test
+    fun givenCryptoHasGroupOrBackendDeniesAccess_whenInvoked_thenAcknowledgesEachWithoutExternalCommit() = runTest {
+        val groupInCrypto = MockConversation.ID
+        val accessDenied = MockConversation.id(2)
+        val (arrangement, useCase) = Arrangement()
+            .withSyncWaitResult(Either.Right(Unit))
+            .withPendingConversationIds(listOf(groupInCrypto, accessDenied))
+            .withJoinResult(Either.Left(NetworkFailure.ServerMiscommunication(TestNetworkException.accessDenied)))
+            .withCryptoGroup(groupInCrypto, epoch = 7UL)
+            .arrange()
+
+        useCase()
+
+        verifySuspend(VerifyMode.not) { arrangement.joinExistingMLSConversation.invoke(any(), groupInCrypto, any(), any()) }
+        verifySuspend(VerifyMode.exactly(1)) {
+            arrangement.conversationRepository.updateMLSGroupIdAndState(
+                groupInCrypto,
+                MockConversation.GROUP_ID,
+                7UL,
+                Conversation.ProtocolInfo.MLSCapable.GroupState.ESTABLISHED
+            )
+            arrangement.pendingActionsRepository.acknowledgePendingMLSGroupJoins(listOf(groupInCrypto))
+            arrangement.pendingActionsRepository.acknowledgePendingMLSGroupJoins(listOf(accessDenied))
+        }
+        verifySuspend(VerifyMode.exactly(2)) { arrangement.cryptoTransactionProvider.transaction<Any>(any(), any()) }
+    }
+
     private class Arrangement :
         CryptoTransactionProviderArrangement by CryptoTransactionProviderArrangementImpl() {
 
@@ -168,6 +199,11 @@ class RecoverPendingMLSGroupJoinsUseCaseTest {
         val syncStateObserver = mock<SyncStateObserver>(mode = MockMode.autoUnit)
         val joinExistingMLSConversation = mock<JoinExistingMLSConversationUseCase>(mode = MockMode.autoUnit)
         val conversationRepository = mock<ConversationRepository>(mode = MockMode.autoUnit)
+        val mlsConversationRepository = mock<MLSConversationRepository>(mode = MockMode.autoUnit)
+
+        init {
+            everySuspend { conversationRepository.getNonDeletedConversationById(any()) } returns Either.Left(StorageFailure.DataNotFound)
+        }
 
         suspend fun withSyncWaitResult(result: Either<CoreFailure, Unit>) = apply {
             everySuspend { syncStateObserver.waitUntilLiveOrFailure() } returns result
@@ -201,6 +237,14 @@ class RecoverPendingMLSGroupJoinsUseCaseTest {
             } returns result
         }
 
+        suspend fun withCryptoGroup(conversationId: ConversationId, epoch: ULong) = apply {
+            everySuspend { conversationRepository.getNonDeletedConversationById(conversationId) } returns
+                Either.Right(MockConversation.group(protocolInfo = MockConversation.MLS_PROTOCOL_INFO))
+            everySuspend { mlsConversationRepository.hasEstablishedMLSGroup(any(), any()) } returns Either.Right(true)
+            everySuspend { mlsConversationRepository.getLocalGroupEpoch(any(), any()) } returns Either.Right(epoch)
+            everySuspend { conversationRepository.updateMLSGroupIdAndState(any(), any(), any(), any()) } returns Either.Right(Unit)
+        }
+
         suspend fun withConversationEstablished() = withConversationGroupState(
             Conversation.ProtocolInfo.MLSCapable.GroupState.ESTABLISHED
         )
@@ -222,7 +266,10 @@ class RecoverPendingMLSGroupJoinsUseCaseTest {
         }
 
         private suspend fun withConversationGroupState(groupState: Conversation.ProtocolInfo.MLSCapable.GroupState) = apply {
-            val conversation = TestConversation.GROUP(TestConversation.MLS_PROTOCOL_INFO.copy(groupState = groupState))
+            val conversation = MockConversation.group(
+                teamId = TestTeam.TEAM_ID,
+                protocolInfo = MockConversation.MLS_PROTOCOL_INFO.copy(groupState = groupState)
+            )
             everySuspend { conversationRepository.getConversationById(any()) } returns Either.Right(conversation)
         }
 
@@ -233,6 +280,7 @@ class RecoverPendingMLSGroupJoinsUseCaseTest {
                 transactionProvider = cryptoTransactionProvider,
                 joinExistingMLSConversation = joinExistingMLSConversation,
                 conversationRepository = conversationRepository,
+                mlsConversationRepository = mlsConversationRepository,
             )
     }
 }

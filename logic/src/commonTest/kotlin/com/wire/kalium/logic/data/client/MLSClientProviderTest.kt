@@ -27,7 +27,6 @@ import com.wire.kalium.cryptography.CoreCryptoCentral
 import com.wire.kalium.cryptography.CoreCryptoOpenCleanupException
 import com.wire.kalium.cryptography.MLSClient
 import com.wire.kalium.logic.configuration.UserConfigRepository
-import com.wire.kalium.logic.data.conversation.ClientId
 import com.wire.kalium.logic.data.conversation.EpochChangesObserver
 import com.wire.kalium.logic.data.featureConfig.FeatureConfigTest
 import com.wire.kalium.logic.data.featureConfig.FeatureConfigRepository
@@ -168,30 +167,6 @@ class MLSClientProviderTest {
         }
 
     @Test
-    fun givenNoClient_whenExportingDB_thenReturnsFailure() = runTest(testDispatchers.io) {
-        val (_, mlsClientProvider) = Arrangement(this).arrange {
-            withCurrentClientIdFailure(StorageFailure.DataNotFound)
-        }
-
-        mlsClientProvider.exportCryptoDB("/tmp/keystore").shouldFail {
-            assertIs<StorageFailure.DataNotFound>(it)
-        }
-    }
-
-    @Test
-    fun givenCoreClientNotInitialized_whenExportingDB_thenReturnsDataNotFound() = runTest(testDispatchers.io) {
-        val (_, mlsClientProvider) = Arrangement(this).arrange {
-            withCurrentClientIdSuccess(TestClient.CLIENT_ID)
-            withPassphraseStorage()
-        }
-
-        mlsClientProvider.exportCryptoDB("/tmp/keystore").shouldFail {
-            // CoreCryptoCentral was never initialized, so should return DataNotFound
-            assertIs<StorageFailure.DataNotFound>(it)
-        }
-    }
-
-    @Test
     fun givenCoreCryptoWasOnlyCreatedForCredentialAcquisition_whenClearingLocalFiles_thenCoreCryptoIsClosed() =
         runTest(testDispatchers.io) {
             val (arrangement, mlsClientProvider) = Arrangement(this).arrange {
@@ -300,15 +275,8 @@ class MLSClientProviderTest {
         val coreCryptoCentral = mock<CoreCryptoCentral>(mode = MockMode.autoUnit)
         var factoryFailure: Throwable? = null
 
-        fun withCoreCryptoDatabaseDoesNotExists() {
-            val clientId = TestClient.CLIENT_ID
-            val location = "$rootKeyStorePath/${clientId.value}"
-            val rootDir = "$location/keystore"
-            FileUtil.deleteDirectory(rootDir)
-        }
-
         /**
-         * Create the directory structure that exportCryptoDB expects
+         * Create the on-disk keystore directory structure for the current client
          */
         fun withCoreCryptoDatabaseExists() {
             val clientId = TestClient.CLIENT_ID
@@ -347,14 +315,6 @@ class MLSClientProviderTest {
                     default = CipherSuite.MLS_128_DHKEMP256_AES128GCM_SHA256_P256
                 ).right()
             )
-        }
-
-        suspend fun withCurrentClientIdFailure(error: CoreFailure) = apply {
-            everySuspend { currentClientIdProvider.invoke() }.returns(error.left())
-        }
-
-        suspend fun withCurrentClientIdSuccess(clientId: ClientId) = apply {
-            everySuspend { currentClientIdProvider.invoke() }.returns(clientId.right())
         }
 
         fun arrange(block: suspend Arrangement.() -> Unit) = apply { runBlocking { block() } }.let {

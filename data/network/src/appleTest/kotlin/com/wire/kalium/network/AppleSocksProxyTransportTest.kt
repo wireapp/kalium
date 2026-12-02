@@ -21,6 +21,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
 
 class AppleSocksProxyTransportTest {
     @Test
@@ -32,10 +33,10 @@ class AppleSocksProxyTransportTest {
             )
             val client = HttpClient(engine) {
                 install(WebSockets)
-                install(HttpTimeout) { requestTimeoutMillis = 5000 }
+                install(HttpTimeout) { requestTimeoutMillis = NETWORK_TIMEOUT.inWholeMilliseconds }
             }
             try {
-                withTimeout(5000) {
+                withTimeout(NETWORK_TIMEOUT) {
                     client.webSocket("ws://proxy-fixture.invalid/proxy-check") {
                         val message = incoming.receive()
                         assertTrue(message is Frame.Text)
@@ -122,7 +123,7 @@ class AppleSocksProxyTransportTest {
             ServerConfigDTO.ApiProxy(needsAuthentication, "127.0.0.1", server.port), credentials, false, emptyMap(),
         )
         val client = HttpClient(engine) {
-            install(HttpTimeout) { requestTimeoutMillis = 5000 }
+            install(HttpTimeout) { requestTimeoutMillis = NETWORK_TIMEOUT.inWholeMilliseconds }
         }
         return try {
             client.get("http://proxy-fixture.invalid/proxy-check").bodyAsText()
@@ -146,4 +147,9 @@ class AppleSocksProxyTransportTest {
     }
 
     private fun credentials(password: String = "proxy-password") = ProxyCredentialsDTO("proxy-user", password)
+
+    private companion object {
+        // The first request in a freshly booted CI simulator can wait seconds for the platform network stack.
+        val NETWORK_TIMEOUT = 30.seconds
+    }
 }

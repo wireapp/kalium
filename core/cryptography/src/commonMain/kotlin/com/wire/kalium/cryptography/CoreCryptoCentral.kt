@@ -66,15 +66,6 @@ interface CoreCryptoCentral {
     suspend fun checkCredentials()
 
     /**
-     * Export a compacted copy of the CoreCrypto database to the specified destination path.
-     * Uses SQLite's VACUUM INTO to create an encrypted copy of the database.
-     *
-     * @param destinationPath the path where the database copy should be created
-     * @throws Exception if the export operation fails
-     */
-    suspend fun exportDatabaseCopy(destinationPath: String)
-
-    /**
      * Close Core Crypto, its PKI environment, and its database after their users have stopped.
      * A native close failure remains a failure on later calls; the account owner must retain its
      * lease because the native binding cannot confirm successful release by retrying.

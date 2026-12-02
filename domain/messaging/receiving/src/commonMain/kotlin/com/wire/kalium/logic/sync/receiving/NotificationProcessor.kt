@@ -39,14 +39,13 @@ import com.wire.kalium.logic.data.event.conversationRenamed
 import com.wire.kalium.logic.data.event.deleteUserProperties
 import com.wire.kalium.logic.data.event.featureConfig
 import com.wire.kalium.logic.data.event.metadataSystemMessageId
-import com.wire.kalium.logic.data.event.newMLSMessage
+import com.wire.kalium.logic.data.event.newMLSMessageOrNull
 import com.wire.kalium.logic.data.event.newMeetingConversation
 import com.wire.kalium.logic.data.event.newConversation
 import com.wire.kalium.logic.data.event.newMessage
 import com.wire.kalium.logic.data.event.updateUserProperties
 import com.wire.kalium.logic.data.event.userUpdate
 import com.wire.kalium.logic.data.featureConfig.FeatureConfigMapperImpl
-import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.id.QualifiedIdMapper
 import com.wire.kalium.logic.data.id.toApi
 import com.wire.kalium.logic.data.id.toDao
@@ -85,8 +84,6 @@ class NotificationProcessor(
     private val meetingApi: com.wire.kalium.network.api.base.authenticated.meeting.MeetingApi,
     private val teamsApi: com.wire.kalium.network.api.base.authenticated.TeamsApi,
     private val deleteFile: (String) -> Unit,
-    assetApi: com.wire.kalium.network.api.base.authenticated.asset.AssetApi,
-    assetDirectory: String,
     private val clientApi: com.wire.kalium.network.api.base.authenticated.client.ClientApi,
     private val apiVersion: Int,
     private val selfApi: com.wire.kalium.network.api.base.authenticated.self.SelfApi,
@@ -100,7 +97,6 @@ class NotificationProcessor(
     private var accountInvalidated = false
     private val unpacker = ProteusMessageUnpackerImpl(selfUserId)
     private val events = database.notificationEventStore
-    private val previewImages = ReceivedLinkPreviewImages(options.linkPreviewEnabled, assetApi, assetDirectory)
 
     /**
      * Sync-to-live scan after a bounded catch-up: processes every stored pending event without fetching,
@@ -145,7 +141,6 @@ class NotificationProcessor(
         diagnostics?.stage = "LOAD_QUEUE"
         terminalAccountResult()?.let { return it }
         cleanupConversations()
-        previewImages.cleanupAbandoned(database.assetDAO)
         database.eventDAO.setAllUnprocessedEventsAsPending()
         var scannedId = 0L
         val deferred = mutableSetOf<NotificationDependency>()
@@ -196,8 +191,7 @@ class NotificationProcessor(
             CallSignalJournal(database).committed(effects.calls)
             queueEnd.meetings += effects.meetings
             cleanupConversations()
-            if (recovery == null) events.markProcessed(listOf(next.eventId), emptyMap())
-            else recovery.acknowledge(listOf(next.eventId))
+            events.markProcessed(listOf(next.eventId))
             if (next.eventId == targetId) {
                 queueEnd.reached(effects.message, "DEFERRED_PRESENTATION_POLICY".takeIf { deferred.isNotEmpty() })
             } else if (effects.message?.let { it.shouldNotify && it.type != ReceivedNotificationType.MESSAGE } == true) {
@@ -235,7 +229,7 @@ class NotificationProcessor(
 
     private suspend fun withoutCalls(message: ReceivedMessageResult?) = ReceivedNotificationResult(
         message = message,
-        callSignalsPending = CallSignalJournal(database).signals().any { it.submittedGeneration == null },
+        callSignalsPending = CallSignalJournal(database).pendingNotificationSignals().isNotEmpty(),
     )
 
     /** An opaque MLS payload may hide a buffered self-control (availability or call rejection).
@@ -244,7 +238,7 @@ class NotificationProcessor(
     private suspend fun withoutPresentation(message: ReceivedMessageResult?, reason: String) = ReceivedNotificationResult(
         message = message?.copy(shouldNotify = false, mayPreview = false, text = null, suppressionReason = reason),
         presentationReason = reason,
-        callSignalsPending = CallSignalJournal(database).signals().any { it.submittedGeneration == null },
+        callSignalsPending = CallSignalJournal(database).pendingNotificationSignals().isNotEmpty(),
     )
 
     @Suppress("ReturnCount") // Every unknown dependency fails closed before any speculative transaction.
@@ -264,6 +258,7 @@ class NotificationProcessor(
     private suspend fun cleanupConversations() {
         val cleanup = PendingConversationCleanup(database, deleteFile)
         cleanup.discardLegacyRequests()
+        cleanup.discardLegacyReceiveRecovery()
         if (database.pendingActionDAO.getByActionType(
                 PendingActionType.WIPE_MLS_GROUP
             ).isEmpty()
@@ -275,7 +270,7 @@ class NotificationProcessor(
 
     private suspend fun withPendingCalls(message: ReceivedMessageResult?, reason: String? = null): ReceivedNotificationResult {
         diagnostics?.stage = "PRESENTATION"
-        val pending = CallSignalJournal(database).signals().filter { it.submittedGeneration == null }
+        val pending = CallSignalJournal(database).pendingNotificationSignals()
         val events = pending.map {
             ReceivedCallEvent(
                 it.payload,
@@ -360,48 +355,14 @@ class NotificationProcessor(
             throw failure
         }
         diagnostics?.stage = "PERSIST"
-        return try {
-            NotificationEffects(
-                database = database,
-                selfUserId = selfUserId,
-                mlsEnabled = mls != null,
-                options = options,
-                deleteFile = deleteFile,
-                previewImages = previewImages,
-                serverConfigLinks = serverConfigLinks,
-            ).persist(decoded, verifications).also {
-                if (mlsContext != null && recovery != null) {
-                    // SQL can commit before native rollback. The durable identity survives that gap.
-                    payload.filter {
-                        it is EventContentDTO.Conversation.DeletedConversationDTO ||
-                            it is EventContentDTO.Conversation.SystemDeletedConversationDTO ||
-                            it is EventContentDTO.Conversation.DeletedMeetingConversationDTO
-                    }.forEach { recovery.resumeDeletion(mlsContext, ReceivedPayloadIdentity(eventId, it)) }
-                    recovery.recordProcessed(
-                        mlsContext,
-                        payload.filterIsInstance<EventContentDTO.Conversation.NewMLSMessageDTO>()
-                            .map { message -> newMLSMessage(eventId, message) },
-                        payload.map { ReceivedPayloadIdentity(eventId, it) },
-                    )
-                }
-            }
-        } finally {
-            // SQL may have committed even when withContext reports cancellation. Preserve all
-            // canonical references before deleting files from a failed or interrupted attempt.
-            kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { previewImages.cleanupCreated(database.assetDAO) }
-        }
-    }
-
-    private suspend fun prepareDeletion(
-        eventId: String,
-        content: EventContentDTO,
-        conversationId: ConversationId,
-        context: MlsCoreCryptoContext?,
-    ): String? {
-        if (context == null || recovery == null) return null
-        val protocol = database.conversationDAO.getConversationById(conversationId.toDao())?.protocolInfo
-        val groupId = (protocol as? ConversationEntity.ProtocolInfo.MLSCapable)?.groupId
-        return if (recovery.prepareDeletion(ReceivedPayloadIdentity(eventId, content), groupId)) groupId else null
+        return NotificationEffects(
+            database = database,
+            selfUserId = selfUserId,
+            mlsEnabled = mls != null,
+            options = options,
+            deleteFile = deleteFile,
+            serverConfigLinks = serverConfigLinks,
+        ).persist(decoded, verifications)
     }
 
     @Suppress("CyclomaticComplexMethod", "LongMethod", "LongParameterList")
@@ -419,11 +380,6 @@ class NotificationProcessor(
     ): List<ReceivedPayload> = payload.flatMapIndexed { index, content ->
         currentCoroutineContext().ensureActive()
         diagnostics?.decoding(content)
-        val effectsProcessed = mlsContext != null && recovery?.wereEffectsProcessed(
-            mlsContext, ReceivedPayloadIdentity(eventId, content)
-        ) == true
-        // The outer Proteus transaction can roll back after MLS commits. Advance it even on effects replay.
-        if (effectsProcessed && content !is EventContentDTO.Conversation.NewMessageDTO) return@flatMapIndexed emptyList()
         val memberUpdateEvent = when (content) {
             is EventContentDTO.Conversation.MemberUpdateDTO ->
                 conversationMemberUpdate(metadataSystemMessageId(eventId, index), content)
@@ -472,7 +428,6 @@ class NotificationProcessor(
                 check(content.data.recipient == clientId) { "Notification belongs to another client" }
                 val event = newMessage(eventId, content)
                 val result = unpacker.unpackProteusMessage(checkNotNull(proteusContext), event) { it }
-                if (effectsProcessed) return@flatMapIndexed emptyList()
                 when (result) {
                     is Either.Right -> listOf(ReceivedPayload.Application(result.value))
                     is Either.Left -> if (
@@ -482,12 +437,14 @@ class NotificationProcessor(
                     } else listOf(receivedProteusDecryptionFailure(event, result.value, selfUserId))
                 }
             }
-            is EventContentDTO.Conversation.NewMLSMessageDTO -> {
+            is EventContentDTO.Conversation.NewMLSMessageDTO,
+            is EventContentDTO.Conversation.NewMLSTargetedMessageDTO,
+            is EventContentDTO.Conversation.NewMLSTransientMessageDTO,
+            is EventContentDTO.Conversation.NewMLSTransientTargetedMessageDTO -> {
                 diagnostics?.stage = "MLS_FETCH_CONVERSATION"
                 val context = checkNotNull(mlsContext)
-                val event = newMLSMessage(eventId, content)
-                mlsHandler.resume(context, event)?.let { return@flatMapIndexed it }
-                val metadata = conversations.fetchMissingConversation(content.qualifiedConversation.toModel(), context)
+                val event = checkNotNull(content.newMLSMessageOrNull(eventId))
+                val metadata = conversations.fetchMissingConversation(event.conversationId, context)
                     ?: return@flatMapIndexed emptyList()
                 metadata + mlsHandler.decrypt(context, event, metadataSystemMessageId(eventId, index))
             }
@@ -498,7 +455,6 @@ class NotificationProcessor(
             is EventContentDTO.Conversation.SystemDeletedConversationDTO -> listOf(
                 ReceivedPayload.Deletion(
                     systemDeletedConversation(metadataSystemMessageId(eventId, index), content),
-                    preparedDeletionGroupId = prepareDeletion(eventId, content, content.qualifiedConversation.toModel(), mlsContext),
                 )
             )
             is EventContentDTO.Conversation.DeletedConversationDTO -> listOf(
@@ -509,7 +465,6 @@ class NotificationProcessor(
                         content.qualifiedFrom.toModel(),
                         kotlin.time.Instant.parse(content.time)
                     ),
-                    preparedDeletionGroupId = prepareDeletion(eventId, content, content.qualifiedConversation.toModel(), mlsContext),
                 )
             )
             is EventContentDTO.Conversation.DeletedMeetingConversationDTO -> listOf(
@@ -520,7 +475,6 @@ class NotificationProcessor(
                         content.qualifiedFrom.toModel(),
                         kotlin.time.Instant.parse(content.time)
                     ),
-                    preparedDeletionGroupId = prepareDeletion(eventId, content, content.qualifiedConversation.toModel(), mlsContext),
                 )
             )
             is EventContentDTO.Conversation.MlsResetConversationDTO ->

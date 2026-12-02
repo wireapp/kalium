@@ -35,7 +35,6 @@ import com.wire.kalium.logic.data.legalhold.LastPreKey
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.data.user.toModel
 import com.wire.kalium.logic.di.MapperProvider
-import com.wire.kalium.logic.sync.receiving.ReceivedPayloadIdentity
 import com.wire.kalium.logic.sync.incremental.EventSource
 import com.wire.kalium.network.api.authenticated.notification.AcknowledgeType
 import com.wire.kalium.network.api.authenticated.notification.EventAcknowledgeRequest
@@ -75,7 +74,6 @@ internal class EventMapper(
             EventEnvelope(
                 fromEventContentDTO(id, eventContentDTO, payloadIndex),
                 EventDeliveryInfo(eventSource),
-                ReceivedPayloadIdentity(eventId, eventContentDTO),
             )
         } ?: listOf()
     }
@@ -99,6 +97,9 @@ internal class EventMapper(
             is EventContentDTO.Conversation.SystemMemberUpdateDTO -> conversationMemberUpdate(id, eventContentDTO, roleMapper)
             is EventContentDTO.Conversation.MLSWelcomeDTO -> welcomeMessage(id, eventContentDTO)
             is EventContentDTO.Conversation.NewMLSMessageDTO -> newMLSMessage(id, eventContentDTO)
+            is EventContentDTO.Conversation.NewMLSTargetedMessageDTO -> newMLSMessage(id, eventContentDTO)
+            is EventContentDTO.Conversation.NewMLSTransientMessageDTO -> newMLSMessage(id, eventContentDTO)
+            is EventContentDTO.Conversation.NewMLSTransientTargetedMessageDTO -> newMLSMessage(id, eventContentDTO)
             is EventContentDTO.User.NewConnectionDTO -> connectionUpdate(id, eventContentDTO)
             is EventContentDTO.User.ClientRemoveDTO -> clientRemove(id, eventContentDTO)
             is EventContentDTO.User.UserDeleteDTO -> userDelete(id, eventContentDTO)

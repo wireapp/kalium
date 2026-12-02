@@ -43,9 +43,9 @@ import com.wire.kalium.network.exceptions.NetworkErrorLabel.INVALID_EMAIL
 import com.wire.kalium.network.exceptions.NetworkErrorLabel.INVALID_HANDLE
 import com.wire.kalium.network.exceptions.NetworkErrorLabel.KEY_EXISTS
 import com.wire.kalium.network.exceptions.NetworkErrorLabel.MEETING_NOT_FOUND
-import com.wire.kalium.network.exceptions.NetworkErrorLabel.MLS_STALE_MESSAGE
 import com.wire.kalium.network.exceptions.NetworkErrorLabel.MISSING_AUTH
 import com.wire.kalium.network.exceptions.NetworkErrorLabel.MISSING_LEGALHOLD_CONSENT
+import com.wire.kalium.network.exceptions.NetworkErrorLabel.MLS_STALE_MESSAGE
 import com.wire.kalium.network.exceptions.NetworkErrorLabel.NOT_FOUND
 import com.wire.kalium.network.exceptions.NetworkErrorLabel.NOT_TEAM_MEMBER
 import com.wire.kalium.network.exceptions.NetworkErrorLabel.NO_CONVERSATION
@@ -166,6 +166,10 @@ fun KaliumException.InvalidRequestError.isTooManyRequests(): Boolean {
     return errorResponse.code == HttpStatusCode.TooManyRequests.value || errorResponse.code == HTTP_STATUS_NGINZ_TOO_MANY_REQUESTS
 }
 
+/** The server did not apply the request and a later retry can succeed: a 5xx, or rate limiting. */
+fun KaliumException.isRetryableServerResponse(): Boolean =
+    this is KaliumException.ServerError || (this is KaliumException.InvalidRequestError && isTooManyRequests())
+
 fun KaliumException.InvalidRequestError.isHandleExists(): Boolean {
     return errorResponse.label == HANDLE_EXISTS
 }
@@ -224,8 +228,6 @@ val KaliumException.InvalidRequestError.authenticationCodeFailure: Authenticatio
         errorResponse.label == it.responseLabel
     }
 
-fun KaliumException.InvalidRequestError.isUserNotFound(): Boolean = errorResponse.label == NetworkErrorLabel.USER_NOT_FOUND
-fun KaliumException.InvalidRequestError.isNoCryptoState(): Boolean = errorResponse.label == NetworkErrorLabel.NO_CRYPTO_STATE
 fun KaliumException.InvalidRequestError.isMlsStaleMessage(): Boolean = errorResponse.label == MLS_STALE_MESSAGE
 fun KaliumException.InvalidRequestError.isMissingLegalHoldConsent(): Boolean = errorResponse.label == MISSING_LEGALHOLD_CONSENT
 fun KaliumException.InvalidRequestError.isAccountSuspended(): Boolean = errorResponse.label == ACCOUNT_SUSPENDED
@@ -238,3 +240,12 @@ fun KaliumException.InvalidRequestError.isMeetingNotFound(): Boolean =
     errorResponse.code == HttpStatusCode.NotFound.value && errorResponse.label == MEETING_NOT_FOUND
 
 private const val HTTP_STATUS_NGINZ_TOO_MANY_REQUESTS = 420
+
+fun KaliumException.InvalidRequestError.isWrongMeetingPassword(): Boolean = when (errorResponse.code) {
+    HttpStatusCode.Forbidden.value -> errorResponse.label == NetworkErrorLabel.WRONG_MEETING_PASSWORD
+    HttpStatusCode.BadRequest.value -> errorResponse.message.contains("Invalid password")
+    else -> false
+}
+
+fun KaliumException.InvalidRequestError.isInvitationLinkFeatureUnavailable(): Boolean =
+    errorResponse.code == HttpStatusCode.Forbidden.value && errorResponse.label == NetworkErrorLabel.INVITATION_LINK_FEATURE_UNAVAILABLE

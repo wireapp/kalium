@@ -35,21 +35,6 @@ interface CryptoTransactionContext {
 interface MlsCoreCryptoContext {
 
     /**
-     * Read CoreCrypto's single application checkpoint for this keystore.
-     *
-     * This reads the native database. Callers should load it at a transaction boundary,
-     * not for every message. It is not scoped to a conversation or credential.
-     */
-    suspend fun readTransactionCheckpoint(): ByteArray?
-
-    /**
-     * Replace the keystore's application checkpoint in the current native transaction.
-     * It commits or rolls back with MLS state, independently of application SQL and HTTP.
-     * Callers own the versioned format and must keep it small; this is not a general key-value store.
-     */
-    suspend fun writeTransactionCheckpoint(checkpoint: ByteArray)
-
-    /**
      * Get the default ciphersuite for the client.
      * the Default ciphersuite is set when creating the mls client.
      */
@@ -155,6 +140,40 @@ interface MlsCoreCryptoContext {
     suspend fun encryptMessage(
         groupId: MLSGroupId,
         message: PlainMessage
+    ): ApplicationMessage
+
+    /**
+     * Encrypt a transient message for distribution in a group. The backend doesn't persist transient messages.
+     *
+     * Transient messages have weaker security guarantees than application messages.
+     *
+     * @param groupId MLS group ID provided by BE
+     * @param message plain text message
+     *
+     * @return TLS-serialized transient message
+     */
+    suspend fun encryptTransientMessage(
+        groupId: MLSGroupId,
+        message: PlainMessage
+    ): ApplicationMessage
+
+    /**
+     * Encrypt a targeted message for a single member of a group.
+     *
+     * Targeted messages have weaker security guarantees than application messages.
+     *
+     * @param groupId MLS group ID provided by BE
+     * @param recipient the member client the message is addressed to
+     * @param message plain text message
+     * @param transient true if the backend shouldn't persist the message
+     *
+     * @return TLS-serialized targeted message
+     */
+    suspend fun encryptTargetedMessage(
+        groupId: MLSGroupId,
+        recipient: CryptoQualifiedClientId,
+        message: PlainMessage,
+        transient: Boolean
     ): ApplicationMessage
 
     /**

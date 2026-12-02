@@ -63,6 +63,30 @@ class MessageLinkPreviewTest : BaseDatabaseTest() {
         assertEquals(URL, content.linkPreview.single().permanentUrl)
     }
 
+    @Test
+    fun givenMultipartMessageWithLinkPreview_whenReadingTheMessage_thenTheLinkPreviewIsRead() = runTest(dispatcher) {
+        db.userDAO.upsertUsers(listOf(SELF_USER))
+        db.conversationDAO.insertConversations(listOf(CONVERSATION))
+        val linkPreview = MessageEntity.LinkPreview(URL, 0, URL, "Wire", "Summary")
+        db.messageDAO.insertOrIgnoreMessage(
+            newRegularMessageEntity(
+                id = MESSAGE_ID,
+                conversationId = CONVERSATION.id,
+                senderUserId = SELF_USER.id,
+                content = MessageEntityContent.Multipart(messageBody = URL, linkPreview = listOf(linkPreview))
+            )
+        )
+
+        val content = db.messageDAO.getMessageById(MESSAGE_ID, CONVERSATION.id)?.content
+
+        assertIs<MessageEntityContent.Multipart>(content)
+        val read = content.linkPreview.single()
+        assertEquals(
+            listOf(linkPreview.url, linkPreview.urlOffset, linkPreview.title, linkPreview.summary),
+            listOf(read.url, read.urlOffset, read.title, read.summary)
+        )
+    }
+
     private companion object {
         const val MESSAGE_ID = "linkPreviewMessage"
         const val URL = "https://wire.com"

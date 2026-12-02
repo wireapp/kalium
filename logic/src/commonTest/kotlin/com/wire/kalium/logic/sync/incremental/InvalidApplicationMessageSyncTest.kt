@@ -3,6 +3,7 @@ package com.wire.kalium.logic.sync.incremental
 
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.cryptography.CryptoTransactionContext
+import com.wire.kalium.logic.data.MockConversation
 import com.wire.kalium.logic.data.conversation.ApplicationMessage
 import com.wire.kalium.logic.data.conversation.ClientId
 import com.wire.kalium.logic.data.conversation.ConversationRepository
@@ -15,7 +16,6 @@ import com.wire.kalium.logic.data.id.toDao
 import com.wire.kalium.logic.data.message.MessageContent
 import com.wire.kalium.logic.data.message.ProtoContent
 import com.wire.kalium.logic.data.message.ProtoContentMapperImpl
-import com.wire.kalium.logic.framework.TestConversation
 import com.wire.kalium.logic.framework.TestEvent
 import com.wire.kalium.logic.framework.TestEvent.wrapInEnvelope
 import com.wire.kalium.logic.framework.TestUser
@@ -56,17 +56,15 @@ import kotlin.time.Instant
 class InvalidApplicationMessageSyncTest {
     @Test
     fun givenInvalidMLSContent_whenSyncing_thenConsumeItAndProcessFollowingEvents() = runTest(TestKaliumDispatcher.default) {
-        verifyInvalidContent(isMLS = true, durable = false)
-        verifyInvalidContent(isMLS = true, durable = true)
+        verifyInvalidContent(isMLS = true)
     }
 
     @Test
     fun givenInvalidProteusContent_whenSyncing_thenConsumeItAndProcessFollowingEvents() = runTest(TestKaliumDispatcher.default) {
-        verifyInvalidContent(isMLS = false, durable = false)
-        verifyInvalidContent(isMLS = false, durable = true)
+        verifyInvalidContent(isMLS = false)
     }
 
-    private suspend fun verifyInvalidContent(isMLS: Boolean, durable: Boolean) {
+    private suspend fun verifyInvalidContent(isMLS: Boolean) {
         val crypto = CryptoTransactionProviderArrangementMokkeryImpl()
         crypto.withTransactionReturning(Either.Right(Unit))
         val database = TestUserDatabase(TestUser.SELF.id.toDao(), dispatcher = TestKaliumDispatcher.default).builder
@@ -74,15 +72,14 @@ class InvalidApplicationMessageSyncTest {
         val mlsRepository = mock<MLSConversationRepository>()
         val mapper = ProtoContentMapperImpl(selfUserId = TestUser.SELF.id)
         val processed = mutableListOf<String>()
-        val recorded = mutableListOf<String>()
         val applications = mock<ApplicationMessageHandler>(MockMode.autoUnit)
         val calling = CallingMessageHandlerImpl(
             TestUser.SELF.id, mock(), lazy { mock(MockMode.autoUnit) }, conversationRepository, mock(), mock(),
         )
-        everySuspend { conversationRepository.getConversationProtocolInfo(any()) } returns Either.Right(TestConversation.MLS_PROTOCOL_INFO)
+        everySuspend { conversationRepository.getConversationProtocolInfo(any()) } returns Either.Right(MockConversation.MLS_PROTOCOL_INFO)
         everySuspend { mlsRepository.decryptMessage(any(), any(), any()) } calls { call ->
             Either.Right(listOf(DecryptedMessageBundle.Text(
-                TestConversation.GROUP_ID,
+                MockConversation.GROUP_ID,
                 ApplicationMessage(call.args[1] as ByteArray, TestUser.USER_ID, ClientId("sender")),
                 identity = null,
             )))
@@ -97,7 +94,7 @@ class InvalidApplicationMessageSyncTest {
             val value = content.messageContent
             if (value is MessageContent.Calling) {
                 val message = MessageUnpackResult.ApplicationMessage(
-                    TestConversation.ID, Instant.DISTANT_PAST, TestUser.USER_ID, ClientId("sender"), content,
+                    MockConversation.ID, Instant.DISTANT_PAST, TestUser.USER_ID, ClientId("sender"), content,
                 )
                 calling.handle(message.toSignalingMessage(TestUser.SELF.id), value)
             } else processed += content.messageUid
@@ -105,7 +102,7 @@ class InvalidApplicationMessageSyncTest {
         val handler = NewMessageEventHandlerImpl(
             ProteusMessageUnpackerImpl(TestUser.SELF.id, mapper),
             MLSMessageUnpackerImpl(conversationRepository, mock(), mlsRepository, mock(), TestUser.SELF.id, mapper),
-            applications, mock(), { _, _ -> }, { _, _ -> }, TestUser.SELF.id, mock(), mock(),
+            applications, mock(), { _, _ -> }, { _, _ -> }, TestUser.SELF.id, mock(), mock(), mock(), mock(),
         )
         val eventProcessor = mock<EventProcessor>()
         every { eventProcessor.disableEventProcessing } returns false
@@ -136,25 +133,13 @@ class InvalidApplicationMessageSyncTest {
             database.eventDAO.markEventsAsProcessed(call.args[0] as List<String>)
             Either.Right(Unit)
         }
-        val recovery = mock<EventBatchRecovery>()
-        everySuspend { recovery.wereEffectsProcessed(any(), any()) } returns false
-        everySuspend { recovery.recordProcessed(any(), any()) } calls { call ->
-            @Suppress("UNCHECKED_CAST")
-            recorded += (call.args[1] as List<EventEnvelope>).map { it.event.id }
-        }
-        everySuspend { recovery.acknowledge(any()) } calls { call ->
-            @Suppress("UNCHECKED_CAST")
-            database.eventDAO.markEventsAsProcessed(call.args[0] as List<String>)
-        }
-        val processor = if (durable) EventBatchProcessor.durable(eventProcessor, crypto.cryptoTransactionProvider, database, { recovery })
-        else EventBatchProcessor.standard(eventProcessor, crypto.cryptoTransactionProvider, database, repository)
+        val processor = EventBatchProcessor.standard(eventProcessor, crypto.cryptoTransactionProvider, database, repository)
 
         processor.processBatch(envelopes)
 
         assertEquals(listOf("valid-0", "valid-1", "valid-2"), processed)
         assertTrue(database.eventDAO.observeUnprocessedEvents().first().isEmpty())
         envelopes.forEach { assertTrue(database.eventDAO.getEventById(it.event.id)!!.isProcessed) }
-        if (durable) assertEquals(envelopes.map { it.event.id }, recorded)
     }
 
     private fun malformedPayloads(): List<ByteArray> = listOf(

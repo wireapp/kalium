@@ -21,6 +21,7 @@ package com.wire.kalium.logic.feature.conversation
 import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.common.error.MLSFailure
 import com.wire.kalium.common.error.NetworkFailure
+import com.wire.kalium.logic.data.MockConversation
 import com.wire.kalium.logic.data.client.ClientRepository
 import com.wire.kalium.logic.data.conversation.Conversation
 import com.wire.kalium.logic.data.conversation.ConversationRepository
@@ -34,8 +35,8 @@ import com.wire.kalium.logic.data.mls.CipherSuite
 import com.wire.kalium.logic.data.sync.SlowSyncProgress
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.featureFlags.FeatureSupport
-import com.wire.kalium.logic.framework.TestConversation
 import com.wire.kalium.common.functional.Either
+import com.wire.kalium.logic.framework.TestTeam
 import com.wire.kalium.logic.util.arrangement.provider.CryptoTransactionProviderArrangement
 import com.wire.kalium.logic.util.arrangement.provider.CryptoTransactionProviderArrangementImpl
 import com.wire.kalium.logic.util.shouldFail
@@ -44,6 +45,7 @@ import com.wire.kalium.network.api.model.GenericAPIErrorResponse
 import com.wire.kalium.network.exceptions.KaliumException
 import com.wire.kalium.util.DateTimeUtil
 import dev.mokkery.MockMode
+import dev.mokkery.answering.calls
 import dev.mokkery.answering.returns
 import dev.mokkery.every
 import dev.mokkery.everySuspend
@@ -51,10 +53,18 @@ import dev.mokkery.matcher.any
 import dev.mokkery.mock
 import dev.mokkery.verify.VerifyMode
 import dev.mokkery.verifySuspend
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertTrue
 
 class JoinExistingMLSConversationsUseCaseTest {
 
@@ -219,12 +229,13 @@ class JoinExistingMLSConversationsUseCaseTest {
     @Test
     fun givenNetworkFailure_WhenJoinExistingMLSConversationUseCase_ThenPropagateFailure() = runTest {
         val (arrangement, joinExistingMLSConversationsUseCase) = Arrangement().withIsMLSSupported(true).withHasRegisteredMLSClient(true)
-            .withGetConversationsByGroupStateSuccessful().withJoinExistingMLSConversationNetworkFailure().arrange()
+            .withGetConversationsByGroupStateSuccessful(listOf(Arrangement.MLS_CONVERSATION1))
+            .withJoinExistingMLSConversationNetworkFailure().arrange()
 
         joinExistingMLSConversationsUseCase().shouldFail {
             assertIs<NetworkFailure>(it)
         }
-        verifySuspend(VerifyMode.exactly(2)) {
+        verifySuspend(VerifyMode.exactly(1)) {
             arrangement.joinExistingMLSConversationUseCase.invoke(any(), any(), any(), any())
         }
     }
@@ -421,6 +432,131 @@ class JoinExistingMLSConversationsUseCaseTest {
         assertEquals(listOf(SlowSyncProgress(0, 2)), progress)
     }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun givenMoreConversationsThanLimit_whenJoinCompletes_thenNextJoinStartsWithoutWaitingForOthers() = runTest {
+        val conversations = List(4) { index ->
+            Arrangement.MLS_CONVERSATION1.copy(id = ConversationId("id$index", "domain"))
+        }
+        val started = mutableListOf<ConversationId>()
+        val releaseJoin = conversations.associate { it.id to CompletableDeferred<Unit>() }
+        val (_, useCase) = Arrangement(maxConcurrentJoins = 2)
+            .withIsMLSSupported(true)
+            .withHasRegisteredMLSClient(true)
+            .withGetConversationsByGroupStateSuccessful(conversations)
+            .withJoinExistingMLSConversationAnswer { conversationId ->
+                started += conversationId
+                releaseJoin.getValue(conversationId).await()
+                Either.Right(Unit)
+            }
+            .arrange()
+        val progress = mutableListOf<SlowSyncProgress>()
+
+        val result = async { useCase(onProgress = { progress += it }) }
+        runCurrent()
+
+        assertEquals(conversations.take(2).map { it.id }, started)
+
+        releaseJoin.getValue(conversations[1].id).complete(Unit)
+        runCurrent()
+
+        assertEquals(conversations.take(3).map { it.id }, started)
+        assertFalse(result.isCompleted)
+
+        releaseJoin.getValue(conversations[2].id).complete(Unit)
+        runCurrent()
+
+        assertEquals(conversations.map { it.id }, started)
+        assertEquals(listOf(0, 1, 2), progress.map { it.completed })
+
+        releaseJoin.getValue(conversations[0].id).complete(Unit)
+        releaseJoin.getValue(conversations[3].id).complete(Unit)
+        result.await().shouldSucceed()
+        assertEquals(listOf(0, 1, 2, 3, 4), progress.map { it.completed })
+        assertEquals(List(5) { conversations.size }, progress.map { it.total })
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun givenFatalFailure_whenJoining_thenActiveJoinsFinishButWaitingJoinsDoNotStart() = runTest {
+        val conversations = listOf(
+            Arrangement.MLS_CONVERSATION1,
+            Arrangement.MLS_CONVERSATION2,
+            Arrangement.MLS_PENDING_AFTER_RESET_CONVERSATION,
+        )
+        val started = mutableListOf<ConversationId>()
+        val activeJoinStarted = CompletableDeferred<Unit>()
+        val releaseActiveJoin = CompletableDeferred<Unit>()
+        val failure = NetworkFailure.NoNetworkConnection(null)
+        val (_, useCase) = Arrangement(maxConcurrentJoins = 2)
+            .withIsMLSSupported(true)
+            .withHasRegisteredMLSClient(true)
+            .withGetConversationsByGroupStateSuccessful(conversations)
+            .withJoinExistingMLSConversationAnswer { conversationId ->
+                started += conversationId
+                if (conversationId == conversations[0].id) {
+                    activeJoinStarted.await()
+                    Either.Left(failure)
+                } else {
+                    activeJoinStarted.complete(Unit)
+                    releaseActiveJoin.await()
+                    Either.Right(Unit)
+                }
+            }
+            .arrange()
+        val progress = mutableListOf<SlowSyncProgress>()
+
+        val result = async { useCase(onProgress = { progress += it }) }
+        runCurrent()
+
+        assertEquals(conversations.take(2).map { it.id }, started)
+        assertFalse(result.isCompleted)
+        assertEquals(listOf(SlowSyncProgress(0, conversations.size)), progress)
+
+        releaseActiveJoin.complete(Unit)
+        result.await().shouldFail { assertEquals(failure, it) }
+
+        assertEquals(conversations.take(2).map { it.id }, started)
+        assertEquals(listOf(0, 1), progress.map { it.completed })
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun givenActiveJoins_whenCancelled_thenAllWorkersStopWithoutStartingWaitingJoins() = runTest {
+        val conversations = listOf(
+            Arrangement.MLS_CONVERSATION1,
+            Arrangement.MLS_CONVERSATION2,
+            Arrangement.MLS_PENDING_AFTER_RESET_CONVERSATION,
+        )
+        val started = mutableListOf<ConversationId>()
+        val cancelled = mutableListOf<ConversationId>()
+        val (_, useCase) = Arrangement(maxConcurrentJoins = 2)
+            .withIsMLSSupported(true)
+            .withHasRegisteredMLSClient(true)
+            .withGetConversationsByGroupStateSuccessful(conversations)
+            .withJoinExistingMLSConversationAnswer { conversationId ->
+                started += conversationId
+                try {
+                    awaitCancellation()
+                } finally {
+                    cancelled += conversationId
+                }
+            }
+            .arrange()
+        val progress = mutableListOf<SlowSyncProgress>()
+
+        val result = async { useCase(onProgress = { progress += it }) }
+        runCurrent()
+        assertEquals(conversations.take(2).map { it.id }, started)
+
+        result.cancelAndJoin()
+
+        assertTrue(result.isCancelled)
+        assertEquals(conversations.take(2).map { it.id }.toSet(), cancelled.toSet())
+        assertEquals(conversations.take(2).map { it.id }, started)
+        assertEquals(listOf(SlowSyncProgress(0, conversations.size)), progress)
+    }
+
     private class Arrangement(
         private val maxConcurrentJoins: Int = 4,
         private val maxThrottleRetries: Int = 3,
@@ -499,6 +635,14 @@ class JoinExistingMLSConversationsUseCaseTest {
             } returns Either.Right(Unit)
         }
 
+        suspend fun withJoinExistingMLSConversationAnswer(
+            answer: suspend (ConversationId) -> Either<CoreFailure, Unit>,
+        ) = apply {
+            everySuspend {
+                joinExistingMLSConversationUseCase.invoke(any(), any(), any(), any())
+            } calls { answer(it.args[1] as ConversationId) }
+        }
+
         suspend fun withJoinExistingMLSConversationNetworkFailure() = apply {
             everySuspend {
                 joinExistingMLSConversationUseCase.invoke(any(), any(), any(), any())
@@ -564,54 +708,59 @@ class JoinExistingMLSConversationsUseCaseTest {
             val GROUP_ID1 = GroupID("group1")
             val GROUP_ID2 = GroupID("group2")
 
-            val MLS_CONVERSATION1 = TestConversation.GROUP(
-                Conversation.ProtocolInfo.MLS(
+            val MLS_CONVERSATION1 = MockConversation.group(
+                teamId = TestTeam.TEAM_ID,
+                protocolInfo = Conversation.ProtocolInfo.MLS(
                     GROUP_ID1,
                     Conversation.ProtocolInfo.MLSCapable.GroupState.PENDING_JOIN,
                     epoch = 1UL,
                     keyingMaterialLastUpdate = DateTimeUtil.currentInstant(),
                     cipherSuite = CipherSuite.MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519
-                )
+                ),
             ).copy(id = ConversationId("id1", "domain"))
 
-            val MLS_CONVERSATION2 = TestConversation.GROUP(
-                Conversation.ProtocolInfo.MLS(
+            val MLS_CONVERSATION2 = MockConversation.group(
+                teamId = TestTeam.TEAM_ID,
+                protocolInfo = Conversation.ProtocolInfo.MLS(
                     GROUP_ID2,
                     Conversation.ProtocolInfo.MLSCapable.GroupState.PENDING_JOIN,
                     epoch = 1UL,
                     keyingMaterialLastUpdate = DateTimeUtil.currentInstant(),
                     cipherSuite = CipherSuite.MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519
-                )
+                ),
             ).copy(id = ConversationId("id2", "domain"))
 
-            val MLS_PENDING_AFTER_RESET_CONVERSATION = TestConversation.GROUP(
-                Conversation.ProtocolInfo.MLS(
+            val MLS_PENDING_AFTER_RESET_CONVERSATION = MockConversation.group(
+                teamId = TestTeam.TEAM_ID,
+                protocolInfo = Conversation.ProtocolInfo.MLS(
                     GroupID("group-after-reset"),
                     Conversation.ProtocolInfo.MLSCapable.GroupState.PENDING_AFTER_RESET,
                     epoch = 1UL,
                     keyingMaterialLastUpdate = DateTimeUtil.currentInstant(),
                     cipherSuite = CipherSuite.MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519
-                )
+                ),
             ).copy(id = ConversationId("id-after-reset", "domain"))
 
-            val MLS_PENDING_CREATION_CONVERSATION = TestConversation.GROUP(
-                Conversation.ProtocolInfo.MLS(
+            val MLS_PENDING_CREATION_CONVERSATION = MockConversation.group(
+                teamId = TestTeam.TEAM_ID,
+                protocolInfo = Conversation.ProtocolInfo.MLS(
                     GroupID("group-pending-creation"),
                     Conversation.ProtocolInfo.MLSCapable.GroupState.PENDING_CREATION,
                     epoch = 0UL,
                     keyingMaterialLastUpdate = DateTimeUtil.currentInstant(),
                     cipherSuite = CipherSuite.MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519
-                )
+                ),
             ).copy(id = ConversationId("id-pending-creation", "domain"))
 
-            val MLS_PENDING_WELCOME_CONVERSATION = TestConversation.GROUP(
-                Conversation.ProtocolInfo.MLS(
+            val MLS_PENDING_WELCOME_CONVERSATION = MockConversation.group(
+                teamId = TestTeam.TEAM_ID,
+                protocolInfo = Conversation.ProtocolInfo.MLS(
                     GroupID("group-pending-welcome"),
                     Conversation.ProtocolInfo.MLSCapable.GroupState.PENDING_WELCOME_MESSAGE,
                     epoch = 0UL,
                     keyingMaterialLastUpdate = DateTimeUtil.currentInstant(),
                     cipherSuite = CipherSuite.MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519
-                )
+                ),
             ).copy(id = ConversationId("id-pending-welcome", "domain"))
         }
     }

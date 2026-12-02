@@ -19,7 +19,7 @@
 package com.wire.kalium.api.v0.user.logout
 
 import com.wire.kalium.api.ApiTest
-import com.wire.kalium.api.json.model.ErrorResponseJson
+import com.wire.kalium.mocks.responses.ErrorResponseJson
 import com.wire.kalium.network.api.base.authenticated.logout.LogoutApi
 import com.wire.kalium.network.api.v0.authenticated.LogoutApiV0
 import com.wire.kalium.network.exceptions.KaliumException

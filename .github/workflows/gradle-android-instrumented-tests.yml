@@ -45,18 +45,7 @@ jobs:
 
       # trying https://github.com/actions/runner-images/issues/10386#issuecomment-2271613335
       - name: Free Disk Space Before Build
-        run: |
-          echo "Disk space before cleanup:"
-          df -h
-          sudo rm -rf /usr/local/.ghcup
-          sudo rm -rf /opt/hostedtoolcache/CodeQL
-          sudo rm -rf /usr/local/lib/android/sdk/ndk
-          sudo rm -rf /usr/share/dotnet
-          sudo rm -rf /opt/ghc
-          sudo rm -rf /usr/local/share/boost
-          sudo apt-get clean
-          echo "Disk space after cleanup:"
-          df -h
+        run: scripts/ci/free-disk-space.sh
 
       - name: Setup Java and Gradle
         uses: ./.github/actions/setup-java-gradle
@@ -108,27 +97,7 @@ jobs:
         env:
           GITHUB_USER: ${{ github.actor }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          # Build/dex/package test APKs before starting the emulator, so QEMU does not compete with the heaviest Android build work.
-          if [[ "$GITHUB_EVENT_NAME" == "push" ]]; then
-            # Develop runs the complete suite, so it needs every APK.
-            ./gradlew packageAndroidDeviceTest
-          else
-            # Same selection as the emulator step below, so only the APKs that will run are built.
-            # In "run all" mode the selection file lists every module, so no special case is needed.
-            ./gradlew connectedAndroidOnlyAffectedTest --list-only
-            package_tasks=()
-            while IFS= read -r task; do
-              [[ -z "$task" ]] || package_tasks+=("${task%connectedAndroidDeviceTest}packageAndroidDeviceTest")
-            done < build/affected-tests/connectedAndroidOnlyAffectedTest.txt
-            if (( ${#package_tasks[@]} > 0 )); then
-              ./gradlew "${package_tasks[@]}"
-            else
-              echo "No affected modules, no test APK to build."
-            fi
-          fi
-          # Stop prebuild daemons before booting the emulator to free memory/CPU for the connected test phase.
-          ./gradlew --stop
+        run: scripts/ci/prebuild-android-test-apks.sh
 
       - name: Android Instrumentation Tests
         if: steps.tested-merge.outputs.skip-tests != 'true'
