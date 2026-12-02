@@ -28,17 +28,18 @@ import com.wire.kalium.logic.feature.TimestampKeyRepository
 import com.wire.kalium.logic.featureFlags.FeatureSupport
 import com.wire.kalium.logic.framework.TestClient
 import com.wire.kalium.logic.test_util.TestKaliumDispatcher
-import com.wire.kalium.logic.util.arrangement.provider.CryptoTransactionProviderArrangement
-import com.wire.kalium.logic.util.arrangement.provider.CryptoTransactionProviderArrangementImpl
 import io.mockative.any
 import io.mockative.coEvery
 import io.mockative.coVerify
 import io.mockative.every
 import io.mockative.mock
 import io.mockative.once
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.yield
 import kotlin.test.Test
+import kotlin.test.assertEquals
 
 class KeyPackageManagerTests {
 
@@ -56,7 +57,7 @@ class KeyPackageManagerTests {
             yield()
 
             coVerify {
-                arrangement.refillKeyPackagesUseCase.invoke(any())
+                arrangement.refillKeyPackagesUseCase.invoke()
             }.wasNotInvoked()
         }
 
@@ -71,7 +72,7 @@ class KeyPackageManagerTests {
             yield()
 
             coVerify {
-                arrangement.refillKeyPackagesUseCase.invoke(any())
+                arrangement.refillKeyPackagesUseCase.invoke()
             }.wasNotInvoked()
         }
 
@@ -87,7 +88,7 @@ class KeyPackageManagerTests {
             yield()
 
             coVerify {
-                arrangement.refillKeyPackagesUseCase.invoke(any())
+                arrangement.refillKeyPackagesUseCase.invoke()
             }.wasNotInvoked()
         }
 
@@ -107,7 +108,7 @@ class KeyPackageManagerTests {
             yield()
 
             coVerify {
-                arrangement.refillKeyPackagesUseCase.invoke(any())
+                arrangement.refillKeyPackagesUseCase.invoke()
             }.wasInvoked(once)
 
             coVerify {
@@ -131,7 +132,7 @@ class KeyPackageManagerTests {
             yield()
 
             coVerify {
-                arrangement.refillKeyPackagesUseCase.invoke(any())
+                arrangement.refillKeyPackagesUseCase.invoke()
             }.wasInvoked(once)
 
             coVerify {
@@ -139,7 +140,81 @@ class KeyPackageManagerTests {
             }.wasInvoked(once)
         }
 
-    private class Arrangement : CryptoTransactionProviderArrangement by CryptoTransactionProviderArrangementImpl() {
+    @Test
+    fun whenRefillIsScheduled_thenRefillRunsWithoutWaitingForTheDailyCheck() =
+        runTest(TestKaliumDispatcher.default) {
+            val (arrangement, manager) = Arrangement()
+                .withIsMLSSupported(true)
+                .withHasRegisteredMLSClient(true)
+                .withRefillKeyPackagesUseCaseSuccessful()
+                .withUpdateLastKeyPackageCountCheckSuccessful()
+                .arrange()
+
+            manager.scheduleRefill()
+            yield()
+
+            coVerify {
+                arrangement.refillKeyPackagesUseCase.invoke()
+            }.wasInvoked(once)
+            coVerify {
+                arrangement.timestampKeyRepository.hasPassed(any(), any())
+            }.wasNotInvoked()
+            coVerify {
+                arrangement.keyPackageCountUseCase.invoke(any())
+            }.wasNotInvoked()
+        }
+
+    @Test
+    fun givenNoMLSClientIsRegistered_whenRefillIsScheduled_thenRefillIsNotPerformed() =
+        runTest(TestKaliumDispatcher.default) {
+            val (arrangement, manager) = Arrangement()
+                .withIsMLSSupported(true)
+                .withHasRegisteredMLSClient(false)
+                .arrange()
+
+            manager.scheduleRefill()
+            yield()
+
+            coVerify {
+                arrangement.refillKeyPackagesUseCase.invoke()
+            }.wasNotInvoked()
+        }
+
+    @Test
+    fun givenRefillIsRunning_whenAnotherRefillIsScheduled_thenItWaitsForTheFirstOneToFinish() =
+        runTest(TestKaliumDispatcher.default) {
+            val firstRefillCanFinish = CompletableDeferred<Unit>()
+            var started = 0
+            var running = 0
+            var maxRunning = 0
+            val (arrangement, manager) = Arrangement()
+                .withIsMLSSupported(true)
+                .withHasRegisteredMLSClient(true)
+                .withUpdateLastKeyPackageCountCheckSuccessful()
+                .arrange()
+            coEvery { arrangement.refillKeyPackagesUseCase.invoke() }.invokes { _ ->
+                started++
+                running++
+                maxRunning = maxOf(maxRunning, running)
+                firstRefillCanFinish.await()
+                running--
+                RefillKeyPackagesResult.Success
+            }
+
+            manager.scheduleRefill()
+            manager.scheduleRefill()
+            advanceUntilIdle()
+
+            assertEquals(1, started)
+
+            firstRefillCanFinish.complete(Unit)
+            advanceUntilIdle()
+
+            assertEquals(2, started)
+            assertEquals(1, maxRunning)
+        }
+
+    private class Arrangement {
 
         val incrementalSyncRepository: IncrementalSyncRepository = InMemoryIncrementalSyncRepository()
         val clientRepository = mock(ClientRepository::class)
@@ -156,7 +231,7 @@ class KeyPackageManagerTests {
 
         suspend fun withRefillKeyPackagesUseCaseSuccessful() = apply {
             coEvery {
-                refillKeyPackagesUseCase.invoke(any())
+                refillKeyPackagesUseCase.invoke()
             }.returns(RefillKeyPackagesResult.Success)
         }
 
@@ -195,17 +270,14 @@ class KeyPackageManagerTests {
             }.returns(Either.Right(result))
         }
 
-        suspend fun arrange() = this to KeyPackageManagerImpl(
+        fun arrange() = this to KeyPackageManagerImpl(
             featureSupport,
             incrementalSyncRepository,
             lazy { clientRepository },
             lazy { refillKeyPackagesUseCase },
             lazy { keyPackageCountUseCase },
             lazy { timestampKeyRepository },
-            cryptoTransactionProvider,
             TestKaliumDispatcher
-        ).also {
-            withMLSTransactionReturning(Either.Right(Unit))
-        }
+        )
     }
 }
