@@ -178,6 +178,37 @@ class CallManagerStartupTest {
     }
 
     @Test
+    fun delayedCloseReportsActualMlsLeaveOutcome() = runTest {
+        val f = Fixture(StandardTestDispatcher(testScheduler).testKaliumDispatcher(), mls = true)
+        val manager = f.manager()
+        try {
+            manager.start()
+            assertNull(manager.registerMlsGroupLeave(CONVERSATION)) // One-to-one MLS call.
+            val group = checkNotNull(f.metadata).copy(conversationType = Conversation.Type.Group.Regular)
+            f.metadata = group.copy(protocol = Conversation.ProtocolInfo.Proteus)
+            assertNull(manager.registerMlsGroupLeave(CONVERSATION))
+            f.metadata = group
+            for (result in listOf(Unit.right(), Either.Left(CoreFailure.Unknown(null)))) {
+                val backend = kotlinx.coroutines.CompletableDeferred<Unit>()
+                everySuspend { f.repository.leaveMlsConference(any()) } calls {
+                    backend.await()
+                    result
+                }
+                val cleanup = checkNotNull(manager.registerMlsGroupLeave(CONVERSATION))
+                manager.endCall(CONVERSATION)
+                assertTrue(!cleanup.isCompleted)
+                f.callbacks.onClosedCall(CallClosedReason.STILL_ONGOING.avsValue, "call@example.com", 1u, "caller@example.com", "client")
+                runCurrent()
+                assertTrue(!cleanup.isCompleted)
+                backend.complete(Unit)
+                assertEquals(result, cleanup.await())
+            }
+        } finally {
+            manager.cancelJobs()
+        }
+    }
+
+    @Test
     fun nativeRejectionAfterMlsJoinLeavesConference() = runTest {
         val f = Fixture(StandardTestDispatcher(testScheduler).testKaliumDispatcher(), mls = true)
         every { f.avs.startCall(any(), any(), any(), any(), any(), any()) } returns -1
@@ -502,6 +533,7 @@ class CallManagerStartupTest {
             every { avs.answerCall(any(), any(), any(), any()) } returns 0
             every { avs.startCall(any(), any(), any(), any(), any(), any()) } returns 0
             every { repository.getCallMetadata(any()) } calls { metadata }
+            everySuspend { repository.leaveMlsConference(any()) } returns Unit.right()
             everySuspend { repository.createCall(any(), any(), any(), any(), any(), any(), any()) } calls {
                 metadata = TestCall.oneOnOneCallMetadata().copy(
                     callStatus = it.arg(2),

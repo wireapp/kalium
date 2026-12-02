@@ -159,7 +159,7 @@ internal interface CallRepository {
         onEpochChange: suspend (ConversationId, EpochInfo) -> Unit
     ): Either<CoreFailure, Unit>
 
-    suspend fun leaveMlsConference(conversationId: ConversationId)
+    suspend fun leaveMlsConference(conversationId: ConversationId): Either<CoreFailure, Unit>
     suspend fun observeEpochInfo(conversationId: ConversationId): Either<CoreFailure, Flow<EpochInfo>>
     suspend fun advanceEpoch(conversationId: ConversationId)
     fun currentCallProtocol(conversationId: ConversationId): Conversation.ProtocolInfo?
@@ -716,7 +716,7 @@ internal class CallDataSource(
         }
     }
 
-    override suspend fun leaveMlsConference(conversationId: ConversationId) {
+    override suspend fun leaveMlsConference(conversationId: ConversationId): Either<CoreFailure, Unit> {
         callingLogger.i(
             "Leaving MLS conference for conversation = " +
                     conversationId.toLogString()
@@ -732,7 +732,7 @@ internal class CallDataSource(
             map.clear()
         }
 
-        transactionProvider.mlsTransaction("leaveSubconversation") { mlsContext ->
+        return transactionProvider.mlsTransaction("leaveSubconversation") { mlsContext ->
             leaveSubconversation(mlsContext, conversationId, CALL_SUBCONVERSATION_ID)
         }
             .onSuccess { pendingProposal ->
@@ -745,7 +745,7 @@ internal class CallDataSource(
             }
             .onFailure {
                 callingLogger.e("Failed to leave MLS conference: $it")
-            }
+            }.map { Unit }
     }
 
     private suspend fun createEpochInfo(

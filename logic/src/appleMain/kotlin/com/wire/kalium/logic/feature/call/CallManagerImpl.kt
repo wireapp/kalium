@@ -30,6 +30,7 @@ import com.wire.kalium.calling.AppleAvsCallbacks
 import com.wire.kalium.calling.CallClosedReason
 import com.wire.kalium.calling.CallTypeCalling
 import com.wire.kalium.calling.ConversationTypeCalling
+import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.functional.flatMap
 import com.wire.kalium.common.functional.fold
@@ -93,6 +94,8 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
@@ -447,6 +450,29 @@ internal class CallManagerImpl internal constructor(
             }
             Unit
         }
+    }
+
+    private val pendingLeaves = MutableStateFlow(emptyMap<ConversationId, CompletableDeferred<Either<CoreFailure, Unit>>>())
+
+    internal fun registerMlsGroupLeave(conversationId: ConversationId): CompletableDeferred<Either<CoreFailure, Unit>>? {
+        val metadata = callRepository.getCallMetadata(conversationId) ?: return null
+        if (metadata.conversationType !is Conversation.Type.Group || metadata.protocol !is Conversation.ProtocolInfo.MLS) return null
+        val completion = CompletableDeferred<Either<CoreFailure, Unit>>(job)
+        try {
+            pendingLeaves.update { current ->
+                check(conversationId !in current) { "MLS leave already pending" }
+                current + (conversationId to completion)
+            }
+        } catch (failure: Exception) {
+            completion.cancel()
+            throw failure
+        }
+        completion.invokeOnCompletion {
+            pendingLeaves.update { current ->
+                if (current[conversationId] === completion) current - conversationId else current
+            }
+        }
+        return completion
     }
 
     override suspend fun endCall(conversationId: ConversationId) = traceCommand(CallTraceEvent.END, conversationId) {
@@ -866,62 +892,81 @@ internal class CallManagerImpl internal constructor(
         // Cleanup below can wait (e.g. MLS leave) while a newer call's signals are submitted to this engine.
         val closedAt = Clock.System.now().toEpochMilliseconds()
         AppleCallTrace.record(CallTraceEvent.AVS_CLOSED, closeContext, code = reason)
+        val completion = pendingLeaves.value[conversationIdWithDomain]
         callEffects.trySend {
-            var callContinues = false
-            var effectsCompleted = false
             try {
-                val callMetadata = callRepository.getCallMetadata(conversationIdWithDomain)
-                val isConnectedToInternet = networkStateObserver.observeNetworkState().value == NetworkState.ConnectedWithInternet
-                val callStatus = getCallStatusFromCloseReason(avsReason, callMetadata?.conversationType)
-                callContinues = callStatus == CallStatus.STILL_ONGOING
-
-                if (avsReason == CallClosedReason.ANSWERED_ELSEWHERE) {
-                    callRepository.updateIsAnsweredElsewhere(conversationIdWithDomain)
-                }
-
-                if (isConnectedToInternet &&
-                    avsReason != CallClosedReason.ANSWERED_ELSEWHERE &&
-                    shouldPersistMissedCall(callMetadata, callStatus)
-                ) {
-                    persistMissedCall(conversationIdWithDomain)
-                }
-
-                val shouldUpdateCallStatus = if (callMetadata?.conversationType == Conversation.Type.OneOnOne) {
-                    when (callMetadata.callStatus) {
-                        CallStatus.MISSED,
-                        CallStatus.REJECTED,
-                        CallStatus.CLOSED -> false
-                        else -> true
-                    }
-                } else {
-                    true
-                }
-
-                if (shouldUpdateCallStatus) {
-                    callRepository.updateCallStatusById(conversationIdWithDomain, callStatus)
-                }
-                if (callMetadata?.protocol is Conversation.ProtocolInfo.MLS) {
-                    callRepository.leaveMlsConference(conversationIdWithDomain)
-                }
-                createAndPersistRecentlyEndedCallMetadata(conversationIdWithDomain, reason)
-                effectsCompleted = true
-            } finally {
-                // A group call that continues keeps its signals, so Join comes back after a restart.
-                // Stop presentation even on failure, but keep signals until all effects have succeeded.
-                val endedId = signalJournal?.closed(
-                    conversationIdWithDomain.value,
-                    conversationIdWithDomain.domain,
-                    reason,
-                    handledBy = signalGeneration.takeIf { effectsCompleted && !callContinues && callHistorySyncLive },
-                    handledBeforeMillis = closedAt,
-                )
-                if (endedId != null) AppleCallTrace.record(
-                    CallTraceEvent.JOURNAL_CLOSED,
-                    closeContext.withSignal(endedId),
-                    code = reason,
-                )
+                val result = applyClosedCall(conversationIdWithDomain, avsReason, reason, closeContext, closedAt)
+                completion?.complete(checkNotNull(result) { "Expected MLS conference metadata" })
+            } catch (failure: Exception) {
+                completion?.completeExceptionally(failure)
+                throw failure
             }
         }
+    }
+
+    private suspend fun applyClosedCall(
+        conversationIdWithDomain: ConversationId,
+        avsReason: CallClosedReason,
+        reason: Int,
+        closeContext: CallTraceContext,
+        closedAt: Long,
+    ): Either<CoreFailure, Unit>? {
+        var leaveResult: Either<CoreFailure, Unit>? = null
+        var callContinues = false
+        var effectsCompleted = false
+        try {
+            val callMetadata = callRepository.getCallMetadata(conversationIdWithDomain)
+            val isConnectedToInternet = networkStateObserver.observeNetworkState().value == NetworkState.ConnectedWithInternet
+            val callStatus = getCallStatusFromCloseReason(avsReason, callMetadata?.conversationType)
+            callContinues = callStatus == CallStatus.STILL_ONGOING
+
+            if (avsReason == CallClosedReason.ANSWERED_ELSEWHERE) {
+                callRepository.updateIsAnsweredElsewhere(conversationIdWithDomain)
+            }
+
+            if (isConnectedToInternet &&
+                avsReason != CallClosedReason.ANSWERED_ELSEWHERE &&
+                shouldPersistMissedCall(callMetadata, callStatus)
+            ) {
+                persistMissedCall(conversationIdWithDomain)
+            }
+
+            val shouldUpdateCallStatus = if (callMetadata?.conversationType == Conversation.Type.OneOnOne) {
+                when (callMetadata.callStatus) {
+                    CallStatus.MISSED,
+                    CallStatus.REJECTED,
+                    CallStatus.CLOSED -> false
+                    else -> true
+                }
+            } else {
+                true
+            }
+
+            if (shouldUpdateCallStatus) {
+                callRepository.updateCallStatusById(conversationIdWithDomain, callStatus)
+            }
+            if (callMetadata?.protocol is Conversation.ProtocolInfo.MLS) {
+                leaveResult = callRepository.leaveMlsConference(conversationIdWithDomain)
+            }
+            createAndPersistRecentlyEndedCallMetadata(conversationIdWithDomain, reason)
+            effectsCompleted = leaveResult !is Either.Left
+        } finally {
+            // A group call that continues keeps its signals, so Join comes back after a restart.
+            // Stop presentation even on failure, but keep signals until all effects have succeeded.
+            val endedId = signalJournal?.closed(
+                conversationIdWithDomain.value,
+                conversationIdWithDomain.domain,
+                reason,
+                handledBy = signalGeneration.takeIf { effectsCompleted && !callContinues && callHistorySyncLive },
+                handledBeforeMillis = closedAt,
+            )
+            if (endedId != null) AppleCallTrace.record(
+                CallTraceEvent.JOURNAL_CLOSED,
+                closeContext.withSignal(endedId),
+                code = reason,
+            )
+        }
+        return leaveResult
     }
 
     private suspend fun persistMissedCall(conversation: ConversationId) {

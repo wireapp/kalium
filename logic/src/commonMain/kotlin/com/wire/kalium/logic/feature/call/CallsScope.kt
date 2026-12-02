@@ -115,7 +115,7 @@ import com.wire.kalium.util.KaliumDispatcherImpl
 @Suppress("LongParameterList")
 public class CallsScope internal constructor(
     public val setHandRaised: SetCallHandRaisedUseCase,
-    private val callManager: Lazy<CallManager>,
+    internal val callManager: Lazy<CallManager>,
     private val callBackgroundManager: CallBackgroundManager,
     private val callRepository: CallRepository,
     private val conversationRepository: ConversationRepository,

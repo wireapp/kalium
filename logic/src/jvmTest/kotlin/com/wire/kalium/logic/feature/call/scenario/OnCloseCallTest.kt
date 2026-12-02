@@ -38,6 +38,8 @@ import dev.mokkery.verify.VerifyMode
 import dev.mokkery.matcher.any
 import dev.mokkery.verifySuspend
 import dev.mokkery.every
+import dev.mokkery.everySuspend
+import com.wire.kalium.common.functional.right
 import dev.mokkery.mock
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
@@ -439,6 +441,7 @@ class OnCloseCallTest {
         val qualifiedIdMapper = QualifiedIdMapper(TestUser.SELF.id)
 
         init {
+            everySuspend { callRepository.leaveMlsConference(any()) } returns Unit.right()
             withGetCallMetadata(callMetadata)
             withNetworkState(NetworkState.ConnectedWithInternet)
         }

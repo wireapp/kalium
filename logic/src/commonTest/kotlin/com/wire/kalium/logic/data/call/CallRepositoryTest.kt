@@ -1577,7 +1577,7 @@ class CallRepositoryTest {
                 .givenLeaveSubconversationSuccessful(pendingProposal)
                 .arrange()
 
-            callRepository.leaveMlsConference(Arrangement.conversationId)
+            assertEquals(Unit.right(), callRepository.leaveMlsConference(Arrangement.conversationId))
 
             assertNull(queue.current(Arrangement.subconversationGroupId))
         } finally { db.builder.close(); db.delete() }
@@ -1632,11 +1632,12 @@ class CallRepositoryTest {
             val queue = PendingSubconversationProposalsImpl(db.builder.pendingSubconversationProposalDAO)
             queue.schedule(Arrangement.subconversationGroupId, Instant.DISTANT_PAST)
             val pendingProposal = queue.current(Arrangement.subconversationGroupId)!!
+            val failure = CoreFailure.Unknown(null)
             val (_, callRepository) = Arrangement(testDispatcher.testKaliumDispatcher(), queue)
-                .givenLeaveSubconversationFails(CoreFailure.Unknown(null))
+                .givenLeaveSubconversationFails(failure)
                 .arrange()
 
-            callRepository.leaveMlsConference(Arrangement.conversationId)
+            assertEquals(Either.Left(failure), callRepository.leaveMlsConference(Arrangement.conversationId))
 
             assertEquals(pendingProposal, queue.current(Arrangement.subconversationGroupId))
         } finally { db.builder.close(); db.delete() }
