@@ -28,6 +28,8 @@ class MimeTypeUtilTest {
         assertEquals("png", knownExtensionForMimeType("image/png"))
         assertEquals("mp4", knownExtensionForMimeType("VIDEO/MP4"))
         assertEquals("pdf", knownExtensionForMimeType("application/pdf; charset=binary"))
+        assertEquals("m4a", knownExtensionForMimeType("audio/x-m4a"))
+        assertEquals("mov", knownExtensionForMimeType("video/quicktime"))
     }
 
     @Test

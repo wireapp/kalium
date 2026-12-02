@@ -19,6 +19,7 @@ package com.wire.kalium.util
 
 /**
  * Extension lookup for the MIME types Kalium handles, used on platforms without a native MIME registry.
+ * Covers at least every supported image, audio and video asset type.
  * Parameters such as `; charset=utf-8` are ignored.
  */
 internal fun knownExtensionForMimeType(mimeType: String?): String? =
@@ -31,7 +32,10 @@ private val knownMimeTypeExtensions: Map<String, String> = mapOf(
     "image/heic" to "heic",
     "image/gif" to "gif",
     "image/webp" to "webp",
+    "audio/mp3" to "mp3",
     "audio/mpeg" to "mp3",
+    "audio/mp4" to "m4a",
+    "audio/x-m4a" to "m4a",
     "audio/ogg" to "ogg",
     "audio/wav" to "wav",
     "audio/x-wav" to "wav",
@@ -40,6 +44,7 @@ private val knownMimeTypeExtensions: Map<String, String> = mapOf(
     "video/webm" to "webm",
     "video/3gpp" to "3gpp",
     "video/mkv" to "mkv",
+    "video/quicktime" to "mov",
     "application/zip" to "zip",
     "application/pdf" to "pdf",
 )
