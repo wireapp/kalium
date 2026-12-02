@@ -95,6 +95,21 @@ class MLSOneOnOneConversationResolverTest {
     }
 
     @Test
+    fun givenMigratedTeamOneOnOneGroupListedFirst_thenShouldReturnTheBackendOneOnOne() = runTest {
+        val migratedTeamGroup = CONVERSATION_ONE_ON_ONE_MLS_ESTABLISHED.copy(
+            id = ConversationId("migrated-team-group", "test"),
+            teamId = TestConversation.ONE_ON_ONE().teamId,
+        )
+        val (arrangement, getOrEstablishMlsOneToOneUseCase) = arrange {
+            withConversationsForUserIdReturning(Either.Right(listOf(migratedTeamGroup) + ALL_CONVERSATIONS))
+        }
+
+        getOrEstablishMlsOneToOneUseCase(arrangement.transactionContext, userId).shouldSucceed {
+            assertEquals(CONVERSATION_ONE_ON_ONE_MLS_ESTABLISHED.id, it)
+        }
+    }
+
+    @Test
     fun givenNoInitializedMLSAndFetchingFails_thenShouldPropagateFailure() = runTest {
         val cause = CoreFailure.Unknown(null)
         val (arrangement, getOrEstablishMlsOneToOneUseCase) = arrange {
@@ -190,6 +205,7 @@ class MLSOneOnOneConversationResolverTest {
 
         private val CONVERSATION_ONE_ON_ONE_PROTEUS = TestConversation.ONE_ON_ONE().copy(
             id = ConversationId("one-on-one-proteus", "test"),
+            teamId = null,
             protocol = Conversation.ProtocolInfo.Proteus,
         )
 
