@@ -14,8 +14,9 @@ with the same `-Pwire.ios.simulatorOnly=true` and `-Pwire.ios.deviceOnly=true` s
 `conversations` lists unarchived conversations the extension may send to, most recently active first.
 It holds the account only to read its database, and opens neither CoreCrypto nor the network. It mirrors the app's interaction rules and leaves out conversations that need the app: legal hold the
 user has not consented to, verification that degraded since the user acknowledged it, and MLS groups
-this client has not established. `acceptsFiles` is false for a Cells conversation while the account has no
-Cells backend configured. `failureReason` names a runtime failure such as `BUSY` when the
+this client has not established. `acceptsFiles` is false for a Cells conversation when the team disabled
+Drive or the account has no Cells backend configured. These conversations still accept text-only shares.
+`failureReason` names a runtime failure such as `BUSY` when the
 account is in use, or `APP_LOCK` when the account's team enforces App Lock: the extension cannot unlock
 it, so sharing stays in the app. The host must also refuse to share while the app's own App Lock
 passcode is set.

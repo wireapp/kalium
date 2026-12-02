@@ -111,10 +111,18 @@ internal data class SharePolicy(
     }
 }
 
-/** Null when the team disabled file sharing or the setting cannot be read, which the app treats as disabled. */
-internal suspend fun UserDatabaseBuilder.sharePolicy(selfUserId: UserId, restriction: BuildFileRestrictionState): SharePolicy? {
-    val status = UserConfigDataSource(userPrefsDAO, userConfigDAO, lazy { restriction }).isFileSharingEnabled()
-    val allowed = when (val state = status.getOrNull()?.state) {
+/** Null when the account or destination disallows files. Offboarded Drive conversations still accept text. */
+internal suspend fun UserDatabaseBuilder.sharePolicy(
+    selfUserId: UserId,
+    restriction: BuildFileRestrictionState,
+    wireCell: String? = null,
+): SharePolicy? {
+    val state = if (wireCell == null || userConfigDAO.isCellsEnabled()) {
+        UserConfigDataSource(userPrefsDAO, userConfigDAO, lazy { restriction }).isFileSharingEnabled().getOrNull()?.state
+    } else {
+        FileSharingStatus.Value.Disabled
+    }
+    val allowed = when (state) {
         null, FileSharingStatus.Value.Disabled -> return null
         FileSharingStatus.Value.EnabledAll -> null
         is FileSharingStatus.Value.EnabledSome -> state.allowedType
