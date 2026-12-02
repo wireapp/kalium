@@ -44,7 +44,6 @@ import com.wire.kalium.logic.data.call.CallActiveSpeakers
 import com.wire.kalium.logic.data.call.CallClient
 import com.wire.kalium.logic.data.call.CallClientList
 import com.wire.kalium.logic.data.call.CallHelperImpl
-import com.wire.kalium.logic.data.call.CallMetadata
 import com.wire.kalium.logic.data.call.CallParticipants
 import com.wire.kalium.logic.data.call.CallRepository
 import com.wire.kalium.logic.data.call.CallStatus
@@ -94,8 +93,6 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
@@ -452,27 +449,12 @@ internal class CallManagerImpl internal constructor(
         }
     }
 
-    private val pendingLeaves = MutableStateFlow(emptyMap<ConversationId, CompletableDeferred<Either<CoreFailure, Unit>>>())
+    private val pendingLeaves = MlsLeaveCompletions(job)
 
     internal fun registerMlsGroupLeave(conversationId: ConversationId): CompletableDeferred<Either<CoreFailure, Unit>>? {
-        val metadata = callRepository.getCallMetadata(conversationId) ?: return null
-        if (metadata.conversationType !is Conversation.Type.Group || metadata.protocol !is Conversation.ProtocolInfo.MLS) return null
-        val completion = CompletableDeferred<Either<CoreFailure, Unit>>(job)
-        try {
-            pendingLeaves.update { current ->
-                check(conversationId !in current) { "MLS leave already pending" }
-                current + (conversationId to completion)
-            }
-        } catch (failure: Exception) {
-            completion.cancel()
-            throw failure
-        }
-        completion.invokeOnCompletion {
-            pendingLeaves.update { current ->
-                if (current[conversationId] === completion) current - conversationId else current
-            }
-        }
-        return completion
+        val metadata = callRepository.getCallMetadata(conversationId)
+        if (metadata?.conversationType !is Conversation.Type.Group || metadata.protocol !is Conversation.ProtocolInfo.MLS) return null
+        return pendingLeaves.register(conversationId)
     }
 
     override suspend fun endCall(conversationId: ConversationId) = traceCommand(CallTraceEvent.END, conversationId) {
@@ -884,6 +866,7 @@ internal class CallManagerImpl internal constructor(
         callRepository.updateCallParticipants(conversationIdWithDomain, participants)
     }
 
+    @Suppress("TooGenericExceptionCaught") // Propagate the same callback failure to the waiter and the effect loop.
     private fun handleClosedCall(reason: Int, conversationId: String) {
         val avsReason = CallClosedReason.fromInt(reason)
         val conversationIdWithDomain = qualifiedIdMapper.fromStringToQualifiedID(conversationId)
@@ -892,7 +875,7 @@ internal class CallManagerImpl internal constructor(
         // Cleanup below can wait (e.g. MLS leave) while a newer call's signals are submitted to this engine.
         val closedAt = Clock.System.now().toEpochMilliseconds()
         AppleCallTrace.record(CallTraceEvent.AVS_CLOSED, closeContext, code = reason)
-        val completion = pendingLeaves.value[conversationIdWithDomain]
+        val completion = pendingLeaves[conversationIdWithDomain]
         callEffects.trySend {
             try {
                 val result = applyClosedCall(conversationIdWithDomain, avsReason, reason, closeContext, closedAt)
@@ -931,18 +914,7 @@ internal class CallManagerImpl internal constructor(
                 persistMissedCall(conversationIdWithDomain)
             }
 
-            val shouldUpdateCallStatus = if (callMetadata?.conversationType == Conversation.Type.OneOnOne) {
-                when (callMetadata.callStatus) {
-                    CallStatus.MISSED,
-                    CallStatus.REJECTED,
-                    CallStatus.CLOSED -> false
-                    else -> true
-                }
-            } else {
-                true
-            }
-
-            if (shouldUpdateCallStatus) {
+            if (shouldUpdateClosedCallStatus(callMetadata)) {
                 callRepository.updateCallStatusById(conversationIdWithDomain, callStatus)
             }
             if (callMetadata?.protocol is Conversation.ProtocolInfo.MLS) {
@@ -981,30 +953,6 @@ internal class CallManagerImpl internal constructor(
         val source = presentation?.missedCallSource ?: journal.signals()
             .firstOrNull { it.id == presentation?.id }?.missedCallSource()
         if (source != null) journal.deferMissedCall(source, selfUserId.toDao()) { callHistorySyncLive }
-    }
-
-    private fun shouldPersistMissedCall(callMetadata: CallMetadata?, callStatus: CallStatus): Boolean = when {
-        callMetadata?.conversationType == Conversation.Type.Group.Meeting -> false
-        callStatus == CallStatus.MISSED -> true
-        callStatus == CallStatus.CLOSED -> callMetadata?.let { metadata ->
-            metadata.establishedTime == null && !metadata.callAnsweredElsewhere &&
-                    metadata.callStatus != CallStatus.CLOSED_INTERNALLY &&
-                    metadata.callStatus != CallStatus.REJECTED &&
-                    metadata.callStatus != CallStatus.STARTED
-        } ?: false
-        else -> false
-    }
-
-    private fun getCallStatusFromCloseReason(reason: CallClosedReason, conversationType: Conversation.Type?): CallStatus = when (reason) {
-        CallClosedReason.ANSWERED_ELSEWHERE -> when (conversationType) {
-            is Conversation.Type.Group -> CallStatus.STILL_ONGOING
-            else -> CallStatus.CLOSED
-        }
-
-        CallClosedReason.STILL_ONGOING -> CallStatus.STILL_ONGOING
-        CallClosedReason.CANCELLED -> CallStatus.MISSED
-        CallClosedReason.REJECTED -> CallStatus.REJECTED
-        else -> CallStatus.CLOSED
     }
 
     private fun onCallingReady() {
