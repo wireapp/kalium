@@ -29,7 +29,6 @@ androidx-test-orchestrator = "1.5.1"
 androidx-sqlite = "2.6.2"
 ktx-datetime = { strictly = "0.8.0-0.6.x-compat" }
 ktx-serialization = "1.12.0"
-ktx-atomicfu = "0.33.0"
 kover = "0.9.11"
 pitest = "1.25.9"
 multiplatform-settings = "1.3.0"
@@ -64,7 +63,6 @@ protobufCodegen = "0.9.4"
 annotation = "1.10.0"
 mordant = "3.0.2"
 apache-tika = "3.3.1"
-faker = "1.16.2"
 robolectric = "4.17"
 skie = "0.10.16"
 stately = "2.1.0"
@@ -122,7 +120,6 @@ pitest-commandLine = { module = "org.pitest:pitest-command-line", version.ref = 
 kotlin-nativeUtils = { module = "org.jetbrains.kotlin:kotlin-native-utils", version.ref = "kotlin" }
 ktxSerialization = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "ktx-serialization" }
 ktxDateTime = { module = "org.jetbrains.kotlinx:kotlinx-datetime", version.ref = "ktx-datetime" }
-ktx-atomicfu = { module = "org.jetbrains.kotlinx:atomicfu", version.ref = "ktx-atomicfu" }
 ktxReactive = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-reactive", version.ref = "coroutines" }
 ktxIO = { module = "org.jetbrains.kotlinx:kotlinx-io-core", version.ref = "kotlinx-io" }
 
@@ -242,7 +239,6 @@ pbandk-runtime-macX64 = { module = "pro.streem.pbandk:pbandk-runtime-macosx64", 
 pbandk-runtime-macArm64 = { module = "pro.streem.pbandk:pbandk-runtime-macosarm64", version.ref = "pbandk" }
 pbandk-runtime-common = { module = "pro.streem.pbandk:pbandk-runtime", version.ref = "pbandk" }
 apacheTika = { module = "org.apache.tika:tika-core", version.ref = "apache-tika" }
-faker = { module = "io.github.serpro69:kotlin-faker", version.ref = "faker" }
 concurrentCollections = { module = "co.touchlab:stately-concurrent-collections", version.ref = "stately" }
 statelyCommons = { module = "co.touchlab:stately-common", version.ref = "stately" }
 difference-jvm = { module = "dev.andrewbailey.difference:difference-jvm", version.ref = "difference" }
