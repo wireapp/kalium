@@ -164,7 +164,6 @@ kotlin {
             dependsOn(nonJsMain)
             addCommonKotlinJvmSourceDir()
             dependencies {
-                implementation(libs.androidCrypto)
                 implementation(libs.coreCryptoAndroid.get().let { "${it.module}:${it.versionConstraint.requiredVersion}" }) {
                     exclude("androidx.core")
                     exclude("androidx.appcompat")
