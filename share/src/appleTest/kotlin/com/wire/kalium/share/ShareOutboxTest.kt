@@ -26,6 +26,7 @@ import com.wire.kalium.logic.data.message.RegularMessageMapper
 import com.wire.kalium.logic.data.message.SelfDeletionTimer
 import com.wire.kalium.logic.featureFlags.BuildFileRestrictionState
 import com.wire.kalium.logic.sync.receiving.appleAccountFileKey
+import com.wire.kalium.persistence.config.WireCellsConfigEntity
 import com.wire.kalium.persistence.dao.ConnectionEntity
 import com.wire.kalium.persistence.dao.conversation.ConversationEntity
 import com.wire.kalium.persistence.db.UserDatabaseBuilder
@@ -70,7 +71,7 @@ class ShareOutboxTest {
     fun restartingAfterStoringACellsShareDoesNotUploadOrStoreItAgain() = runTest {
         withDatabase { database ->
             seed(database)
-            conversation(database, "group", ConversationEntity.Type.GROUP, T2) { copy(wireCell = "cell") }
+            seedDrive(database)
             val id = outbox.handOff(request(PHOTO, VIDEO), listOf(file("photo"), file("video")))
             val interrupted = RecordingSending(database, cancelOn = "t")
             assertFailsWith<CancellationException> { server(database, interrupted).importShares() }
@@ -85,11 +86,11 @@ class ShareOutboxTest {
     fun cellsShareIsVisibleAndImportedAsOneBatchWithCaption() = runTest {
         withDatabase { database ->
             seed(database)
-            conversation(database, "group", ConversationEntity.Type.GROUP, T2) { copy(wireCell = "cell") }
+            seedDrive(database)
             val unavailable = database.sharePicker(SELF, BuildFileRestrictionState.NoRestriction)
             assertEquals(false, unavailable.conversations.single { it.value == "group" }.acceptsFiles)
             database.userConfigDAO.setWireCellsConfig(
-                com.wire.kalium.persistence.config.WireCellsConfigEntity("https://cells.test", "none", null)
+                WireCellsConfigEntity("https://cells.test", "none", null)
             )
             val picker = database.sharePicker(SELF, BuildFileRestrictionState.NoRestriction)
             assertEquals(true, picker.conversations.single { it.value == "group" }.acceptsFiles)
@@ -102,10 +103,42 @@ class ShareOutboxTest {
     }
 
     @Test
+    fun driveOffboardingAfterPickerLoadRefusesHandedOffAttachmentsAndKeepsTextSharing() = runTest {
+        withDatabase { database ->
+            seed(database)
+            seedDrive(database)
+            database.userConfigDAO.setWireCellsConfig(WireCellsConfigEntity("https://cells.test", "none", null))
+            conversation(database, "ordinary", ConversationEntity.Type.GROUP, T2)
+            val restriction = BuildFileRestrictionState.NoRestriction
+            assertTrue(database.sharePicker(SELF, restriction).conversations.single { it.value == "group" }.acceptsFiles)
+            val id = outbox.handOff(request(PHOTO), listOf(file("photo")))
+            val synced = CompletableDeferred<Unit>()
+            val sending = RecordingSending(database, synced = synced)
+
+            val importing = launch { server(database, sending).importShares() }
+            withContext(Dispatchers.Default) { withTimeout(10.seconds) { sending.waitingForSync.await() } }
+            database.userConfigDAO.setCellsEnabled(false)
+            synced.complete(Unit)
+            importing.join()
+
+            val choices = database.sharePicker(SELF, restriction).conversations.associate { it.value to it.acceptsFiles }
+            assertEquals(mapOf("group" to false, "ordinary" to true), choices)
+            assertEquals(emptyList(), sending.stored)
+            assertEquals(FINISHED, state(id))
+            assertEquals(listOf(FileRefusal.FILE_SHARING_DISABLED.name), refusals)
+
+            val textId = outbox.handOff(request(), emptyList())
+            server(database, sending).importShares()
+            assertEquals(listOf("Hello as t"), sending.stored)
+            assertEquals(FINISHED, state(textId))
+        }
+    }
+
+    @Test
     fun aCellsShareWhoseUploadFailedIsUploadedAgainWithoutARing() = runTest {
         withDatabase { database ->
             seed(database)
-            conversation(database, "group", ConversationEntity.Type.GROUP, T2) { copy(wireCell = "cell") }
+            seedDrive(database)
             val id = outbox.handOff(request(PHOTO), listOf(file("photo")))
             val sending = RecordingSending(database, failedCellsUploads = 1)
             // The doorbell never rings: serving imports at its start, then again on its own after the failed upload.
@@ -457,6 +490,11 @@ class ShareOutboxTest {
         conversation(database, "left", ConversationEntity.Type.GROUP, T1, selfIsMember = false)
         UserConfigDataSource(database.userPrefsDAO, database.userConfigDAO, lazy { BuildFileRestrictionState.NoRestriction })
             .setFileSharingStatus(status = true, isStatusChanged = false)
+    }
+
+    private suspend fun seedDrive(database: UserDatabaseBuilder) {
+        conversation(database, "group", ConversationEntity.Type.GROUP, T2) { copy(wireCell = "cell") }
+        database.userConfigDAO.setCellsEnabled(true)
     }
 
     /** A file the extension prepared, holding [content]. */

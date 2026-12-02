@@ -193,12 +193,12 @@ internal class ShareSending(
                     conversation.wireCell != null && items.any { it is ShareItem.File }
             }
         return block?.let { ShareOutcome(ShareStatus.OPEN_APP, it.name) }
-            ?: fileRefusal(items)?.let { ShareOutcome(ShareStatus.FAILED, it.name) }
+            ?: fileRefusal(items, conversation.wireCell)?.let { ShareOutcome(ShareStatus.FAILED, it.name) }
             ?: sendInOrder(composer(conversationId, conversation), items, shouldStop)
     }
 
     /** Catching up can apply a change to the account's file rules, such as file sharing turned off. */
-    private suspend fun fileRefusal(items: List<ShareItem>): FileRefusal? {
+    private suspend fun fileRefusal(items: List<ShareItem>, wireCell: String?): FileRefusal? {
         val files = items.flatMap {
             when (it) {
                 is ShareItem.File -> listOf(it.upload.file)
@@ -207,7 +207,7 @@ internal class ShareSending(
             }
         }
         if (files.isEmpty()) return null
-        val policy = database.sharePolicy(selfUserId, restriction)
+        val policy = database.sharePolicy(selfUserId, restriction, wireCell)
         return files.firstNotNullOfOrNull { policy.refusal(it.name, it.mimeType, it.sizeInBytes) }
     }
 
