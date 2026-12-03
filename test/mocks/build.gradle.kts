@@ -39,8 +39,6 @@ kotlin {
                 implementation(libs.ktxSerialization)
                 implementation(libs.ktor.serialization)
 
-                implementation(libs.faker)
-
                 // ktor test
                 implementation(libs.ktor.mock)
             }

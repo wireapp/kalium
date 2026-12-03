@@ -67,6 +67,7 @@ internal data class SharePicker(
 internal suspend fun UserDatabaseBuilder.sharePicker(selfUserId: UserId, restriction: BuildFileRestrictionState): SharePicker {
     val selfName = userDAO.getUserDetailsByQualifiedID(selfUserId.toDao())?.name
     if (appLockEnforcedByTeam(restriction)) return SharePicker(selfName, appLock = true, files = null, conversations = emptyList())
+    val driveAcceptsFiles = userConfigDAO.isCellsEnabled() && !userConfigDAO.getWireCellsConfig()?.backendUrl.isNullOrBlank()
     return SharePicker(
         selfName = selfName,
         appLock = false,
@@ -86,7 +87,7 @@ internal suspend fun UserDatabaseBuilder.sharePicker(selfUserId: UserId, restric
                 conversation.id.domain,
                 conversation.name,
                 conversation.type.isGroup,
-                acceptsFiles = conversation.wireCell == null || cellsConfigured(),
+                acceptsFiles = conversation.wireCell == null || driveAcceptsFiles,
                 avatar = avatar,
             )
         },
@@ -101,7 +102,3 @@ internal suspend fun UserDatabaseBuilder.appLockEnforcedByTeam(restriction: Buil
         is Either.Right -> config.value.isEnforced
     }
 }
-
-/** A missing or not-yet-synced Cells backend cannot accept attachments. */
-internal suspend fun UserDatabaseBuilder.cellsConfigured(): Boolean =
-    !userConfigDAO.getWireCellsConfig()?.backendUrl.isNullOrBlank()

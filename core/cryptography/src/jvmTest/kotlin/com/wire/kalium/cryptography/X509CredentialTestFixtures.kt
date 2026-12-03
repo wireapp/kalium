@@ -29,33 +29,19 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
-import org.bouncycastle.asn1.pkcs.PKCSObjectIdentifiers
-import org.bouncycastle.asn1.x500.X500Name
-import org.bouncycastle.asn1.x509.BasicConstraints
-import org.bouncycastle.asn1.x509.Extension
-import org.bouncycastle.asn1.x509.Extensions
-import org.bouncycastle.asn1.x509.KeyUsage
-import org.bouncycastle.cert.X509CertificateHolder
-import org.bouncycastle.cert.jcajce.JcaX509CertificateConverter
-import org.bouncycastle.cert.jcajce.JcaX509ExtensionUtils
-import org.bouncycastle.cert.jcajce.JcaX509v3CertificateBuilder
-import org.bouncycastle.jce.interfaces.ECPublicKey as BouncyCastleECPublicKey
-import org.bouncycastle.jce.provider.BouncyCastleProvider
-import org.bouncycastle.openssl.jcajce.JcaPEMKeyConverter
-import org.bouncycastle.openssl.jcajce.JcaPEMWriter
-import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder
-import org.bouncycastle.pkcs.PKCS10CertificationRequest
-import java.io.StringWriter
 import java.math.BigInteger
 import java.security.KeyPair
 import java.security.KeyPairGenerator
-import java.security.PublicKey
+import java.security.MessageDigest
+import java.security.Signature
+import java.security.cert.CertificateFactory
 import java.security.cert.X509Certificate
 import java.security.spec.ECGenParameterSpec
 import java.time.Instant
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import java.util.Base64
-import java.util.Date
 
 @Suppress("UNUSED_PARAMETER")
 internal class X509TestAcmeHooks(
@@ -200,131 +186,219 @@ internal class X509TestAcmeHooks(
     }
 }
 
+/** A throwaway P-256 CA built on the JDK: a self-signed root that signs the leaf certificates core-crypto requests. */
 internal class X509TestCertificateAuthority {
-    private val provider = BouncyCastleProvider()
-    private val keyPair: KeyPair
+    private val keyPair: KeyPair = KeyPairGenerator.getInstance("EC").apply {
+        initialize(ECGenParameterSpec("secp256r1"))
+    }.generateKeyPair()
+    private val rootSubject = Der.name("CN" to "Kalium Test Root", "O" to "Wire Test")
+    private val rootKeyInfo = keyPair.public.encoded
     private val rootCertificate: X509Certificate
-    private lateinit var issuedPublicKey: PublicKey
+    private lateinit var issuedKeyInfo: ByteArray
 
     val rootPem: String
         get() = rootCertificate.toPem()
 
     val externalSenderKey: ByteArray
-        get() = keyPair.public.toCoreCryptoPublicKey(UNCOMPRESSED_P256_KEY_SIZE)
+        get() = rootKeyInfo.toCoreCryptoPublicKey(UNCOMPRESSED_P256_KEY_SIZE)
 
     init {
-        keyPair = KeyPairGenerator.getInstance("EC", provider).apply {
-            initialize(ECGenParameterSpec("secp256r1"))
-        }.generateKeyPair()
-        rootCertificate = createRootCertificate()
+        val now = Instant.now()
+        rootCertificate = sign(
+            serial = BigInteger.ONE,
+            notBefore = now.minus(1, ChronoUnit.DAYS),
+            notAfter = now.plus(365, ChronoUnit.DAYS),
+            subject = rootSubject,
+            subjectKeyInfo = rootKeyInfo,
+            extensions = listOf(
+                Der.extension(BASIC_CONSTRAINTS, critical = true, Der.sequence(Der.boolean(true))),
+                Der.extension(KEY_USAGE, critical = true, Der.keyUsage(KEY_CERT_SIGN or CRL_SIGN)),
+                Der.extension(SUBJECT_KEY_IDENTIFIER, critical = false, Der.octetString(keyIdentifier(rootKeyInfo))),
+                authorityKeyIdentifier(),
+            )
+        )
     }
 
     fun issuedPublicKeyBytes(expectedSize: Int): ByteArray =
-        issuedPublicKey.toCoreCryptoPublicKey(expectedSize)
+        issuedKeyInfo.toCoreCryptoPublicKey(expectedSize)
 
     fun issueCertificate(csrDer: ByteArray): String {
-        val csr = PKCS10CertificationRequest(csrDer)
-        val publicKey = JcaPEMKeyConverter()
-            .setProvider(provider)
-            .getPublicKey(csr.subjectPublicKeyInfo)
-        issuedPublicKey = publicKey
+        // CertificationRequest ::= SEQUENCE { info SEQUENCE { version, subject, subjectPKInfo, [0] attributes }, ... }
+        val requestInfo = Der.read(csrDer).children()[0].children()
+        issuedKeyInfo = requestInfo[2].encoded
+        val requestedExtensions = requestInfo.getOrNull(3)?.children().orEmpty()
+            .map { it.children() }
+            .singleOrNull { it[0].encoded.contentEquals(Der.oid(EXTENSION_REQUEST)) }
+            ?.let { it[1].children().single().children() }
+            .orEmpty()
+            .filter { extension -> GENERATED_LEAF_EXTENSIONS.none { extension.children()[0].encoded.contentEquals(Der.oid(it)) } }
+            .map { it.encoded }
         val now = Instant.now()
-        val certificateBuilder = JcaX509v3CertificateBuilder(
-            rootCertificate,
-            BigInteger.TWO,
-            Date.from(now.minus(1, ChronoUnit.MINUTES)),
-            Date.from(now.plus(1, ChronoUnit.DAYS)),
-            X500Name("O=wire.test,CN=Alice Smith"),
-            publicKey
+        val certificate = sign(
+            serial = BigInteger.TWO,
+            notBefore = now.minus(1, ChronoUnit.MINUTES),
+            notAfter = now.plus(1, ChronoUnit.DAYS),
+            subject = Der.name("O" to "wire.test", "CN" to "Alice Smith"),
+            subjectKeyInfo = issuedKeyInfo,
+            extensions = listOf(
+                Der.extension(BASIC_CONSTRAINTS, critical = true, Der.sequence()),
+                Der.extension(KEY_USAGE, critical = true, Der.keyUsage(DIGITAL_SIGNATURE)),
+                Der.extension(SUBJECT_KEY_IDENTIFIER, critical = false, Der.octetString(keyIdentifier(issuedKeyInfo))),
+                authorityKeyIdentifier(),
+            ) + requestedExtensions
         )
-        val extensionUtils = JcaX509ExtensionUtils()
-        certificateBuilder.addExtension(Extension.basicConstraints, true, BasicConstraints(false))
-        certificateBuilder.addExtension(Extension.keyUsage, true, KeyUsage(KeyUsage.digitalSignature))
-        certificateBuilder.addExtension(
-            Extension.subjectKeyIdentifier,
-            false,
-            extensionUtils.createSubjectKeyIdentifier(publicKey)
-        )
-        certificateBuilder.addExtension(
-            Extension.authorityKeyIdentifier,
-            false,
-            extensionUtils.createAuthorityKeyIdentifier(rootCertificate)
-        )
-        val requestedExtensions = csr.requestedExtensions()
-        requestedExtensions.extensionOIDs.forEach { oid ->
-            if (oid !in GENERATED_LEAF_EXTENSIONS) {
-                val extension = requestedExtensions.getExtension(oid)
-                certificateBuilder.addExtension(oid, extension.isCritical, extension.parsedValue)
-            }
-        }
-
-        val certificate = certificateBuilder.build(contentSigner()).toCertificate()
-        certificate.verify(keyPair.public)
         return certificate.toPem()
     }
 
-    private fun createRootCertificate(): X509Certificate {
-        val now = Instant.now()
-        val subject = X500Name("CN=Kalium Test Root,O=Wire Test")
-        val certificateBuilder = JcaX509v3CertificateBuilder(
+    @Suppress("LongParameterList")
+    private fun sign(
+        serial: BigInteger,
+        notBefore: Instant,
+        notAfter: Instant,
+        subject: ByteArray,
+        subjectKeyInfo: ByteArray,
+        extensions: List<ByteArray>
+    ): X509Certificate {
+        val algorithm = Der.sequence(Der.oid(ECDSA_WITH_SHA256))
+        val toBeSigned = Der.sequence(
+            Der.explicit(0, Der.integer(BigInteger.TWO)),
+            Der.integer(serial),
+            algorithm,
+            rootSubject,
+            Der.sequence(Der.utcTime(notBefore), Der.utcTime(notAfter)),
             subject,
-            BigInteger.ONE,
-            Date.from(now.minus(1, ChronoUnit.DAYS)),
-            Date.from(now.plus(365, ChronoUnit.DAYS)),
-            subject,
-            keyPair.public
+            subjectKeyInfo,
+            Der.explicit(3, Der.sequence(*extensions.toTypedArray())),
         )
-        val extensionUtils = JcaX509ExtensionUtils()
-        certificateBuilder.addExtension(Extension.basicConstraints, true, BasicConstraints(true))
-        certificateBuilder.addExtension(
-            Extension.keyUsage,
-            true,
-            KeyUsage(KeyUsage.keyCertSign or KeyUsage.cRLSign)
-        )
-        val subjectKeyIdentifier = extensionUtils.createSubjectKeyIdentifier(keyPair.public)
-        certificateBuilder.addExtension(Extension.subjectKeyIdentifier, false, subjectKeyIdentifier)
-        certificateBuilder.addExtension(
-            Extension.authorityKeyIdentifier,
-            false,
-            extensionUtils.createAuthorityKeyIdentifier(keyPair.public)
-        )
-        return certificateBuilder.build(contentSigner()).toCertificate().also { it.verify(keyPair.public) }
+        val signature = Signature.getInstance("SHA256withECDSA").run {
+            initSign(keyPair.private)
+            update(toBeSigned)
+            sign()
+        }
+        val der = Der.sequence(toBeSigned, algorithm, Der.bitString(signature))
+        return (CertificateFactory.getInstance("X.509").generateCertificate(der.inputStream()) as X509Certificate)
+            .also { it.verify(keyPair.public) }
     }
 
-    private fun contentSigner() = JcaContentSignerBuilder("SHA256withECDSA")
-        .setProvider(provider)
-        .build(keyPair.private)
+    private fun authorityKeyIdentifier(): ByteArray = Der.extension(
+        AUTHORITY_KEY_IDENTIFIER,
+        critical = false,
+        Der.sequence(Der.tlv(CONTEXT_PRIMITIVE_0, keyIdentifier(rootKeyInfo)))
+    )
 
-    private fun X509CertificateHolder.toCertificate(): X509Certificate =
-        JcaX509CertificateConverter()
-            .setProvider(provider)
-            .getCertificate(this)
-
-    private fun PKCS10CertificationRequest.requestedExtensions(): Extensions {
-        val attribute = getAttributes(PKCSObjectIdentifiers.pkcs_9_at_extensionRequest).single()
-        return Extensions.getInstance(attribute.attrValues.getObjectAt(0))
-    }
-
-    private fun X509Certificate.toPem(): String = StringWriter().also { output ->
-        JcaPEMWriter(output).use { it.writeObject(this) }
-    }.toString()
+    private fun X509Certificate.toPem(): String =
+        "-----BEGIN CERTIFICATE-----\n" +
+            Base64.getMimeEncoder(PEM_LINE_LENGTH, "\n".toByteArray()).encodeToString(encoded) +
+            "\n-----END CERTIFICATE-----\n"
 
     private companion object {
         const val UNCOMPRESSED_P256_KEY_SIZE = 65
-        val GENERATED_LEAF_EXTENSIONS = setOf(
-            Extension.basicConstraints,
-            Extension.keyUsage,
-            Extension.subjectKeyIdentifier,
-            Extension.authorityKeyIdentifier
-        )
+        const val PEM_LINE_LENGTH = 64
+        const val CONTEXT_PRIMITIVE_0 = 0x80
+        const val DIGITAL_SIGNATURE = 0x80
+        const val KEY_CERT_SIGN = 0x04
+        const val CRL_SIGN = 0x02
+        const val ECDSA_WITH_SHA256 = "1.2.840.10045.4.3.2"
+        const val EXTENSION_REQUEST = "1.2.840.113549.1.9.14"
+        const val SUBJECT_KEY_IDENTIFIER = "2.5.29.14"
+        const val KEY_USAGE = "2.5.29.15"
+        const val BASIC_CONSTRAINTS = "2.5.29.19"
+        const val AUTHORITY_KEY_IDENTIFIER = "2.5.29.35"
+        val GENERATED_LEAF_EXTENSIONS = listOf(BASIC_CONSTRAINTS, KEY_USAGE, SUBJECT_KEY_IDENTIFIER, AUTHORITY_KEY_IDENTIFIER)
     }
 }
 
-private fun PublicKey.toCoreCryptoPublicKey(expectedSize: Int): ByteArray {
-    val uncompressedKey = (this as BouncyCastleECPublicKey).q.getEncoded(false)
+/** RFC 5280 key identifier: the SHA-1 of the subjectPublicKey bits. */
+private fun keyIdentifier(subjectKeyInfo: ByteArray): ByteArray =
+    MessageDigest.getInstance("SHA-1").digest(subjectKeyInfo.subjectPublicKey())
+
+/** The BIT STRING contents of a SubjectPublicKeyInfo, without the unused-bits byte. For EC keys this is the point. */
+private fun ByteArray.subjectPublicKey(): ByteArray = Der.read(this).children()[1].content.drop(1).toByteArray()
+
+private fun ByteArray.toCoreCryptoPublicKey(expectedSize: Int): ByteArray {
+    val uncompressedKey = subjectPublicKey()
+    check(uncompressedKey.first() == UNCOMPRESSED_POINT) { "Expected an uncompressed EC point" }
     return when (expectedSize) {
         uncompressedKey.size -> uncompressedKey
         uncompressedKey.size - 1 -> uncompressedKey.copyOfRange(1, uncompressedKey.size)
         else -> error("Unsupported Core Crypto EC public key size: $expectedSize")
     }
+}
+
+private const val UNCOMPRESSED_POINT: Byte = 0x04
+
+/** Just enough DER to read a PKCS#10 request and write an X.509 certificate. */
+@Suppress("MagicNumber")
+private object Der {
+    class Node(val tag: Int, val content: ByteArray, val encoded: ByteArray) {
+        fun children(): List<Node> = buildList {
+            var offset = 0
+            while (offset < content.size) add(read(content, offset).also { offset += it.encoded.size })
+        }
+    }
+
+    fun read(bytes: ByteArray, offset: Int = 0): Node {
+        val tag = bytes[offset].toInt() and 0xFF
+        var length = bytes[offset + 1].toInt() and 0xFF
+        var header = 2
+        if (length >= 0x80) {
+            val lengthBytes = length and 0x7F
+            length = (0 until lengthBytes).fold(0) { acc, i -> (acc shl 8) or (bytes[offset + 2 + i].toInt() and 0xFF) }
+            header += lengthBytes
+        }
+        return Node(
+            tag = tag,
+            content = bytes.copyOfRange(offset + header, offset + header + length),
+            encoded = bytes.copyOfRange(offset, offset + header + length)
+        )
+    }
+
+    fun tlv(tag: Int, content: ByteArray): ByteArray = byteArrayOf(tag.toByte()) + length(content.size) + content
+
+    private fun length(size: Int): ByteArray = when {
+        size < 0x80 -> byteArrayOf(size.toByte())
+        else -> {
+            val bytes = BigInteger.valueOf(size.toLong()).toByteArray().dropWhile { it == 0.toByte() }
+            byteArrayOf((0x80 or bytes.size).toByte()) + bytes
+        }
+    }
+
+    fun sequence(vararg items: ByteArray): ByteArray = tlv(0x30, items.fold(byteArrayOf()) { acc, item -> acc + item })
+    fun set(vararg items: ByteArray): ByteArray = tlv(0x31, items.fold(byteArrayOf()) { acc, item -> acc + item })
+    fun explicit(tagNumber: Int, content: ByteArray): ByteArray = tlv(0xA0 or tagNumber, content)
+    fun boolean(value: Boolean): ByteArray = tlv(0x01, byteArrayOf(if (value) 0xFF.toByte() else 0))
+    fun integer(value: BigInteger): ByteArray = tlv(0x02, value.toByteArray())
+    fun bitString(bits: ByteArray, unusedBits: Int = 0): ByteArray = tlv(0x03, byteArrayOf(unusedBits.toByte()) + bits)
+    fun octetString(value: ByteArray): ByteArray = tlv(0x04, value)
+    fun utf8String(value: String): ByteArray = tlv(0x0C, value.encodeToByteArray())
+    fun utcTime(instant: Instant): ByteArray =
+        tlv(0x17, DateTimeFormatter.ofPattern("yyMMddHHmmss'Z'").withZone(ZoneOffset.UTC).format(instant).encodeToByteArray())
+
+    /** A KeyUsage BIT STRING for usages that fit in its first byte, with trailing zero bits trimmed as DER requires. */
+    fun keyUsage(firstByte: Int): ByteArray = bitString(byteArrayOf(firstByte.toByte()), Integer.numberOfTrailingZeros(firstByte))
+
+    fun extension(oid: String, critical: Boolean, value: ByteArray): ByteArray =
+        if (critical) sequence(oid(oid), boolean(true), octetString(value)) else sequence(oid(oid), octetString(value))
+
+    /** A distinguished name, one attribute per RDN, in the given order. */
+    fun name(vararg attributes: Pair<String, String>): ByteArray = sequence(
+        *attributes.map { (type, value) -> set(sequence(oid(NAME_ATTRIBUTES.getValue(type)), utf8String(value))) }.toTypedArray()
+    )
+
+    fun oid(dotted: String): ByteArray {
+        val arcs = dotted.split('.').map { it.toLong() }
+        val body = (listOf(arcs[0] * 40 + arcs[1]) + arcs.drop(2)).flatMap { arc ->
+            var remaining = arc
+            val groups = mutableListOf((remaining and 0x7F).toByte())
+            remaining = remaining shr 7
+            while (remaining > 0) {
+                groups.add(0, ((remaining and 0x7F) or 0x80).toByte())
+                remaining = remaining shr 7
+            }
+            groups
+        }
+        return tlv(0x06, body.toByteArray())
+    }
+
+    private val NAME_ATTRIBUTES = mapOf("CN" to "2.5.4.3", "O" to "2.5.4.10")
 }

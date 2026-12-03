@@ -218,7 +218,7 @@ public class ShareOutboxServer(
             ?: return ShareBlock.UNAVAILABLE.name
         database.shareBlock(conversation)?.let { return it.name }
         if (request.files.isEmpty()) return null
-        val policy = database.sharePolicy(selfUserId, restriction)
+        val policy = database.sharePolicy(selfUserId, restriction, conversation.wireCell)
         return request.files.firstNotNullOfOrNull { policy.refusal(it.name, it.mimeType, it.sizeInBytes) }?.name
     }
 

@@ -56,7 +56,7 @@ internal suspend fun UserDatabaseBuilder.shareUploadTarget(
     val conversation = conversationDAO.getConversationDetailsById(conversationId.toDao())
         ?: return Either.Left(ShareOutcome(ShareStatus.OPEN_APP, ShareBlock.UNAVAILABLE.name))
     shareBlock(conversation)?.let { return Either.Left(ShareOutcome(ShareStatus.OPEN_APP, it.name)) }
-    val policy = sharePolicy(selfUserId, restriction)
+    val policy = sharePolicy(selfUserId, restriction, conversation.wireCell)
     files.firstNotNullOfOrNull { policy.refusal(it.name, it.mimeType, it.sizeInBytes) }
         ?.let { return Either.Left(ShareOutcome(ShareStatus.FAILED, it.name)) }
     if (conversation.wireCell == null) return Either.Right(UploadTarget.Assets(assetAuditLog(links)))

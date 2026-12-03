@@ -34,9 +34,11 @@ import io.ktor.http.Url
 import io.ktor.http.content.OutgoingContent
 import io.ktor.http.contentLength
 import io.ktor.http.contentType
-import kotlinx.atomicfu.atomic
 import kotlinx.coroutines.Job
+import kotlin.concurrent.atomics.AtomicBoolean
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
 
+@OptIn(ExperimentalAtomicApi::class)
 internal class KaliumHttpLogger(
     private val level: LogLevel,
     private val kaliumLogger: KaliumLogger,
@@ -46,8 +48,8 @@ internal class KaliumHttpLogger(
     private val requestLoggedMonitor = Job()
     private val responseHeaderMonitor = Job()
 
-    private val requestLogged = atomic(false)
-    private val responseLogged = atomic(false)
+    private val requestLogged = AtomicBoolean(false)
+    private val responseLogged = AtomicBoolean(false)
 
     private var responseLogLevel: KaliumLogLevel = KaliumLogLevel.ERROR
 
