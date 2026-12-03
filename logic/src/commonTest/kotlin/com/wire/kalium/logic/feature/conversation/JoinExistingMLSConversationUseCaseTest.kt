@@ -252,6 +252,53 @@ class JoinExistingMLSConversationUseCaseTest {
     }
 
     @Test
+    fun givenPendingWelcomeTeamOneOnOne_whenJoiningByExternalCommit_thenJoinItsOwnGroupNotThePeersOneOnOne() = runTest {
+        val teamOneOnOne = Arrangement.MLS_PENDING_WELCOME_GROUP_CONVERSATION.copy(type = Conversation.Type.OneOnOne)
+        val (arrangement, joinExistingMLSConversationUseCase) = Arrangement(testKaliumDispatcher)
+            .withIsMLSSupported(true)
+            .withHasRegisteredMLSClient(true)
+            .withGetConversationsByIdSequentially(
+                teamOneOnOne,
+                Arrangement.MLS_PENDING_WELCOME_REFRESHED_GROUP_CONVERSATION.copy(type = Conversation.Type.OneOnOne)
+            )
+            .withFetchConversationSuccessful()
+            .withFetchingGroupInfoSuccessful()
+            .withJoinByExternalCommitSuccessful()
+            .arrange()
+
+        joinExistingMLSConversationUseCase(arrangement.transactionContext, teamOneOnOne.id).shouldSucceed()
+
+        coVerify { arrangement.fetchMLSOneToOneConversation(any(), any()) }.wasNotInvoked()
+        coVerify {
+            arrangement.mlsConversationRepository.joinGroupByExternalCommit(any(), eq(Arrangement.GROUP_ID3), any())
+        }.wasInvoked(exactly = once)
+    }
+
+    @Test
+    fun givenStaleCommitForTeamOneOnOne_whenRetrying_thenRefreshItsOwnGroupNotThePeersOneOnOne() = runTest {
+        val teamOneOnOne = Arrangement.MLS_CONVERSATION1.copy(type = Conversation.Type.OneOnOne)
+        val (arrangement, joinExistingMLSConversationUseCase) = Arrangement(testKaliumDispatcher)
+            .withIsMLSSupported(true)
+            .withHasRegisteredMLSClient(true)
+            .withGetConversationsByIdSuccessful(teamOneOnOne)
+            .withJoinByExternalCommitSuccessful()
+            .withJoinByExternalCommitGroupFailing(Arrangement.MLS_STALE_MESSAGE_FAILURE, times = 1)
+            .withFetchConversationSuccessful()
+            .withFetchingGroupInfoSuccessful()
+            .arrange()
+
+        joinExistingMLSConversationUseCase(arrangement.transactionContext, teamOneOnOne.id).shouldSucceed()
+
+        coVerify { arrangement.fetchMLSOneToOneConversation(any(), any()) }.wasNotInvoked()
+        coVerify {
+            arrangement.fetchConversation(any(), eq(teamOneOnOne.id), eq(ConversationSyncReason.Other))
+        }.wasInvoked(once)
+        coVerify {
+            arrangement.mlsConversationRepository.joinGroupByExternalCommit(any(), eq(Arrangement.GROUP_ID1), any())
+        }.wasInvoked(twice)
+    }
+
+    @Test
     fun givenPendingWelcomeConversation_whenJoiningByExternalCommit_thenRefreshMetadataInsteadOfEstablishingNewGroup() = runTest {
         val (arrangement, joinExistingMLSConversationUseCase) = Arrangement(testKaliumDispatcher)
             .withIsMLSSupported(true)
