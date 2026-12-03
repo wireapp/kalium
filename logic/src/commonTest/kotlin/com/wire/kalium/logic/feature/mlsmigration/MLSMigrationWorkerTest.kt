@@ -20,6 +20,9 @@ package com.wire.kalium.logic.feature.mlsmigration
 import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.common.error.StorageFailure
 import com.wire.kalium.logic.configuration.UserConfigRepository
+import com.wire.kalium.logic.data.conversation.Conversation
+import com.wire.kalium.logic.data.conversation.Conversation.ProtocolInfo.MLSCapable.GroupState
+import com.wire.kalium.logic.data.conversation.ConversationRepository
 import com.wire.kalium.logic.data.featureConfig.FeatureConfigRepository
 import com.wire.kalium.logic.data.featureConfig.FeatureConfigTest
 import com.wire.kalium.logic.data.featureConfig.MLSMigrationModel
@@ -33,6 +36,7 @@ import com.wire.kalium.logic.feature.mlsmigration.MLSMigrationWorkerTest.Arrange
 import com.wire.kalium.logic.feature.mlsmigration.MLSMigrationWorkerTest.Arrangement.Companion.NOT_FOUND_FAILURE
 import com.wire.kalium.logic.feature.mlsmigration.MLSMigrationWorkerTest.Arrangement.Companion.TEST_FAILURE
 import com.wire.kalium.logic.feature.user.UpdateSupportedProtocolsAndResolveOneOnOnesUseCase
+import com.wire.kalium.logic.framework.TestConversation
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.functional.left
 import com.wire.kalium.common.functional.right
@@ -216,11 +220,46 @@ class MLSMigrationWorkerTest {
             coVerify { arrangement.mlsMigrator.finaliseProteusConversations() }.wasNotInvoked()
         }
 
+    @Test
+    fun givenMLSGroupWaitingForWelcome_whenRunningMigration_thenJoiningPendingConversationsIsRequested() = runTest {
+        val stuckGroup = TestConversation.GROUP(
+            TestConversation.MIXED_PROTOCOL_INFO.copy(groupState = GroupState.PENDING_WELCOME_MESSAGE)
+        )
+        val (arrangement, mlsMigrationWorker) = Arrangement()
+            .withConversationsWaitingForWelcome(listOf(stuckGroup))
+            .withGetMLSMigrationConfigurationsReturns(MIGRATION_CONFIG.copy(status = Status.DISABLED).right())
+            .arrange()
+
+        mlsMigrationWorker.runMigration().shouldSucceed()
+
+        coVerify { arrangement.userConfigRepository.setShouldJoinPendingMLSConversations(true) }.wasInvoked(once)
+    }
+
+    @Test
+    fun givenOnlyProteusOrOneOnOneConversationsWaitingForWelcome_whenRunningMigration_thenJoiningIsNotRequested() = runTest {
+        val (arrangement, mlsMigrationWorker) = Arrangement()
+            .withConversationsWaitingForWelcome(
+                listOf(
+                    TestConversation.GROUP(TestConversation.PROTEUS_PROTOCOL_INFO),
+                    TestConversation.ONE_ON_ONE(
+                        TestConversation.MLS_PROTOCOL_INFO.copy(groupState = GroupState.PENDING_WELCOME_MESSAGE)
+                    )
+                )
+            )
+            .withGetMLSMigrationConfigurationsReturns(MIGRATION_CONFIG.copy(status = Status.DISABLED).right())
+            .arrange()
+
+        mlsMigrationWorker.runMigration().shouldSucceed()
+
+        coVerify { arrangement.userConfigRepository.setShouldJoinPendingMLSConversations(any<Boolean>()) }.wasNotInvoked()
+    }
+
     private class Arrangement : CryptoTransactionProviderArrangement by CryptoTransactionProviderArrangementImpl() {
         val userConfigRepository: UserConfigRepository = mock(of<UserConfigRepository>())
         val featureConfigRepository: FeatureConfigRepository = mock(of<FeatureConfigRepository>())
         val updateSupportedProtocolsAndResolveOneOnOnes = mock(of<UpdateSupportedProtocolsAndResolveOneOnOnesUseCase>())
         val mlsMigrator: MLSMigrator = mock(of<MLSMigrator>())
+        val conversationRepository: ConversationRepository = mock(of<ConversationRepository>())
 
         val mlsConfigHandler = MLSConfigHandler(
             userConfigRepository,
@@ -236,6 +275,12 @@ class MLSMigrationWorkerTest {
 
         suspend fun withGetMLSMigrationConfigurationsReturns(result: Either<StorageFailure, MLSMigrationModel>) = apply {
             coEvery { userConfigRepository.getMigrationConfiguration() }.returns(result)
+        }
+
+        suspend fun withConversationsWaitingForWelcome(conversations: List<Conversation>) = apply {
+            coEvery {
+                conversationRepository.getConversationsByGroupState(GroupState.PENDING_WELCOME_MESSAGE)
+            }.returns(conversations.right())
         }
 
         suspend fun withMigrateProteusConversationsReturn(result: Either<CoreFailure, Unit>) = apply {
@@ -259,11 +304,15 @@ class MLSMigrationWorkerTest {
                 coEvery { userConfigRepository.setSupportedProtocols(any<Set<SupportedProtocol>>()) }.returns(Unit.right())
                 coEvery { userConfigRepository.setSupportedCipherSuite(any<SupportedCipherSuite>()) }.returns(Unit.right())
                 coEvery { userConfigRepository.setMigrationConfiguration(any<MLSMigrationModel>()) }.returns(Unit.right())
+                coEvery { userConfigRepository.setShouldJoinPendingMLSConversations(any<Boolean>()) }.returns(Unit.right())
+                coEvery {
+                    conversationRepository.getConversationsByGroupState(GroupState.PENDING_WELCOME_MESSAGE)
+                }.returns(emptyList<Conversation>().right())
             }
         }
 
         fun arrange() = this to MLSMigrationWorkerImpl(
-            userConfigRepository, featureConfigRepository, mlsConfigHandler, mlsMigrationConfigHandler, mlsMigrator
+            userConfigRepository, featureConfigRepository, mlsConfigHandler, mlsMigrationConfigHandler, mlsMigrator, conversationRepository
         )
 
         companion object {

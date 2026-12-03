@@ -262,6 +262,7 @@ import com.wire.kalium.logic.feature.conversation.ConversationsRecoveryManager
 import com.wire.kalium.logic.feature.conversation.ConversationsRecoveryManagerImpl
 import com.wire.kalium.logic.feature.conversation.JoinPendingMLSConversationsManager
 import com.wire.kalium.logic.feature.conversation.JoinPendingMLSConversationsManagerImpl
+import com.wire.kalium.logic.feature.conversation.mls.RecoverPendingMLSGroupJoinsUseCaseImpl
 import com.wire.kalium.logic.feature.conversation.MLSConversationsRecoveryManager
 import com.wire.kalium.logic.feature.conversation.MLSConversationsRecoveryManagerImpl
 import com.wire.kalium.logic.feature.conversation.MLSFaultyKeysConversationsRepairUseCaseImpl
@@ -1379,7 +1380,12 @@ public class UserSessionScope internal constructor(
         JoinPendingMLSConversationsManagerImpl(
             incrementalSyncRepository,
             userConfigRepository,
-            joinExistingMLSConversations,
+            RecoverPendingMLSGroupJoinsUseCaseImpl(
+                transactionProvider = cryptoTransactionProvider,
+                joinExistingMLSConversation = joinExistingMLSConversationUseCase,
+                conversationRepository = conversationRepository,
+                mlsConversationRepository = mlsConversationRepository,
+            ),
             userScopedLogger
         )
     }
@@ -1531,6 +1537,7 @@ public class UserSessionScope internal constructor(
             mlsConfigHandler,
             mlsMigrationConfigHandler,
             mlsMigrator,
+            conversationRepository,
         )
 
     internal val mlsMigrationManager: MLSMigrationManager
