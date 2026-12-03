@@ -39,7 +39,7 @@ import okio.Path.Companion.toPath
 @Serializable
 internal data class SharePicker(
     @SerialName("selfName") val selfName: String?,
-    /** The team enforces App Lock: the extension lists the conversations only after it checked the passcode. */
+    /** The team enforces App Lock. */
     @SerialName("appLock") val appLock: Boolean,
     /** Null when the team disabled file sharing or the setting cannot be read. */
     @SerialName("files") val files: SharePolicy?,

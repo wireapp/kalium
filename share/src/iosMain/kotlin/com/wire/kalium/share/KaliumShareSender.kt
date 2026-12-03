@@ -75,7 +75,6 @@ public data class KaliumShareConfiguration(
     public val drivePermissionsEnabled: Boolean = false,
     /** Null allows all file types; a list must match the app's BuildFileRestrictionState.AllowSome. */
     public val allowedFileExtensions: List<String>? = null,
-    /** The host checked the App Lock passcode, so accounts whose team enforces App Lock can share. */
     public val appLockUnlocked: Boolean = false,
 )
 
@@ -510,7 +509,6 @@ public class KaliumShareSender(
         } ?: BuildFileRestrictionState.NoRestriction
     )
 
-    /** A team that enforces App Lock keeps sharing in the app until the host checked the passcode. */
     private suspend fun UserDatabaseBuilder.appLockBlocksSharing(restriction: BuildFileRestrictionState) =
         !configuration.appLockUnlocked && appLockEnforcedByTeam(restriction)
 

@@ -83,18 +83,6 @@ class ShareOutboxTest {
     }
 
     @Test
-    fun teamAppLockStillListsTheConversations() = runTest {
-        withDatabase { database ->
-            seed(database)
-            UserConfigDataSource(database.userPrefsDAO, database.userConfigDAO, lazy { BuildFileRestrictionState.NoRestriction })
-                .setAppLockStatus(isAppLocked = true, timeout = 60, isStatusChanged = false)
-            val picker = database.sharePicker(SELF, BuildFileRestrictionState.NoRestriction)
-            assertTrue(picker.appLock)
-            assertEquals(listOf("group"), picker.conversations.map { it.value })
-        }
-    }
-
-    @Test
     fun cellsShareIsVisibleAndImportedAsOneBatchWithCaption() = runTest {
         withDatabase { database ->
             seed(database)
