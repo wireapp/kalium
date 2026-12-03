@@ -45,6 +45,7 @@ import com.wire.kalium.logic.sync.receiving.notificationProcessor
 import com.wire.kalium.network.networkContainer.AuthenticatedNetworkContainer
 import com.wire.kalium.persistence.dao.QualifiedIDEntity
 import com.wire.kalium.persistence.dao.message.NotificationMessageKey
+import com.wire.kalium.persistence.db.UserDatabaseBuilder
 import com.wire.kalium.persistence.kmmSettings.ApplePersistenceConfig
 import com.wire.kalium.persistence.kmmSettings.KeychainAccessibility
 import kotlinx.coroutines.CancellationException
@@ -74,6 +75,8 @@ public data class KaliumShareConfiguration(
     public val drivePermissionsEnabled: Boolean = false,
     /** Null allows all file types; a list must match the app's BuildFileRestrictionState.AllowSome. */
     public val allowedFileExtensions: List<String>? = null,
+    /** The host checked the App Lock passcode, so accounts whose team enforces App Lock can share. */
+    public val appLockUnlocked: Boolean = false,
 )
 
 public enum class KaliumShareKeychainAccessibility {
@@ -245,7 +248,7 @@ public class KaliumShareSender(
         }
         return when (result) {
             is Either.Left -> KaliumShareConversations(emptyList(), failureReason = result.value.name)
-            is Either.Right -> result.value.toKalium()
+            is Either.Right -> result.value.toKalium(configuration.appLockUnlocked)
         }
     }
 
@@ -327,8 +330,7 @@ public class KaliumShareSender(
             busyRetry = APP_WAIT,
             busyRetryForExtension = extensionWait,
         ) { database, prepared ->
-            // The extension cannot unlock App Lock, so a team that enforces it keeps sharing in the app.
-            if (database.appLockEnforcedByTeam(restriction)) Either.Left(ShareOutcome(ShareStatus.OPEN_APP, APP_LOCK))
+            if (database.appLockBlocksSharing(restriction)) Either.Left(ShareOutcome(ShareStatus.OPEN_APP, APP_LOCK))
             else database.shareUploadTarget(prepared.userId, prepared.serverConfig.links, conversationId, files, restriction)
                 .map { prepared to it }
         }
@@ -379,7 +381,7 @@ public class KaliumShareSender(
         produced: (KaliumShareResult) -> Unit,
     ): KaliumShareResult {
         // The team's rule can change while the files upload.
-        if (runtime.database.appLockEnforcedByTeam(options().fileRestrictionState)) {
+        if (runtime.database.appLockBlocksSharing(options().fileRestrictionState)) {
             return KaliumShareResult(KaliumShareStatus.OPEN_APP, failureReason = APP_LOCK)
         }
         val budget = request.budgetMilliseconds.milliseconds
@@ -475,8 +477,8 @@ public class KaliumShareSender(
             accountWanted.isCompleted -> ShareOutcome(ShareStatus.OPEN_APP, ACCOUNT_WANTED)
             // Unapplied events can carry consent or membership changes; sending would ignore them.
             unfinished != null -> ShareOutcome(ShareStatus.OPEN_APP, "PROCESSING_$unfinished")
-            // Catching up can bring the team's App Lock rule, which the extension cannot unlock.
-            runtime.database.appLockEnforcedByTeam(options().fileRestrictionState) -> ShareOutcome(ShareStatus.OPEN_APP, APP_LOCK)
+            // Catching up can bring the team's App Lock rule.
+            runtime.database.appLockBlocksSharing(options().fileRestrictionState) -> ShareOutcome(ShareStatus.OPEN_APP, APP_LOCK)
             else -> sending.send(ConversationId(request.conversationValue, request.conversationDomain), items, shouldStopSending)
         }
         return outcome to unnotified
@@ -507,6 +509,10 @@ public class KaliumShareSender(
             BuildFileRestrictionState.AllowSome(it)
         } ?: BuildFileRestrictionState.NoRestriction
     )
+
+    /** A team that enforces App Lock keeps sharing in the app until the host checked the passcode. */
+    private suspend fun UserDatabaseBuilder.appLockBlocksSharing(restriction: BuildFileRestrictionState) =
+        !configuration.appLockUnlocked && appLockEnforcedByTeam(restriction)
 
     internal fun alert(
         message: ReceivedMessageResult,
@@ -593,7 +599,7 @@ internal fun KaliumShareAttachment.toShareFile(): ShareFile? {
     )
 }
 
-internal fun SharePicker.toKalium() = if (appLock) {
+internal fun SharePicker.toKalium(appLockUnlocked: Boolean) = if (appLock && !appLockUnlocked) {
     KaliumShareConversations(emptyList(), selfName, APP_LOCK)
 } else {
     KaliumShareConversations(

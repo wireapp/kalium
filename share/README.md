@@ -17,9 +17,9 @@ user has not consented to, verification that degraded since the user acknowledge
 this client has not established. `acceptsFiles` is false for a Cells conversation when the team disabled
 Drive or the account has no Cells backend configured. These conversations still accept text-only shares.
 `failureReason` names a runtime failure such as `BUSY` when the
-account is in use, or `APP_LOCK` when the account's team enforces App Lock: the extension cannot unlock
-it, so sharing stays in the app. The host must also refuse to share while the app's own App Lock
-passcode is set.
+account is in use, or `APP_LOCK` when the account's team enforces App Lock and
+`KaliumShareConfiguration.appLockUnlocked` is false. The host sets it only after it checked the app's App Lock
+passcode, which it must ask for whenever that passcode is set.
 
 `files` holds the account's file rules, as the app applies them: the file types its build allows, and the
 size limits (15 MB for images Wire displays, 100 MB for other files in a team, 25 MB otherwise). It is null

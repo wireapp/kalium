@@ -41,9 +41,12 @@ public class KaliumShareOutbox(private val rootPath: String) {
         readingFiles(Unit) { outbox(userValue, userDomain).askForConversations() }
     }
 
-    /** The app's answer to [askAppForConversations], once; null until the app answered. */
-    public fun appConversations(userValue: String, userDomain: String): KaliumShareConversations? =
-        readingFiles(null) { outbox(userValue, userDomain).takeConversations()?.toKalium() }
+    /**
+     * The app's answer to [askAppForConversations], once; null until the app answered. [appLockUnlocked] is
+     * [KaliumShareConfiguration.appLockUnlocked].
+     */
+    public fun appConversations(userValue: String, userDomain: String, appLockUnlocked: Boolean): KaliumShareConversations? =
+        readingFiles(null) { outbox(userValue, userDomain).takeConversations()?.toKalium(appLockUnlocked) }
 
     /**
      * Hands [request] to the app, which owns the account (ADR 13), and returns the handoff's ID. The host then rings the
