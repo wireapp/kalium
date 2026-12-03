@@ -31,6 +31,7 @@ import com.wire.kalium.logic.data.event.EventRepository
 import com.wire.kalium.logic.sync.KaliumSyncException
 import com.wire.kalium.persistence.db.UserDatabaseBuilder
 import io.mockative.Mockable
+import com.wire.kalium.logic.sync.receiver.conversation.message.MLSRejoinQueue
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.Flow
@@ -51,6 +52,7 @@ internal interface IncrementalSyncWorker {
     suspend fun processEventsFlow(): Flow<EventSource>
 }
 
+@Suppress("LongParameterList") // Each sync step is a separate injected owner.
 internal class IncrementalSyncWorkerImpl(
     private val eventGatherer: EventGatherer,
     private val eventProcessor: EventProcessor,
@@ -58,6 +60,7 @@ internal class IncrementalSyncWorkerImpl(
     private val databaseBuilder: UserDatabaseBuilder,
     private val eventRepository: EventRepository,
     logger: KaliumLogger = kaliumLogger,
+    private val rejoinQueue: MLSRejoinQueue? = null,
 ) : IncrementalSyncWorker {
 
     private val logger = logger.withFeatureId(SYNC)
@@ -107,6 +110,7 @@ internal class IncrementalSyncWorkerImpl(
                         .onFailure {
                             throw KaliumSyncException("Processing failed", it)
                         }
+                    rejoinQueue?.rejoinQueued()
                 }
             }
         logger.withFeatureId(SYNC).i("SYNC Finished gathering and processing events")

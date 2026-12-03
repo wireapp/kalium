@@ -81,25 +81,47 @@ internal class StaleEpochVerifierImpl(
     ): Either<CoreFailure, Unit> {
         logger.i("Verifying stale epoch for conversation ${conversationId.toLogString()}")
         return getUpdatedConversationProtocolInfo(transactionContext, conversationId).flatMap { remoteMlsInfo ->
-            transactionContext.wrapInMLSContext {
-                mlsConversationRepository.isLocalGroupEpochStale(it, remoteMlsInfo.groupId, remoteMlsInfo.epoch)
-            }
-                .map { epochIsStale ->
-                    epochIsStale
-                }
-        }.flatMap { hasMissedCommits ->
-            if (hasMissedCommits) {
-                logger.w("Epoch stale due to missing commits, re-joining")
-                joinExistingMLSConversation(transactionContext, conversationId).flatMap {
-                    systemMessageInserter.insertLostCommitSystemMessage(
-                        conversationId,
-                        Clock.System.now()
+            localEpochIfGroupExists(transactionContext, remoteMlsInfo.groupId).flatMap { localEpoch ->
+                // A group CoreCrypto doesn't have (e.g. lost when a migration was killed) can only be rejoined.
+                if (localEpoch == null || localEpoch < remoteMlsInfo.epoch) {
+                    logger.w(
+                        "Epoch stale due to missing commits (local epoch ${localEpoch ?: "MISSING"}, " +
+                            "remote epoch ${remoteMlsInfo.epoch}), re-joining"
                     )
+                    rejoinAndWarn(transactionContext, conversationId)
+                } else {
+                    logger.i("Epoch stale due to unprocessed events")
+                    Either.Right(Unit)
                 }
-            } else {
-                logger.i("Epoch stale due to unprocessed events")
-                Either.Right(Unit)
             }
+        }
+    }
+
+    @OptIn(ConversationPersistenceApi::class)
+    private suspend fun rejoinAndWarn(
+        transactionContext: CryptoTransactionContext,
+        conversationId: ConversationId
+    ): Either<CoreFailure, Unit> = joinExistingMLSConversation(transactionContext, conversationId).flatMap {
+        // A rejoin that resets the conversation moves it to a new group, so read the group again.
+        conversationRepository.getConversationProtocolInfo(conversationId).flatMap { it.toRemoteMLSConversationInfo() }
+    }.flatMap { (groupId) ->
+        localEpochIfGroupExists(transactionContext, groupId).flatMap { rejoinedEpoch ->
+            if (rejoinedEpoch == null) {
+                // The join use case skips some failures (for example missing group info) without joining.
+                logger.w("Rejoin left no local group for ${conversationId.toLogString()}")
+                Either.Right(Unit)
+            } else {
+                systemMessageInserter.insertLostCommitSystemMessage(conversationId, groupId, rejoinedEpoch, Clock.System.now())
+            }
+        }
+    }
+
+    private suspend fun localEpochIfGroupExists(
+        transactionContext: CryptoTransactionContext,
+        groupId: GroupID
+    ): Either<CoreFailure, ULong?> = transactionContext.wrapInMLSContext { mlsContext ->
+        mlsConversationRepository.hasEstablishedMLSGroup(mlsContext, groupId).flatMap { exists ->
+            if (exists) mlsConversationRepository.getLocalGroupEpoch(mlsContext, groupId) else Either.Right(null)
         }
     }
 
@@ -154,7 +176,7 @@ internal class StaleEpochVerifierImpl(
 
     private fun Conversation.ProtocolInfo.toRemoteMLSConversationInfo(): Either<CoreFailure, RemoteMLSConversationInfo> {
         return when (this) {
-            !is Conversation.ProtocolInfo.MLS ->
+            !is Conversation.ProtocolInfo.MLSCapable ->
                 Either.Left(MLSFailure.ConversationDoesNotSupportMLS)
 
             else ->

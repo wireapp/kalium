@@ -487,6 +487,8 @@ import com.wire.kalium.logic.sync.receiver.conversation.message.ApplicationMessa
 import com.wire.kalium.logic.sync.receiver.conversation.message.ApplicationMessageHandlerImpl
 import com.wire.kalium.logic.sync.receiver.conversation.message.MLSMessageUnpacker
 import com.wire.kalium.logic.sync.receiver.conversation.message.MLSMessageUnpackerImpl
+import com.wire.kalium.logic.sync.receiver.conversation.message.MLSRejoinQueue
+import com.wire.kalium.logic.sync.receiver.conversation.message.MLSRejoinQueueImpl
 import com.wire.kalium.logic.sync.receiver.conversation.message.NewMessageEventHandler
 import com.wire.kalium.logic.sync.receiver.conversation.message.NewMessageEventHandlerImpl
 import com.wire.kalium.logic.sync.receiver.conversation.message.ProteusMessageUnpacker
@@ -1401,6 +1403,7 @@ public class UserSessionScope internal constructor(
             userStorage.database,
             eventRepository,
             userScopedLogger,
+            mlsRejoinQueue,
         )
     }
     private val incrementalSyncRecoveryHandler: IncrementalSyncRecoveryHandlerImpl
@@ -1748,7 +1751,12 @@ public class UserSessionScope internal constructor(
             userId,
             staleEpochVerifier,
             resetMlsConversation,
+            mlsRejoinQueue,
         )
+
+    private val mlsRejoinQueue: MLSRejoinQueue by lazy {
+        MLSRejoinQueueImpl(cryptoTransactionProvider, staleEpochVerifier)
+    }
 
     private val newGroupConversationSystemMessagesCreator: NewGroupConversationSystemMessagesCreator
         get() = NewGroupConversationSystemMessagesCreatorImpl(
