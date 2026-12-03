@@ -22,9 +22,9 @@ import com.wire.kalium.common.error.NetworkFailure
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.logger.kaliumLogger
 import com.wire.kalium.logic.configuration.UserConfigRepository
-import com.wire.kalium.logic.data.conversation.JoinExistingMLSConversationsUseCase
 import com.wire.kalium.logic.data.sync.IncrementalSyncRepository
 import com.wire.kalium.logic.data.sync.IncrementalSyncStatus
+import com.wire.kalium.logic.feature.conversation.mls.RecoverPendingMLSGroupJoinsUseCase
 import dev.mokkery.MockMode
 import dev.mokkery.answering.returns
 import dev.mokkery.every
@@ -48,18 +48,12 @@ class JoinPendingMLSConversationsManagerTest {
         val (arrangement, manager) = Arrangement()
             .withIncrementalSyncState(flowOf(IncrementalSyncStatus.Live))
             .withShouldJoinPendingMLSConversations(flowOf(true))
-            .withJoinResult(Either.Right(Unit))
+            .withRecoveryResult(Either.Right(true))
             .arrange()
 
         manager()
 
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.joinExistingMLSConversations(
-                keepRetryingOnFailure = true,
-                allowJoinByExternalCommit = true,
-                includePendingWelcome = true,
-            )
-        }
+        verifySuspend(VerifyMode.exactly(1)) { arrangement.recoverPendingMLSGroupJoins() }
         verifySuspend(VerifyMode.exactly(1)) {
             arrangement.userConfigRepository.setShouldJoinPendingMLSConversations(false)
         }
@@ -75,7 +69,7 @@ class JoinPendingMLSConversationsManagerTest {
         manager()
 
         verifySuspend(VerifyMode.not) {
-            arrangement.joinExistingMLSConversations(any(), any(), any())
+            arrangement.recoverPendingMLSGroupJoins()
         }
     }
 
@@ -89,7 +83,7 @@ class JoinPendingMLSConversationsManagerTest {
         manager()
 
         verifySuspend(VerifyMode.not) {
-            arrangement.joinExistingMLSConversations(any(), any(), any())
+            arrangement.recoverPendingMLSGroupJoins()
         }
     }
 
@@ -98,7 +92,22 @@ class JoinPendingMLSConversationsManagerTest {
         val (arrangement, manager) = Arrangement()
             .withIncrementalSyncState(flowOf(IncrementalSyncStatus.Live))
             .withShouldJoinPendingMLSConversations(flowOf(true))
-            .withJoinResult(Either.Left(NetworkFailure.NoNetworkConnection(null)))
+            .withRecoveryResult(Either.Left(NetworkFailure.NoNetworkConnection(null)))
+            .arrange()
+
+        manager()
+
+        verifySuspend(VerifyMode.not) {
+            arrangement.userConfigRepository.setShouldJoinPendingMLSConversations(any())
+        }
+    }
+
+    @Test
+    fun givenSomeConversationsCouldNotBeJoined_whenObserving_thenFlagIsKeptForTheNextLiveSync() = runTest {
+        val (arrangement, manager) = Arrangement()
+            .withIncrementalSyncState(flowOf(IncrementalSyncStatus.Live))
+            .withShouldJoinPendingMLSConversations(flowOf(true))
+            .withRecoveryResult(Either.Right(false))
             .arrange()
 
         manager()
@@ -114,7 +123,7 @@ class JoinPendingMLSConversationsManagerTest {
         val (arrangement, manager) = Arrangement()
             .withIncrementalSyncState(MutableStateFlow(IncrementalSyncStatus.Live))
             .withShouldJoinPendingMLSConversations(shouldJoin)
-            .withJoinResult(Either.Right(Unit))
+            .withRecoveryResult(Either.Right(true))
             .arrange()
         val job = launch { manager() }
         advanceUntilIdle()
@@ -123,7 +132,7 @@ class JoinPendingMLSConversationsManagerTest {
         advanceUntilIdle()
 
         verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.joinExistingMLSConversations(any(), any(), any())
+            arrangement.recoverPendingMLSGroupJoins()
         }
         job.cancel()
     }
@@ -131,7 +140,7 @@ class JoinPendingMLSConversationsManagerTest {
     private class Arrangement {
         val incrementalSyncRepository: IncrementalSyncRepository = mock()
         val userConfigRepository: UserConfigRepository = mock(MockMode.autoUnit)
-        val joinExistingMLSConversations: JoinExistingMLSConversationsUseCase = mock()
+        val recoverPendingMLSGroupJoins: RecoverPendingMLSGroupJoinsUseCase = mock()
 
         fun withIncrementalSyncState(state: Flow<IncrementalSyncStatus>) = apply {
             every { incrementalSyncRepository.incrementalSyncState } returns state
@@ -141,8 +150,8 @@ class JoinPendingMLSConversationsManagerTest {
             everySuspend { userConfigRepository.observeShouldJoinPendingMLSConversations() } returns shouldJoin
         }
 
-        suspend fun withJoinResult(result: Either<CoreFailure, Unit>) = apply {
-            everySuspend { joinExistingMLSConversations(any(), any(), any()) } returns result
+        suspend fun withRecoveryResult(result: Either<CoreFailure, Boolean>) = apply {
+            everySuspend { recoverPendingMLSGroupJoins() } returns result
         }
 
         suspend fun arrange() = apply {
@@ -151,7 +160,7 @@ class JoinPendingMLSConversationsManagerTest {
             this to JoinPendingMLSConversationsManagerImpl(
                 incrementalSyncRepository = incrementalSyncRepository,
                 userConfigRepository = userConfigRepository,
-                joinExistingMLSConversations = joinExistingMLSConversations,
+                recoverPendingMLSGroupJoins = recoverPendingMLSGroupJoins,
                 kaliumLogger = kaliumLogger,
             )
         }
