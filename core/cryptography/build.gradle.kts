@@ -156,7 +156,6 @@ kotlin {
 
         val jvmTest by getting {
             dependencies {
-                implementation(libs.bouncycastle.pkix)
                 implementation(libs.ktxSerialization)
             }
         }
