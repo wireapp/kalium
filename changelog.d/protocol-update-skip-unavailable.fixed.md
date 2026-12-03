@@ -1,0 +1,1 @@
+A protocol update event (the MLS migration event) for a conversation the account can no longer access (403 access-denied) is now skipped, like a deleted conversation (404), instead of failing the whole event batch.
