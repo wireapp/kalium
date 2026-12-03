@@ -46,7 +46,7 @@ internal class OnNetworkQualityChanged(
             callRepository.updateCallQualityData(conversationId = conversationIdWithDomain, callQualityData = callQualityData)
             callingLogger.i(
                 "[OnNetworkQualityChanged] - ConversationId: ${conversationId.obfuscateId()}" +
-                        " | UserId: ${userId?.obfuscateId()} | QualityInfo: $qualityInfoJson"
+                        " | UserId: ${userId?.obfuscateId()} | Quality: ${callQualityData.quality}"
             )
         }
     }
