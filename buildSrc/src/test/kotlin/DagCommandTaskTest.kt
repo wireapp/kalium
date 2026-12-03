@@ -312,6 +312,11 @@ class DagCommandTaskTest {
         commitFeatureChange(projectDir, "nse/scripts/x509_fixture_server.py", "fixture changed")
         listIosTasks(projectDir)
         assertEquals(setOf(":logic", ":nse", ":share"), readSelectedIosModules(projectDir))
+
+        runCommand(projectDir, "git", "update-ref", "refs/remotes/origin/develop", "HEAD")
+        commitFeatureChange(projectDir, "scripts/ios/run-tests.sh", "iOS CI script changed")
+        listIosTasks(projectDir)
+        assertEquals(setOf(":logic", ":nse", ":share"), readSelectedIosModules(projectDir))
     }
 
     @Test
