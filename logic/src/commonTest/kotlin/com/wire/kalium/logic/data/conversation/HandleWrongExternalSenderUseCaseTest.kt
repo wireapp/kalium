@@ -21,6 +21,8 @@ import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.common.functional.right
 import com.wire.kalium.logic.configuration.UserConfigRepository
 import com.wire.kalium.logic.data.MockConversation
+import com.wire.kalium.logic.data.conversation.resetMLSConversation.ResetMLSConversationResult
+import com.wire.kalium.logic.data.conversation.resetMLSConversation.ResetMLSConversationUseCase
 import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.featureFlags.KaliumConfigs
 import com.wire.kalium.logic.framework.TestUser

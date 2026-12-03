@@ -530,29 +530,29 @@ public final class com/wire/kalium/logic/data/conversation/FetchConversationUseC
 	public static synthetic fun invoke$default (Lcom/wire/kalium/logic/data/conversation/FetchConversationUseCase;Lcom/wire/kalium/cryptography/CryptoTransactionContext;Lcom/wire/kalium/logic/data/id/QualifiedID;Lcom/wire/kalium/logic/data/conversation/ConversationSyncReason;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 }
 
-public abstract class com/wire/kalium/logic/data/conversation/ResetMLSConversationResult {
+public abstract class com/wire/kalium/logic/data/conversation/resetMLSConversation/ResetMLSConversationResult {
 	public final fun toEither ()Lcom/wire/kalium/common/functional/Either;
 }
 
-public final class com/wire/kalium/logic/data/conversation/ResetMLSConversationResult$Failure : com/wire/kalium/logic/data/conversation/ResetMLSConversationResult {
+public final class com/wire/kalium/logic/data/conversation/resetMLSConversation/ResetMLSConversationResult$Failure : com/wire/kalium/logic/data/conversation/resetMLSConversation/ResetMLSConversationResult {
 	public fun <init> (Lcom/wire/kalium/common/error/CoreFailure;)V
 	public final fun component1 ()Lcom/wire/kalium/common/error/CoreFailure;
-	public final fun copy (Lcom/wire/kalium/common/error/CoreFailure;)Lcom/wire/kalium/logic/data/conversation/ResetMLSConversationResult$Failure;
-	public static synthetic fun copy$default (Lcom/wire/kalium/logic/data/conversation/ResetMLSConversationResult$Failure;Lcom/wire/kalium/common/error/CoreFailure;ILjava/lang/Object;)Lcom/wire/kalium/logic/data/conversation/ResetMLSConversationResult$Failure;
+	public final fun copy (Lcom/wire/kalium/common/error/CoreFailure;)Lcom/wire/kalium/logic/data/conversation/resetMLSConversation/ResetMLSConversationResult$Failure;
+	public static synthetic fun copy$default (Lcom/wire/kalium/logic/data/conversation/resetMLSConversation/ResetMLSConversationResult$Failure;Lcom/wire/kalium/common/error/CoreFailure;ILjava/lang/Object;)Lcom/wire/kalium/logic/data/conversation/resetMLSConversation/ResetMLSConversationResult$Failure;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getError ()Lcom/wire/kalium/common/error/CoreFailure;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
 
-public final class com/wire/kalium/logic/data/conversation/ResetMLSConversationResult$Success : com/wire/kalium/logic/data/conversation/ResetMLSConversationResult {
-	public static final field INSTANCE Lcom/wire/kalium/logic/data/conversation/ResetMLSConversationResult$Success;
+public final class com/wire/kalium/logic/data/conversation/resetMLSConversation/ResetMLSConversationResult$Success : com/wire/kalium/logic/data/conversation/resetMLSConversation/ResetMLSConversationResult {
+	public static final field INSTANCE Lcom/wire/kalium/logic/data/conversation/resetMLSConversation/ResetMLSConversationResult$Success;
 	public fun equals (Ljava/lang/Object;)Z
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
 
-public abstract interface class com/wire/kalium/logic/data/conversation/ResetMLSConversationUseCase {
+public abstract interface class com/wire/kalium/logic/data/conversation/resetMLSConversation/ResetMLSConversationUseCase {
 	public abstract fun invoke (Lcom/wire/kalium/logic/data/id/QualifiedID;Lcom/wire/kalium/cryptography/CryptoTransactionContext;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun invoke (Lcom/wire/kalium/logic/data/id/QualifiedID;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
@@ -1422,7 +1422,7 @@ public final class com/wire/kalium/logic/feature/UserSessionScope : kotlinx/coro
 	public final fun getPersistScreenshotCensoringConfig ()Lcom/wire/kalium/logic/feature/user/screenshotCensoring/PersistScreenshotCensoringConfigUseCase;
 	public final fun getQualifiedIdMapper ()Lcom/wire/kalium/logic/data/id/QualifiedIdMapper;
 	public final fun getRecoverMLSConversationsForUser ()Lcom/wire/kalium/logic/feature/conversation/RecoverMLSConversationsForUserUseCase;
-	public final fun getResetMlsConversation ()Lcom/wire/kalium/logic/data/conversation/ResetMLSConversationUseCase;
+	public final fun getResetMlsConversation ()Lcom/wire/kalium/logic/data/conversation/resetMLSConversation/ResetMLSConversationUseCase;
 	public final fun getSearch ()Lcom/wire/kalium/logic/feature/search/SearchScope;
 	public final fun getSendPendingMessages ()Lcom/wire/kalium/logic/sync/SendPendingMessagesUseCase;
 	public final fun getService ()Lcom/wire/kalium/logic/feature/service/ServiceScope;
