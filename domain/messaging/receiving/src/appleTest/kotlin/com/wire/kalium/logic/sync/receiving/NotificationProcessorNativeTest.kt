@@ -8958,6 +8958,26 @@ class NotificationProcessorNativeTest {
     }
 
     @Test
+    fun editToStoredIdIsSkipped() = runTest(timeout = TEST_TIMEOUT) {
+        withContext(Dispatchers.Default) {
+            withFixture(false) { fixture ->
+                fixture.seed(storedText("original"), storedText("taken"))
+                val event = fixture.batch("notification",
+                    fixture.event("taken", fixture.encrypt("taken", MessageContent.TextEdited("original", "edited", emptyList()))),
+                    fixture.event("first", fixture.encrypt("first")),
+                )
+                fixture.releasePrepared()
+                assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event), "notification")).value?.text)
+                assertIs<Either.Right<*>>(fixture.open { runtime ->
+                    val dao = runtime.database.messageDAO
+                    assertEquals("original", assertIs<MessageEntityContent.Text>(checkNotNull(dao.getMessageById("original", CONVERSATION_ID)).content).messageBody)
+                    assertEquals("taken", assertIs<MessageEntityContent.Text>(checkNotNull(dao.getMessageById("taken", CONVERSATION_ID)).content).messageBody)
+                })
+            }
+        }
+    }
+
+    @Test
     fun deleteForMeProteus() = deleteForMe(false)
 
     @Test

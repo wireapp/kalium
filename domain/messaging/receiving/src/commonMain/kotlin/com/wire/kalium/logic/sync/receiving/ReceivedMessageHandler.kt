@@ -24,6 +24,7 @@ import com.wire.kalium.logic.data.notification.classifyNotificationMessage
 import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.functional.getOrNull
+import com.wire.kalium.common.logger.kaliumLogger
 import com.wire.kalium.logic.configuration.UserConfigRepository
 import com.wire.kalium.logic.data.conversation.ReceiptModeMapperImpl
 import com.wire.kalium.logic.data.conversation.ConversationClear
@@ -350,6 +351,7 @@ internal class ReceivedMessageHandler(
         )
     }
 
+    @Suppress("ReturnCount") // Each skipped edit leaves stored state untouched.
     private suspend fun edit(unpacked: MessageUnpackResult.ApplicationMessage) {
         val content = unpacked.content.messageContent
         val editedId = checkNotNull(content.editTargetId()) { "Expected message edit" }
@@ -358,8 +360,10 @@ internal class ReceivedMessageHandler(
         if (current.senderUserId != unpacked.senderUserId.toDao()) return
         val regular = requireSupportedRegular(current)
         val newId = unpacked.content.messageUid
-        check(newId == current.id || data.messages.getMessageById(newId, conversationId) == null) {
-            "Edit message identity conflicts with stored state"
+        // The app drops an edit whose new ID is taken; renaming here would roll back the whole batch.
+        if (newId != current.id && data.messages.getMessageById(newId, conversationId) != null) {
+            kaliumLogger.w("Skipping received edit: its new message ID is already stored")
+            return
         }
         when (content) {
             is MessageContent.TextEdited ->
