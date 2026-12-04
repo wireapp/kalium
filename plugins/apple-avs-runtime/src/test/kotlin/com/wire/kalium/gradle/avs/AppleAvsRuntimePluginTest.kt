@@ -83,7 +83,9 @@ class AppleAvsRuntimePluginTest {
         assertLinkWiring(result.output, "IosArm64", AvsApplePlatform.IOS_DEVICE)
         assertLinkWiring(result.output, "IosSimulatorArm64", AvsApplePlatform.IOS_SIMULATOR)
         assertLinkWiring(result.output, "MacosArm64", AvsApplePlatform.MACOS)
-        assertTrue(result.output.contains("osVersionMin.macos_arm64=15.0"))
+        assertTrue(
+            result.output.contains("osVersionMin.macos_arm64=${AvsRuntimeArtifact.macosMinimumVersion}")
+        )
         assertTrue(result.output.contains("AVS_STAGE:linkDebugExecutableMacosArm64:stageAvsFor"))
         assertTrue(result.output.contains("AVS_STAGE:linkDebugTestIosSimulatorArm64:stageAvsFor"))
         assertTrue(

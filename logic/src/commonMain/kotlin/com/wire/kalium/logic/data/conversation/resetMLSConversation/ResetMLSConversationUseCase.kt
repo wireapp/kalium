@@ -1,6 +1,6 @@
 /*
  * Wire
- * Copyright (C) 2025 Wire Swiss GmbH
+ * Copyright (C) 2026 Wire Swiss GmbH
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -15,10 +15,9 @@
  * You should have received a copy of the GNU General Public License
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
-package com.wire.kalium.logic.data.conversation
+package com.wire.kalium.logic.data.conversation.resetMLSConversation
 
 import com.wire.kalium.common.error.CoreFailure
-import com.wire.kalium.common.error.MLSFailure
 import com.wire.kalium.common.error.NetworkFailure
 import com.wire.kalium.common.error.wrapMLSRequest
 import com.wire.kalium.common.functional.Either
@@ -26,6 +25,7 @@ import com.wire.kalium.common.functional.flatMap
 import com.wire.kalium.common.functional.flatMapLeft
 import com.wire.kalium.common.functional.fold
 import com.wire.kalium.common.functional.getOrFail
+import com.wire.kalium.common.functional.getOrNull
 import com.wire.kalium.common.functional.left
 import com.wire.kalium.common.functional.map
 import com.wire.kalium.common.functional.onFailure
@@ -37,6 +37,11 @@ import com.wire.kalium.cryptography.MlsCoreCryptoContext
 import com.wire.kalium.logic.configuration.UserConfigRepository
 import com.wire.kalium.logic.data.call.EndCallOnMLSResetUseCase
 import com.wire.kalium.logic.data.client.CryptoTransactionProvider
+import com.wire.kalium.logic.data.conversation.Conversation
+import com.wire.kalium.logic.data.conversation.ConversationRepository
+import com.wire.kalium.logic.data.conversation.ConversationSyncReason
+import com.wire.kalium.logic.data.conversation.FetchConversationUseCase
+import com.wire.kalium.logic.data.conversation.MLSConversationRepository
 import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.id.GroupID
 import com.wire.kalium.logic.data.id.toCrypto
@@ -47,8 +52,6 @@ import com.wire.kalium.network.api.authenticated.conversation.ConversationRespon
 import com.wire.kalium.network.exceptions.KaliumException
 import com.wire.kalium.network.exceptions.isMlsStaleMessage
 import com.wire.kalium.util.ConversationPersistenceApi
-import kotlin.experimental.ExperimentalObjCRefinement
-import kotlin.native.HiddenFromObjC
 
 /**
  * Reset an MLS conversation which cannot be recovered by any other means.
@@ -128,16 +131,20 @@ internal class ResetMLSConversationUseCaseImpl(
         val mlsContext = mls ?: return errorNotMlsConversation()
 
         return getMlsProtocolInfo(conversationId)
-            .flatMap { localProtocolInfo ->
-                getLocalResetInfo(mlsContext, localProtocolInfo)
-                    .flatMap { epoch ->
-                        resetConversationWithRetryOnMlsStaleMessage(
-                            conversationId = conversationId,
-                            mlsContext = mlsContext,
-                            localGroupId = localProtocolInfo.groupId,
-                            epoch = epoch
-                        )
-                    }
+            .map { it.groupId }
+            .flatMap { groupId ->
+                val localEpoch = wrapMLSRequest {
+                    mlsContext.conversationEpoch(groupId.toCrypto())
+                }.onFailure {
+                    logger.w("Failed to get local epoch for reset conversation: $it. Using the remote epoch.")
+                }.getOrNull()
+
+                resetConversationWithRetryOnMlsStaleMessage(
+                    conversationId = conversationId,
+                    mlsContext = mlsContext,
+                    localGroupId = groupId,
+                    epoch = localEpoch
+                )
             }
             .flatMap {
                 fetchConversation(this, conversationId)
@@ -173,45 +180,34 @@ internal class ResetMLSConversationUseCaseImpl(
             }
     }
 
-    private suspend fun getLocalResetInfo(
-        mlsContext: MlsCoreCryptoContext,
-        protocolInfo: Conversation.ProtocolInfo.MLSCapable
-    ): Either<CoreFailure, ULong> =
-        wrapMLSRequest {
-            mlsContext.conversationEpoch(protocolInfo.groupId.toCrypto())
-        }.flatMapLeft {
-            logger.e("Failed to get local epoch for reset conversation: $it.")
-            if (it is MLSFailure.ConversationNotFound) {
-                protocolInfo.epoch.right()
-            } else {
-                it.left()
-            }
-        }
-
     private suspend fun resetConversationWithRetryOnMlsStaleMessage(
         conversationId: ConversationId,
         mlsContext: MlsCoreCryptoContext,
         localGroupId: GroupID,
-        epoch: ULong,
-    ): Either<CoreFailure, Unit> =
-        performReset(conversationId, mlsContext, localGroupId, epoch)
+        epoch: ULong?,
+    ): Either<CoreFailure, Unit> {
+        if (epoch == null) return resetWithRemoteInfo(conversationId, mlsContext, localGroupId, previousEpoch = null)
+
+        return performReset(conversationId, mlsContext, localGroupId, epoch)
             .flatMapLeft { failure ->
                 if (!failure.isMlsStaleMessageConflict()) return@flatMapLeft failure.left()
 
                 logger.w("MLS stale message during reset for ${conversationId.toLogString()}, refetching conversation and retrying.")
-                retryResetWithRemoteInfo(
+                resetWithRemoteInfo(
                     conversationId = conversationId,
                     mlsContext = mlsContext,
                     localGroupId = localGroupId,
                     previousEpoch = epoch
                 )
             }
+    }
 
-    private suspend fun retryResetWithRemoteInfo(
+    /** [previousEpoch] is the epoch the backend already rejected as stale, or null if no reset was attempted yet. */
+    private suspend fun resetWithRemoteInfo(
         conversationId: ConversationId,
         mlsContext: MlsCoreCryptoContext,
         localGroupId: GroupID,
-        previousEpoch: ULong,
+        previousEpoch: ULong?,
     ): Either<CoreFailure, Unit> =
         fetchResetInfo(conversationId)
             .flatMap { remoteInfo ->
@@ -236,7 +232,7 @@ internal class ResetMLSConversationUseCaseImpl(
                 performReset(conversationId, mlsContext, localGroupId, remoteInfo.epoch)
                     .flatMapLeft { retryFailure ->
                         if (!retryFailure.isMlsStaleMessageConflict()) return@flatMapLeft retryFailure.left()
-                        retryResetWithRemoteInfo(
+                        resetWithRemoteInfo(
                             conversationId = conversationId,
                             mlsContext = mlsContext,
                             localGroupId = localGroupId,
@@ -303,31 +299,3 @@ private fun CoreFailure.isMlsStaleMessageConflict(): Boolean =
         val exception = kaliumException
         exception is KaliumException.InvalidRequestError && exception.isMlsStaleMessage()
     }
-
-public sealed class ResetMLSConversationResult {
-    /**
-     * Indicates the reset MLS conversation operation completed successfully or no further action is needed.
-     */
-    public data object Success : ResetMLSConversationResult()
-
-    /**
-     * Indicates the reset MLS conversation operation failed.
-     * @param error The error that occurred during the operation.
-     */
-    public data class Failure(val error: CoreFailure) : ResetMLSConversationResult()
-
-    /**
-     * Converts this result to an Either type for internal Kalium use or JVM/Android clients.
-     * This function is hidden from iOS/Swift to maintain a clean Swift API.
-     *
-     * @return Either.Right(Unit) for Success, Either.Left(error) for Failure
-     */
-    @OptIn(ExperimentalObjCRefinement::class)
-    @HiddenFromObjC
-    @Suppress("konsist.kaliumLogicModuleShouldNotExposeEitherTypesInPublicAPI")
-    public fun toEither(): Either<CoreFailure, Unit> =
-        when (this) {
-            is Success -> Either.Right(Unit)
-            is Failure -> Either.Left(error)
-        }
-}

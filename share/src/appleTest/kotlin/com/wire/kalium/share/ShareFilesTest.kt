@@ -268,6 +268,7 @@ class ShareFilesTest {
             database.userDAO.upsertUsers(listOf(user(OTHER, ConnectionEntity.State.ACCEPTED)))
             conversation(database, "group", ConversationEntity.Type.GROUP, T2)
             conversation(database, "cells", ConversationEntity.Type.GROUP, T2) { copy(wireCell = "cell") }
+            database.userConfigDAO.setCellsEnabled(true)
             val files = listOf(ShareFile("/tmp/notes.pdf", "notes.pdf", "application/pdf", 3))
             suspend fun target(conversation: String) =
                 database.shareUploadTarget(SELF, ServerConfig.DUMMY, ConversationId(conversation, DOMAIN), files, restriction)
@@ -279,6 +280,11 @@ class ShareFilesTest {
             assertEquals(unavailable, target("cells"))
             database.userConfigDAO.setWireCellsConfig(WireCellsConfigEntity("https://cells.test", "none", null))
             assertEquals(Either.Right(UploadTarget.Cells("cell", "https://cells.test")), target("cells"))
+
+            database.userConfigDAO.setCellsEnabled(false)
+
+            assertEquals(Either.Left(ShareOutcome(ShareStatus.FAILED, FileRefusal.FILE_SHARING_DISABLED.name)), target("cells"))
+            assertEquals(Either.Right(UploadTarget.Assets(auditLog = false)), target("group"))
         }
     }
 

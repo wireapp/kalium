@@ -530,29 +530,29 @@ public final class com/wire/kalium/logic/data/conversation/FetchConversationUseC
 	public static synthetic fun invoke$default (Lcom/wire/kalium/logic/data/conversation/FetchConversationUseCase;Lcom/wire/kalium/cryptography/CryptoTransactionContext;Lcom/wire/kalium/logic/data/id/QualifiedID;Lcom/wire/kalium/logic/data/conversation/ConversationSyncReason;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 }
 
-public abstract class com/wire/kalium/logic/data/conversation/ResetMLSConversationResult {
+public abstract class com/wire/kalium/logic/data/conversation/resetMLSConversation/ResetMLSConversationResult {
 	public final fun toEither ()Lcom/wire/kalium/common/functional/Either;
 }
 
-public final class com/wire/kalium/logic/data/conversation/ResetMLSConversationResult$Failure : com/wire/kalium/logic/data/conversation/ResetMLSConversationResult {
+public final class com/wire/kalium/logic/data/conversation/resetMLSConversation/ResetMLSConversationResult$Failure : com/wire/kalium/logic/data/conversation/resetMLSConversation/ResetMLSConversationResult {
 	public fun <init> (Lcom/wire/kalium/common/error/CoreFailure;)V
 	public final fun component1 ()Lcom/wire/kalium/common/error/CoreFailure;
-	public final fun copy (Lcom/wire/kalium/common/error/CoreFailure;)Lcom/wire/kalium/logic/data/conversation/ResetMLSConversationResult$Failure;
-	public static synthetic fun copy$default (Lcom/wire/kalium/logic/data/conversation/ResetMLSConversationResult$Failure;Lcom/wire/kalium/common/error/CoreFailure;ILjava/lang/Object;)Lcom/wire/kalium/logic/data/conversation/ResetMLSConversationResult$Failure;
+	public final fun copy (Lcom/wire/kalium/common/error/CoreFailure;)Lcom/wire/kalium/logic/data/conversation/resetMLSConversation/ResetMLSConversationResult$Failure;
+	public static synthetic fun copy$default (Lcom/wire/kalium/logic/data/conversation/resetMLSConversation/ResetMLSConversationResult$Failure;Lcom/wire/kalium/common/error/CoreFailure;ILjava/lang/Object;)Lcom/wire/kalium/logic/data/conversation/resetMLSConversation/ResetMLSConversationResult$Failure;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getError ()Lcom/wire/kalium/common/error/CoreFailure;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
 
-public final class com/wire/kalium/logic/data/conversation/ResetMLSConversationResult$Success : com/wire/kalium/logic/data/conversation/ResetMLSConversationResult {
-	public static final field INSTANCE Lcom/wire/kalium/logic/data/conversation/ResetMLSConversationResult$Success;
+public final class com/wire/kalium/logic/data/conversation/resetMLSConversation/ResetMLSConversationResult$Success : com/wire/kalium/logic/data/conversation/resetMLSConversation/ResetMLSConversationResult {
+	public static final field INSTANCE Lcom/wire/kalium/logic/data/conversation/resetMLSConversation/ResetMLSConversationResult$Success;
 	public fun equals (Ljava/lang/Object;)Z
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
 
-public abstract interface class com/wire/kalium/logic/data/conversation/ResetMLSConversationUseCase {
+public abstract interface class com/wire/kalium/logic/data/conversation/resetMLSConversation/ResetMLSConversationUseCase {
 	public abstract fun invoke (Lcom/wire/kalium/logic/data/id/QualifiedID;Lcom/wire/kalium/cryptography/CryptoTransactionContext;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun invoke (Lcom/wire/kalium/logic/data/id/QualifiedID;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
@@ -1422,7 +1422,7 @@ public final class com/wire/kalium/logic/feature/UserSessionScope : kotlinx/coro
 	public final fun getPersistScreenshotCensoringConfig ()Lcom/wire/kalium/logic/feature/user/screenshotCensoring/PersistScreenshotCensoringConfigUseCase;
 	public final fun getQualifiedIdMapper ()Lcom/wire/kalium/logic/data/id/QualifiedIdMapper;
 	public final fun getRecoverMLSConversationsForUser ()Lcom/wire/kalium/logic/feature/conversation/RecoverMLSConversationsForUserUseCase;
-	public final fun getResetMlsConversation ()Lcom/wire/kalium/logic/data/conversation/ResetMLSConversationUseCase;
+	public final fun getResetMlsConversation ()Lcom/wire/kalium/logic/data/conversation/resetMLSConversation/ResetMLSConversationUseCase;
 	public final fun getSearch ()Lcom/wire/kalium/logic/feature/search/SearchScope;
 	public final fun getSendPendingMessages ()Lcom/wire/kalium/logic/sync/SendPendingMessagesUseCase;
 	public final fun getService ()Lcom/wire/kalium/logic/feature/service/ServiceScope;
@@ -5913,21 +5913,45 @@ public abstract interface class com/wire/kalium/logic/feature/meeting/CreateNewM
 }
 
 public final class com/wire/kalium/logic/feature/meeting/CreateNewMeetingUseCase$Result$Failure : com/wire/kalium/logic/feature/meeting/CreateNewMeetingUseCase$Result {
-	public static final field INSTANCE Lcom/wire/kalium/logic/feature/meeting/CreateNewMeetingUseCase$Result$Failure;
+	public fun <init> (Lcom/wire/kalium/common/error/CoreFailure;)V
+	public final fun component1 ()Lcom/wire/kalium/common/error/CoreFailure;
+	public final fun copy (Lcom/wire/kalium/common/error/CoreFailure;)Lcom/wire/kalium/logic/feature/meeting/CreateNewMeetingUseCase$Result$Failure;
+	public static synthetic fun copy$default (Lcom/wire/kalium/logic/feature/meeting/CreateNewMeetingUseCase$Result$Failure;Lcom/wire/kalium/common/error/CoreFailure;ILjava/lang/Object;)Lcom/wire/kalium/logic/feature/meeting/CreateNewMeetingUseCase$Result$Failure;
 	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCoreFailure ()Lcom/wire/kalium/common/error/CoreFailure;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
 
-public final class com/wire/kalium/logic/feature/meeting/CreateNewMeetingUseCase$Result$Success : com/wire/kalium/logic/feature/meeting/CreateNewMeetingUseCase$Result {
+public abstract interface class com/wire/kalium/logic/feature/meeting/CreateNewMeetingUseCase$Result$Success : com/wire/kalium/logic/feature/meeting/CreateNewMeetingUseCase$Result {
+	public abstract fun getConversationId ()Lcom/wire/kalium/logic/data/id/QualifiedID;
+	public abstract fun getMeetingId ()Lcom/wire/kalium/logic/data/id/QualifiedID;
+}
+
+public final class com/wire/kalium/logic/feature/meeting/CreateNewMeetingUseCase$Result$Success$Complete : com/wire/kalium/logic/feature/meeting/CreateNewMeetingUseCase$Result$Success {
 	public fun <init> (Lcom/wire/kalium/logic/data/id/QualifiedID;Lcom/wire/kalium/logic/data/id/QualifiedID;)V
 	public final fun component1 ()Lcom/wire/kalium/logic/data/id/QualifiedID;
 	public final fun component2 ()Lcom/wire/kalium/logic/data/id/QualifiedID;
-	public final fun copy (Lcom/wire/kalium/logic/data/id/QualifiedID;Lcom/wire/kalium/logic/data/id/QualifiedID;)Lcom/wire/kalium/logic/feature/meeting/CreateNewMeetingUseCase$Result$Success;
-	public static synthetic fun copy$default (Lcom/wire/kalium/logic/feature/meeting/CreateNewMeetingUseCase$Result$Success;Lcom/wire/kalium/logic/data/id/QualifiedID;Lcom/wire/kalium/logic/data/id/QualifiedID;ILjava/lang/Object;)Lcom/wire/kalium/logic/feature/meeting/CreateNewMeetingUseCase$Result$Success;
+	public final fun copy (Lcom/wire/kalium/logic/data/id/QualifiedID;Lcom/wire/kalium/logic/data/id/QualifiedID;)Lcom/wire/kalium/logic/feature/meeting/CreateNewMeetingUseCase$Result$Success$Complete;
+	public static synthetic fun copy$default (Lcom/wire/kalium/logic/feature/meeting/CreateNewMeetingUseCase$Result$Success$Complete;Lcom/wire/kalium/logic/data/id/QualifiedID;Lcom/wire/kalium/logic/data/id/QualifiedID;ILjava/lang/Object;)Lcom/wire/kalium/logic/feature/meeting/CreateNewMeetingUseCase$Result$Success$Complete;
 	public fun equals (Ljava/lang/Object;)Z
-	public final fun getConversationId ()Lcom/wire/kalium/logic/data/id/QualifiedID;
-	public final fun getMeetingId ()Lcom/wire/kalium/logic/data/id/QualifiedID;
+	public fun getConversationId ()Lcom/wire/kalium/logic/data/id/QualifiedID;
+	public fun getMeetingId ()Lcom/wire/kalium/logic/data/id/QualifiedID;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/wire/kalium/logic/feature/meeting/CreateNewMeetingUseCase$Result$Success$Partial : com/wire/kalium/logic/feature/meeting/CreateNewMeetingUseCase$Result$Success {
+	public fun <init> (Lcom/wire/kalium/logic/data/id/QualifiedID;Lcom/wire/kalium/logic/data/id/QualifiedID;Lcom/wire/kalium/logic/feature/meeting/MeetingSaveWarning;)V
+	public final fun component1 ()Lcom/wire/kalium/logic/data/id/QualifiedID;
+	public final fun component2 ()Lcom/wire/kalium/logic/data/id/QualifiedID;
+	public final fun component3 ()Lcom/wire/kalium/logic/feature/meeting/MeetingSaveWarning;
+	public final fun copy (Lcom/wire/kalium/logic/data/id/QualifiedID;Lcom/wire/kalium/logic/data/id/QualifiedID;Lcom/wire/kalium/logic/feature/meeting/MeetingSaveWarning;)Lcom/wire/kalium/logic/feature/meeting/CreateNewMeetingUseCase$Result$Success$Partial;
+	public static synthetic fun copy$default (Lcom/wire/kalium/logic/feature/meeting/CreateNewMeetingUseCase$Result$Success$Partial;Lcom/wire/kalium/logic/data/id/QualifiedID;Lcom/wire/kalium/logic/data/id/QualifiedID;Lcom/wire/kalium/logic/feature/meeting/MeetingSaveWarning;ILjava/lang/Object;)Lcom/wire/kalium/logic/feature/meeting/CreateNewMeetingUseCase$Result$Success$Partial;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun getConversationId ()Lcom/wire/kalium/logic/data/id/QualifiedID;
+	public fun getMeetingId ()Lcom/wire/kalium/logic/data/id/QualifiedID;
+	public final fun getWarning ()Lcom/wire/kalium/logic/feature/meeting/MeetingSaveWarning;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
@@ -5939,11 +5963,32 @@ public abstract interface class com/wire/kalium/logic/feature/meeting/DeleteMeet
 public abstract interface class com/wire/kalium/logic/feature/meeting/DeleteMeetingForEveryoneUseCase$Result {
 }
 
-public final class com/wire/kalium/logic/feature/meeting/DeleteMeetingForEveryoneUseCase$Result$Failure : com/wire/kalium/logic/feature/meeting/DeleteMeetingForEveryoneUseCase$Result {
+public abstract interface class com/wire/kalium/logic/feature/meeting/DeleteMeetingForEveryoneUseCase$Result$Failure : com/wire/kalium/logic/feature/meeting/DeleteMeetingForEveryoneUseCase$Result {
+}
+
+public final class com/wire/kalium/logic/feature/meeting/DeleteMeetingForEveryoneUseCase$Result$Failure$CleanupFailed : com/wire/kalium/logic/feature/meeting/DeleteMeetingForEveryoneUseCase$Result$Failure {
 	public fun <init> (Lcom/wire/kalium/common/error/CoreFailure;)V
 	public final fun component1 ()Lcom/wire/kalium/common/error/CoreFailure;
-	public final fun copy (Lcom/wire/kalium/common/error/CoreFailure;)Lcom/wire/kalium/logic/feature/meeting/DeleteMeetingForEveryoneUseCase$Result$Failure;
-	public static synthetic fun copy$default (Lcom/wire/kalium/logic/feature/meeting/DeleteMeetingForEveryoneUseCase$Result$Failure;Lcom/wire/kalium/common/error/CoreFailure;ILjava/lang/Object;)Lcom/wire/kalium/logic/feature/meeting/DeleteMeetingForEveryoneUseCase$Result$Failure;
+	public final fun copy (Lcom/wire/kalium/common/error/CoreFailure;)Lcom/wire/kalium/logic/feature/meeting/DeleteMeetingForEveryoneUseCase$Result$Failure$CleanupFailed;
+	public static synthetic fun copy$default (Lcom/wire/kalium/logic/feature/meeting/DeleteMeetingForEveryoneUseCase$Result$Failure$CleanupFailed;Lcom/wire/kalium/common/error/CoreFailure;ILjava/lang/Object;)Lcom/wire/kalium/logic/feature/meeting/DeleteMeetingForEveryoneUseCase$Result$Failure$CleanupFailed;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCoreFailure ()Lcom/wire/kalium/common/error/CoreFailure;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/wire/kalium/logic/feature/meeting/DeleteMeetingForEveryoneUseCase$Result$Failure$NotAllowed : com/wire/kalium/logic/feature/meeting/DeleteMeetingForEveryoneUseCase$Result$Failure {
+	public static final field INSTANCE Lcom/wire/kalium/logic/feature/meeting/DeleteMeetingForEveryoneUseCase$Result$Failure$NotAllowed;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/wire/kalium/logic/feature/meeting/DeleteMeetingForEveryoneUseCase$Result$Failure$Other : com/wire/kalium/logic/feature/meeting/DeleteMeetingForEveryoneUseCase$Result$Failure {
+	public fun <init> (Lcom/wire/kalium/common/error/CoreFailure;)V
+	public final fun component1 ()Lcom/wire/kalium/common/error/CoreFailure;
+	public final fun copy (Lcom/wire/kalium/common/error/CoreFailure;)Lcom/wire/kalium/logic/feature/meeting/DeleteMeetingForEveryoneUseCase$Result$Failure$Other;
+	public static synthetic fun copy$default (Lcom/wire/kalium/logic/feature/meeting/DeleteMeetingForEveryoneUseCase$Result$Failure$Other;Lcom/wire/kalium/common/error/CoreFailure;ILjava/lang/Object;)Lcom/wire/kalium/logic/feature/meeting/DeleteMeetingForEveryoneUseCase$Result$Failure$Other;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getCoreFailure ()Lcom/wire/kalium/common/error/CoreFailure;
 	public fun hashCode ()I
@@ -5964,11 +6009,25 @@ public abstract interface class com/wire/kalium/logic/feature/meeting/DeleteMeet
 public abstract interface class com/wire/kalium/logic/feature/meeting/DeleteMeetingForMeUseCase$Result {
 }
 
-public final class com/wire/kalium/logic/feature/meeting/DeleteMeetingForMeUseCase$Result$Failure : com/wire/kalium/logic/feature/meeting/DeleteMeetingForMeUseCase$Result {
+public abstract interface class com/wire/kalium/logic/feature/meeting/DeleteMeetingForMeUseCase$Result$Failure : com/wire/kalium/logic/feature/meeting/DeleteMeetingForMeUseCase$Result {
+}
+
+public final class com/wire/kalium/logic/feature/meeting/DeleteMeetingForMeUseCase$Result$Failure$CleanupFailed : com/wire/kalium/logic/feature/meeting/DeleteMeetingForMeUseCase$Result$Failure {
 	public fun <init> (Lcom/wire/kalium/common/error/CoreFailure;)V
 	public final fun component1 ()Lcom/wire/kalium/common/error/CoreFailure;
-	public final fun copy (Lcom/wire/kalium/common/error/CoreFailure;)Lcom/wire/kalium/logic/feature/meeting/DeleteMeetingForMeUseCase$Result$Failure;
-	public static synthetic fun copy$default (Lcom/wire/kalium/logic/feature/meeting/DeleteMeetingForMeUseCase$Result$Failure;Lcom/wire/kalium/common/error/CoreFailure;ILjava/lang/Object;)Lcom/wire/kalium/logic/feature/meeting/DeleteMeetingForMeUseCase$Result$Failure;
+	public final fun copy (Lcom/wire/kalium/common/error/CoreFailure;)Lcom/wire/kalium/logic/feature/meeting/DeleteMeetingForMeUseCase$Result$Failure$CleanupFailed;
+	public static synthetic fun copy$default (Lcom/wire/kalium/logic/feature/meeting/DeleteMeetingForMeUseCase$Result$Failure$CleanupFailed;Lcom/wire/kalium/common/error/CoreFailure;ILjava/lang/Object;)Lcom/wire/kalium/logic/feature/meeting/DeleteMeetingForMeUseCase$Result$Failure$CleanupFailed;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCoreFailure ()Lcom/wire/kalium/common/error/CoreFailure;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/wire/kalium/logic/feature/meeting/DeleteMeetingForMeUseCase$Result$Failure$Other : com/wire/kalium/logic/feature/meeting/DeleteMeetingForMeUseCase$Result$Failure {
+	public fun <init> (Lcom/wire/kalium/common/error/CoreFailure;)V
+	public final fun component1 ()Lcom/wire/kalium/common/error/CoreFailure;
+	public final fun copy (Lcom/wire/kalium/common/error/CoreFailure;)Lcom/wire/kalium/logic/feature/meeting/DeleteMeetingForMeUseCase$Result$Failure$Other;
+	public static synthetic fun copy$default (Lcom/wire/kalium/logic/feature/meeting/DeleteMeetingForMeUseCase$Result$Failure$Other;Lcom/wire/kalium/common/error/CoreFailure;ILjava/lang/Object;)Lcom/wire/kalium/logic/feature/meeting/DeleteMeetingForMeUseCase$Result$Failure$Other;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getCoreFailure ()Lcom/wire/kalium/common/error/CoreFailure;
 	public fun hashCode ()I
@@ -6082,6 +6141,34 @@ public abstract interface class com/wire/kalium/logic/feature/meeting/MeetingRem
 	public abstract fun within (Lkotlin/time/Instant;Lkotlin/time/Instant;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
+public abstract interface class com/wire/kalium/logic/feature/meeting/MeetingSaveWarning {
+}
+
+public final class com/wire/kalium/logic/feature/meeting/MeetingSaveWarning$AddParticipantsFailed : com/wire/kalium/logic/feature/meeting/MeetingSaveWarning {
+	public fun <init> (Ljava/util/Map;)V
+	public final fun component1 ()Ljava/util/Map;
+	public final fun copy (Ljava/util/Map;)Lcom/wire/kalium/logic/feature/meeting/MeetingSaveWarning$AddParticipantsFailed;
+	public static synthetic fun copy$default (Lcom/wire/kalium/logic/feature/meeting/MeetingSaveWarning$AddParticipantsFailed;Ljava/util/Map;ILjava/lang/Object;)Lcom/wire/kalium/logic/feature/meeting/MeetingSaveWarning$AddParticipantsFailed;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getParticipants ()Ljava/util/Map;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/wire/kalium/logic/feature/meeting/MeetingSaveWarning$ConversationSetupFailed : com/wire/kalium/logic/feature/meeting/MeetingSaveWarning {
+	public static final field INSTANCE Lcom/wire/kalium/logic/feature/meeting/MeetingSaveWarning$ConversationSetupFailed;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/wire/kalium/logic/feature/meeting/MeetingSaveWarning$RemoveParticipantsFailed : com/wire/kalium/logic/feature/meeting/MeetingSaveWarning {
+	public static final field INSTANCE Lcom/wire/kalium/logic/feature/meeting/MeetingSaveWarning$RemoveParticipantsFailed;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public final class com/wire/kalium/logic/feature/meeting/MeetingScope {
 	public final fun getCreateNewMeeting ()Lcom/wire/kalium/logic/feature/meeting/CreateNewMeetingUseCase;
 	public final fun getDeleteMeetingForEveryone ()Lcom/wire/kalium/logic/feature/meeting/DeleteMeetingForEveryoneUseCase;
@@ -6177,8 +6264,12 @@ public abstract interface class com/wire/kalium/logic/feature/meeting/UpdateMeet
 }
 
 public final class com/wire/kalium/logic/feature/meeting/UpdateMeetingUseCase$Result$Failure$Other : com/wire/kalium/logic/feature/meeting/UpdateMeetingUseCase$Result$Failure {
-	public static final field INSTANCE Lcom/wire/kalium/logic/feature/meeting/UpdateMeetingUseCase$Result$Failure$Other;
+	public fun <init> (Lcom/wire/kalium/common/error/CoreFailure;)V
+	public final fun component1 ()Lcom/wire/kalium/common/error/CoreFailure;
+	public final fun copy (Lcom/wire/kalium/common/error/CoreFailure;)Lcom/wire/kalium/logic/feature/meeting/UpdateMeetingUseCase$Result$Failure$Other;
+	public static synthetic fun copy$default (Lcom/wire/kalium/logic/feature/meeting/UpdateMeetingUseCase$Result$Failure$Other;Lcom/wire/kalium/common/error/CoreFailure;ILjava/lang/Object;)Lcom/wire/kalium/logic/feature/meeting/UpdateMeetingUseCase$Result$Failure$Other;
 	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCoreFailure ()Lcom/wire/kalium/common/error/CoreFailure;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
@@ -6194,9 +6285,23 @@ public final class com/wire/kalium/logic/feature/meeting/UpdateMeetingUseCase$Re
 	public fun toString ()Ljava/lang/String;
 }
 
-public final class com/wire/kalium/logic/feature/meeting/UpdateMeetingUseCase$Result$Success : com/wire/kalium/logic/feature/meeting/UpdateMeetingUseCase$Result {
-	public static final field INSTANCE Lcom/wire/kalium/logic/feature/meeting/UpdateMeetingUseCase$Result$Success;
+public abstract interface class com/wire/kalium/logic/feature/meeting/UpdateMeetingUseCase$Result$Success : com/wire/kalium/logic/feature/meeting/UpdateMeetingUseCase$Result {
+}
+
+public final class com/wire/kalium/logic/feature/meeting/UpdateMeetingUseCase$Result$Success$Complete : com/wire/kalium/logic/feature/meeting/UpdateMeetingUseCase$Result$Success {
+	public static final field INSTANCE Lcom/wire/kalium/logic/feature/meeting/UpdateMeetingUseCase$Result$Success$Complete;
 	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/wire/kalium/logic/feature/meeting/UpdateMeetingUseCase$Result$Success$Partial : com/wire/kalium/logic/feature/meeting/UpdateMeetingUseCase$Result$Success {
+	public fun <init> (Lcom/wire/kalium/logic/feature/meeting/MeetingSaveWarning;)V
+	public final fun component1 ()Lcom/wire/kalium/logic/feature/meeting/MeetingSaveWarning;
+	public final fun copy (Lcom/wire/kalium/logic/feature/meeting/MeetingSaveWarning;)Lcom/wire/kalium/logic/feature/meeting/UpdateMeetingUseCase$Result$Success$Partial;
+	public static synthetic fun copy$default (Lcom/wire/kalium/logic/feature/meeting/UpdateMeetingUseCase$Result$Success$Partial;Lcom/wire/kalium/logic/feature/meeting/MeetingSaveWarning;ILjava/lang/Object;)Lcom/wire/kalium/logic/feature/meeting/UpdateMeetingUseCase$Result$Success$Partial;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getWarning ()Lcom/wire/kalium/logic/feature/meeting/MeetingSaveWarning;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }

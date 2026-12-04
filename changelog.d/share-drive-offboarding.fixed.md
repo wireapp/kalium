@@ -1,0 +1,1 @@
+The iOS Share extension refuses attachments for existing Drive conversations once the team disables Drive. The restriction applies in the picker, when sending directly, and when the main app receives a handed-off share. Text-only shares remain available.
