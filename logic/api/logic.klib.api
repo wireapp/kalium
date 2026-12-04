@@ -2035,6 +2035,10 @@ abstract interface com.wire.kalium.logic.feature.service/GetServiceByIdUseCase {
     abstract suspend fun invoke(com.wire.kalium.logic.data.service/ServiceId): com.wire.kalium.logic.data.service/ServiceDetails? // com.wire.kalium.logic.feature.service/GetServiceByIdUseCase.invoke|invoke(com.wire.kalium.logic.data.service.ServiceId){}[0]
 }
 
+abstract interface com.wire.kalium.logic.feature.service/HasWhitelistedServicesUseCase { // com.wire.kalium.logic.feature.service/HasWhitelistedServicesUseCase|null[0]
+    abstract suspend fun invoke(): kotlin/Boolean // com.wire.kalium.logic.feature.service/HasWhitelistedServicesUseCase.invoke|invoke(){}[0]
+}
+
 abstract interface com.wire.kalium.logic.feature.service/ObserveAllServicesUseCase { // com.wire.kalium.logic.feature.service/ObserveAllServicesUseCase|null[0]
     abstract fun invoke(): kotlinx.coroutines.flow/Flow<kotlin.collections/List<com.wire.kalium.logic.data.service/ServiceDetails>> // com.wire.kalium.logic.feature.service/ObserveAllServicesUseCase.invoke|invoke(){}[0]
 }
@@ -6212,6 +6216,8 @@ final class com.wire.kalium.logic.feature.server/ServerConfigForAccountUseCase {
 final class com.wire.kalium.logic.feature.service/ServiceScope { // com.wire.kalium.logic.feature.service/ServiceScope|null[0]
     final val getServiceById // com.wire.kalium.logic.feature.service/ServiceScope.getServiceById|{}getServiceById[0]
         final fun <get-getServiceById>(): com.wire.kalium.logic.feature.service/GetServiceByIdUseCase // com.wire.kalium.logic.feature.service/ServiceScope.getServiceById.<get-getServiceById>|<get-getServiceById>(){}[0]
+    final val hasWhitelistedServices // com.wire.kalium.logic.feature.service/ServiceScope.hasWhitelistedServices|{}hasWhitelistedServices[0]
+        final fun <get-hasWhitelistedServices>(): com.wire.kalium.logic.feature.service/HasWhitelistedServicesUseCase // com.wire.kalium.logic.feature.service/ServiceScope.hasWhitelistedServices.<get-hasWhitelistedServices>|<get-hasWhitelistedServices>(){}[0]
     final val observeAllServices // com.wire.kalium.logic.feature.service/ServiceScope.observeAllServices|{}observeAllServices[0]
         final fun <get-observeAllServices>(): com.wire.kalium.logic.feature.service/ObserveAllServicesUseCase // com.wire.kalium.logic.feature.service/ServiceScope.observeAllServices.<get-observeAllServices>|<get-observeAllServices>(){}[0]
     final val observeIsAppsAllowedForUsage // com.wire.kalium.logic.feature.service/ServiceScope.observeIsAppsAllowedForUsage|{}observeIsAppsAllowedForUsage[0]

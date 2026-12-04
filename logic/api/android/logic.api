@@ -7395,6 +7395,10 @@ public abstract interface class com/wire/kalium/logic/feature/service/GetService
 	public abstract fun invoke (Lcom/wire/kalium/logic/data/service/ServiceId;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
+public abstract interface class com/wire/kalium/logic/feature/service/HasWhitelistedServicesUseCase {
+	public abstract fun invoke (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
 public abstract interface class com/wire/kalium/logic/feature/service/ObserveAllServicesUseCase {
 	public abstract fun invoke ()Lkotlinx/coroutines/flow/Flow;
 }
@@ -7434,6 +7438,7 @@ public abstract interface class com/wire/kalium/logic/feature/service/SearchServ
 
 public final class com/wire/kalium/logic/feature/service/ServiceScope {
 	public final fun getGetServiceById ()Lcom/wire/kalium/logic/feature/service/GetServiceByIdUseCase;
+	public final fun getHasWhitelistedServices ()Lcom/wire/kalium/logic/feature/service/HasWhitelistedServicesUseCase;
 	public final fun getObserveAllServices ()Lcom/wire/kalium/logic/feature/service/ObserveAllServicesUseCase;
 	public final fun getObserveIsAppsAllowedForUsage ()Lcom/wire/kalium/logic/feature/featureConfig/ObserveIsAppsAllowedForUsageUseCase;
 	public final fun getObserveIsServiceMember ()Lcom/wire/kalium/logic/feature/service/ObserveIsServiceMemberUseCase;
