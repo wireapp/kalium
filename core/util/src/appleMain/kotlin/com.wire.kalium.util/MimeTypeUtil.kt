@@ -17,26 +17,4 @@
  */
 package com.wire.kalium.util
 
-actual fun getExtensionFromMimeType(mimeType: String?): String? =
-    mimeType?.let { mimeTypeToExtensionMap[it.lowercase()] } // TODO: replace with a proper platform implementation
-
-private val mimeTypeToExtensionMap: Map<String, String> = // TODO: remove after all platforms have their own proper implementations
-    mapOf(
-        "image/jpg" to "jpg",
-        "image/jpeg" to "jpeg",
-        "image/png" to "png",
-        "image/heic" to "heic",
-        "image/gif" to "gif",
-        "image/webp" to "webp",
-        "audio/mpeg" to "mp3",
-        "audio/ogg" to "ogg",
-        "audio/wav" to "wav",
-        "audio/x-wav" to "wav",
-        "audio/x-pn-wav" to "wav",
-        "video/mp4" to "mp4",
-        "video/webm" to "webm",
-        "video/3gpp" to "3gpp",
-        "video/mkv" to "mkv",
-        "application/zip" to "zip",
-        "application/pdf" to "pdf"
-    )
+actual fun getExtensionFromMimeType(mimeType: String?): String? = knownExtensionForMimeType(mimeType)

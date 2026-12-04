@@ -62,7 +62,6 @@ libsodiumBindings = "0.9.5"
 protobufCodegen = "0.9.4"
 annotation = "1.10.0"
 mordant = "3.0.2"
-apache-tika = "3.3.1"
 robolectric = "4.17"
 skie = "0.10.16"
 stately = "2.1.0"
@@ -236,7 +235,6 @@ pbandk-runtime-iosSimulatorArm64 = { module = "pro.streem.pbandk:pbandk-runtime-
 pbandk-runtime-macX64 = { module = "pro.streem.pbandk:pbandk-runtime-macosx64", version.ref = "pbandk" }
 pbandk-runtime-macArm64 = { module = "pro.streem.pbandk:pbandk-runtime-macosarm64", version.ref = "pbandk" }
 pbandk-runtime-common = { module = "pro.streem.pbandk:pbandk-runtime", version.ref = "pbandk" }
-apacheTika = { module = "org.apache.tika:tika-core", version.ref = "apache-tika" }
 concurrentCollections = { module = "co.touchlab:stately-concurrent-collections", version.ref = "stately" }
 statelyCommons = { module = "co.touchlab:stately-common", version.ref = "stately" }
 difference-jvm = { module = "dev.andrewbailey.difference:difference-jvm", version.ref = "difference" }
