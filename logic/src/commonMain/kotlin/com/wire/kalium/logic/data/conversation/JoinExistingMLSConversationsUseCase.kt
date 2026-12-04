@@ -19,8 +19,6 @@
 package com.wire.kalium.logic.data.conversation
 
 import com.wire.kalium.common.error.CoreFailure
-import com.wire.kalium.common.error.MLSFailure
-import com.wire.kalium.common.error.NetworkFailure
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.functional.flatMap
 import com.wire.kalium.common.functional.foldToEitherWhileRight
@@ -33,11 +31,12 @@ import com.wire.kalium.logic.data.client.CryptoTransactionProvider
 import com.wire.kalium.logic.data.conversation.Conversation.ProtocolInfo.MLSCapable.GroupState
 import com.wire.kalium.logic.data.conversation.mls.PendingActionsRepository
 import com.wire.kalium.logic.data.id.ConversationId
+import com.wire.kalium.logic.feature.conversation.mls.MLSJoinFailureResolution
+import com.wire.kalium.logic.feature.conversation.mls.isThrottleFailure
+import com.wire.kalium.logic.feature.conversation.mls.mlsJoinFailureResolution
 import com.wire.kalium.logic.data.sync.SlowSyncProgress
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.featureFlags.FeatureSupport
-import com.wire.kalium.network.exceptions.KaliumException
-import com.wire.kalium.network.exceptions.isTooManyRequests
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -219,60 +218,24 @@ internal class JoinExistingMLSConversationsUseCaseImpl(
     }
 
     private suspend fun handleJoinFailure(failure: CoreFailure, conversation: Conversation): Either<CoreFailure, Unit> =
-        when (failure) {
-            is NetworkFailure -> {
-                if (failure.isThrottleFailure()) {
-                    kaliumLogger.w(
-                        "Failed to establish mls group for ${conversation.id.toLogString()} " +
-                            "due to throttling, propagating failure."
-                    )
-                    Either.Left(failure)
-                } else if (failure is NetworkFailure.ServerMiscommunication
-                    && failure.kaliumException is KaliumException.InvalidRequestError
-                ) {
-                    kaliumLogger.w(
-                        "Failed to establish mls group for ${conversation.id.toLogString()} " +
-                            "due to invalid request error, skipping."
-                    )
-                    Either.Right(Unit)
-                } else if (failure is NetworkFailure.FederatedBackendFailure.RetryableFailure) {
-                    enqueueForForegroundRecovery(conversation.id, failure)
-                    Either.Right(Unit)
-                } else if (failure is NetworkFailure.FederatedBackendFailure) {
-                    kaliumLogger.w(
-                        "Failed to establish mls group for ${conversation.id.toLogString()} " +
-                            "due to federated backend failure, skipping."
-                    )
-                    Either.Right(Unit)
-                } else {
-                    kaliumLogger.w(
-                        "Failed to establish mls group for ${conversation.id.toLogString()} due to network failure"
-                    )
-                    Either.Left(failure)
-                }
-            }
-
-            is CoreFailure.MissingKeyPackages -> {
-                enqueueForForegroundRecovery(conversation.id, failure)
-                Either.Right(Unit)
-            }
-
-            is MLSFailure -> {
-                enqueueForForegroundRecovery(conversation.id, failure)
-                Either.Right(Unit)
-            }
-
-            else -> {
+        when (failure.mlsJoinFailureResolution()) {
+            MLSJoinFailureResolution.FAIL_SYNC -> {
                 kaliumLogger.w(
-                    "Failed to establish mls group for ${conversation.id.toLogString()} due to $failure, skipping.."
+                    "Failed to establish mls group for ${conversation.id.toLogString()} due to $failure, propagating failure."
                 )
+                Either.Left(failure)
+            }
+
+            MLSJoinFailureResolution.SKIP -> {
+                kaliumLogger.w("Failed to establish mls group for ${conversation.id.toLogString()} due to $failure, skipping.")
+                Either.Right(Unit)
+            }
+
+            MLSJoinFailureResolution.QUEUE_FOR_RECOVERY -> {
+                enqueueForForegroundRecovery(conversation.id, failure)
                 Either.Right(Unit)
             }
         }
-
-    private fun CoreFailure.isThrottleFailure(): Boolean =
-        this is NetworkFailure.ServerMiscommunication &&
-            (kaliumException as? KaliumException.InvalidRequestError)?.isTooManyRequests() == true
 
     private suspend fun enqueueForForegroundRecovery(conversationId: ConversationId, failure: CoreFailure) {
         kaliumLogger.w(
