@@ -8006,29 +8006,181 @@ class NotificationProcessorNativeTest {
 
 
     @Test
-    fun unprocessableWelcomeIsDroppedForALaterJoin() = runTest(timeout = TEST_TIMEOUT) {
+    fun welcomeWithMissingKeyPackageJoinsAndTheFollowingMessagesDecrypt() = welcomeJoin(messageBefore = true)
+
+    @Test
+    fun welcomeWithMissingKeyPackageJoinsWithoutAnyMessage() = welcomeJoin()
+
+    @Test
+    fun welcomeJoinKilledBeforeAnythingCommittedJoinsAgain() = welcomeJoin(sqlFails = true)
+
+    @Test
+    fun welcomeJoinKilledBeforeItsNativeCommitJoinsAgain() = welcomeJoin(interruption = Interruption.BEFORE_COMMIT)
+
+    @Test
+    fun welcomeJoinKilledAfterItsNativeCommitIsNotSentAgain() = welcomeJoin(interruption = Interruption.AFTER_COMMIT)
+
+    @Test
+    fun welcomeJoinKilledBeforeItsMarkerIsNotSentAgain() = welcomeJoin(interruption = Interruption.MARKER)
+
+    private fun welcomeJoin(messageBefore: Boolean = false, interruption: Interruption? = null, sqlFails: Boolean = false) =
+        runTest(timeout = TEST_TIMEOUT) {
+            withContext(Dispatchers.Default) {
+                withFixture(true, newConversation = true) { fixture ->
+                    val welcome = fixture.orphanWelcome()
+                    // Sent at the Welcome's epoch, before the join: no client can decrypt it after the join.
+                    val before = fixture.event("before", fixture.encrypt("before"))
+                    val page = listOfNotNull(welcome, before.takeIf { messageBefore })
+                    val backend = RejoinBackend(fixture)
+                    fixture.releasePrepared()
+                    suspend fun receive(stage: Interruption? = null) = fixture.receive(page, welcome.id, stage,
+                        fetchConversation = { fixture.creationResponse() }, recoveryFactory = backend.recovery, mlsTransport = backend.transport)
+                    if (interruption != null || sqlFails) {
+                        if (sqlFails) fixture.sql("CREATE TRIGGER interrupt_receive BEFORE INSERT ON Message " +
+                            "WHEN NEW.id = 'welcome:mls-join' BEGIN SELECT RAISE(ABORT, 'interrupted'); END")
+                        assertIs<Either.Left<*>>(receive(interruption))
+                        assertEquals(1, backend.posts)
+                        assertIs<Either.Right<*>>(fixture.open { runtime ->
+                            assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(welcome.id)).isProcessed)
+                            fixture.sql("DROP TRIGGER IF EXISTS interrupt_receive")
+                        })
+                    }
+                    assertIs<Either.Right<*>>(receive())
+                    // Joining again is only needed when CoreCrypto did not keep the first join.
+                    val posts = if (sqlFails || interruption == Interruption.BEFORE_COMMIT) 2 else 1
+                    assertEquals(posts, backend.posts)
+                    val epoch = 1uL + posts.toULong()
+                    assertEquals(epoch, checkNotNull(fixture.senderMLS).transaction { it.conversationEpoch(GROUP_ID) })
+                    assertIs<Either.Right<*>>(fixture.open { runtime ->
+                        page.forEach { assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(it.id)).isProcessed) }
+                        val protocol = assertIs<ConversationEntity.ProtocolInfo.MLS>(
+                            checkNotNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID)).protocolInfo)
+                        assertEquals(ConversationEntity.GroupState.ESTABLISHED, protocol.groupState)
+                        assertEquals(epoch, protocol.epoch)
+                        assertEquals(epoch, checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationEpoch(GROUP_ID) })
+                        // One notice stands for the messages sent before the join.
+                        assertEquals(MessageEntityContent.MLSWrongEpochWarning, assertIs<MessageEntity.System>(
+                            runtime.database.messageDAO.getMessageById("welcome:mls-join", CONVERSATION_ID)).content)
+                        assertEquals("1", fixture.sqlValue("SELECT COUNT(*) FROM Message WHERE content_type = 'MLS_WRONG_EPOCH_WARNING'"))
+                        assertNull(runtime.database.messageDAO.getMessageById("before", CONVERSATION_ID))
+                        assertFalse(runtime.database.userConfigDAO.observeShouldJoinPendingMLSConversations().first())
+                    })
+                    backend.assertFollowingMessageDecrypts()
+                }
+            }
+        }
+
+    @Test
+    fun welcomeThatCannotBeJoinedHereIsLeftForTheApp() = runTest(timeout = TEST_TIMEOUT) {
         withContext(Dispatchers.Default) {
-            withFixture(true, newConversation = true) { fixture ->
-                val welcome = fixture.welcomeEvent()
-                val text = fixture.event("text", fixture.encrypt("first"))
+            // The join is rejected, the account can no longer read the conversation, or there is no network.
+            for (case in listOf("rejected", "unreadable", "offline")) withFixture(true, newConversation = true) { fixture ->
+                val welcome = fixture.orphanWelcome()
+                var posts = 0
                 fixture.releasePrepared()
-                assertIs<Either.Right<*>>(fixture.receive(listOf(welcome), welcome.id, fetchConversation = { fixture.creationResponse() },
-                    decorateMLSContext = { context -> object : MlsCoreCryptoContext by context {
-                        override suspend fun processWelcomeMessage(message: ByteArray): String = error("Welcome cannot be processed")
-                    } }))
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(welcome.id)).isProcessed)
-                    val protocol = checkNotNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID)).protocolInfo
-                    assertEquals(ConversationEntity.GroupState.PENDING_WELCOME_MESSAGE,
-                        assertIs<ConversationEntity.ProtocolInfo.MLS>(protocol).groupState)
-                    assertFalse(checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationExists(GROUP_ID) })
-                    // The app joins pending conversations by external commit once its sync is live.
-                    assertTrue(runtime.database.userConfigDAO.observeShouldJoinPendingMLSConversations().first())
+                fixture.receive(listOf(welcome), welcome.id, fetchConversation = { fixture.creationResponse() }, recoveryFactory = { runtime ->
+                    MLSReceiveRecovery(object : ConversationApi by runtime.network.conversationApi {
+                        override suspend fun fetchConversationDetails(conversationId: com.wire.kalium.network.api.model.ConversationId) =
+                            when (case) {
+                                "unreadable" -> NetworkResponse.Error(KaliumException.InvalidRequestError(
+                                    GenericAPIErrorResponse(code = 403, message = "denied", label = "access-denied")))
+                                "offline" -> NetworkResponse.Error(KaliumException.NoNetwork())
+                                else -> NetworkResponse.Success(fixture.creationResponse().copy(epoch = 1uL), emptyMap(), 200)
+                            }
+                        override suspend fun fetchGroupInfo(conversationId: com.wire.kalium.network.api.model.QualifiedID) =
+                            NetworkResponse.Success(byteArrayOf(1), emptyMap(), 200)
+                    }, SELF) { _, _, _ -> posts++; error("External commit rejected") }
                 })
-                // The next message rejoins the group too.
-                var fetches = 0
-                fixture.receive(listOf(text), text.id, recoveryFactory = { fixture.unavailableRecovery(it) { fetches++ } })
-                assertEquals(1, fetches)
+                assertEquals(if (case == "rejected") 1 else 0, posts, case)
+                assertIs<Either.Right<*>>(fixture.open { runtime ->
+                    // Without network the Welcome is retried; otherwise the app joins pending conversations once its sync is live.
+                    assertEquals(case != "offline", checkNotNull(runtime.database.eventDAO.getEventById(welcome.id)).isProcessed, case)
+                    assertEquals(case != "offline", runtime.database.userConfigDAO.observeShouldJoinPendingMLSConversations().first(), case)
+                    assertFalse(checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationExists(GROUP_ID) }, case)
+                    assertNull(runtime.database.messageDAO.getMessageById("welcome:mls-join", CONVERSATION_ID), case)
+                })
+            }
+        }
+    }
+
+    @Test
+    fun commitThatCannotBeProcessedJoinsAndTheFollowingMessagesDecrypt() = failedCommitJoin()
+
+    @Test
+    fun failedCommitJoinKilledBeforeAnythingCommittedJoinsAgain() = failedCommitJoin(sqlFails = true)
+
+    @Test
+    fun failedCommitJoinKilledBeforeItsNativeCommitJoinsAgain() = failedCommitJoin(Interruption.BEFORE_COMMIT)
+
+    @Test
+    fun failedCommitJoinKilledAfterItsNativeCommitIsNotSentAgain() = failedCommitJoin(Interruption.AFTER_COMMIT)
+
+    @Test
+    fun failedCommitJoinKilledBeforeItsMarkerIsNotSentAgain() = failedCommitJoin(Interruption.MARKER)
+
+    private fun failedCommitJoin(interruption: Interruption? = null, sqlFails: Boolean = false) = runTest(timeout = TEST_TIMEOUT) {
+        withContext(Dispatchers.Default) {
+            withFixture(true) { fixture ->
+                val commit = fixture.commit()
+                val event = fixture.event("commit", commit)
+                val backend = RejoinBackend(fixture)
+                fixture.releasePrepared()
+                suspend fun receive(stage: Interruption? = null) = fixture.receive(listOf(event), event.id, stage,
+                    decorateMLSContext = { fixture.rejectingCommit(it, commit) }, recoveryFactory = backend.recovery,
+                    mlsTransport = backend.transport)
+                if (interruption != null || sqlFails) {
+                    if (sqlFails) fixture.sql("CREATE TRIGGER interrupt_receive BEFORE INSERT ON Message " +
+                        "WHEN NEW.id LIKE 'mls-recovery:%' BEGIN SELECT RAISE(ABORT, 'interrupted'); END")
+                    assertIs<Either.Left<*>>(receive(interruption))
+                    assertEquals(1, backend.posts)
+                    assertIs<Either.Right<*>>(fixture.open { runtime ->
+                        assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
+                        fixture.sql("DROP TRIGGER IF EXISTS interrupt_receive")
+                    })
+                }
+                assertIs<Either.Right<*>>(receive())
+                val posts = if (sqlFails || interruption == Interruption.BEFORE_COMMIT) 2 else 1
+                assertEquals(posts, backend.posts)
+                val epoch = 2uL + posts.toULong()
+                assertIs<Either.Right<*>>(fixture.open { runtime ->
+                    assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
+                    assertEquals(epoch, checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationEpoch(GROUP_ID) })
+                    // The notice replaces the commit; there is no failed-decryption row.
+                    assertNotNull(runtime.database.messageDAO.getMessageById(lostEpochWarningId(event.id, commit), CONVERSATION_ID))
+                    assertNull(runtime.database.messageDAO.getMessageById(event.id, CONVERSATION_ID))
+                })
+                backend.assertFollowingMessageDecrypts()
+            }
+        }
+    }
+
+    @Test
+    fun commitThatCannotBeProcessedOrJoinedKeepsTheAppOutcome() = runTest(timeout = TEST_TIMEOUT) {
+        withContext(Dispatchers.Default) {
+            // A failed join or a conversation the account can no longer read: the failed-decryption row, as the app stores it.
+            for (unreadable in listOf(false, true)) withFixture(true) { fixture ->
+                val commit = fixture.commit()
+                val event = fixture.event("commit", commit)
+                var posts = 0
+                fixture.releasePrepared()
+                assertIs<Either.Right<*>>(fixture.receive(listOf(event), event.id, decorateMLSContext = { fixture.rejectingCommit(it, commit) },
+                    recoveryFactory = { runtime ->
+                        MLSReceiveRecovery(object : ConversationApi by runtime.network.conversationApi {
+                            override suspend fun fetchConversationDetails(conversationId: com.wire.kalium.network.api.model.ConversationId) =
+                                if (unreadable) NetworkResponse.Error(KaliumException.InvalidRequestError(
+                                    GenericAPIErrorResponse(code = 404, message = "gone", label = "no-conversation")))
+                                else NetworkResponse.Success(fixture.creationResponse().copy(epoch = 2uL), emptyMap(), 200)
+                            override suspend fun fetchGroupInfo(conversationId: com.wire.kalium.network.api.model.QualifiedID) =
+                                NetworkResponse.Success(byteArrayOf(1), emptyMap(), 200)
+                        }, SELF) { _, _, _ -> posts++; error("External commit rejected") }
+                    }))
+                assertEquals(if (unreadable) 0 else 1, posts)
+                assertIs<Either.Right<*>>(fixture.open { runtime ->
+                    assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
+                    assertEquals(1uL, checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationEpoch(GROUP_ID) })
+                    assertIs<MessageEntityContent.FailedDecryption>(assertIs<MessageEntity.Regular>(
+                        runtime.database.messageDAO.getMessageById(event.id, CONVERSATION_ID)).content)
+                })
             }
         }
     }
@@ -12043,6 +12195,27 @@ class NotificationProcessorNativeTest {
                 val groupId = Base64.encode("blocked-group".encodeToByteArray())
                 database.conversationDAO.insertConversation(source.copy(id = id, protocolInfo = protocol.copy(groupId = groupId)))
             } finally { database.close() }
+        }
+
+        /** A Welcome whose key package CoreCrypto consumed before it lost the group: processing it again fails as an orphan. */
+        suspend fun orphanWelcome(): EventResponseToStore {
+            val welcome = welcomeEvent()
+            val message = assertIs<EventContentDTO.Conversation.MLSWelcomeDTO>(welcome.toEventResponse().payload.orEmpty().single()).message
+            checkNotNull(receiverMLS).transaction {
+                assertEquals(GROUP_ID, it.processWelcomeMessage(Base64.decode(message)))
+                it.wipeConversation(GROUP_ID)
+            }
+            val orphan = assertFailsWith<Exception> { checkNotNull(receiverMLS).transaction { it.processWelcomeMessage(Base64.decode(message)) } }
+            assertEquals(MLSFailure.OrphanWelcome, com.wire.kalium.common.error.commonizeMLSException(orphan).failure)
+            return welcome
+        }
+
+        /** CoreCrypto fails [commit] while this client is still at the epoch before it. */
+        fun rejectingCommit(real: MlsCoreCryptoContext, commit: ByteArray) = object : MlsCoreCryptoContext by real {
+            override suspend fun decryptMessage(groupId: MLSGroupId, message: ByteArray): MLSDecryptResult =
+                if (message.contentEquals(commit) && real.conversationEpoch(groupId) == 1uL) {
+                    throw CommonizedMLSException(MLSFailure.Other("Commit rejected"), IllegalStateException("Commit rejected"))
+                } else real.decryptMessage(groupId, message)
         }
 
         fun unavailableRecovery(runtime: AppleAccountRuntime, onFetch: () -> Unit = {}): MLSReceiveRecovery = MLSReceiveRecovery(

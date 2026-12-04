@@ -99,9 +99,11 @@ Supported, with the app's authorization, mapping and replay rules:
 - Feature configuration, E2EI and MLS settings, MLS migration settings and
   noninteractive X.509 credential checks.
 - MLS proposals, buffered future messages, and rejoining by external commit a group
-  CoreCrypto lacks or whose remote epoch is ahead.
+  CoreCrypto lacks, whose remote epoch is ahead, or whose commit cannot be processed.
+  A notice stands for the messages sent before the join, which no client can decrypt.
 - MLS messages that cannot be decrypted, stored as failed decryptions as in the app,
-  and Welcomes that cannot be processed, dropped so the app joins the group later.
+  and Welcomes that cannot be processed, replaced by an external-commit join. When
+  that join cannot be done, the conversation stays pending and the app joins it later.
 - Federation domain deletion and connection removal, meeting create/update/delete,
   and calling signals (see below).
 

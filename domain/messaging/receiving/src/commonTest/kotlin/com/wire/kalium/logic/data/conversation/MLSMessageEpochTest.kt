@@ -34,6 +34,19 @@ class MLSMessageEpochTest {
     }
 
     @Test
+    fun givenPublicOrPrivateMessage_whenReadingContentType_thenOnlyACommitIsACommit() {
+        // A member sender (type 1, leaf index) and two bytes of authenticated data precede a public message's content type.
+        val sender = byteArrayOf(1, 0, 0, 0, 7, 2, 9, 9)
+        assertTrue(checkNotNull(mlsMessageHeader(message(PUBLIC, byteArrayOf(0), EPOCH_BYTES) + sender + 3)).isCommit)
+        assertFalse(checkNotNull(mlsMessageHeader(message(PUBLIC, byteArrayOf(0), EPOCH_BYTES) + sender + 2)).isCommit)
+        // A new member commit (type 4) has no index before its empty authenticated data.
+        assertTrue(checkNotNull(mlsMessageHeader(message(PUBLIC, byteArrayOf(0), EPOCH_BYTES) + byteArrayOf(4, 0) + 3)).isCommit)
+        assertTrue(checkNotNull(mlsMessageHeader(message(PRIVATE, byteArrayOf(0), EPOCH_BYTES) + 3)).isCommit)
+        assertFalse(checkNotNull(mlsMessageHeader(message(PRIVATE, byteArrayOf(0), EPOCH_BYTES) + 1)).isCommit)
+        assertFalse(checkNotNull(mlsMessageHeader(message(PRIVATE, byteArrayOf(0), EPOCH_BYTES))).isCommit)
+    }
+
+    @Test
     fun givenDecryptFailure_whenCheckingPastEpoch_thenCompareHeaderWithLocalEpoch() {
         val failure = MLSFailure.Other(CORE_CRYPTO_DECRYPT_FAILURE)
         val message = message(PRIVATE, byteArrayOf(0), ByteArray(7) + 4)

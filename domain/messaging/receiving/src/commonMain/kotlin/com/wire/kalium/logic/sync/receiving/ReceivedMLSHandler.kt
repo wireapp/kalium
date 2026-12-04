@@ -140,9 +140,15 @@ internal class ReceivedMLSHandler(
         if (failedDecryption && failure?.isInvalidSignature() == true) {
             throw NotificationAppHandoff(NotificationAppWork.MLS_INVALID_SIGNATURE)
         }
+        // A commit this client cannot process leaves it behind the group. Joining now lets the following messages decrypt;
+        // the notice replaces this commit. Without a join, this keeps the app's outcome.
+        val consumed = failedDecryption || resolution == MLSMessageFailureResolution.Ignore
+        if (recovery != null && consumed && mlsMessageHeader(message)?.isCommit == true) {
+            recovery.recover(context, event, protocol.groupId, skipFailedJoin = true)?.let { return recovered(context, event, it) }
+        }
         // Native buffers commit with this attempt. Later decrypt operations in NSE or the
         // app return their bundles through the same persistence path as current messages.
-        val bundles = if (noBundles || failedDecryption || resolution == MLSMessageFailureResolution.Ignore) emptyList()
+        val bundles = if (noBundles || consumed) emptyList()
             else result.orThrow()
         val effects = mutableListOf<ReceivedPayload>()
         if (failedDecryption) effects += receivedMLSDecryptionFailure(event, selfUserId)
@@ -200,9 +206,17 @@ internal class ReceivedMLSHandler(
             }
         }
 
-    /** True when CoreCrypto processed the Welcome, false when it already had the group, null when the Welcome was dropped. */
-    @Suppress("CyclomaticComplexMethod")
-    suspend fun welcome(context: MlsCoreCryptoContext, content: EventContentDTO.Conversation.MLSWelcomeDTO, payloadId: String): Boolean? {
+    /**
+     * Returns [established]'s payloads when CoreCrypto processed the Welcome or joined the group instead, none when it already
+     * had the group, and null when the Welcome was dropped.
+     */
+    @Suppress("CyclomaticComplexMethod", "ReturnCount")
+    suspend fun welcome(
+        context: MlsCoreCryptoContext,
+        content: EventContentDTO.Conversation.MLSWelcomeDTO,
+        payloadId: String,
+        established: suspend () -> List<ReceivedPayload>,
+    ): List<ReceivedPayload>? {
         val id = content.qualifiedConversation.toModel()
         check(id !in removed || id in inactive) { "Welcome cannot recover a removed MLS group" }
         val conversation = checkNotNull(conversations.conversation(id)) { "Welcome requires conversation metadata" }
@@ -227,9 +241,15 @@ internal class ReceivedMLSHandler(
         val existing = result is Either.Left &&
             result.value in listOf(MLSFailure.OrphanWelcome, MLSFailure.ConversationAlreadyExists) &&
             context.conversationExists(protocol.groupId)
-        // Like the app, only a transient failure keeps the Welcome. The conversation stays pending and the group is joined later.
-        if (result is Either.Left && !existing && !result.value.isTransientNetworkFailure()) return null
-        val groupId = if (existing) protocol.groupId else result.orThrow()
+        val date = content.time ?: DateTimeUtil.currentInstant()
+        // Like the app for an orphan Welcome, any failure that is not transient joins the group by external commit.
+        // Messages sent before the join cannot be decrypted: the notice stands for them. When the group cannot be joined
+        // here, the conversation stays pending and the app joins it later.
+        val joined = if (result is Either.Left && !existing && !result.value.isTransientNetworkFailure()) {
+            if (context.conversationExists(protocol.groupId)) return null
+            recovery?.join(context, id, protocol.groupId, "$payloadId:mls-join") ?: return null
+        } else null
+        val groupId = if (existing || joined != null) protocol.groupId else result.orThrow()
         check(conversations.conversationByGroupId(groupId)?.id in listOf(null, conversation.id)) {
             "Welcome group belongs to another conversation"
         }
@@ -237,9 +257,13 @@ internal class ReceivedMLSHandler(
         if (groupId == protocol.groupId && inactive.remove(id)) removed.remove(id)
         welcomed += id
         touchedGroups += groupId
-        snapshotVerification(context, id, groupId, payloadId, content.time ?: DateTimeUtil.currentInstant())
+        snapshotVerification(context, id, groupId, payloadId, date)
         conversations.established(id, groupId, context.conversationEpoch(groupId))
-        return result is Either.Right
+        return when {
+            joined != null -> listOf(ReceivedPayload.System(mlsEpochWarningMessage(joined.warningId, id, selfUserId, date))) + established()
+            result is Either.Right -> established()
+            else -> emptyList()
+        }
     }
 
     suspend fun reset(context: MlsCoreCryptoContext, content: EventContentDTO.Conversation.MlsResetConversationDTO): ReceivedPayload {
