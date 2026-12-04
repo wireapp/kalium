@@ -74,6 +74,7 @@ import dev.mokkery.mock
 import dev.mokkery.verify
 import dev.mokkery.verify.VerifyMode
 import dev.mokkery.verifySuspend
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -185,6 +186,22 @@ class CallManagerStartupTest {
         assertFailsWith<CallStartException> { manager.start() }
         verifySuspend(VerifyMode.exactly(1)) { f.repository.leaveMlsConference(CONVERSATION) }
         assertEquals(CallStatus.CLOSED, f.metadata?.callStatus)
+        manager.cancelJobs()
+    }
+
+    @Test
+    fun endWaitsForMlsConferenceLeave() = runTest {
+        val f = Fixture(StandardTestDispatcher(testScheduler).testKaliumDispatcher(), mls = true)
+        val manager = f.manager()
+        manager.start()
+        val backend = CompletableDeferred<Unit>()
+        everySuspend { f.repository.leaveMlsConference(CONVERSATION) } calls { backend.await() }
+        val end = launch { manager.endCall(CONVERSATION) }
+        runCurrent()
+        verify(VerifyMode.exactly(1)) { f.avs.endCall(any(), any()) }
+        assertTrue(end.isActive)
+        backend.complete(Unit)
+        end.join()
         manager.cancelJobs()
     }
 

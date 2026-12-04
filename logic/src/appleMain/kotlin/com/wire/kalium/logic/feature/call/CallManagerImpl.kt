@@ -453,8 +453,10 @@ internal class CallManagerImpl internal constructor(
         withCalling { handle ->
             callingLogger.d("$tagWithUserId: endCall -> ${conversationId.toLogString()}")
             avs.endCall(handle, federatedIdMapper.parseToFederatedId(conversationId))
-            Unit
         }
+        // The close callback can arrive after the host released the account, so leave while End still holds it.
+        val protocol = callRepository.getCallMetadata(conversationId)?.protocol
+        if (protocol is Conversation.ProtocolInfo.MLS) callRepository.leaveMlsConference(conversationId)
     }
 
     override suspend fun rejectCall(conversationId: ConversationId) = traceCommand(CallTraceEvent.REJECT, conversationId) {
