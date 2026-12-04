@@ -268,6 +268,8 @@ internal class NotificationEffects(
                         received.lastPreKey
                     ).orThrow()
                     is ReceivedPayload.Configuration -> persistConfiguration(received, userConfigRepository, persistMessage, messageHandler)
+                    // The app joins pending conversations by external commit once its sync is live.
+                    ReceivedPayload.JoinPendingMLSConversations -> userConfigRepository.setShouldJoinPendingMLSConversations(true).orThrow()
                     is ReceivedPayload.Metadata -> persistMetadata(
                         received.event,
                         persistMessage,
@@ -502,6 +504,7 @@ internal sealed interface ReceivedPayload {
     data class TeamLeave(val event: Event.Team.MemberLeave) : ReceivedPayload
     data class Deletion(val event: Event.Conversation.DeletedConversation) : ReceivedPayload
     data class DecryptionFailure(val message: Message.Regular) : ReceivedPayload
+    data object JoinPendingMLSConversations : ReceivedPayload
     data class OneOnOne(val resolution: OneOnOneResolution) : ReceivedPayload
     data class ProtocolUpdate(
         val conversationId: com.wire.kalium.logic.data.id.ConversationId,

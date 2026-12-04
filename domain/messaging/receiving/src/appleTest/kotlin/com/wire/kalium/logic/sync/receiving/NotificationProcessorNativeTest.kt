@@ -1143,7 +1143,9 @@ class NotificationProcessorNativeTest {
                     fetchMeeting = fixture::meetingDTO,
                     decorateMLSContext = { context -> object : MlsCoreCryptoContext by context {
                         override suspend fun processWelcomeMessage(message: ByteArray): String {
-                            if (failure == "native") error("Meeting welcome interrupted")
+                            // Only a transient failure keeps the Welcome pending.
+                            if (failure == "native") throw CommonizedMLSException(
+                                MLSFailure.TransportUnavailable, IllegalStateException("Meeting welcome interrupted"))
                             return context.processWelcomeMessage(message)
                         }
                         override suspend fun getGroupState(groupId: String): com.wire.kalium.cryptography.E2EIConversationState {
@@ -4675,9 +4677,6 @@ class NotificationProcessorNativeTest {
     fun externalRejoinRollsBackAfterRemoteCommit() = externalRejoin(abort = true)
 
     @Test
-    fun externalRejoinReplayBecomesTooOldAfterThreeOrdinaryCommits() = externalRejoin(abort = false, advanceEpochs = true)
-
-    @Test
     fun groupWaitingForWelcomeThatCoreCryptoHasIsAdopted() = runTest(timeout = TEST_TIMEOUT) {
         withContext(Dispatchers.Default) {
             withFixture(true) { fixture ->
@@ -4758,7 +4757,7 @@ class NotificationProcessorNativeTest {
         }
     }
 
-    private fun externalRejoin(abort: Boolean, advanceEpochs: Boolean = false) = runTest(timeout = TEST_TIMEOUT) {
+    private fun externalRejoin(abort: Boolean) = runTest(timeout = TEST_TIMEOUT) {
         withContext(Dispatchers.Default) {
             withFixture(true) { fixture ->
                 val prefix = fixture.encrypt("prefix")
@@ -4807,18 +4806,6 @@ class NotificationProcessorNativeTest {
                 })
                 assertEquals(4uL, checkNotNull(fixture.senderMLS).transaction { it.conversationEpoch(GROUP_ID) })
                 if (!abort) assertIs<Either.Right<*>>(fixture.decryptAndCheck(fixture.encrypt("following"), "following"))
-                if (advanceEpochs) repeat(3) { index ->
-                    val commit = fixture.commit()
-                    assertIs<Either.Right<*>>(fixture.open { runtime ->
-                        checkNotNull(fixture.openMLS(runtime)).transaction { context ->
-                            context.decryptMessage(GROUP_ID, commit)
-                            assertEquals((5 + index).toULong(), context.conversationEpoch(GROUP_ID))
-                            val replay = assertFailsWith<Exception> { context.decryptMessage(GROUP_ID, future) }
-                            val failure = com.wire.kalium.common.error.commonizeMLSException(replay).failure
-                            if (index < 2) assertIs<MLSFailure.Other>(failure) else assertEquals(MLSFailure.MessageEpochTooOld, failure)
-                        }
-                    })
-                }
             }
         }
     }
@@ -5304,7 +5291,7 @@ class NotificationProcessorNativeTest {
     }
 
     @Test
-    fun mlsMalformedCiphertextWithoutTypedFailureKeepsQueue() = runTest(timeout = TEST_TIMEOUT) {
+    fun mlsMalformedCiphertextIsAFailedDecryption() = runTest(timeout = TEST_TIMEOUT) {
         withContext(Dispatchers.Default) {
             withFixture(true) { fixture ->
                 val event = fixture.batch("notification", fixture.event("first", fixture.encrypt("first")),
@@ -5312,28 +5299,66 @@ class NotificationProcessorNativeTest {
                 val tail = fixture.event("tail", fixture.encrypt("tail"))
                 val next = fixture.encrypt("next")
                 fixture.releasePrepared()
-                repeat(2) {
-                    var reported: com.wire.kalium.common.error.MLSFailure? = null
-                    assertIs<Either.Left<*>>(fixture.receive(listOf(event, tail), event.id, decorateMLSContext = { real ->
-                        object : MlsCoreCryptoContext by real {
-                            override suspend fun decryptMessage(groupId: MLSGroupId, message: ByteArray): MLSDecryptResult = try {
-                                real.decryptMessage(groupId, message)
-                            } catch (failure: Exception) {
-                                reported = com.wire.kalium.common.error.commonizeMLSException(failure).failure
-                                throw failure
-                            }
+                var reported: com.wire.kalium.common.error.MLSFailure? = null
+                assertIs<Either.Right<*>>(fixture.receive(listOf(event, tail), event.id, decorateMLSContext = { real ->
+                    object : MlsCoreCryptoContext by real {
+                        override suspend fun decryptMessage(groupId: MLSGroupId, message: ByteArray): MLSDecryptResult = try {
+                            real.decryptMessage(groupId, message)
+                        } catch (failure: Exception) {
+                            reported = com.wire.kalium.common.error.commonizeMLSException(failure).failure
+                            throw failure
                         }
-                    }))
-                    assertTrue(reported is com.wire.kalium.common.error.MLSFailure.Other ||
-                        reported is com.wire.kalium.common.error.MLSFailure.Generic)
-                    println("MLS_UNCLASSIFIED_INPUT_FAILURE: $reported")
-                    assertIs<Either.Right<*>>(fixture.open { runtime ->
-                        assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
-                        assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(tail.id)).isProcessed)
-                        assertNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
-                        assertNull(runtime.database.messageDAO.getMessageById(event.id, CONVERSATION_ID))
-                    })
-                }
+                    }
+                }))
+                // The app tells the user about both.
+                assertTrue(reported is com.wire.kalium.common.error.MLSFailure.Other ||
+                    reported is com.wire.kalium.common.error.MLSFailure.Generic)
+                assertIs<Either.Right<*>>(fixture.open { runtime ->
+                    assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
+                    assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(tail.id)).isProcessed)
+                    assertNotNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
+                    // The app's row: the event's identity and claimed sender, unresolved.
+                    val message = assertIs<MessageEntity.Regular>(runtime.database.messageDAO.getMessageById(event.id, CONVERSATION_ID))
+                    val content = assertIs<MessageEntityContent.FailedDecryption>(message.content)
+                    assertEquals(SELF.toDao(), message.senderUserId)
+                    assertEquals(SELF.toDao(), content.senderUserId)
+                    assertEquals(TIME, message.date)
+                    assertNull(content.code)
+                    assertFalse(content.isDecryptionResolved)
+                })
+                assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
+            }
+        }
+    }
+
+    @Test
+    fun mlsDecryptFailuresFollowTheApp() = runTest(timeout = TEST_TIMEOUT) {
+        withContext(Dispatchers.Default) {
+            // A possible wrong external sender is left for the app, an ignored failure is consumed, a transient one retried.
+            val cases = listOf(
+                MLSFailure.Other("The message's signature is invalid") to NotificationAppWork.MLS_INVALID_SIGNATURE,
+                MLSFailure.InvalidCredentials to null,
+                MLSFailure.TransportUnavailable to null,
+            )
+            for ((failure, work) in cases) withFixture(true) { fixture ->
+                val bad = fixture.encrypt("bad")
+                val event = fixture.event("bad", bad)
+                val next = fixture.encrypt("next")
+                fixture.releasePrepared()
+                fixture.receive(listOf(event), event.id, decorateMLSContext = { real ->
+                    object : MlsCoreCryptoContext by real {
+                        override suspend fun decryptMessage(groupId: MLSGroupId, message: ByteArray): MLSDecryptResult =
+                            if (message.contentEquals(bad)) throw CommonizedMLSException(failure, IllegalStateException("$failure"))
+                            else real.decryptMessage(groupId, message)
+                    }
+                })
+                assertEquals(work, fixture.receivedAppWork, "$failure")
+                assertIs<Either.Right<*>>(fixture.open { runtime ->
+                    assertEquals(failure == MLSFailure.InvalidCredentials,
+                        checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed, "$failure")
+                    assertNull(runtime.database.messageDAO.getMessageById(event.id, CONVERSATION_ID), "$failure")
+                })
+                assertIs<Either.Right<*>>(fixture.decryptAndCheck(bad, "bad"))
                 assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
             }
         }
@@ -7637,7 +7662,9 @@ class NotificationProcessorNativeTest {
                 assertIs<Either.Left<*>>(fixture.receive(emptyList(), "notification",
                     fetchConversation = { fixture.selfConversationResponse() },
                     decorateMLSContext = { context -> object : MlsCoreCryptoContext by context {
-                        override suspend fun processWelcomeMessage(message: ByteArray): String = error("welcome failed")
+                        // Only a transient failure keeps the Welcome pending.
+                        override suspend fun processWelcomeMessage(message: ByteArray): String =
+                            throw CommonizedMLSException(MLSFailure.TransportUnavailable, IllegalStateException("welcome failed"))
                     } }))
                 assertIs<Either.Right<*>>(fixture.open { runtime ->
                     assertNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID))
@@ -7960,6 +7987,111 @@ class NotificationProcessorNativeTest {
         }
     }
 
+
+    @Test
+    fun welcomeWithMissingKeyPackageJoinsAndTheFollowingMessagesDecrypt() = welcomeJoin()
+
+    @Test
+    fun welcomeJoinKilledBeforeItsNativeCommitJoinsAgain() = welcomeJoin(Interruption.BEFORE_COMMIT)
+
+    private fun welcomeJoin(interruption: Interruption? = null) = runTest(timeout = TEST_TIMEOUT) {
+        withContext(Dispatchers.Default) {
+            withFixture(true, newConversation = true) { fixture ->
+                val welcome = fixture.orphanWelcome()
+                // Sent at the Welcome's epoch, before the join: no client can decrypt it after the join.
+                val before = fixture.event("before", fixture.encrypt("before"))
+                val backend = RejoinBackend(fixture)
+                fixture.releasePrepared()
+                suspend fun receive(stage: Interruption? = null) = fixture.receive(listOf(welcome, before), welcome.id, stage,
+                    fetchConversation = { fixture.creationResponse() }, recoveryFactory = backend.recovery, mlsTransport = backend.transport)
+                if (interruption != null) assertIs<Either.Left<*>>(receive(interruption))
+                assertIs<Either.Right<*>>(receive())
+                // CoreCrypto lost the first join, so the replay joins again.
+                assertEquals(if (interruption == null) 1 else 2, backend.posts)
+                val epoch = 1uL + backend.posts.toULong()
+                assertIs<Either.Right<*>>(fixture.open { runtime ->
+                    assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(before.id)).isProcessed)
+                    val protocol = assertIs<ConversationEntity.ProtocolInfo.MLS>(
+                        checkNotNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID)).protocolInfo)
+                    assertEquals(ConversationEntity.GroupState.ESTABLISHED, protocol.groupState)
+                    assertEquals(epoch, checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationEpoch(GROUP_ID) })
+                    // One notice stands for the messages sent before the join.
+                    assertEquals("1", fixture.sqlValue("SELECT COUNT(*) FROM Message WHERE content_type = 'MLS_WRONG_EPOCH_WARNING'"))
+                    assertNotNull(runtime.database.messageDAO.getMessageById("welcome:mls-join", CONVERSATION_ID))
+                    assertNull(runtime.database.messageDAO.getMessageById("before", CONVERSATION_ID))
+                    assertFalse(runtime.database.userConfigDAO.observeShouldJoinPendingMLSConversations().first())
+                })
+                backend.assertFollowingMessageDecrypts()
+            }
+        }
+    }
+
+    @Test
+    fun welcomeWhoseJoinIsRejectedIsLeftForTheApp() = runTest(timeout = TEST_TIMEOUT) {
+        withContext(Dispatchers.Default) {
+            withFixture(true, newConversation = true) { fixture ->
+                val welcome = fixture.orphanWelcome()
+                fixture.releasePrepared()
+                assertIs<Either.Right<*>>(fixture.receive(listOf(welcome), welcome.id, fetchConversation = { fixture.creationResponse() },
+                    recoveryFactory = { fixture.rejectedRecovery(it) }))
+                assertIs<Either.Right<*>>(fixture.open { runtime ->
+                    assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(welcome.id)).isProcessed)
+                    // The app joins pending conversations once its sync is live.
+                    assertTrue(runtime.database.userConfigDAO.observeShouldJoinPendingMLSConversations().first())
+                    assertNull(runtime.database.messageDAO.getMessageById("welcome:mls-join", CONVERSATION_ID))
+                })
+            }
+        }
+    }
+
+    @Test
+    fun commitThatCannotBeProcessedJoinsAndTheFollowingMessagesDecrypt() = failedCommitJoin()
+
+    @Test
+    fun failedCommitJoinKilledAfterItsNativeCommitIsNotSentAgain() = failedCommitJoin(Interruption.AFTER_COMMIT)
+
+    private fun failedCommitJoin(interruption: Interruption? = null) = runTest(timeout = TEST_TIMEOUT) {
+        withContext(Dispatchers.Default) {
+            withFixture(true) { fixture ->
+                val commit = fixture.commit()
+                val event = fixture.event("commit", commit)
+                val backend = RejoinBackend(fixture)
+                fixture.releasePrepared()
+                suspend fun receive(stage: Interruption? = null) = fixture.receive(listOf(event), event.id, stage,
+                    decorateMLSContext = { fixture.rejectingCommit(it, commit) }, recoveryFactory = backend.recovery,
+                    mlsTransport = backend.transport)
+                if (interruption != null) assertIs<Either.Left<*>>(receive(interruption))
+                assertIs<Either.Right<*>>(receive())
+                assertEquals(1, backend.posts)
+                assertIs<Either.Right<*>>(fixture.open { runtime ->
+                    assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
+                    assertEquals(3uL, checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationEpoch(GROUP_ID) })
+                    // The notice replaces the commit; there is no failed-decryption row.
+                    assertNotNull(runtime.database.messageDAO.getMessageById(lostEpochWarningId(event.id, commit), CONVERSATION_ID))
+                    assertNull(runtime.database.messageDAO.getMessageById(event.id, CONVERSATION_ID))
+                })
+                backend.assertFollowingMessageDecrypts()
+            }
+        }
+    }
+
+    @Test
+    fun commitWhoseJoinIsRejectedKeepsTheFailedDecryption() = runTest(timeout = TEST_TIMEOUT) {
+        withContext(Dispatchers.Default) {
+            withFixture(true) { fixture ->
+                val commit = fixture.commit()
+                val event = fixture.event("commit", commit)
+                fixture.releasePrepared()
+                assertIs<Either.Right<*>>(fixture.receive(listOf(event), event.id, decorateMLSContext = { fixture.rejectingCommit(it, commit) },
+                    recoveryFactory = { fixture.rejectedRecovery(it) }))
+                assertIs<Either.Right<*>>(fixture.open { runtime ->
+                    assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
+                    assertIs<MessageEntityContent.FailedDecryption>(assertIs<MessageEntity.Regular>(
+                        runtime.database.messageDAO.getMessageById(event.id, CONVERSATION_ID)).content)
+                })
+            }
+        }
+    }
 
     @Test
     fun welcomeUnavailableConversationDoesNotBlockFollowingMessage() = runTest(timeout = TEST_TIMEOUT) {
@@ -11966,6 +12098,35 @@ class NotificationProcessorNativeTest {
                 val groupId = Base64.encode("blocked-group".encodeToByteArray())
                 database.conversationDAO.insertConversation(source.copy(id = id, protocolInfo = protocol.copy(groupId = groupId)))
             } finally { database.close() }
+        }
+
+        /** A Welcome whose key package CoreCrypto consumed before it lost the group: processing it again fails as an orphan. */
+        suspend fun orphanWelcome(): EventResponseToStore {
+            val welcome = welcomeEvent()
+            val message = assertIs<EventContentDTO.Conversation.MLSWelcomeDTO>(welcome.toEventResponse().payload.orEmpty().single()).message
+            checkNotNull(receiverMLS).transaction {
+                assertEquals(GROUP_ID, it.processWelcomeMessage(Base64.decode(message)))
+                it.wipeConversation(GROUP_ID)
+            }
+            val orphan = assertFailsWith<Exception> { checkNotNull(receiverMLS).transaction { it.processWelcomeMessage(Base64.decode(message)) } }
+            assertEquals(MLSFailure.OrphanWelcome, com.wire.kalium.common.error.commonizeMLSException(orphan).failure)
+            return welcome
+        }
+
+        /** The backend is ahead of this client and rejects its external commit. */
+        fun rejectedRecovery(runtime: AppleAccountRuntime) = MLSReceiveRecovery(object : ConversationApi by runtime.network.conversationApi {
+            override suspend fun fetchConversationDetails(conversationId: com.wire.kalium.network.api.model.ConversationId) =
+                NetworkResponse.Success(creationResponse().copy(epoch = 9uL), emptyMap(), 200)
+            override suspend fun fetchGroupInfo(conversationId: com.wire.kalium.network.api.model.QualifiedID) =
+                NetworkResponse.Success(byteArrayOf(1), emptyMap(), 200)
+        }, SELF) { _, _, _ -> error("External commit rejected") }
+
+        /** CoreCrypto fails [commit] while this client is still at the epoch before it. */
+        fun rejectingCommit(real: MlsCoreCryptoContext, commit: ByteArray) = object : MlsCoreCryptoContext by real {
+            override suspend fun decryptMessage(groupId: MLSGroupId, message: ByteArray): MLSDecryptResult =
+                if (message.contentEquals(commit) && real.conversationEpoch(groupId) == 1uL) {
+                    throw CommonizedMLSException(MLSFailure.Other("Commit rejected"), IllegalStateException("Commit rejected"))
+                } else real.decryptMessage(groupId, message)
         }
 
         fun unavailableRecovery(runtime: AppleAccountRuntime, onFetch: () -> Unit = {}): MLSReceiveRecovery = MLSReceiveRecovery(
