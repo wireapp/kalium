@@ -18,8 +18,18 @@
 
 package com.wire.kalium.network.api.base.unauthenticated.appVersioning
 
-actual class AppVersionBlackListResponse {
-    actual fun isAppNeedsToBeUpdated(currentAppVersion: Int): Boolean = false // TODO
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+@Serializable
+actual data class AppVersionBlackListResponse(
+    @SerialName("min_version") val minimumAccepted: String,
+    @SerialName("exclude") val blacklisted: List<String>
+) {
+    actual fun isAppNeedsToBeUpdated(currentAppVersion: Int): Boolean {
+        val minimumAccepted = minimumAccepted.toIntOrNull() ?: return false
+        return currentAppVersion < minimumAccepted || blacklisted.contains(currentAppVersion.toString())
+    }
 }
 
 actual fun appVersioningUrlPlatformPath(): String = "ios"
