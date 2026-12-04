@@ -109,6 +109,61 @@ class ConversationDAOTest : BaseDatabaseTest() {
     }
 
     @Test
+    fun givenDriveConversations_whenFetchingCellGroups_thenMeetingsAreExcluded() = runTest(dispatcher) {
+        val conversations = insertDriveConversations()
+
+        val result = conversationDAO.getCellGroupConversations()
+
+        assertEquals(
+            conversations.filter { it.type != ConversationEntity.Type.MEETING }.map { it.id }.toSet(),
+            result.map { it.id }.toSet()
+        )
+    }
+
+    @Test
+    fun givenDriveConversations_whenFetchingPages_thenMeetingsDoNotConsumePageSlots() = runTest(dispatcher) {
+        val conversations = insertDriveConversations()
+        val expected = listOf(conversations[1], conversations[3], conversations[4], conversations[5]).map { it.id }
+
+        val firstPage = conversationDAO.getCellGroupConversationsPaged(limit = 2, offset = 0)
+        val secondPage = conversationDAO.getCellGroupConversationsPaged(limit = 2, offset = 2)
+        val lastPage = conversationDAO.getCellGroupConversationsPaged(limit = 2, offset = 4)
+
+        assertEquals(expected.take(2), firstPage.map { it.id })
+        assertEquals(expected.drop(2), secondPage.map { it.id })
+        assertTrue(lastPage.isEmpty())
+    }
+
+    @Test
+    fun givenDriveConversations_whenSearchingCellGroups_thenMatchingMeetingsAreExcluded() = runTest(dispatcher) {
+        val conversations = insertDriveConversations()
+
+        val result = conversationDAO.getCellGroupConversationsPaged(limit = 10, offset = 0, query = "tEaM")
+
+        assertEquals(listOf(conversations[1].id, conversations[3].id, conversations[4].id), result.map { it.id })
+    }
+
+    private suspend fun insertDriveConversations(): List<ConversationEntity> {
+        val conversations = listOf(
+            "Team A" to ConversationEntity.Type.MEETING,
+            "Team B" to ConversationEntity.Type.GROUP,
+            "Team C" to ConversationEntity.Type.MEETING,
+            "Team D" to ConversationEntity.Type.CHANNEL,
+            "Team E" to ConversationEntity.Type.GROUP,
+            "Unrelated" to ConversationEntity.Type.GROUP,
+        ).mapIndexed { index, (name, type) ->
+            conversationEntity5.copy(
+                id = QualifiedIDEntity("drive-$index", "test"),
+                name = name,
+                type = type,
+                wireCell = "cell-$index",
+            )
+        }
+        conversationDAO.insertConversations(conversations)
+        return conversations
+    }
+
+    @Test
     fun givenConversationIsInserted_whenFetchingById_thenConversationIsReturned() = runTest(dispatcher) {
         conversationDAO.insertConversation(conversationEntity1)
         insertTeamUserAndMember(team, user1, conversationEntity1.id)
