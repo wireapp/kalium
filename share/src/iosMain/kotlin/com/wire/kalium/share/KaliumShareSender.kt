@@ -329,9 +329,12 @@ public class KaliumShareSender(
             busyRetry = APP_WAIT,
             busyRetryForExtension = extensionWait,
         ) { database, prepared ->
-            if (database.appLockBlocksSharing(restriction)) Either.Left(ShareOutcome(ShareStatus.OPEN_APP, APP_LOCK))
-            else database.shareUploadTarget(prepared.userId, prepared.serverConfig.links, conversationId, files, restriction)
-                .map { prepared to it }
+            if (database.appLockBlocksSharing(configuration.appLockUnlocked, restriction)) {
+                Either.Left(ShareOutcome(ShareStatus.OPEN_APP, APP_LOCK))
+            } else {
+                database.shareUploadTarget(prepared.userId, prepared.serverConfig.links, conversationId, files, restriction)
+                    .map { prepared to it }
+            }
         }
         val (prepared, target) = when (val checked = read.outcome()) {
             is Either.Left -> return checked
@@ -380,7 +383,7 @@ public class KaliumShareSender(
         produced: (KaliumShareResult) -> Unit,
     ): KaliumShareResult {
         // The team's rule can change while the files upload.
-        if (runtime.database.appLockBlocksSharing(options().fileRestrictionState)) {
+        if (runtime.database.appLockBlocksSharing(configuration.appLockUnlocked, options().fileRestrictionState)) {
             return KaliumShareResult(KaliumShareStatus.OPEN_APP, failureReason = APP_LOCK)
         }
         val budget = request.budgetMilliseconds.milliseconds
@@ -477,7 +480,8 @@ public class KaliumShareSender(
             // Unapplied events can carry consent or membership changes; sending would ignore them.
             unfinished != null -> ShareOutcome(ShareStatus.OPEN_APP, "PROCESSING_$unfinished")
             // Catching up can bring the team's App Lock rule.
-            runtime.database.appLockBlocksSharing(options().fileRestrictionState) -> ShareOutcome(ShareStatus.OPEN_APP, APP_LOCK)
+            runtime.database.appLockBlocksSharing(configuration.appLockUnlocked, options().fileRestrictionState) ->
+                ShareOutcome(ShareStatus.OPEN_APP, APP_LOCK)
             else -> sending.send(ConversationId(request.conversationValue, request.conversationDomain), items, shouldStopSending)
         }
         return outcome to unnotified
@@ -508,9 +512,6 @@ public class KaliumShareSender(
             BuildFileRestrictionState.AllowSome(it)
         } ?: BuildFileRestrictionState.NoRestriction
     )
-
-    private suspend fun UserDatabaseBuilder.appLockBlocksSharing(restriction: BuildFileRestrictionState) =
-        !configuration.appLockUnlocked && appLockEnforcedByTeam(restriction)
 
     internal fun alert(
         message: ReceivedMessageResult,
@@ -596,6 +597,9 @@ internal fun KaliumShareAttachment.toShareFile(): ShareFile? {
         durationMs = durationMs.takeIf { it > 0 },
     )
 }
+
+private suspend fun UserDatabaseBuilder.appLockBlocksSharing(appLockUnlocked: Boolean, restriction: BuildFileRestrictionState) =
+    !appLockUnlocked && appLockEnforcedByTeam(restriction)
 
 internal fun SharePicker.toKalium(appLockUnlocked: Boolean) = if (appLock && !appLockUnlocked) {
     KaliumShareConversations(emptyList(), selfName, APP_LOCK)
