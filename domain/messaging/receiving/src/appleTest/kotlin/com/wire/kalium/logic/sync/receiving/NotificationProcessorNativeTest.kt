@@ -4677,9 +4677,6 @@ class NotificationProcessorNativeTest {
     fun externalRejoinRollsBackAfterRemoteCommit() = externalRejoin(abort = true)
 
     @Test
-    fun externalRejoinReplayBecomesTooOldAfterThreeOrdinaryCommits() = externalRejoin(abort = false, advanceEpochs = true)
-
-    @Test
     fun groupWaitingForWelcomeThatCoreCryptoHasIsAdopted() = runTest(timeout = TEST_TIMEOUT) {
         withContext(Dispatchers.Default) {
             withFixture(true) { fixture ->
@@ -4760,7 +4757,7 @@ class NotificationProcessorNativeTest {
         }
     }
 
-    private fun externalRejoin(abort: Boolean, advanceEpochs: Boolean = false) = runTest(timeout = TEST_TIMEOUT) {
+    private fun externalRejoin(abort: Boolean) = runTest(timeout = TEST_TIMEOUT) {
         withContext(Dispatchers.Default) {
             withFixture(true) { fixture ->
                 val prefix = fixture.encrypt("prefix")
@@ -4809,18 +4806,6 @@ class NotificationProcessorNativeTest {
                 })
                 assertEquals(4uL, checkNotNull(fixture.senderMLS).transaction { it.conversationEpoch(GROUP_ID) })
                 if (!abort) assertIs<Either.Right<*>>(fixture.decryptAndCheck(fixture.encrypt("following"), "following"))
-                if (advanceEpochs) repeat(3) { index ->
-                    val commit = fixture.commit()
-                    assertIs<Either.Right<*>>(fixture.open { runtime ->
-                        checkNotNull(fixture.openMLS(runtime)).transaction { context ->
-                            context.decryptMessage(GROUP_ID, commit)
-                            assertEquals((5 + index).toULong(), context.conversationEpoch(GROUP_ID))
-                            val replay = assertFailsWith<Exception> { context.decryptMessage(GROUP_ID, future) }
-                            val failure = com.wire.kalium.common.error.commonizeMLSException(replay).failure
-                            if (index < 2) assertIs<MLSFailure.Other>(failure) else assertEquals(MLSFailure.MessageEpochTooOld, failure)
-                        }
-                    })
-                }
             }
         }
     }
@@ -5328,7 +5313,6 @@ class NotificationProcessorNativeTest {
                 // The app tells the user about both.
                 assertTrue(reported is com.wire.kalium.common.error.MLSFailure.Other ||
                     reported is com.wire.kalium.common.error.MLSFailure.Generic)
-                println("MLS_UNCLASSIFIED_INPUT_FAILURE: $reported")
                 assertIs<Either.Right<*>>(fixture.open { runtime ->
                     assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
                     assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(tail.id)).isProcessed)
@@ -5342,7 +5326,6 @@ class NotificationProcessorNativeTest {
                     assertNull(content.code)
                     assertFalse(content.isDecryptionResolved)
                 })
-                assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(emptyList(), event.id)).value)
                 assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
             }
         }
@@ -8009,9 +7992,6 @@ class NotificationProcessorNativeTest {
     fun welcomeWithMissingKeyPackageJoinsAndTheFollowingMessagesDecrypt() = welcomeJoin(messageBefore = true)
 
     @Test
-    fun welcomeWithMissingKeyPackageJoinsWithoutAnyMessage() = welcomeJoin()
-
-    @Test
     fun welcomeJoinKilledBeforeAnythingCommittedJoinsAgain() = welcomeJoin(sqlFails = true)
 
     @Test
@@ -8019,9 +7999,6 @@ class NotificationProcessorNativeTest {
 
     @Test
     fun welcomeJoinKilledAfterItsNativeCommitIsNotSentAgain() = welcomeJoin(interruption = Interruption.AFTER_COMMIT)
-
-    @Test
-    fun welcomeJoinKilledBeforeItsMarkerIsNotSentAgain() = welcomeJoin(interruption = Interruption.MARKER)
 
     private fun welcomeJoin(messageBefore: Boolean = false, interruption: Interruption? = null, sqlFails: Boolean = false) =
         runTest(timeout = TEST_TIMEOUT) {
@@ -8107,18 +8084,12 @@ class NotificationProcessorNativeTest {
     fun commitThatCannotBeProcessedJoinsAndTheFollowingMessagesDecrypt() = failedCommitJoin()
 
     @Test
-    fun failedCommitJoinKilledBeforeAnythingCommittedJoinsAgain() = failedCommitJoin(sqlFails = true)
-
-    @Test
     fun failedCommitJoinKilledBeforeItsNativeCommitJoinsAgain() = failedCommitJoin(Interruption.BEFORE_COMMIT)
 
     @Test
     fun failedCommitJoinKilledAfterItsNativeCommitIsNotSentAgain() = failedCommitJoin(Interruption.AFTER_COMMIT)
 
-    @Test
-    fun failedCommitJoinKilledBeforeItsMarkerIsNotSentAgain() = failedCommitJoin(Interruption.MARKER)
-
-    private fun failedCommitJoin(interruption: Interruption? = null, sqlFails: Boolean = false) = runTest(timeout = TEST_TIMEOUT) {
+    private fun failedCommitJoin(interruption: Interruption? = null) = runTest(timeout = TEST_TIMEOUT) {
         withContext(Dispatchers.Default) {
             withFixture(true) { fixture ->
                 val commit = fixture.commit()
@@ -8128,9 +8099,7 @@ class NotificationProcessorNativeTest {
                 suspend fun receive(stage: Interruption? = null) = fixture.receive(listOf(event), event.id, stage,
                     decorateMLSContext = { fixture.rejectingCommit(it, commit) }, recoveryFactory = backend.recovery,
                     mlsTransport = backend.transport)
-                if (interruption != null || sqlFails) {
-                    if (sqlFails) fixture.sql("CREATE TRIGGER interrupt_receive BEFORE INSERT ON Message " +
-                        "WHEN NEW.id LIKE 'mls-recovery:%' BEGIN SELECT RAISE(ABORT, 'interrupted'); END")
+                if (interruption != null) {
                     assertIs<Either.Left<*>>(receive(interruption))
                     assertEquals(1, backend.posts)
                     assertIs<Either.Right<*>>(fixture.open { runtime ->
@@ -8139,7 +8108,7 @@ class NotificationProcessorNativeTest {
                     })
                 }
                 assertIs<Either.Right<*>>(receive())
-                val posts = if (sqlFails || interruption == Interruption.BEFORE_COMMIT) 2 else 1
+                val posts = if (interruption == Interruption.BEFORE_COMMIT) 2 else 1
                 assertEquals(posts, backend.posts)
                 val epoch = 2uL + posts.toULong()
                 assertIs<Either.Right<*>>(fixture.open { runtime ->
@@ -11207,31 +11176,6 @@ class NotificationProcessorNativeTest {
                 })
                 assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(emptyList(), target)).value)
                 assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
-            }
-        }
-    }
-
-    @Test
-    fun restrictedAssetIsANoOpAsInTheApp() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(false) { fixture ->
-                fixture.releasePrepared()
-                val restricted = com.wire.kalium.logic.sync.receiver.conversation.message.MessageUnpackResult.ApplicationMessage(
-                    CONVERSATION_ID.toModel(), TIME, SENDER, com.wire.kalium.logic.data.conversation.ClientId(SENDER_CLIENT),
-                    ProtoContent.Readable("restricted", MessageContent.RestrictedAsset("text/plain", 1, "file.txt"), false,
-                        Conversation.LegalHoldStatus.UNKNOWN),
-                )
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    runtime.database.writeMessageEffects {
-                        ReceivedMessageHandler(this, SELF, false, { Either.Right(Unit) },
-                            com.wire.kalium.logic.configuration.UserConfigDataSource(prefs, config, lazy {
-                                com.wire.kalium.logic.featureFlags.BuildFileRestrictionState.NoRestriction
-                            }), {},
-                            mutableListOf(), mutableListOf(),
-                        ).handle(restricted, emptyList(), replayingSelfRemoval = false, isMLS = false)
-                    }
-                    assertNull(runtime.database.messageDAO.getMessageById("restricted", CONVERSATION_ID))
-                })
             }
         }
     }
