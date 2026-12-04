@@ -726,6 +726,25 @@ class UserDAOTest : BaseDatabaseTest() {
     }
 
     @Test
+    fun givenFailedProfile_whenInserted_thenRemainsEligibleForRefreshUntilProfileIsFetched() = runTest(dispatcher) {
+        val incomplete = user1.copy(name = null, handle = null, hasIncompleteMetadata = true)
+        db.userDAO.insertOrIgnoreUsers(listOf(incomplete, user2))
+
+        assertEquals(incomplete, db.userDAO.getUserDetailsByQualifiedID(user1.id)?.toSimpleEntity())
+        assertEquals(listOf(user1.id), db.userDAO.getUsersDetailsWithoutMetadata().map { it.id })
+
+        db.userDAO.upsertUser(user1.copy(hasIncompleteMetadata = false))
+
+        assertEquals(user1.name, db.userDAO.getUserDetailsByQualifiedID(user1.id)?.name)
+        assertTrue(db.userDAO.getUsersDetailsWithoutMetadata().isEmpty())
+
+        // A later failed fetch must not replace a profile that was already resolved.
+        db.userDAO.insertOrIgnoreUsers(listOf(incomplete))
+        assertEquals(user1.name, db.userDAO.getUserDetailsByQualifiedID(user1.id)?.name)
+        assertTrue(db.userDAO.getUsersDetailsWithoutMetadata().isEmpty())
+    }
+
+    @Test
     fun givenNonExistingAndExistingUsers_whenInsertingOrIgnoringUsers_thenInsertOnlyNonExistingUsers() = runTest(dispatcher) {
         // given
         val existingUser = user1

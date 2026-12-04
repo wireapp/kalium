@@ -1,0 +1,1 @@
+Preserve incomplete profile metadata after a failed user fetch so profiles can be refreshed when the remote backend recovers. Repair existing nameless placeholders that were incorrectly stored as complete.
