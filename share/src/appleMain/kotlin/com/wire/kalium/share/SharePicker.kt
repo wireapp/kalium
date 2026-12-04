@@ -39,7 +39,7 @@ import okio.Path.Companion.toPath
 @Serializable
 internal data class SharePicker(
     @SerialName("selfName") val selfName: String?,
-    /** The team enforces App Lock, which the extension cannot unlock, so nothing is listed. */
+    /** The team enforces App Lock. */
     @SerialName("appLock") val appLock: Boolean,
     /** Null when the team disabled file sharing or the setting cannot be read. */
     @SerialName("files") val files: SharePolicy?,
@@ -66,11 +66,10 @@ internal data class SharePicker(
 
 internal suspend fun UserDatabaseBuilder.sharePicker(selfUserId: UserId, restriction: BuildFileRestrictionState): SharePicker {
     val selfName = userDAO.getUserDetailsByQualifiedID(selfUserId.toDao())?.name
-    if (appLockEnforcedByTeam(restriction)) return SharePicker(selfName, appLock = true, files = null, conversations = emptyList())
     val driveAcceptsFiles = userConfigDAO.isCellsEnabled() && !userConfigDAO.getWireCellsConfig()?.backendUrl.isNullOrBlank()
     return SharePicker(
         selfName = selfName,
-        appLock = false,
+        appLock = appLockEnforcedByTeam(restriction),
         files = sharePolicy(selfUserId, restriction),
         conversations = shareableConversations().map { conversation ->
             val participant = conversation.otherUserId
