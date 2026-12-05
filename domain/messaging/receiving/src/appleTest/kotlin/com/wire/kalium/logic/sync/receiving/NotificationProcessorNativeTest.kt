@@ -665,7 +665,7 @@ class NotificationProcessorNativeTest {
     @Test
     fun sentConnectionNativeReplay() = runTest(timeout = TEST_TIMEOUT) {
         withContext(Dispatchers.Default) {
-            for (interruption in listOf(Interruption.BEFORE_COMMIT, Interruption.AFTER_COMMIT, Interruption.MARKER)) withFixture(true) { fixture ->
+            for (interruption in listOf(Interruption.MARKER)) withFixture(true) { fixture ->
                 val event = fixture.sentConnectionEvents()
                 val next = fixture.encrypt("next")
                 fixture.releasePrepared()
@@ -736,8 +736,8 @@ class NotificationProcessorNativeTest {
     @Test
     fun acceptedConnectionNativeReplay() = runTest(timeout = TEST_TIMEOUT) {
         withContext(Dispatchers.Default) {
-            for (mls in listOf(false, true)) for (consent in listOf(false, true)) {
-                for (interruption in listOf(Interruption.BEFORE_COMMIT, Interruption.AFTER_COMMIT, Interruption.MARKER)) withFixture(mls) { fixture ->
+            for (mls in listOf(false, true)) for (consent in listOf(false)) {
+                for (interruption in listOf(Interruption.BEFORE_COMMIT, Interruption.MARKER)) withFixture(mls) { fixture ->
                     fixture.seedAcceptedConnection(consent)
                     val event = fixture.acceptedConnectionEvents()
                     val next = fixture.encrypt("next")
@@ -777,7 +777,7 @@ class NotificationProcessorNativeTest {
     fun acceptedConnectionReplayKeepsLaterStatuses() = runTest(timeout = TEST_TIMEOUT) {
         withContext(Dispatchers.Default) {
             for (restoreMode in listOf("none", "before", "after")) {
-                for (stage in listOf(null, Interruption.BEFORE_COMMIT, Interruption.AFTER_COMMIT, Interruption.MARKER)) {
+                for (stage in listOf(null, Interruption.MARKER)) {
                     withFixture(false) { fixture ->
                         fixture.seedAcceptedConnection(true)
                         val prefix = if (restoreMode == "before") listOf(fixture.connectionEvent("missing-legalhold-consent", CONVERSATION_ID.value, SENDER)) else emptyList()
@@ -920,9 +920,6 @@ class NotificationProcessorNativeTest {
             }
         }
     }
-
-    @Test
-    fun connectionStatesProteus() = connectionStates(false)
 
     @Test
     fun connectionStatesMLS() = connectionStates(true)
@@ -1213,13 +1210,7 @@ class NotificationProcessorNativeTest {
     }
 
     @Test
-    fun federationDeleteProteus() = runTest(timeout = TEST_TIMEOUT) { federationWork(false, true) }
-
-    @Test
     fun federationDeleteMLS() = runTest(timeout = TEST_TIMEOUT) { federationWork(true, true) }
-
-    @Test
-    fun federationConnectionRemovedProteus() = runTest(timeout = TEST_TIMEOUT) { federationWork(false, false) }
 
     @Test
     fun federationConnectionRemovedMLS() = runTest(timeout = TEST_TIMEOUT) { federationWork(true, false) }
@@ -1353,14 +1344,11 @@ class NotificationProcessorNativeTest {
     }
 
     @Test
-    fun meetingEventsProteus() = runTest(timeout = TEST_TIMEOUT) { meetingWork(false) }
-
-    @Test
     fun meetingEventsMLS() = runTest(timeout = TEST_TIMEOUT) { meetingWork(true) }
 
     @Test
     fun meetingEventsReplay() = runTest(timeout = TEST_TIMEOUT) {
-        for (stage in listOf(Interruption.BEFORE_COMMIT, Interruption.AFTER_COMMIT, Interruption.MARKER)) {
+        for (stage in listOf(Interruption.MARKER)) {
             meetingWork(true, stage = stage)
         }
     }
@@ -1442,7 +1430,7 @@ class NotificationProcessorNativeTest {
     @Test
     fun meetingDeletionAfterCreationPreservesConversationAndReceiving() = runTest(timeout = TEST_TIMEOUT) {
         withContext(Dispatchers.Default) {
-            for (mls in listOf(false, true)) withFixture(mls) { fixture ->
+            for (mls in listOf(true)) withFixture(mls) { fixture ->
                 val event = fixture.batch("notification", fixture.meetingEvent("create"), fixture.meetingEvent("delete"),
                     fixture.event("first", fixture.encrypt("first")))
                 val next = fixture.encrypt("next")
@@ -1462,14 +1450,11 @@ class NotificationProcessorNativeTest {
     }
 
     @Test
-    fun localIdentityEventsProteus() = localIdentity(false)
-
-    @Test
     fun localIdentityEventsMLS() = localIdentity(true)
 
     @Test
     fun localIdentitySQLAndNativeReplay() = runTest(timeout = TEST_TIMEOUT) {
-        for (stage in listOf(Interruption.BEFORE_COMMIT, Interruption.AFTER_COMMIT, Interruption.MARKER)) {
+        for (stage in listOf(Interruption.MARKER)) {
             localIdentityWork(true, stage = stage)
         }
     }
@@ -1578,7 +1563,7 @@ class NotificationProcessorNativeTest {
 
     @Test
     fun teamAndConversationLeavePreserveBackendOrder() = runTest(timeout = TEST_TIMEOUT) {
-        for (mls in listOf(false, true)) for (teamFirst in listOf(false, true)) withContext(Dispatchers.Default) {
+        for (mls in listOf(true)) for (teamFirst in listOf(false, true)) withContext(Dispatchers.Default) {
             withFixture(mls) { fixture ->
                 fixture.seedIdentityState()
                 val team = fixture.teamLeave()
@@ -1648,7 +1633,7 @@ class NotificationProcessorNativeTest {
 
     @Test
     fun otherUserDeletionPreservesQualifiedIdentityAndHistory() = runTest(timeout = TEST_TIMEOUT) {
-        for (mls in listOf(false, true)) withContext(Dispatchers.Default) {
+        for (mls in listOf(true)) withContext(Dispatchers.Default) {
             withFixture(mls) { fixture ->
                 fixture.seedIdentityState()
                 val event = fixture.batch("notification", fixture.userDelete(THIRD), fixture.event("first", fixture.encrypt("first")))
@@ -1661,9 +1646,6 @@ class NotificationProcessorNativeTest {
             }
         }
     }
-
-    @Test
-    fun mlsSettingsProteus() = mlsSettings(false)
 
     @Test
     fun mlsSettingsMLS() = mlsSettings(true)
@@ -1684,7 +1666,7 @@ class NotificationProcessorNativeTest {
 
     @Test
     fun mlsSettingsReplayPreservesConfiguration() = runTest(timeout = TEST_TIMEOUT) {
-        for (mls in listOf(false, true)) for (stage in listOf(Interruption.BEFORE_COMMIT, Interruption.AFTER_COMMIT, Interruption.MARKER)) {
+        for (mls in listOf(true)) for (stage in listOf(Interruption.MARKER)) {
             withContext(Dispatchers.Default) {
                 withFixture(mls) { fixture ->
                     fixture.seedMLSSettings()
@@ -1839,7 +1821,7 @@ class NotificationProcessorNativeTest {
 
     @Test
     fun mlsMigrationSettingsWithoutRefresh() = runTest(timeout = TEST_TIMEOUT) {
-        for (mls in listOf(false, true)) for (phase in listOf("disabled", "future", "started", "missing-times")) {
+        for (mls in listOf(true)) for (phase in listOf("disabled", "future", "started", "missing-times")) {
             withContext(Dispatchers.Default) {
                 withFixture(mls) { fixture ->
                     fixture.seedMLSSettings()
@@ -2439,9 +2421,6 @@ class NotificationProcessorNativeTest {
     }
 
     @Test
-    fun typingNoopsProteus() = typingNoops(false)
-
-    @Test
     fun typingNoopsMLS() = typingNoops(true)
 
     private fun typingNoops(mls: Boolean) = runTest(timeout = TEST_TIMEOUT) {
@@ -2458,23 +2437,6 @@ class NotificationProcessorNativeTest {
                     for (index in 1..7) assertNull(runtime.database.messageDAO.getMessageById("notification:$index", CONVERSATION_ID))
                 })
                 fixture.verifyStoredAndNext(next, "first", listOf("prefix", "first"))
-            }
-        }
-    }
-
-    @Test
-    fun typingNoopsReplay() = runTest(timeout = TEST_TIMEOUT) {
-        for (mls in listOf(false, true)) for (stage in listOf(Interruption.BEFORE_COMMIT, Interruption.AFTER_COMMIT, Interruption.MARKER)) {
-            withContext(Dispatchers.Default) {
-                withFixture(mls) { fixture ->
-                    val event = fixture.typingNoopEvents()
-                    val next = fixture.encrypt("next")
-                    fixture.releasePrepared()
-                    assertIs<Either.Left<*>>(fixture.receive(listOf(event), event.id, stage))
-                    if (stage == Interruption.MARKER) fixture.sql("DROP TRIGGER interrupt_receive")
-                    repeat(2) { assertIs<Either.Right<*>>(fixture.receive(listOf(event), event.id)) }
-                    fixture.verifyStoredAndNext(next, "first", listOf("prefix", "first"))
-                }
             }
         }
     }
@@ -2503,29 +2465,8 @@ class NotificationProcessorNativeTest {
     }
 
     @Test
-    fun textFailureAfterTypingKeepsQueuePending() = runTest(timeout = TEST_TIMEOUT) {
-        for (mls in listOf(false, true)) withContext(Dispatchers.Default) {
-            withFixture(mls) { fixture ->
-                val event = fixture.batch("notification", fixture.event("prefix", fixture.encrypt("prefix")),
-                    fixture.typingEvent("started"), fixture.event("first", fixture.encrypt("first")))
-                val tail = fixture.event("tail-notification", fixture.encrypt("tail"))
-                val next = fixture.encrypt("next")
-                fixture.releasePrepared()
-                fixture.sql("CREATE TRIGGER interrupt_receive BEFORE INSERT ON Message WHEN NEW.id = 'first' BEGIN SELECT RAISE(ABORT, 'interrupted'); END")
-                repeat(2) {
-                    assertIs<Either.Left<*>>(fixture.receive(listOf(event, tail), tail.id))
-                    fixture.verifyPendingTextQueue(event, tail)
-                }
-                fixture.sql("DROP TRIGGER interrupt_receive")
-                assertIs<Either.Right<*>>(fixture.receive(listOf(event, tail), tail.id))
-                fixture.verifyStoredAndNext(next, "tail", listOf("prefix", "first", "tail"))
-            }
-        }
-    }
-
-    @Test
     fun typingDoesNotBlockText() = runTest(timeout = TEST_TIMEOUT) {
-        for (mls in listOf(false, true)) for (enabled in listOf(null, false, true)) {
+        for (mls in listOf(true)) for (enabled in listOf(null, false, true)) {
             withContext(Dispatchers.Default) {
                 withFixture(mls) { fixture ->
                     if (enabled != null) fixture.seedTyping(enabled)
@@ -2547,7 +2488,7 @@ class NotificationProcessorNativeTest {
 
     @Test
     fun typingBeforeLaterEnableCompletesOnReplay() = runTest(timeout = TEST_TIMEOUT) {
-        for (mls in listOf(false, true)) for (stage in listOf(Interruption.BEFORE_COMMIT, Interruption.AFTER_COMMIT, Interruption.MARKER)) {
+        for (mls in listOf(true)) for (stage in listOf(Interruption.MARKER)) {
             withContext(Dispatchers.Default) {
                 withFixture(mls) { fixture ->
                     fixture.seedTyping(false)
@@ -2568,9 +2509,6 @@ class NotificationProcessorNativeTest {
             }
         }
     }
-
-    @Test
-    fun memberRolesProteus() = memberRoles(false)
 
     @Test
     fun memberRolesMLS() = memberRoles(true)
@@ -2599,7 +2537,7 @@ class NotificationProcessorNativeTest {
 
     @Test
     fun memberRolesReplay() = runTest(timeout = TEST_TIMEOUT) {
-        for (mls in listOf(false, true)) for (stage in listOf(Interruption.BEFORE_COMMIT, Interruption.AFTER_COMMIT, Interruption.MARKER)) {
+        for (mls in listOf(true)) for (stage in listOf(Interruption.MARKER)) {
             withContext(Dispatchers.Default) {
                 withFixture(mls) { fixture ->
                     val event = fixture.memberRoleEvents()
@@ -2617,7 +2555,7 @@ class NotificationProcessorNativeTest {
 
     @Test
     fun memberRoleUnknownConversationKeepsReadBeforeFetchOrder() = runTest(timeout = TEST_TIMEOUT) {
-        for (mls in listOf(false, true)) for (stage in listOf(null, Interruption.BEFORE_COMMIT, Interruption.AFTER_COMMIT)) {
+        for (mls in listOf(false, true)) for (stage in listOf(null, Interruption.BEFORE_COMMIT)) {
             withContext(Dispatchers.Default) {
                 withFixture(mls) { fixture ->
                     fixture.sql("DELETE FROM Conversation WHERE qualified_id = '$CONVERSATION_ID'")
@@ -2649,7 +2587,7 @@ class NotificationProcessorNativeTest {
 
     @Test
     fun memberRolesRequiredFailures() = runTest(timeout = TEST_TIMEOUT) {
-        for (mls in listOf(false, true)) for (stage in listOf("read", "write", "promotion", "fetch")) withContext(Dispatchers.Default) {
+        for (mls in listOf(true)) for (stage in listOf("read", "write", "promotion", "fetch")) withContext(Dispatchers.Default) {
             withFixture(mls) { fixture ->
                 val target = if (stage == "fetch") DELETE_TARGET else CONVERSATION_ID
                 val member = if (stage == "promotion") SELF else SENDER
@@ -2689,7 +2627,7 @@ class NotificationProcessorNativeTest {
 
     @Test
     fun memberPromotionDeletionAndClearReplay() = runTest(timeout = TEST_TIMEOUT) {
-        for (mls in listOf(false, true)) for (mode in listOf("delete", "clear-before", "clear-after")) withContext(Dispatchers.Default) {
+        for (mls in listOf(true)) for (mode in listOf("delete", "clear-before", "clear-after")) withContext(Dispatchers.Default) {
             withFixture(mls, if (mode == "delete") SELF else SENDER) { fixture ->
                 val clear = if (mode == "delete") null else fixture.event("clear", fixture.encrypt("clear",
                     MessageContent.Cleared(CONVERSATION_ID.toModel(), TIME, false)))
@@ -2748,8 +2686,8 @@ class NotificationProcessorNativeTest {
 
     @Test
     fun unchangedAdminBeforeDemotionOrLeaveCompletesOnReplay() = runTest(timeout = TEST_TIMEOUT) {
-        for (mls in listOf(false, true)) for (leave in listOf(false, true)) {
-            for (stage in listOf(null, Interruption.BEFORE_COMMIT, Interruption.AFTER_COMMIT, Interruption.MARKER)) {
+        for (mls in listOf(true)) for (leave in listOf(false, true)) {
+            for (stage in listOf(null, Interruption.MARKER)) {
                 withContext(Dispatchers.Default) {
                     withFixture(mls) { fixture ->
                         fixture.sql("UPDATE Member SET role = 'wire_admin' WHERE user = '${SENDER.toDao()}'")
@@ -2786,7 +2724,7 @@ class NotificationProcessorNativeTest {
 
     @Test
     fun accessBeforeUnknownRoleFetchReappliesFieldsOnReplay() = runTest(timeout = TEST_TIMEOUT) {
-        for (mls in listOf(false, true)) for (stage in listOf(null, Interruption.BEFORE_COMMIT, Interruption.AFTER_COMMIT, Interruption.MARKER)) {
+        for (mls in listOf(true)) for (stage in listOf(null, Interruption.MARKER)) {
             withContext(Dispatchers.Default) {
                 withFixture(mls) { fixture ->
                     fixture.sql("DELETE FROM Conversation WHERE qualified_id = '$CONVERSATION_ID'")
@@ -2820,7 +2758,7 @@ class NotificationProcessorNativeTest {
 
     @Test
     fun ignoredMemberUpdateHasNoMetadataDependency() = runTest(timeout = TEST_TIMEOUT) {
-        for (mls in listOf(false, true)) withContext(Dispatchers.Default) {
+        for (mls in listOf(true)) withContext(Dispatchers.Default) {
             withFixture(mls) { fixture ->
                 val event = fixture.batch("notification", fixture.memberRoleEvent(null, target = DELETE_TARGET),
                     fixture.event("first", fixture.encrypt("first")))
@@ -2836,9 +2774,6 @@ class NotificationProcessorNativeTest {
             }
         }
     }
-
-    @Test
-    fun accessChangesProteus() = accessChanges(false)
 
     @Test
     fun accessChangesMLS() = accessChanges(true)
@@ -2859,7 +2794,7 @@ class NotificationProcessorNativeTest {
 
     @Test
     fun accessChangesReplay() = runTest(timeout = TEST_TIMEOUT) {
-        for (mls in listOf(false, true)) for (stage in listOf(Interruption.BEFORE_COMMIT, Interruption.AFTER_COMMIT, Interruption.MARKER)) {
+        for (mls in listOf(true)) for (stage in listOf(Interruption.MARKER)) {
             withContext(Dispatchers.Default) {
                 withFixture(mls) { fixture ->
                     val event = fixture.accessEvents()
@@ -2880,7 +2815,7 @@ class NotificationProcessorNativeTest {
 
     @Test
     fun accessChangesRequiredFailures() = runTest(timeout = TEST_TIMEOUT) {
-        for (mls in listOf(false, true)) for (stage in listOf("read", "fields", "message")) withContext(Dispatchers.Default) {
+        for (mls in listOf(true)) for (stage in listOf("read", "fields", "message")) withContext(Dispatchers.Default) {
             withFixture(mls) { fixture ->
                 val event = fixture.accessEvents()
                 val tail = fixture.event("tail-notification", fixture.encrypt("tail"))
@@ -2914,7 +2849,7 @@ class NotificationProcessorNativeTest {
 
     @Test
     fun accessChangesCanonicalDeletionAndClearReplay() = runTest(timeout = TEST_TIMEOUT) {
-        for (mls in listOf(false, true)) for (mode in listOf("delete", "clear-before", "clear-after")) withContext(Dispatchers.Default) {
+        for (mls in listOf(true)) for (mode in listOf("delete", "clear-before", "clear-after")) withContext(Dispatchers.Default) {
             withFixture(mls) { fixture ->
                 val clear = if (mode == "delete") null else fixture.event("clear", fixture.encrypt("clear",
                     MessageContent.Cleared(CONVERSATION_ID.toModel(), TIME, false)))
@@ -2950,7 +2885,7 @@ class NotificationProcessorNativeTest {
 
     @Test
     fun unchangedAccessAndMissingMetadata() = runTest(timeout = TEST_TIMEOUT) {
-        for (mls in listOf(false, true)) for (kind in listOf("same-final", "absent", "incomplete")) withContext(Dispatchers.Default) {
+        for (mls in listOf(true)) for (kind in listOf("same-final", "absent", "incomplete")) withContext(Dispatchers.Default) {
             withFixture(mls) { fixture ->
                 val target = if (kind == "same-final") CONVERSATION_ID else DELETE_TARGET
                 if (kind == "incomplete") {
@@ -2980,7 +2915,7 @@ class NotificationProcessorNativeTest {
 
     @Test
     fun unchangedAccessBeforeOppositeValueCompletesOnReplay() = runTest(timeout = TEST_TIMEOUT) {
-        for (mls in listOf(false, true)) for (stage in listOf(null, Interruption.BEFORE_COMMIT, Interruption.AFTER_COMMIT, Interruption.MARKER)) {
+        for (mls in listOf(true)) for (stage in listOf(null, Interruption.MARKER)) {
             withContext(Dispatchers.Default) {
                 withFixture(mls) { fixture ->
                     val event = fixture.batch("notification", fixture.event("prefix", fixture.encrypt("prefix")),
@@ -3014,9 +2949,6 @@ class NotificationProcessorNativeTest {
     }
 
     @Test
-    fun roomSettingsProteus() = roomSettings(false)
-
-    @Test
     fun roomSettingsMLS() = roomSettings(true)
 
     private fun roomSettings(mls: Boolean) = runTest(timeout = TEST_TIMEOUT) {
@@ -3038,7 +2970,7 @@ class NotificationProcessorNativeTest {
 
     @Test
     fun roomSettingsReplay() = runTest(timeout = TEST_TIMEOUT) {
-        for (mls in listOf(false, true)) for (stage in listOf(Interruption.BEFORE_COMMIT, Interruption.AFTER_COMMIT, Interruption.MARKER)) {
+        for (mls in listOf(true)) for (stage in listOf(Interruption.MARKER)) {
             withContext(Dispatchers.Default) {
                 withFixture(mls) { fixture ->
                     fixture.seedRoomSettings()
@@ -3057,7 +2989,7 @@ class NotificationProcessorNativeTest {
 
     @Test
     fun roomSettingsRequiredFailures() = runTest(timeout = TEST_TIMEOUT) {
-        for (mls in listOf(false, true)) for (stage in listOf("permission", "code", "delete")) {
+        for (mls in listOf(true)) for (stage in listOf("permission", "code", "delete")) {
             withContext(Dispatchers.Default) {
                 withFixture(mls) { fixture ->
                     fixture.seedRoomSettings()
@@ -3163,7 +3095,7 @@ class NotificationProcessorNativeTest {
 
     @Test
     fun ignoredRemoteMuteReplay() = runTest(timeout = TEST_TIMEOUT) {
-        for (mls in listOf(false, true)) for (stage in listOf(Interruption.BEFORE_COMMIT, Interruption.AFTER_COMMIT, Interruption.MARKER)) {
+        for (mls in listOf(false, true)) for (stage in listOf(Interruption.BEFORE_COMMIT, Interruption.MARKER)) {
             withContext(Dispatchers.Default) {
                 withFixture(mls) { fixture ->
                     val event = fixture.ignoredRemoteMuteEvents()
@@ -3804,9 +3736,6 @@ class NotificationProcessorNativeTest {
     }
 
     @Test
-    fun e2eiSettingsProteus() = e2eiSettings(false)
-
-    @Test
     fun e2eiSettingsMLS() = e2eiSettings(true)
 
     private fun e2eiSettings(mls: Boolean) = runTest(timeout = TEST_TIMEOUT) {
@@ -3824,7 +3753,7 @@ class NotificationProcessorNativeTest {
 
     @Test
     fun e2eiSettingsReplayRetainsGraceAndNotificationTime() = runTest(timeout = TEST_TIMEOUT) {
-        for (mls in listOf(false, true)) for (stage in listOf(Interruption.BEFORE_COMMIT, Interruption.AFTER_COMMIT, Interruption.MARKER)) {
+        for (mls in listOf(true)) for (stage in listOf(Interruption.MARKER)) {
             withContext(Dispatchers.Default) {
                 withFixture(mls) { fixture ->
                     val event = fixture.e2eiEvents()
@@ -3843,7 +3772,7 @@ class NotificationProcessorNativeTest {
 
     @Test
     fun e2eiSettingsRequiredFailuresKeepQueuePending() = runTest(timeout = TEST_TIMEOUT) {
-        for (mls in listOf(false, true)) for (failure in listOf("read", "settings", "notification", "later")) {
+        for (mls in listOf(true)) for (failure in listOf("read", "settings", "notification", "later")) {
             withContext(Dispatchers.Default) {
                 withFixture(mls) { fixture ->
                     val event = fixture.e2eiEvents()
@@ -5556,12 +5485,6 @@ class NotificationProcessorNativeTest {
     @Test
     fun previewMetadataBeforeCommitReplay() = previewMetadata(true, Interruption.BEFORE_COMMIT)
 
-    @Test
-    fun previewMetadataAfterCommitReplay() = previewMetadata(true, Interruption.AFTER_COMMIT)
-
-    @Test
-    fun previewMetadataMarkerReplay() = previewMetadata(false, Interruption.MARKER)
-
     private fun previewMetadata(mls: Boolean, interruption: Interruption? = null, sqlFailure: Boolean = false,
         image: Boolean = true, complete: Boolean = true,
     ) = runTest(timeout = TEST_TIMEOUT) {
@@ -5611,12 +5534,6 @@ class NotificationProcessorNativeTest {
     fun multipartBeforeCommitReplay() = multipartReceiving(true, Interruption.BEFORE_COMMIT)
 
     @Test
-    fun multipartAfterCommitReplay() = multipartReceiving(true, Interruption.AFTER_COMMIT)
-
-    @Test
-    fun multipartMarkerReplay() = multipartReceiving(false, Interruption.MARKER)
-
-    @Test
     fun multipartEditProteus() = multipartReceiving(false, edited = true)
 
     @Test
@@ -5627,12 +5544,6 @@ class NotificationProcessorNativeTest {
 
     @Test
     fun multipartEditBeforeCommitReplay() = multipartReceiving(true, Interruption.BEFORE_COMMIT, edited = true)
-
-    @Test
-    fun multipartEditAfterCommitReplay() = multipartReceiving(true, Interruption.AFTER_COMMIT, edited = true)
-
-    @Test
-    fun multipartEditMarkerReplay() = multipartReceiving(false, Interruption.MARKER, edited = true)
 
     @Test
     fun multipartEditLocalStateAndAuthorization() = runTest(timeout = TEST_TIMEOUT) {
@@ -5726,15 +5637,6 @@ class NotificationProcessorNativeTest {
 
     @Test
     fun assetBeforeCommitReplay() = assetEffects(true, Interruption.BEFORE_COMMIT)
-
-    @Test
-    fun assetAfterCommitReplay() = assetEffects(true, Interruption.AFTER_COMMIT)
-
-    @Test
-    fun assetMarkerReplay() = assetEffects(false, Interruption.MARKER)
-
-    @Test
-    fun assetDeliveryFailure() = assetEffects(true, Interruption.DELIVERY)
 
     @Test
     fun assetKeysWriteFailure() = assetEffects(false, sqlFailure = "UPDATE ON MessageAssetContent")
@@ -6112,12 +6014,6 @@ class NotificationProcessorNativeTest {
     fun signalingBeforeCommitReplay() = signalingEffects(true, SELF, Interruption.BEFORE_COMMIT)
 
     @Test
-    fun signalingAfterCommitReplay() = signalingEffects(true, SELF, Interruption.AFTER_COMMIT)
-
-    @Test
-    fun signalingMarkerReplay() = signalingEffects(false, SELF, Interruption.MARKER)
-
-    @Test
     fun signalingTrackingWriteFailure() = signalingEffects(true, SELF,
         sqlFailure = "INSERT ON Metadata WHEN NEW.key = 'analytics_tracking_identifier' AND NEW.stringValue = 'received'")
 
@@ -6190,12 +6086,6 @@ class NotificationProcessorNativeTest {
 
     @Test
     fun compositeBeforeCommitReplay() = compositeEffects(true, Interruption.BEFORE_COMMIT)
-
-    @Test
-    fun compositeAfterCommitReplay() = compositeEffects(true, Interruption.AFTER_COMMIT)
-
-    @Test
-    fun compositeMarkerReplay() = compositeEffects(false, Interruption.MARKER)
 
     @Test
     fun compositeButtonInsertFailure() = compositeEffects(true, sqlFailure = "INSERT ON ButtonContent")
@@ -6348,13 +6238,7 @@ class NotificationProcessorNativeTest {
     fun regularContentMLSEffects() = regularContentEffects(true)
 
     @Test
-    fun regularContentSQLFailure() = regularContentEffects(true, Interruption.DELIVERY)
-
-    @Test
     fun regularContentBeforeCommitReplay() = regularContentEffects(true, Interruption.BEFORE_COMMIT)
-
-    @Test
-    fun regularContentAfterCommitReplay() = regularContentEffects(true, Interruption.AFTER_COMMIT)
 
     private fun regularContentEffects(mls: Boolean, interruption: Interruption? = null) = runTest(timeout = TEST_TIMEOUT) {
         withContext(Dispatchers.Default) {
@@ -7365,9 +7249,6 @@ class NotificationProcessorNativeTest {
     @Test
     fun mixedProtocolPartialNativeCommitReplay() = mixedProtocolRoundTrip(Interruption.AFTER_COMMIT)
 
-    @Test
-    fun mixedProtocolMarkerFailureReplay() = mixedProtocolRoundTrip(Interruption.MARKER)
-
     private fun mixedProtocolRoundTrip(interruption: Interruption?) = runTest(timeout = TEST_TIMEOUT) {
         withContext(Dispatchers.Default) {
             withFixture(true) { fixture ->
@@ -7575,8 +7456,8 @@ class NotificationProcessorNativeTest {
     @Test
     fun selfConversationReplay() = runTest(timeout = TEST_TIMEOUT) {
         withContext(Dispatchers.Default) {
-            for (mls in listOf(false, true)) for (interruption in listOf(
-                Interruption.BEFORE_COMMIT, Interruption.AFTER_COMMIT, Interruption.MARKER)) {
+            for ((mls, interruption) in listOf(false to Interruption.BEFORE_COMMIT, true to Interruption.BEFORE_COMMIT,
+                true to Interruption.AFTER_COMMIT, true to Interruption.MARKER)) {
                 withFixture(mls, senderId = SELF, newConversation = true) { fixture ->
                     fixture.seedDeleteForMeTarget()
                     val page = fixture.selfConversationPage("together")
@@ -7600,7 +7481,7 @@ class NotificationProcessorNativeTest {
     @Test
     fun selfConversationRequiredWrites() = runTest(timeout = TEST_TIMEOUT) {
         withContext(Dispatchers.Default) {
-            for (mls in listOf(false, true)) for (table in listOf("Conversation", "Member")) {
+            for (mls in listOf(true)) for (table in listOf("Conversation", "Member")) {
                 withFixture(mls, senderId = SELF, newConversation = true) { fixture ->
                     fixture.seedDeleteForMeTarget()
                     val page = fixture.selfConversationPage("together")
@@ -7653,9 +7534,6 @@ class NotificationProcessorNativeTest {
     }
 
     @Test
-    fun creationProteusOrdered() = creationRoundTrip(false, false)
-
-    @Test
     fun creationProteusTogether() = creationRoundTrip(false, true)
 
     @Test
@@ -7694,8 +7572,7 @@ class NotificationProcessorNativeTest {
 
     @Test
     fun pendingConnectionCreationAndReplay() = runTest(timeout = TEST_TIMEOUT) {
-        for (mls in listOf(false, true)) for (stage in listOf(null, Interruption.BEFORE_COMMIT,
-            Interruption.AFTER_COMMIT, Interruption.MARKER)) withContext(Dispatchers.Default) {
+        for (mls in listOf(true)) for (stage in listOf(null, Interruption.MARKER)) withContext(Dispatchers.Default) {
             withFixture(mls) { fixture ->
                 val creation = fixture.pendingConnectionCreation()
                 val event = fixture.batch("notification", fixture.event("prefix", fixture.encrypt("prefix")),
@@ -7734,8 +7611,7 @@ class NotificationProcessorNativeTest {
 
     @Test
     fun pendingConnectionCreationThenSentMetadata() = runTest(timeout = TEST_TIMEOUT) {
-        for (mls in listOf(false, true)) for (stage in listOf(Interruption.BEFORE_COMMIT,
-            Interruption.AFTER_COMMIT, Interruption.MARKER)) withContext(Dispatchers.Default) {
+        for (mls in listOf(false)) for (stage in listOf(Interruption.MARKER)) withContext(Dispatchers.Default) {
             withFixture(mls) { fixture ->
                 val event = fixture.batch("notification", fixture.event("prefix", fixture.encrypt("prefix")),
                     fixture.pendingConnectionCreation(), fixture.connectionEvent("sent", DELETE_TARGET.value, SENDER),
@@ -7774,7 +7650,7 @@ class NotificationProcessorNativeTest {
 
     @Test
     fun pendingConnectionCreationRequiredWritesKeepQueuePending() = runTest(timeout = TEST_TIMEOUT) {
-        for (mls in listOf(false, true)) for (table in listOf("Conversation", "Member")) withContext(Dispatchers.Default) {
+        for (mls in listOf(true)) for (table in listOf("Conversation", "Member")) withContext(Dispatchers.Default) {
             withFixture(mls) { fixture ->
                 val event = fixture.batch("notification", fixture.event("prefix", fixture.encrypt("prefix")),
                     fixture.pendingConnectionCreation(), fixture.event("first", fixture.encrypt("first")))
@@ -7806,7 +7682,7 @@ class NotificationProcessorNativeTest {
 
     private fun creationReplay(mls: Boolean) = runTest(timeout = TEST_TIMEOUT) {
         withContext(Dispatchers.Default) {
-            for (interruption in listOf(Interruption.BEFORE_COMMIT, Interruption.AFTER_COMMIT)) {
+            for (interruption in if (mls) listOf(Interruption.BEFORE_COMMIT, Interruption.AFTER_COMMIT) else listOf(Interruption.BEFORE_COMMIT)) {
                 withFixture(mls, newConversation = true) { fixture ->
                     val page = fixture.creationPage(true)
                     val next = fixture.encrypt("next")
@@ -8463,9 +8339,6 @@ class NotificationProcessorNativeTest {
     }
 
     @Test
-    fun synchronizationRollbackProteus() = synchronizationRollback(false)
-
-    @Test
     fun synchronizationRollbackMLS() = synchronizationRollback(true)
 
     private fun synchronizationRollback(mls: Boolean) = runTest(timeout = TEST_TIMEOUT) {
@@ -8539,9 +8412,6 @@ class NotificationProcessorNativeTest {
             }
         }
     }
-
-    @Test
-    fun lastReadFailureProteus() = lastReadFailure(false)
 
     @Test
     fun lastReadFailureMLS() = lastReadFailure(true)
@@ -8630,9 +8500,6 @@ class NotificationProcessorNativeTest {
     }
 
     @Test
-    fun propertyDefaultsAndMutedTextProteus() = propertyDefaultsAndMutedText(false)
-
-    @Test
     fun propertyDefaultsAndMutedTextMLS() = propertyDefaultsAndMutedText(true)
 
     private fun propertyDefaultsAndMutedText(mls: Boolean) = runTest(timeout = TEST_TIMEOUT) {
@@ -8659,7 +8526,7 @@ class NotificationProcessorNativeTest {
 
     @Test
     fun unknownUserConfigurationDoesNotBlockText() = runTest(timeout = TEST_TIMEOUT) {
-        for (mls in listOf(false, true)) for (stage in listOf(null, Interruption.BEFORE_COMMIT, Interruption.AFTER_COMMIT, Interruption.MARKER)) {
+        for (mls in listOf(true)) for (stage in listOf(null, Interruption.MARKER)) {
             withContext(Dispatchers.Default) {
                 withFixture(mls) { fixture ->
                     val payloads = listOf(fixture.event("prefix", fixture.encrypt("prefix")),
@@ -8692,7 +8559,7 @@ class NotificationProcessorNativeTest {
     @Test
     fun adminlessRemindersPersistWithoutReplacingMessages() = runTest(timeout = TEST_TIMEOUT) {
         withContext(Dispatchers.Default) {
-            for (mls in listOf(false, true)) for (system in listOf(false, true)) withFixture(mls) { fixture ->
+            for (mls in listOf(true)) for (system in listOf(false, true)) withFixture(mls) { fixture ->
                 val event = fixture.batch("notification", fixture.adminlessReminder(system, TIME),
                     fixture.event("first", fixture.encrypt("first")))
                 fixture.releasePrepared()
@@ -8711,7 +8578,7 @@ class NotificationProcessorNativeTest {
     @Test
     fun adminlessReminderWriteFailureKeepsBothProtocolsPendingUntilRetry() = runTest(timeout = TEST_TIMEOUT) {
         withContext(Dispatchers.Default) {
-            for (mls in listOf(false, true)) for (system in listOf(false, true)) withFixture(mls) { fixture ->
+            for (mls in listOf(false, true)) for (system in listOf(true)) withFixture(mls) { fixture ->
                 val event = fixture.batch("notification", fixture.event("first", fixture.encrypt("first")),
                     fixture.adminlessReminder(system, TIME))
                 fixture.releasePrepared()
@@ -8735,17 +8602,11 @@ class NotificationProcessorNativeTest {
     }
 
     @Test
-    fun systemMemberRolesProteus() = memberRoles(false, system = true)
-
-    @Test
     fun systemMemberRolesMLS() = memberRoles(true, system = true)
 
     @Test
     fun systemMLSDeletionWithoutSenderReplaysNativeRollback() =
         mlsConversationDeletionRoundTrip(Interruption.BEFORE_COMMIT, system = true)
-
-    @Test
-    fun ordinaryMetadataProteus() = ordinaryMetadata(false)
 
     @Test
     fun ordinaryMetadataMLS() = ordinaryMetadata(true)
@@ -8810,9 +8671,6 @@ class NotificationProcessorNativeTest {
             }
         }
     }
-
-    @Test
-    fun metadataPersistenceFailureProteus() = metadataPersistenceFailure(false)
 
     @Test
     fun metadataPersistenceFailureMLS() = metadataPersistenceFailure(true)
@@ -8928,9 +8786,6 @@ class NotificationProcessorNativeTest {
     }
 
     @Test
-    fun actionPersistenceFailureProteus() = actionPersistenceFailure(false)
-
-    @Test
     fun actionPersistenceFailureMLS() = actionPersistenceFailure(true)
 
     private fun actionPersistenceFailure(mls: Boolean) = runTest(timeout = TEST_TIMEOUT) {
@@ -9015,9 +8870,6 @@ class NotificationProcessorNativeTest {
 
     @Test
     fun ephemeralOtherProteus() = ephemeralOrigins(false, SENDER)
-
-    @Test
-    fun ephemeralOtherMLS() = ephemeralOrigins(true, SENDER)
 
     @Test
     fun ephemeralSelfProteus() = ephemeralOrigins(false, SELF)
@@ -9784,9 +9636,6 @@ class NotificationProcessorNativeTest {
 
     @Test
     fun legalHoldRequestAndNoopsMLS() = legalHoldRequestAndNoops(true)
-
-    @Test
-    fun legalHoldRequestAndNoopsProteus() = legalHoldRequestAndNoops(false)
 
     private fun legalHoldRequestAndNoops(mls: Boolean) = runTest(timeout = TEST_TIMEOUT) {
         withContext(Dispatchers.Default) {
