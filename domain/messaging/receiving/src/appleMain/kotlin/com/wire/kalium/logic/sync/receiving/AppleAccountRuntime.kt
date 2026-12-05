@@ -59,7 +59,6 @@ import com.wire.kalium.usernetwork.ExistingAccountSessionManager
 import com.wire.kalium.util.InternalKaliumApi
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CloseableCoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -72,7 +71,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.job
-import kotlinx.coroutines.newSingleThreadContext
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import okio.FileSystem
@@ -123,7 +121,7 @@ public class AppleAccountRuntime private constructor(
         private set
 
     private var openedDatabase: UserDatabaseBuilder? = null
-    private var sqlDispatcher: CloseableCoroutineDispatcher? = null
+    private var sqlDispatcher: SqlThreadDispatcher? = null
     private var openedNetwork: AuthenticatedNetworkContainer? = null
     private var pkiHttpClient: HttpClient? = null
     private var openedProteus: CoreCryptoCentral? = null
@@ -158,7 +156,7 @@ public class AppleAccountRuntime private constructor(
         try {
             // The pinned native SQLite driver binds a transaction to its thread. A limited
             // parallelism view alone can resume on another thread after network suspension.
-            val dispatcher = newSingleThreadContext("nse-sql").also { sqlDispatcher = it }
+            val dispatcher = SqlThreadDispatcher("nse-sql").also { sqlDispatcher = it }
             val entity = UserIDEntity(userId.value, userId.domain)
             openedDatabase = existingUserDatabaseBuilder(
                 "$root/storage", entity, dispatcher, preferences.passphraseStorage.existingUserDatabaseSecret(entity)
