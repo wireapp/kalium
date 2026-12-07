@@ -4,7 +4,7 @@
 # dependencies = ["boto3", "defusedxml"]
 # ///
 # Copied from wireapp/core-crypto@33a65c8c906f3a0bda9352a3c33ce62eae189fdf scripts/wire-maven.py.
-# Adapted for Kalium: group, key prefix and the --unlist-version option.
+# Adapted for Kalium: group, key prefix, defusedxml and an https-only CDN URL.
 """Check a staged Maven repository, and release it to maven.wire.com.
 
 Usage:
@@ -13,7 +13,6 @@ Usage:
     scripts/release/wire-maven.py release REPO --version VERSION [--bucket BUCKET]
                                        [--key-prefix PREFIX] [--public-url URL] [--jobs N]
                                        [--dry-run]
-                                       [--unlist-version VERSION ...]
 
 REPO is a local Maven repository as Gradle's `publishAllPublicationsToMavenCentralStagingRepository`
 writes it: `com/wire/kalium/<artifact>/<version>/<files>`. Gradle also writes
@@ -33,8 +32,7 @@ and one with different content is a hard error. A release uploads, in order:
 2. the descriptors, `.module` before `.pom`, and those of aggregating modules (the KMP
    root) last. A build resolves a version through its descriptor, so until the descriptor
    exists, a partly uploaded version looks unpublished rather than broken;
-3. each artifact's `maven-metadata.xml`, now listing the new version and no version named
-   by --unlist-version (for a version whose files were never published).
+3. each artifact's `maven-metadata.xml`, now listing the new version.
 
 Uploads run concurrently (see --jobs), but only within a step: each step starts once the
 previous one has finished, and stops the release if any of its uploads failed.
@@ -281,16 +279,9 @@ def _text(element: ET.Element | None) -> str | None:
 
 
 def merge_metadata(
-    existing: bytes | None,
-    group: str,
-    artifact_id: str,
-    version: str,
-    now: datetime,
-    unlist: frozenset[str] = frozenset(),
+    existing: bytes | None, group: str, artifact_id: str, version: str, now: datetime
 ) -> bytes | None:
     """`maven-metadata.xml` listing `version` as well, or None if `existing` already lists it.
-
-    Versions in `unlist` are dropped from the listing.
 
     `<latest>` and `<release>` both name the highest listed version that is not a
     pre-release. Versions copied by hand from Maven Central may include pre-releases; they
@@ -310,10 +301,8 @@ def merge_metadata(
             for child in ([] if listed is None else listed)
             if (text := _text(child))
         ]
-        kept = [v for v in versions if v not in unlist]
-        if version in kept and kept == versions:
+        if version in versions:
             return None
-        versions = kept
     versions = sorted({*versions, version}, key=version_key)
     releases = [v for v in versions if not is_prerelease(v)]
 
@@ -454,7 +443,6 @@ class Release:
     cdn: Cdn
     key_prefix: str = ""
     jobs: int = DEFAULT_JOBS
-    unlist: frozenset[str] = frozenset()
     sleep: Callable[[float], None] = time.sleep
     clock: Callable[[], float] = time.monotonic
     now: Callable[[], datetime] = lambda: datetime.now(timezone.utc)
@@ -534,7 +522,6 @@ class Release:
                 artifact_id,
                 self.repo.version,
                 self.now(),
-                self.unlist,
             )
             if merged is None:
                 print(f"{key} already lists {self.repo.version}")
@@ -632,14 +619,6 @@ def main(argv: list[str] | None = None) -> int:
         "--dry-run", action="store_true", help="print uploads instead of making them"
     )
 
-    release.add_argument(
-        "--unlist-version",
-        action="append",
-        default=[],
-        metavar="VERSION",
-        help="drop this version from maven-metadata.xml (repeatable)",
-    )
-
     args = parser.parse_args(argv)
     try:
         repo = load_repo(args.repo, args.group, args.version, args.allowed_prefix)
@@ -665,12 +644,7 @@ def main(argv: list[str] | None = None) -> int:
             )
             cdn = HttpCdn(args.public_url.rstrip("/"))
             Release(
-                repo,
-                bucket,
-                cdn,
-                key_prefix=args.key_prefix,
-                jobs=args.jobs,
-                unlist=frozenset(args.unlist_version),
+                repo, bucket, cdn, key_prefix=args.key_prefix, jobs=args.jobs
             ).run()
     # boto3 fails with a `BotoCoreError` before any upload if, say, it finds no region or
     # credentials.

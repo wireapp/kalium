@@ -118,12 +118,9 @@ jobs:
           aws-region: us-east-1
 
       - name: Upload to Wire Maven
-        # v0.0.9 was abandoned: its maven-metadata.xml entries list files that were never
-        # uploaded. Drop it from the listing. Remove --unlist-version once v0.0.10 is out.
         run: |
           scripts/release/wire-maven.py release build/maven-central-staging \
-            --version "$KALIUM_PUBLISH_VERSION" \
-            --unlist-version 0.0.9
+            --version "$KALIUM_PUBLISH_VERSION"
 
       - name: Wire Maven summary
         if: always()
