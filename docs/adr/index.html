@@ -1774,7 +1774,7 @@ reconciliation.</li>
 preparation. A version the app negotiates later reaches it when the app's sync is next
 live.</li>
 <li>CoreCrypto reports malformed MLS input and provider/store failures as the same
-<code>Other</code> error, so the NSE cannot turn either into a failed-message row.</li>
+<code>Other</code> error. Like the app, the NSE stores a failed-message row for either.</li>
 <li>Saving a CRL does not replace earlier in-memory sources or clear native
 certificate-status caches. An already-used environment can keep a VALID status; a
 fresh environment reads the saved revocation.</li>
