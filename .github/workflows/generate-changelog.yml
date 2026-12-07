@@ -17,6 +17,7 @@ jobs:
     name: Changelog
     if: "!contains(github.ref_name, '-')"
     runs-on: ubuntu-latest
+    timeout-minutes: 10
 
     steps:
       - name: 'Checkout Git repository with history for all branches and tags'

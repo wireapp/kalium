@@ -74,6 +74,7 @@ jobs:
       contents: read
       id-token: write
     runs-on: macos-15
+    timeout-minutes: 120
     if: github.repository == 'wireapp/kalium'
     steps:
       - name: Checkout
