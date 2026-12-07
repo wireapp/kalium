@@ -1,7 +1,7 @@
 #!/usr/bin/env -S uv run --locked --script
 # /// script
 # requires-python = ">=3.10"
-# dependencies = ["boto3"]
+# dependencies = ["boto3", "defusedxml"]
 # ///
 # Copied from wireapp/core-crypto@33a65c8c906f3a0bda9352a3c33ce62eae189fdf scripts/wire-maven.py.
 # Adapted for Kalium: group, key prefix and the --unlist-version option.
@@ -57,7 +57,8 @@ import tempfile
 import time
 import urllib.error
 import urllib.request
-import xml.etree.ElementTree as ET
+# Builds maven-metadata.xml only; every parse goes through defusedxml below.
+import xml.etree.ElementTree as ET  # nosemgrep: python.lang.security.use-defused-xml.use-defused-xml
 from collections.abc import Callable, Iterator
 from concurrent.futures import FIRST_EXCEPTION, ThreadPoolExecutor, wait
 from dataclasses import dataclass, field
@@ -69,6 +70,7 @@ from typing import Any, Protocol
 import boto3
 from botocore.config import Config
 from botocore.exceptions import BotoCoreError, ClientError
+from defusedxml.ElementTree import fromstring as parse_xml
 
 GROUP = "com.wire.kalium"
 # wire-maven-infra: our publishing role may only write keys starting with this prefix.
@@ -296,7 +298,7 @@ def merge_metadata(
     """
     versions: list[str] = []
     if existing is not None:
-        root = ET.fromstring(existing)
+        root = parse_xml(existing)
         found = (_text(_child(root, "groupId")), _text(_child(root, "artifactId")))
         if found != (group, artifact_id):
             raise ReleaseError(
@@ -420,11 +422,16 @@ class HttpCdn:
     # the public CDN instead. That only works because a missing key gets a 404, not a 403.
     base_url: str
 
+    def __post_init__(self) -> None:
+        if not self.base_url.startswith("https://"):
+            raise ReleaseError(f"the CDN URL must use https: {self.base_url}")
+
     def get(self, key: str) -> Published | None:
         # No Accept-Encoding header: a compressed response would carry a weak ETag, which
         # S3 cannot match.
         try:
-            with urllib.request.urlopen(
+            # base_url is checked to be https in __post_init__, and key is a staged path.
+            with urllib.request.urlopen(  # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected
                 f"{self.base_url}/{key}", timeout=30
             ) as response:
                 return Published(response.read(), response.headers.get("ETag"))
