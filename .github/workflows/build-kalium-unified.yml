@@ -204,27 +204,16 @@ jobs:
     name: iOS tests
     if: inputs.run-quality-checks
     needs: [detekt]
-    runs-on: macos-15
-    timeout-minutes: 100
-    steps:
-      - name: Setup Xcode
-        uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1.7.0
-        with:
-          xcode-version: "16.1.0"
-
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
-
-      - name: Setup Java and Gradle
-        uses: ./.github/actions/setup-java-gradle
-
-      - name: Run logic iOS simulator tests
-        env:
-          GITHUB_USER: ${{ github.actor }}
-          GITHUB_TOKEN: ${{ github.token }}
-        run: ./gradlew iosSimulatorArm64Test
+    # Run the iOS suite that develop CI maintains, so a release passes the same gate.
+    permissions:
+      contents: read # required for actions/checkout and repository metadata reads
+      actions: read # required by the called workflow's default permissions
+      issues: read # required to find related pull requests in private repositories
+      checks: write # required to publish unit test check runs
+      pull-requests: write # required to publish pull request comments
+    uses: ./.github/workflows/gradle-ios-tests.yml
+    with:
+      release-gate: true
 
   # ── Build Matrix ───────────────────────────────────────────────
   build:
