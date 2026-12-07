@@ -8,9 +8,17 @@ on:
   push:
     branches:
       - develop
+  workflow_call:
+    inputs:
+      release-gate:
+        description: "Gate a release build: run every iOS test, never reuse a merge-queue result, skip the Datadog upload"
+        required: false
+        type: boolean
+        default: false
 
 concurrency:
-    group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.event.merge_group.head_sha || (github.event_name == 'push' && github.sha) || github.ref }}
+    # A call inherits the caller's workflow name and event. The ref keeps two release tags on one commit apart.
+    group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.event.merge_group.head_sha || (github.event_name == 'push' && format('{0}-{1}', github.ref, github.sha)) || github.ref }}
     cancel-in-progress: true
 
 permissions:
@@ -31,6 +39,7 @@ jobs:
           persist-credentials: false
       - name: Check merge-queue test result
         id: tested-merge
+        if: ${{ !inputs.release-gate }}
         uses: ./.github/actions/skip-tested-merge
 
       - name: Setup Java and Gradle
@@ -124,13 +133,13 @@ jobs:
 
       - name: Build iOS test binaries
         id: build-tests
-        # Develop and manual runs select the full suite, partitioned into disjoint groups.
+        # Release, develop and manual runs select the full suite, partitioned into disjoint groups.
         # PR and merge-queue runs keep using affected-module detection.
         # Link before booting the simulator: together they exceed the runner's memory and swap for hours.
         run: scripts/ios/build-test-binaries.sh
         env:
           IOS_TEST_SHARD: ${{ matrix.shard }}
-          RUN_ALL_TESTS: ${{ github.event_name == 'push' || github.event_name == 'workflow_dispatch' }}
+          RUN_ALL_TESTS: ${{ inputs.release-gate || github.event_name == 'push' || github.event_name == 'workflow_dispatch' }}
           GITHUB_USER: ${{ github.actor }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -275,7 +284,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     needs: gradle-run-tests
-    if: ${{ always() && needs.gradle-run-tests.outputs.skip-tests != 'true' }}
+    # A release call passes no Datadog secret.
+    if: ${{ always() && !inputs.release-gate && needs.gradle-run-tests.outputs.skip-tests != 'true' }}
 
     steps:
       - name: Download tests results

@@ -31,6 +31,9 @@ jobs:
       attestations: write # required for artifact provenance attestations
       artifact-metadata: write # required for artifact provenance metadata
       security-events: write # required for SARIF upload
+      issues: read # required by iOS test result publishing
+      checks: write # required by iOS test result publishing
+      pull-requests: write # required by iOS test result publishing
     uses: ./.github/workflows/build-kalium-unified.yml
     with:
       concurrency-group-suffix: release
