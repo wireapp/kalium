@@ -51,6 +51,7 @@ import io.mockative.any
 import io.mockative.coEvery
 import io.mockative.coVerify
 import io.mockative.eq
+import io.mockative.twice
 import io.mockative.mock
 import io.mockative.once
 import kotlinx.coroutines.flow.flowOf
@@ -162,6 +163,24 @@ class MLSMigratorTest {
         coVerify {
             arrangement.systemMessageInserter.insertProtocolChangedDuringACallSystemMessage(any(), any())
         }
+    }
+
+    @Test
+    fun givenTwoTeamConversations_whenMigrating_thenEachIsMigratedInItsOwnTransaction() = runTest {
+        val (arrangement, migrator) = Arrangement()
+            .withGetProteusTeamConversationsReturning(listOf(TestConversation.ID, TestConversation.ID.copy(value = "other")))
+            .withUpdateProtocolReturns()
+            .withGetConversationProtocolInfoReturning(Arrangement.MIXED_PROTOCOL_INFO)
+            .withEstablishGroupSucceeds(Arrangement.SUCCESSFUL_ADDITION_RESULT)
+            .withGetConversationMembersReturning(Arrangement.MEMBERS.right())
+            .withoutAnyEstablishedCall()
+            .arrange()
+
+        migrator.migrateProteusConversations().shouldSucceed()
+
+        coVerify {
+            arrangement.cryptoTransactionProvider.transaction<Unit>(any(), any())
+        }.wasInvoked(exactly = twice)
     }
 
     @Test
