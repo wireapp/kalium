@@ -210,29 +210,6 @@ class SendTextMessageCaseTest {
     }
 
     @Test
-    fun givenNoNetworkAndPendingMessagesDisabled_whenSendingSomeText_thenDoesNotScheduleResend() = runTest {
-        // Given
-        val (arrangement, sendTextMessage) = Arrangement(this)
-            .withToggleReadReceiptsStatus()
-            .withCurrentClientProviderSuccess()
-            .withPersistMessageSuccess()
-            .withSlowSyncStatusComplete()
-            .withSendMessageFailure()
-            .withMessageTimer(SelfDeletionTimer.Disabled)
-            .withPendingMessagesDisabled()
-            .arrange()
-
-        // When
-        val result = sendTextMessage(MockConversation.ID, "some-text")
-
-        // Then
-        result.toEither().shouldFail()
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.messageSendFailureHandler.handleFailureAndUpdateMessageStatus(any(), any(), any(), any(), false)
-        }
-    }
-
-    @Test
     fun givenAMessageWithLinkPreview_whenSendingWithoutLinkPreviewImage_thenShouldSucceed() = runTest {
         // Given
         val (arrangement, sendTextMessage) = Arrangement(this)
@@ -602,7 +579,6 @@ class SendTextMessageCaseTest {
         val userPropertyRepository = mock<UserPropertyRepository>(mode = MockMode.autoUnit)
         val messageSendFailureHandler = mock<MessageSendFailureHandler>(mode = MockMode.autoUnit)
         val observeSelfDeletionTimerSettingsForConversation = mock<ObserveSelfDeletionTimerSettingsForConversationUseCase>(mode = MockMode.autoUnit)
-        private var pendingMessages = true
 
         suspend fun withSendMessageSuccess() = apply {
             everySuspend {
@@ -662,10 +638,6 @@ class SendTextMessageCaseTest {
             } returns flowOf(result)
         }
 
-        fun withPendingMessagesDisabled() = apply {
-            pendingMessages = false
-        }
-
         suspend fun arrange(): Pair<Arrangement, SendTextMessageUseCase> {
             everySuspend { messageDraftRepository.isPlainTextConsumed(any(), any()) } returns false
             return this to SendTextMessageUseCase(
@@ -681,7 +653,6 @@ class SendTextMessageCaseTest {
             selfDeleteTimer = observeSelfDeletionTimerSettingsForConversation,
             scope = coroutineScope,
             dispatchers = coroutineScope.testKaliumDispatcher,
-            pendingMessagesEnabled = pendingMessages
             )
         }
     }

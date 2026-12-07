@@ -60,7 +60,6 @@ public class SendEditTextMessageUseCase internal constructor(
     private val messageSender: MessageSender,
     private val transactionProvider: CryptoTransactionProvider,
     private val messageSendFailureHandler: MessageSendFailureHandler,
-    private val pendingMessagesEnabled: Boolean = true,
     private val dispatchers: KaliumDispatcher = KaliumDispatcherImpl,
 ) {
 
@@ -111,7 +110,7 @@ public class SendEditTextMessageUseCase internal constructor(
                                 conversationId = conversationId,
                                 messageId = originalMessageId,
                                 messageType = TYPE,
-                                scheduleResendIfNoNetwork = pendingMessagesEnabled
+                                scheduleResendIfNoNetwork = true
                             )
                             MessageOperationResult.Failure(it)
                         },

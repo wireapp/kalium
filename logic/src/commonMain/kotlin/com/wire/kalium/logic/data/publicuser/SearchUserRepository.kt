@@ -97,10 +97,9 @@ internal class SearchUserRepositoryImpl(
     private val selfTeamIdProvider: SelfTeamIdProvider,
     private val userMapper: UserMapper = MapperProvider.userMapper(),
     private val appMapper: AppMapper = MapperProvider.appMapper(),
-    private val pendingConnectionsEnabled: Boolean = false,
 ) : SearchUserRepository {
     override suspend fun fetchContactStatuses(userIds: Set<UserId>): Map<UserId, ContactStatus?> =
-        if (!pendingConnectionsEnabled) emptyMap() else userIds.chunked(CONTACT_STATUS_BATCH_SIZE).flatMap { batch ->
+        userIds.chunked(CONTACT_STATUS_BATCH_SIZE).flatMap { batch ->
             fetchUserProfiles(batch.toSet(), selfUserId, userDetailsApi)
                 .map { result -> result.usersFound.map { it.id.toModel() to it.contactStatus?.toModel() } }
                 .getOrElse(emptyList())
@@ -142,7 +141,7 @@ internal class SearchUserRepositoryImpl(
                                 ).let { remoteUser ->
                                     remoteUser.copy(
                                         connectionStatus = localConnectionStates[remoteUser.id] ?: remoteUser.connectionStatus,
-                                        contactStatus = remoteUser.contactStatus.takeIf { pendingConnectionsEnabled },
+                                        contactStatus = remoteUser.contactStatus,
                                     )
                                 }
                             }

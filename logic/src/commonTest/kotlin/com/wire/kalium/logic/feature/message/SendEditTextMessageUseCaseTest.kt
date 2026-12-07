@@ -143,7 +143,7 @@ class SendEditTextMessageUseCaseTest {
     }
 
     @Test
-    fun givenNoNetworkAndPendingMessagesDisabled_whenSendingEditText_thenDoesNotScheduleResend() = runTest {
+    fun givenNoNetwork_whenSendingEditText_thenAllowsAutomaticResend() = runTest {
         // Given
         val (arrangement, sendEditTextMessage) = Arrangement(testKaliumDispatcher)
             .withSlowSyncStatusComplete()
@@ -152,7 +152,6 @@ class SendEditTextMessageUseCaseTest {
             .withUpdateTextMessageSuccess()
             .withUpdateMessageStatusSuccess()
             .withSendMessageFailure()
-            .withPendingMessagesDisabled()
             .arrange()
         val originalMessageId = "message id"
         val editedMessageId = "edited message id"
@@ -164,7 +163,7 @@ class SendEditTextMessageUseCaseTest {
         // Then
         assertIs<MessageOperationResult.Failure>(result)
         verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.messageSendFailureHandler.handleFailureAndUpdateMessageStatus(any(), any(), any(), any(), false)
+            arrangement.messageSendFailureHandler.handleFailureAndUpdateMessageStatus(any(), any(), any(), any(), true)
         }
     }
 
@@ -206,7 +205,6 @@ class SendEditTextMessageUseCaseTest {
         val slowSyncRepository = mock<SlowSyncRepository>(mode = MockMode.autoUnit)
         val messageSender = mock<MessageSender>(mode = MockMode.autoUnit)
         val messageSendFailureHandler = mock<MessageSendFailureHandler>(mode = MockMode.autoUnit)
-        private var pendingMessages = true
 
         suspend fun withSendMessageSuccess() = apply {
             everySuspend {
@@ -254,10 +252,6 @@ class SendEditTextMessageUseCaseTest {
             } returns Either.Right(Unit)
         }
 
-        fun withPendingMessagesDisabled() = apply {
-            pendingMessages = false
-        }
-
         suspend fun arrange(): Pair<Arrangement, SendEditTextMessageUseCase> {
             withTransactionReturning(Either.Right(Unit))
             return this to SendEditTextMessageUseCase(
@@ -268,7 +262,6 @@ class SendEditTextMessageUseCaseTest {
                 messageSender = messageSender,
                 transactionProvider = cryptoTransactionProvider,
                 messageSendFailureHandler = messageSendFailureHandler,
-                pendingMessagesEnabled = pendingMessages,
                 dispatchers = dispatcher,
             )
         }
