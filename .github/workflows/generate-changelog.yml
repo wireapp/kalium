@@ -25,12 +25,10 @@ jobs:
           persist-credentials: false
 
       - name: 'Set current Git tag'
-        env:
-          GITHUB_SHA_REF: ${{ github.sha }}
-        run: echo "CURRENT_TAG=$(git tag --points-at "$GITHUB_SHA_REF")" >> "$GITHUB_ENV"
+        run: echo "CURRENT_TAG=$GITHUB_REF_NAME" >> "$GITHUB_ENV"
 
       - name: 'Set previous Git tag'
-        run: echo "PREVIOUS_TAG=$(git describe --tags --abbrev=0 --exclude "$CURRENT_TAG")" >> "$GITHUB_ENV"
+        run: scripts/release/resolve-previous-release-tag.sh
 
       - name: 'Print environment variables'
         run: |
