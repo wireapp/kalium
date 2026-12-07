@@ -16,7 +16,7 @@ import com.wire.kalium.common.error.NetworkFailure
 import com.wire.kalium.common.error.ProteusFailure
 import com.wire.kalium.common.error.StorageFailure
 import com.wire.kalium.cryptography.exceptions.ProteusException
-import com.wire.kalium.logic.framework.TestUser
+import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.network.api.model.MLSErrorResponse
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -26,7 +26,7 @@ class MLSMessageFailureHandlerTest {
     @Test
     fun givenRejectedFailureThatRequiresReset_whenHandling_thenResetConversation() {
         val failures = listOf(
-            NetworkFailure.MlsMessageRejectedFailure.GroupOutOfSync(listOf(TestUser.OTHER_USER_ID)),
+            NetworkFailure.MlsMessageRejectedFailure.GroupOutOfSync(listOf(UserId("other", "example.com"))),
             NetworkFailure.MlsMessageRejectedFailure.InvalidLeafNodeIndex,
             NetworkFailure.MlsMessageRejectedFailure.InvalidLeafNodeSignature,
         )
