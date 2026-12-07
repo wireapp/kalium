@@ -141,7 +141,6 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -13193,9 +13192,6 @@ class NotificationProcessorNativeTest {
     }
 
     private companion object {
-        // runTest times out on wall-clock time. These tests run real database and crypto work, and a busy CI simulator can
-        // starve the test process long enough to push a 10-second test past the 60-second default.
-        val TEST_TIMEOUT = 5.minutes
         val SELF = UserId("fcbe2b38-c66a-4fbe-9e54-6fab39c017a4", "example.com")
         val SENDER = UserId("eef049aa-c081-4520-9e60-3fbe90809ee9", "example.com")
         val CONVERSATION_ID = QualifiedIDEntity("conversation", "example.com")
