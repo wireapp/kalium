@@ -242,7 +242,7 @@ jobs:
       needs.resolve-build-config.result == 'success' &&
       (inputs.run-quality-checks == false || (needs.jvm-tests.result == 'success' && needs.android-tests.result == 'success' && needs.android-connected-tests.result == 'success' && needs.ios-tests.result == 'success'))
     runs-on: ${{ matrix.runner || (matrix.platform == 'ios' && 'macos-15' || 'ubuntu-latest') }}
-    timeout-minutes: 120
+    timeout-minutes: 180
     strategy:
       fail-fast: false
       matrix:
