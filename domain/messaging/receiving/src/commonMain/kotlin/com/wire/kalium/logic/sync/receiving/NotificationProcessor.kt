@@ -373,6 +373,11 @@ class NotificationProcessor(
             is EventContentDTO.Federation -> metadataSystemMessageId(eventId, index)
             else -> eventId
         }
+        // The app refreshes the user's clients before it updates conversations and writes the notices.
+        // Hand off before mapping, which would reject a malformed user ID the app is left to judge.
+        if (content is EventContentDTO.User.LegalHoldEnabledDTO || content is EventContentDTO.User.LegalHoldDisabledDTO) {
+            throw NotificationAppHandoff(NotificationAppWork.LEGAL_HOLD)
+        }
         val event = fromEventContentDTO(selfUserId, mappedId, content, index)
         val metadataId = when (event) {
             is Event.Conversation.RenamedConversation,
@@ -449,7 +454,7 @@ class NotificationProcessor(
             is Event.User.LegalHoldRequest ->
                 if (event.userId != selfUserId) emptyList()
                 else listOf(ReceivedPayload.LegalHoldRequest(event.clientId.value, event.lastPreKey.id, event.lastPreKey.key))
-            // The app refreshes the user's clients before it updates conversations and writes the notices.
+            // Handed off before mapping above.
             is Event.User.LegalHoldEnabled,
             is Event.User.LegalHoldDisabled -> throw NotificationAppHandoff(NotificationAppWork.LEGAL_HOLD)
             // Match the app event mapper: an event type introduced by a newer backend is
