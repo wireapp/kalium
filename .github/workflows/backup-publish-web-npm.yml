@@ -30,6 +30,10 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: scripts/release/verify-backup-tag.sh
+      - name: Resolve npm version
+        id: npm-version
+        run: scripts/release/resolve-backup-npm-version.sh
+
       - name: Setup Java and Gradle
         uses: ./.github/actions/setup-java-gradle
 
@@ -46,7 +50,10 @@ jobs:
       - name: Pack JS/TS artifact
         id: pack
         working-directory: domain/backup/build/dist/js/productionLibrary
+        env:
+          PACKAGE_VERSION: ${{ steps.npm-version.outputs.version }}
         run: |
+          npm version --no-git-tag-version --allow-same-version "$PACKAGE_VERSION"
           package_tgz=$(npm pack | tail -n 1)
           echo "package_tgz=$package_tgz" >> "$GITHUB_OUTPUT"
 
@@ -60,6 +67,7 @@ jobs:
 
       - name: Publish package to npm (OIDC Trusted Publisher)
         working-directory: domain/backup/build/dist/js/productionLibrary
-        run: npm publish "${STEPS_PACK_OUTPUTS_PACKAGE_TGZ}"
+        run: npm publish "${STEPS_PACK_OUTPUTS_PACKAGE_TGZ}" --tag "$NPM_DIST_TAG"
         env:
           STEPS_PACK_OUTPUTS_PACKAGE_TGZ: ${{ steps.pack.outputs.package_tgz }}
+          NPM_DIST_TAG: ${{ steps.npm-version.outputs.dist-tag }}

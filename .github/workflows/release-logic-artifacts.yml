@@ -3,7 +3,7 @@ name: Release Logic Artifacts
 on:
   push:
     tags:
-      - "v*"
+      - "v0.[0-9]+.[0-9]+"
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -16,7 +16,7 @@ permissions:
 jobs:
   validate-tag:
     name: Validate Tag
-    if: github.repository == 'wireapp/kalium' && !contains(github.ref_name, '-')
+    if: github.repository == 'wireapp/kalium'
     uses: ./.github/workflows/validate-release-tag.yml
     with:
       tag-name: ${{ github.ref_name }}
