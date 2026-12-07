@@ -37,6 +37,7 @@ import com.wire.kalium.cryptography.MlsCoreCryptoContext
 import com.wire.kalium.logic.data.client.toModel
 import com.wire.kalium.logic.util.arrangement.provider.CryptoTransactionProviderArrangement
 import com.wire.kalium.logic.util.arrangement.provider.CryptoTransactionProviderArrangementImpl
+import com.wire.kalium.logic.util.shouldFail
 import com.wire.kalium.logic.util.shouldSucceed
 import com.wire.kalium.util.DateTimeUtil
 import io.mockative.any
@@ -61,6 +62,7 @@ class RegisterMLSClientUseCaseTest {
                 .withGettingE2EISettingsReturns(Either.Right(E2EI_TEAM_SETTINGS.copy(isRequired = e2eiIsRequired)))
                 .withGetPublicKey(Arrangement.MLS_PUBLIC_KEY, Arrangement.MLS_CIPHER_SUITE)
                 .withRegisterMLSClient(Either.Right(Unit))
+                .withSetShouldJoinPendingMLSConversations(Either.Right(Unit))
                 .withKeyPackageLimits(Arrangement.REFILL_AMOUNT)
                 .withUploadKeyPackagesSuccessful()
                 .withMLSTransaction<Unit>()
@@ -128,6 +130,7 @@ class RegisterMLSClientUseCaseTest {
                 .withGettingE2EISettingsReturns(Either.Right(E2EI_TEAM_SETTINGS.copy(isRequired = e2eiIsRequired)))
                 .withGetPublicKey(Arrangement.MLS_PUBLIC_KEY, Arrangement.MLS_CIPHER_SUITE)
                 .withRegisterMLSClient(Either.Right(Unit))
+                .withSetShouldJoinPendingMLSConversations(Either.Right(Unit))
                 .withKeyPackageLimits(Arrangement.REFILL_AMOUNT)
                 .withUploadKeyPackagesSuccessful()
                 .withMLSTransaction<Unit>()
@@ -151,6 +154,62 @@ class RegisterMLSClientUseCaseTest {
                 arrangement.keyPackageRepository.uploadNewKeyPackages(any(), eq(TestClient.CLIENT_ID), eq(Arrangement.REFILL_AMOUNT))
             }
         }
+
+    @Test
+    fun givenMLSClientIsRegistered_whenInvoked_thenPendingConversationsAreFlaggedBeforeUploadingKeyPackages() = runTest {
+        val (arrangement, registerMLSClient) = Arrangement()
+            .withGetMLSClientSuccessful()
+            .withGettingE2EISettingsReturns(Either.Right(E2EI_TEAM_SETTINGS.copy(isRequired = false)))
+            .withGetPublicKey(Arrangement.MLS_PUBLIC_KEY, Arrangement.MLS_CIPHER_SUITE)
+            .withRegisterMLSClient(Either.Right(Unit))
+            .withSetShouldJoinPendingMLSConversations(Either.Right(Unit))
+            .withKeyPackageLimits(Arrangement.REFILL_AMOUNT)
+            .withUploadKeyPackagesSuccessful()
+            .withMLSTransaction<Unit>()
+            .arrange()
+
+        registerMLSClient(TestClient.CLIENT_ID).shouldSucceed()
+
+        coVerify {
+            arrangement.userConfigRepository.setShouldJoinPendingMLSConversations(eq(true))
+        }.wasInvoked(exactly = once)
+        coVerify {
+            arrangement.keyPackageRepository.uploadNewKeyPackages(any(), eq(TestClient.CLIENT_ID), eq(Arrangement.REFILL_AMOUNT))
+        }.wasInvoked(exactly = once)
+    }
+
+    @Test
+    fun givenMLSClientRegistrationFails_whenInvoked_thenPendingConversationsAreNotFlagged() = runTest {
+        val (arrangement, registerMLSClient) = Arrangement()
+            .withGetMLSClientSuccessful()
+            .withGettingE2EISettingsReturns(Either.Right(E2EI_TEAM_SETTINGS.copy(isRequired = false)))
+            .withGetPublicKey(Arrangement.MLS_PUBLIC_KEY, Arrangement.MLS_CIPHER_SUITE)
+            .withRegisterMLSClient(Either.Left(CoreFailure.Unknown(null)))
+            .arrange()
+
+        registerMLSClient(TestClient.CLIENT_ID).shouldFail()
+
+        coVerify {
+            arrangement.userConfigRepository.setShouldJoinPendingMLSConversations(any())
+        }.wasNotInvoked()
+    }
+
+    @Test
+    fun givenFlaggingPendingConversationsFails_whenInvoked_thenKeyPackagesAreNotUploaded() = runTest {
+        val (arrangement, registerMLSClient) = Arrangement()
+            .withGetMLSClientSuccessful()
+            .withGettingE2EISettingsReturns(Either.Right(E2EI_TEAM_SETTINGS.copy(isRequired = false)))
+            .withGetPublicKey(Arrangement.MLS_PUBLIC_KEY, Arrangement.MLS_CIPHER_SUITE)
+            .withRegisterMLSClient(Either.Right(Unit))
+            .withSetShouldJoinPendingMLSConversations(Either.Left(StorageFailure.DataNotFound))
+            .arrange()
+
+        registerMLSClient(TestClient.CLIENT_ID).shouldFail { assertIs<StorageFailure.DataNotFound>(it) }
+
+        coVerify {
+            arrangement.keyPackageRepository.uploadNewKeyPackages(any(), any(), any())
+        }.wasNotInvoked()
+    }
 
     private class Arrangement {
         val mlsClient = mock(MLSClient::class)
@@ -176,6 +235,15 @@ class RegisterMLSClientUseCaseTest {
         suspend fun withRegisterMLSClient(result: Either<CoreFailure, Unit>) = apply {
             coEvery {
                 clientRepository.registerMLSClient(any(), any(), any())
+            }.returns(result)
+            coEvery {
+                userConfigRepository.setShouldJoinPendingMLSConversations(any())
+            }.returns(Either.Right(Unit))
+        }
+
+        suspend fun withSetShouldJoinPendingMLSConversations(result: Either<StorageFailure, Unit>) = apply {
+            coEvery {
+                userConfigRepository.setShouldJoinPendingMLSConversations(any())
             }.returns(result)
         }
 

@@ -19,7 +19,10 @@
 package com.wire.kalium.logic.feature.keypackage
 
 import com.wire.kalium.common.error.NetworkFailure
+import com.wire.kalium.common.error.StorageFailure
 import com.wire.kalium.common.functional.Either
+import com.wire.kalium.common.functional.isRight
+import com.wire.kalium.logic.configuration.UserConfigRepository
 import com.wire.kalium.logic.data.client.toCrypto
 import com.wire.kalium.logic.data.conversation.ClientId
 import com.wire.kalium.logic.data.id.CurrentClientIdProvider
@@ -44,6 +47,7 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertTrue
 
 class RefillKeyPackageUseCaseTest {
 
@@ -105,21 +109,93 @@ class RefillKeyPackageUseCaseTest {
         assertEquals(actual.failure, networkFailure)
     }
 
+    @Test
+    fun givenNoKeyPackagesLeft_whenRefilling_thenPendingConversationsAreFlaggedBeforeUploading() = runTest {
+        var flaggedBeforeUpload = false
+        val (arrangement, refillKeyPackagesUseCase) = Arrangement()
+            .withExistingSelfClientId()
+            .withKeyPackageLimits(true, Arrangement.KEY_PACKAGE_LIMIT)
+            .withKeyPackageCount(0)
+            .withSetShouldJoinPendingMLSConversationsResult(Either.Right(Unit))
+            .withDefaultCipherSuite(CipherSuite.fromTag(1))
+            .arrange()
+        coEvery {
+            arrangement.keyPackageRepository.uploadNewKeyPackages(any(), eq(TestClient.CLIENT_ID), any())
+        }.invokes { _ ->
+            flaggedBeforeUpload = arrangement.flagged
+            Either.Right(Unit)
+        }
+
+        val actual = refillKeyPackagesUseCase(arrangement.mlsContext)
+
+        assertIs<RefillKeyPackagesResult.Success>(actual)
+        assertTrue(flaggedBeforeUpload)
+    }
+
+    @Test
+    fun givenNoKeyPackagesLeftAndFlaggingFails_whenRefilling_thenKeyPackagesAreNotUploaded() = runTest {
+        val failure = StorageFailure.DataNotFound
+        val (arrangement, refillKeyPackagesUseCase) = Arrangement()
+            .withExistingSelfClientId()
+            .withKeyPackageLimits(true, Arrangement.KEY_PACKAGE_LIMIT)
+            .withKeyPackageCount(0)
+            .withSetShouldJoinPendingMLSConversationsResult(Either.Left(failure))
+            .withDefaultCipherSuite(CipherSuite.fromTag(1))
+            .arrange()
+
+        val actual = refillKeyPackagesUseCase(arrangement.mlsContext)
+
+        assertIs<RefillKeyPackagesResult.Failure>(actual)
+        assertEquals(failure, actual.failure)
+        coVerify {
+            arrangement.keyPackageRepository.uploadNewKeyPackages(any(), any(), any())
+        }.wasNotInvoked()
+    }
+
+    @Test
+    fun givenSomeKeyPackagesLeft_whenRefilling_thenPendingConversationsAreNotFlagged() = runTest {
+        val (arrangement, refillKeyPackagesUseCase) = Arrangement()
+            .withExistingSelfClientId()
+            .withKeyPackageLimits(true, Arrangement.KEY_PACKAGE_LIMIT - 1)
+            .withKeyPackageCount(1)
+            .withUploadKeyPackagesSuccessful()
+            .withDefaultCipherSuite(CipherSuite.fromTag(1))
+            .arrange()
+
+        refillKeyPackagesUseCase(arrangement.mlsContext)
+
+        coVerify {
+            arrangement.userConfigRepository.setShouldJoinPendingMLSConversations(any())
+        }.wasNotInvoked()
+    }
+
     private class Arrangement : CryptoTransactionProviderArrangement by CryptoTransactionProviderArrangementImpl() {
         val keyPackageRepository = mock(KeyPackageRepository::class)
         val keyPackageLimitsProvider = mock(KeyPackageLimitsProvider::class)
         val currentClientIdProvider = mock(CurrentClientIdProvider::class)
+        val userConfigRepository = mock(UserConfigRepository::class)
+        var flagged = false
 
         private var refillKeyPackageUseCase = RefillKeyPackagesUseCaseImpl(
             keyPackageRepository,
             keyPackageLimitsProvider,
             currentClientIdProvider,
+            userConfigRepository,
         )
 
         fun withDefaultCipherSuite(cipherSuite: CipherSuite) = apply {
             every {
                 mlsContext.getDefaultCipherSuite()
             }.returns(cipherSuite.toCrypto())
+        }
+
+        suspend fun withSetShouldJoinPendingMLSConversationsResult(result: Either<StorageFailure, Unit>) = apply {
+            coEvery {
+                userConfigRepository.setShouldJoinPendingMLSConversations(any())
+            }.invokes { _ ->
+                flagged = result.isRight()
+                result
+            }
         }
 
         suspend fun withExistingSelfClientId() = apply {
