@@ -106,9 +106,23 @@ jobs:
             -Pkalium.publish.version="$KALIUM_PUBLISH_VERSION" \
             -Pkalium.mavenCentral.signingRequired=true
 
-      - name: Upload to Wire S3
+      - name: Install uv
+        uses: taiki-e/install-action@41049aa56687c35e0afa74eed4f09cec4f9afabf # v2.85.2
+        with:
+          tool: uv
+
+      - name: Verify staged repository
         run: |
-          aws s3 sync build/maven-central-staging s3://maven-wire-com
+          scripts/release/wire-maven.py verify build/maven-central-staging \
+            --version "$KALIUM_PUBLISH_VERSION"
+
+      - name: Upload to Wire Maven
+        # v0.0.9 was abandoned: its maven-metadata.xml entries list files that were never
+        # uploaded. Drop it from the listing. Remove --unlist-version once v0.0.10 is out.
+        run: |
+          scripts/release/wire-maven.py release build/maven-central-staging \
+            --version "$KALIUM_PUBLISH_VERSION" \
+            --unlist-version 0.0.9
 
       - name: Wire Maven summary
         if: always()

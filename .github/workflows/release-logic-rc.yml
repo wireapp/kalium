@@ -114,9 +114,20 @@ jobs:
             -Pkalium.publish.version="$KALIUM_PUBLISH_VERSION" \
             -Pkalium.mavenCentral.signingRequired=true
 
-      - name: Upload to Wire S3
+      - name: Install uv
+        uses: taiki-e/install-action@41049aa56687c35e0afa74eed4f09cec4f9afabf # v2.85.2
+        with:
+          tool: uv
+
+      - name: Verify staged repository
         run: |
-          aws s3 sync build/maven-central-staging s3://maven-wire-com
+          scripts/release/wire-maven.py verify build/maven-central-staging \
+            --version "$KALIUM_PUBLISH_VERSION"
+
+      - name: Upload to Wire Maven
+        run: |
+          scripts/release/wire-maven.py release build/maven-central-staging \
+            --version "$KALIUM_PUBLISH_VERSION"
 
       - name: Wire Maven summary
         if: always()
