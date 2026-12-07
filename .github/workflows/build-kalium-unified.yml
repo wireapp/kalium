@@ -29,6 +29,7 @@ jobs:
   workflow-security:
     name: Workflow security analysis
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read # required for actions/checkout to read workflow sources
       actions: read # required for zizmor online audits in private repositories
@@ -61,6 +62,7 @@ jobs:
   resolve-build-config:
     name: Resolve build config
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     outputs:
       build-config: ${{ steps.resolve.outputs.build-config }}
     steps:
@@ -107,6 +109,7 @@ jobs:
     if: inputs.run-quality-checks
     needs: [detekt]
     runs-on: ubuntu-latest
+    timeout-minutes: 40
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -127,6 +130,7 @@ jobs:
     if: inputs.run-quality-checks
     needs: [detekt]
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -149,6 +153,7 @@ jobs:
     if: inputs.run-quality-checks
     needs: [detekt]
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     strategy:
       matrix:
         api-level: [31]
@@ -200,6 +205,7 @@ jobs:
     if: inputs.run-quality-checks
     needs: [detekt]
     runs-on: macos-15
+    timeout-minutes: 100
     steps:
       - name: Setup Xcode
         uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1.7.0
@@ -236,6 +242,7 @@ jobs:
       needs.resolve-build-config.result == 'success' &&
       (inputs.run-quality-checks == false || (needs.jvm-tests.result == 'success' && needs.android-tests.result == 'success' && needs.android-connected-tests.result == 'success' && needs.ios-tests.result == 'success'))
     runs-on: ${{ matrix.runner || (matrix.platform == 'ios' && 'macos-15' || 'ubuntu-latest') }}
+    timeout-minutes: 180
     strategy:
       fail-fast: false
       matrix:
