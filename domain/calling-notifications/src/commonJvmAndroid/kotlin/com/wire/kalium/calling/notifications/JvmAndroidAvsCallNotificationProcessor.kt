@@ -213,7 +213,7 @@ internal interface AvsEventCalling : Library {
     fun wcall_event_end(inst: Handle)
 
     companion object {
-        val INSTANCE: AvsEventCalling by lazy { Native.load("avs", AvsEventCalling::class.java)!! }
+        val INSTANCE: AvsEventCalling by lazy { Native.load("avs", AvsEventCalling::class.java, avsLibraryOptions())!! }
     }
 }
 
