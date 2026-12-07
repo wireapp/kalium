@@ -23,6 +23,7 @@ jobs:
     outputs:
       skip-tests: ${{ steps.tested-merge.outputs.skip-tests }}
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Checkout
         uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
@@ -60,7 +61,7 @@ jobs:
       checks: write # required to publish unit test check runs
       pull-requests: write # required to publish pull request comments
     runs-on: macos-26
-    timeout-minutes: 90
+    timeout-minutes: 100
     env:
       # Number of runners that split receiving's tests by a hash of each test name.
       RECEIVING_TEST_SHARDS: 2
@@ -254,6 +255,7 @@ jobs:
   gradle-run-tests:
     name: iOS Tests
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     needs: [ios-tests, test-selection]
     outputs:
       skip-tests: ${{ needs.test-selection.outputs.skip-tests }}
@@ -271,6 +273,7 @@ jobs:
   upload-test-results-datadadog:
     name: Upload iOS Test Results to Datadog
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     needs: gradle-run-tests
     if: ${{ always() && needs.gradle-run-tests.outputs.skip-tests != 'true' }}
 
