@@ -20,7 +20,7 @@ jobs:
     name: Check Kotlin ABI
     # Pull requests run on Linux, where the Apple klib dumps cannot be built. Merge queue and develop run the full check on macOS.
     runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || 'macos-15' }}
-    timeout-minutes: 70
+    timeout-minutes: 90
     steps:
       - name: Checkout
         uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
