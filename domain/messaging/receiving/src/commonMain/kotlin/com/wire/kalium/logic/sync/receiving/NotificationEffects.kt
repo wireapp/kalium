@@ -339,6 +339,8 @@ internal class NotificationEffects(
                 PreventAdminlessGroupsConfigHandler(userConfigRepository).handle(event.model)
             is Event.FeatureConfig.MeetingsConfigUpdated ->
                 MeetingsConfigHandler(userConfigRepository, SlowSyncRepositoryImpl(metadata)).handle(event.model)
+            is Event.FeatureConfig.MeetingsPremiumConfigUpdated ->
+                MeetingsConfigHandler(userConfigRepository, SlowSyncRepositoryImpl(metadata)).handlePremium(event.model)
             else -> error("Configuration requires unsupported processing")
         }.orThrow()
     }

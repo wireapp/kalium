@@ -1029,6 +1029,22 @@ class SyncFeatureConfigsUseCaseTest {
         }
     }
 
+    @Test
+    fun givenPremiumFlagEnabledDisabledOrMissing_whenSyncing_thenPersistStatusWithDisabledDefault() = runTest {
+        for (status in listOf(Status.ENABLED, Status.DISABLED, null)) {
+            val (arrangement, useCase) = arrangement()
+                .withRemoteFeatureConfigsSucceeding(
+                    FeatureConfigTest.newModel().copy(meetingsPremiumConfigModel = status?.let { MeetingsConfigModel(it) })
+                )
+                .withGetSupportedProtocolsReturning(null)
+                .arrange()
+            useCase()
+            verifySuspend(VerifyMode.exactly(1)) {
+                arrangement.userConfigDAO.setMeetingsPremiumEnabled(status == Status.ENABLED)
+            }
+        }
+    }
+
     @OptIn(ExperimentalStdlibApi::class)
     private fun TestScope.arrangement() = Arrangement(coroutineContext[CoroutineDispatcher]!! as TestDispatcher)
 

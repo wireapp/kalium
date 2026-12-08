@@ -92,6 +92,9 @@ interface UserConfigDAO {
     suspend fun setMeetingsEnabled(enabled: Boolean)
     suspend fun isMeetingsEnabled(): Boolean
     fun observeIsMeetingsEnabled(): Flow<Boolean>
+    suspend fun setMeetingsPremiumEnabled(enabled: Boolean)
+    suspend fun isMeetingsPremiumEnabled(): Boolean
+    fun observeIsMeetingsPremiumEnabled(): Flow<Boolean>
     suspend fun setShouldJoinPendingMLSConversations(shouldJoin: Boolean)
     fun observeShouldJoinPendingMLSConversations(): Flow<Boolean>
 }
@@ -343,6 +346,16 @@ internal class UserConfigDAOImpl internal constructor(
     override fun observeIsMeetingsEnabled(): Flow<Boolean> =
         metadataDAO.valueByKeyFlow(MEETINGS_ENABLED).map { it?.toBoolean() ?: false }
 
+    override suspend fun setMeetingsPremiumEnabled(enabled: Boolean) {
+        metadataDAO.insertValue(enabled.toString(), MEETINGS_PREMIUM_ENABLED)
+    }
+
+    override suspend fun isMeetingsPremiumEnabled(): Boolean =
+        metadataDAO.valueByKey(MEETINGS_PREMIUM_ENABLED)?.toBoolean() ?: false
+
+    override fun observeIsMeetingsPremiumEnabled(): Flow<Boolean> =
+        metadataDAO.valueByKeyFlow(MEETINGS_PREMIUM_ENABLED).map { it?.toBoolean() ?: false }
+
     override suspend fun setShouldJoinPendingMLSConversations(shouldJoin: Boolean) {
         metadataDAO.insertValue(shouldJoin.toString(), SHOULD_JOIN_PENDING_MLS_CONVERSATIONS)
     }
@@ -372,6 +385,7 @@ internal class UserConfigDAOImpl internal constructor(
         private const val WIRE_CELLS_CONFIG = "wire_cells_config"
         private const val MLS_FAULTY_CONVERSATIONS_REPAIRED = "mls_faulty_conversations_repaired"
         private const val MEETINGS_ENABLED = "meetings_enabled"
+        private const val MEETINGS_PREMIUM_ENABLED = "meetings_premium_enabled"
         private const val SHOULD_JOIN_PENDING_MLS_CONVERSATIONS = "should_join_pending_mls_conversations"
     }
 }
