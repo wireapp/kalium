@@ -82,7 +82,6 @@ class MessageSenderImpl(
     broadcastRecipients: suspend () -> Either<CoreFailure, Pair<List<Recipient>, List<Recipient>>>,
     private val enqueueSelfDeletion: (Message, Message.ExpirationData) -> Unit,
     private val scope: CoroutineScope,
-    private val pendingMessagesEnabled: Boolean = false,
     /** When false, targeted and transient MLS messages are sent as persistent application messages to the whole group. */
     targetedAndTransientMLSMessagesEnabled: Boolean = false,
     private val clock: Clock = Clock.System
@@ -134,7 +133,7 @@ class MessageSenderImpl(
                     .onFailure {
                         // The main app owns reconnect retries; another network loss must not remove
                         // this message from its persisted pending queue.
-                        if (pendingMessagesEnabled && it is NetworkFailure.NoNetworkConnection) return@onFailure
+                        if (it is NetworkFailure.NoNetworkConnection) return@onFailure
                         val type = message.content.getType()
                         logger.i("Failed to send message of type $type. Failure = $it")
                         messageSendFailureHandler.handleFailureAndUpdateMessageStatus(
