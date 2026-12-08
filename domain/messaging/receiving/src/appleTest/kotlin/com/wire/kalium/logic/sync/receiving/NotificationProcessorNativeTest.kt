@@ -12424,7 +12424,7 @@ class NotificationProcessorNativeTest {
                 target.toApi(),
                 com.wire.kalium.network.api.authenticated.conversation.model.ConversationReceiptModeDTO(
                     com.wire.kalium.network.api.authenticated.conversation.ReceiptMode.ENABLED
-                ), senderId.toApi()
+                ), senderId.toApi(), TIME
             ),
             EventContentDTO.Conversation.MessageTimerUpdate(
                 target.toApi(),

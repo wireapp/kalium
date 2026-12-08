@@ -54,7 +54,7 @@ class ReceiptModeUpdateEventHandlerImpl(
                 receiptMode = event.receiptMode == Conversation.ReceiptMode.ENABLED
             ),
             event.conversationId,
-            Clock.System.now(),
+            event.dateTime ?: Clock.System.now(),
             event.senderUserId,
             Message.Status.Sent,
             Message.Visibility.VISIBLE,
