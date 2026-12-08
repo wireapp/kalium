@@ -86,11 +86,11 @@ class ApplePreviewHttpEngineTest {
         check(listener >= 0)
         try {
             val port = listenOnLoopback(listener)
-            withTimeout(5_000) {
+            withTimeout(HANG_GUARD_MILLIS) {
                 val clientFinished = CompletableDeferred<Unit>()
                 val rejectHandshake = async(Dispatchers.Default) {
-                    // SO_RCVTIMEO does not bound accept() on Darwin, so wait with poll() to keep the 5 s limit.
-                    check(awaitIncomingConnection(listener)) { "TLS fixture got no connection within 5 s" }
+                    // SO_RCVTIMEO does not bound accept() on Darwin, so wait with poll() to keep the limit.
+                    check(awaitIncomingConnection(listener)) { "TLS fixture got no connection within $HANG_GUARD_MILLIS ms" }
                     val peer = accept(listener, null, null)
                     check(peer >= 0) { "TLS fixture did not accept a connection" }
                     try {
@@ -149,12 +149,12 @@ class ApplePreviewHttpEngineTest {
         val descriptor = alloc<pollfd>()
         descriptor.fd = listener
         descriptor.events = POLLIN.convert()
-        poll(descriptor.ptr, 1u, 5_000) == 1
+        poll(descriptor.ptr, 1u, HANG_GUARD_MILLIS.toInt()) == 1
     }
 
     private fun setReadTimeout(socket: Int) = memScoped {
         val timeout = alloc<timeval>()
-        timeout.tv_sec = 5
+        timeout.tv_sec = HANG_GUARD_MILLIS / 1_000
         timeout.tv_usec = 0
         check(setsockopt(socket, SOL_SOCKET, SO_RCVTIMEO, timeout.ptr, sizeOf<timeval>().convert()) == 0)
     }
@@ -360,5 +360,10 @@ class ApplePreviewHttpEngineTest {
         override fun close() {
             closed = true
         }
+    }
+
+    private companion object {
+        // Only catches a hang. A swapping CI runner stalls this handshake for more than 5 s.
+        const val HANG_GUARD_MILLIS = 30_000L
     }
 }

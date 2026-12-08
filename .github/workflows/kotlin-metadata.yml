@@ -1,0 +1,35 @@
+name: "Kotlin Metadata"
+
+on:
+  merge_group:
+  pull_request:
+    types: [ opened, synchronize ] # Don't rerun on `edited` to save time
+  push:
+    branches: # Writes the Gradle cache that pull requests read
+      - 'develop'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.event.merge_group.head_sha || github.sha }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read # required for actions/checkout and repository metadata reads
+
+jobs:
+  compile-metadata:
+    name: Compile Kotlin metadata
+    # Releases compile shared source sets such as nonJsMain to metadata. No other pull request job does.
+    # Linux compiles the common and nonJs source sets and skips the Apple-only ones.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Setup Java and Gradle
+        uses: ./.github/actions/setup-java-gradle
+
+      - name: Compile metadata of all modules
+        run: ./gradlew allMetadataJar

@@ -69,7 +69,7 @@ class AppleAccountRuntimeTest {
     private val key = ByteArray(32) { it.toByte() }
 
     @Test
-    fun `missing readiness and busy ownership create no account storage`() = runTest {
+    fun `missing readiness and busy ownership create no account storage`() = runTest(timeout = TEST_TIMEOUT) {
         withFixture { fixture ->
             assertEquals(Either.Left(AccountRuntimeFailure.NOT_PREPARED), fixture.refused())
             val lease = fixture.acquire()
@@ -83,7 +83,7 @@ class AppleAccountRuntimeTest {
     }
 
     @Test
-    fun `missing token or key does not create crypto or SQLite`() = runTest {
+    fun `missing token or key does not create crypto or SQLite`() = runTest(timeout = TEST_TIMEOUT) {
         withFixture { fixture ->
             fixture.prepareReadiness()
             assertEquals(Either.Left(AccountRuntimeFailure.STORAGE), fixture.refused())
@@ -95,7 +95,7 @@ class AppleAccountRuntimeTest {
     }
 
     @Test
-    fun `missing SQLite refuses before opening a nonempty corrupt crypto store`() = runTest {
+    fun `missing SQLite refuses before opening a nonempty corrupt crypto store`() = runTest(timeout = TEST_TIMEOUT) {
         withFixture { fixture ->
             fixture.prepareReadiness()
             fixture.prepareCredentials()
@@ -107,7 +107,7 @@ class AppleAccountRuntimeTest {
     }
 
     @Test
-    fun `incompatible SQLite refuses before crypto and stays unchanged`() = runTest {
+    fun `incompatible SQLite refuses before crypto and stays unchanged`() = runTest(timeout = TEST_TIMEOUT) {
         withFixture { fixture ->
             fixture.prepareReadiness()
             fixture.prepareCredentials()
@@ -130,7 +130,7 @@ class AppleAccountRuntimeTest {
     }
 
     @Test
-    fun `missing encrypted SQLite key refuses without replacing it or opening crypto`() = runTest {
+    fun `missing encrypted SQLite key refuses without replacing it or opening crypto`() = runTest(timeout = TEST_TIMEOUT) {
         withContext(Dispatchers.Default) {
             withFixture { fixture ->
                 fixture.prepareUsableAccount()
@@ -153,7 +153,7 @@ class AppleAccountRuntimeTest {
     }
 
     @Test
-    fun `changed registration closes SQLite and refuses before crypto`() = runTest {
+    fun `changed registration closes SQLite and refuses before crypto`() = runTest(timeout = TEST_TIMEOUT) {
         withFixture { fixture ->
             fixture.prepareReadiness()
             fixture.prepareCredentials()
@@ -164,7 +164,7 @@ class AppleAccountRuntimeTest {
     }
 
     @Test
-    fun `native crypto opening failure retains lease and other accounts remain available`() = runTest {
+    fun `native crypto opening failure retains lease and other accounts remain available`() = runTest(timeout = TEST_TIMEOUT) {
         withFixture { fixture ->
             fixture.prepareReadiness()
             fixture.prepareCredentials()
@@ -182,7 +182,7 @@ class AppleAccountRuntimeTest {
     }
 
     @Test
-    fun `database-only runtime reads SQLite without opening crypto and releases ownership`() = runTest {
+    fun `database-only runtime reads SQLite without opening crypto and releases ownership`() = runTest(timeout = TEST_TIMEOUT) {
         withContext(Dispatchers.Default) {
             withFixture { fixture ->
                 fixture.prepareReadiness()
@@ -202,7 +202,7 @@ class AppleAccountRuntimeTest {
     }
 
     @Test
-    fun `database-only runtime refuses what the full runtime refuses before crypto`() = runTest {
+    fun `database-only runtime refuses what the full runtime refuses before crypto`() = runTest(timeout = TEST_TIMEOUT) {
         withFixture { fixture ->
             assertEquals(Either.Left(AccountRuntimeFailure.NOT_PREPARED), fixture.refusedDatabase())
             fixture.prepareReadiness()
@@ -223,7 +223,7 @@ class AppleAccountRuntimeTest {
     }
 
     @Test
-    fun `caller cancellation drains owned work and allows a real crypto reopen`() = runTest {
+    fun `caller cancellation drains owned work and allows a real crypto reopen`() = runTest(timeout = TEST_TIMEOUT) {
         withContext(Dispatchers.Default) {
             withFixture { fixture ->
                 fixture.prepareReadiness()
@@ -259,7 +259,7 @@ class AppleAccountRuntimeTest {
     }
 
     @Test
-    fun `fresh runtime reads saved account choice and recovers after corruption`() = runTest {
+    fun `fresh runtime reads saved account choice and recovers after corruption`() = runTest(timeout = TEST_TIMEOUT) {
         withContext(Dispatchers.Default) {
             withFixture { fixture ->
                 val other = Fixture(UserId("other", userId.domain), fixture.root, fixture.config)

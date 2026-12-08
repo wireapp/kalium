@@ -515,6 +515,7 @@ public class KaliumNSEReceiver(private val configuration: KaliumNSEConfiguration
             NotificationAppWork.LEGAL_HOLD,
             NotificationAppWork.MLS_SUBCONVERSATION,
             NotificationAppWork.MLS_GROUP_MISMATCH,
+            NotificationAppWork.MLS_INVALID_SIGNATURE,
         )
         private val caughtUpAccounts = CaughtUpAccounts()
     }

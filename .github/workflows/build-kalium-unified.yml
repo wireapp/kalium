@@ -29,6 +29,7 @@ jobs:
   workflow-security:
     name: Workflow security analysis
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read # required for actions/checkout to read workflow sources
       actions: read # required for zizmor online audits in private repositories
@@ -61,6 +62,7 @@ jobs:
   resolve-build-config:
     name: Resolve build config
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     outputs:
       build-config: ${{ steps.resolve.outputs.build-config }}
     steps:
@@ -107,6 +109,7 @@ jobs:
     if: inputs.run-quality-checks
     needs: [detekt]
     runs-on: ubuntu-latest
+    timeout-minutes: 40
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -127,6 +130,7 @@ jobs:
     if: inputs.run-quality-checks
     needs: [detekt]
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -149,6 +153,7 @@ jobs:
     if: inputs.run-quality-checks
     needs: [detekt]
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     strategy:
       matrix:
         api-level: [31]
@@ -199,26 +204,16 @@ jobs:
     name: iOS tests
     if: inputs.run-quality-checks
     needs: [detekt]
-    runs-on: macos-15
-    steps:
-      - name: Setup Xcode
-        uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1.7.0
-        with:
-          xcode-version: "16.1.0"
-
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
-
-      - name: Setup Java and Gradle
-        uses: ./.github/actions/setup-java-gradle
-
-      - name: Run logic iOS simulator tests
-        env:
-          GITHUB_USER: ${{ github.actor }}
-          GITHUB_TOKEN: ${{ github.token }}
-        run: ./gradlew iosSimulatorArm64Test
+    # Run the iOS suite that develop CI maintains, so a release passes the same gate.
+    permissions:
+      contents: read # required for actions/checkout and repository metadata reads
+      actions: read # required by the called workflow's default permissions
+      issues: read # required to find related pull requests in private repositories
+      checks: write # required to publish unit test check runs
+      pull-requests: write # required to publish pull request comments
+    uses: ./.github/workflows/gradle-ios-tests.yml
+    with:
+      release-gate: true
 
   # ── Build Matrix ───────────────────────────────────────────────
   build:
@@ -236,6 +231,7 @@ jobs:
       needs.resolve-build-config.result == 'success' &&
       (inputs.run-quality-checks == false || (needs.jvm-tests.result == 'success' && needs.android-tests.result == 'success' && needs.android-connected-tests.result == 'success' && needs.ios-tests.result == 'success'))
     runs-on: ${{ matrix.runner || (matrix.platform == 'ios' && 'macos-15' || 'ubuntu-latest') }}
+    timeout-minutes: 180
     strategy:
       fail-fast: false
       matrix:
@@ -300,7 +296,7 @@ jobs:
             "release/$ARTIFACT_NAME/$ARTIFACT_NAME-provenance-bundle.json"
 
       - name: Upload artifacts
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: ${{ matrix.artifact-name }}
           path: release/${{ matrix.artifact-name }}/*

@@ -21,6 +21,7 @@ jobs:
   publish:
     name: Publish
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: write # required to publish ADR docs to gh-pages
       pull-requests: write # required to comment generated ADR content on PRs
