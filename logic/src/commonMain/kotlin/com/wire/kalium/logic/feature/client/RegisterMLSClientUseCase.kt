@@ -71,10 +71,14 @@ internal class RegisterMLSClientUseCaseImpl(
                 .flatMap { (publicKey, cipherSuite) ->
                     clientRepository.registerMLSClient(clientId, publicKey, cipherSuite.toModel())
                 }.flatMap {
-                    mlsClient.transaction("uploadNewKeyPackages") { context ->
-                        keyPackageRepository.uploadNewKeyPackages(context, clientId, keyPackageLimitsProvider.refillAmount())
-                    }
-                        .map { RegisterMLSClientResult.Success }
+                    // Commit private keys before publishing their key packages to the backend.
+                    wrapMLSRequest {
+                        mlsClient.transaction("GenerateKeyPackages") { context ->
+                            context.generateKeyPackages(keyPackageLimitsProvider.refillAmount())
+                        }
+                    }.flatMap { keyPackages ->
+                        keyPackageRepository.uploadKeyPackages(clientId, keyPackages)
+                    }.map { RegisterMLSClientResult.Success }
                 }
         }.onFailure {
             kaliumLogger.e("Failed to register MLS client: $it")
