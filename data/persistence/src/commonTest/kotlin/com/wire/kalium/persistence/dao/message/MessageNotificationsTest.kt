@@ -85,6 +85,30 @@ class MessageNotificationsTest : BaseMessageTest() {
     }
 
     @Test
+    fun givenPreviouslyNotifiedHistory_whenMovingMessages_thenOnlyUnnotifiedMessagesCanAlert() = runTest {
+        insertInitialData()
+        val source = TEST_CONVERSATION_1.id
+        val destination = TEST_CONVERSATION_2.id
+        val notified = OTHER_MESSAGE.copy(id = "notified", date = OTHER_MESSAGE.date + 1.hours)
+        val existing = OTHER_MESSAGE.copy(id = "existing", conversationId = destination)
+        val pending = notified.copy(id = "pending", date = notified.date + 1.hours)
+        val fresh = pending.copy(id = "fresh", date = pending.date + 1.hours, conversationId = destination)
+        messageDAO.insertOrIgnoreMessages(listOf(notified, existing, pending))
+        conversationDAO.updateConversationNotificationDate(source, notified.date)
+        assertEquals(setOf(existing.id, pending.id), messageDAO.getNotificationMessage().map { it.id }.toSet())
+
+        messageDAO.moveMessages(source, destination)
+        messageDAO.moveMessages(source, destination)
+
+        assertEquals(notified.id, messageDAO.getMessageById(notified.id, destination)?.id)
+        assertEquals(3L, messageDAO.getConversationUnreadEventsCount(destination))
+        assertEquals(setOf(existing.id, pending.id), messageDAO.getNotificationMessage().map { it.id }.toSet())
+
+        messageDAO.insertOrIgnoreMessage(fresh)
+        assertEquals(setOf(existing.id, pending.id, fresh.id), messageDAO.getNotificationMessage().map { it.id }.toSet())
+    }
+
+    @Test
     fun givenConversationWithMessages_whenConversationModifiedDateUpdated_thenNotificationNotAffected() = runTest {
         val message = OTHER_MESSAGE
         val date = message.date.plus(2.0.hours)

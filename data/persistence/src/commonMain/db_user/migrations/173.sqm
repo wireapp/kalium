@@ -1,0 +1,1 @@
+ALTER TABLE UnreadEvent ADD COLUMN notification_suppressed INTEGER NOT NULL DEFAULT 0;

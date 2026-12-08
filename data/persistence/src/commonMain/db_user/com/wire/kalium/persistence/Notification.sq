@@ -11,6 +11,7 @@ WITH UnreadCandidates AS (
         ue.creation_date AS unreadCreationDate,
         ROW_NUMBER() OVER (PARTITION BY ue.conversation_id ORDER BY ue.creation_date DESC) AS row_num
     FROM UnreadEvent ue
+    WHERE ue.notification_suppressed = 0
 )
 SELECT
     m.id AS id,
