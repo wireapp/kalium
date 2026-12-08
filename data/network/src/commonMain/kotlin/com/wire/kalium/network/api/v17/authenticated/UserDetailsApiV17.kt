@@ -30,11 +30,10 @@ import io.ktor.client.request.setBody
 
 internal open class UserDetailsApiV17 internal constructor(
     authenticatedNetworkClient: AuthenticatedNetworkClient,
-    private val pendingConnectionsEnabled: Boolean = false,
 ) : UserDetailsApiV16(authenticatedNetworkClient) {
     override suspend fun getMultipleUsers(users: ListUserRequest): NetworkResponse<ListUsersDTO> = wrapRequest {
         httpClient.post(PATH_LIST_USERS) {
-            if (pendingConnectionsEnabled) parameter("include-contact-status", true)
+            parameter("include-contact-status", true)
             setBody(users)
         }
     }

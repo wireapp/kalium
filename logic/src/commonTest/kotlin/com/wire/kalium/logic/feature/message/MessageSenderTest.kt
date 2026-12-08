@@ -503,10 +503,9 @@ class MessageSenderTest {
     }
 
     @Test
-    fun givenPendingMessagesEnabled_whenNetworkDisappearsAgain_thenKeepMessagePending() {
+    fun givenPendingMessage_whenNetworkDisappearsAgain_thenKeepMessagePending() {
         val failure = NetworkFailure.NoNetworkConnection(null)
         val (arrangement, messageSender) = arrange {
-            pendingMessagesEnabled = true
             withSendProteusMessage(sendEnvelopeWithResult = Either.Left(failure))
         }
         arrangement.testScope.runTest {
@@ -520,9 +519,8 @@ class MessageSenderTest {
     }
 
     @Test
-    fun givenPendingMessagesEnabled_whenNetworkReturnsAfterFailedRetry_thenNextRetrySendsMessage() {
+    fun givenPendingMessage_whenNetworkReturnsAfterFailedRetry_thenNextRetrySendsMessage() {
         val (arrangement, messageSender) = arrange {
-            pendingMessagesEnabled = true
             withSendProteusMessage(sendEnvelopeWithResult = Either.Left(NetworkFailure.NoNetworkConnection(null)))
         }
         arrangement.testScope.runTest {
@@ -538,25 +536,6 @@ class MessageSenderTest {
 
             verifySuspend(VerifyMode.exactly(1)) {
                 arrangement.messageRepository.promoteMessageToSentUpdatingServerTime(any(), any(), any(), any(), any())
-            }
-        }
-    }
-
-    @Test
-    fun givenSendingOfEnvelopeFailsDueToLackOfConnection_whenSendingOutgoingMessage_thenFailureShouldBeHandledProperly() {
-        // given
-        val failure = NetworkFailure.NoNetworkConnection(null)
-        val (arrangement, messageSender) = arrange {
-            withSendProteusMessage(sendEnvelopeWithResult = Either.Left(failure))
-        }
-
-        arrangement.testScope.runTest {
-            // when
-            messageSender.sendPendingMessage(Arrangement.TEST_CONVERSATION_ID, Arrangement.TEST_MESSAGE_UUID)
-
-            // then
-            verifySuspend(VerifyMode.exactly(1)) {
-                arrangement.messageSendFailureHandler.handleFailureAndUpdateMessageStatus(failure, any(), any(), any(), any())
             }
         }
     }
@@ -2006,7 +1985,6 @@ class MessageSenderTest {
         val staleEpochVerifier = mock<StaleEpochVerifier>(mode = MockMode.autoUnit)
 
         var clock: Clock = Clock.System
-        var pendingMessagesEnabled = false
         val testScope = TestScope()
 
         var preparedMessage: Message.Sendable? = null
@@ -2046,7 +2024,6 @@ class MessageSenderTest {
                     )
                 },
                 scope = testScope,
-                pendingMessagesEnabled = pendingMessagesEnabled,
                 targetedAndTransientMLSMessagesEnabled = targetedAndTransientMLSMessagesEnabled,
                 clock = clock
             )
