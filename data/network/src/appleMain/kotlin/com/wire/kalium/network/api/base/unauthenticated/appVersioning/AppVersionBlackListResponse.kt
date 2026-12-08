@@ -24,12 +24,20 @@ import kotlinx.serialization.Serializable
 @Serializable
 actual data class AppVersionBlackListResponse(
     @SerialName("min_version") val minimumAccepted: String,
-    @SerialName("exclude") val blacklisted: List<String>
+    @SerialName("exclude") val blacklisted: List<String>,
+    val prism: PrismAppVersionBlackList? = null
 ) {
     actual fun isAppNeedsToBeUpdated(currentAppVersion: Int): Boolean {
-        val minimumAccepted = minimumAccepted.toIntOrNull() ?: return false
-        return currentAppVersion < minimumAccepted || blacklisted.contains(currentAppVersion.toString())
+        val prism = prism ?: return false
+        val minimumAccepted = prism.minimumAccepted.toIntOrNull() ?: return false
+        return currentAppVersion < minimumAccepted || prism.blacklisted.contains(currentAppVersion.toString())
     }
 }
+
+@Serializable
+data class PrismAppVersionBlackList(
+    @SerialName("min_version") val minimumAccepted: String,
+    @SerialName("exclude") val blacklisted: List<String>
+)
 
 actual fun appVersioningUrlPlatformPath(): String = "ios"
