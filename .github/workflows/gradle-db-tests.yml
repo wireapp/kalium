@@ -20,6 +20,7 @@ jobs:
   gradle-run-tests:
     name: Database Tests
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     env:
       GRADLE_OPTS: -Xmx6G -XX:+UseParallelGC -XX:MaxMetaspaceSize=2g
     steps:

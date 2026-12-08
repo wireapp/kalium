@@ -24,6 +24,7 @@ import com.wire.kalium.logic.data.notification.classifyNotificationMessage
 import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.functional.getOrNull
+import com.wire.kalium.common.logger.kaliumLogger
 import com.wire.kalium.logic.configuration.UserConfigRepository
 import com.wire.kalium.logic.data.conversation.ReceiptModeMapperImpl
 import com.wire.kalium.logic.data.conversation.ConversationClear
@@ -171,9 +172,11 @@ internal class ReceivedMessageHandler(
         // Legal-hold state and embedded legal-hold effects are deliberately app-only.
         when (val content = unpacked.content.messageContent) {
             is MessageContent.Text, is MessageContent.Knock, is MessageContent.Location, is MessageContent.Unknown,
-            is MessageContent.Composite, is MessageContent.Poll, is MessageContent.Asset, is MessageContent.Multipart ->
-                storeRegular(unpacked, conversation, laterMessages)
-            is MessageContent.Ignored, is MessageContent.History -> Unit
+            is MessageContent.Composite, is MessageContent.Poll, is MessageContent.Asset, is MessageContent.Multipart,
+            is MessageContent.FailedDecryption -> storeRegular(unpacked, conversation, laterMessages)
+            // Like the app; in-call emoji and hand raises returned above.
+            is MessageContent.Ignored, is MessageContent.History, is MessageContent.RestrictedAsset,
+            is MessageContent.InCallEmoji, is MessageContent.InCallHandRaise -> Unit
             is MessageContent.ClientAction -> persistMessage(unpacked.toSignalingMessage(selfUserId).cryptoSessionResetMessage()).orThrow()
             is MessageContent.DataTransfer -> trackingIdentifier(unpacked, content)
             is MessageContent.TextEdited, is MessageContent.CompositeEdited, is MessageContent.MultipartEdited -> edit(unpacked)
@@ -215,7 +218,6 @@ internal class ReceivedMessageHandler(
             is MessageContent.LegalHold -> Unit
             is MessageContent.Calling -> handleCalling(unpacked, content, conversation, isMLS)
             is MessageContent.Availability -> updateUserAvailability(data.users, unpacked.senderUserId, content.status)
-            else -> error("Message contains unsupported required work")
         }
     }
 
@@ -350,6 +352,7 @@ internal class ReceivedMessageHandler(
         )
     }
 
+    @Suppress("ReturnCount") // Each skipped edit leaves stored state untouched.
     private suspend fun edit(unpacked: MessageUnpackResult.ApplicationMessage) {
         val content = unpacked.content.messageContent
         val editedId = checkNotNull(content.editTargetId()) { "Expected message edit" }
@@ -358,8 +361,10 @@ internal class ReceivedMessageHandler(
         if (current.senderUserId != unpacked.senderUserId.toDao()) return
         val regular = requireSupportedRegular(current)
         val newId = unpacked.content.messageUid
-        check(newId == current.id || data.messages.getMessageById(newId, conversationId) == null) {
-            "Edit message identity conflicts with stored state"
+        // The app drops an edit whose new ID is taken; renaming here would roll back the whole batch.
+        if (newId != current.id && data.messages.getMessageById(newId, conversationId) != null) {
+            kaliumLogger.w("Skipping received edit: its new message ID is already stored")
+            return
         }
         when (content) {
             is MessageContent.TextEdited ->

@@ -25,15 +25,15 @@ import com.wire.kalium.common.error.ProteusFailure
 import com.wire.kalium.common.error.StorageFailure
 import com.wire.kalium.common.error.wrapNetworkMlsFailureIfApplicable
 
-internal sealed class MLSMessageFailureResolution {
-    internal data object Ignore : MLSMessageFailureResolution()
-    internal data object Buffered : MLSMessageFailureResolution()
-    internal data object InformUser : MLSMessageFailureResolution()
-    internal data object OutOfSync : MLSMessageFailureResolution()
-    internal data object ResetConversation : MLSMessageFailureResolution()
+sealed class MLSMessageFailureResolution {
+    data object Ignore : MLSMessageFailureResolution()
+    data object Buffered : MLSMessageFailureResolution()
+    data object InformUser : MLSMessageFailureResolution()
+    data object OutOfSync : MLSMessageFailureResolution()
+    data object ResetConversation : MLSMessageFailureResolution()
 }
 
-internal object MLSMessageFailureHandler {
+object MLSMessageFailureHandler {
     fun handleFailure(failure: CoreFailure): MLSMessageFailureResolution {
         fun handleRejected(rejectedFailure: NetworkFailure.MlsMessageRejectedFailure) = when (rejectedFailure) {
             is NetworkFailure.MlsMessageRejectedFailure.GroupOutOfSync,
@@ -104,3 +104,11 @@ internal object MLSMessageFailureHandler {
         }
     }
 }
+
+/** A message whose signature does not verify, which may be a proposal from the hosting backend (a wrong external sender). */
+fun CoreFailure.isInvalidSignature() = this is MLSFailure.Other && message.startsWith(INVALID_SIGNATURE)
+
+// openmls' message for a message whose signature doesn't verify against its sender's key.
+// TODO(WPB-30385): match a typed core-crypto error once available. If this text changes, we fall back to the
+//  FailedDecryption row without repair.
+private const val INVALID_SIGNATURE = "The message's signature is invalid"

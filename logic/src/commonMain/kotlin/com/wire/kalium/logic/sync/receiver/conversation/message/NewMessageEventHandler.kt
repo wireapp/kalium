@@ -39,7 +39,7 @@ import com.wire.kalium.common.logger.kaliumLogger
 import com.wire.kalium.cryptography.CryptoTransactionContext
 import com.wire.kalium.logic.data.client.wrapInMLSContext
 import com.wire.kalium.logic.data.conversation.HandleWrongExternalSenderUseCase
-import com.wire.kalium.logic.data.conversation.ResetMLSConversationUseCase
+import com.wire.kalium.logic.data.conversation.resetMLSConversation.ResetMLSConversationUseCase
 import com.wire.kalium.logic.sync.incremental.EventSource
 import com.wire.kalium.logic.sync.receiver.handler.legalhold.LegalHoldHandler
 import com.wire.kalium.logic.util.EventProcessingLogger
@@ -214,8 +214,6 @@ internal class NewMessageEventHandlerImpl(
         return Either.Right(Unit)
     }
 
-    private fun CoreFailure.isInvalidSignature() = this is MLSFailure.Other && message.startsWith(INVALID_SIGNATURE)
-
     private suspend fun queueRejoin(
         event: Event.Conversation.NewMLSMessage,
         failure: CoreFailure,
@@ -338,8 +336,3 @@ internal class NewMessageEventHandlerImpl(
         applicationMessageHandler.flushPendingSideEffects()
     }
 }
-
-// openmls' message for a message whose signature doesn't verify against its sender's key.
-// TODO(WPB-30385): match a typed core-crypto error once available. If this text changes, we fall back to the
-//  FailedDecryption row without repair.
-private const val INVALID_SIGNATURE = "The message's signature is invalid"

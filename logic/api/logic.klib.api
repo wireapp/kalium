@@ -206,14 +206,14 @@ abstract fun interface com.wire.kalium.logic.feature.user/UpdateDisplayNameUseCa
     abstract suspend fun invoke(kotlin/String): com.wire.kalium.logic.feature.user/DisplayNameUpdateResult // com.wire.kalium.logic.feature.user/UpdateDisplayNameUseCase.invoke|invoke(kotlin.String){}[0]
 }
 
+abstract interface com.wire.kalium.logic.data.conversation.resetMLSConversation/ResetMLSConversationUseCase { // com.wire.kalium.logic.data.conversation.resetMLSConversation/ResetMLSConversationUseCase|null[0]
+    abstract suspend fun invoke(com.wire.kalium.logic.data.id/QualifiedID): com.wire.kalium.logic.data.conversation.resetMLSConversation/ResetMLSConversationResult // com.wire.kalium.logic.data.conversation.resetMLSConversation/ResetMLSConversationUseCase.invoke|invoke(com.wire.kalium.logic.data.id.QualifiedID){}[0]
+    abstract suspend fun invoke(com.wire.kalium.logic.data.id/QualifiedID, com.wire.kalium.cryptography/CryptoTransactionContext): com.wire.kalium.logic.data.conversation.resetMLSConversation/ResetMLSConversationResult // com.wire.kalium.logic.data.conversation.resetMLSConversation/ResetMLSConversationUseCase.invoke|invoke(com.wire.kalium.logic.data.id.QualifiedID;com.wire.kalium.cryptography.CryptoTransactionContext){}[0]
+}
+
 abstract interface com.wire.kalium.logic.data.conversation/FetchConversationUseCase { // com.wire.kalium.logic.data.conversation/FetchConversationUseCase|null[0]
     abstract suspend fun fetchWithTransaction(com.wire.kalium.logic.data.id/QualifiedID, com.wire.kalium.logic.data.conversation/ConversationSyncReason = ...): com.wire.kalium.common.functional/Either<com.wire.kalium.common.error/CoreFailure, kotlin/Unit> // com.wire.kalium.logic.data.conversation/FetchConversationUseCase.fetchWithTransaction|fetchWithTransaction(com.wire.kalium.logic.data.id.QualifiedID;com.wire.kalium.logic.data.conversation.ConversationSyncReason){}[0]
     abstract suspend fun invoke(com.wire.kalium.cryptography/CryptoTransactionContext, com.wire.kalium.logic.data.id/QualifiedID, com.wire.kalium.logic.data.conversation/ConversationSyncReason = ...): com.wire.kalium.common.functional/Either<com.wire.kalium.common.error/CoreFailure, kotlin/Unit> // com.wire.kalium.logic.data.conversation/FetchConversationUseCase.invoke|invoke(com.wire.kalium.cryptography.CryptoTransactionContext;com.wire.kalium.logic.data.id.QualifiedID;com.wire.kalium.logic.data.conversation.ConversationSyncReason){}[0]
-}
-
-abstract interface com.wire.kalium.logic.data.conversation/ResetMLSConversationUseCase { // com.wire.kalium.logic.data.conversation/ResetMLSConversationUseCase|null[0]
-    abstract suspend fun invoke(com.wire.kalium.logic.data.id/QualifiedID): com.wire.kalium.logic.data.conversation/ResetMLSConversationResult // com.wire.kalium.logic.data.conversation/ResetMLSConversationUseCase.invoke|invoke(com.wire.kalium.logic.data.id.QualifiedID){}[0]
-    abstract suspend fun invoke(com.wire.kalium.logic.data.id/QualifiedID, com.wire.kalium.cryptography/CryptoTransactionContext): com.wire.kalium.logic.data.conversation/ResetMLSConversationResult // com.wire.kalium.logic.data.conversation/ResetMLSConversationUseCase.invoke|invoke(com.wire.kalium.logic.data.id.QualifiedID;com.wire.kalium.cryptography.CryptoTransactionContext){}[0]
 }
 
 abstract interface com.wire.kalium.logic.data.id/FederatedIdMapper { // com.wire.kalium.logic.data.id/FederatedIdMapper|null[0]
@@ -1479,23 +1479,56 @@ abstract interface com.wire.kalium.logic.feature.meeting/CreateNewMeetingUseCase
     abstract suspend fun invoke(com.wire.kalium.logic.data.meeting/CreateMeeting): com.wire.kalium.logic.feature.meeting/CreateNewMeetingUseCase.Result // com.wire.kalium.logic.feature.meeting/CreateNewMeetingUseCase.invoke|invoke(com.wire.kalium.logic.data.meeting.CreateMeeting){}[0]
 
     sealed interface Result { // com.wire.kalium.logic.feature.meeting/CreateNewMeetingUseCase.Result|null[0]
-        final class Success : com.wire.kalium.logic.feature.meeting/CreateNewMeetingUseCase.Result { // com.wire.kalium.logic.feature.meeting/CreateNewMeetingUseCase.Result.Success|null[0]
-            constructor <init>(com.wire.kalium.logic.data.id/QualifiedID, com.wire.kalium.logic.data.id/QualifiedID) // com.wire.kalium.logic.feature.meeting/CreateNewMeetingUseCase.Result.Success.<init>|<init>(com.wire.kalium.logic.data.id.QualifiedID;com.wire.kalium.logic.data.id.QualifiedID){}[0]
+        sealed interface Success : com.wire.kalium.logic.feature.meeting/CreateNewMeetingUseCase.Result { // com.wire.kalium.logic.feature.meeting/CreateNewMeetingUseCase.Result.Success|null[0]
+            abstract val conversationId // com.wire.kalium.logic.feature.meeting/CreateNewMeetingUseCase.Result.Success.conversationId|{}conversationId[0]
+                abstract fun <get-conversationId>(): com.wire.kalium.logic.data.id/QualifiedID // com.wire.kalium.logic.feature.meeting/CreateNewMeetingUseCase.Result.Success.conversationId.<get-conversationId>|<get-conversationId>(){}[0]
+            abstract val meetingId // com.wire.kalium.logic.feature.meeting/CreateNewMeetingUseCase.Result.Success.meetingId|{}meetingId[0]
+                abstract fun <get-meetingId>(): com.wire.kalium.logic.data.id/QualifiedID // com.wire.kalium.logic.feature.meeting/CreateNewMeetingUseCase.Result.Success.meetingId.<get-meetingId>|<get-meetingId>(){}[0]
 
-            final val conversationId // com.wire.kalium.logic.feature.meeting/CreateNewMeetingUseCase.Result.Success.conversationId|{}conversationId[0]
-                final fun <get-conversationId>(): com.wire.kalium.logic.data.id/QualifiedID // com.wire.kalium.logic.feature.meeting/CreateNewMeetingUseCase.Result.Success.conversationId.<get-conversationId>|<get-conversationId>(){}[0]
-            final val meetingId // com.wire.kalium.logic.feature.meeting/CreateNewMeetingUseCase.Result.Success.meetingId|{}meetingId[0]
-                final fun <get-meetingId>(): com.wire.kalium.logic.data.id/QualifiedID // com.wire.kalium.logic.feature.meeting/CreateNewMeetingUseCase.Result.Success.meetingId.<get-meetingId>|<get-meetingId>(){}[0]
+            final class Complete : com.wire.kalium.logic.feature.meeting/CreateNewMeetingUseCase.Result.Success { // com.wire.kalium.logic.feature.meeting/CreateNewMeetingUseCase.Result.Success.Complete|null[0]
+                constructor <init>(com.wire.kalium.logic.data.id/QualifiedID, com.wire.kalium.logic.data.id/QualifiedID) // com.wire.kalium.logic.feature.meeting/CreateNewMeetingUseCase.Result.Success.Complete.<init>|<init>(com.wire.kalium.logic.data.id.QualifiedID;com.wire.kalium.logic.data.id.QualifiedID){}[0]
 
-            final fun component1(): com.wire.kalium.logic.data.id/QualifiedID // com.wire.kalium.logic.feature.meeting/CreateNewMeetingUseCase.Result.Success.component1|component1(){}[0]
-            final fun component2(): com.wire.kalium.logic.data.id/QualifiedID // com.wire.kalium.logic.feature.meeting/CreateNewMeetingUseCase.Result.Success.component2|component2(){}[0]
-            final fun copy(com.wire.kalium.logic.data.id/QualifiedID = ..., com.wire.kalium.logic.data.id/QualifiedID = ...): com.wire.kalium.logic.feature.meeting/CreateNewMeetingUseCase.Result.Success // com.wire.kalium.logic.feature.meeting/CreateNewMeetingUseCase.Result.Success.copy|copy(com.wire.kalium.logic.data.id.QualifiedID;com.wire.kalium.logic.data.id.QualifiedID){}[0]
-            final fun equals(kotlin/Any?): kotlin/Boolean // com.wire.kalium.logic.feature.meeting/CreateNewMeetingUseCase.Result.Success.equals|equals(kotlin.Any?){}[0]
-            final fun hashCode(): kotlin/Int // com.wire.kalium.logic.feature.meeting/CreateNewMeetingUseCase.Result.Success.hashCode|hashCode(){}[0]
-            final fun toString(): kotlin/String // com.wire.kalium.logic.feature.meeting/CreateNewMeetingUseCase.Result.Success.toString|toString(){}[0]
+                final val conversationId // com.wire.kalium.logic.feature.meeting/CreateNewMeetingUseCase.Result.Success.Complete.conversationId|{}conversationId[0]
+                    final fun <get-conversationId>(): com.wire.kalium.logic.data.id/QualifiedID // com.wire.kalium.logic.feature.meeting/CreateNewMeetingUseCase.Result.Success.Complete.conversationId.<get-conversationId>|<get-conversationId>(){}[0]
+                final val meetingId // com.wire.kalium.logic.feature.meeting/CreateNewMeetingUseCase.Result.Success.Complete.meetingId|{}meetingId[0]
+                    final fun <get-meetingId>(): com.wire.kalium.logic.data.id/QualifiedID // com.wire.kalium.logic.feature.meeting/CreateNewMeetingUseCase.Result.Success.Complete.meetingId.<get-meetingId>|<get-meetingId>(){}[0]
+
+                final fun component1(): com.wire.kalium.logic.data.id/QualifiedID // com.wire.kalium.logic.feature.meeting/CreateNewMeetingUseCase.Result.Success.Complete.component1|component1(){}[0]
+                final fun component2(): com.wire.kalium.logic.data.id/QualifiedID // com.wire.kalium.logic.feature.meeting/CreateNewMeetingUseCase.Result.Success.Complete.component2|component2(){}[0]
+                final fun copy(com.wire.kalium.logic.data.id/QualifiedID = ..., com.wire.kalium.logic.data.id/QualifiedID = ...): com.wire.kalium.logic.feature.meeting/CreateNewMeetingUseCase.Result.Success.Complete // com.wire.kalium.logic.feature.meeting/CreateNewMeetingUseCase.Result.Success.Complete.copy|copy(com.wire.kalium.logic.data.id.QualifiedID;com.wire.kalium.logic.data.id.QualifiedID){}[0]
+                final fun equals(kotlin/Any?): kotlin/Boolean // com.wire.kalium.logic.feature.meeting/CreateNewMeetingUseCase.Result.Success.Complete.equals|equals(kotlin.Any?){}[0]
+                final fun hashCode(): kotlin/Int // com.wire.kalium.logic.feature.meeting/CreateNewMeetingUseCase.Result.Success.Complete.hashCode|hashCode(){}[0]
+                final fun toString(): kotlin/String // com.wire.kalium.logic.feature.meeting/CreateNewMeetingUseCase.Result.Success.Complete.toString|toString(){}[0]
+            }
+
+            final class Partial : com.wire.kalium.logic.feature.meeting/CreateNewMeetingUseCase.Result.Success { // com.wire.kalium.logic.feature.meeting/CreateNewMeetingUseCase.Result.Success.Partial|null[0]
+                constructor <init>(com.wire.kalium.logic.data.id/QualifiedID, com.wire.kalium.logic.data.id/QualifiedID, com.wire.kalium.logic.feature.meeting/MeetingSaveWarning) // com.wire.kalium.logic.feature.meeting/CreateNewMeetingUseCase.Result.Success.Partial.<init>|<init>(com.wire.kalium.logic.data.id.QualifiedID;com.wire.kalium.logic.data.id.QualifiedID;com.wire.kalium.logic.feature.meeting.MeetingSaveWarning){}[0]
+
+                final val conversationId // com.wire.kalium.logic.feature.meeting/CreateNewMeetingUseCase.Result.Success.Partial.conversationId|{}conversationId[0]
+                    final fun <get-conversationId>(): com.wire.kalium.logic.data.id/QualifiedID // com.wire.kalium.logic.feature.meeting/CreateNewMeetingUseCase.Result.Success.Partial.conversationId.<get-conversationId>|<get-conversationId>(){}[0]
+                final val meetingId // com.wire.kalium.logic.feature.meeting/CreateNewMeetingUseCase.Result.Success.Partial.meetingId|{}meetingId[0]
+                    final fun <get-meetingId>(): com.wire.kalium.logic.data.id/QualifiedID // com.wire.kalium.logic.feature.meeting/CreateNewMeetingUseCase.Result.Success.Partial.meetingId.<get-meetingId>|<get-meetingId>(){}[0]
+                final val warning // com.wire.kalium.logic.feature.meeting/CreateNewMeetingUseCase.Result.Success.Partial.warning|{}warning[0]
+                    final fun <get-warning>(): com.wire.kalium.logic.feature.meeting/MeetingSaveWarning // com.wire.kalium.logic.feature.meeting/CreateNewMeetingUseCase.Result.Success.Partial.warning.<get-warning>|<get-warning>(){}[0]
+
+                final fun component1(): com.wire.kalium.logic.data.id/QualifiedID // com.wire.kalium.logic.feature.meeting/CreateNewMeetingUseCase.Result.Success.Partial.component1|component1(){}[0]
+                final fun component2(): com.wire.kalium.logic.data.id/QualifiedID // com.wire.kalium.logic.feature.meeting/CreateNewMeetingUseCase.Result.Success.Partial.component2|component2(){}[0]
+                final fun component3(): com.wire.kalium.logic.feature.meeting/MeetingSaveWarning // com.wire.kalium.logic.feature.meeting/CreateNewMeetingUseCase.Result.Success.Partial.component3|component3(){}[0]
+                final fun copy(com.wire.kalium.logic.data.id/QualifiedID = ..., com.wire.kalium.logic.data.id/QualifiedID = ..., com.wire.kalium.logic.feature.meeting/MeetingSaveWarning = ...): com.wire.kalium.logic.feature.meeting/CreateNewMeetingUseCase.Result.Success.Partial // com.wire.kalium.logic.feature.meeting/CreateNewMeetingUseCase.Result.Success.Partial.copy|copy(com.wire.kalium.logic.data.id.QualifiedID;com.wire.kalium.logic.data.id.QualifiedID;com.wire.kalium.logic.feature.meeting.MeetingSaveWarning){}[0]
+                final fun equals(kotlin/Any?): kotlin/Boolean // com.wire.kalium.logic.feature.meeting/CreateNewMeetingUseCase.Result.Success.Partial.equals|equals(kotlin.Any?){}[0]
+                final fun hashCode(): kotlin/Int // com.wire.kalium.logic.feature.meeting/CreateNewMeetingUseCase.Result.Success.Partial.hashCode|hashCode(){}[0]
+                final fun toString(): kotlin/String // com.wire.kalium.logic.feature.meeting/CreateNewMeetingUseCase.Result.Success.Partial.toString|toString(){}[0]
+            }
         }
 
-        final object Failure : com.wire.kalium.logic.feature.meeting/CreateNewMeetingUseCase.Result { // com.wire.kalium.logic.feature.meeting/CreateNewMeetingUseCase.Result.Failure|null[0]
+        final class Failure : com.wire.kalium.logic.feature.meeting/CreateNewMeetingUseCase.Result { // com.wire.kalium.logic.feature.meeting/CreateNewMeetingUseCase.Result.Failure|null[0]
+            constructor <init>(com.wire.kalium.common.error/CoreFailure) // com.wire.kalium.logic.feature.meeting/CreateNewMeetingUseCase.Result.Failure.<init>|<init>(com.wire.kalium.common.error.CoreFailure){}[0]
+
+            final val coreFailure // com.wire.kalium.logic.feature.meeting/CreateNewMeetingUseCase.Result.Failure.coreFailure|{}coreFailure[0]
+                final fun <get-coreFailure>(): com.wire.kalium.common.error/CoreFailure // com.wire.kalium.logic.feature.meeting/CreateNewMeetingUseCase.Result.Failure.coreFailure.<get-coreFailure>|<get-coreFailure>(){}[0]
+
+            final fun component1(): com.wire.kalium.common.error/CoreFailure // com.wire.kalium.logic.feature.meeting/CreateNewMeetingUseCase.Result.Failure.component1|component1(){}[0]
+            final fun copy(com.wire.kalium.common.error/CoreFailure = ...): com.wire.kalium.logic.feature.meeting/CreateNewMeetingUseCase.Result.Failure // com.wire.kalium.logic.feature.meeting/CreateNewMeetingUseCase.Result.Failure.copy|copy(com.wire.kalium.common.error.CoreFailure){}[0]
             final fun equals(kotlin/Any?): kotlin/Boolean // com.wire.kalium.logic.feature.meeting/CreateNewMeetingUseCase.Result.Failure.equals|equals(kotlin.Any?){}[0]
             final fun hashCode(): kotlin/Int // com.wire.kalium.logic.feature.meeting/CreateNewMeetingUseCase.Result.Failure.hashCode|hashCode(){}[0]
             final fun toString(): kotlin/String // com.wire.kalium.logic.feature.meeting/CreateNewMeetingUseCase.Result.Failure.toString|toString(){}[0]
@@ -1507,17 +1540,38 @@ abstract interface com.wire.kalium.logic.feature.meeting/DeleteMeetingForEveryon
     abstract suspend fun invoke(com.wire.kalium.logic.data.id/QualifiedID): com.wire.kalium.logic.feature.meeting/DeleteMeetingForEveryoneUseCase.Result // com.wire.kalium.logic.feature.meeting/DeleteMeetingForEveryoneUseCase.invoke|invoke(com.wire.kalium.logic.data.id.QualifiedID){}[0]
 
     sealed interface Result { // com.wire.kalium.logic.feature.meeting/DeleteMeetingForEveryoneUseCase.Result|null[0]
-        final class Failure : com.wire.kalium.logic.feature.meeting/DeleteMeetingForEveryoneUseCase.Result { // com.wire.kalium.logic.feature.meeting/DeleteMeetingForEveryoneUseCase.Result.Failure|null[0]
-            constructor <init>(com.wire.kalium.common.error/CoreFailure) // com.wire.kalium.logic.feature.meeting/DeleteMeetingForEveryoneUseCase.Result.Failure.<init>|<init>(com.wire.kalium.common.error.CoreFailure){}[0]
+        sealed interface Failure : com.wire.kalium.logic.feature.meeting/DeleteMeetingForEveryoneUseCase.Result { // com.wire.kalium.logic.feature.meeting/DeleteMeetingForEveryoneUseCase.Result.Failure|null[0]
+            final class CleanupFailed : com.wire.kalium.logic.feature.meeting/DeleteMeetingForEveryoneUseCase.Result.Failure { // com.wire.kalium.logic.feature.meeting/DeleteMeetingForEveryoneUseCase.Result.Failure.CleanupFailed|null[0]
+                constructor <init>(com.wire.kalium.common.error/CoreFailure) // com.wire.kalium.logic.feature.meeting/DeleteMeetingForEveryoneUseCase.Result.Failure.CleanupFailed.<init>|<init>(com.wire.kalium.common.error.CoreFailure){}[0]
 
-            final val coreFailure // com.wire.kalium.logic.feature.meeting/DeleteMeetingForEveryoneUseCase.Result.Failure.coreFailure|{}coreFailure[0]
-                final fun <get-coreFailure>(): com.wire.kalium.common.error/CoreFailure // com.wire.kalium.logic.feature.meeting/DeleteMeetingForEveryoneUseCase.Result.Failure.coreFailure.<get-coreFailure>|<get-coreFailure>(){}[0]
+                final val coreFailure // com.wire.kalium.logic.feature.meeting/DeleteMeetingForEveryoneUseCase.Result.Failure.CleanupFailed.coreFailure|{}coreFailure[0]
+                    final fun <get-coreFailure>(): com.wire.kalium.common.error/CoreFailure // com.wire.kalium.logic.feature.meeting/DeleteMeetingForEveryoneUseCase.Result.Failure.CleanupFailed.coreFailure.<get-coreFailure>|<get-coreFailure>(){}[0]
 
-            final fun component1(): com.wire.kalium.common.error/CoreFailure // com.wire.kalium.logic.feature.meeting/DeleteMeetingForEveryoneUseCase.Result.Failure.component1|component1(){}[0]
-            final fun copy(com.wire.kalium.common.error/CoreFailure = ...): com.wire.kalium.logic.feature.meeting/DeleteMeetingForEveryoneUseCase.Result.Failure // com.wire.kalium.logic.feature.meeting/DeleteMeetingForEveryoneUseCase.Result.Failure.copy|copy(com.wire.kalium.common.error.CoreFailure){}[0]
-            final fun equals(kotlin/Any?): kotlin/Boolean // com.wire.kalium.logic.feature.meeting/DeleteMeetingForEveryoneUseCase.Result.Failure.equals|equals(kotlin.Any?){}[0]
-            final fun hashCode(): kotlin/Int // com.wire.kalium.logic.feature.meeting/DeleteMeetingForEveryoneUseCase.Result.Failure.hashCode|hashCode(){}[0]
-            final fun toString(): kotlin/String // com.wire.kalium.logic.feature.meeting/DeleteMeetingForEveryoneUseCase.Result.Failure.toString|toString(){}[0]
+                final fun component1(): com.wire.kalium.common.error/CoreFailure // com.wire.kalium.logic.feature.meeting/DeleteMeetingForEveryoneUseCase.Result.Failure.CleanupFailed.component1|component1(){}[0]
+                final fun copy(com.wire.kalium.common.error/CoreFailure = ...): com.wire.kalium.logic.feature.meeting/DeleteMeetingForEveryoneUseCase.Result.Failure.CleanupFailed // com.wire.kalium.logic.feature.meeting/DeleteMeetingForEveryoneUseCase.Result.Failure.CleanupFailed.copy|copy(com.wire.kalium.common.error.CoreFailure){}[0]
+                final fun equals(kotlin/Any?): kotlin/Boolean // com.wire.kalium.logic.feature.meeting/DeleteMeetingForEveryoneUseCase.Result.Failure.CleanupFailed.equals|equals(kotlin.Any?){}[0]
+                final fun hashCode(): kotlin/Int // com.wire.kalium.logic.feature.meeting/DeleteMeetingForEveryoneUseCase.Result.Failure.CleanupFailed.hashCode|hashCode(){}[0]
+                final fun toString(): kotlin/String // com.wire.kalium.logic.feature.meeting/DeleteMeetingForEveryoneUseCase.Result.Failure.CleanupFailed.toString|toString(){}[0]
+            }
+
+            final class Other : com.wire.kalium.logic.feature.meeting/DeleteMeetingForEveryoneUseCase.Result.Failure { // com.wire.kalium.logic.feature.meeting/DeleteMeetingForEveryoneUseCase.Result.Failure.Other|null[0]
+                constructor <init>(com.wire.kalium.common.error/CoreFailure) // com.wire.kalium.logic.feature.meeting/DeleteMeetingForEveryoneUseCase.Result.Failure.Other.<init>|<init>(com.wire.kalium.common.error.CoreFailure){}[0]
+
+                final val coreFailure // com.wire.kalium.logic.feature.meeting/DeleteMeetingForEveryoneUseCase.Result.Failure.Other.coreFailure|{}coreFailure[0]
+                    final fun <get-coreFailure>(): com.wire.kalium.common.error/CoreFailure // com.wire.kalium.logic.feature.meeting/DeleteMeetingForEveryoneUseCase.Result.Failure.Other.coreFailure.<get-coreFailure>|<get-coreFailure>(){}[0]
+
+                final fun component1(): com.wire.kalium.common.error/CoreFailure // com.wire.kalium.logic.feature.meeting/DeleteMeetingForEveryoneUseCase.Result.Failure.Other.component1|component1(){}[0]
+                final fun copy(com.wire.kalium.common.error/CoreFailure = ...): com.wire.kalium.logic.feature.meeting/DeleteMeetingForEveryoneUseCase.Result.Failure.Other // com.wire.kalium.logic.feature.meeting/DeleteMeetingForEveryoneUseCase.Result.Failure.Other.copy|copy(com.wire.kalium.common.error.CoreFailure){}[0]
+                final fun equals(kotlin/Any?): kotlin/Boolean // com.wire.kalium.logic.feature.meeting/DeleteMeetingForEveryoneUseCase.Result.Failure.Other.equals|equals(kotlin.Any?){}[0]
+                final fun hashCode(): kotlin/Int // com.wire.kalium.logic.feature.meeting/DeleteMeetingForEveryoneUseCase.Result.Failure.Other.hashCode|hashCode(){}[0]
+                final fun toString(): kotlin/String // com.wire.kalium.logic.feature.meeting/DeleteMeetingForEveryoneUseCase.Result.Failure.Other.toString|toString(){}[0]
+            }
+
+            final object NotAllowed : com.wire.kalium.logic.feature.meeting/DeleteMeetingForEveryoneUseCase.Result.Failure { // com.wire.kalium.logic.feature.meeting/DeleteMeetingForEveryoneUseCase.Result.Failure.NotAllowed|null[0]
+                final fun equals(kotlin/Any?): kotlin/Boolean // com.wire.kalium.logic.feature.meeting/DeleteMeetingForEveryoneUseCase.Result.Failure.NotAllowed.equals|equals(kotlin.Any?){}[0]
+                final fun hashCode(): kotlin/Int // com.wire.kalium.logic.feature.meeting/DeleteMeetingForEveryoneUseCase.Result.Failure.NotAllowed.hashCode|hashCode(){}[0]
+                final fun toString(): kotlin/String // com.wire.kalium.logic.feature.meeting/DeleteMeetingForEveryoneUseCase.Result.Failure.NotAllowed.toString|toString(){}[0]
+            }
         }
 
         final object Success : com.wire.kalium.logic.feature.meeting/DeleteMeetingForEveryoneUseCase.Result { // com.wire.kalium.logic.feature.meeting/DeleteMeetingForEveryoneUseCase.Result.Success|null[0]
@@ -1532,17 +1586,32 @@ abstract interface com.wire.kalium.logic.feature.meeting/DeleteMeetingForMeUseCa
     abstract suspend fun invoke(com.wire.kalium.logic.data.id/QualifiedID): com.wire.kalium.logic.feature.meeting/DeleteMeetingForMeUseCase.Result // com.wire.kalium.logic.feature.meeting/DeleteMeetingForMeUseCase.invoke|invoke(com.wire.kalium.logic.data.id.QualifiedID){}[0]
 
     sealed interface Result { // com.wire.kalium.logic.feature.meeting/DeleteMeetingForMeUseCase.Result|null[0]
-        final class Failure : com.wire.kalium.logic.feature.meeting/DeleteMeetingForMeUseCase.Result { // com.wire.kalium.logic.feature.meeting/DeleteMeetingForMeUseCase.Result.Failure|null[0]
-            constructor <init>(com.wire.kalium.common.error/CoreFailure) // com.wire.kalium.logic.feature.meeting/DeleteMeetingForMeUseCase.Result.Failure.<init>|<init>(com.wire.kalium.common.error.CoreFailure){}[0]
+        sealed interface Failure : com.wire.kalium.logic.feature.meeting/DeleteMeetingForMeUseCase.Result { // com.wire.kalium.logic.feature.meeting/DeleteMeetingForMeUseCase.Result.Failure|null[0]
+            final class CleanupFailed : com.wire.kalium.logic.feature.meeting/DeleteMeetingForMeUseCase.Result.Failure { // com.wire.kalium.logic.feature.meeting/DeleteMeetingForMeUseCase.Result.Failure.CleanupFailed|null[0]
+                constructor <init>(com.wire.kalium.common.error/CoreFailure) // com.wire.kalium.logic.feature.meeting/DeleteMeetingForMeUseCase.Result.Failure.CleanupFailed.<init>|<init>(com.wire.kalium.common.error.CoreFailure){}[0]
 
-            final val coreFailure // com.wire.kalium.logic.feature.meeting/DeleteMeetingForMeUseCase.Result.Failure.coreFailure|{}coreFailure[0]
-                final fun <get-coreFailure>(): com.wire.kalium.common.error/CoreFailure // com.wire.kalium.logic.feature.meeting/DeleteMeetingForMeUseCase.Result.Failure.coreFailure.<get-coreFailure>|<get-coreFailure>(){}[0]
+                final val coreFailure // com.wire.kalium.logic.feature.meeting/DeleteMeetingForMeUseCase.Result.Failure.CleanupFailed.coreFailure|{}coreFailure[0]
+                    final fun <get-coreFailure>(): com.wire.kalium.common.error/CoreFailure // com.wire.kalium.logic.feature.meeting/DeleteMeetingForMeUseCase.Result.Failure.CleanupFailed.coreFailure.<get-coreFailure>|<get-coreFailure>(){}[0]
 
-            final fun component1(): com.wire.kalium.common.error/CoreFailure // com.wire.kalium.logic.feature.meeting/DeleteMeetingForMeUseCase.Result.Failure.component1|component1(){}[0]
-            final fun copy(com.wire.kalium.common.error/CoreFailure = ...): com.wire.kalium.logic.feature.meeting/DeleteMeetingForMeUseCase.Result.Failure // com.wire.kalium.logic.feature.meeting/DeleteMeetingForMeUseCase.Result.Failure.copy|copy(com.wire.kalium.common.error.CoreFailure){}[0]
-            final fun equals(kotlin/Any?): kotlin/Boolean // com.wire.kalium.logic.feature.meeting/DeleteMeetingForMeUseCase.Result.Failure.equals|equals(kotlin.Any?){}[0]
-            final fun hashCode(): kotlin/Int // com.wire.kalium.logic.feature.meeting/DeleteMeetingForMeUseCase.Result.Failure.hashCode|hashCode(){}[0]
-            final fun toString(): kotlin/String // com.wire.kalium.logic.feature.meeting/DeleteMeetingForMeUseCase.Result.Failure.toString|toString(){}[0]
+                final fun component1(): com.wire.kalium.common.error/CoreFailure // com.wire.kalium.logic.feature.meeting/DeleteMeetingForMeUseCase.Result.Failure.CleanupFailed.component1|component1(){}[0]
+                final fun copy(com.wire.kalium.common.error/CoreFailure = ...): com.wire.kalium.logic.feature.meeting/DeleteMeetingForMeUseCase.Result.Failure.CleanupFailed // com.wire.kalium.logic.feature.meeting/DeleteMeetingForMeUseCase.Result.Failure.CleanupFailed.copy|copy(com.wire.kalium.common.error.CoreFailure){}[0]
+                final fun equals(kotlin/Any?): kotlin/Boolean // com.wire.kalium.logic.feature.meeting/DeleteMeetingForMeUseCase.Result.Failure.CleanupFailed.equals|equals(kotlin.Any?){}[0]
+                final fun hashCode(): kotlin/Int // com.wire.kalium.logic.feature.meeting/DeleteMeetingForMeUseCase.Result.Failure.CleanupFailed.hashCode|hashCode(){}[0]
+                final fun toString(): kotlin/String // com.wire.kalium.logic.feature.meeting/DeleteMeetingForMeUseCase.Result.Failure.CleanupFailed.toString|toString(){}[0]
+            }
+
+            final class Other : com.wire.kalium.logic.feature.meeting/DeleteMeetingForMeUseCase.Result.Failure { // com.wire.kalium.logic.feature.meeting/DeleteMeetingForMeUseCase.Result.Failure.Other|null[0]
+                constructor <init>(com.wire.kalium.common.error/CoreFailure) // com.wire.kalium.logic.feature.meeting/DeleteMeetingForMeUseCase.Result.Failure.Other.<init>|<init>(com.wire.kalium.common.error.CoreFailure){}[0]
+
+                final val coreFailure // com.wire.kalium.logic.feature.meeting/DeleteMeetingForMeUseCase.Result.Failure.Other.coreFailure|{}coreFailure[0]
+                    final fun <get-coreFailure>(): com.wire.kalium.common.error/CoreFailure // com.wire.kalium.logic.feature.meeting/DeleteMeetingForMeUseCase.Result.Failure.Other.coreFailure.<get-coreFailure>|<get-coreFailure>(){}[0]
+
+                final fun component1(): com.wire.kalium.common.error/CoreFailure // com.wire.kalium.logic.feature.meeting/DeleteMeetingForMeUseCase.Result.Failure.Other.component1|component1(){}[0]
+                final fun copy(com.wire.kalium.common.error/CoreFailure = ...): com.wire.kalium.logic.feature.meeting/DeleteMeetingForMeUseCase.Result.Failure.Other // com.wire.kalium.logic.feature.meeting/DeleteMeetingForMeUseCase.Result.Failure.Other.copy|copy(com.wire.kalium.common.error.CoreFailure){}[0]
+                final fun equals(kotlin/Any?): kotlin/Boolean // com.wire.kalium.logic.feature.meeting/DeleteMeetingForMeUseCase.Result.Failure.Other.equals|equals(kotlin.Any?){}[0]
+                final fun hashCode(): kotlin/Int // com.wire.kalium.logic.feature.meeting/DeleteMeetingForMeUseCase.Result.Failure.Other.hashCode|hashCode(){}[0]
+                final fun toString(): kotlin/String // com.wire.kalium.logic.feature.meeting/DeleteMeetingForMeUseCase.Result.Failure.Other.toString|toString(){}[0]
+            }
         }
 
         final object Success : com.wire.kalium.logic.feature.meeting/DeleteMeetingForMeUseCase.Result { // com.wire.kalium.logic.feature.meeting/DeleteMeetingForMeUseCase.Result.Success|null[0]
@@ -1703,6 +1772,19 @@ abstract interface com.wire.kalium.logic.feature.meeting/UpdateMeetingUseCase { 
 
     sealed interface Result { // com.wire.kalium.logic.feature.meeting/UpdateMeetingUseCase.Result|null[0]
         sealed interface Failure : com.wire.kalium.logic.feature.meeting/UpdateMeetingUseCase.Result { // com.wire.kalium.logic.feature.meeting/UpdateMeetingUseCase.Result.Failure|null[0]
+            final class Other : com.wire.kalium.logic.feature.meeting/UpdateMeetingUseCase.Result.Failure { // com.wire.kalium.logic.feature.meeting/UpdateMeetingUseCase.Result.Failure.Other|null[0]
+                constructor <init>(com.wire.kalium.common.error/CoreFailure) // com.wire.kalium.logic.feature.meeting/UpdateMeetingUseCase.Result.Failure.Other.<init>|<init>(com.wire.kalium.common.error.CoreFailure){}[0]
+
+                final val coreFailure // com.wire.kalium.logic.feature.meeting/UpdateMeetingUseCase.Result.Failure.Other.coreFailure|{}coreFailure[0]
+                    final fun <get-coreFailure>(): com.wire.kalium.common.error/CoreFailure // com.wire.kalium.logic.feature.meeting/UpdateMeetingUseCase.Result.Failure.Other.coreFailure.<get-coreFailure>|<get-coreFailure>(){}[0]
+
+                final fun component1(): com.wire.kalium.common.error/CoreFailure // com.wire.kalium.logic.feature.meeting/UpdateMeetingUseCase.Result.Failure.Other.component1|component1(){}[0]
+                final fun copy(com.wire.kalium.common.error/CoreFailure = ...): com.wire.kalium.logic.feature.meeting/UpdateMeetingUseCase.Result.Failure.Other // com.wire.kalium.logic.feature.meeting/UpdateMeetingUseCase.Result.Failure.Other.copy|copy(com.wire.kalium.common.error.CoreFailure){}[0]
+                final fun equals(kotlin/Any?): kotlin/Boolean // com.wire.kalium.logic.feature.meeting/UpdateMeetingUseCase.Result.Failure.Other.equals|equals(kotlin.Any?){}[0]
+                final fun hashCode(): kotlin/Int // com.wire.kalium.logic.feature.meeting/UpdateMeetingUseCase.Result.Failure.Other.hashCode|hashCode(){}[0]
+                final fun toString(): kotlin/String // com.wire.kalium.logic.feature.meeting/UpdateMeetingUseCase.Result.Failure.Other.toString|toString(){}[0]
+            }
+
             final class UpdateConversationNameFailure : com.wire.kalium.logic.feature.meeting/UpdateMeetingUseCase.Result.Failure { // com.wire.kalium.logic.feature.meeting/UpdateMeetingUseCase.Result.Failure.UpdateConversationNameFailure|null[0]
                 constructor <init>(com.wire.kalium.logic.data.id/QualifiedID) // com.wire.kalium.logic.feature.meeting/UpdateMeetingUseCase.Result.Failure.UpdateConversationNameFailure.<init>|<init>(com.wire.kalium.logic.data.id.QualifiedID){}[0]
 
@@ -1715,18 +1797,27 @@ abstract interface com.wire.kalium.logic.feature.meeting/UpdateMeetingUseCase { 
                 final fun hashCode(): kotlin/Int // com.wire.kalium.logic.feature.meeting/UpdateMeetingUseCase.Result.Failure.UpdateConversationNameFailure.hashCode|hashCode(){}[0]
                 final fun toString(): kotlin/String // com.wire.kalium.logic.feature.meeting/UpdateMeetingUseCase.Result.Failure.UpdateConversationNameFailure.toString|toString(){}[0]
             }
-
-            final object Other : com.wire.kalium.logic.feature.meeting/UpdateMeetingUseCase.Result.Failure { // com.wire.kalium.logic.feature.meeting/UpdateMeetingUseCase.Result.Failure.Other|null[0]
-                final fun equals(kotlin/Any?): kotlin/Boolean // com.wire.kalium.logic.feature.meeting/UpdateMeetingUseCase.Result.Failure.Other.equals|equals(kotlin.Any?){}[0]
-                final fun hashCode(): kotlin/Int // com.wire.kalium.logic.feature.meeting/UpdateMeetingUseCase.Result.Failure.Other.hashCode|hashCode(){}[0]
-                final fun toString(): kotlin/String // com.wire.kalium.logic.feature.meeting/UpdateMeetingUseCase.Result.Failure.Other.toString|toString(){}[0]
-            }
         }
 
-        final object Success : com.wire.kalium.logic.feature.meeting/UpdateMeetingUseCase.Result { // com.wire.kalium.logic.feature.meeting/UpdateMeetingUseCase.Result.Success|null[0]
-            final fun equals(kotlin/Any?): kotlin/Boolean // com.wire.kalium.logic.feature.meeting/UpdateMeetingUseCase.Result.Success.equals|equals(kotlin.Any?){}[0]
-            final fun hashCode(): kotlin/Int // com.wire.kalium.logic.feature.meeting/UpdateMeetingUseCase.Result.Success.hashCode|hashCode(){}[0]
-            final fun toString(): kotlin/String // com.wire.kalium.logic.feature.meeting/UpdateMeetingUseCase.Result.Success.toString|toString(){}[0]
+        sealed interface Success : com.wire.kalium.logic.feature.meeting/UpdateMeetingUseCase.Result { // com.wire.kalium.logic.feature.meeting/UpdateMeetingUseCase.Result.Success|null[0]
+            final class Partial : com.wire.kalium.logic.feature.meeting/UpdateMeetingUseCase.Result.Success { // com.wire.kalium.logic.feature.meeting/UpdateMeetingUseCase.Result.Success.Partial|null[0]
+                constructor <init>(com.wire.kalium.logic.feature.meeting/MeetingSaveWarning) // com.wire.kalium.logic.feature.meeting/UpdateMeetingUseCase.Result.Success.Partial.<init>|<init>(com.wire.kalium.logic.feature.meeting.MeetingSaveWarning){}[0]
+
+                final val warning // com.wire.kalium.logic.feature.meeting/UpdateMeetingUseCase.Result.Success.Partial.warning|{}warning[0]
+                    final fun <get-warning>(): com.wire.kalium.logic.feature.meeting/MeetingSaveWarning // com.wire.kalium.logic.feature.meeting/UpdateMeetingUseCase.Result.Success.Partial.warning.<get-warning>|<get-warning>(){}[0]
+
+                final fun component1(): com.wire.kalium.logic.feature.meeting/MeetingSaveWarning // com.wire.kalium.logic.feature.meeting/UpdateMeetingUseCase.Result.Success.Partial.component1|component1(){}[0]
+                final fun copy(com.wire.kalium.logic.feature.meeting/MeetingSaveWarning = ...): com.wire.kalium.logic.feature.meeting/UpdateMeetingUseCase.Result.Success.Partial // com.wire.kalium.logic.feature.meeting/UpdateMeetingUseCase.Result.Success.Partial.copy|copy(com.wire.kalium.logic.feature.meeting.MeetingSaveWarning){}[0]
+                final fun equals(kotlin/Any?): kotlin/Boolean // com.wire.kalium.logic.feature.meeting/UpdateMeetingUseCase.Result.Success.Partial.equals|equals(kotlin.Any?){}[0]
+                final fun hashCode(): kotlin/Int // com.wire.kalium.logic.feature.meeting/UpdateMeetingUseCase.Result.Success.Partial.hashCode|hashCode(){}[0]
+                final fun toString(): kotlin/String // com.wire.kalium.logic.feature.meeting/UpdateMeetingUseCase.Result.Success.Partial.toString|toString(){}[0]
+            }
+
+            final object Complete : com.wire.kalium.logic.feature.meeting/UpdateMeetingUseCase.Result.Success { // com.wire.kalium.logic.feature.meeting/UpdateMeetingUseCase.Result.Success.Complete|null[0]
+                final fun equals(kotlin/Any?): kotlin/Boolean // com.wire.kalium.logic.feature.meeting/UpdateMeetingUseCase.Result.Success.Complete.equals|equals(kotlin.Any?){}[0]
+                final fun hashCode(): kotlin/Int // com.wire.kalium.logic.feature.meeting/UpdateMeetingUseCase.Result.Success.Complete.hashCode|hashCode(){}[0]
+                final fun toString(): kotlin/String // com.wire.kalium.logic.feature.meeting/UpdateMeetingUseCase.Result.Success.Complete.toString|toString(){}[0]
+            }
         }
     }
 }
@@ -1942,6 +2033,10 @@ abstract interface com.wire.kalium.logic.feature.server/UpdateApiVersionsUseCase
 
 abstract interface com.wire.kalium.logic.feature.service/GetServiceByIdUseCase { // com.wire.kalium.logic.feature.service/GetServiceByIdUseCase|null[0]
     abstract suspend fun invoke(com.wire.kalium.logic.data.service/ServiceId): com.wire.kalium.logic.data.service/ServiceDetails? // com.wire.kalium.logic.feature.service/GetServiceByIdUseCase.invoke|invoke(com.wire.kalium.logic.data.service.ServiceId){}[0]
+}
+
+abstract interface com.wire.kalium.logic.feature.service/HasWhitelistedServicesUseCase { // com.wire.kalium.logic.feature.service/HasWhitelistedServicesUseCase|null[0]
+    abstract suspend fun invoke(): kotlin/Boolean // com.wire.kalium.logic.feature.service/HasWhitelistedServicesUseCase.invoke|invoke(){}[0]
 }
 
 abstract interface com.wire.kalium.logic.feature.service/ObserveAllServicesUseCase { // com.wire.kalium.logic.feature.service/ObserveAllServicesUseCase|null[0]
@@ -3339,6 +3434,33 @@ sealed interface com.wire.kalium.logic.feature.giphy/SendGifMessageResult { // c
         final fun equals(kotlin/Any?): kotlin/Boolean // com.wire.kalium.logic.feature.giphy/SendGifMessageResult.Success.equals|equals(kotlin.Any?){}[0]
         final fun hashCode(): kotlin/Int // com.wire.kalium.logic.feature.giphy/SendGifMessageResult.Success.hashCode|hashCode(){}[0]
         final fun toString(): kotlin/String // com.wire.kalium.logic.feature.giphy/SendGifMessageResult.Success.toString|toString(){}[0]
+    }
+}
+
+sealed interface com.wire.kalium.logic.feature.meeting/MeetingSaveWarning { // com.wire.kalium.logic.feature.meeting/MeetingSaveWarning|null[0]
+    final class AddParticipantsFailed : com.wire.kalium.logic.feature.meeting/MeetingSaveWarning { // com.wire.kalium.logic.feature.meeting/MeetingSaveWarning.AddParticipantsFailed|null[0]
+        constructor <init>(kotlin.collections/Map<com.wire.kalium.logic.data.id/QualifiedID, com.wire.kalium.common.error/CoreFailure>) // com.wire.kalium.logic.feature.meeting/MeetingSaveWarning.AddParticipantsFailed.<init>|<init>(kotlin.collections.Map<com.wire.kalium.logic.data.id.QualifiedID,com.wire.kalium.common.error.CoreFailure>){}[0]
+
+        final val participants // com.wire.kalium.logic.feature.meeting/MeetingSaveWarning.AddParticipantsFailed.participants|{}participants[0]
+            final fun <get-participants>(): kotlin.collections/Map<com.wire.kalium.logic.data.id/QualifiedID, com.wire.kalium.common.error/CoreFailure> // com.wire.kalium.logic.feature.meeting/MeetingSaveWarning.AddParticipantsFailed.participants.<get-participants>|<get-participants>(){}[0]
+
+        final fun component1(): kotlin.collections/Map<com.wire.kalium.logic.data.id/QualifiedID, com.wire.kalium.common.error/CoreFailure> // com.wire.kalium.logic.feature.meeting/MeetingSaveWarning.AddParticipantsFailed.component1|component1(){}[0]
+        final fun copy(kotlin.collections/Map<com.wire.kalium.logic.data.id/QualifiedID, com.wire.kalium.common.error/CoreFailure> = ...): com.wire.kalium.logic.feature.meeting/MeetingSaveWarning.AddParticipantsFailed // com.wire.kalium.logic.feature.meeting/MeetingSaveWarning.AddParticipantsFailed.copy|copy(kotlin.collections.Map<com.wire.kalium.logic.data.id.QualifiedID,com.wire.kalium.common.error.CoreFailure>){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.wire.kalium.logic.feature.meeting/MeetingSaveWarning.AddParticipantsFailed.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.wire.kalium.logic.feature.meeting/MeetingSaveWarning.AddParticipantsFailed.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.wire.kalium.logic.feature.meeting/MeetingSaveWarning.AddParticipantsFailed.toString|toString(){}[0]
+    }
+
+    final object ConversationSetupFailed : com.wire.kalium.logic.feature.meeting/MeetingSaveWarning { // com.wire.kalium.logic.feature.meeting/MeetingSaveWarning.ConversationSetupFailed|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.wire.kalium.logic.feature.meeting/MeetingSaveWarning.ConversationSetupFailed.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.wire.kalium.logic.feature.meeting/MeetingSaveWarning.ConversationSetupFailed.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.wire.kalium.logic.feature.meeting/MeetingSaveWarning.ConversationSetupFailed.toString|toString(){}[0]
+    }
+
+    final object RemoveParticipantsFailed : com.wire.kalium.logic.feature.meeting/MeetingSaveWarning { // com.wire.kalium.logic.feature.meeting/MeetingSaveWarning.RemoveParticipantsFailed|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.wire.kalium.logic.feature.meeting/MeetingSaveWarning.RemoveParticipantsFailed.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.wire.kalium.logic.feature.meeting/MeetingSaveWarning.RemoveParticipantsFailed.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.wire.kalium.logic.feature.meeting/MeetingSaveWarning.RemoveParticipantsFailed.toString|toString(){}[0]
     }
 }
 
@@ -6094,6 +6216,8 @@ final class com.wire.kalium.logic.feature.server/ServerConfigForAccountUseCase {
 final class com.wire.kalium.logic.feature.service/ServiceScope { // com.wire.kalium.logic.feature.service/ServiceScope|null[0]
     final val getServiceById // com.wire.kalium.logic.feature.service/ServiceScope.getServiceById|{}getServiceById[0]
         final fun <get-getServiceById>(): com.wire.kalium.logic.feature.service/GetServiceByIdUseCase // com.wire.kalium.logic.feature.service/ServiceScope.getServiceById.<get-getServiceById>|<get-getServiceById>(){}[0]
+    final val hasWhitelistedServices // com.wire.kalium.logic.feature.service/ServiceScope.hasWhitelistedServices|{}hasWhitelistedServices[0]
+        final fun <get-hasWhitelistedServices>(): com.wire.kalium.logic.feature.service/HasWhitelistedServicesUseCase // com.wire.kalium.logic.feature.service/ServiceScope.hasWhitelistedServices.<get-hasWhitelistedServices>|<get-hasWhitelistedServices>(){}[0]
     final val observeAllServices // com.wire.kalium.logic.feature.service/ServiceScope.observeAllServices|{}observeAllServices[0]
         final fun <get-observeAllServices>(): com.wire.kalium.logic.feature.service/ObserveAllServicesUseCase // com.wire.kalium.logic.feature.service/ServiceScope.observeAllServices.<get-observeAllServices>|<get-observeAllServices>(){}[0]
     final val observeIsAppsAllowedForUsage // com.wire.kalium.logic.feature.service/ServiceScope.observeIsAppsAllowedForUsage|{}observeIsAppsAllowedForUsage[0]
@@ -6598,7 +6722,7 @@ final class com.wire.kalium.logic.feature/UserSessionScope : kotlinx.coroutines/
     final val recoverMLSConversationsForUser // com.wire.kalium.logic.feature/UserSessionScope.recoverMLSConversationsForUser|{}recoverMLSConversationsForUser[0]
         final fun <get-recoverMLSConversationsForUser>(): com.wire.kalium.logic.feature.conversation/RecoverMLSConversationsForUserUseCase // com.wire.kalium.logic.feature/UserSessionScope.recoverMLSConversationsForUser.<get-recoverMLSConversationsForUser>|<get-recoverMLSConversationsForUser>(){}[0]
     final val resetMlsConversation // com.wire.kalium.logic.feature/UserSessionScope.resetMlsConversation|{}resetMlsConversation[0]
-        final fun <get-resetMlsConversation>(): com.wire.kalium.logic.data.conversation/ResetMLSConversationUseCase // com.wire.kalium.logic.feature/UserSessionScope.resetMlsConversation.<get-resetMlsConversation>|<get-resetMlsConversation>(){}[0]
+        final fun <get-resetMlsConversation>(): com.wire.kalium.logic.data.conversation.resetMLSConversation/ResetMLSConversationUseCase // com.wire.kalium.logic.feature/UserSessionScope.resetMlsConversation.<get-resetMlsConversation>|<get-resetMlsConversation>(){}[0]
     final val search // com.wire.kalium.logic.feature/UserSessionScope.search|{}search[0]
         final fun <get-search>(): com.wire.kalium.logic.feature.search/SearchScope // com.wire.kalium.logic.feature/UserSessionScope.search.<get-search>|<get-search>(){}[0]
     final val sendPendingMessages // com.wire.kalium.logic.feature/UserSessionScope.sendPendingMessages|{}sendPendingMessages[0]
@@ -6937,26 +7061,26 @@ sealed class com.wire.kalium.logic.data.auth/AccountInfo { // com.wire.kalium.lo
     }
 }
 
-sealed class com.wire.kalium.logic.data.conversation/ResetMLSConversationResult { // com.wire.kalium.logic.data.conversation/ResetMLSConversationResult|null[0]
-    final fun toEither(): com.wire.kalium.common.functional/Either<com.wire.kalium.common.error/CoreFailure, kotlin/Unit> // com.wire.kalium.logic.data.conversation/ResetMLSConversationResult.toEither|toEither(){}[0]
+sealed class com.wire.kalium.logic.data.conversation.resetMLSConversation/ResetMLSConversationResult { // com.wire.kalium.logic.data.conversation.resetMLSConversation/ResetMLSConversationResult|null[0]
+    final fun toEither(): com.wire.kalium.common.functional/Either<com.wire.kalium.common.error/CoreFailure, kotlin/Unit> // com.wire.kalium.logic.data.conversation.resetMLSConversation/ResetMLSConversationResult.toEither|toEither(){}[0]
 
-    final class Failure : com.wire.kalium.logic.data.conversation/ResetMLSConversationResult { // com.wire.kalium.logic.data.conversation/ResetMLSConversationResult.Failure|null[0]
-        constructor <init>(com.wire.kalium.common.error/CoreFailure) // com.wire.kalium.logic.data.conversation/ResetMLSConversationResult.Failure.<init>|<init>(com.wire.kalium.common.error.CoreFailure){}[0]
+    final class Failure : com.wire.kalium.logic.data.conversation.resetMLSConversation/ResetMLSConversationResult { // com.wire.kalium.logic.data.conversation.resetMLSConversation/ResetMLSConversationResult.Failure|null[0]
+        constructor <init>(com.wire.kalium.common.error/CoreFailure) // com.wire.kalium.logic.data.conversation.resetMLSConversation/ResetMLSConversationResult.Failure.<init>|<init>(com.wire.kalium.common.error.CoreFailure){}[0]
 
-        final val error // com.wire.kalium.logic.data.conversation/ResetMLSConversationResult.Failure.error|{}error[0]
-            final fun <get-error>(): com.wire.kalium.common.error/CoreFailure // com.wire.kalium.logic.data.conversation/ResetMLSConversationResult.Failure.error.<get-error>|<get-error>(){}[0]
+        final val error // com.wire.kalium.logic.data.conversation.resetMLSConversation/ResetMLSConversationResult.Failure.error|{}error[0]
+            final fun <get-error>(): com.wire.kalium.common.error/CoreFailure // com.wire.kalium.logic.data.conversation.resetMLSConversation/ResetMLSConversationResult.Failure.error.<get-error>|<get-error>(){}[0]
 
-        final fun component1(): com.wire.kalium.common.error/CoreFailure // com.wire.kalium.logic.data.conversation/ResetMLSConversationResult.Failure.component1|component1(){}[0]
-        final fun copy(com.wire.kalium.common.error/CoreFailure = ...): com.wire.kalium.logic.data.conversation/ResetMLSConversationResult.Failure // com.wire.kalium.logic.data.conversation/ResetMLSConversationResult.Failure.copy|copy(com.wire.kalium.common.error.CoreFailure){}[0]
-        final fun equals(kotlin/Any?): kotlin/Boolean // com.wire.kalium.logic.data.conversation/ResetMLSConversationResult.Failure.equals|equals(kotlin.Any?){}[0]
-        final fun hashCode(): kotlin/Int // com.wire.kalium.logic.data.conversation/ResetMLSConversationResult.Failure.hashCode|hashCode(){}[0]
-        final fun toString(): kotlin/String // com.wire.kalium.logic.data.conversation/ResetMLSConversationResult.Failure.toString|toString(){}[0]
+        final fun component1(): com.wire.kalium.common.error/CoreFailure // com.wire.kalium.logic.data.conversation.resetMLSConversation/ResetMLSConversationResult.Failure.component1|component1(){}[0]
+        final fun copy(com.wire.kalium.common.error/CoreFailure = ...): com.wire.kalium.logic.data.conversation.resetMLSConversation/ResetMLSConversationResult.Failure // com.wire.kalium.logic.data.conversation.resetMLSConversation/ResetMLSConversationResult.Failure.copy|copy(com.wire.kalium.common.error.CoreFailure){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.wire.kalium.logic.data.conversation.resetMLSConversation/ResetMLSConversationResult.Failure.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.wire.kalium.logic.data.conversation.resetMLSConversation/ResetMLSConversationResult.Failure.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.wire.kalium.logic.data.conversation.resetMLSConversation/ResetMLSConversationResult.Failure.toString|toString(){}[0]
     }
 
-    final object Success : com.wire.kalium.logic.data.conversation/ResetMLSConversationResult { // com.wire.kalium.logic.data.conversation/ResetMLSConversationResult.Success|null[0]
-        final fun equals(kotlin/Any?): kotlin/Boolean // com.wire.kalium.logic.data.conversation/ResetMLSConversationResult.Success.equals|equals(kotlin.Any?){}[0]
-        final fun hashCode(): kotlin/Int // com.wire.kalium.logic.data.conversation/ResetMLSConversationResult.Success.hashCode|hashCode(){}[0]
-        final fun toString(): kotlin/String // com.wire.kalium.logic.data.conversation/ResetMLSConversationResult.Success.toString|toString(){}[0]
+    final object Success : com.wire.kalium.logic.data.conversation.resetMLSConversation/ResetMLSConversationResult { // com.wire.kalium.logic.data.conversation.resetMLSConversation/ResetMLSConversationResult.Success|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.wire.kalium.logic.data.conversation.resetMLSConversation/ResetMLSConversationResult.Success.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.wire.kalium.logic.data.conversation.resetMLSConversation/ResetMLSConversationResult.Success.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.wire.kalium.logic.data.conversation.resetMLSConversation/ResetMLSConversationResult.Success.toString|toString(){}[0]
     }
 }
 

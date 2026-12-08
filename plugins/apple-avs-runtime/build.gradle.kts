@@ -104,6 +104,10 @@ val avsRuntimeMetadata = requireNotNull(
             "archiveSha256" to "4f6b3e8293e658b0ee73c70477da9d9cdb3b45768a6acf95273576499d4cbc1f",
             "macosMinimumVersion" to "11.0",
         ),
+        "10.6.22" to mapOf(
+            "archiveSha256" to "4e4c787a5d00b6fe186145336401480e26a930946f6cd168c452b3670b8b5c34",
+            "macosMinimumVersion" to "11.0",
+        ),
     )[avsVersion]
 ) {
     "Apple AVS runtime metadata is missing for AVS $avsVersion. " +

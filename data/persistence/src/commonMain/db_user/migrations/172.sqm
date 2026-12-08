@@ -1,0 +1,5 @@
+-- Failed profile fetches were inserted with incomplete_metadata = 0 by insertOrIgnoreUsers.
+-- Make these nameless placeholders eligible for the existing metadata refresh again.
+UPDATE User
+SET incomplete_metadata = 1
+WHERE deleted = 0 AND incomplete_metadata = 0 AND name IS NULL AND handle IS NULL;

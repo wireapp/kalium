@@ -421,8 +421,11 @@ class NotificationProcessor(
                 diagnostics?.stage = "WELCOME_FETCH_CONVERSATION"
                 val metadata = conversations.fetchForWelcome(id, mlsHandler.hasJoined(id))
                     ?: return@flatMapIndexed emptyList()
-                val accepted = mlsHandler.welcome(checkNotNull(mlsContext), content, metadataSystemMessageId(eventId, index))
-                metadata + if (accepted) oneOnOnes.resolve(id, metadataSystemMessageId(eventId, index), mlsContext) else emptyList()
+                val payloadId = metadataSystemMessageId(eventId, index)
+                val welcomed = mlsHandler.welcome(checkNotNull(mlsContext), content, payloadId) {
+                    oneOnOnes.resolve(id, payloadId, mlsContext)
+                }
+                metadata + (welcomed ?: listOf(ReceivedPayload.JoinPendingMLSConversations))
             }
             is EventContentDTO.Conversation.NewMessageDTO -> {
                 check(content.data.recipient == clientId) { "Notification belongs to another client" }
