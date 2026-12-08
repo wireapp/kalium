@@ -181,6 +181,9 @@ interface UserConfigRepository {
     suspend fun setMeetingsEnabled(enabled: Boolean): Either<StorageFailure, Unit>
     suspend fun isMeetingsEnabled(): Boolean
     fun observeIsMeetingsEnabled(): Flow<Boolean>
+    suspend fun setMeetingsPremiumEnabled(enabled: Boolean): Either<StorageFailure, Unit>
+    suspend fun isMeetingsPremiumEnabled(): Boolean
+    fun observeIsMeetingsPremiumEnabled(): Flow<Boolean>
 
     /**
      * Set when this client may have been left out of MLS groups (no key packages available, or no MLS client yet),
@@ -700,6 +703,12 @@ class UserConfigDataSource constructor(
     }
     override suspend fun isMeetingsEnabled(): Boolean = userConfigDAO.isMeetingsEnabled()
     override fun observeIsMeetingsEnabled(): Flow<Boolean> = userConfigDAO.observeIsMeetingsEnabled()
+
+    override suspend fun setMeetingsPremiumEnabled(enabled: Boolean): Either<StorageFailure, Unit> = wrapStorageRequest {
+        userConfigDAO.setMeetingsPremiumEnabled(enabled)
+    }
+    override suspend fun isMeetingsPremiumEnabled(): Boolean = userConfigDAO.isMeetingsPremiumEnabled()
+    override fun observeIsMeetingsPremiumEnabled(): Flow<Boolean> = userConfigDAO.observeIsMeetingsPremiumEnabled()
 
     override suspend fun setShouldJoinPendingMLSConversations(shouldJoin: Boolean): Either<StorageFailure, Unit> =
         wrapStorageRequest { userConfigDAO.setShouldJoinPendingMLSConversations(shouldJoin) }

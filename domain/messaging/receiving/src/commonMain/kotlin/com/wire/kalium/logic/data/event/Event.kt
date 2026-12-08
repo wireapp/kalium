@@ -693,6 +693,17 @@ sealed class Event(open val id: String) {
                 featureStatusKey to model.status.name,
             )
         }
+
+        data class MeetingsPremiumConfigUpdated(
+            override val id: String,
+            val model: MeetingsConfigModel,
+        ) : FeatureConfig(id) {
+            override fun toLogMap(): Map<String, Any?> = mapOf(
+                typeKey to "FeatureConfig.MeetingsPremiumConfigUpdated",
+                idKey to id,
+                featureStatusKey to model.status.name,
+            )
+        }
     }
 
     sealed class User(

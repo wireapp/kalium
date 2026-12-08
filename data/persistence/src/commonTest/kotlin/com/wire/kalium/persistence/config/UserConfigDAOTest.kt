@@ -158,4 +158,21 @@ class UserConfigDAOTest : BaseDatabaseTest() {
             assertFalse(awaitItem())
         }
     }
+
+    @Test
+    fun givenNoPremiumConfig_whenUpdatingPremium_thenDefaultToDisabledAndKeepMeetingsUnchanged() = runTest {
+        assertFalse(userConfigDAO.isMeetingsPremiumEnabled())
+        userConfigDAO.setMeetingsEnabled(false)
+        userConfigDAO.observeIsMeetingsPremiumEnabled().test {
+            assertFalse(awaitItem())
+            userConfigDAO.setMeetingsPremiumEnabled(true)
+            assertTrue(awaitItem())
+            assertTrue(userConfigDAO.isMeetingsPremiumEnabled())
+            assertFalse(userConfigDAO.isMeetingsEnabled())
+            userConfigDAO.setMeetingsPremiumEnabled(false)
+            assertFalse(awaitItem())
+            assertFalse(userConfigDAO.isMeetingsPremiumEnabled())
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
 }

@@ -21,6 +21,7 @@ package com.wire.kalium.logic.feature.user
 import com.wire.kalium.logic.configuration.UserConfigRepository
 import com.wire.kalium.logic.featureFlags.FeatureSupport
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 
 /**
@@ -40,7 +41,10 @@ internal class ObserveIsMeetingsEnabledUseCaseImpl(
         featureFlagEnabled && featureSupport.isMeetingsSupported
     }
 
-    override suspend fun observeGuestLinkSharingEnabled(): Flow<Boolean> = invoke().map { isMeetingsEnabled ->
-        isMeetingsEnabled && featureSupport.isMeetingsGuestLinksSupported
+    override suspend fun observeGuestLinkSharingEnabled(): Flow<Boolean> = combine(
+        invoke(),
+        userConfigRepository.observeIsMeetingsPremiumEnabled(),
+    ) { meetingsEnabled, premiumEnabled ->
+        meetingsEnabled && premiumEnabled && featureSupport.isMeetingsGuestLinksSupported
     }
 }
