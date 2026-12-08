@@ -72,7 +72,6 @@ internal class AssetApiV12Test : ApiTest() {
             mimeType = "text/plain",
             public = false,
             retentionType = AssetRetentionType.PERSISTENT,
-            md5 = "md5-hash",
             conversationId = ConversationId("conv_id", "domain"),
             filename = filename,
             filetype = "text/plain",

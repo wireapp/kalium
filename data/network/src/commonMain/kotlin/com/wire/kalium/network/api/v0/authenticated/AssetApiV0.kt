@@ -132,7 +132,6 @@ internal open class AssetApiV0 internal constructor(
                 setBody(
                     StreamAssetContent(
                         metadata = buildUploadMetaData(metadata),
-                        md5 = metadata.md5,
                         encryptedDataSize = encryptedDataSize,
                         fileContentStream = encryptedDataSource
                     )
@@ -156,7 +155,6 @@ internal open class AssetApiV0 internal constructor(
 
 internal class StreamAssetContent internal constructor(
     private val metadata: String,
-    private val md5: String,
     private val encryptedDataSize: Long,
     private val fileContentStream: () -> Source,
 ) : OutgoingContent.WriteChannelContent() {
@@ -181,7 +179,7 @@ internal class StreamAssetContent internal constructor(
             append("--frontier\r\n")
             append("Content-Type: application/octet-stream\r\n")
             append("Content-Length: $encryptedDataSize\r\n")
-            append("Content-MD5: $md5\r\n\r\n")
+            append("\r\n")
         }
     }
 
