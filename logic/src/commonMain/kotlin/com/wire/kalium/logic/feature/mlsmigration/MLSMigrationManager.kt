@@ -98,9 +98,6 @@ internal fun MLSMigrationModel.hasMigrationStarted(): Boolean {
     return status == Status.ENABLED && startTime?.let { Clock.System.now() > it } ?: false
 }
 
-internal fun MLSMigrationModel.isUpcomingOrOngoing(): Boolean =
-    status == Status.ENABLED && endTime?.let { Clock.System.now() > it } != true
-
 internal fun MLSMigrationModel.hasMigrationEnded(): Boolean {
     return status == Status.ENABLED && endTime?.let { Clock.System.now() > it } ?: false
 }
