@@ -31,7 +31,6 @@ internal class AuthenticatedNetworkContainerV19 internal constructor(
         proxyCredentials = sessionManager.proxyCredentials(),
         certificatePinning = certificatePinning
     ),
-    pendingConnectionsEnabled: Boolean = false,
 ) : AuthenticatedNetworkContainerV18(
     sessionManager = sessionManager,
     selfUserId = selfUserId,
@@ -40,7 +39,6 @@ internal class AuthenticatedNetworkContainerV19 internal constructor(
     mockWebSocketSession = mockWebSocketSession,
     kaliumLogger = kaliumLogger,
     engine = engine,
-    pendingConnectionsEnabled = pendingConnectionsEnabled,
 ) {
     override val meetingApi: MeetingApi get() = MeetingApiV19(networkClient)
     override val mlsMessageApi: MLSMessageApi get() = MLSMessageApiV19(networkClient)

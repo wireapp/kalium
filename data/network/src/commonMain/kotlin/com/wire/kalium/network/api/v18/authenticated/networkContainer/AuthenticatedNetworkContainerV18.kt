@@ -94,7 +94,6 @@ internal open class AuthenticatedNetworkContainerV18 internal constructor(
         proxyCredentials = sessionManager.proxyCredentials(),
         certificatePinning = certificatePinning
     ),
-    private val pendingConnectionsEnabled: Boolean = false,
 ) : AuthenticatedNetworkContainer,
     AuthenticatedHttpClientProvider by AuthenticatedHttpClientProviderImpl(
         sessionManager = sessionManager,
@@ -146,7 +145,7 @@ internal open class AuthenticatedNetworkContainerV18 internal constructor(
 
     override val selfApi: SelfApi get() = SelfApiV18(networkClient, sessionManager)
 
-    override val userDetailsApi: UserDetailsApi get() = UserDetailsApiV18(networkClient, pendingConnectionsEnabled)
+    override val userDetailsApi: UserDetailsApi get() = UserDetailsApiV18(networkClient)
 
     override val userSearchApi: UserSearchApi get() = UserSearchApiV18(networkClient)
 

@@ -56,7 +56,6 @@ internal class SendPendingMessagesUseCaseImpl(
     private val userId: UserId,
     private val sendPendingAssetMessage: SendPendingAssetMessageUseCase,
     private val messageSendFailureHandler: MessageSendFailureHandler,
-    private val pendingMessagesEnabled: Boolean = false,
     private val clock: Clock = Clock.System,
 ) : SendPendingMessagesUseCase {
 
@@ -113,7 +112,7 @@ internal class SendPendingMessagesUseCaseImpl(
         val signaling = EditMessageBuilder.buildTextEditSignaling(originalMessage, originalContent)
         messageSender.sendMessage(signaling)
             .onFailure { failure ->
-                if (pendingMessagesEnabled && failure is NetworkFailure.NoNetworkConnection) {
+                if (failure is NetworkFailure.NoNetworkConnection) {
                     return@onFailure
                 }
                 kaliumLogger.withFeatureId(SYNC)

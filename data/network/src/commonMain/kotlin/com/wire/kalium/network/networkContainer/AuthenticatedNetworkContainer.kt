@@ -180,7 +180,6 @@ interface AuthenticatedNetworkContainer {
             mockWebSocketSession: WebSocketSession?,
             kaliumLogger: KaliumLogger,
             httpTrafficObserver: HttpTrafficObserver? = null,
-            pendingConnectionsEnabled: Boolean = false,
         ): AuthenticatedNetworkContainer {
 
             KaliumUserAgentProvider.setUserAgent(userAgent)
@@ -375,7 +374,6 @@ interface AuthenticatedNetworkContainer {
                     mockWebSocketSession,
                     kaliumLogger,
                     engine = engine,
-                    pendingConnectionsEnabled = pendingConnectionsEnabled,
                 )
 
                 18 -> AuthenticatedNetworkContainerV18(
@@ -386,7 +384,6 @@ interface AuthenticatedNetworkContainer {
                     mockWebSocketSession,
                     kaliumLogger,
                     engine = engine,
-                    pendingConnectionsEnabled = pendingConnectionsEnabled,
                 )
 
                 19 -> AuthenticatedNetworkContainerV19(
@@ -397,7 +394,6 @@ interface AuthenticatedNetworkContainer {
                     mockWebSocketSession,
                     kaliumLogger,
                     engine = engine,
-                    pendingConnectionsEnabled = pendingConnectionsEnabled,
                 )
 
                 // You can use scripts/generate_new_api_version.sh or gradle task network:generateNewApiVersion to
