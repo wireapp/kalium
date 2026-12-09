@@ -111,9 +111,30 @@ class ObserveIsMeetingsEnabledUseCaseTest {
         }
     }
 
+    @Test
+    fun givenMeetingsEnabled_whenPremiumFlagChanges_thenGuestLinkSharingTracksPremiumStatus() = runTest {
+        val premium = MutableStateFlow(false)
+        val arrangement = Arrangement().withMeetingsEnabledFlow(flowOf(true))
+            .withMeetingsSupported(true).withGuestLinksSupported(true)
+        every { arrangement.userConfigRepository.observeIsMeetingsPremiumEnabled() } returns premium
+        val (_, useCase) = arrangement.arrange()
+        useCase.observeGuestLinkSharingEnabled().test {
+            assertEquals(false, awaitItem())
+            premium.value = true
+            assertEquals(true, awaitItem())
+            premium.value = false
+            assertEquals(false, awaitItem())
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
     private class Arrangement {
         val userConfigRepository: UserConfigRepository = mock()
         val featureSupport: FeatureSupport = mock()
+
+        init {
+            every { userConfigRepository.observeIsMeetingsPremiumEnabled() } returns flowOf(true)
+        }
 
         fun withMeetingsEnabledFlow(enabled: Flow<Boolean>) = apply {
             every { userConfigRepository.observeIsMeetingsEnabled() } returns enabled

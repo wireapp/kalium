@@ -29,7 +29,7 @@ public interface IsMeetingsEnabledUseCase {
     /** Whether meetings are enabled for this user: requires the user feature flag and API 17 or newer. */
     public suspend operator fun invoke(): Boolean
 
-    /** Whether this user can share guest links: requires meetings enabled and API 19 or newer. */
+    /** Whether this user can share guest links: requires meetings and meetingsPremium enabled and API 19 or newer. */
     public suspend fun isGuestLinkSharingEnabled(): Boolean
 
     /** Whether API 19 guest links are supported, regardless of the user's meetings feature flag. */
@@ -42,7 +42,8 @@ internal class IsMeetingsEnabledUseCaseImpl(
 ) : IsMeetingsEnabledUseCase {
     override suspend operator fun invoke(): Boolean = userConfigRepository.isMeetingsEnabled() && featureSupport.isMeetingsSupported
 
-    override suspend fun isGuestLinkSharingEnabled(): Boolean = invoke() && featureSupport.isMeetingsGuestLinksSupported
+    override suspend fun isGuestLinkSharingEnabled(): Boolean =
+        invoke() && userConfigRepository.isMeetingsPremiumEnabled() && featureSupport.isMeetingsGuestLinksSupported
 
     override suspend fun isGuestLinkSharingSupported(): Boolean = featureSupport.isMeetingsGuestLinksSupported
 }

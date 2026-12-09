@@ -196,6 +196,11 @@ fun featureConfig(
         (featureConfigUpdatedDTO.data as FeatureConfigData.Meetings).toModel()
     )
 
+    is FeatureConfigData.MeetingsPremium -> Event.FeatureConfig.MeetingsPremiumConfigUpdated(
+        id,
+        (featureConfigUpdatedDTO.data as FeatureConfigData.MeetingsPremium).toModel()
+    )
+
     // These features are NOT received through events. As FeatureConfig Events are deprecated
     is FeatureConfigData.ConsumableNotifications,
     is FeatureConfigData.Apps,
