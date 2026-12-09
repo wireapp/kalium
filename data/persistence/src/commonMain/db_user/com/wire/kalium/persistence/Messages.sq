@@ -35,6 +35,16 @@ CREATE TABLE Message (
 
 -- Allows optimized querying of messages sorting by date.
 CREATE INDEX message_creation_date_index ON Message(creation_date);
+CREATE TABLE MessageIdAlias (
+    old_id TEXT NOT NULL,
+    conversation_id TEXT AS QualifiedIDEntity NOT NULL,
+    new_id TEXT NOT NULL,
+    PRIMARY KEY (old_id, conversation_id, new_id),
+    FOREIGN KEY (new_id, conversation_id) REFERENCES Message(id, conversation_id) ON DELETE CASCADE ON UPDATE CASCADE
+);
+
+CREATE INDEX message_id_alias_target_index ON MessageIdAlias(new_id, conversation_id);
+
 CREATE TABLE MessageForward (
     message_id TEXT NOT NULL,
     conversation_id TEXT AS QualifiedIDEntity NOT NULL,
@@ -368,6 +378,7 @@ markMessageAsDeleted {
    SET visibility = 'DELETED'
    WHERE id = :message_id AND conversation_id = :conversation_id;
 
+   DELETE FROM MessageIdAlias WHERE new_id = :message_id AND conversation_id = :conversation_id;
    DELETE FROM MessageForward WHERE message_id = :message_id AND conversation_id = :conversation_id;
    DELETE FROM MessageTextContent WHERE message_id = :message_id AND conversation_id = :conversation_id;
    DELETE FROM MessageAssetContent WHERE message_id = :message_id AND conversation_id = :conversation_id;
@@ -648,6 +659,44 @@ UPDATE Message
 SET id = :newId
 WHERE id = :oldId AND conversation_id = :conversationId;
 
+insertMessageIdAlias:
+INSERT OR IGNORE INTO MessageIdAlias(old_id, conversation_id, new_id)
+SELECT :oldId, conversation_id, id FROM Message
+WHERE id = :oldId AND conversation_id = :conversationId AND id != :newId AND visibility = 'VISIBLE'
+AND content_type IN ('TEXT', 'MULTIPART');
+
+selectForwardOriginCandidates:
+-- @CustomKey Message
+-- @CustomKey Conversation
+-- @CustomKey MessageTextContent
+-- @CustomKey MessageAttachments
+-- @CustomKey MessageAssetContent
+-- @CustomKey MessageConversationLocationContent
+-- @CustomKey MessageIdAlias
+WITH candidateIds AS (
+    SELECT id, conversation_id FROM Message WHERE id = :originalId
+    UNION ALL
+    SELECT new_id, conversation_id FROM MessageIdAlias WHERE old_id = :originalId AND new_id != :originalId
+    LIMIT 65
+), eligible AS (
+    SELECT candidateIds.id, candidateIds.conversation_id
+    FROM candidateIds
+    JOIN Message m ON m.id = candidateIds.id AND m.conversation_id = candidateIds.conversation_id
+    JOIN Conversation c ON c.qualified_id = m.conversation_id
+    WHERE (SELECT COUNT(*) FROM candidateIds) <= 64
+      AND c.deleted_locally = 0 AND c.type != 'MEETING'
+      AND m.visibility = 'VISIBLE'
+      AND m.content_type IN ('TEXT', 'ASSET', 'LOCATION', 'MULTIPART')
+      AND m.status IN ('SENT', 'DELIVERED', 'READ')
+      AND m.expire_after_millis IS NULL AND m.self_deletion_end_date IS NULL
+      AND EXISTS (
+          SELECT 1 FROM MessageTimelineKey k
+          WHERE k.id = m.id AND k.conversation_id = m.conversation_id
+      )
+)
+SELECT details.* FROM eligible
+JOIN MessageDetailsView details ON details.id = eligible.id AND details.conversationId = eligible.conversation_id;
+
 getMessage:
 SELECT * FROM Message WHERE id = ? AND conversation_id = ?;
 
@@ -698,7 +747,7 @@ AND (
     contentType IN ('TEXT', 'ASSET', 'COMPOSITE', 'LOCATION', 'MULTIPART', 'POLL', 'FORWARD')
     OR NOT EXISTS (SELECT 1 FROM Conversation c WHERE c.qualified_id = :conversationId AND c.type = 'SELF')
 )
-ORDER BY date DESC LIMIT :limit OFFSET :offset;
+ORDER BY date DESC, id DESC LIMIT :limit OFFSET :offset;
 
 selectPendingByConversationIdAndVisibility:
 -- @CustomKey message_list_:conversationId
@@ -860,10 +909,14 @@ AND Message.content_type IN ('TEXT', 'MULTIPART', 'FORWARD')
 AND Message.expire_after_millis IS NULL;
 
 selectSearchedConversationMessagePosition:
-SELECT COUNT(*) FROM Message
-WHERE conversation_id = :conversationId
-AND creation_date >= (SELECT creation_date FROM Message WHERE id = :messageId LIMIT 1)
-ORDER BY creation_date DESC;
+SELECT COUNT(*) FROM Message m
+JOIN Message target ON target.id = :messageId AND target.conversation_id = :conversationId
+WHERE m.conversation_id = :conversationId
+AND (m.creation_date, m.id) >= (target.creation_date, target.id)
+AND (
+    m.content_type IN ('TEXT', 'ASSET', 'COMPOSITE', 'LOCATION', 'MULTIPART', 'POLL', 'FORWARD')
+    OR NOT EXISTS (SELECT 1 FROM Conversation c WHERE c.qualified_id = :conversationId AND c.type = 'SELF')
+);
 
 selectNextAudioMessage:
 SELECT Message.id

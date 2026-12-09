@@ -1,0 +1,9 @@
+CREATE TABLE MessageIdAlias (
+    old_id TEXT NOT NULL,
+    conversation_id TEXT NOT NULL,
+    new_id TEXT NOT NULL,
+    PRIMARY KEY (old_id, conversation_id, new_id),
+    FOREIGN KEY (new_id, conversation_id) REFERENCES Message(id, conversation_id) ON DELETE CASCADE ON UPDATE CASCADE
+);
+
+CREATE INDEX message_id_alias_target_index ON MessageIdAlias(new_id, conversation_id);

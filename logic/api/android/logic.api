@@ -6613,6 +6613,7 @@ public final class com/wire/kalium/logic/feature/message/MessageScope {
 	public final fun getOpenMessageTimeline ()Lcom/wire/kalium/logic/feature/message/OpenMessageTimelineUseCase;
 	public final fun getRemoveMessageDraftUseCase ()Lcom/wire/kalium/logic/feature/message/draft/RemoveMessageDraftUseCase;
 	public final fun getResetSession ()Lcom/wire/kalium/logic/feature/sessionreset/ResetSessionUseCase;
+	public final fun getResolveForwardedOrigin ()Lcom/wire/kalium/logic/feature/message/ResolveForwardedOriginUseCase;
 	public final fun getResolveLinkPreviewImages ()Lcom/wire/kalium/logic/feature/message/linkpreview/ResolveLinkPreviewImagesUseCase;
 	public final fun getRetryFailedMessage ()Lcom/wire/kalium/logic/feature/message/RetryFailedMessageUseCase;
 	public final fun getRetryFailedMessageAndAwait ()Lcom/wire/kalium/logic/feature/message/RetryFailedMessageAndAwaitUseCase;
@@ -6686,6 +6687,52 @@ public abstract interface class com/wire/kalium/logic/feature/message/ObserveMes
 public final class com/wire/kalium/logic/feature/message/OpenMessageTimelineUseCase {
 	public final fun invoke (Lcom/wire/kalium/logic/data/id/QualifiedID;Lcom/wire/kalium/logic/data/message/timeline/MessageTimelinePolicy;)Lcom/wire/kalium/logic/data/message/timeline/MessageTimeline;
 	public static synthetic fun invoke$default (Lcom/wire/kalium/logic/feature/message/OpenMessageTimelineUseCase;Lcom/wire/kalium/logic/data/id/QualifiedID;Lcom/wire/kalium/logic/data/message/timeline/MessageTimelinePolicy;ILjava/lang/Object;)Lcom/wire/kalium/logic/data/message/timeline/MessageTimeline;
+}
+
+public final class com/wire/kalium/logic/feature/message/ResolveForwardedOriginUseCase {
+	public final fun invoke (Ljava/lang/String;[BLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun observe (Ljava/lang/String;[B)Lkotlinx/coroutines/flow/Flow;
+}
+
+public abstract interface class com/wire/kalium/logic/feature/message/ResolveForwardedOriginUseCase$Result {
+}
+
+public final class com/wire/kalium/logic/feature/message/ResolveForwardedOriginUseCase$Result$Navigable : com/wire/kalium/logic/feature/message/ResolveForwardedOriginUseCase$Result$Target {
+	public fun <init> (Lcom/wire/kalium/logic/data/id/QualifiedID;Ljava/lang/String;)V
+	public final fun component1 ()Lcom/wire/kalium/logic/data/id/QualifiedID;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun copy (Lcom/wire/kalium/logic/data/id/QualifiedID;Ljava/lang/String;)Lcom/wire/kalium/logic/feature/message/ResolveForwardedOriginUseCase$Result$Navigable;
+	public static synthetic fun copy$default (Lcom/wire/kalium/logic/feature/message/ResolveForwardedOriginUseCase$Result$Navigable;Lcom/wire/kalium/logic/data/id/QualifiedID;Ljava/lang/String;ILjava/lang/Object;)Lcom/wire/kalium/logic/feature/message/ResolveForwardedOriginUseCase$Result$Navigable;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun getConversationId ()Lcom/wire/kalium/logic/data/id/QualifiedID;
+	public fun getMessageId ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class com/wire/kalium/logic/feature/message/ResolveForwardedOriginUseCase$Result$Target : com/wire/kalium/logic/feature/message/ResolveForwardedOriginUseCase$Result {
+	public abstract fun getConversationId ()Lcom/wire/kalium/logic/data/id/QualifiedID;
+	public abstract fun getMessageId ()Ljava/lang/String;
+}
+
+public final class com/wire/kalium/logic/feature/message/ResolveForwardedOriginUseCase$Result$Unavailable : com/wire/kalium/logic/feature/message/ResolveForwardedOriginUseCase$Result {
+	public static final field INSTANCE Lcom/wire/kalium/logic/feature/message/ResolveForwardedOriginUseCase$Result$Unavailable;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/wire/kalium/logic/feature/message/ResolveForwardedOriginUseCase$Result$Verified : com/wire/kalium/logic/feature/message/ResolveForwardedOriginUseCase$Result$Target {
+	public fun <init> (Lcom/wire/kalium/logic/data/id/QualifiedID;Ljava/lang/String;)V
+	public final fun component1 ()Lcom/wire/kalium/logic/data/id/QualifiedID;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun copy (Lcom/wire/kalium/logic/data/id/QualifiedID;Ljava/lang/String;)Lcom/wire/kalium/logic/feature/message/ResolveForwardedOriginUseCase$Result$Verified;
+	public static synthetic fun copy$default (Lcom/wire/kalium/logic/feature/message/ResolveForwardedOriginUseCase$Result$Verified;Lcom/wire/kalium/logic/data/id/QualifiedID;Ljava/lang/String;ILjava/lang/Object;)Lcom/wire/kalium/logic/feature/message/ResolveForwardedOriginUseCase$Result$Verified;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun getConversationId ()Lcom/wire/kalium/logic/data/id/QualifiedID;
+	public fun getMessageId ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
 }
 
 public abstract class com/wire/kalium/logic/feature/message/Result {

@@ -40,6 +40,7 @@ import com.wire.kalium.persistence.utils.stubs.newRegularMessageEntity
 import com.wire.kalium.persistence.utils.stubs.newSystemMessageEntity
 import com.wire.kalium.persistence.utils.stubs.newUserDetailsEntity
 import com.wire.kalium.persistence.utils.stubs.newUserEntity
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.runTest
@@ -60,6 +61,75 @@ import kotlin.time.Duration.Companion.seconds
 
 @Suppress("LargeClass")
 class MessageDAOTest : BaseDatabaseTest() {
+
+    @Test
+    fun forwardOriginCandidatesObserveEditsAndConversationVisibility() = runTest {
+        insertInitialData()
+        val date = Instant.fromEpochMilliseconds(1000)
+        val original = createMessage("original", conversationEntity1.id, date).copy(status = MessageEntity.Status.SENT)
+        messageDAO.insertOrIgnoreMessages(listOf(original))
+        val observedIds = messageDAO.observeForwardOriginCandidates(original.id)
+            .map { candidates -> candidates.map { it.id } }
+            .distinctUntilChanged()
+        observedIds.test {
+            assertEquals(listOf("original"), awaitItem())
+            editForwardOrigin(conversationEntity1.id, "original", "first-edit")
+            assertEquals(listOf("first-edit"), awaitItem())
+            editForwardOrigin(conversationEntity1.id, "first-edit", "second-edit")
+            assertEquals(listOf("second-edit"), awaitItem())
+            assertEquals(listOf("second-edit"), messageDAO.observeForwardOriginCandidates("first-edit").first().map { it.id })
+
+            conversationDAO.setConversationDeletedLocally(conversationEntity1.id, true)
+            assertEquals(emptyList(), awaitItem())
+            conversationDAO.setConversationDeletedLocally(conversationEntity1.id, false)
+            assertEquals(listOf("second-edit"), awaitItem())
+            messageDAO.markMessageAsDeleted("second-edit", conversationEntity1.id)
+            assertEquals(emptyList(), awaitItem())
+        }
+    }
+
+    @Test
+    fun forwardOriginAliasRollsBackOnIdCollisionAndIsPurgedWithHistory() = runTest {
+        insertInitialData()
+        val date = Instant.fromEpochMilliseconds(1000)
+        val original = createMessage("original", conversationEntity1.id, date).copy(status = MessageEntity.Status.SENT)
+        val occupied = original.copy(id = "occupied")
+        messageDAO.insertOrIgnoreMessages(listOf(original, occupied))
+        assertFails { editForwardOrigin(conversationEntity1.id, original.id, occupied.id) }
+        assertEquals(original.content, messageDAO.getMessageById(original.id, conversationEntity1.id)?.content)
+        assertEquals(listOf(original.id), messageDAO.observeForwardOriginCandidates(original.id).first().map { it.id })
+
+        editForwardOrigin(conversationEntity1.id, original.id, "edited")
+        conversationDAO.clearContent(conversationEntity1.id)
+        messageDAO.insertOrIgnoreMessages(listOf(original.copy(id = "edited")))
+        assertTrue(messageDAO.observeForwardOriginCandidates(original.id).first().isEmpty())
+    }
+
+    @Test
+    fun searchedPositionUsesQualifiedIdAndThePagerTieBreak() = runTest {
+        insertInitialData()
+        val date = Instant.fromEpochMilliseconds(1000)
+        val target = createMessage("message-b", conversationEntity2.id, date)
+        messageDAO.insertOrIgnoreMessages(
+            listOf(
+                target.copy(conversationId = conversationEntity1.id, date = date + 2.seconds),
+                target,
+                target.copy(id = "message-a"),
+                target.copy(id = "message-c"),
+            )
+        )
+        assertEquals(2, messageDAO.getSearchedConversationMessagePosition(conversationEntity2.id, target.id))
+    }
+
+    private suspend fun editForwardOrigin(conversationId: QualifiedIDEntity, oldId: String, newId: String) {
+        messageDAO.updateTextMessageContent(
+            editInstant = Instant.fromEpochMilliseconds(2000),
+            conversationId = conversationId,
+            currentMessageId = oldId,
+            newTextContent = MessageEntityContent.Text(newId),
+            newMessageId = newId,
+        )
+    }
 
     @Test
     fun pendingPolicyRefreshUpdatesOnlyVisibleUneditedPendingTextAndNeverRecreatesDeletedMessages() = runTest {

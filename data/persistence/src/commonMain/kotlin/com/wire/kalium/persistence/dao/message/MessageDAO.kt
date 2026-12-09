@@ -98,6 +98,8 @@ interface MessageDAO {
     suspend fun updateMessagesStatus(status: MessageEntity.Status, id: List<String>, conversationId: QualifiedIDEntity)
     suspend fun getMessageById(id: String, conversationId: QualifiedIDEntity): MessageEntity?
 
+    fun observeForwardOriginCandidates(originalId: String): Flow<List<MessageEntity>>
+
     suspend fun getConversationIdsWithMessage(id: String): List<ConversationIDEntity>
     fun observeMessageById(id: String, conversationId: QualifiedIDEntity): Flow<MessageEntity?>
     fun getMessagesByConversationAndVisibility(

@@ -336,6 +336,10 @@ public class MessageScope internal constructor(
         )
     }
 
+    public val resolveForwardedOrigin: ResolveForwardedOriginUseCase by lazy {
+        ResolveForwardedOriginUseCase(messageRepository, messageContentEncoder, dispatcher)
+    }
+
     public val forwardMessage: ForwardMessageUseCase by lazy {
         ForwardMessageUseCase(
             messageRepository = messageRepository,

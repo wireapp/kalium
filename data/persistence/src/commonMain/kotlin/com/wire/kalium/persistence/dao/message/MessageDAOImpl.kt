@@ -390,6 +390,17 @@ internal class MessageDAOImpl internal constructor(
         queries.selectConversationIdsByMessageId(id).awaitAsList()
     }
 
+    override fun observeForwardOriginCandidates(originalId: String): Flow<List<MessageEntity>> {
+        val candidates = queries.selectForwardOriginCandidates(originalId, mapper::toEntityMessageFromView)
+        return candidates.asFlow()
+            .map {
+                queries.transactionWithResult {
+                    withMultipartAttachments(it.awaitAsList())
+                }
+            }
+            .flowOn(readDispatcher.value)
+    }
+
     override fun observeMessageById(id: String, conversationId: QualifiedIDEntity): Flow<MessageEntity?> =
         queries.selectById(id, conversationId, mapper::toEntityMessageFromView)
             .asFlow()
@@ -625,6 +636,9 @@ internal class MessageDAOImpl internal constructor(
             unreadEventsQueries.updateEvent(UnreadEventTypeEntity.MESSAGE, currentMessageId, conversationId)
         }
 
+        if (editInstant != null && newMessageId != currentMessageId) {
+            queries.insertMessageIdAlias(oldId = currentMessageId, newId = newMessageId, conversationId = conversationId)
+        }
         queries.updateMessageId(newMessageId, currentMessageId, conversationId)
         queries.updateQuotedMessageId(newMessageId, currentMessageId, conversationId)
     }
@@ -797,7 +811,7 @@ internal class MessageDAOImpl internal constructor(
         messageId: String
     ): Int = withContext(readDispatcher.value) {
         queries
-            .selectSearchedConversationMessagePosition(conversationId, messageId)
+            .selectSearchedConversationMessagePosition(conversationId = conversationId, messageId = messageId)
             .awaitAsOne()
             .toInt()
     }

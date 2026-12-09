@@ -48,6 +48,9 @@ import kotlin.time.Instant
 
 internal open class FakeMessageRepository : MessageRepository {
 
+    override fun observeForwardOriginCandidates(originalId: String): Flow<Either<StorageFailure, List<Message>>> =
+        flowOf(emptyList<Message>().right())
+
     override val extensions: MessageRepositoryExtensions
         get() = FakeMessageRepositoryExtensions()
 

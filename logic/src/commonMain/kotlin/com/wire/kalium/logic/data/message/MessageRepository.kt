@@ -116,6 +116,8 @@ internal interface MessageRepository : OutgoingMessages, MessageTransport {
         messageUuid: String
     ): Either<CoreFailure, Unit>
 
+    fun observeForwardOriginCandidates(originalId: String): Flow<Either<StorageFailure, List<Message>>>
+
     fun observeMessageById(conversationId: ConversationId, messageUuid: String): Flow<Either<StorageFailure, Message>>
 
     fun getMessagesByConversationIdAndVisibility(
@@ -386,6 +388,11 @@ internal class MessageDataSource internal constructor(
         wrapStorageRequest {
             messageDAO.getMessageById(messageUuid, conversationId.toDao())
         }.map(messageMapper::fromEntityToMessage)
+
+    override fun observeForwardOriginCandidates(originalId: String): Flow<Either<StorageFailure, List<Message>>> =
+        messageDAO.observeForwardOriginCandidates(originalId)
+            .wrapStorageRequest()
+            .mapRight { candidates -> candidates.map(messageMapper::fromEntityToMessage) }
 
     override fun observeMessageById(conversationId: ConversationId, messageUuid: String): Flow<Either<StorageFailure, Message>> =
         messageDAO.observeMessageById(messageUuid, conversationId.toDao())

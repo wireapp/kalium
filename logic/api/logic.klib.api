@@ -6026,6 +6026,8 @@ final class com.wire.kalium.logic.feature.message/MessageScope { // com.wire.kal
         final fun <get-removeMessageDraftUseCase>(): com.wire.kalium.logic.feature.message.draft/RemoveMessageDraftUseCase // com.wire.kalium.logic.feature.message/MessageScope.removeMessageDraftUseCase.<get-removeMessageDraftUseCase>|<get-removeMessageDraftUseCase>(){}[0]
     final val resetSession // com.wire.kalium.logic.feature.message/MessageScope.resetSession|{}resetSession[0]
         final fun <get-resetSession>(): com.wire.kalium.logic.feature.sessionreset/ResetSessionUseCase // com.wire.kalium.logic.feature.message/MessageScope.resetSession.<get-resetSession>|<get-resetSession>(){}[0]
+    final val resolveForwardedOrigin // com.wire.kalium.logic.feature.message/MessageScope.resolveForwardedOrigin|{}resolveForwardedOrigin[0]
+        final fun <get-resolveForwardedOrigin>(): com.wire.kalium.logic.feature.message/ResolveForwardedOriginUseCase // com.wire.kalium.logic.feature.message/MessageScope.resolveForwardedOrigin.<get-resolveForwardedOrigin>|<get-resolveForwardedOrigin>(){}[0]
     final val resolveLinkPreviewImages // com.wire.kalium.logic.feature.message/MessageScope.resolveLinkPreviewImages|{}resolveLinkPreviewImages[0]
         final fun <get-resolveLinkPreviewImages>(): com.wire.kalium.logic.feature.message.linkpreview/ResolveLinkPreviewImagesUseCase // com.wire.kalium.logic.feature.message/MessageScope.resolveLinkPreviewImages.<get-resolveLinkPreviewImages>|<get-resolveLinkPreviewImages>(){}[0]
     final val retryFailedMessage // com.wire.kalium.logic.feature.message/MessageScope.retryFailedMessage|{}retryFailedMessage[0]
@@ -6108,6 +6110,58 @@ final class com.wire.kalium.logic.feature.message/ObserveMessageByIdUseCase { //
 
 final class com.wire.kalium.logic.feature.message/OpenMessageTimelineUseCase { // com.wire.kalium.logic.feature.message/OpenMessageTimelineUseCase|null[0]
     final fun invoke(com.wire.kalium.logic.data.id/QualifiedID, com.wire.kalium.logic.data.message.timeline/MessageTimelinePolicy = ...): com.wire.kalium.logic.data.message.timeline/MessageTimeline // com.wire.kalium.logic.feature.message/OpenMessageTimelineUseCase.invoke|invoke(com.wire.kalium.logic.data.id.QualifiedID;com.wire.kalium.logic.data.message.timeline.MessageTimelinePolicy){}[0]
+}
+
+final class com.wire.kalium.logic.feature.message/ResolveForwardedOriginUseCase { // com.wire.kalium.logic.feature.message/ResolveForwardedOriginUseCase|null[0]
+    final fun observe(kotlin/String, kotlin/ByteArray): kotlinx.coroutines.flow/Flow<com.wire.kalium.logic.feature.message/ResolveForwardedOriginUseCase.Result> // com.wire.kalium.logic.feature.message/ResolveForwardedOriginUseCase.observe|observe(kotlin.String;kotlin.ByteArray){}[0]
+    final suspend fun invoke(kotlin/String, kotlin/ByteArray): com.wire.kalium.logic.feature.message/ResolveForwardedOriginUseCase.Result // com.wire.kalium.logic.feature.message/ResolveForwardedOriginUseCase.invoke|invoke(kotlin.String;kotlin.ByteArray){}[0]
+
+    sealed interface Result { // com.wire.kalium.logic.feature.message/ResolveForwardedOriginUseCase.Result|null[0]
+        sealed interface Target : com.wire.kalium.logic.feature.message/ResolveForwardedOriginUseCase.Result { // com.wire.kalium.logic.feature.message/ResolveForwardedOriginUseCase.Result.Target|null[0]
+            abstract val conversationId // com.wire.kalium.logic.feature.message/ResolveForwardedOriginUseCase.Result.Target.conversationId|{}conversationId[0]
+                abstract fun <get-conversationId>(): com.wire.kalium.logic.data.id/QualifiedID // com.wire.kalium.logic.feature.message/ResolveForwardedOriginUseCase.Result.Target.conversationId.<get-conversationId>|<get-conversationId>(){}[0]
+            abstract val messageId // com.wire.kalium.logic.feature.message/ResolveForwardedOriginUseCase.Result.Target.messageId|{}messageId[0]
+                abstract fun <get-messageId>(): kotlin/String // com.wire.kalium.logic.feature.message/ResolveForwardedOriginUseCase.Result.Target.messageId.<get-messageId>|<get-messageId>(){}[0]
+        }
+
+        final class Navigable : com.wire.kalium.logic.feature.message/ResolveForwardedOriginUseCase.Result.Target { // com.wire.kalium.logic.feature.message/ResolveForwardedOriginUseCase.Result.Navigable|null[0]
+            constructor <init>(com.wire.kalium.logic.data.id/QualifiedID, kotlin/String) // com.wire.kalium.logic.feature.message/ResolveForwardedOriginUseCase.Result.Navigable.<init>|<init>(com.wire.kalium.logic.data.id.QualifiedID;kotlin.String){}[0]
+
+            final val conversationId // com.wire.kalium.logic.feature.message/ResolveForwardedOriginUseCase.Result.Navigable.conversationId|{}conversationId[0]
+                final fun <get-conversationId>(): com.wire.kalium.logic.data.id/QualifiedID // com.wire.kalium.logic.feature.message/ResolveForwardedOriginUseCase.Result.Navigable.conversationId.<get-conversationId>|<get-conversationId>(){}[0]
+            final val messageId // com.wire.kalium.logic.feature.message/ResolveForwardedOriginUseCase.Result.Navigable.messageId|{}messageId[0]
+                final fun <get-messageId>(): kotlin/String // com.wire.kalium.logic.feature.message/ResolveForwardedOriginUseCase.Result.Navigable.messageId.<get-messageId>|<get-messageId>(){}[0]
+
+            final fun component1(): com.wire.kalium.logic.data.id/QualifiedID // com.wire.kalium.logic.feature.message/ResolveForwardedOriginUseCase.Result.Navigable.component1|component1(){}[0]
+            final fun component2(): kotlin/String // com.wire.kalium.logic.feature.message/ResolveForwardedOriginUseCase.Result.Navigable.component2|component2(){}[0]
+            final fun copy(com.wire.kalium.logic.data.id/QualifiedID = ..., kotlin/String = ...): com.wire.kalium.logic.feature.message/ResolveForwardedOriginUseCase.Result.Navigable // com.wire.kalium.logic.feature.message/ResolveForwardedOriginUseCase.Result.Navigable.copy|copy(com.wire.kalium.logic.data.id.QualifiedID;kotlin.String){}[0]
+            final fun equals(kotlin/Any?): kotlin/Boolean // com.wire.kalium.logic.feature.message/ResolveForwardedOriginUseCase.Result.Navigable.equals|equals(kotlin.Any?){}[0]
+            final fun hashCode(): kotlin/Int // com.wire.kalium.logic.feature.message/ResolveForwardedOriginUseCase.Result.Navigable.hashCode|hashCode(){}[0]
+            final fun toString(): kotlin/String // com.wire.kalium.logic.feature.message/ResolveForwardedOriginUseCase.Result.Navigable.toString|toString(){}[0]
+        }
+
+        final class Verified : com.wire.kalium.logic.feature.message/ResolveForwardedOriginUseCase.Result.Target { // com.wire.kalium.logic.feature.message/ResolveForwardedOriginUseCase.Result.Verified|null[0]
+            constructor <init>(com.wire.kalium.logic.data.id/QualifiedID, kotlin/String) // com.wire.kalium.logic.feature.message/ResolveForwardedOriginUseCase.Result.Verified.<init>|<init>(com.wire.kalium.logic.data.id.QualifiedID;kotlin.String){}[0]
+
+            final val conversationId // com.wire.kalium.logic.feature.message/ResolveForwardedOriginUseCase.Result.Verified.conversationId|{}conversationId[0]
+                final fun <get-conversationId>(): com.wire.kalium.logic.data.id/QualifiedID // com.wire.kalium.logic.feature.message/ResolveForwardedOriginUseCase.Result.Verified.conversationId.<get-conversationId>|<get-conversationId>(){}[0]
+            final val messageId // com.wire.kalium.logic.feature.message/ResolveForwardedOriginUseCase.Result.Verified.messageId|{}messageId[0]
+                final fun <get-messageId>(): kotlin/String // com.wire.kalium.logic.feature.message/ResolveForwardedOriginUseCase.Result.Verified.messageId.<get-messageId>|<get-messageId>(){}[0]
+
+            final fun component1(): com.wire.kalium.logic.data.id/QualifiedID // com.wire.kalium.logic.feature.message/ResolveForwardedOriginUseCase.Result.Verified.component1|component1(){}[0]
+            final fun component2(): kotlin/String // com.wire.kalium.logic.feature.message/ResolveForwardedOriginUseCase.Result.Verified.component2|component2(){}[0]
+            final fun copy(com.wire.kalium.logic.data.id/QualifiedID = ..., kotlin/String = ...): com.wire.kalium.logic.feature.message/ResolveForwardedOriginUseCase.Result.Verified // com.wire.kalium.logic.feature.message/ResolveForwardedOriginUseCase.Result.Verified.copy|copy(com.wire.kalium.logic.data.id.QualifiedID;kotlin.String){}[0]
+            final fun equals(kotlin/Any?): kotlin/Boolean // com.wire.kalium.logic.feature.message/ResolveForwardedOriginUseCase.Result.Verified.equals|equals(kotlin.Any?){}[0]
+            final fun hashCode(): kotlin/Int // com.wire.kalium.logic.feature.message/ResolveForwardedOriginUseCase.Result.Verified.hashCode|hashCode(){}[0]
+            final fun toString(): kotlin/String // com.wire.kalium.logic.feature.message/ResolveForwardedOriginUseCase.Result.Verified.toString|toString(){}[0]
+        }
+
+        final object Unavailable : com.wire.kalium.logic.feature.message/ResolveForwardedOriginUseCase.Result { // com.wire.kalium.logic.feature.message/ResolveForwardedOriginUseCase.Result.Unavailable|null[0]
+            final fun equals(kotlin/Any?): kotlin/Boolean // com.wire.kalium.logic.feature.message/ResolveForwardedOriginUseCase.Result.Unavailable.equals|equals(kotlin.Any?){}[0]
+            final fun hashCode(): kotlin/Int // com.wire.kalium.logic.feature.message/ResolveForwardedOriginUseCase.Result.Unavailable.hashCode|hashCode(){}[0]
+            final fun toString(): kotlin/String // com.wire.kalium.logic.feature.message/ResolveForwardedOriginUseCase.Result.Unavailable.toString|toString(){}[0]
+        }
+    }
 }
 
 final class com.wire.kalium.logic.feature.message/RetryFailedMessageAndAwaitUseCase { // com.wire.kalium.logic.feature.message/RetryFailedMessageAndAwaitUseCase|null[0]
