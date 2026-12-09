@@ -1,0 +1,1 @@
+Reset an MLS conversation with the backend epoch when CoreCrypto cannot give the local one (group missing, or left pending by a rejected external commit), instead of failing or using a stale stored epoch.
