@@ -86,9 +86,16 @@ class MLSClientImpl(
         }
 
         override suspend fun generateKeyPackages(amount: Int): List<ByteArray> {
-            val mlsCredentialType = if (context.e2eiIsEnabled(defaultCipherSuite)) CredentialType.X509 else CredentialType.DEFAULT
-            return context.clientKeypackages(defaultCipherSuite, mlsCredentialType.toCrypto(), amount.toUInt())
+            val credentialType = (if (context.e2eiIsEnabled(defaultCipherSuite)) CredentialType.X509 else CredentialType.DEFAULT).toCrypto()
+            // CoreCrypto 9 "gets or creates" key packages: it returns the unused ones already in the keystore first and only
+            // creates what is missing. Ask for the existing ones plus [amount] and return only the newly created ones, so
+            // callers never upload the same key packages again.
+            val existingCount = context.clientValidKeypackagesCount(defaultCipherSuite, credentialType)
+            val existing = context.clientKeypackages(defaultCipherSuite, credentialType, existingCount.toUInt())
+                .mapTo(HashSet()) { it.copyBytes().toList() }
+            return context.clientKeypackages(defaultCipherSuite, credentialType, existingCount.toUInt() + amount.toUInt())
                 .map { it.copyBytes() }
+                .filterNot { it.toList() in existing }
         }
 
         override suspend fun validKeyPackageCount(): ULong {
