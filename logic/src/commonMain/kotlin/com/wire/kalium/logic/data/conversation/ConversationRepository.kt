@@ -76,7 +76,6 @@ import com.wire.kalium.util.DelicateKaliumApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlin.time.Instant
@@ -420,8 +419,8 @@ internal class ConversationDataSource internal constructor(
     // region Get/Observe by id
 
     override suspend fun observeConversationById(conversationId: ConversationId): Flow<Either<StorageFailure, Conversation>> =
-        conversationDAO.observeConversationById(conversationId.toDao()).filterNotNull()
-            .map(conversationMapper::fromDaoModel)
+        conversationDAO.observeConversationById(conversationId.toDao())
+            .map { it?.let(conversationMapper::fromDaoModel) }
             .wrapStorageRequest()
 
     override suspend fun getConversationById(conversationId: ConversationId): Either<StorageFailure, Conversation> = wrapStorageRequest {
