@@ -35,7 +35,9 @@ import com.wire.kalium.logic.data.event.Event
 import com.wire.kalium.logic.data.message.SystemMessageInserter
 import com.wire.kalium.logic.util.createEventProcessingLogger
 import com.wire.kalium.network.exceptions.KaliumException
+import com.wire.kalium.network.exceptions.isAccessDenied
 import com.wire.kalium.network.exceptions.isConversationNotFound
+import io.ktor.http.HttpStatusCode
 import io.mockative.Mockable
 import kotlinx.coroutines.flow.first
 
@@ -62,8 +64,8 @@ internal class ProtocolUpdateEventHandlerImpl(
         val eventLogger = logger.createEventProcessingLogger(event)
         return updateConversationProtocol(transactionContext, event.conversationId, event.protocol, localOnly = true)
             .flatMapLeft { failure ->
-                if (failure.isNoConversationFailure()) {
-                    logger.i("Ignoring protocol update event for a deleted conversation")
+                if (failure.isConversationUnavailable()) {
+                    logger.i("Ignoring protocol update event for a conversation that is gone or no longer accessible")
                     Either.Right(false)
                 } else {
                     Either.Left(failure)
@@ -92,6 +94,13 @@ internal class ProtocolUpdateEventHandlerImpl(
     }
 }
 
-private fun CoreFailure.isNoConversationFailure(): Boolean =
-    ((this as? NetworkFailure.ServerMiscommunication)?.kaliumException as? KaliumException.InvalidRequestError)
-        ?.isConversationNotFound() == true
+/**
+ * `404 no-conversation` or `403 access-denied`: this account can no longer read the conversation.
+ * A queued event for it can never succeed, so it is skipped instead of failing the whole batch.
+ */
+private fun CoreFailure.isConversationUnavailable(): Boolean {
+    val error = (this as? NetworkFailure.ServerMiscommunication)?.kaliumException as? KaliumException.InvalidRequestError
+        ?: return false
+    return error.errorResponse.code == HttpStatusCode.NotFound.value && error.isConversationNotFound() ||
+        error.errorResponse.code == HttpStatusCode.Forbidden.value && error.isAccessDenied()
+}
