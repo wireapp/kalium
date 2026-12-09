@@ -68,11 +68,10 @@ internal fun AES256Key.requireValidSize() {
 @Suppress("TooGenericExceptionCaught")
 fun calcFileSHA256(dataSource: Source): ByteArray? =
     try {
-        dataSource.buffer().peek().use { source ->
-            HashingSink.sha256(blackholeSink()).use { sink ->
-                source.readAll(sink)
-                sink.hash.toByteArray()
-            }
+        // Not through peek(), which would keep the whole file in memory.
+        HashingSink.sha256(blackholeSink()).use { sink ->
+            dataSource.buffer().readAll(sink)
+            sink.hash.toByteArray()
         }
     } catch (e: Exception) {
         kaliumLogger.e("There was an error while calculating the SHA256")
