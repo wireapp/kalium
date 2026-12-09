@@ -42,6 +42,8 @@ import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.di.MapperProvider
 import com.wire.kalium.logic.util.fileExtension
 import com.wire.kalium.network.api.base.authenticated.asset.AssetApi
+import com.wire.kalium.logic.data.id.ConversationId as DomainConversationId
+import com.wire.kalium.logic.data.id.toDao
 import com.wire.kalium.network.api.model.ConversationId
 import com.wire.kalium.persistence.dao.asset.AssetDAO
 import com.wire.kalium.util.getExtensionFromMimeType
@@ -164,6 +166,8 @@ internal interface AssetRepository {
     /**
      * Method used to delete asset only locally
      */
+    suspend fun deleteMessageFiles(conversationId: DomainConversationId, messageId: String): Either<CoreFailure, Unit>
+
     suspend fun deleteAssetLocally(assetId: String): Either<CoreFailure, Unit>
 
     /** Delete only the cached asset matching the normalized remote domain. */
@@ -637,6 +641,13 @@ internal class AssetDataSource(
     override suspend fun deleteAsset(assetId: String, assetDomain: String?, assetToken: String?): Either<CoreFailure, Unit> =
         wrapApiRequest { assetApi.deleteAsset(assetId, assetDomain, assetToken) }
             .flatMap { deleteAssetLocally(assetId, assetDomain) }
+
+    override suspend fun deleteMessageFiles(conversationId: DomainConversationId, messageId: String): Either<CoreFailure, Unit> =
+        wrapStorageRequest {
+            assetDao.deleteMessageFiles(conversationId.toDao(), messageId) { path ->
+                kaliumFileSystem.delete(path.toPath(), mustExist = false)
+            }
+        }
 
     override suspend fun deleteAssetLocally(assetId: String, assetDomain: String?): Either<CoreFailure, Unit> =
         wrapStorageRequest {

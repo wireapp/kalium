@@ -55,6 +55,8 @@ message GenericMessage {
         HistoryClientResponse historyClientResponse = 30;
         Poll poll = 31;
         PollVote pollVote = 32;
+        // Field 33 is client_created_at_millis, defined outside the oneof.
+        Forward forward = 34; // Provisional for cross-client use.
     }
     optional UnknownStrategy unknownStrategy = 25 [default = IGNORE];
     optional int64 client_created_at_millis = 33;
@@ -126,6 +128,25 @@ message PollOption {
 message PollVote {
     required string reference_message_id = 1;
     repeated string selected_option_ids = 2;
+}
+
+// Set the enclosing GenericMessage.unknownStrategy to DISCARD_AND_WARN when sending a Forward.
+message Forward {
+    oneof content {
+        Text text = 1;
+        Asset asset = 2;
+        Location location = 3;
+        Multipart multipart = 4;
+    }
+    optional ForwardInfo forward_info = 5;
+    optional int64 expire_after_millis = 6;
+}
+
+message ForwardInfo {
+    optional string original_message_id = 1;
+    optional bytes original_message_sha256 = 2;
+    // Display only. These mentions do not trigger notifications.
+    repeated Mention mentions = 3;
 }
 
 message Availability {

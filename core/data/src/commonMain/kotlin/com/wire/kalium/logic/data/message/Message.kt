@@ -141,6 +141,7 @@ sealed interface Message {
                     typeKey to "composite"
                 )
 
+                is MessageContent.Forward -> mutableMapOf("bodyType" to content.body.getType())
                 is MessageContent.Poll -> mutableMapOf(
                     typeKey to "poll"
                 )

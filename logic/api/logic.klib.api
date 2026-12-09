@@ -2610,6 +2610,19 @@ sealed interface com.wire.kalium.logic.data.message.timeline/MessageListContent 
         final fun toString(): kotlin/String // com.wire.kalium.logic.data.message.timeline/MessageListContent.FailedDecryption.toString|toString(){}[0]
     }
 
+    final class Forward : com.wire.kalium.logic.data.message.timeline/MessageListContent.Regular { // com.wire.kalium.logic.data.message.timeline/MessageListContent.Forward|null[0]
+        constructor <init>(com.wire.kalium.logic.data.message/MessageContent.Forward) // com.wire.kalium.logic.data.message.timeline/MessageListContent.Forward.<init>|<init>(com.wire.kalium.logic.data.message.MessageContent.Forward){}[0]
+
+        final val content // com.wire.kalium.logic.data.message.timeline/MessageListContent.Forward.content|{}content[0]
+            final fun <get-content>(): com.wire.kalium.logic.data.message/MessageContent.Forward // com.wire.kalium.logic.data.message.timeline/MessageListContent.Forward.content.<get-content>|<get-content>(){}[0]
+
+        final fun component1(): com.wire.kalium.logic.data.message/MessageContent.Forward // com.wire.kalium.logic.data.message.timeline/MessageListContent.Forward.component1|component1(){}[0]
+        final fun copy(com.wire.kalium.logic.data.message/MessageContent.Forward = ...): com.wire.kalium.logic.data.message.timeline/MessageListContent.Forward // com.wire.kalium.logic.data.message.timeline/MessageListContent.Forward.copy|copy(com.wire.kalium.logic.data.message.MessageContent.Forward){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.wire.kalium.logic.data.message.timeline/MessageListContent.Forward.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.wire.kalium.logic.data.message.timeline/MessageListContent.Forward.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.wire.kalium.logic.data.message.timeline/MessageListContent.Forward.toString|toString(){}[0]
+    }
+
     final class Location : com.wire.kalium.logic.data.message.timeline/MessageListContent.Regular { // com.wire.kalium.logic.data.message.timeline/MessageListContent.Location|null[0]
         constructor <init>(kotlin/Float, kotlin/Float, kotlin/String?, kotlin/Int?) // com.wire.kalium.logic.data.message.timeline/MessageListContent.Location.<init>|<init>(kotlin.Float;kotlin.Float;kotlin.String?;kotlin.Int?){}[0]
 

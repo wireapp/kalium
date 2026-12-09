@@ -32,6 +32,35 @@ import kotlin.test.assertFalse
 
 class RequiredMessageWritesTest : BaseDatabaseTest() {
     @Test
+    fun forwardBodyMetadataAndUnreadStateRollBackTogether() = runTest(dispatcher) {
+        val database = createDatabase(UserIDEntity("forward-atomic", "wire.test"), encryptedDBSecret, true)
+        try {
+            val conversation = newConversationEntity("forward-atomic")
+            val sender = newUserEntity("sender")
+            database.conversationDAO.insertConversation(conversation)
+            database.userDAO.upsertUser(sender)
+            val message = newRegularMessageEntity(
+                id = "forward", conversationId = conversation.id, senderUserId = sender.id,
+                content = MessageEntityContent.Forward(
+                    MessageEntityContent.Text("copied text"),
+                    MessageEntityContent.ForwardMetadata(MessageEntity.ContentType.TEXT, null, null, emptyList()),
+                ),
+                date = Instant.parse("2026-09-05T12:00:00Z"),
+            )
+            for (table in listOf("MessageForward", "MessageTextContent", "UnreadEvent")) {
+                database.sqlDriver.execute(
+                    null, "CREATE TRIGGER fail_forward BEFORE INSERT ON $table BEGIN SELECT RAISE(ABORT, 'write failed'); END", 0
+                ).await()
+                assertFails { database.messageDAO.insertReceivedMessage(message, true) }
+                assertFalse(database.database.messagesQueries.messageExists(message.id, conversation.id).awaitAsOne())
+                database.sqlDriver.execute(null, "DROP TRIGGER fail_forward", 0).await()
+            }
+        } finally {
+            database.close()
+        }
+    }
+
+    @Test
     fun baseContentAndUnreadFailuresRollBackInsteadOfReturningSuccess() = runTest(dispatcher) {
         val userId = UserIDEntity("required-writes", "wire.test")
         val database = createDatabase(userId, encryptedDBSecret, true)

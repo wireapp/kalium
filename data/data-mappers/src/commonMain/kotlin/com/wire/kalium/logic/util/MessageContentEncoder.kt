@@ -61,6 +61,8 @@ class MessageContentEncoder {
                 )
             }
 
+            is MessageContent.Forward -> encodeMessageContent(messageInstant, messageContent.body)
+
             is MessageContent.Poll ->
                 encodePoll(
                     messageTimeStampInMillis = messageInstant.toEpochMilliseconds(),

@@ -77,6 +77,7 @@ public sealed interface MessageListContent {
     public data class Composite(public val text: MessageListText?, public val buttons: List<Button>) : Regular
 
     /** A native poll with the latest vote of each user. [voters] resolves every voter in [poll] for display. */
+    public data class Forward(public val content: MessageContent.Forward) : Regular
     public data class Poll(public val poll: MessageContent.Poll, public val voters: List<MessageListUser>) : Regular
     public data class Multipart(public val text: MessageListText, public val attachments: List<MessageListAttachment>) : Regular
     public data class Asset(public val asset: MessageListAsset) : Regular

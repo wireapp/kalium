@@ -203,7 +203,13 @@ ConversationLocationContent.name AS locationName,
 ConversationLocationContent.zoom AS locationZoom,
 CASE WHEN SystemContent.content_type = 'LEGAL_HOLD' THEN SystemContent.list_1 END AS legalHoldMemberList,
 CASE WHEN SystemContent.content_type = 'LEGAL_HOLD' THEN SystemContent.enum_1 END AS legalHoldType,
-Message.client_created_at_millis AS clientCreatedAtMillis
+Message.client_created_at_millis AS clientCreatedAtMillis,
+ForwardContent.body_type AS forwardBodyType,
+ForwardContent.metadata AS forwardMetadata,
+IFNULL((SELECT '[' || GROUP_CONCAT(payload) || ']'
+ FROM (SELECT payload FROM MessageForwardAttachment
+       WHERE message_id = Message.id AND conversation_id = Message.conversation_id ORDER BY position)
+), '[]') AS forwardAttachments
 
 FROM Message
 JOIN UserDetails ON Message.sender_user_id = UserDetails.qualified_id
@@ -228,5 +234,6 @@ LEFT JOIN MessageConversationLocationContent AS QuotedLocationContent ON QuotedL
 LEFT JOIN PollContent AS QuotedPollContent ON QuotedPollContent.message_id = QuotedMessage.id AND QuotedPollContent.conversation_id = QuotedMessage.conversation_id
 -- end joins for quoted messages
 LEFT JOIN MessageConversationLocationContent AS ConversationLocationContent ON Message.id = ConversationLocationContent.message_id AND Message.conversation_id = ConversationLocationContent.conversation_id
+LEFT JOIN MessageForward AS ForwardContent ON Message.id = ForwardContent.message_id AND Message.conversation_id = ForwardContent.conversation_id
 LEFT JOIN SelfUser;
 -- TODO: Remove IFNULL functions above if we can force SQLDelight to not unpack as notnull

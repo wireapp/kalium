@@ -53,6 +53,7 @@ import com.wire.kalium.logic.util.arrangement.provider.CryptoTransactionProvider
 import com.wire.kalium.common.error.StorageFailure
 import dev.mokkery.answering.sequentiallyReturns
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertIs
 
 class SendEditTextMessageUseCaseTest {
@@ -198,6 +199,20 @@ class SendEditTextMessageUseCaseTest {
         }
     }
 
+    @Test
+    fun rejectsForwardBeforeUpdatingOrSendingAnEdit() = runTest {
+        val (arrangement, useCase) = Arrangement(testKaliumDispatcher)
+            .withSlowSyncStatusComplete()
+            .withGetMessageByIdSuccess(Message.Status.Sent, MessageContent.Forward(MessageContent.Text("copied"), null))
+            .arrange()
+
+        assertEquals(
+            MessageOperationResult.Failure(StorageFailure.DataNotFound),
+            useCase(MockConversation.ID, "forward", "changed"),
+        )
+        verifySuspend(VerifyMode.not) { arrangement.messageSender.sendMessage(any(), any()) }
+    }
+
     private class Arrangement(var dispatcher: KaliumDispatcher = TestKaliumDispatcher) :
         CryptoTransactionProviderArrangement by CryptoTransactionProviderArrangementImpl() {
         val messageRepository = mock<MessageRepository>(mode = MockMode.autoUnit)
@@ -218,10 +233,13 @@ class SendEditTextMessageUseCaseTest {
             } returns Either.Left(NetworkFailure.NoNetworkConnection(null))
         }
 
-        suspend fun withGetMessageByIdSuccess(status: Message.Status) = apply {
+        suspend fun withGetMessageByIdSuccess(
+            status: Message.Status,
+            content: MessageContent.Regular = TestMessage.TEXT_MESSAGE.content,
+        ) = apply {
             everySuspend {
                 messageRepository.getMessageById(any(), any())
-            } returns Either.Right(TestMessage.TEXT_MESSAGE.copy(status = status))
+            } returns Either.Right(TestMessage.TEXT_MESSAGE.copy(status = status, content = content))
         }
 
         fun withSlowSyncStatusComplete() = apply {

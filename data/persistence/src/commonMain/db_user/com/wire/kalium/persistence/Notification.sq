@@ -29,7 +29,8 @@ SELECT
     c.type AS conversationType,
     c.degraded_conversation_notified AS degradedConversationNotified,
     c.legal_hold_status AS legalHoldStatus,
-    IFNULL(lhs.legal_hold_status_change_notified, 1) == 1 AS legalHoldStatusChangeNotified
+    IFNULL(lhs.legal_hold_status_change_notified, 1) == 1 AS legalHoldStatusChangeNotified,
+    f.body_type AS forwardBodyType
 FROM UnreadCandidates uc
 CROSS JOIN Message m ON m.id = uc.messageId AND m.conversation_id = uc.messageConversationId
 CROSS JOIN Conversation c ON c.qualified_id = uc.messageConversationId
@@ -40,6 +41,7 @@ LEFT JOIN MessageAssetContent ac
     ON ac.message_id = uc.messageId AND ac.conversation_id = uc.messageConversationId
 LEFT JOIN MessageTextContent tc
     ON tc.message_id = uc.messageId AND tc.conversation_id = uc.messageConversationId
+LEFT JOIN MessageForward f ON f.message_id = m.id AND f.conversation_id = m.conversation_id
 LEFT JOIN PollContent pc
     ON pc.message_id = uc.messageId AND pc.conversation_id = uc.messageConversationId
 WHERE
@@ -50,6 +52,7 @@ WHERE
     AND m.visibility = 'VISIBLE'
     AND (
         m.content_type IN ('TEXT', 'RESTRICTED_ASSET', 'ASSET', 'KNOCK', 'MISSED_CALL', 'LOCATION', 'POLL')
+        OR (m.content_type = 'FORWARD' AND c.muted_status != 'ONLY_MENTIONS_AND_REPLIES_ALLOWED')
         OR (
             m.content_type = 'MULTIPART'
             AND c.type IN ('GROUP', 'CHANNEL', 'MEETING')

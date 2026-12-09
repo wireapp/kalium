@@ -43,6 +43,29 @@ fun MessageContent.Asset.restrictionStrategy(
     }
 }
 
+fun MessageContent.Forward.applyFileSharingPolicy(
+    state: FileSharingStatus.Value,
+    validateFileType: ValidateAssetFileTypeUseCase,
+): MessageContent.Forward {
+    fun allowed(asset: AssetContent) =
+        MessageContent.Asset(asset).restrictionStrategy(state, validateFileType) == AssetRestrictionContinuationStrategy.CONTINUE
+
+    fun restricted(asset: AssetContent) = MessageContent.RestrictedAsset(asset.mimeType, asset.sizeInBytes, asset.name.orEmpty())
+
+    val filteredBody = when (val copied = body) {
+        is MessageContent.Asset -> if (allowed(copied.value)) copied else restricted(copied.value)
+        is MessageContent.Multipart -> {
+            val files = copied.attachments.filterIsInstance<AssetContent>()
+            val allowedFiles = files.filter(::allowed)
+            if (allowedFiles.isEmpty() && copied.value.isNullOrEmpty() && files.isNotEmpty()) {
+                restricted(files.first())
+            } else copied.copy(attachments = allowedFiles)
+        }
+        else -> copied
+    }
+    return copy(body = filteredBody)
+}
+
 fun Message.Regular.restrictedAssetMessage(): Message.Regular {
     val asset = (content as MessageContent.Asset).value
     return copy(content = MessageContent.RestrictedAsset(asset.mimeType, asset.sizeInBytes, asset.name.orEmpty()))

@@ -36,6 +36,8 @@ import com.wire.kalium.persistence.Meeting
 import com.wire.kalium.persistence.MeetingOccurrence
 import com.wire.kalium.persistence.Member
 import com.wire.kalium.persistence.Message
+import com.wire.kalium.persistence.MessageForward
+import com.wire.kalium.persistence.MessageForwardAttachment
 import com.wire.kalium.persistence.MessageAssetContent
 import com.wire.kalium.persistence.MessageAssetTransferStatus
 import com.wire.kalium.persistence.MessageAttachmentDraft
@@ -130,6 +132,9 @@ internal object TableMapper {
         conversationAdapter = QualifiedIDAdapter,
         roleAdapter = MemberRoleAdapter
     )
+    val messageForwardAdapter = MessageForward.Adapter(QualifiedIDAdapter, ContentTypeAdapter)
+    val messageForwardAttachmentAdapter = MessageForwardAttachment.Adapter(QualifiedIDAdapter)
+
     val messageAdapter = Message.Adapter(
         conversation_idAdapter = QualifiedIDAdapter,
         sender_user_idAdapter = QualifiedIDAdapter,

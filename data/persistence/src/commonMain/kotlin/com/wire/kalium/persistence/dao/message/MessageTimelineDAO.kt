@@ -245,6 +245,11 @@ class MessageTimelineSession internal constructor(
         val regularIds = visible.filter { it.content_type in REGULAR_TYPES }.map { it.id }
         val compositeIds = visible.filter { it.content_type == MessageEntity.ContentType.COMPOSITE }.map { it.id }
         val multipartIds = visible.filter { it.content_type == MessageEntity.ContentType.MULTIPART }.map { it.id }
+        val forwardIds = visible.filter { it.content_type == MessageEntity.ContentType.FORWARD }.map { it.id }
+        val forwards = if (forwardIds.isEmpty()) emptyMap() else {
+            queries.timelineForwards(conversationId, forwardIds, MessageMapper::toEntityMessageFromView).awaitAsList()
+                .mapNotNull { message -> (message.content as? MessageEntityContent.Forward)?.let { message.id to it } }.toMap()
+        }
         val pollIds = visible.filter { it.content_type == MessageEntity.ContentType.POLL }.map { it.id }
         val polls = if (pollIds.isEmpty()) emptyMap() else polls(pollIds)
         val failures = if (regularIds.isEmpty()) emptyList() else queries.timelineFailures(conversationId, regularIds).awaitAsList()
@@ -281,6 +286,7 @@ class MessageTimelineSession internal constructor(
                 queries.timelineButtons(conversationId, compositeIds).awaitAsList().groupBy { it.message_id }
             },
             polls = polls,
+            forwards = forwards,
             reactions = if (regularIds.isEmpty()) emptyMap() else {
                 queries.timelineReactions(conversationId, regularIds).awaitAsList().groupBy { it.message_id }
             },
@@ -329,6 +335,7 @@ class MessageTimelineSession internal constructor(
             MessageEntity.ContentType.ASSET, MessageEntity.ContentType.KNOCK, MessageEntity.ContentType.RESTRICTED_ASSET,
             MessageEntity.ContentType.UNKNOWN, MessageEntity.ContentType.FAILED_DECRYPTION, MessageEntity.ContentType.LOCATION,
             MessageEntity.ContentType.POLL,
+            MessageEntity.ContentType.FORWARD,
         )
     }
 }

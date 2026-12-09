@@ -32,6 +32,7 @@ import com.wire.kalium.logic.data.id.IdMapper
 import com.wire.kalium.logic.data.message.composite.CompositeButton
 import com.wire.kalium.logic.data.message.linkpreview.LinkPreviewMapper
 import com.wire.kalium.logic.data.message.linkpreview.LinkPreviewMapperImpl
+import com.wire.kalium.logic.data.message.hasValidRemoteData
 import com.wire.kalium.logic.data.message.mention.MessageMentionMapper
 import com.wire.kalium.logic.data.message.mention.MessageMentionMapperImpl
 import com.wire.kalium.logic.data.message.receipt.ReceiptType
@@ -54,6 +55,7 @@ import com.wire.kalium.protobuf.messages.Confirmation
 import com.wire.kalium.protobuf.messages.DataTransfer
 import com.wire.kalium.protobuf.messages.Ephemeral
 import com.wire.kalium.protobuf.messages.External
+import com.wire.kalium.protobuf.messages.Forward
 import com.wire.kalium.protobuf.messages.GenericMessage
 import com.wire.kalium.protobuf.messages.GenericMessage.Content.Availability
 import com.wire.kalium.protobuf.messages.GenericMessage.Content.Deleted
@@ -83,6 +85,7 @@ import pbandk.ByteArr
 import com.wire.kalium.protobuf.messages.HistoryClient as ProtoHistoryClient
 import com.wire.kalium.protobuf.messages.Poll as ProtoPoll
 import com.wire.kalium.protobuf.messages.PollVote as ProtoPollVote
+import kotlin.time.Duration.Companion.milliseconds
 
 interface ProtoContentMapper {
     fun encodeToProtobuf(protoContent: ProtoContent): PlainMessageBlob
@@ -170,6 +173,7 @@ class ProtoContentMapperImpl(
                 )
 
             is MessageContent.Composite -> packComposite(readableContent, expectsReadConfirmation, legalHoldStatus)
+            is MessageContent.Forward -> throw IllegalArgumentException("Sending forwards is unsupported")
             is MessageContent.Poll -> packPoll(readableContent, expectsReadConfirmation, legalHoldStatus)
             is MessageContent.ButtonAction -> packButtonAction(readableContent)
 
@@ -415,6 +419,7 @@ class ProtoContentMapperImpl(
             is MessageContent.InCallHandRaise,
             is MessageContent.InCallEmoji,
             is MessageContent.History,
+            is MessageContent.Forward,
             is MessageContent.Multipart -> throw IllegalArgumentException(
                 "Unexpected message content type: ${readableContent.getType()}"
             )
@@ -442,20 +447,34 @@ class ProtoContentMapperImpl(
             val algorithm = encryptionAlgorithmMapper.fromProtobufModel(external.encryption)
             ProtoContent.ExternalMessageInstructions(genericMessage.messageId, external.otrKey.array, external.sha256?.array, algorithm)
         } else {
+            val readable = getReadableContent(genericMessage, encodedContent)
+            if (protobufModel is GenericMessage.Content.Forward && readable == MessageContent.Ignored) {
+                return ProtoContent.Readable(
+                    genericMessage.messageId, MessageContent.Ignored, false, Conversation.LegalHoldStatus.UNKNOWN
+                )
+            }
             val expectsReadConfirmation = when (val content = genericMessage.content) {
                 is GenericMessage.Content.Text -> content.value.expectsReadConfirmation ?: false
                 is GenericMessage.Content.Asset -> content.value.expectsReadConfirmation ?: false
                 is GenericMessage.Content.Poll -> content.value.expectsReadConfirmation ?: false
+                is GenericMessage.Content.Forward -> when (val body = content.value.content) {
+                    is Forward.Content.Text -> body.value.expectsReadConfirmation
+                    is Forward.Content.Asset -> body.value.expectsReadConfirmation
+                    is Forward.Content.Location -> body.value.expectsReadConfirmation
+                    is Forward.Content.Multipart -> body.value.expectsReadConfirmation
+                    null -> null
+                } ?: false
                 else -> false
             }
             val legalHoldStatus = getLegalHoldStatusFromProtoContent(genericMessage)
             val expiresAfterMillis: Long? = when (val content = genericMessage.content) {
+                is GenericMessage.Content.Forward -> content.value.expireAfterMillis
                 is GenericMessage.Content.Ephemeral -> content.value.expireAfterMillis
                 else -> null
             }
             ProtoContent.Readable(
                 messageUid = genericMessage.messageId,
-                messageContent = getReadableContent(genericMessage, encodedContent),
+                messageContent = readable,
                 expectsReadConfirmation = expectsReadConfirmation,
                 legalHoldStatus = fromProtoLegalHoldStatus(legalHoldStatus),
                 expiresAfterMillis = expiresAfterMillis,
@@ -473,6 +492,13 @@ class ProtoContentMapperImpl(
             is GenericMessage.Content.Reaction -> content.value.legalHoldStatus
             is GenericMessage.Content.Composite -> content.value.legalHoldStatus
             is GenericMessage.Content.Poll -> content.value.legalHoldStatus
+            is GenericMessage.Content.Forward -> when (val body = content.value.content) {
+                is Forward.Content.Text -> body.value.legalHoldStatus
+                is Forward.Content.Asset -> body.value.legalHoldStatus
+                is Forward.Content.Location -> body.value.legalHoldStatus
+                is Forward.Content.Multipart -> body.value.legalHoldStatus
+                null -> null
+            }
             else -> null
         }
 
@@ -500,6 +526,7 @@ class ProtoContentMapperImpl(
             )
 
             is GenericMessage.Content.Composite -> unpackComposite(protoContent)
+            is GenericMessage.Content.Forward -> unpackForward(protoContent.value) ?: MessageContent.Ignored
             is GenericMessage.Content.Poll -> unpackPoll(protoContent)
 
             is GenericMessage.Content.ButtonAction -> MessageContent.ButtonAction(
@@ -563,6 +590,61 @@ class ProtoContentMapperImpl(
         return readableContent
     }
 
+    @Suppress("ReturnCount", "CyclomaticComplexMethod")
+    private fun unpackForward(forward: Forward): MessageContent.Forward? {
+        if (forward.expireAfterMillis?.let { it <= 0 || !it.milliseconds.isFinite() } == true) return null
+
+        val body = when (val content = forward.content) {
+            is Forward.Content.Text -> unpackText(content.value.copy(mentions = emptyList(), quote = null))
+                .takeIf { it.value.isNotEmpty() } ?: return null
+            is Forward.Content.Asset -> MessageContent.Asset(unpackForwardedAsset(content.value) ?: return null)
+            is Forward.Content.Location -> {
+                if (content.value.latitude !in -90f..90f || content.value.longitude !in -180f..180f) return null
+                unpackLocation(GenericMessage.Content.Location(content.value))
+            }
+            is Forward.Content.Multipart -> {
+                val multipart = content.value
+                val attachments = multipart.attachments.map {
+                    val asset = it.asset ?: return null
+                    unpackForwardedAsset(asset) ?: return null
+                }
+                if (multipart.text?.content.isNullOrEmpty() && attachments.isEmpty()) return null
+                MessageContent.Multipart(
+                    value = multipart.text?.content,
+                    linkPreviews = multipart.text?.linkPreview.orEmpty().mapNotNull(linkPreviewMapper::fromProtoToModel),
+                    attachments = attachments,
+                )
+            }
+            null -> return null
+        }
+        val text = when (body) {
+            is MessageContent.Text -> body.value
+            is MessageContent.Multipart -> body.value.orEmpty()
+            else -> ""
+        }
+        val info = forward.forwardInfo
+        val originId = info?.originalMessageId?.takeIf { FORWARD_ORIGIN_ID.matches(it) }
+        val digest = info?.originalMessageSha256?.array?.takeIf { it.size == 32 }
+        val origin = if (originId != null && digest != null) MessageContent.QuoteReference(originId, digest, false) else null
+        val mentions = info?.mentions.orEmpty()
+            .filter { it.start in text.indices && it.length > 0 && it.length <= text.length - it.start }
+            .filter { text.isUtf16Boundary(it.start) && text.isUtf16Boundary(it.start + it.length) }
+            .mapNotNull(messageMentionMapper::fromProtoToModel)
+        return MessageContent.Forward(body, origin, mentions)
+    }
+
+    private fun String.isUtf16Boundary(index: Int): Boolean = index == 0 || index == length ||
+        !(this[index - 1].isHighSurrogate() && this[index].isLowSurrogate())
+
+    private fun unpackForwardedAsset(asset: Asset): AssetContent? {
+        if (asset.uploaded == null || asset.original == null) return null
+        return assetMapper.fromProtoAssetMessageToAssetContent(asset)
+            .takeIf { it.hasValidRemoteData() && it.sizeInBytes >= 0 && it.mimeType.isNotBlank() }
+    }
+
+    private val FORWARD_ORIGIN_ID =
+        Regex("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
+
     private fun unpackMultipart(
         protoContent: Multipart
     ): MessageContent.FromProto = MessageContent.Multipart(
@@ -603,7 +685,7 @@ class ProtoContentMapperImpl(
 
     private fun unpackLocation(
         protoContent: GenericMessage.Content.Location
-    ): MessageContent.FromProto = MessageContent.Location(
+    ): MessageContent.Location = MessageContent.Location(
         latitude = protoContent.value.latitude,
         longitude = protoContent.value.longitude,
         name = protoContent.value.name,

@@ -48,7 +48,7 @@ sealed interface MessageTimelineRequestEntity {
     data class AtReadBoundary(val lastReadDate: Instant) : MessageTimelineRequestEntity
 }
 
-/** Page-scoped rows. None of these queries hydrate MessageDetailsView or UserDetails. */
+/** Page-scoped rows and optional content for the selected messages. */
 data class MessageTimelinePageEntity(
     val rows: List<TimelineRows>,
     val cursors: Map<String, MessageTimelineCursorEntity>,
@@ -65,6 +65,7 @@ data class MessageTimelinePageEntity(
     val attachments: Map<String, List<TimelineAttachments>> = emptyMap(),
     val systemContents: Map<String, MessageEntityContent.System> = emptyMap(),
     val users: Map<UserIDEntity, TimelineUsers> = emptyMap(),
+    val forwards: Map<String, MessageEntityContent.Forward> = emptyMap(),
 )
 
 sealed interface MessageTimelineLoadResultEntity {

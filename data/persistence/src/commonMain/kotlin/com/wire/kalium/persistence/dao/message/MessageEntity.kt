@@ -150,7 +150,7 @@ sealed interface MessageEntity {
         CONVERSATION_PROTOCOL_CHANGED, CONVERSATION_PROTOCOL_CHANGED_DURING_CALL,
         LOCATION, LEGAL_HOLD, MULTIPART,
         CONVERSATION_WITH_CELL, CONVERSATION_WITH_CELL_SELF_DELETE_DISABLED, CONVERSATION_APPS_ENABLED_CHANGED,
-        CELL_EDITOR_ACCESS, CELL_VIEWER_ACCESS, POLL
+        CELL_EDITOR_ACCESS, CELL_VIEWER_ACCESS, POLL, FORWARD
     }
 
     enum class MemberChangeType {
@@ -302,6 +302,7 @@ sealed class MessageEntityContent {
         )
     }
 
+    @Serializable
     data class Asset(
         val assetSizeInBytes: Long,
         // TODO: Make it not-nullable, fallback to message ID or something else if it comes without a name from the protobuf models
@@ -324,6 +325,20 @@ sealed class MessageEntityContent {
         val assetPreview: AssetPreviewEntity? = null,
 
         ) : Regular()
+
+    data class Forward(
+        val body: Regular,
+        val metadata: ForwardMetadata,
+        val attachments: List<Asset> = emptyList(),
+    ) : Regular()
+
+    @Serializable
+    data class ForwardMetadata(
+        val bodyType: MessageEntity.ContentType,
+        val originalId: String?,
+        val originalSha256: ByteArray?,
+        val displayMentions: List<MessageEntity.Mention>,
+    )
 
     data class Knock(val hotKnock: Boolean) : Regular()
     data class Location(

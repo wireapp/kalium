@@ -274,6 +274,10 @@ internal class ApplicationMessageHandlerImpl(
             }
 
             is MessageContent.Composite -> persistMessage(message)
+            is MessageContent.Forward -> when (content.body) {
+                is MessageContent.Asset, is MessageContent.Multipart -> assetMessageHandler.handle(message)
+                else -> persistMessage(message)
+            }
             is MessageContent.Poll -> persistMessage(message)
             is MessageContent.Location -> persistMessage(message)
             is MessageContent.Multipart -> handleMultipartMessage(message, content)

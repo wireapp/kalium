@@ -203,6 +203,38 @@ class RegularMessageMapper(
             },
         )
 
+        is MessageContent.Forward -> {
+            val copied = regularMessage.body
+            val body = when (copied) {
+                is MessageContent.Text -> toTextEntity(copied.copy(mentions = emptyList(), quotedMessageReference = null))
+                is MessageContent.Multipart -> toMessageEntityContent(
+                    copied.copy(attachments = emptyList(), mentions = emptyList(), quotedMessageReference = null)
+                )
+                else -> toMessageEntityContent(copied)
+            }
+            val bodyType = when (body) {
+                is MessageEntityContent.Text -> MessageEntity.ContentType.TEXT
+                is MessageEntityContent.Location -> MessageEntity.ContentType.LOCATION
+                is MessageEntityContent.Asset -> MessageEntity.ContentType.ASSET
+                is MessageEntityContent.RestrictedAsset -> MessageEntity.ContentType.RESTRICTED_ASSET
+                is MessageEntityContent.Multipart -> MessageEntity.ContentType.MULTIPART
+                else -> error("Unsupported forwarded body")
+            }
+            val attachments = (copied as? MessageContent.Multipart)?.attachments.orEmpty().map {
+                toMessageEntityContent(MessageContent.Asset(it as AssetContent)) as MessageEntityContent.Asset
+            }
+            MessageEntityContent.Forward(
+                body,
+                MessageEntityContent.ForwardMetadata(
+                    bodyType,
+                    regularMessage.origin?.quotedMessageId,
+                    regularMessage.origin?.quotedMessageSha256,
+                    regularMessage.displayMentions.map(messageMentionMapper::fromModelToDao),
+                ),
+                attachments,
+            )
+        }
+
         is MessageContent.Poll -> MessageEntityContent.Poll(
             question = regularMessage.question,
             options = regularMessage.options.map { PollOptionEntity(id = it.id, text = it.text) },
@@ -332,6 +364,17 @@ fun MessageEntityContent.Regular.toMessageContent(hidden: Boolean, selfUserId: U
             )
         }
     )
+
+    is MessageEntityContent.Forward -> {
+        val body = body.toMessageContent(hidden, selfUserId)
+        MessageContent.Forward(
+            body = if (body is MessageContent.Multipart) {
+                body.copy(attachments = attachments.map(AssetMapperImpl()::fromAssetEntityToAssetContent))
+            } else body,
+            origin = metadata.originalId?.let { MessageContent.QuoteReference(it, metadata.originalSha256, false) },
+            displayMentions = metadata.displayMentions.map { it.toModel(selfUserId) },
+        )
+    }
 
     is MessageEntityContent.Poll -> MessageContent.Poll(
         question = this.question,

@@ -128,7 +128,11 @@ import com.wire.kalium.persistence.dbPassphrase.USER_DB_PASSPHRASE_PREFIX_V2
 import com.wire.kalium.persistence.model.SupportedCipherSuiteEntity
 import com.wire.kalium.persistence.util.FileNameUtil
 import com.wire.kalium.protobuf.encodeToByteArray
+import com.wire.kalium.protobuf.messages.Forward
+import com.wire.kalium.protobuf.messages.ForwardInfo
 import com.wire.kalium.protobuf.messages.GenericMessage
+import com.wire.kalium.protobuf.messages.Mention
+import com.wire.kalium.protobuf.messages.Text
 import kotlin.io.encoding.Base64
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
@@ -6294,6 +6298,46 @@ class NotificationProcessorNativeTest {
                     assertTrue(runtime.database.pendingDeliveryConfirmationDAO.getPendingAfter(0, 10).isEmpty())
                 })
                 assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
+            }
+        }
+    }
+
+    @Test
+    fun forwardedTextKeepsItsIdAndDoesNotTriggerMentionsInBackgroundReceive() = runTest(timeout = TEST_TIMEOUT) {
+        withContext(Dispatchers.Default) {
+            withFixture(true) { fixture ->
+                fixture.sql("UPDATE Conversation SET muted_status = 'ONLY_MENTIONS_AND_REPLIES_ALLOWED'")
+                val forward = GenericMessage(
+                    messageId = "forward",
+                    content = GenericMessage.Content.Forward(
+                        Forward(
+                            content = Forward.Content.Text(Text("@everyone copied", mentions = listOf(Mention(0, 9, everyone = true)))),
+                            forwardInfo = ForwardInfo(mentions = listOf(Mention(0, 9, everyone = true))),
+                        )
+                    ),
+                    unknownStrategy = GenericMessage.UnknownStrategy.DISCARD_AND_WARN,
+                )
+                val batch = fixture.batch(
+                    "notification",
+                    fixture.event("forward", fixture.encryptBytes(forward.encodeToByteArray())),
+                    fixture.event("edit", fixture.encrypt("edit", MessageContent.TextEdited("forward", "changed"))),
+                )
+                fixture.releasePrepared()
+                val result = assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(batch), batch.id)).value
+                assertEquals("forward", result?.messageId)
+                assertEquals("@everyone copied", result?.text)
+                assertEquals(false, result?.shouldNotify)
+                assertIs<Either.Right<*>>(fixture.open { runtime ->
+                    val database = runtime.database
+                    val stored = assertIs<MessageEntityContent.Forward>(database.messageDAO.getMessageById("forward", CONVERSATION_ID)?.content)
+                    assertEquals(1, stored.metadata.displayMentions.size)
+                    assertTrue(assertIs<MessageEntityContent.Text>(stored.body).mentions.isEmpty())
+                    assertNull(database.messageDAO.getMessageById("edit", CONVERSATION_ID))
+                    assertEquals(
+                        listOf("forward"),
+                        database.pendingDeliveryConfirmationDAO.getPendingAfter(0, 10).map { it.messageId },
+                    )
+                })
             }
         }
     }

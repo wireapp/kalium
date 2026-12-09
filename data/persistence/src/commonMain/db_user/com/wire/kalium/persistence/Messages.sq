@@ -35,6 +35,28 @@ CREATE TABLE Message (
 
 -- Allows optimized querying of messages sorting by date.
 CREATE INDEX message_creation_date_index ON Message(creation_date);
+CREATE TABLE MessageForward (
+    message_id TEXT NOT NULL,
+    conversation_id TEXT AS QualifiedIDEntity NOT NULL,
+    body_type TEXT AS ContentType NOT NULL,
+    metadata TEXT NOT NULL,
+    PRIMARY KEY (message_id, conversation_id),
+    FOREIGN KEY (message_id, conversation_id) REFERENCES Message(id, conversation_id) ON DELETE CASCADE ON UPDATE CASCADE
+);
+
+CREATE TABLE MessageForwardAttachment (
+    message_id TEXT NOT NULL,
+    conversation_id TEXT AS QualifiedIDEntity NOT NULL,
+    position INTEGER NOT NULL,
+    asset_id TEXT NOT NULL,
+    asset_domain TEXT NOT NULL,
+    preview_asset_id TEXT,
+    preview_asset_domain TEXT,
+    payload TEXT NOT NULL,
+    PRIMARY KEY (message_id, conversation_id, position),
+    FOREIGN KEY (message_id, conversation_id) REFERENCES MessageForward(message_id, conversation_id) ON DELETE CASCADE ON UPDATE CASCADE
+);
+
 CREATE INDEX message_content_type_index ON Message(content_type);
 CREATE INDEX message_visibility_index ON Message(visibility);
 CREATE INDEX message_sender_user_index ON Message(sender_user_id);
@@ -320,6 +342,14 @@ deleteMessageById:
 -- @NotifyCustomKey UnreadEvent
 DELETE FROM Message WHERE id = ?;
 
+insertForward:
+-- @NotifyCustomKey message_list_:conversation_id
+INSERT INTO MessageForward VALUES (?, ?, ?, ?);
+
+insertForwardAttachment:
+-- @NotifyCustomKey message_list_:conversation_id
+INSERT INTO MessageForwardAttachment VALUES (?, ?, ?, ?, ?, ?, ?, ?);
+
 markMessageAsDeleted {
 -- @NotifyCustomKey message_list_:conversation_id
 -- @NotifyCustomKey conversation_list_last_message
@@ -338,6 +368,7 @@ markMessageAsDeleted {
    SET visibility = 'DELETED'
    WHERE id = :message_id AND conversation_id = :conversation_id;
 
+   DELETE FROM MessageForward WHERE message_id = :message_id AND conversation_id = :conversation_id;
    DELETE FROM MessageTextContent WHERE message_id = :message_id AND conversation_id = :conversation_id;
    DELETE FROM MessageAssetContent WHERE message_id = :message_id AND conversation_id = :conversation_id;
    DELETE FROM MessageSystemContent WHERE message_id = :message_id AND conversation_id = :conversation_id;
@@ -357,6 +388,9 @@ markMessageAsEdited:
 UPDATE Message
 SET last_edit_date = ?
 WHERE id = ? AND conversation_id = ?;
+
+isForward:
+SELECT EXISTS(SELECT 1 FROM Message WHERE id = ? AND conversation_id = ? AND content_type = 'FORWARD');
 
 getMessageSenderId:
 SELECT sender_user_id FROM Message WHERE id = ? AND conversation_id = ?;
@@ -631,6 +665,7 @@ SELECT Message.sender_user_id, Message.sender_client_id,
 FROM Message
 JOIN MessageAssetContent AS Asset ON Asset.message_id = Message.id AND Asset.conversation_id = Message.conversation_id
 WHERE Message.id = :messageId AND Message.conversation_id = :conversationId
+AND Message.content_type = 'ASSET'
 AND Message.visibility IS NOT 'DELETED';
 
 selectById:
@@ -643,7 +678,7 @@ countByConversationIdAndVisibility:
 SELECT count(*) FROM Message
 WHERE conversation_id = :conversation_id AND visibility IN :visibility
 AND (
-    content_type IN ('TEXT', 'ASSET', 'COMPOSITE', 'LOCATION', 'MULTIPART', 'POLL')
+    content_type IN ('TEXT', 'ASSET', 'COMPOSITE', 'LOCATION', 'MULTIPART', 'POLL', 'FORWARD')
     OR NOT EXISTS (SELECT 1 FROM Conversation c WHERE c.qualified_id = :conversation_id AND c.type = 'SELF')
 );
 
@@ -660,7 +695,7 @@ selectByConversationIdAndVisibility:
 SELECT * FROM MessageDetailsView
 WHERE conversationId = :conversationId AND visibility IN :visibility
 AND (
-    contentType IN ('TEXT', 'ASSET', 'COMPOSITE', 'LOCATION', 'MULTIPART', 'POLL')
+    contentType IN ('TEXT', 'ASSET', 'COMPOSITE', 'LOCATION', 'MULTIPART', 'POLL', 'FORWARD')
     OR NOT EXISTS (SELECT 1 FROM Conversation c WHERE c.qualified_id = :conversationId AND c.type = 'SELF')
 )
 ORDER BY date DESC LIMIT :limit OFFSET :offset;
@@ -794,7 +829,7 @@ JOIN MessageDetailsView
 ON MessageDetailsView.id = TextContent.message_id AND MessageDetailsView.conversationId = TextContent.conversation_id
 WHERE TextContent.text_body LIKE ('%' || :searchQuery || '%')
 AND TextContent.conversation_id = :conversationId
-AND (MessageDetailsView.contentType = 'TEXT' OR MessageDetailsView.contentType = 'MULTIPART')
+AND MessageDetailsView.contentType IN ('TEXT', 'MULTIPART', 'FORWARD')
 AND MessageDetailsView.expireAfterMillis IS NULL
 ORDER BY MessageDetailsView.date DESC
 LIMIT :limit
@@ -806,7 +841,7 @@ FROM MessageTextContent AS TextContent
 JOIN MessageDetailsView
 ON MessageDetailsView.id = TextContent.message_id AND MessageDetailsView.conversationId = TextContent.conversation_id
 WHERE TextContent.text_body LIKE ('%' || :searchQuery || '%')
-AND (MessageDetailsView.contentType = 'TEXT' OR MessageDetailsView.contentType = 'MULTIPART')
+AND MessageDetailsView.contentType IN ('TEXT', 'MULTIPART', 'FORWARD')
 AND MessageDetailsView.expireAfterMillis IS NULL
 ORDER BY MessageDetailsView.date DESC
 LIMIT :limit
@@ -821,7 +856,7 @@ JOIN Message
 ON Message.id = TextContent.message_id AND Message.conversation_id = TextContent.conversation_id
 WHERE TextContent.text_body LIKE ('%' || :searchQuery || '%')
 AND Message.conversation_id = :conversationId
-AND (Message.content_type = 'TEXT' OR Message.content_type = 'MULTIPART')
+AND Message.content_type IN ('TEXT', 'MULTIPART', 'FORWARD')
 AND Message.expire_after_millis IS NULL;
 
 selectSearchedConversationMessagePosition:

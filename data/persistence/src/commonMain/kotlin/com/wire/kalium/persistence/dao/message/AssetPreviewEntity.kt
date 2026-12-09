@@ -18,7 +18,10 @@
 
 package com.wire.kalium.persistence.dao.message
 
+import kotlinx.serialization.Serializable
+
 /** Independently addressable preview metadata. Binary columns contain only cryptographic material. */
+@Serializable
 data class AssetPreviewEntity(
     val mimeType: String,
     val size: Long,

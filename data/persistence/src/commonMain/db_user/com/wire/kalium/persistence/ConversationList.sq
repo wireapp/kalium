@@ -82,7 +82,7 @@ SELECT
     (SELECT COUNT(*) FROM UnreadEvent WHERE conversation_id = P.qualified_id AND type = 'KNOCK') AS unreadKnocks,
     D.text AS draftText,
     Message.id AS messageId,
-    Message.content_type AS contentType,
+    COALESCE(ForwardContent.body_type, Message.content_type) AS contentType,
     Message.visibility,
     Message.sender_user_id AS senderUserId,
     (Message.expire_after_millis IS NOT NULL) AS isEphemeral,
@@ -108,6 +108,7 @@ LEFT JOIN User Sender ON Sender.qualified_id = Message.sender_user_id
 LEFT JOIN AdminlessGroupDelete ON AdminlessGroupDelete.conversation_id = P.qualified_id
 LEFT JOIN MessageSystemContent SystemContent ON SystemContent.message_id = Message.id AND SystemContent.conversation_id = P.qualified_id
 LEFT JOIN MessageTextContent TextContent ON TextContent.message_id = Message.id AND TextContent.conversation_id = P.qualified_id
+LEFT JOIN MessageForward ForwardContent ON ForwardContent.message_id = Message.id AND ForwardContent.conversation_id = P.qualified_id
 LEFT JOIN MessageAssetContent AssetContent ON AssetContent.message_id = Message.id AND AssetContent.conversation_id = P.qualified_id
 ORDER BY C.last_modified_date DESC, C.qualified_id ASC;
 
@@ -191,7 +192,7 @@ SELECT
     (SELECT COUNT(*) FROM UnreadEvent WHERE conversation_id = P.qualified_id AND type = 'KNOCK') AS unreadKnocks,
     D.text AS draftText,
     Message.id AS messageId,
-    Message.content_type AS contentType,
+    COALESCE(ForwardContent.body_type, Message.content_type) AS contentType,
     Message.visibility,
     Message.sender_user_id AS senderUserId,
     (Message.expire_after_millis IS NOT NULL) AS isEphemeral,
@@ -217,5 +218,6 @@ LEFT JOIN User Sender ON Sender.qualified_id = Message.sender_user_id
 LEFT JOIN AdminlessGroupDelete ON AdminlessGroupDelete.conversation_id = P.qualified_id
 LEFT JOIN MessageSystemContent SystemContent ON SystemContent.message_id = Message.id AND SystemContent.conversation_id = P.qualified_id
 LEFT JOIN MessageTextContent TextContent ON TextContent.message_id = Message.id AND TextContent.conversation_id = P.qualified_id
+LEFT JOIN MessageForward ForwardContent ON ForwardContent.message_id = Message.id AND ForwardContent.conversation_id = P.qualified_id
 LEFT JOIN MessageAssetContent AssetContent ON AssetContent.message_id = Message.id AND AssetContent.conversation_id = P.qualified_id
 ORDER BY C.last_modified_date ASC, C.qualified_id DESC;

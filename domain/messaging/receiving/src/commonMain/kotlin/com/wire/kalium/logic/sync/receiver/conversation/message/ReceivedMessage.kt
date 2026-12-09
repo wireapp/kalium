@@ -50,6 +50,7 @@ fun MessageUnpackResult.ApplicationMessage.toRegularMessage(
         is MessageContent.RestrictedAsset -> Message.Visibility.VISIBLE
         is MessageContent.FailedDecryption -> Message.Visibility.VISIBLE
         is MessageContent.Composite -> Message.Visibility.VISIBLE
+        is MessageContent.Forward,
         is MessageContent.Poll -> Message.Visibility.VISIBLE
         is MessageContent.Location -> Message.Visibility.VISIBLE
         is MessageContent.Multipart -> Message.Visibility.VISIBLE

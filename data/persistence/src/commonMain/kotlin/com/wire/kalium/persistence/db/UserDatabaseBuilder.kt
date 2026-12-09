@@ -190,6 +190,8 @@ class UserDatabaseBuilder internal constructor(
         ConversationAdapter = TableMapper.conversationAdapter,
         MemberAdapter = TableMapper.memberAdapter,
         MessageAdapter = TableMapper.messageAdapter,
+        MessageForwardAdapter = TableMapper.messageForwardAdapter,
+        MessageForwardAttachmentAdapter = TableMapper.messageForwardAttachmentAdapter,
         MessageAssetContentAdapter = TableMapper.messageAssetContentAdapter,
         MessageLinkPreviewAdapter = TableMapper.messageLinkPreviewAdapter,
         MessageMentionAdapter = TableMapper.messageMentionAdapter,

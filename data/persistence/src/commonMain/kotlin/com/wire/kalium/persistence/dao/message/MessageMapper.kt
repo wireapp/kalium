@@ -36,6 +36,7 @@ import com.wire.kalium.persistence.dao.reaction.MessageReactionsEntity
 import com.wire.kalium.persistence.dao.reaction.ReactionMapper
 import com.wire.kalium.persistence.kaliumLogger
 import com.wire.kalium.persistence.util.JsonSerializer
+import kotlinx.serialization.json.Json
 import com.wire.kalium.persistence.util.isDebug
 import kotlin.time.Instant
 import kotlinx.serialization.SerializationException
@@ -108,6 +109,7 @@ object MessageMapper {
                 messageBody = text
             )
 
+            MessageEntity.ContentType.FORWARD -> MessagePreviewEntityContent.Text(senderName, text.orEmpty())
             MessageEntity.ContentType.POLL -> MessagePreviewEntityContent.Poll(
                 senderName = senderName,
                 question = text
@@ -299,9 +301,10 @@ object MessageMapper {
         shouldNotify: Long,
         mutedStatus: ConversationEntity.MutedStatus?,
         conversationType: ConversationEntity.Type?,
+        forwardBodyType: MessageEntity.ContentType? = null,
     ): MessagePreviewEntity {
         val content = toMessagePreviewEntityContent(
-            contentType = contentType,
+            contentType = forwardBodyType ?: contentType,
             visibility = visibility,
             senderName = senderName,
             isSelfMessage = isSelfMessage,
@@ -345,10 +348,14 @@ object MessageMapper {
         conversationType: ConversationEntity.Type,
         degradedConversationNotified: Boolean,
         legalHoldStatus: ConversationEntity.LegalHoldStatus,
-        legalHoldStatusChangeNotified: Boolean
+        legalHoldStatusChangeNotified: Boolean,
+        forwardBodyType: MessageEntity.ContentType? = null,
     ): NotificationMessageEntity = NotificationMessageEntity(
         id = id,
-        contentType = contentType,
+        contentType = when (forwardBodyType) {
+            MessageEntity.ContentType.MULTIPART -> MessageEntity.ContentType.TEXT
+            else -> forwardBodyType ?: contentType
+        },
         senderUserId = senderUserId,
         senderImage = senderPreviewAssetId,
         date = date,
@@ -581,6 +588,9 @@ object MessageMapper {
         legalHoldMemberList: String?,
         legalHoldType: String?,
         clientCreatedAtMillis: Long? = null,
+        forwardBodyType: MessageEntity.ContentType? = null,
+        forwardMetadata: String? = null,
+        forwardAttachments: String? = null,
     ): MessageEntity = toEntityMessageFromView(
         id = id,
         conversationId = conversationId,
@@ -689,6 +699,9 @@ object MessageMapper {
         legalHoldMemberList = legalHoldMemberList,
         legalHoldType = legalHoldType,
         clientCreatedAtMillis = clientCreatedAtMillis,
+        forwardBodyType = forwardBodyType,
+        forwardMetadata = forwardMetadata,
+        forwardAttachments = forwardAttachments,
     )
 
     @Suppress("LongMethod", "ComplexMethod", "UNUSED_PARAMETER")
@@ -800,11 +813,15 @@ object MessageMapper {
         legalHoldMemberList: String?,
         legalHoldType: String?,
         clientCreatedAtMillis: Long? = null,
+        forwardBodyType: MessageEntity.ContentType? = null,
+        forwardMetadata: String? = null,
+        forwardAttachments: String? = null,
     ): MessageEntity {
         // If message hsa been deleted, we don't care about the content. Also most of their internal content is null anyways
         val content = if (visibility == MessageEntity.Visibility.DELETED) {
             MessageEntityContent.Unknown()
-        } else when (contentType) {
+        } else when (forwardBodyType ?: contentType) {
+            MessageEntity.ContentType.FORWARD -> MessageEntityContent.Unknown()
             MessageEntity.ContentType.TEXT -> MessageEntityContent.Text(
                 messageBody = text ?: "",
                 linkPreview = messageLinkPreviewFromJsonString(linkPreviews),
@@ -1053,7 +1070,13 @@ object MessageMapper {
             status,
             lastEditTimestamp,
             visibility,
-            content,
+            if (contentType == MessageEntity.ContentType.FORWARD && forwardMetadata != null && content is MessageEntityContent.Regular) {
+                MessageEntityContent.Forward(
+                    body = content,
+                    metadata = Json.decodeFromString(forwardMetadata),
+                    attachments = forwardAttachments?.let { Json.decodeFromString<List<MessageEntityContent.Asset>>(it) }.orEmpty(),
+                )
+            } else content,
             reactionsJson,
             senderName,
             isSelfMessage,

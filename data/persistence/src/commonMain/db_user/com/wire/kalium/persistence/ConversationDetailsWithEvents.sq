@@ -29,7 +29,7 @@ SELECT
     MessageDraft.mention_list AS messageDraftMentionList,
     -- last message
     Message.id AS lastMessageId,
-    Message.content_type AS lastMessageContentType,
+    COALESCE(ForwardContent.body_type, Message.content_type) AS lastMessageContentType,
     Message.creation_date AS lastMessageDate,
     Message.visibility AS lastMessageVisibility,
     Message.sender_user_id AS lastMessageSenderUserId,
@@ -61,6 +61,8 @@ LEFT JOIN User
     ON Message.sender_user_id = User.qualified_id
 LEFT JOIN MessageSystemContent AS SystemContent
     ON LastMessage.message_id = SystemContent.message_id AND LastMessage.conversation_id = SystemContent.conversation_id
+LEFT JOIN MessageForward AS ForwardContent
+    ON LastMessage.message_id = ForwardContent.message_id AND LastMessage.conversation_id = ForwardContent.conversation_id
 LEFT JOIN MessageAssetContent AS AssetContent
     ON LastMessage.message_id = AssetContent.message_id AND LastMessage.conversation_id = AssetContent.conversation_id
 LEFT JOIN MessageTextContent AS TextContent

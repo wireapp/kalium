@@ -31,6 +31,8 @@ import com.wire.kalium.logic.data.conversation.ConversationClear
 import com.wire.kalium.logic.data.conversation.conversationClear
 import com.wire.kalium.logic.data.id.toDao
 import com.wire.kalium.logic.data.message.MessageContent
+import com.wire.kalium.logic.feature.asset.ValidateAssetFileTypeUseCaseImpl
+import com.wire.kalium.logic.sync.receiver.asset.applyFileSharingPolicy
 import com.wire.kalium.logic.data.message.decodeCallingValue
 import com.wire.kalium.logic.data.message.prepareMultipartEdit
 import com.wire.kalium.logic.data.message.PersistMessageUseCase
@@ -179,7 +181,7 @@ internal class ReceivedMessageHandler(
         when (val content = unpacked.content.messageContent) {
             is MessageContent.Text, is MessageContent.Knock, is MessageContent.Location, is MessageContent.Unknown,
             is MessageContent.Composite, is MessageContent.Poll, is MessageContent.Asset, is MessageContent.Multipart,
-            is MessageContent.FailedDecryption -> storeRegular(unpacked, conversation, laterMessages)
+            is MessageContent.Forward, is MessageContent.FailedDecryption -> storeRegular(unpacked, conversation, laterMessages)
             // Like the app; in-call emoji and hand raises returned above.
             is MessageContent.Ignored, is MessageContent.History, is MessageContent.RestrictedAsset,
             is MessageContent.InCallEmoji, is MessageContent.InCallHandRaise -> Unit
@@ -366,7 +368,7 @@ internal class ReceivedMessageHandler(
         val editedId = checkNotNull(content.editTargetId()) { "Expected message edit" }
         val conversationId = unpacked.conversationId.toDao()
         val current = data.messages.getMessageById(editedId, conversationId) ?: return
-        if (current.senderUserId != unpacked.senderUserId.toDao()) return
+        if (current.senderUserId != unpacked.senderUserId.toDao() || current.content is MessageEntityContent.Forward) return
         val regular = requireSupportedRegular(current)
         val newId = unpacked.content.messageUid
         // The app drops an edit whose new ID is taken; renaming here would roll back the whole batch.
@@ -415,7 +417,8 @@ internal class ReceivedMessageHandler(
         var storedId = unpacked.content.messageUid
         laterMessages.forEach { later ->
             val editedId = later.content.messageContent.editTargetId()
-            if (later.conversationId == unpacked.conversationId && later.senderUserId == unpacked.senderUserId &&
+            if (content !is MessageContent.Forward &&
+                later.conversationId == unpacked.conversationId && later.senderUserId == unpacked.senderUserId &&
                 editedId == storedId
             ) {
                 storedId = later.content.messageUid
@@ -442,6 +445,12 @@ internal class ReceivedMessageHandler(
         }
         // Persist the deadline for the app's expiration executor; NSE does not run deletion timers.
         var message = unpacked.toRegularMessage(selfUserId, selfDeletionStartedAt = Clock.System.now())
+        if (content is MessageContent.Forward &&
+            (content.body is MessageContent.Asset || content.body is MessageContent.Multipart)
+        ) {
+            val fileSharing = userConfig.isFileSharingEnabled().orThrow()
+            message = message.copy(content = content.applyFileSharingPolicy(fileSharing.state, ValidateAssetFileTypeUseCaseImpl()))
+        }
         if (content is MessageContent.Asset) message = prepareReceivedAsset(message, existing, mapper, userConfig) ?: return
         if (content is MessageContent.Text) message = prepareReceivedTextMessage(message, data.messages, selfUserId).orThrow()
         if (content is MessageContent.Multipart) {
@@ -572,10 +581,11 @@ internal suspend fun storedMessagePresentation(
         ?: "NOTIFICATION_POLICY".takeUnless { messages.needsToBeNotified(message.id, message.conversationId) }
     // Match Android: verification warnings affect reply eligibility, not message previews.
     val mayPreview = message.expireAfterMs == null
-    val text = when (val content = message.content) {
-        is MessageEntityContent.Text -> content.messageBody
-        is MessageEntityContent.Multipart -> content.messageBody
-        is MessageEntityContent.Poll -> content.question
+    val copied = (message.content as? MessageEntityContent.Forward)?.body ?: message.content
+    val text = when (copied) {
+        is MessageEntityContent.Text -> copied.messageBody
+        is MessageEntityContent.Multipart -> copied.messageBody
+        is MessageEntityContent.Poll -> copied.question
         else -> null
     }
     return ReceivedMessageResult(

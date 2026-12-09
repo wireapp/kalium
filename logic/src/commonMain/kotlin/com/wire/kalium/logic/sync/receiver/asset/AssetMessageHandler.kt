@@ -38,6 +38,13 @@ internal class AssetMessageHandlerImpl(
     private val validateAssetMimeTypeUseCase: ValidateAssetFileTypeUseCase
 ) : AssetMessageHandler {
     override suspend fun handle(message: Message.Regular) {
+        val forward = message.content as? MessageContent.Forward
+        if (forward != null) {
+            userConfigRepository.isFileSharingEnabled().onSuccess { status ->
+                persistMessage(message.copy(content = forward.applyFileSharingPolicy(status.state, validateAssetMimeTypeUseCase)))
+            }
+            return
+        }
         val content = message.content as? MessageContent.Asset ?: run {
             kaliumLogger.e("The asset message trying to be processed has invalid content data")
             return

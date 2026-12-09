@@ -47,6 +47,7 @@ internal class MessageMultipartEditHandlerImpl internal constructor(
         messageContent: MessageContent.MultipartEdited
     ) = messageRepository.getMessageById(message.conversationId, messageContent.editMessageId).flatMap { currentMessage ->
 
+        if (currentMessage.content is MessageContent.Forward) return@flatMap Either.Right(Unit)
         if (currentMessage.senderUserId != message.senderUserId) {
             val obfuscatedId = message.senderUserId.toLogString()
             kaliumLogger.w(

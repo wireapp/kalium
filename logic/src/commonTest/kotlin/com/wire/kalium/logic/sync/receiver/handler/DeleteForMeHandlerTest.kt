@@ -20,6 +20,8 @@ package com.wire.kalium.logic.sync.receiver.handler
 import com.wire.kalium.logic.data.id.toDao
 import com.wire.kalium.persistence.dao.message.MessageDAO
 import dev.mokkery.MockMode
+import dev.mokkery.answering.returns
+import dev.mokkery.everySuspend
 import dev.mokkery.mock
 import com.wire.kalium.logic.data.conversation.ClientId
 import com.wire.kalium.logic.data.id.ConversationId
@@ -70,10 +72,12 @@ class DeleteForMeHandlerTest {
         val messageDAO = mock<MessageDAO>(MockMode.autoUnit)
 
         suspend fun arrange() = run {
+            everySuspend { messageDAO.getMessageById(MESSAGE_ID, CONVERSATION_ID.toDao()) } returns null
             block()
             this@Arrangement to DeleteForMeHandlerImpl(
                 messageDAO = messageDAO,
-                isMessageSentInSelfConversation = isMessageSentInSelfConversationUseCase
+                isMessageSentInSelfConversation = isMessageSentInSelfConversationUseCase,
+                assetRepository = mock(),
             )
         }
     }

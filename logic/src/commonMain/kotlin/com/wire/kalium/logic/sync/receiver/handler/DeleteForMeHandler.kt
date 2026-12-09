@@ -21,6 +21,10 @@ package com.wire.kalium.logic.sync.receiver.handler
 import com.wire.kalium.logger.KaliumLogger
 import com.wire.kalium.logic.data.message.IsMessageSentInSelfConversationUseCase
 import com.wire.kalium.logic.data.message.Message
+import com.wire.kalium.logic.data.id.toDao
+import com.wire.kalium.logic.data.asset.AssetRepository
+import com.wire.kalium.persistence.dao.message.MessageEntityContent
+import com.wire.kalium.common.functional.onFailure
 import com.wire.kalium.logic.data.message.MessageContent
 import com.wire.kalium.persistence.dao.message.MessageDAO
 import com.wire.kalium.common.functional.onSuccess
@@ -36,6 +40,7 @@ internal interface DeleteForMeHandler {
 internal class DeleteForMeHandlerImpl internal constructor(
     private val messageDAO: MessageDAO,
     private val isMessageSentInSelfConversation: IsMessageSentInSelfConversationUseCase,
+    private val assetRepository: AssetRepository,
 ) : DeleteForMeHandler {
 
     override suspend fun handle(
@@ -43,6 +48,14 @@ internal class DeleteForMeHandlerImpl internal constructor(
         messageContent: MessageContent.DeleteForMe
     ) {
         val inSelfConversation = isMessageSentInSelfConversation(message)
+        if (inSelfConversation) {
+            val current = messageDAO.getMessageById(messageContent.messageId, messageContent.conversationId.toDao())
+            if (current?.content is MessageEntityContent.Forward) {
+                assetRepository.deleteMessageFiles(messageContent.conversationId, messageContent.messageId).onFailure {
+                    kaliumLogger.w("Forwarded asset cleanup failed: $it")
+                }
+            }
+        }
         deleteMessageForMe(messageDAO, messageContent, inSelfConversation).onSuccess { deleted ->
             if (!deleted) {
                 kaliumLogger.withFeatureId(KaliumLogger.Companion.ApplicationFlow.EVENT_RECEIVER)

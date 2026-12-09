@@ -69,6 +69,7 @@ fun MessageContent.shouldUpdateConversationOrder(): Boolean =
         MessageContent.ConversationDegradedProteus -> false
         MessageContent.ConversationVerifiedProteus -> false
         is MessageContent.Composite -> true
+        is MessageContent.Forward,
         is MessageContent.Poll -> true
         is MessageContent.ButtonAction -> false
         is MessageContent.ButtonActionConfirmation -> false
@@ -104,6 +105,7 @@ fun MessageContent.shouldNotifyUser(): Boolean =
         is MessageContent.RestrictedAsset,
         is MessageContent.MissedCall,
         is MessageContent.Location,
+        is MessageContent.Forward,
         is MessageContent.Poll,
         is MessageContent.Multipart -> true
 

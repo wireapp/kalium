@@ -19,6 +19,7 @@ fun classifyNotificationMessage(type: MessageEntity.ContentType, assetMimeType: 
 
 /** Adapts canonical receiving rows to the same classification used by the foreground query. */
 fun classifyNotificationMessage(content: MessageEntityContent.Regular): NotificationMessageKind? {
+    if (content is MessageEntityContent.Forward) return classifyNotificationMessage(content.body)
     val type = when (content) {
         is MessageEntityContent.Text -> MessageEntity.ContentType.TEXT
         is MessageEntityContent.Poll -> MessageEntity.ContentType.POLL

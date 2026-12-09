@@ -522,6 +522,7 @@ internal class MessageDAOImpl internal constructor(
         updateStatus: MessageEntity.Status?,
     ): Unit = withContext(writeDispatcher.value) {
         queries.transaction {
+            if (queries.isForward(currentMessageId, conversationId).awaitAsOne()) return@transaction
             updateTextMessageContentInDB(
                 editInstant = editInstant,
                 conversationId = conversationId,
@@ -539,6 +540,7 @@ internal class MessageDAOImpl internal constructor(
         textContent: MessageEntityContent.Text,
     ): Unit = withContext(writeDispatcher.value) {
         queries.transaction {
+            if (queries.isForward(messageId, conversationId).awaitAsOne()) return@transaction
             updateTextMessageContentInDB(
                 conversationId = conversationId,
                 currentMessageId = messageId,
@@ -918,6 +920,7 @@ internal class MessageDAOImpl internal constructor(
         with(newCompositeContent) {
             // start a transaction for operations in message and button content tables.
             queries.transaction {
+                if (queries.isForward(currentMessageId, conversationId).awaitAsOne()) return@transaction
                 // delete all buttons for the current message
                 buttonContentQueries.deleteAllButtons(conversationId, currentMessageId)
 

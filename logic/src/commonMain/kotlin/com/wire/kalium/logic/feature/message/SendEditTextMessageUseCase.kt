@@ -90,6 +90,9 @@ public class SendEditTextMessageUseCase internal constructor(
                 MessageOperationResult.Failure(it)
             },
             { originalMessage ->
+                if (originalMessage.content is MessageContent.Forward) {
+                    return@withContext MessageOperationResult.Failure(StorageFailure.DataNotFound)
+                }
                 val updatedPending = if (originalMessage.status == Message.Status.Pending) {
                     updatePendingText(conversationId, originalMessageId, MessageContent.Text(value = text, mentions = mentions))
                 } else {

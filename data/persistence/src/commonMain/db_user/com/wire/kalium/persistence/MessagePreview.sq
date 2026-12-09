@@ -30,7 +30,8 @@ SELECT
     (Message.creation_date > Conversation.last_read_date) AS isUnread,
     IFNULL((Message.creation_date > IFNULL(Conversation.last_notified_date, 0)), FALSE) AS shouldNotify,
     Conversation.muted_status AS mutedStatus,
-    Conversation.type AS conversationType
+    Conversation.type AS conversationType,
+    ForwardContent.body_type AS forwardBodyType
 FROM Message
 LEFT JOIN SelfUser
 LEFT JOIN User ON Message.sender_user_id = User.qualified_id
@@ -41,6 +42,7 @@ LEFT JOIN MessageAssetContent AS AssetContent
     ON Message.id = AssetContent.message_id AND Message.conversation_id = AssetContent.conversation_id
 LEFT JOIN MessageTextContent AS TextContent
     ON Message.id = TextContent.message_id AND Message.conversation_id = TextContent.conversation_id
+LEFT JOIN MessageForward AS ForwardContent ON Message.id = ForwardContent.message_id AND Message.conversation_id = ForwardContent.conversation_id
 LEFT JOIN PollContent
     ON Message.id = PollContent.message_id AND Message.conversation_id = PollContent.conversation_id
 WHERE Message.id IN (
@@ -62,7 +64,8 @@ WHERE Message.id IN (
             'CONVERSATION_VERIFIED_MLS',
             'CONVERSATION_VERIFIED_PROTEUS',
             'LOCATION',
-            'POLL'
+            'POLL',
+            'FORWARD'
         )
     GROUP BY LatestMessage.conversation_id
     HAVING LatestMessage.creation_date = MAX(LatestMessage.creation_date)

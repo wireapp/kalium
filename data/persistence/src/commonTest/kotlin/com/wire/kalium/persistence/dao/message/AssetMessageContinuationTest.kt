@@ -35,6 +35,7 @@ import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.time.Instant
 
 class AssetMessageContinuationTest : BaseDatabaseTest() {
@@ -82,6 +83,23 @@ class AssetMessageContinuationTest : BaseDatabaseTest() {
     private suspend fun seed() {
         db.userDAO.upsertUsers(listOf(self, sender, stranger))
         db.conversationDAO.insertConversation(conversation)
+    }
+
+    @Test
+    fun ordinaryAssetContinuationCannotUpdateAForwardedAsset() = runTest(dispatcher) {
+        seed()
+        val forward = message().copy(
+            content = MessageEntityContent.Forward(
+                original,
+                MessageEntityContent.ForwardMetadata(MessageEntity.ContentType.ASSET, null, null, emptyList()),
+            ),
+        )
+        db.messageDAO.insertReceivedMessage(forward, updateConversationOrder = true)
+
+        db.messageDAO.insertReceivedMessage(message(original.copy(assetPreview = preview)), updateConversationOrder = true)
+
+        val stored = assertIs<MessageEntityContent.Forward>(db.messageDAO.getMessageById(forward.id, forward.conversationId)?.content)
+        assertAssetEquals(original, stored.body)
     }
 
     @Test

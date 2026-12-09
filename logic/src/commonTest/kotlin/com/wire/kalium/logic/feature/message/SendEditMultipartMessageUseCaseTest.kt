@@ -33,6 +33,7 @@ import com.wire.kalium.logic.failure.ProteusSendMessageFailure
 import com.wire.kalium.logic.fakes.FakeMessageRepository
 import com.wire.kalium.logic.fakes.sync.FakeSlowSyncRepository
 import com.wire.kalium.logic.framework.TestClient
+import com.wire.kalium.logic.framework.TestMessage
 import com.wire.kalium.logic.framework.TestUser
 import com.wire.kalium.logic.test_util.TestKaliumDispatcher
 import com.wire.kalium.logic.test_util.testKaliumDispatcher
@@ -51,6 +52,18 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class SendEditMultipartMessageUseCaseTest {
+
+    @Test
+    fun rejectsForwardBeforeUpdatingOrSendingAnEdit() = runTest {
+        val (_, useCase) = Arrangement(testKaliumDispatcher)
+            .withOriginalContent(MessageContent.Forward(MessageContent.Multipart("copied"), null))
+            .withUpdateMessage { error("Forward must not be changed") }
+            .withUpdateMessageStatus { error("Forward status must not be changed") }
+            .withSendMessage { error("Forward edit must not be sent") }
+            .arrange()
+
+        useCase(MockConversation.ID, "forward", "changed").toEither().shouldFail()
+    }
 
     @Test
     fun givenAValidMessage_whenSendingEditMultipartIsSuccessful_thenMarkMessageAsSentAndReturnSuccess() = runTest {
@@ -142,7 +155,14 @@ class SendEditMultipartMessageUseCaseTest {
         private var updateMessage: (String) -> Unit = {}
         private var updateMessageStatus: (MessageEntity.Status) -> Unit = {}
 
+        private var originalContent: MessageContent.Regular = MessageContent.Multipart("original")
+
+        fun withOriginalContent(content: MessageContent.Regular) = apply { originalContent = content }
+
         private val messageRepository: MessageRepository = object : FakeMessageRepository() {
+            override suspend fun getMessageById(conversationId: ConversationId, messageId: String) =
+                TestMessage.TEXT_MESSAGE.copy(id = messageId, conversationId = conversationId, content = originalContent).right()
+
             override suspend fun updateMultipartMessage(
                 conversationId: ConversationId,
                 messageContent: MessageContent.MultipartEdited,

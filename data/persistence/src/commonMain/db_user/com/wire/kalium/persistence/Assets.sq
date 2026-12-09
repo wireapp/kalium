@@ -45,6 +45,11 @@ SELECT EXISTS(
     SELECT 1 FROM MessageAssetContent m JOIN Asset a ON (a.key = m.asset_id OR (a.key = m.preview_asset_id AND a.domain = COALESCE(m.preview_asset_domain, '')))
     WHERE m.conversation_id = :conversationId AND (:messageId IS NULL OR m.message_id = :messageId)
     UNION ALL
+    SELECT 1 FROM MessageForwardAttachment f JOIN Asset a
+      ON (a.key = f.asset_id AND a.domain = f.asset_domain)
+      OR (a.key = f.preview_asset_id AND a.domain = COALESCE(f.preview_asset_domain, ''))
+    WHERE f.conversation_id = :conversationId AND (:messageId IS NULL OR f.message_id = :messageId)
+    UNION ALL
     SELECT 1 FROM MessageLinkPreview p LEFT JOIN Asset a ON a.key = p.image_asset_key
     WHERE p.conversation_id = :conversationId AND (:messageId IS NULL OR p.message_id = :messageId)
       AND (p.image_local_path IS NOT NULL OR a.data_path IS NOT NULL)
@@ -59,6 +64,11 @@ messageFilesToDelete:
 WITH file_references(conversation_id, message_id, path) AS (
     SELECT m.conversation_id, m.message_id, a.data_path
     FROM MessageAssetContent m JOIN Asset a ON (a.key = m.asset_id OR (a.key = m.preview_asset_id AND a.domain = COALESCE(m.preview_asset_domain, '')))
+    UNION ALL
+    SELECT f.conversation_id, f.message_id, a.data_path
+    FROM MessageForwardAttachment f JOIN Asset a
+      ON (a.key = f.asset_id AND a.domain = f.asset_domain)
+      OR (a.key = f.preview_asset_id AND a.domain = COALESCE(f.preview_asset_domain, ''))
     UNION ALL
     SELECT p.conversation_id, p.message_id, a.data_path
     FROM MessageLinkPreview p JOIN Asset a ON a.key = p.image_asset_key

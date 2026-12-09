@@ -143,6 +143,9 @@ internal class MessageListItemMapper(private val selfUserId: UserId) {
             row.location_name,
             row.location_zoom
         )
+        MessageEntity.ContentType.FORWARD ->
+            (page.forwards[row.id]?.toMessageContent(false, selfUserId) as? MessageContent.Forward)
+                ?.let(MessageListContent::Forward) ?: MessageListContent.Unknown(null)
         MessageEntity.ContentType.POLL -> {
             val poll = page.polls.getValue(row.id)
             MessageListContent.Poll(

@@ -38,6 +38,7 @@ suspend fun editTextMessage(
     message: Message.Signaling,
     messageContent: MessageContent.TextEdited,
 ): Either<CoreFailure, Boolean> {
+    if (currentMessage.content is MessageContent.Forward) return Either.Right(false)
     if (currentMessage.senderUserId != message.senderUserId) return Either.Left(StorageFailure.DataNotFound)
     val editStatus = (currentMessage as? Message.Regular)?.editStatus
     val content = currentMessage.content

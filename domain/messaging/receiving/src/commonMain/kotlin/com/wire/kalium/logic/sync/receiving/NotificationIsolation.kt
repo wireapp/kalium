@@ -61,7 +61,7 @@ internal fun ReceivedPayload.canCrossNotificationGap(): Boolean = when (this) {
     is ReceivedPayload.Application -> when (message.content.messageContent) {
         is MessageContent.Text, is MessageContent.Knock, is MessageContent.Location,
         is MessageContent.Asset, is MessageContent.Composite, is MessageContent.Poll, is MessageContent.Multipart,
-        is MessageContent.Ignored, is MessageContent.Unknown -> true
+        is MessageContent.Forward, is MessageContent.Ignored, is MessageContent.Unknown -> true
         else -> false
     }
     is ReceivedPayload.Creation, is ReceivedPayload.System, is ReceivedPayload.Profiles,

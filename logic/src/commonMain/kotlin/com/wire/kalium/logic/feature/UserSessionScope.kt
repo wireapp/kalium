@@ -2013,6 +2013,7 @@ public class UserSessionScope internal constructor(
             DeleteForMeHandlerImpl(
                 userStorage.database.messageDAO,
                 isMessageSentInSelfConversation,
+                assetRepository,
             ),
             DeleteMessageHandlerImpl(
                 messageRepository,

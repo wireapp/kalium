@@ -33,7 +33,17 @@ import com.wire.kalium.protobuf.messages.Asset
 import com.wire.kalium.protobuf.messages.Composite
 import com.wire.kalium.protobuf.messages.Confirmation
 import com.wire.kalium.protobuf.decodeFromByteArray
+import com.wire.kalium.protobuf.messages.Attachment
+import com.wire.kalium.protobuf.messages.Forward
+import com.wire.kalium.protobuf.messages.ForwardInfo
 import com.wire.kalium.protobuf.messages.GenericMessage
+import com.wire.kalium.protobuf.messages.LegalHoldStatus
+import com.wire.kalium.protobuf.messages.Location
+import com.wire.kalium.protobuf.messages.Mention
+import com.wire.kalium.protobuf.messages.Multipart
+import com.wire.kalium.protobuf.messages.QualifiedUserId
+import com.wire.kalium.protobuf.messages.Quote
+import pbandk.ByteArr
 import com.wire.kalium.protobuf.messages.GenericMessage.UnknownStrategy
 import com.wire.kalium.protobuf.messages.MessageEdit
 import com.wire.kalium.protobuf.messages.Text
@@ -54,6 +64,97 @@ class ProtoContentMapperTest {
     fun setup() {
         protoContentMapper = ProtoContentMapperImpl(selfUserId = selfUserId)
     }
+
+    @Test
+    fun decodesForwardedTextWithExpiryOriginAndDisplayOnlyMentions() {
+        val everyone = Mention(start = 8, length = 9, everyone = true)
+        val sam = Mention(start = 3, length = 4, qualifiedUserId = QualifiedUserId("sam", "example.com"))
+        val digest = ByteArray(32) { it.toByte() }
+        val originId = "83ee97e6-f4e9-4ad9-bc4b-ef0053a82eb7"
+        val decoded = decodeForward(
+            Forward(
+                content = Forward.Content.Text(
+                    Text(
+                        content = "😀 @Sam @everyone",
+                        mentions = listOf(everyone),
+                        quote = Quote("nested-quote"),
+                        expectsReadConfirmation = true,
+                        legalHoldStatus = LegalHoldStatus.ENABLED,
+                    )
+                ),
+                forwardInfo = ForwardInfo(originId, ByteArr(digest), listOf(sam, everyone, Mention(1, 1, everyone = true))),
+                expireAfterMillis = 60_000,
+            )
+        )
+        val forward = assertIs<MessageContent.Forward>(decoded.messageContent)
+        val text = assertIs<MessageContent.Text>(forward.body)
+        assertEquals("😀 @Sam @everyone", text.value)
+        assertEquals(emptyList(), text.mentions)
+        assertEquals(null, text.quotedMessageReference)
+        assertEquals(listOf(3, 8), forward.displayMentions.map { it.start })
+        val origin = assertNotNull(forward.origin)
+        assertEquals(originId, origin.quotedMessageId)
+        assertContentEquals(digest, origin.quotedMessageSha256)
+        assertEquals(60_000L, decoded.expiresAfterMillis)
+        assertEquals(true, decoded.expectsReadConfirmation)
+        assertEquals(Conversation.LegalHoldStatus.ENABLED, decoded.legalHoldStatus)
+    }
+
+    @Test
+    fun decodesAssetLocationAndOrderedMultipartForwards() {
+        val asset = forwardedAsset("first-file")
+        val secondAsset = forwardedAsset("second-file")
+        val location = Location(13.4f, 52.5f, "Berlin", 12)
+        val assetForward = assertIs<MessageContent.Forward>(decodeForward(Forward(content = Forward.Content.Asset(asset))).messageContent)
+        assertEquals("first-file", assertIs<MessageContent.Asset>(assetForward.body).value.remoteData.assetId)
+        val locationForward = assertIs<MessageContent.Forward>(
+            decodeForward(Forward(content = Forward.Content.Location(location), forwardInfo = ForwardInfo(originalMessageId = "invalid"))).messageContent
+        )
+        assertEquals("Berlin", assertIs<MessageContent.Location>(locationForward.body).name)
+        assertEquals(null, locationForward.origin)
+        val multipart = Multipart(
+            text = Text(content = "caption", mentions = listOf(Mention(0, 3, everyone = true)), quote = Quote("discard")),
+            attachments = listOf(asset, secondAsset).map { Attachment(content = Attachment.Content.Asset(it)) },
+        )
+        val forward = assertIs<MessageContent.Forward>(
+            decodeForward(Forward(content = Forward.Content.Multipart(multipart))).messageContent
+        )
+        val body = assertIs<MessageContent.Multipart>(forward.body)
+        assertEquals(listOf("first-file", "second-file"), body.attachments.filterIsInstance<AssetContent>().map { it.remoteData.assetId })
+        assertEquals(emptyList(), body.mentions)
+        assertEquals(null, body.quotedMessageReference)
+    }
+
+    @Test
+    fun ignoresMalformedForwardBodies() {
+        val invalid = listOf(
+            Forward(),
+            Forward(content = Forward.Content.Text(Text("hello")), expireAfterMillis = 0),
+            Forward(content = Forward.Content.Text(Text("hello")), expireAfterMillis = Long.MAX_VALUE),
+            Forward(content = Forward.Content.Location(Location(0f, Float.NaN))),
+            Forward(content = Forward.Content.Asset(Asset(original = Asset.Original("text/plain", 5)))),
+            Forward(content = Forward.Content.Multipart(Multipart())),
+            Forward(content = Forward.Content.Multipart(Multipart(attachments = listOf(Attachment())))),
+        )
+        invalid.forEach { assertEquals(MessageContent.Ignored, decodeForward(it).messageContent) }
+    }
+
+    private fun decodeForward(forward: Forward): ProtoContent.Readable = assertIs(
+        protoContentMapper.decodeFromProtobuf(
+            PlainMessageBlob(
+                GenericMessage(
+                    messageId = TEST_MESSAGE_UUID,
+                    content = GenericMessage.Content.Forward(forward),
+                    unknownStrategy = UnknownStrategy.DISCARD_AND_WARN,
+                ).encodeToByteArray()
+            )
+        )
+    )
+
+    private fun forwardedAsset(id: String): Asset = Asset(
+        original = Asset.Original(mimeType = "text/plain", size = 5, name = "test.txt"),
+        status = Asset.Status.Uploaded(Asset.RemoteData(otrKey = ByteArr(ByteArray(32)), sha256 = ByteArr(ByteArray(32)), assetId = id)),
+    )
 
     @Test
     fun givenTextContent_whenMappingToProtoDataAndBack_thenTheContentsShouldMatchTheOriginal() {

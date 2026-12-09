@@ -770,6 +770,17 @@ public final class com/wire/kalium/logic/data/message/timeline/MessageListConten
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class com/wire/kalium/logic/data/message/timeline/MessageListContent$Forward : com/wire/kalium/logic/data/message/timeline/MessageListContent$Regular {
+	public fun <init> (Lcom/wire/kalium/logic/data/message/MessageContent$Forward;)V
+	public final fun component1 ()Lcom/wire/kalium/logic/data/message/MessageContent$Forward;
+	public final fun copy (Lcom/wire/kalium/logic/data/message/MessageContent$Forward;)Lcom/wire/kalium/logic/data/message/timeline/MessageListContent$Forward;
+	public static synthetic fun copy$default (Lcom/wire/kalium/logic/data/message/timeline/MessageListContent$Forward;Lcom/wire/kalium/logic/data/message/MessageContent$Forward;ILjava/lang/Object;)Lcom/wire/kalium/logic/data/message/timeline/MessageListContent$Forward;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getContent ()Lcom/wire/kalium/logic/data/message/MessageContent$Forward;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public final class com/wire/kalium/logic/data/message/timeline/MessageListContent$Knock : com/wire/kalium/logic/data/message/timeline/MessageListContent$Regular {
 	public static final field INSTANCE Lcom/wire/kalium/logic/data/message/timeline/MessageListContent$Knock;
 	public fun equals (Ljava/lang/Object;)Z

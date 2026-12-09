@@ -52,6 +52,11 @@ internal class DeleteMessageHandlerImpl internal constructor(
     ) {
         messageRepository.getMessageById(conversationId, content.messageId).onSuccess { messageToRemove ->
             val deletion = messageToRemove.receivedDeletion(senderUserId, selfUserId)
+            if (deletion != ReceivedMessageDeletion.NONE && messageToRemove.content is MessageContent.Forward) {
+                assetRepository.deleteMessageFiles(conversationId, messageToRemove.id).onFailure {
+                    kaliumLogger.w("Forwarded asset cleanup failed: $it")
+                }
+            }
             messageDAO.applyReceivedDeletion(messageToRemove.id, conversationId.toDao(), deletion).onSuccess { notify ->
                 if (notify) notificationEventsManager.scheduleDeleteMessageNotification(messageToRemove)
                 if (deletion != ReceivedMessageDeletion.NONE) {

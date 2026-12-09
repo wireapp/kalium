@@ -27,11 +27,13 @@ import app.cash.sqldelight.db.SqlPreparedStatement
 import com.wire.kalium.persistence.BaseDatabaseTest
 import com.wire.kalium.persistence.dao.QualifiedIDEntity
 import com.wire.kalium.persistence.dao.UserAvailabilityStatusEntity
+import com.wire.kalium.persistence.dao.asset.AssetEntity
 import com.wire.kalium.persistence.dao.client.DeviceTypeEntity
 import com.wire.kalium.persistence.dao.client.InsertClientParam
 import com.wire.kalium.persistence.dao.conversation.ConversationEntity
 import com.wire.kalium.persistence.dao.message.attachment.MessageAttachmentEntity
 import com.wire.kalium.persistence.dao.receipt.ReceiptTypeEntity
+import com.wire.kalium.persistence.dao.unread.UnreadEventTypeEntity
 import com.wire.kalium.persistence.db.UserDatabaseBuilder
 import com.wire.kalium.persistence.utils.stubs.newConversationEntity
 import com.wire.kalium.persistence.utils.stubs.newRegularMessageEntity
@@ -39,6 +41,7 @@ import com.wire.kalium.persistence.utils.stubs.newSystemMessageEntity
 import com.wire.kalium.persistence.utils.stubs.newUserEntity
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlin.time.Instant
 import kotlin.test.AfterTest
@@ -94,6 +97,84 @@ class MessageTimelineDAOTest : BaseDatabaseTest() {
         request: MessageTimelineRequestEntity = MessageTimelineRequestEntity.Latest,
         limit: Int = 20,
     ) = assertIs<MessageTimelineLoadResultEntity.Success>(load(request, limit)).page
+
+    @Test
+    fun forwardIsSearchableAndTypedButDisplayMentionsDoNotAlert() = runTest(dispatcher) {
+        val muted = conversation.copy(mutedStatus = ConversationEntity.MutedStatus.ONLY_MENTIONS_AND_REPLIES_ALLOWED)
+        seed()
+        db.conversationDAO.insertConversations(listOf(muted))
+        val content = MessageEntityContent.Forward(
+            MessageEntityContent.Text("@everyone copied"),
+            MessageEntityContent.ForwardMetadata(
+                MessageEntity.ContentType.TEXT, null, null,
+                listOf(MessageEntity.Mention(0, 9, null)),
+            ),
+        )
+        val message = message(810, Instant.parse("2026-09-05T12:00:00Z"))
+            .copy(content = content, expectsReadConfirmation = true)
+        db.messageDAO.insertReceivedMessage(message, true)
+
+        assertEquals(content, db.messageDAO.getMessageById(message.id, conversation.id)?.content)
+        assertEquals(content, open().page().forwards[message.id])
+        assertEquals(listOf(message.id), db.messageDAO.searchMessagesByText(conversation.id, "copied", 10, 0).map { it.id })
+        assertEquals(1L, db.messageDAO.getConversationUnreadEventsCount(conversation.id))
+        assertEquals(
+            listOf(UnreadEventTypeEntity.MESSAGE),
+            db.database.unreadEventsQueries.getUnreadEvents().awaitAsList().map { it.type },
+        )
+        val preview = db.messageDAO.observeLastMessages().first().single { it.id == message.id }
+        assertEquals("@everyone copied", assertIs<MessagePreviewEntityContent.Text>(preview.content).messageBody)
+        assertEquals(message.id, db.messageDAO.getLastMessagesByConversations(listOf(conversation.id))[conversation.id]?.id)
+        assertFalse(db.messageDAO.needsToBeNotified(message.id, conversation.id))
+        assertTrue(db.messageDAO.getNotificationMessage(10).none { it.id == message.id })
+        assertTrue((db.messageDAO.getMessageById(message.id, conversation.id) as MessageEntity.Regular).expectsReadConfirmation)
+
+        db.messageDAO.updateTextMessageContent(conversation.id, message.id, MessageEntityContent.Text("changed"))
+        assertEquals(content, db.messageDAO.getMessageById(message.id, conversation.id)?.content)
+        db.messageDAO.markMessageAsDeleted(message.id, conversation.id)
+        assertTrue(db.messageDAO.searchMessagesByText(conversation.id, "copied", 10, 0).isEmpty())
+        assertNull(open().page().forwards[message.id])
+    }
+
+    @Test
+    fun expiringForwardOnlyCleansUpUnsharedCopiedAssets() = runTest(dispatcher) {
+        seed()
+        val shared = MessageEntityContent.Asset(
+            assetSizeInBytes = 10,
+            assetMimeType = "text/plain",
+            assetOtrKey = ByteArray(32),
+            assetSha256Key = ByteArray(32),
+            assetId = "shared",
+            assetDomain = "example.com",
+            assetEncryptionAlgorithm = "AES_CBC",
+        )
+        val unique = shared.copy(assetId = "copied")
+        db.messageDAO.insertOrIgnoreMessage(message(901).copy(content = shared))
+        val forward = message(902).copy(
+            content = MessageEntityContent.Forward(
+                MessageEntityContent.Multipart("timed copied body"),
+                MessageEntityContent.ForwardMetadata(MessageEntity.ContentType.MULTIPART, null, null, emptyList()),
+                listOf(shared, unique),
+            ),
+            expireAfterMs = 60_000,
+            selfDeletionEndDate = Instant.fromEpochMilliseconds(10_000),
+        )
+        db.messageDAO.insertOrIgnoreMessage(forward)
+        db.assetDAO.insertAssets(listOf(
+            AssetEntity("shared", "example.com", "/cache/shared", 10, downloadedDate = null),
+            AssetEntity("copied", "example.com", "/cache/copied", 10, downloadedDate = null),
+        ))
+
+        assertEquals(forward.id, db.messageDAO.getAllAlreadyEndedEphemeralMessages().single().id)
+        assertTrue(db.messageDAO.searchMessagesByTextGlobally("timed copied body", 10, 0).isEmpty())
+        val removedPaths = mutableListOf<String>()
+        db.assetDAO.deleteMessageFiles(conversation.id, forward.id, removedPaths::add)
+        db.messageDAO.deleteMessage(forward.id, conversation.id)
+        assertEquals(listOf("/cache/copied"), removedPaths)
+        assertNotNull(db.assetDAO.getAssetByKey("shared").first())
+        assertNull(db.assetDAO.getAssetByKey("copied").first())
+        assertNull(db.messageDAO.getMessageById(forward.id, conversation.id))
+    }
 
     @Test
     fun selfConversationTimelineOnlyShowsUserContent() = runTest(dispatcher) {

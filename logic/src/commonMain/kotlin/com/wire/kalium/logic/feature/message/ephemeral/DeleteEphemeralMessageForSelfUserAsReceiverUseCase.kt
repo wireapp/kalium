@@ -149,6 +149,12 @@ internal class DeleteEphemeralMessageForSelfUserAsReceiverUseCaseImpl(
     }
 
     private suspend fun deleteMessageAssetLocallyIfExists(message: Message) {
+        if (message.content is MessageContent.Forward) {
+            assetRepository.deleteMessageFiles(message.conversationId, message.id).onFailure {
+                kaliumLogger.withFeatureId(ASSETS).w("Forwarded asset cleanup failed: $it")
+            }
+            return
+        }
         val assetContent = (message.content as? MessageContent.Asset)?.value
         assetContent.distinctRemoteAssets()
             .forEach { assetToRemove ->

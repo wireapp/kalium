@@ -80,6 +80,17 @@ sealed interface MessageContent {
      */
     sealed interface Signaling : FromProto
 
+    /** A copied message with sender-provided origin and display-only mentions. */
+    data class Forward(
+        val body: Regular,
+        val origin: QuoteReference?,
+        val displayMentions: List<MessageMention> = emptyList(),
+    ) : Regular() {
+        init {
+            require(body is Text || body is Asset || body is Location || body is Multipart || body is RestrictedAsset)
+        }
+    }
+
     // client message content types
     data class Text(
         val value: String,
@@ -499,6 +510,7 @@ sealed interface MessageContent {
  */
 @Suppress("ComplexMethod", "LongMethod")
 fun MessageContent?.getType() = when (this) {
+    is MessageContent.Forward -> "Forward"
     is MessageContent.Asset -> "Asset"
     is MessageContent.FailedDecryption -> "FailedDecryption"
     is MessageContent.Knock -> "Knock"

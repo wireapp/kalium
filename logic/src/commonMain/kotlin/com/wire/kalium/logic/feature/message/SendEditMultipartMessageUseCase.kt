@@ -20,6 +20,7 @@
 package com.wire.kalium.logic.feature.message
 
 import com.wire.kalium.cells.domain.usecase.GetMessageAttachmentsUseCase
+import com.wire.kalium.common.error.StorageFailure
 import com.wire.kalium.common.functional.flatMap
 import com.wire.kalium.common.functional.fold
 import com.wire.kalium.common.functional.getOrElse
@@ -77,6 +78,13 @@ public class SendEditMultipartMessageUseCase internal constructor(
     ): MessageOperationResult = withContext(dispatchers.io) {
         slowSyncRepository.slowSyncStatus.first {
             it is SlowSyncStatus.Complete
+        }
+
+        val original = messageRepository.getMessageById(conversationId, originalMessageId).getOrElse {
+            return@withContext MessageOperationResult.Failure(it)
+        }
+        if (original.content is MessageContent.Forward) {
+            return@withContext MessageOperationResult.Failure(StorageFailure.DataNotFound)
         }
 
         // Send all existing message attachments

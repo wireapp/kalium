@@ -5,7 +5,7 @@ FROM Message m
 WHERE (
     m.visibility = 'VISIBLE'
     OR (m.visibility = 'DELETED' AND m.content_type IN
-        ('TEXT', 'ASSET', 'KNOCK', 'RESTRICTED_ASSET', 'UNKNOWN', 'FAILED_DECRYPTION', 'COMPOSITE', 'LOCATION', 'MULTIPART', 'POLL'))
+        ('TEXT', 'ASSET', 'KNOCK', 'RESTRICTED_ASSET', 'UNKNOWN', 'FAILED_DECRYPTION', 'COMPOSITE', 'LOCATION', 'MULTIPART', 'POLL', 'FORWARD'))
 )
 AND (m.visibility = 'DELETED' OR NOT EXISTS (
     SELECT 1 FROM MessageAssetContent a
@@ -22,7 +22,7 @@ AND NOT EXISTS (
       AND instr(',' || s.list_1 || ',', ',' || (SELECT id FROM SelfUser) || ',') = 0
 )
 AND (
-    m.content_type IN ('TEXT', 'ASSET', 'COMPOSITE', 'LOCATION', 'MULTIPART', 'POLL')
+    m.content_type IN ('TEXT', 'ASSET', 'COMPOSITE', 'LOCATION', 'MULTIPART', 'POLL', 'FORWARD')
     OR NOT EXISTS (
         SELECT 1 FROM Conversation c
         WHERE c.qualified_id = m.conversation_id AND c.type = 'SELF'
@@ -102,6 +102,9 @@ FROM MessageLinkPreview WHERE conversation_id = :conversationId AND message_id I
 
 timelineButtons:
 SELECT * FROM ButtonContent WHERE conversation_id = :conversationId AND message_id IN :ids ORDER BY message_id, rowid;
+
+timelineForwards:
+SELECT * FROM MessageDetailsView WHERE conversationId = :conversationId AND id IN :ids;
 
 timelinePolls:
 SELECT message_id, question, options_json, allow_multiple_answers FROM PollContent

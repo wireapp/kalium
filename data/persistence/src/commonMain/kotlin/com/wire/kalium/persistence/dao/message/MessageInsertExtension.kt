@@ -32,6 +32,7 @@ import com.wire.kalium.persistence.content.PollContentQueries
 import com.wire.kalium.persistence.dao.UserIDEntity
 import com.wire.kalium.persistence.dao.unread.UnreadEventTypeEntity
 import kotlin.time.Instant
+import kotlinx.serialization.json.Json
 
 internal fun MessageEntityContent.Asset.hasValidRemoteData() =
     assetId.isNotEmpty() && assetOtrKey.isNotEmpty() && assetSha256Key.isNotEmpty()
@@ -160,8 +161,26 @@ internal class MessageInsertExtensionImpl(
     }
 
     @Suppress("LongMethod", "ComplexMethod")
-    private suspend fun insertMessageContent(message: MessageEntity) {
-        when (val content = message.content) {
+    private suspend fun insertMessageContent(message: MessageEntity, content: MessageEntityContent = message.content) {
+        when (content) {
+            is MessageEntityContent.Forward -> {
+                messagesQueries.insertForward(
+                    message.id, message.conversationId, content.metadata.bodyType, Json.encodeToString(content.metadata)
+                )
+                insertMessageContent(message, content.body)
+                content.attachments.forEachIndexed { index, asset ->
+                    messagesQueries.insertForwardAttachment(
+                        message.id,
+                        message.conversationId,
+                        index.toLong(),
+                        asset.assetId,
+                        asset.assetDomain.orEmpty(),
+                        asset.assetPreview?.id,
+                        asset.assetPreview?.domain.orEmpty(),
+                        Json.encodeToString(asset),
+                    )
+                }
+            }
             is MessageEntityContent.Text -> {
                 messagesQueries.insertMessageTextContent(
                     message_id = message.id,
@@ -470,7 +489,7 @@ internal class MessageInsertExtensionImpl(
             ?: Instant.DISTANT_PAST
 
         if (!message.isSelfMessage && message.date > lastRead) {
-            when (message.content) {
+            when (val content = message.content) {
                 is MessageEntityContent.Knock -> unreadEventsQueries.insertEvent(
                     message.id,
                     UnreadEventTypeEntity.KNOCK,
@@ -480,11 +499,11 @@ internal class MessageInsertExtensionImpl(
 
                 is MessageEntityContent.Text -> insertUnreadTextContent(
                     message,
-                    message.content as MessageEntityContent.Text
+                    content
                 )
 
                 is MessageEntityContent.Multipart -> {
-                    val caption = message.content as MessageEntityContent.Multipart
+                    val caption = content
                     if (caption.mentions.any { it.isEveryone } && !caption.messageBody.isNullOrBlank()) {
                         insertUnreadTextContent(
                             message,
@@ -499,6 +518,7 @@ internal class MessageInsertExtensionImpl(
                     }
                 }
 
+                is MessageEntityContent.Forward,
                 is MessageEntityContent.Asset,
                 is MessageEntityContent.RestrictedAsset,
                 is MessageEntityContent.Composite,
@@ -650,6 +670,7 @@ internal class MessageInsertExtensionImpl(
         is MessageEntityContent.ConversationDegradedProteus -> MessageEntity.ContentType.CONVERSATION_DEGRADED_PROTEUS
         is MessageEntityContent.Composite -> MessageEntity.ContentType.COMPOSITE
         is MessageEntityContent.Poll -> MessageEntity.ContentType.POLL
+        is MessageEntityContent.Forward -> MessageEntity.ContentType.FORWARD
         is MessageEntityContent.Federation -> MessageEntity.ContentType.FEDERATION
         MessageEntityContent.ConversationVerifiedMLS -> MessageEntity.ContentType.CONVERSATION_VERIFIED_MLS
         MessageEntityContent.ConversationVerifiedProteus -> MessageEntity.ContentType.CONVERSATION_VERIFIED_PROTEUS
