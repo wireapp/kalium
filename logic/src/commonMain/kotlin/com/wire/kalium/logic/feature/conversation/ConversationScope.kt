@@ -163,6 +163,8 @@ public class ConversationScope internal constructor(
     public val getConversations: GetConversationsUseCase
         get() = GetConversationsUseCase(conversationRepository)
 
+    @Deprecated("Unused; to be deleted.")
+    @Suppress("DEPRECATION")
     internal val getConversationDetails: GetConversationUseCase
         get() = GetConversationUseCase(conversationRepository)
 
