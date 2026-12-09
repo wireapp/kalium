@@ -19,6 +19,8 @@ package com.wire.kalium.logic.feature.selfDeletingMessages
 
 import com.wire.kalium.common.functional.fold
 import com.wire.kalium.common.functional.getOrNull
+import com.wire.kalium.common.functional.left
+import com.wire.kalium.common.functional.onFailure
 import com.wire.kalium.logic.configuration.UserConfigRepository
 import com.wire.kalium.logic.data.conversation.ConversationRepository
 import com.wire.kalium.logic.data.id.ConversationId
@@ -29,6 +31,7 @@ import com.wire.kalium.util.KaliumDispatcherImpl
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.withContext
 
 /**
@@ -58,7 +61,10 @@ internal class ObserveSelfDeletionTimerSettingsForConversationUseCaseImpl intern
                     flowOf(SelfDeletionTimer.Disabled)
                 } else {
                     userConfigRepository.observeTeamSettingsSelfDeletingStatus().combine(
-                        conversationRepository.observeConversationById(conversationId)
+                        // observeConversationById emits nothing until the conversation is stored
+                        conversationRepository.observeConversationById(conversationId).onStart {
+                            conversationRepository.getConversationById(conversationId).onFailure { emit(it.left()) }
+                        }
                     ) { teamSettings, conversationDetailsEither ->
                         val conversation = conversationDetailsEither.getOrNull()
                         outgoingSelfDeletionTimer(
