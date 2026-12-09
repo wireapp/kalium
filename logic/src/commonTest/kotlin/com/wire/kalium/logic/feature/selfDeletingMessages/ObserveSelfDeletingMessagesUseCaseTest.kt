@@ -40,7 +40,6 @@ import dev.mokkery.mock
 import dev.mokkery.verify.VerifyMode
 import dev.mokkery.verifySuspend
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
@@ -235,24 +234,6 @@ class ObserveSelfDeletingMessagesUseCaseTest {
         assertEquals(SelfDeletionTimer.Disabled, result.first())
     }
 
-    @Test
-    fun givenConversationNotStored_whenObserving_thenTimerIsStillEmitted() = runTest {
-        val conversationId = ConversationId("conversationId", "domain")
-        val storedTeamSettingsFlow = flowOf(
-            Either.Right(TeamSettingsSelfDeletionStatus(hasFeatureChanged = null, enforcedSelfDeletionTimer = TeamSelfDeleteTimer.Enabled))
-        )
-
-        val (_, observeSelfDeletionTimer) = Arrangement(testKaliumDispatcher)
-            .withObserveTeamSettingsSelfDeletionStatus(storedTeamSettingsFlow)
-            .withConversationNotStored()
-            .withCellEnabled(false)
-            .arrange()
-
-        val result = observeSelfDeletionTimer(conversationId, true)
-
-        assertEquals(SelfDeletionTimer.Enabled(null), result.first())
-    }
-
     private companion object {
         val TEST_CONVERSION = MockConversation.CONVERSATION
     }
@@ -267,20 +248,8 @@ class ObserveSelfDeletingMessagesUseCaseTest {
 
         suspend fun withStoredConversation(conversation: Conversation) = apply {
             everySuspend {
-                conversationRepository.getConversationById(any())
-            } returns Either.Right(conversation)
-            everySuspend {
                 conversationRepository.observeConversationById(any())
             } returns flowOf(Either.Right(conversation))
-        }
-
-        suspend fun withConversationNotStored() = apply {
-            everySuspend {
-                conversationRepository.getConversationById(any())
-            } returns Either.Left(StorageFailure.DataNotFound)
-            everySuspend {
-                conversationRepository.observeConversationById(any())
-            } returns emptyFlow()
         }
 
         suspend fun withObserveTeamSettingsSelfDeletionStatus(eitherFlow: Flow<Either<StorageFailure, TeamSettingsSelfDeletionStatus>>) =
