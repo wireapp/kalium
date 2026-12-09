@@ -40,7 +40,7 @@ public interface SyncRequest {
     public suspend fun waitUntilLiveOrFailure(): SyncRequestResult
 
     /**
-     * Suspends until sync starts progressing after this wait starts, then reaches a terminal state.
+     * Returns immediately if sync is already live. Otherwise waits for sync to become live or the retry to fail.
      *
      * This ignores stale failure emissions from a previous attempt until a non-failed sync state or a retry
      * attempt is observed, which is useful when starting a fresh sync request after the device comes back online.
