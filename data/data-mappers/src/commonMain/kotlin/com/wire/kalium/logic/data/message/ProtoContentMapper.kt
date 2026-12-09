@@ -56,6 +56,7 @@ import com.wire.kalium.protobuf.messages.DataTransfer
 import com.wire.kalium.protobuf.messages.Ephemeral
 import com.wire.kalium.protobuf.messages.External
 import com.wire.kalium.protobuf.messages.Forward
+import com.wire.kalium.protobuf.messages.ForwardInfo
 import com.wire.kalium.protobuf.messages.GenericMessage
 import com.wire.kalium.protobuf.messages.GenericMessage.Content.Availability
 import com.wire.kalium.protobuf.messages.GenericMessage.Content.Deleted
@@ -113,8 +114,10 @@ class ProtoContentMapperImpl(
             messageId = protoContent.messageUid,
             content = messageContent,
             clientCreatedAtMillis = (protoContent as? ProtoContent.Readable)?.clientCreatedAtMillis,
-            // Clients without poll support show an "unsupported message" notice instead of silently dropping the poll.
-            unknownStrategy = if (messageContent is GenericMessage.Content.Poll) UnknownStrategy.DISCARD_AND_WARN else null
+            unknownStrategy = when (messageContent) {
+                is GenericMessage.Content.Poll, is GenericMessage.Content.Forward -> UnknownStrategy.DISCARD_AND_WARN
+                else -> null
+            }
         )
         return PlainMessageBlob(message.encodeToByteArray())
     }
@@ -173,7 +176,7 @@ class ProtoContentMapperImpl(
                 )
 
             is MessageContent.Composite -> packComposite(readableContent, expectsReadConfirmation, legalHoldStatus)
-            is MessageContent.Forward -> throw IllegalArgumentException("Sending forwards is unsupported")
+            is MessageContent.Forward -> packForwardText(readableContent, expectsReadConfirmation, legalHoldStatus)
             is MessageContent.Poll -> packPoll(readableContent, expectsReadConfirmation, legalHoldStatus)
             is MessageContent.ButtonAction -> packButtonAction(readableContent)
 
@@ -590,6 +593,29 @@ class ProtoContentMapperImpl(
         return readableContent
     }
 
+    private fun packForwardText(
+        forward: MessageContent.Forward,
+        expectsReadConfirmation: Boolean,
+        legalHoldStatus: Conversation.LegalHoldStatus,
+    ): GenericMessage.Content.Forward {
+        val body = forward.body as? MessageContent.Text ?: throw IllegalArgumentException("Only text forwards can be sent")
+        require(body.value.isNotEmpty())
+        val text = packText(MessageContent.Text(body.value), expectsReadConfirmation, legalHoldStatus).value
+        val origin = forward.origin
+            ?.takeIf { FORWARD_ORIGIN_ID.matches(it.quotedMessageId) && it.quotedMessageSha256?.size == SHA256_SIZE_BYTES }
+        val displayMentions = forward.displayMentions
+            .filter { body.value.isValidForwardMentionRange(it.start, it.length) }
+            .map(messageMentionMapper::fromModelToProto)
+        val info = if (origin != null || displayMentions.isNotEmpty()) {
+            ForwardInfo(
+                originalMessageId = origin?.quotedMessageId,
+                originalMessageSha256 = origin?.quotedMessageSha256?.let(::ByteArr),
+                mentions = displayMentions,
+            )
+        } else null
+        return GenericMessage.Content.Forward(Forward(content = Forward.Content.Text(text), forwardInfo = info))
+    }
+
     @Suppress("ReturnCount", "CyclomaticComplexMethod")
     private fun unpackForward(forward: Forward): MessageContent.Forward? {
         if (forward.expireAfterMillis?.let { it <= 0 || !it.milliseconds.isFinite() } == true) return null
@@ -624,17 +650,13 @@ class ProtoContentMapperImpl(
         }
         val info = forward.forwardInfo
         val originId = info?.originalMessageId?.takeIf { FORWARD_ORIGIN_ID.matches(it) }
-        val digest = info?.originalMessageSha256?.array?.takeIf { it.size == 32 }
+        val digest = info?.originalMessageSha256?.array?.takeIf { it.size == SHA256_SIZE_BYTES }
         val origin = if (originId != null && digest != null) MessageContent.QuoteReference(originId, digest, false) else null
         val mentions = info?.mentions.orEmpty()
-            .filter { it.start in text.indices && it.length > 0 && it.length <= text.length - it.start }
-            .filter { text.isUtf16Boundary(it.start) && text.isUtf16Boundary(it.start + it.length) }
+            .filter { text.isValidForwardMentionRange(it.start, it.length) }
             .mapNotNull(messageMentionMapper::fromProtoToModel)
         return MessageContent.Forward(body, origin, mentions)
     }
-
-    private fun String.isUtf16Boundary(index: Int): Boolean = index == 0 || index == length ||
-        !(this[index - 1].isHighSurrogate() && this[index].isLowSurrogate())
 
     private fun unpackForwardedAsset(asset: Asset): AssetContent? {
         if (asset.uploaded == null || asset.original == null) return null
@@ -1138,3 +1160,12 @@ class ProtoContentMapperImpl(
         else ConversationId(unqualifiedConversationID, selfUserId.domain)
     }
 }
+
+private const val SHA256_SIZE_BYTES = 32
+
+fun String.isValidForwardMentionRange(start: Int, length: Int): Boolean =
+    start in indices && length > 0 && length <= this.length - start &&
+            isUtf16Boundary(start) && isUtf16Boundary(start + length)
+
+private fun String.isUtf16Boundary(index: Int): Boolean = index == 0 || index == length ||
+        !(this[index - 1].isHighSurrogate() && this[index].isLowSurrogate())

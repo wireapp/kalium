@@ -25,6 +25,7 @@ import com.wire.kalium.logic.data.id.IdMapper
 import com.wire.kalium.logic.data.id.IdMapperImpl
 import com.wire.kalium.logic.data.message.linkpreview.LinkPreviewAsset
 import com.wire.kalium.logic.data.message.linkpreview.MessageLinkPreview
+import com.wire.kalium.logic.data.message.mention.MessageMention
 import com.wire.kalium.logic.data.message.composite.Button
 import com.wire.kalium.logic.data.message.receipt.ReceiptType
 import com.wire.kalium.logic.data.user.UserId
@@ -53,6 +54,7 @@ import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 
 class ProtoContentMapperTest {
 
@@ -63,6 +65,48 @@ class ProtoContentMapperTest {
     @BeforeTest
     fun setup() {
         protoContentMapper = ProtoContentMapperImpl(selfUserId = selfUserId)
+    }
+
+    @Test
+    fun encodesTextForwardAsDedicatedContentWithTargetSettingsAndSilentMentions() {
+        val mention = MessageMention(3, 9, userId = null, isSelfMention = true)
+        val digest = ByteArray(32) { it.toByte() }
+        val origin = MessageContent.QuoteReference("83ee97e6-f4e9-4ad9-bc4b-ef0053a82eb7", digest, false)
+        val content = MessageContent.Forward(
+            body = MessageContent.Text(
+                value = "😀 @everyone",
+                linkPreviews = listOf(MessageLinkPreview("https://example.com", 0)),
+                mentions = listOf(mention),
+                quotedMessageReference = MessageContent.QuoteReference("quoted", null, false),
+            ),
+            origin = origin,
+            displayMentions = listOf(mention, mention.copy(start = 1)),
+        )
+        val encoded = protoContentMapper.encodeToProtobuf(
+            ProtoContent.Readable("copy-id", content, true, Conversation.LegalHoldStatus.ENABLED)
+        )
+
+        val wireMessage = GenericMessage.decodeFromByteArray(encoded.data)
+        val wireForward = assertIs<GenericMessage.Content.Forward>(wireMessage.content).value
+        val wireText = assertIs<Forward.Content.Text>(wireForward.content).value
+        val info = assertNotNull(wireForward.forwardInfo)
+        assertEquals("copy-id", wireMessage.messageId)
+        assertEquals(UnknownStrategy.DISCARD_AND_WARN, wireMessage.unknownStrategy)
+        assertNull(wireForward.expireAfterMillis)
+        assertEquals(true, wireText.expectsReadConfirmation)
+        assertEquals(LegalHoldStatus.ENABLED, wireText.legalHoldStatus)
+        assertEquals(emptyList(), wireText.mentions)
+        assertEquals(emptyList(), wireText.linkPreview)
+        assertNull(wireText.quote)
+        assertEquals(listOf(Mention(start = 3, length = 9, everyone = true)), info.mentions)
+        assertEquals(origin.quotedMessageId, info.originalMessageId)
+        assertContentEquals(digest, info.originalMessageSha256?.array)
+
+        val decoded = assertIs<ProtoContent.Readable>(protoContentMapper.decodeFromProtobuf(encoded))
+        val decodedForward = assertIs<MessageContent.Forward>(decoded.messageContent)
+        assertEquals(MessageContent.Text("😀 @everyone"), decodedForward.body)
+        assertEquals(listOf(mention), decodedForward.displayMentions)
+        assertEquals(origin, decodedForward.origin)
     }
 
     @Test

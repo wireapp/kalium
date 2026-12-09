@@ -3489,6 +3489,78 @@ sealed interface com.wire.kalium.logic.feature.meeting/MeetingSaveWarning { // c
     }
 }
 
+sealed interface com.wire.kalium.logic.feature.message/ForwardMessageResult { // com.wire.kalium.logic.feature.message/ForwardMessageResult|null[0]
+    final enum class Rejection : kotlin/Enum<com.wire.kalium.logic.feature.message/ForwardMessageResult.Rejection> { // com.wire.kalium.logic.feature.message/ForwardMessageResult.Rejection|null[0]
+        enum entry SAME_CONVERSATION // com.wire.kalium.logic.feature.message/ForwardMessageResult.Rejection.SAME_CONVERSATION|null[0]
+        enum entry SOURCE_NOT_FORWARDABLE // com.wire.kalium.logic.feature.message/ForwardMessageResult.Rejection.SOURCE_NOT_FORWARDABLE|null[0]
+        enum entry SOURCE_UNAVAILABLE // com.wire.kalium.logic.feature.message/ForwardMessageResult.Rejection.SOURCE_UNAVAILABLE|null[0]
+        enum entry TARGET_CANNOT_POST // com.wire.kalium.logic.feature.message/ForwardMessageResult.Rejection.TARGET_CANNOT_POST|null[0]
+        enum entry TARGET_REQUIRES_SELF_DELETION // com.wire.kalium.logic.feature.message/ForwardMessageResult.Rejection.TARGET_REQUIRES_SELF_DELETION|null[0]
+        enum entry TARGET_UNAVAILABLE // com.wire.kalium.logic.feature.message/ForwardMessageResult.Rejection.TARGET_UNAVAILABLE|null[0]
+
+        final val entries // com.wire.kalium.logic.feature.message/ForwardMessageResult.Rejection.entries|#static{}entries[0]
+            final fun <get-entries>(): kotlin.enums/EnumEntries<com.wire.kalium.logic.feature.message/ForwardMessageResult.Rejection> // com.wire.kalium.logic.feature.message/ForwardMessageResult.Rejection.entries.<get-entries>|<get-entries>#static(){}[0]
+
+        final fun valueOf(kotlin/String): com.wire.kalium.logic.feature.message/ForwardMessageResult.Rejection // com.wire.kalium.logic.feature.message/ForwardMessageResult.Rejection.valueOf|valueOf#static(kotlin.String){}[0]
+        final fun values(): kotlin/Array<com.wire.kalium.logic.feature.message/ForwardMessageResult.Rejection> // com.wire.kalium.logic.feature.message/ForwardMessageResult.Rejection.values|values#static(){}[0]
+    }
+
+    final class Failed : com.wire.kalium.logic.feature.message/ForwardMessageResult { // com.wire.kalium.logic.feature.message/ForwardMessageResult.Failed|null[0]
+        constructor <init>(com.wire.kalium.common.error/CoreFailure, kotlin/String? = ...) // com.wire.kalium.logic.feature.message/ForwardMessageResult.Failed.<init>|<init>(com.wire.kalium.common.error.CoreFailure;kotlin.String?){}[0]
+
+        final val error // com.wire.kalium.logic.feature.message/ForwardMessageResult.Failed.error|{}error[0]
+            final fun <get-error>(): com.wire.kalium.common.error/CoreFailure // com.wire.kalium.logic.feature.message/ForwardMessageResult.Failed.error.<get-error>|<get-error>(){}[0]
+        final val messageId // com.wire.kalium.logic.feature.message/ForwardMessageResult.Failed.messageId|{}messageId[0]
+            final fun <get-messageId>(): kotlin/String? // com.wire.kalium.logic.feature.message/ForwardMessageResult.Failed.messageId.<get-messageId>|<get-messageId>(){}[0]
+
+        final fun component1(): com.wire.kalium.common.error/CoreFailure // com.wire.kalium.logic.feature.message/ForwardMessageResult.Failed.component1|component1(){}[0]
+        final fun component2(): kotlin/String? // com.wire.kalium.logic.feature.message/ForwardMessageResult.Failed.component2|component2(){}[0]
+        final fun copy(com.wire.kalium.common.error/CoreFailure = ..., kotlin/String? = ...): com.wire.kalium.logic.feature.message/ForwardMessageResult.Failed // com.wire.kalium.logic.feature.message/ForwardMessageResult.Failed.copy|copy(com.wire.kalium.common.error.CoreFailure;kotlin.String?){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.wire.kalium.logic.feature.message/ForwardMessageResult.Failed.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.wire.kalium.logic.feature.message/ForwardMessageResult.Failed.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.wire.kalium.logic.feature.message/ForwardMessageResult.Failed.toString|toString(){}[0]
+    }
+
+    final class Queued : com.wire.kalium.logic.feature.message/ForwardMessageResult { // com.wire.kalium.logic.feature.message/ForwardMessageResult.Queued|null[0]
+        constructor <init>(kotlin/String) // com.wire.kalium.logic.feature.message/ForwardMessageResult.Queued.<init>|<init>(kotlin.String){}[0]
+
+        final val messageId // com.wire.kalium.logic.feature.message/ForwardMessageResult.Queued.messageId|{}messageId[0]
+            final fun <get-messageId>(): kotlin/String // com.wire.kalium.logic.feature.message/ForwardMessageResult.Queued.messageId.<get-messageId>|<get-messageId>(){}[0]
+
+        final fun component1(): kotlin/String // com.wire.kalium.logic.feature.message/ForwardMessageResult.Queued.component1|component1(){}[0]
+        final fun copy(kotlin/String = ...): com.wire.kalium.logic.feature.message/ForwardMessageResult.Queued // com.wire.kalium.logic.feature.message/ForwardMessageResult.Queued.copy|copy(kotlin.String){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.wire.kalium.logic.feature.message/ForwardMessageResult.Queued.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.wire.kalium.logic.feature.message/ForwardMessageResult.Queued.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.wire.kalium.logic.feature.message/ForwardMessageResult.Queued.toString|toString(){}[0]
+    }
+
+    final class Rejected : com.wire.kalium.logic.feature.message/ForwardMessageResult { // com.wire.kalium.logic.feature.message/ForwardMessageResult.Rejected|null[0]
+        constructor <init>(com.wire.kalium.logic.feature.message/ForwardMessageResult.Rejection) // com.wire.kalium.logic.feature.message/ForwardMessageResult.Rejected.<init>|<init>(com.wire.kalium.logic.feature.message.ForwardMessageResult.Rejection){}[0]
+
+        final val reason // com.wire.kalium.logic.feature.message/ForwardMessageResult.Rejected.reason|{}reason[0]
+            final fun <get-reason>(): com.wire.kalium.logic.feature.message/ForwardMessageResult.Rejection // com.wire.kalium.logic.feature.message/ForwardMessageResult.Rejected.reason.<get-reason>|<get-reason>(){}[0]
+
+        final fun component1(): com.wire.kalium.logic.feature.message/ForwardMessageResult.Rejection // com.wire.kalium.logic.feature.message/ForwardMessageResult.Rejected.component1|component1(){}[0]
+        final fun copy(com.wire.kalium.logic.feature.message/ForwardMessageResult.Rejection = ...): com.wire.kalium.logic.feature.message/ForwardMessageResult.Rejected // com.wire.kalium.logic.feature.message/ForwardMessageResult.Rejected.copy|copy(com.wire.kalium.logic.feature.message.ForwardMessageResult.Rejection){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.wire.kalium.logic.feature.message/ForwardMessageResult.Rejected.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.wire.kalium.logic.feature.message/ForwardMessageResult.Rejected.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.wire.kalium.logic.feature.message/ForwardMessageResult.Rejected.toString|toString(){}[0]
+    }
+
+    final class Sent : com.wire.kalium.logic.feature.message/ForwardMessageResult { // com.wire.kalium.logic.feature.message/ForwardMessageResult.Sent|null[0]
+        constructor <init>(kotlin/String) // com.wire.kalium.logic.feature.message/ForwardMessageResult.Sent.<init>|<init>(kotlin.String){}[0]
+
+        final val messageId // com.wire.kalium.logic.feature.message/ForwardMessageResult.Sent.messageId|{}messageId[0]
+            final fun <get-messageId>(): kotlin/String // com.wire.kalium.logic.feature.message/ForwardMessageResult.Sent.messageId.<get-messageId>|<get-messageId>(){}[0]
+
+        final fun component1(): kotlin/String // com.wire.kalium.logic.feature.message/ForwardMessageResult.Sent.component1|component1(){}[0]
+        final fun copy(kotlin/String = ...): com.wire.kalium.logic.feature.message/ForwardMessageResult.Sent // com.wire.kalium.logic.feature.message/ForwardMessageResult.Sent.copy|copy(kotlin.String){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.wire.kalium.logic.feature.message/ForwardMessageResult.Sent.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.wire.kalium.logic.feature.message/ForwardMessageResult.Sent.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.wire.kalium.logic.feature.message/ForwardMessageResult.Sent.toString|toString(){}[0]
+    }
+}
+
 abstract class com.wire.kalium.logic.sync/SyncExecutor { // com.wire.kalium.logic.sync/SyncExecutor|null[0]
     constructor <init>() // com.wire.kalium.logic.sync/SyncExecutor.<init>|<init>(){}[0]
 
@@ -5754,6 +5826,10 @@ final class com.wire.kalium.logic.feature.message/DeleteMessageUseCase { // com.
     final suspend fun invoke(com.wire.kalium.logic.data.id/QualifiedID, kotlin/String, kotlin/Boolean): com.wire.kalium.logic.feature.message/MessageOperationResult // com.wire.kalium.logic.feature.message/DeleteMessageUseCase.invoke|invoke(com.wire.kalium.logic.data.id.QualifiedID;kotlin.String;kotlin.Boolean){}[0]
 }
 
+final class com.wire.kalium.logic.feature.message/ForwardMessageUseCase { // com.wire.kalium.logic.feature.message/ForwardMessageUseCase|null[0]
+    final suspend fun invoke(com.wire.kalium.logic.data.id/QualifiedID, kotlin/String, com.wire.kalium.logic.data.id/QualifiedID): com.wire.kalium.logic.feature.message/ForwardMessageResult // com.wire.kalium.logic.feature.message/ForwardMessageUseCase.invoke|invoke(com.wire.kalium.logic.data.id.QualifiedID;kotlin.String;com.wire.kalium.logic.data.id.QualifiedID){}[0]
+}
+
 final class com.wire.kalium.logic.feature.message/GetMessageByIdUseCase { // com.wire.kalium.logic.feature.message/GetMessageByIdUseCase|null[0]
     final suspend fun invoke(com.wire.kalium.logic.data.id/QualifiedID, kotlin/String): com.wire.kalium.logic.feature.message/GetMessageByIdUseCase.Result // com.wire.kalium.logic.feature.message/GetMessageByIdUseCase.invoke|invoke(com.wire.kalium.logic.data.id.QualifiedID;kotlin.String){}[0]
 
@@ -5906,6 +5982,8 @@ final class com.wire.kalium.logic.feature.message/MessageScope { // com.wire.kal
         final fun <get-detectLinkPreviewTarget>(): com.wire.kalium.logic.feature.message.linkpreview/DetectLinkPreviewTargetUseCase // com.wire.kalium.logic.feature.message/MessageScope.detectLinkPreviewTarget.<get-detectLinkPreviewTarget>|<get-detectLinkPreviewTarget>(){}[0]
     final val enqueueMessageSelfDeletion // com.wire.kalium.logic.feature.message/MessageScope.enqueueMessageSelfDeletion|{}enqueueMessageSelfDeletion[0]
         final fun <get-enqueueMessageSelfDeletion>(): com.wire.kalium.logic.feature.message.ephemeral/EnqueueMessageSelfDeletionUseCase // com.wire.kalium.logic.feature.message/MessageScope.enqueueMessageSelfDeletion.<get-enqueueMessageSelfDeletion>|<get-enqueueMessageSelfDeletion>(){}[0]
+    final val forwardMessage // com.wire.kalium.logic.feature.message/MessageScope.forwardMessage|{}forwardMessage[0]
+        final fun <get-forwardMessage>(): com.wire.kalium.logic.feature.message/ForwardMessageUseCase // com.wire.kalium.logic.feature.message/MessageScope.forwardMessage.<get-forwardMessage>|<get-forwardMessage>(){}[0]
     final val generateLinkPreview // com.wire.kalium.logic.feature.message/MessageScope.generateLinkPreview|{}generateLinkPreview[0]
         final fun <get-generateLinkPreview>(): com.wire.kalium.logic.feature.message.linkpreview/GenerateLinkPreviewUseCase // com.wire.kalium.logic.feature.message/MessageScope.generateLinkPreview.<get-generateLinkPreview>|<get-generateLinkPreview>(){}[0]
     final val getAssetMessage // com.wire.kalium.logic.feature.message/MessageScope.getAssetMessage|{}getAssetMessage[0]

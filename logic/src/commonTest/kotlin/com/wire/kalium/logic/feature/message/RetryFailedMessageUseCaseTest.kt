@@ -96,6 +96,28 @@ import okio.use
 class RetryFailedMessageUseCaseTest {
 
     @Test
+    fun retriesTextForwardWithTheSameIdentityAndContent() = runTest(testDispatcher.default) {
+        val forward = MessageContent.Forward(
+            body = MessageContent.Text("copied text"),
+            origin = MessageContent.QuoteReference("83ee97e6-f4e9-4ad9-bc4b-ef0053a82eb7", ByteArray(32), false),
+        )
+        val message = TEXT_MESSAGE.copy(content = forward, status = Message.Status.Failed)
+        val (arrangement, useCase) = Arrangement(testScope = this)
+            .withGetMessageById(Either.Right(message))
+            .withUpdateMessageStatus(Either.Right(Unit))
+            .withSendMessage(Either.Right(Unit))
+            .arrange()
+
+        assertIs<MessageOperationResult.Success>(useCase(message.id, message.conversationId))
+        advanceUntilIdle()
+
+        verifySuspend {
+            arrangement.messageSender.sendMessage(message.copy(status = Message.Status.Pending), any())
+        }
+        verifySuspend(VerifyMode.not) { arrangement.persistMessage(any()) }
+    }
+
+    @Test
     fun givenUnknownContent_whenRetrying_thenShouldRejectWithoutChangingStatusOrSending() =
         testUnsupportedRegularContent(MessageContent.Unknown())
 

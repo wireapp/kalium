@@ -77,10 +77,13 @@ internal class SendPendingMessagesUseCaseImpl(
                             return@forEach
                         }
 
-                        when (message.content) {
+                        when (val content = message.content) {
                             is MessageContent.Asset -> sendPendingAssetMessage(message)
                             is MessageContent.Text if message.editStatus is Message.EditStatus.Edited ->
-                                resendPendingTextEdit(message, message.content as MessageContent.Text)
+                                resendPendingTextEdit(message, content)
+
+                            is MessageContent.Forward if content.body is MessageContent.Text ->
+                                messageSender.sendPendingMessage(message.conversationId, message.id)
 
                             is MessageContent.Location,
                             is MessageContent.Multipart,

@@ -22,19 +22,27 @@ import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.common.error.NetworkFailure
 import com.wire.kalium.common.error.StorageFailure
 import com.wire.kalium.common.functional.Either
+import com.wire.kalium.logic.data.MockConversation
+import com.wire.kalium.logic.data.id.toDao
 import com.wire.kalium.logic.data.message.Message
+import com.wire.kalium.logic.data.message.MessageDataSource
+import com.wire.kalium.logic.data.message.MessageMapperImpl
 import com.wire.kalium.logic.data.message.MessageContent
 import com.wire.kalium.logic.data.message.MessageRepository
+import com.wire.kalium.logic.data.message.mention.MessageMention
 import com.wire.kalium.logic.framework.TestMessage.MISSED_CALL_MESSAGE
 import com.wire.kalium.logic.framework.TestMessage.TEST_DATE
 import com.wire.kalium.logic.framework.TestMessage.TEXT_CONTENT
 import com.wire.kalium.logic.framework.TestMessage.TEXT_MESSAGE
 import com.wire.kalium.logic.framework.TestMessage.assetMessage
 import com.wire.kalium.logic.framework.TestMessage.multipartMessage
+import com.wire.kalium.logic.framework.TestUser
 import com.wire.kalium.logic.framework.TestUser.USER_ID
+import com.wire.kalium.logic.test_util.TestKaliumDispatcher
 import com.wire.kalium.logic.test_util.TestNetworkException
 import com.wire.kalium.messaging.sending.MessageSendFailureHandler
 import com.wire.kalium.messaging.sending.MessageSender
+import com.wire.kalium.persistence.TestUserDatabase
 import com.wire.kalium.persistence.dao.message.MessageEntity
 import dev.mokkery.MockMode
 import dev.mokkery.answering.returns
@@ -46,12 +54,57 @@ import dev.mokkery.verify.VerifyMode
 import dev.mokkery.verifySuspend
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.milliseconds
 
 class SendPendingMessagesUseCaseTest {
+
+    @Test
+    fun recoversPendingTextForwardFromStorageWithItsOriginalIdentityAndPayload() = runTest(TestKaliumDispatcher.default) {
+        val database = TestUserDatabase(TestUser.ENTITY_ID, TestKaliumDispatcher.default)
+        try {
+            val dao = database.builder.messageDAO
+            val repository = MessageDataSource(TestUser.SELF.id, mock(), mock(), dao)
+            val forward = MessageContent.Forward(
+                body = MessageContent.Text("@everyone"),
+                origin = MessageContent.QuoteReference("83ee97e6-f4e9-4ad9-bc4b-ef0053a82eb7", ByteArray(32), false),
+                displayMentions = listOf(MessageMention(0, 9, null, true)),
+            )
+            val message = TEXT_MESSAGE.copy(
+                senderUserId = TestUser.SELF.id,
+                isSelfMessage = true,
+                content = forward,
+                expectsReadConfirmation = true,
+            )
+            database.builder.userDAO.upsertUser(TestUser.ENTITY.copy(id = message.senderUserId.toDao()))
+            database.builder.conversationDAO.insertConversation(
+                MockConversation.entity().copy(id = message.conversationId.toDao())
+            )
+            dao.insertOrIgnoreMessage(MessageMapperImpl(TestUser.SELF.id).fromMessageToEntity(message))
+
+            val sender = mock<MessageSender>()
+            everySuspend { sender.sendPendingMessage(message.conversationId, message.id) } returns Either.Right(Unit)
+            val recovery = SendPendingMessagesUseCaseImpl(
+                repository, sender, message.senderUserId, mock(), mock(), object : Clock {
+                    override fun now() = message.date
+                },
+            )
+
+            val stored = assertIs<Either.Right<List<Message>>>(repository.getAllPendingMessagesFromUser(message.senderUserId)).value
+            val pending = assertIs<Message.Regular>(stored.single())
+            assertEquals(message.id, pending.id)
+            assertEquals(forward, pending.content)
+            assertEquals(message.expectsReadConfirmation, pending.expectsReadConfirmation)
+            assertIs<SendPendingMessagesUseCase.Result.Success>(recovery())
+            verifySuspend { sender.sendPendingMessage(pending.conversationId, pending.id) }
+        } finally {
+            database.builder.close()
+            database.delete()
+        }
+    }
 
     @Test
     fun givenMessageJustUnderSevenDaysOld_whenInvoked_thenSendsIt() = runTest {

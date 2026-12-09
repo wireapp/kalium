@@ -2720,6 +2720,7 @@ public class UserSessionScope internal constructor(
             userId,
             clientIdProvider,
             selfConversationIdProvider,
+            selfTeamId,
             messageRepository,
             conversationRepository,
             lazy { cells.messageAttachmentsDraftRepository },

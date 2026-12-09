@@ -43,6 +43,7 @@ import com.wire.kalium.logic.data.conversation.JoinExistingMLSConversationUseCas
 import com.wire.kalium.logic.data.conversation.MLSConversationRepository
 import com.wire.kalium.logic.data.id.CurrentClientIdProvider
 import com.wire.kalium.logic.data.id.QualifiedID
+import com.wire.kalium.logic.data.id.SelfTeamIdProvider
 import com.wire.kalium.logic.data.message.timeline.MessageTimelineRepository
 import com.wire.kalium.logic.data.message.CompositeMessageRepository
 import com.wire.kalium.logic.data.message.MessageMetadataRepository
@@ -151,6 +152,7 @@ public class MessageScope internal constructor(
     private val selfUserId: QualifiedID,
     private val currentClientIdProvider: CurrentClientIdProvider,
     private val selfConversationIdProvider: SelfConversationIdProvider,
+    private val selfTeamIdProvider: SelfTeamIdProvider,
     internal val messageRepository: MessageRepository,
     private val conversationRepository: ConversationRepository,
     private val attachmentsRepository: Lazy<MessageAttachmentDraftRepository>,
@@ -241,6 +243,12 @@ public class MessageScope internal constructor(
         get() = ValidateAssetFileTypeUseCaseImpl()
 
     private val messageContentEncoder = MessageContentEncoder()
+    private val validateForwardTarget = ValidateForwardTarget(
+        conversationRepository,
+        selfTeamIdProvider,
+        observeSelfDeletingMessages,
+        kaliumConfigs.drivePermissionsEnabled,
+    )
     private val refreshPendingTextPolicy: RefreshPendingTextPolicy
         get() = RefreshPendingTextPolicy(messageRepository, userPropertyRepository, observeSelfDeletingMessages)
 
@@ -290,7 +298,9 @@ public class MessageScope internal constructor(
             messageEnvelopeCreator = messageEnvelopeCreator,
             mlsMessageCreator = mlsMessageCreator,
             prepareMessage = { message ->
-                refreshPendingTextPolicy(message).flatMap { messageSendingInterceptor.prepareMessage(it) }
+                validateForwardTarget.prepareForDelivery(message)
+                    .flatMap { refreshPendingTextPolicy(it) }
+                    .flatMap { messageSendingInterceptor.prepareMessage(it) }
             },
             legalHoldEnabledAfter = legalHoldHandler::handleMessageSendFailure,
             verifyEpoch = { context, conversationId -> staleEpochVerifier.verifyEpoch(context, conversationId) },
@@ -322,6 +332,23 @@ public class MessageScope internal constructor(
             messageSendFailureHandler = messageSendFailureHandler,
             userPropertyRepository = userPropertyRepository,
             selfDeleteTimer = observeSelfDeletingMessages,
+            scope = scope,
+        )
+    }
+
+    public val forwardMessage: ForwardMessageUseCase by lazy {
+        ForwardMessageUseCase(
+            messageRepository = messageRepository,
+            validateTarget = validateForwardTarget,
+            messageContentEncoder = messageContentEncoder,
+            persistMessage = persistMessage,
+            selfUserId = selfUserId,
+            currentClientIdProvider = currentClientIdProvider,
+            slowSyncRepository = slowSyncRepository,
+            userPropertyRepository = userPropertyRepository,
+            messageSender = messageSender,
+            failureHandler = messageSendFailureHandler,
+            dispatcher = dispatcher,
             scope = scope,
         )
     }
