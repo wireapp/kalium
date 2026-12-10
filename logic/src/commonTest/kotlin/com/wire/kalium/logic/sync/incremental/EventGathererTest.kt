@@ -225,6 +225,28 @@ class EventGathererTest {
     }
 
     @Test
+    fun givenWebSocketClosesNormally_whenGathering_thenGatheringShouldFailSoSyncReconnects() = runTest {
+        val liveEventsChannel = Channel<WebSocketEvent<EventEnvelope>>(capacity = Channel.UNLIMITED)
+
+        val (_, eventGatherer) = Arrangement()
+            .withLastEventIdReturning(Either.Right("lastEventId"))
+            .withPendingEventsReturning(emptyFlow())
+            .withLiveEventsReturning(Either.Right(liveEventsChannel.consumeAsFlow()))
+            .withFetchServerTimeReturning(null)
+            .arrange()
+
+        eventGatherer.gatherEvents().test {
+            liveEventsChannel.send(WebSocketEvent.Open())
+            liveEventsChannel.send(WebSocketEvent.Close(null))
+            advanceUntilIdle()
+
+            val error = awaitError()
+            assertIs<KaliumSyncException>(error)
+            assertIs<CoreFailure.Unknown>(error.coreFailureCause)
+        }
+    }
+
+    @Test
     fun givenWebSocketOpensAndFetchingPendingEventsFail_whenGathering_thenGatheringShouldFailWithSyncException() = runTest {
         val liveEventsChannel = Channel<WebSocketEvent<EventEnvelope>>(capacity = Channel.UNLIMITED)
 
