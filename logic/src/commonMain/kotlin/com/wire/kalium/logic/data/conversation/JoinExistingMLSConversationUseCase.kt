@@ -133,7 +133,7 @@ internal class JoinExistingMLSConversationUseCaseImpl(
             !needsRefresh ->
                 Either.Right(RefreshedConversation(conversation, currentPublicKeys))
 
-            conversation.type == Conversation.Type.OneOnOne -> {
+            conversation.isBackendOneOnOne() -> {
                 logger.d("Refreshing oneOnOne conversation metadata before rejoining ${conversation.id.toLogString()}")
                 conversationRepository.getConversationMembers(conversation.id).flatMap { members ->
                     fetchMLSOneToOneConversation(transactionContext, members.otherThanSelf()).map { refreshedConversation ->
@@ -182,7 +182,7 @@ internal class JoinExistingMLSConversationUseCaseImpl(
                             jsonStringKeyValues = conversation.logData()
                         )
                         // Re-fetch the current epoch and try again
-                        if (conversation.type == Conversation.Type.OneOnOne) {
+                        if (conversation.isBackendOneOnOne()) {
                             conversationRepository.getConversationMembers(conversation.id).flatMap {
                                 fetchMLSOneToOneConversation(transactionContext, it.otherThanSelf()).map {
                                     it.mlsPublicKeys
@@ -359,3 +359,7 @@ internal class JoinExistingMLSConversationUseCaseImpl(
         val publicKeys: MLSPublicKeys?
     )
 }
+
+// The backend's MLS 1:1 has no team. A team group with one other member is also typed OneOnOne locally,
+// but it is a separate group: refresh and join it directly, never through the peer's 1:1.
+private fun Conversation.isBackendOneOnOne(): Boolean = type == Conversation.Type.OneOnOne && teamId == null
