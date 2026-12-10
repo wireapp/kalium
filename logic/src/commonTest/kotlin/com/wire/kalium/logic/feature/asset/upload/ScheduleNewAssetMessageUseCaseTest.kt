@@ -162,12 +162,12 @@ class ScheduleNewAssetMessageUseCaseTest {
     }
 
     @Test
-    fun givenPersistAssetMessageFailsAndPendingMessagesDisabled_whenSending_thenDoesNotScheduleResend() = runTest(testDispatcher.default) {
+    fun givenPersistAssetMessageFailsForTrackedUpload_whenSending_thenDoesNotScheduleResend() = runTest(testDispatcher.default) {
         // Given
         val (arrangement, sendAssetUseCase) = Arrangement(this)
             .withAssetMessagePersistFailure()
             .withObserveFileSharingStatusResult(FileSharingStatus.Value.EnabledAll)
-            .withPendingMessagesDisabled()
+            .withoutAutomaticResend()
             .arrange()
 
         // When
@@ -608,7 +608,7 @@ class ScheduleNewAssetMessageUseCaseTest {
         val audio = AudioNormalizedLoudnessBuilderMock()
         val realUpload = UploadAssetUseCaseImpl(
             assets, sender, handler, arrangement.updateTransferStatus, mock(), persist, audio,
-            pendingMessagesEnabled = true, dispatcher = testDispatcher,
+            dispatcher = testDispatcher,
         )
         val (_, scheduler) = arrangement.arrange(realUpload, handler)
         val message = TestMessage.assetMessage()
@@ -726,10 +726,10 @@ class ScheduleNewAssetMessageUseCaseTest {
             } returns CoreFailure.Unknown(null).left()
         }
 
-        private var pendingMessages = true
+        private var scheduleResendOnNetworkLoss = true
 
-        fun withPendingMessagesDisabled() = apply {
-            pendingMessages = false
+        fun withoutAutomaticResend() = apply {
+            scheduleResendOnNetworkLoss = false
         }
 
         suspend fun withUploadSuccess() = apply {
@@ -775,7 +775,7 @@ class ScheduleNewAssetMessageUseCaseTest {
             observeFileSharingStatus = observerFileSharingStatusUseCase,
             validateAssetFileUseCase = validateAssetMimeTypeUseCase,
             messageSendFailureHandler = actualFailureHandler,
-            pendingMessagesEnabled = pendingMessages,
+            scheduleResendOnNetworkLoss = scheduleResendOnNetworkLoss,
             scope = coroutineScope,
             dispatcher = testDispatcher,
         ).also {

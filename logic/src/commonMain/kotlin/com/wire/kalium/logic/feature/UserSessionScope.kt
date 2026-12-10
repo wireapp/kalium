@@ -805,7 +805,6 @@ public class UserSessionScope internal constructor(
                     mockWebSocketSession = kaliumConfigs.mockedWebSocket?.session,
                     kaliumLogger = userScopedLogger,
                     httpTrafficObserver = kaliumConfigs.httpTrafficObserver,
-                    pendingConnectionsEnabled = kaliumConfigs.pendingConnections,
                 )
             )
         }.container
@@ -1218,7 +1217,6 @@ public class UserSessionScope internal constructor(
             userSearchApiWrapper,
             userId,
             selfTeamId,
-            pendingConnectionsEnabled = kaliumConfigs.pendingConnections,
         )
 
     public val backup: BackupScope
@@ -2487,7 +2485,6 @@ public class UserSessionScope internal constructor(
             userId = userId,
             sendPendingAssetMessage = messages.sendPendingAssetMessage,
             messageSendFailureHandler = messages.messageSendFailureHandler,
-            pendingMessagesEnabled = kaliumConfigs.pendingMessages,
         )
     }
 

@@ -78,7 +78,6 @@ public class SendTextMessageUseCase internal constructor(
     private val userPropertyRepository: UserPropertyRepository,
     private val selfDeleteTimer: ObserveSelfDeletionTimerSettingsForConversationUseCase,
     private val dispatchers: KaliumDispatcher = KaliumDispatcherImpl,
-    private val pendingMessagesEnabled: Boolean = true,
     private val scope: CoroutineScope,
 ) {
 
@@ -211,7 +210,7 @@ public class SendTextMessageUseCase internal constructor(
             conversationId = conversationId,
             messageId = messageId,
             messageType = TYPE,
-            scheduleResendIfNoNetwork = pendingMessagesEnabled,
+            scheduleResendIfNoNetwork = true,
         )
     }
 

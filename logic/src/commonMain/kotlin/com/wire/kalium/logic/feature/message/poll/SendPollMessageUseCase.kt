@@ -54,7 +54,6 @@ public class SendPollMessageUseCase internal constructor(
     private val messageSender: MessageSender,
     private val messageSendFailureHandler: MessageSendFailureHandler,
     private val userPropertyRepository: UserPropertyRepository,
-    private val pendingMessagesEnabled: Boolean = true,
     private val dispatcher: KaliumDispatcher = KaliumDispatcherImpl,
     private val scope: CoroutineScope,
 ) {
@@ -109,7 +108,7 @@ public class SendPollMessageUseCase internal constructor(
                     conversationId = conversationId,
                     messageId = messageId,
                     messageType = TYPE,
-                    scheduleResendIfNoNetwork = pendingMessagesEnabled,
+                    scheduleResendIfNoNetwork = true,
                 )
                 MessageOperationResult.Failure(it)
             },

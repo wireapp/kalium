@@ -300,7 +300,6 @@ public class MessageScope internal constructor(
                 ephemeralMessageDeletionHandler.enqueueSelfDeletion(message, expirationData)
             },
             scope = scope,
-            pendingMessagesEnabled = kaliumConfigs.pendingMessages,
             targetedAndTransientMLSMessagesEnabled = kaliumConfigs.targetedAndTransientMLSMessagesEnabled
         )
 
@@ -324,7 +323,6 @@ public class MessageScope internal constructor(
             userPropertyRepository = userPropertyRepository,
             selfDeleteTimer = observeSelfDeletingMessages,
             scope = scope,
-            pendingMessagesEnabled = kaliumConfigs.pendingMessages
         )
     }
 
@@ -356,7 +354,6 @@ public class MessageScope internal constructor(
             messageSender = messageSender,
             transactionProvider = transactionProvider,
             messageSendFailureHandler = messageSendFailureHandler,
-            pendingMessagesEnabled = kaliumConfigs.pendingMessages
         )
 
     public val sendEditMultipartMessage: SendEditMultipartMessageUseCase
@@ -385,7 +382,6 @@ public class MessageScope internal constructor(
             messageSender = messageSender,
             messageSendFailureHandler = messageSendFailureHandler,
             audioNormalizedLoudnessBuilder = audioNormalizedLoudnessBuilder,
-            pendingMessagesEnabled = kaliumConfigs.pendingMessages,
         )
 
     public val retryFailedMessage: RetryFailedMessageUseCase
@@ -421,7 +417,7 @@ public class MessageScope internal constructor(
             dispatcher
         )
 
-    private fun uploadAssetUseCase(pendingMessagesEnabled: Boolean): UploadAssetUseCase = UploadAssetUseCaseImpl(
+    private fun uploadAssetUseCase(scheduleResendOnNetworkLoss: Boolean): UploadAssetUseCase = UploadAssetUseCaseImpl(
         assetDataSource = assetRepository,
         messageSender = messageSender,
         messageSendFailureHandler = messageSendFailureHandler,
@@ -430,22 +426,22 @@ public class MessageScope internal constructor(
         persistMessage = persistMessage,
         audioNormalizedLoudnessBuilder = audioNormalizedLoudnessBuilder,
         dispatcher = dispatcher,
-        pendingMessagesEnabled = pendingMessagesEnabled,
+        scheduleResendOnNetworkLoss = scheduleResendOnNetworkLoss,
     )
 
     public val sendAssetMessage: ScheduleNewAssetMessageUseCase
         get() = scheduleAssetMessage
 
     public val startTrackedAssetUpload: StartTrackedAssetUploadUseCase
-        get() = StartTrackedAssetUploadUseCase(createAssetMessageScheduler(pendingMessagesEnabled = false))
+        get() = StartTrackedAssetUploadUseCase(createAssetMessageScheduler(scheduleResendOnNetworkLoss = false))
 
     internal val scheduleAssetMessage: ScheduleNewAssetMessageUseCaseImpl
-        get() = createAssetMessageScheduler(pendingMessagesEnabled = kaliumConfigs.pendingMessages)
+        get() = createAssetMessageScheduler(scheduleResendOnNetworkLoss = true)
 
-    private fun createAssetMessageScheduler(pendingMessagesEnabled: Boolean): ScheduleNewAssetMessageUseCaseImpl =
+    private fun createAssetMessageScheduler(scheduleResendOnNetworkLoss: Boolean): ScheduleNewAssetMessageUseCaseImpl =
         ScheduleNewAssetMessageUseCaseImpl(
             persistNewAssetMessage = persistNewAssetMessageUseCase,
-            uploadAsset = uploadAssetUseCase(pendingMessagesEnabled),
+            uploadAsset = uploadAssetUseCase(scheduleResendOnNetworkLoss),
             updateAssetMessageTransferStatus = updateAssetMessageTransferStatus,
             userId = selfUserId,
             slowSyncRepository = slowSyncRepository,
@@ -455,7 +451,7 @@ public class MessageScope internal constructor(
             messageSendFailureHandler = messageSendFailureHandler,
             scope = scope,
             dispatcher = dispatcher,
-            pendingMessagesEnabled = pendingMessagesEnabled,
+            scheduleResendOnNetworkLoss = scheduleResendOnNetworkLoss,
         )
 
     public val getAssetMessagePreview: GetMessageAssetPreviewUseCase
@@ -535,7 +531,6 @@ public class MessageScope internal constructor(
             messageSender = messageSender,
             messageSendFailureHandler = messageSendFailureHandler,
             selfDeleteTimer = observeSelfDeletingMessages,
-            pendingMessagesEnabled = kaliumConfigs.pendingMessages
         )
 
     public val markMessagesAsNotified: MarkMessagesAsNotifiedUseCase
@@ -612,7 +607,6 @@ public class MessageScope internal constructor(
             messageSender = messageSender,
             messageSendFailureHandler = messageSendFailureHandler,
             userPropertyRepository = userPropertyRepository,
-            pendingMessagesEnabled = kaliumConfigs.pendingMessages,
             scope = scope
         )
 

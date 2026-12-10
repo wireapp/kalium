@@ -32,6 +32,7 @@ import com.wire.kalium.logic.framework.TestMessage.TEXT_MESSAGE
 import com.wire.kalium.logic.framework.TestMessage.assetMessage
 import com.wire.kalium.logic.framework.TestMessage.multipartMessage
 import com.wire.kalium.logic.framework.TestUser.USER_ID
+import com.wire.kalium.logic.test_util.TestNetworkException
 import com.wire.kalium.messaging.sending.MessageSendFailureHandler
 import com.wire.kalium.messaging.sending.MessageSender
 import com.wire.kalium.persistence.dao.message.MessageEntity
@@ -333,7 +334,7 @@ class SendPendingMessagesUseCaseTest {
     @Test
     fun givenSendingPendingEditedTextMessageFails_whenInvoked_thenHandlesFailureWithoutSchedulingResend() = runTest {
         val message = TEXT_MESSAGE.copy(editStatus = Message.EditStatus.Edited(TEST_DATE))
-        val failure = NetworkFailure.NoNetworkConnection(null)
+        val failure = NetworkFailure.ServerMiscommunication(TestNetworkException.missingAuth)
         val (arrangement, useCase) = Arrangement()
             .withPendingMessages(Either.Right(listOf(message)))
             .withSendMessageResult(Either.Left(failure))
@@ -354,9 +355,9 @@ class SendPendingMessagesUseCaseTest {
     }
 
     @Test
-    fun givenPendingMessagesEnabled_whenSendingEditLosesNetwork_thenKeepPending() = runTest {
+    fun givenPendingEdit_whenRetryLosesNetwork_thenKeepPending() = runTest {
         val message = TEXT_MESSAGE.copy(editStatus = Message.EditStatus.Edited(TEST_DATE))
-        val (arrangement, useCase) = Arrangement(pendingMessagesEnabled = true)
+        val (arrangement, useCase) = Arrangement()
             .withPendingMessages(Either.Right(listOf(message)))
             .withSendMessageResult(Either.Left(NetworkFailure.NoNetworkConnection(null)))
             .arrange()
@@ -368,7 +369,7 @@ class SendPendingMessagesUseCaseTest {
         }
     }
 
-    private class Arrangement(private val pendingMessagesEnabled: Boolean = false) {
+    private class Arrangement {
         val messageRepository = mock<MessageRepository>(mode = MockMode.autoUnit)
         val messageSender = mock<MessageSender>(mode = MockMode.autoUnit)
         val sendPendingAssetMessage = mock<SendPendingAssetMessageUseCase>(mode = MockMode.autoUnit)
@@ -400,7 +401,6 @@ class SendPendingMessagesUseCaseTest {
             userId = USER_ID,
             sendPendingAssetMessage = sendPendingAssetMessage,
             messageSendFailureHandler = messageSendFailureHandler,
-            pendingMessagesEnabled = pendingMessagesEnabled,
             clock = object : Clock {
                 override fun now() = TEST_DATE
             },
