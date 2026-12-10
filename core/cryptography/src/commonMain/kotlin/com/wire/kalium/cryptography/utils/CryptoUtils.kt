@@ -27,30 +27,6 @@ import okio.blackholeSink
 import okio.buffer
 import okio.use
 
-fun calcMd5(bytes: ByteArray): String =
-    Buffer().use { it.write(bytes).md5().base64() }
-
-/**
- * Method used to calculate the digested MD5 hash of a relatively small byte array
- *
- * @param bytes the data to be hashed
- * @return the digested md5 hash of the input [bytes] data
- * @see calcFileMd5
- */
-@Suppress("TooGenericExceptionCaught")
-fun calcFileMd5(dataSource: Source): String? =
-    try {
-        dataSource.buffer().peek().use { source ->
-            HashingSink.md5(blackholeSink()).use { sink ->
-                source.readAll(sink)
-                sink.hash.base64()
-            }
-        }
-    } catch (e: Exception) {
-        kaliumLogger.e("There was an error while calculating the md5")
-        null
-    }
-
 fun calcSHA256(bytes: ByteArray): ByteArray =
     Buffer().use { it.write(bytes).sha256().toByteArray() }
 
@@ -68,11 +44,10 @@ internal fun AES256Key.requireValidSize() {
 @Suppress("TooGenericExceptionCaught")
 fun calcFileSHA256(dataSource: Source): ByteArray? =
     try {
-        dataSource.buffer().peek().use { source ->
-            HashingSink.sha256(blackholeSink()).use { sink ->
-                source.readAll(sink)
-                sink.hash.toByteArray()
-            }
+        // Not through peek(), which would keep the whole file in memory.
+        HashingSink.sha256(blackholeSink()).use { sink ->
+            dataSource.buffer().readAll(sink)
+            sink.hash.toByteArray()
         }
     } catch (e: Exception) {
         kaliumLogger.e("There was an error while calculating the SHA256")
