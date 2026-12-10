@@ -296,7 +296,7 @@ internal class AssetDataSource(
         extension: String?,
         retainSource: Boolean = false,
     ): Either<CoreFailure, UploadedAssetId> =
-        assetMapper.toMetadataApiModel(uploadAssetData, kaliumFileSystem).let { metaData ->
+        assetMapper.toMetadataApiModel(uploadAssetData).let { metaData ->
             wrapApiRequest {
                 // Authentication retries must reopen the file; the transport closes each attempt's source.
                 assetApi.uploadAsset(

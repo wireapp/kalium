@@ -53,6 +53,7 @@ import okio.fakefilesystem.FakeFileSystem
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 internal class AssetApiV2Test : ApiTest() {
@@ -102,7 +103,7 @@ internal class AssetApiV2Test : ApiTest() {
                 async {
                     val payload = "fixture-asset-$index".encodeToByteArray()
                     val response = api.uploadAsset(
-                        AssetMetadataRequest("image/png", false, AssetRetentionType.PERSISTENT, "md5"),
+                        AssetMetadataRequest("image/png", false, AssetRetentionType.PERSISTENT),
                         { Buffer().write(payload) }, payload.size.toLong()
                     )
                     assertTrue(response.isSuccessful())
@@ -115,6 +116,7 @@ internal class AssetApiV2Test : ApiTest() {
             retryBodies.values.forEach { body ->
                 val text = body.decodeToString()
                 assertTrue(text.startsWith("--frontier\r\n"))
+                assertFalse("Content-MD5:" in text)
                 assertTrue(text.endsWith("\r\n--frontier--\r\n"))
             }
         } finally {
@@ -126,7 +128,7 @@ internal class AssetApiV2Test : ApiTest() {
     fun givenAValidAssetUploadApiRequest_whenCallingTheAssetUploadApiEndpoint_theRequestShouldBeConfiguredCorrectly() = runTest {
         // Given
         val fileSystem = FakeFileSystem()
-        val assetMetadata = AssetMetadataRequest("image/jpeg", true, AssetRetentionType.ETERNAL, "md5-hash")
+        val assetMetadata = AssetMetadataRequest("image/jpeg", true, AssetRetentionType.ETERNAL)
         val encryptedData = "some-data".encodeToByteArray()
         val encryptedDataSource = { getDummyDataSource(fileSystem, encryptedData) }
         val networkClient = mockAuthenticatedNetworkClient(
@@ -153,7 +155,7 @@ internal class AssetApiV2Test : ApiTest() {
     fun givenAnInvalidAssetUploadApiRequest_whenCallingTheAssetUploadApiEndpoint_theRequestShouldContainAnError() = runTest {
         // Given
         val fileSystem = FakeFileSystem()
-        val assetMetadata = AssetMetadataRequest("image/jpeg", true, AssetRetentionType.ETERNAL, "md5-hash")
+        val assetMetadata = AssetMetadataRequest("image/jpeg", true, AssetRetentionType.ETERNAL)
         val encryptedData = "some-data".encodeToByteArray()
         val encryptedDataSource = { getDummyDataSource(fileSystem, encryptedData) }
         val networkClient = mockAuthenticatedNetworkClient(

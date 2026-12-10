@@ -26,7 +26,6 @@ class AssetMetadataRequest(
     val mimeType: String,
     val public: Boolean,
     val retentionType: AssetRetentionType,
-    val md5: String,
     val conversationId: ConversationId? = null,
     val filename: String? = null,
     val filetype: String? = null,
