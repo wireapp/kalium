@@ -281,20 +281,19 @@ internal class ShareUploads(
         return try {
             val key = newKey()
             val plain = fileSystem.source(file.path.toPath())
-            val md5 = try {
-                HashingSink.md5(fileSystem.sink(encrypted))
+            val encryptedSink = try {
+                fileSystem.sink(encrypted)
             } catch (failure: Exception) {
                 plain.close()
                 throw failure
             }
-            val sha256 = HashingSink.sha256(md5)
-            // Closes the plain file and both hashing sinks.
+            val sha256 = HashingSink.sha256(encryptedSink)
+            // Closes the plain file and the hashing sink.
             val size = encryptFileWithAES256(plain, key, sha256)
             val metadata = AssetMetadataRequest(
                 mimeType = file.mimeType,
                 public = false,
                 retentionType = AssetRetentionType.PERSISTENT,
-                md5 = md5.hash.base64(),
                 conversationId = conversationId.toApi().takeIf { auditLog },
                 filename = file.name.takeIf { auditLog },
                 filetype = file.mimeType.takeIf { auditLog },
