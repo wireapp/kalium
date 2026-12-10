@@ -41,11 +41,36 @@ class AppVersionBlackListResponseTest {
     }
 
     @Test
-    fun givenMissingPrismBlock_whenChecking_thenLegacyValuesAreIgnored() {
-        val response = response(
-            prismMinimumAccepted = null,
-            legacyMinimumAccepted = "999",
-            legacyBlacklisted = listOf("150")
+    fun givenLegacyOnlyResponse_whenDecoding_thenBuildIsAllowed() {
+        val response = decode(
+            """{"min_version":"999","exclude":["150"]}"""
+        )
+
+        assertFalse(response.isAppNeedsToBeUpdated(150))
+    }
+
+    @Test
+    fun givenPrismResponseWithoutLegacyFields_whenDecoding_thenExplicitExclusionBlocksBuild() {
+        val response = decode(
+            """{"prism":{"min_version":"100","exclude":["150"]}}"""
+        )
+
+        assertTrue(response.isAppNeedsToBeUpdated(150))
+    }
+
+    @Test
+    fun givenPrismResponseWithoutLegacyExclusions_whenDecoding_thenMinimumBlocksBuild() {
+        val response = decode(
+            """{"min_version":"0","prism":{"min_version":"151","exclude":[]}}"""
+        )
+
+        assertTrue(response.isAppNeedsToBeUpdated(150))
+    }
+
+    @Test
+    fun givenPrismResponseWithoutLegacyMinimum_whenDecoding_thenPrismAllowsBuild() {
+        val response = decode(
+            """{"exclude":["150"],"prism":{"min_version":"100","exclude":[]}}"""
         )
 
         assertFalse(response.isAppNeedsToBeUpdated(150))
@@ -82,4 +107,6 @@ class AppVersionBlackListResponseTest {
         blacklisted = legacyBlacklisted,
         prism = prismMinimumAccepted?.let { PrismAppVersionBlackList(it, prismBlacklisted) }
     )
+
+    private fun decode(json: String) = Json.decodeFromString<AppVersionBlackListResponse>(json)
 }
