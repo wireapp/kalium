@@ -17,11 +17,13 @@
  */
 package com.wire.kalium.logic.feature.conversation
 
+import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.functional.flatMap
 import com.wire.kalium.common.functional.fold
+import com.wire.kalium.common.functional.map
 import com.wire.kalium.logger.KaliumLogger
 import com.wire.kalium.logic.configuration.UserConfigRepository
-import com.wire.kalium.logic.data.conversation.JoinExistingMLSConversationsUseCase
+import com.wire.kalium.logic.feature.conversation.mls.RecoverPendingMLSGroupJoinsUseCase
 import com.wire.kalium.logic.data.sync.IncrementalSyncRepository
 import com.wire.kalium.logic.data.sync.IncrementalSyncStatus
 import kotlinx.coroutines.flow.combine
@@ -30,11 +32,12 @@ import kotlinx.coroutines.flow.filter
 
 /**
  * Joins pending MLS conversations by external commit after this client may have been left out of MLS groups:
- * it ran out of key packages, or it registered its MLS client after conversations were migrated to MLS.
+ * it ran out of key packages, it registered its MLS client after conversations were migrated to MLS,
+ * or a migration was interrupted after a conversation switched protocol but before its MLS group was saved.
  *
  * Runs only while incremental sync is live, so every Welcome already sent to this client has been processed and
- * only conversations still in a pending state are joined. The flag is cleared after a successful join, otherwise
- * it is retried the next time sync becomes live.
+ * only conversations still in a pending state are joined. The flag is cleared once nothing is left to retry,
+ * otherwise it is retried the next time sync becomes live.
  */
 internal interface JoinPendingMLSConversationsManager {
     suspend operator fun invoke()
@@ -43,7 +46,7 @@ internal interface JoinPendingMLSConversationsManager {
 internal class JoinPendingMLSConversationsManagerImpl(
     private val incrementalSyncRepository: IncrementalSyncRepository,
     private val userConfigRepository: UserConfigRepository,
-    private val joinExistingMLSConversations: JoinExistingMLSConversationsUseCase,
+    private val recoverPendingMLSGroupJoins: RecoverPendingMLSGroupJoinsUseCase,
     kaliumLogger: KaliumLogger,
 ) : JoinPendingMLSConversationsManager {
 
@@ -61,15 +64,15 @@ internal class JoinPendingMLSConversationsManagerImpl(
 
     private suspend fun joinPendingConversations() {
         logger.i("Joining pending MLS conversations by external commit")
-        joinExistingMLSConversations(
-            keepRetryingOnFailure = true,
-            allowJoinByExternalCommit = true,
-            includePendingWelcome = true,
-        ).flatMap {
-            userConfigRepository.setShouldJoinPendingMLSConversations(false)
+        recoverPendingMLSGroupJoins().flatMap { allRecovered ->
+            if (allRecovered) userConfigRepository.setShouldJoinPendingMLSConversations(false).map { true }
+            else Either.Right(false)
         }.fold(
             { logger.w("Failed to join pending MLS conversations, retrying when sync is live again: $it") },
-            { logger.i("Joined pending MLS conversations") }
+            { allRecovered ->
+                if (allRecovered) logger.i("Joined pending MLS conversations")
+                else logger.w("Some pending MLS conversations could not be joined, retrying when sync is live again")
+            }
         )
     }
 }
