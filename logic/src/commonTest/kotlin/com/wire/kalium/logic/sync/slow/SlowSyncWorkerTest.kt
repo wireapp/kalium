@@ -50,6 +50,8 @@ import io.mockative.once
 import io.mockative.times
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.runBlocking
+import kotlinx.datetime.Clock
+import kotlinx.datetime.Instant
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertFails
@@ -418,6 +420,43 @@ class SlowSyncWorkerTest {
     }
 
     @Test
+    fun givenEmptyNotificationStream_whenEverythingSucceeds_thenShouldMarkStreamEmptyInsteadOfSavingEventId() = runTest {
+        val (arrangement, slowSyncWorker) = Arrangement().apply {
+            withLastProcessedEventIdReturning(Either.Left(StorageFailure.DataNotFound))
+            withFetchMostRecentEventReturning(Either.Left(CoreFailure.NotificationStreamEmpty))
+            withMarkNotificationStreamEmptyReturning(Either.Right(Unit))
+        }.withAllStepsSucceeding()
+            .arrange()
+
+        slowSyncWorker.slowSyncStepsFlow(successfullyMigration).collect()
+
+        coVerify {
+            arrangement.eventRepository.markNotificationStreamEmpty(eq(NOW))
+        }.wasInvoked(exactly = once)
+        coVerify {
+            arrangement.eventRepository.updateLastProcessedEventId(any())
+        }.wasNotInvoked()
+    }
+
+    @Test
+    fun givenRecentEmptyNotificationStreamMarker_whenWorking_thenShouldNotFetchMostRecentEvent() = runTest {
+        val (arrangement, slowSyncWorker) = Arrangement().apply {
+            withLastProcessedEventIdReturning(Either.Left(StorageFailure.DataNotFound))
+            withRecentEmptyNotificationStreamMarker(true)
+        }.withAllStepsSucceeding()
+            .arrange()
+
+        slowSyncWorker.slowSyncStepsFlow(successfullyMigration).collect()
+
+        coVerify {
+            arrangement.eventRepository.fetchMostRecentEventId()
+        }.wasNotInvoked()
+        coVerify {
+            arrangement.eventRepository.markNotificationStreamEmpty(any())
+        }.wasNotInvoked()
+    }
+
+    @Test
     fun givenMigrationFails_whenPerformingSlowSync_thenThrowSyncException() = runTest(TestKaliumDispatcher.default) {
         val steps = hashSetOf(SlowSyncStep.MIGRATION)
         val (arrangement, worker) = Arrangement()
@@ -514,6 +553,7 @@ class SlowSyncWorkerTest {
         init {
             runBlocking {
                 withLastProcessedEventIdReturning(Either.Right("lastProcessedEventId"))
+                withRecentEmptyNotificationStreamMarker(false)
             }
         }
 
@@ -528,7 +568,10 @@ class SlowSyncWorkerTest {
             joinMLSConversations = joinMLSConversations,
             updateSupportedProtocols = updateSupportedProtocols,
             fetchLegalHoldForSelfUserFromRemoteUseCase = fetchLegalHoldForSelfUserFromRemoteUseCase,
-            oneOnOneResolver = oneOnOneResolver
+            oneOnOneResolver = oneOnOneResolver,
+            clock = object : Clock {
+                override fun now(): Instant = NOW
+            }
         )
 
         suspend fun withSyncSelfUserFailure() = apply {
@@ -639,6 +682,17 @@ class SlowSyncWorkerTest {
             }.returns(Either.Right(status))
         }
 
+        suspend fun withAllStepsSucceeding() = withSyncSelfUserSuccess()
+            .withUpdateSupportedProtocolsSuccess()
+            .withSyncFeatureConfigsSuccess()
+            .withSyncConversationsSuccess()
+            .withSyncConnectionsSuccess()
+            .withSyncSelfTeamSuccess()
+            .withFetchLegalHoldStatusSuccess()
+            .withSyncContactsSuccess()
+            .withJoinMLSConversationsSuccess()
+            .withResolveOneOnOneConversationsSuccess()
+
         suspend fun withResolveOneOnOneConversationsSuccess() = apply {
             coEvery {
                 oneOnOneResolver.resolveAllOneOnOneConversations(any())
@@ -647,6 +701,7 @@ class SlowSyncWorkerTest {
     }
 
     private companion object {
+        val NOW: Instant = Instant.fromEpochMilliseconds(1_796_000_000_000)
         val failure = Either.Left(CoreFailure.Unknown(null))
         val success = Either.Right(Unit)
 
