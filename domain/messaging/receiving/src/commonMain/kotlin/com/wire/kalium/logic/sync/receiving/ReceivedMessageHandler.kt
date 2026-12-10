@@ -18,6 +18,10 @@
 
 package com.wire.kalium.logic.sync.receiving
 
+import com.wire.kalium.persistence.dao.asset.AssetDAO
+import com.wire.kalium.persistence.dao.member.MemberDAO
+import kotlinx.coroutines.flow.firstOrNull
+
 import com.wire.kalium.logic.data.notification.LocalNotification
 import com.wire.kalium.logic.data.notification.NotificationMessageKind
 import com.wire.kalium.logic.data.notification.classifyNotificationMessage
@@ -508,7 +512,7 @@ internal class ReceivedMessageHandler(
             // Like Notification.sq and the app delivery queue, absence of a self-member row
             // does not suppress decryptable content (connection metadata can contain only the peer).
             deliveryId?.let { data.deliveries.enqueue(conversationId, it) }
-            storedMessagePresentation(message, conversation, mapper, selfUserId, data.messages, data.users)
+            storedMessagePresentation(message, conversation, mapper, selfUserId, data.messages, data.users, data.assets, data.members)
         }
         return presentations.lastOrNull { it.shouldNotify } ?: presentations.lastOrNull()
     }
@@ -552,6 +556,8 @@ internal suspend fun storedMessagePresentation(
     selfUserId: UserId,
     messages: MessageDAO,
     users: UserDAO,
+    assets: AssetDAO? = null,
+    members: MemberDAO? = null,
 ): ReceivedMessageResult? {
     if (message.visibility != MessageEntity.Visibility.VISIBLE) return null
     // Match Notification.sq: multipart alerts are limited to explicit @all captions in groups.
@@ -565,6 +571,15 @@ internal suspend fun storedMessagePresentation(
         is MessageEntityContent.Poll -> content.question
         else -> null
     }
+    val avatar = if (mayPreview && assets != null) {
+        val user = users.getUserDetailsByQualifiedID(message.senderUserId)
+        val id = user?.previewAssetId ?: user?.completeAssetId
+        id?.let { assetId ->
+            assets.getAssetByKey(assetId.value).firstOrNull()
+                ?.takeIf { it.domain.orEmpty() == assetId.domain && it.dataSize in 1..1_048_576 }
+                ?.dataPath
+        }
+    } else null
     return ReceivedMessageResult(
         message.id,
         message.conversationId.value,
@@ -575,6 +590,12 @@ internal suspend fun storedMessagePresentation(
         conversationName = conversation.name,
         isGroupConversation = conversation.type.isGroup,
         senderName = users.getNameAndHandle(message.senderUserId)?.name,
+        senderId = message.senderUserId.value,
+        senderDomain = message.senderUserId.domain,
+        senderAvatarPath = avatar,
+        otherRecipientCount = members?.getConversationMembers(message.conversationId)?.count {
+            it != message.senderUserId && it != selfUserId.toDao()
+        } ?: 0,
         suppressionReason = reason,
         messageKind = classifyNotificationMessage(message.content),
         previewPolicyReason = if (mayPreview) null else
@@ -619,6 +640,10 @@ data class ReceivedMessageResult(
     val previewPolicyReason: String? = null,
     val isGroupConversation: Boolean = false,
     val messageKind: NotificationMessageKind? = null,
+    val senderId: String? = null,
+    val senderDomain: String? = null,
+    val senderAvatarPath: String? = null,
+    val otherRecipientCount: Int = 0,
 )
 
 enum class ReceivedNotificationType { MESSAGE, CONVERSATION_DELETED, CONNECTION_REQUEST }
