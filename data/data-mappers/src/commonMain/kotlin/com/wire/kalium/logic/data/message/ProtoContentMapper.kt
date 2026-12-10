@@ -176,7 +176,7 @@ class ProtoContentMapperImpl(
                 )
 
             is MessageContent.Composite -> packComposite(readableContent, expectsReadConfirmation, legalHoldStatus)
-            is MessageContent.Forward -> packForwardText(readableContent, expectsReadConfirmation, legalHoldStatus)
+            is MessageContent.Forward -> packForward(readableContent, expectsReadConfirmation, legalHoldStatus)
             is MessageContent.Poll -> packPoll(readableContent, expectsReadConfirmation, legalHoldStatus)
             is MessageContent.ButtonAction -> packButtonAction(readableContent)
 
@@ -593,18 +593,27 @@ class ProtoContentMapperImpl(
         return readableContent
     }
 
-    private fun packForwardText(
+    private fun packForward(
         forward: MessageContent.Forward,
         expectsReadConfirmation: Boolean,
         legalHoldStatus: Conversation.LegalHoldStatus,
     ): GenericMessage.Content.Forward {
-        val body = forward.body as? MessageContent.Text ?: throw IllegalArgumentException("Only text forwards can be sent")
-        require(body.value.isNotEmpty())
-        val text = packText(MessageContent.Text(body.value), expectsReadConfirmation, legalHoldStatus).value
+        val body = when (val copied = forward.body) {
+            is MessageContent.Text -> {
+                require(copied.value.isNotEmpty())
+                Forward.Content.Text(packText(MessageContent.Text(copied.value), expectsReadConfirmation, legalHoldStatus).value)
+            }
+            is MessageContent.Asset -> {
+                require(copied.value.hasValidRemoteData() && copied.value.sizeInBytes >= 0 && copied.value.mimeType.isNotBlank())
+                Forward.Content.Asset(packAsset(copied, expectsReadConfirmation, legalHoldStatus).value)
+            }
+            else -> throw IllegalArgumentException("Unsupported outgoing forward body")
+        }
+        val text = (forward.body as? MessageContent.Text)?.value.orEmpty()
         val origin = forward.origin
             ?.takeIf { FORWARD_ORIGIN_ID.matches(it.quotedMessageId) && it.quotedMessageSha256?.size == SHA256_SIZE_BYTES }
         val displayMentions = forward.displayMentions
-            .filter { body.value.isValidForwardMentionRange(it.start, it.length) }
+            .filter { text.isValidForwardMentionRange(it.start, it.length) }
             .map(messageMentionMapper::fromModelToProto)
         val info = if (origin != null || displayMentions.isNotEmpty()) {
             ForwardInfo(
@@ -613,7 +622,7 @@ class ProtoContentMapperImpl(
                 mentions = displayMentions,
             )
         } else null
-        return GenericMessage.Content.Forward(Forward(content = Forward.Content.Text(text), forwardInfo = info))
+        return GenericMessage.Content.Forward(Forward(content = body, forwardInfo = info))
     }
 
     @Suppress("ReturnCount", "CyclomaticComplexMethod")

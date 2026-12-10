@@ -103,6 +103,34 @@ class AssetMessageContinuationTest : BaseDatabaseTest() {
     }
 
     @Test
+    fun completesOnlyTheVisiblePendingForwardFromTheSameSenderAndClient() = runTest(dispatcher) {
+        seed()
+        val envelope = MessageEntityContent.ForwardMetadata(MessageEntity.ContentType.ASSET, "source", ByteArray(32), emptyList())
+        val staged = original.copy(assetId = "staging-key", assetSha256Key = byteArrayOf())
+        val pending = message().copy(
+            senderUserId = self.id,
+            status = MessageEntity.Status.PENDING,
+            content = MessageEntityContent.Forward(staged, envelope),
+        )
+        val completed = pending.copy(content = MessageEntityContent.Forward(original, envelope))
+        suspend fun stored() =
+            assertIs<MessageEntityContent.Forward>(db.messageDAO.getMessageById(pending.id, pending.conversationId)?.content)
+
+        db.messageDAO.insertOrIgnoreMessage(pending)
+        assertAssetEquals(staged, stored().body)
+        db.messageDAO.insertOrIgnoreMessage(completed.copy(senderClientId = "other-client"))
+        assertAssetEquals(staged, stored().body)
+        db.messageDAO.insertOrIgnoreMessage(completed)
+        assertAssetEquals(original, stored().body)
+        assertEquals("source", stored().metadata.originalId)
+
+        db.messageDAO.insertOrIgnoreMessage(completed.copy(
+            content = MessageEntityContent.Forward(original.copy(assetId = "unexpected"), envelope)
+        ))
+        assertAssetEquals(original, stored().body)
+    }
+
+    @Test
     fun receivedPreviewFollowUpReadsAssetOnceAndKeepsOriginalImmutable() = runTest(dispatcher) {
         seed()
         val initial = message()

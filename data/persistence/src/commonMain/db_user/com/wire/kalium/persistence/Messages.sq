@@ -705,7 +705,7 @@ SELECT conversation_id FROM Message WHERE id = :messageId;
 
 -- Indexed identity/asset lookup for a continuation; avoid MessageDetailsView's aggregated joins.
 selectAssetMessageUpdateState:
-SELECT Message.sender_user_id, Message.sender_client_id,
+SELECT Message.sender_user_id, Message.sender_client_id, Message.content_type, Message.status, Message.visibility,
        Asset.asset_id, Asset.asset_otr_key, Asset.asset_sha256,
        Asset.preview_asset_mime_type, Asset.preview_asset_size,
        Asset.preview_asset_width, Asset.preview_asset_height,
@@ -714,8 +714,12 @@ SELECT Message.sender_user_id, Message.sender_client_id,
 FROM Message
 JOIN MessageAssetContent AS Asset ON Asset.message_id = Message.id AND Asset.conversation_id = Message.conversation_id
 WHERE Message.id = :messageId AND Message.conversation_id = :conversationId
-AND Message.content_type = 'ASSET'
+AND Message.content_type IN ('ASSET', 'FORWARD')
 AND Message.visibility IS NOT 'DELETED';
+
+markStagedForwardAsset:
+INSERT INTO MessageAssetTransferStatus (message_id, conversation_id, transfer_status)
+VALUES (?, ?, 'UPLOAD_IN_PROGRESS');
 
 selectById:
 SELECT * FROM MessageDetailsView WHERE id = ? AND conversationId = ?;

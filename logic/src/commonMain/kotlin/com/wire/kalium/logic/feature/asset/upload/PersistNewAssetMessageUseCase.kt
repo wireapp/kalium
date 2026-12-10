@@ -49,7 +49,8 @@ internal interface PersistNewAssetMessageUseCase {
         messageId: String,
         userId: UserId,
         asset: AssetUploadParams,
-        writtenAtMillis: Long = Clock.System.now().toEpochMilliseconds()
+        writtenAtMillis: Long = Clock.System.now().toEpochMilliseconds(),
+        forward: ForwardAssetUpload? = null
     ): Either<CoreFailure, Pair<UploadAssetMessageMetadata, Message.Regular>>
 }
 
@@ -67,16 +68,20 @@ internal class PersistNewAssetMessageUseCaseImpl(
         messageId: String,
         userId: UserId,
         asset: AssetUploadParams,
-        writtenAtMillis: Long
+        writtenAtMillis: Long,
+        forward: ForwardAssetUpload?,
     ): Either<CoreFailure, Pair<UploadAssetMessageMetadata, Message.Regular>> = currentClientIdProvider().flatMap { currentClientId ->
 
         // Create  temporary asset key and domain
         val (generatedAssetUuid, tempAssetDomain) = Uuid.random().toString() to ""
-        val expectsReadConfirmation = userPropertyRepository.getReadReceiptsStatus()
+        val expectsReadConfirmation = forward?.expectsReadConfirmation ?: userPropertyRepository.getReadReceiptsStatus()
 
         val expireAfter = selfDeleteTimer(asset.conversationId, true)
             .first()
             .duration
+        if (forward != null && expireAfter != null) {
+            return@flatMap Either.Left(CoreFailure.Unknown(IllegalStateException("Target requires self-deletion")))
+        }
 
         withContext(dispatcher.io) {
             assetDataSource.persistAsset(
@@ -84,16 +89,18 @@ internal class PersistNewAssetMessageUseCaseImpl(
                 tempAssetDomain,
                 asset.assetDataPath,
                 asset.assetDataSize,
-                asset.assetName.fileExtension()
+                asset.assetName.fileExtension(),
+                retainSource = forward != null,
             )
                 .flatMap { persistedAssetDataPath ->
                     // Generate the otr asymmetric key that will be used to encrypt the data
                     val currentAssetMessageContent = asset.createTempAssetMetadata(generatedAssetUuid, persistedAssetDataPath)
                         .copy(preview = persistPreview(asset))
 
+                    val body = MessageContent.Asset(currentAssetMessageContent.toAssetContent())
                     val message = Message.Regular(
                         id = messageId,
-                        content = MessageContent.Asset(currentAssetMessageContent.toAssetContent()),
+                        content = if (forward == null) body else MessageContent.Forward(body, forward.origin, emptyList()),
                         conversationId = asset.conversationId,
                         date = Clock.System.now(),
                         clientCreatedAtMillis = writtenAtMillis,
@@ -107,6 +114,7 @@ internal class PersistNewAssetMessageUseCaseImpl(
                     )
                     // We persist the asset message right away so that it can be displayed on the conversation screen loading
                     persistMessage(message).onFailure {
+                        if (forward != null) assetDataSource.deleteAssetLocally(generatedAssetUuid)
                         currentAssetMessageContent.preview?.let { assetDataSource.deleteAssetLocally(it.remoteData.assetId) }
                     }.map { currentAssetMessageContent to message }
                 }

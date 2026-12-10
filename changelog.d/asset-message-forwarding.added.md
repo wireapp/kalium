@@ -1,0 +1,1 @@
+Kalium can forward standalone images, videos, audio, and files as independently encrypted copies. Redelivery keeps the same forward and follows the team’s file-sharing policy when another upload is required.

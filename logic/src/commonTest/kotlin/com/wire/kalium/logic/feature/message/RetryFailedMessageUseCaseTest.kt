@@ -118,6 +118,31 @@ class RetryFailedMessageUseCaseTest {
     }
 
     @Test
+    fun retriesDeliveryOfAnUploadedAssetForwardWithoutUploadingAgain() = runTest(testDispatcher.default) {
+        val asset = ASSET_CONTENT.value.copy(
+            mimeType = "text/plain",
+            remoteData = ASSET_CONTENT.value.remoteData.copy(assetId = "copied-blob", otrKey = ByteArray(32), sha256 = ByteArray(32)),
+            preview = null,
+        )
+        val origin = MessageContent.QuoteReference("83ee97e6-f4e9-4ad9-bc4b-ef0053a82eb7", ByteArray(32), false)
+        val message = TEXT_MESSAGE.copy(content = MessageContent.Forward(MessageContent.Asset(asset), origin), status = Message.Status.Failed)
+        val (arrangement, retry) = Arrangement(testScope = this)
+            .withGetMessageById(Either.Right(message))
+            .withUpdateMessageStatus(Either.Right(Unit))
+            .withUpdateAssetMessageTransferStatus(UpdateTransferStatusResult.Success)
+            .withSendMessage(Either.Right(Unit))
+            .arrange()
+
+        assertIs<MessageOperationResult.Success>(retry(message.id, message.conversationId))
+        advanceUntilIdle()
+
+        verifySuspend {
+            arrangement.messageSender.sendMessage(message.copy(status = Message.Status.Pending), any())
+        }
+        verifySuspend(VerifyMode.not) { arrangement.persistMessage(any()) }
+    }
+
+    @Test
     fun givenUnknownContent_whenRetrying_thenShouldRejectWithoutChangingStatusOrSending() =
         testUnsupportedRegularContent(MessageContent.Unknown())
 

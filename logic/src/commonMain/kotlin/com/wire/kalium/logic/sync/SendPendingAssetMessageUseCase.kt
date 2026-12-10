@@ -23,7 +23,9 @@ import com.wire.kalium.logic.feature.asset.upload.deleteTemporaryPreview
 import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.functional.flatMap
+import com.wire.kalium.common.functional.fold
 import com.wire.kalium.common.functional.map
+import com.wire.kalium.common.functional.left
 import com.wire.kalium.common.functional.onFailure
 import com.wire.kalium.common.functional.onSuccess
 import com.wire.kalium.common.functional.right
@@ -39,6 +41,9 @@ import com.wire.kalium.logic.data.message.AssetContent
 import com.wire.kalium.logic.data.message.Message
 import com.wire.kalium.logic.data.message.MessageContent
 import com.wire.kalium.logic.data.message.PersistMessageUseCase
+import com.wire.kalium.logic.data.message.hasValidRemoteData
+import com.wire.kalium.logic.feature.asset.upload.standaloneAsset
+import com.wire.kalium.logic.feature.asset.upload.withUploadedAsset
 import com.wire.kalium.logic.feature.asset.AudioNormalizedLoudnessBuilder
 import com.wire.kalium.logic.feature.asset.GetAssetMessageTransferStatusUseCase
 import com.wire.kalium.logic.feature.asset.UpdateAssetMessageTransferStatusUseCase
@@ -71,18 +76,18 @@ internal class SendPendingAssetMessageUseCaseImpl(
     private val messageSendFailureHandler: MessageSendFailureHandler,
     private val audioNormalizedLoudnessBuilder: AudioNormalizedLoudnessBuilder,
     private val dispatchers: KaliumDispatcher = KaliumDispatcherImpl,
+    private val validateForwardUpload: suspend (Message.Regular) -> Either<CoreFailure, Unit> = { Unit.right() },
 ) : SendPendingAssetMessageUseCase {
 
     override suspend fun invoke(message: Message.Regular): Either<CoreFailure, Unit> {
-        val content = message.content as? MessageContent.Asset
+        val content = message.content.standaloneAsset()
             ?: return Either.Left(CoreFailure.Unknown(IllegalStateException("Not an asset message: ${message.id}")))
 
         return when (val status = getAssetMessageTransferStatus(message.conversationId, message.id)) {
-            AssetTransferStatus.FAILED_UPLOAD -> reuploadAndSend(message, content.value)
-            AssetTransferStatus.UPLOADED -> messageSender.sendPendingMessage(
-                message.conversationId,
-                message.id,
-            )
+            AssetTransferStatus.FAILED_UPLOAD -> resumeForwardOrUpload(message, content.value)
+            AssetTransferStatus.NOT_DOWNLOADED if message.content is MessageContent.Forward ->
+                resumeForwardOrUpload(message, content.value)
+            AssetTransferStatus.UPLOADED -> messageSender.sendPendingMessage(message.conversationId, message.id)
             else -> {
                 kaliumLogger.i("Skipping pending asset message ${message.id} with transfer status $status")
                 Either.Right(Unit)
@@ -90,17 +95,35 @@ internal class SendPendingAssetMessageUseCaseImpl(
         }
     }
 
+    private suspend fun resumeForwardOrUpload(message: Message.Regular, content: AssetContent): Either<CoreFailure, Unit> {
+        if (message.content !is MessageContent.Forward) return reuploadAndSend(message, content)
+        if (content.hasValidRemoteData()) {
+            updateAssetMessageTransferStatus(AssetTransferStatus.UPLOADED, message.conversationId, message.id)
+            return messageSender.sendPendingMessage(message.conversationId, message.id)
+        }
+        return validateForwardUpload(message).fold(
+            { failure ->
+                updateAssetMessageTransferStatus(AssetTransferStatus.FAILED_UPLOAD, message.conversationId, message.id)
+                messageSendFailureHandler.handleFailureAndUpdateMessageStatus(
+                    failure, message.conversationId, message.id, TYPE, scheduleResendIfNoNetwork = true,
+                )
+                failure.left()
+            },
+            { reuploadAndSend(message, content) }
+        )
+    }
+
     private suspend fun reuploadAndSend(message: Message.Regular, content: AssetContent): Either<CoreFailure, Unit> {
         updateAssetMessageTransferStatus(AssetTransferStatus.UPLOAD_IN_PROGRESS, message.conversationId, message.id)
-        return uploadAsset(message.conversationId, content)
+        return uploadAsset(message.conversationId, content, retainSource = message.content is MessageContent.Forward)
             .flatMap { uploadedContent ->
-                val updatedMessage = message.copy(content = MessageContent.Asset(uploadedContent))
+                val updatedMessage = message.copy(content = message.content.withUploadedAsset(MessageContent.Asset(uploadedContent)))
                 persistMessage(updatedMessage).map { updatedMessage }
             }
             .onSuccess { updatedMessage ->
                 updateAssetMessageTransferStatus(AssetTransferStatus.UPLOADED, message.conversationId, message.id)
                 assetRepository.deleteAssetLocally(content.remoteData.assetId)
-                assetRepository.deleteTemporaryPreview(content.preview, (updatedMessage.content as MessageContent.Asset).value.preview)
+                assetRepository.deleteTemporaryPreview(content.preview, updatedMessage.content.standaloneAsset()?.value?.preview)
                 messageSender.sendMessage(updatedMessage).onFailure {
                     messageSendFailureHandler.handleFailureAndUpdateMessageStatus(
                         failure = it,
@@ -127,6 +150,7 @@ internal class SendPendingAssetMessageUseCaseImpl(
     private suspend fun uploadAsset(
         conversationId: ConversationId,
         assetContent: AssetContent,
+        retainSource: Boolean,
     ): Either<CoreFailure, AssetContent> = withContext(dispatchers.io) {
         with(assetContent) {
 
@@ -154,6 +178,7 @@ internal class SendPendingAssetMessageUseCaseImpl(
                     conversationId = conversationId.toApi(),
                     filename = name,
                     filetype = mimeType,
+                    retainSource = retainSource,
                 ).flatMap { uploadResult ->
 
                     val (uploadedAssetId, sha256Key) = uploadResult

@@ -24,6 +24,10 @@ import com.wire.kalium.logic.data.asset.AssetRepository
 import com.wire.kalium.logic.data.message.PersistMessageUseCase
 import com.wire.kalium.logic.feature.asset.AudioNormalizedLoudnessBuilderMock
 import com.wire.kalium.logic.feature.asset.GetAssetMessageTransferStatusUseCase
+import com.wire.kalium.logic.feature.asset.GetMessageAssetUseCase
+import com.wire.kalium.logic.feature.message.ForwardAssetMessage
+import com.wire.kalium.logic.feature.message.ForwardMessageResult
+import com.wire.kalium.logic.feature.message.ValidateForwardTarget
 import com.wire.kalium.logic.sync.SendPendingAssetMessageUseCaseImpl
 import com.wire.kalium.messaging.sending.MessageSendFailureHandlerImpl
 import com.wire.kalium.messaging.sending.MessageSender
@@ -34,6 +38,7 @@ import com.wire.kalium.cryptography.utils.SHA256Key
 import com.wire.kalium.logic.configuration.FileSharingStatus
 import com.wire.kalium.logic.data.asset.AssetTransferStatus
 import com.wire.kalium.logic.data.asset.UploadedAssetId
+import com.wire.kalium.logic.data.conversation.ConversationRepository
 import com.wire.kalium.logic.data.id.QualifiedID
 import com.wire.kalium.logic.data.message.Message
 import com.wire.kalium.logic.data.message.MessageContent
@@ -85,6 +90,35 @@ import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ScheduleNewAssetMessageUseCaseTest {
+
+    @Test
+    fun forwardingRejectsFileSharingDenialsAndKnownMissingFilesBeforeStartingAnUpload() = runTest(testDispatcher.default) {
+        val cases = listOf(
+            FileSharingStatus.Value.Disabled to ForwardMessageResult.Rejection.ASSET_SHARING_DISABLED,
+            FileSharingStatus.Value.EnabledSome(listOf("jpg")) to ForwardMessageResult.Rejection.ASSET_TYPE_RESTRICTED,
+            FileSharingStatus.Value.EnabledAll to ForwardMessageResult.Rejection.SOURCE_ASSET_MISSING,
+        )
+        for ((sharing, rejection) in cases) {
+            val (arrangement, scheduler) = Arrangement(this)
+                .withObserveFileSharingStatusResult(sharing)
+                .withValidateAsseMimeTypeResult(false)
+                .arrange()
+            val download = mock<GetMessageAssetUseCase>()
+            val transferStatus = mock<GetAssetMessageTransferStatusUseCase>()
+            everySuspend { transferStatus(any(), any()) } returns AssetTransferStatus.NOT_FOUND
+            val validateTarget = ValidateForwardTarget(mock<ConversationRepository>(), { null.right() }, mock(), false)
+            val forward = ForwardAssetMessage(arrangement.messageRepository, download, transferStatus, scheduler, validateTarget)
+
+            val source = TestMessage.assetMessage()
+            val result = forward(source, TestMessage.ASSET_CONTENT.value, null, conversationId, false)
+
+            assertEquals(ForwardMessageResult.Rejected(rejection), result)
+            verifySuspend(VerifyMode.not) {
+                download(any(), any())
+                arrangement.persistNewAssetMessage(any(), any(), any(), any(), any())
+            }
+        }
+    }
 
     @Test
     fun givenAValidSendAssetMessageRequest_whenSendingAssetMessage_thenShouldReturnASuccessResult() = runTest(testDispatcher.default) {

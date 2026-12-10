@@ -418,6 +418,43 @@ class DeleteMessageUseCaseTest {
     }
 
     @Test
+    fun deletingAnOwnedForwardForEveryoneRemovesItsCopyWhileDeleteForMeKeepsTheRemoteFile() = runTest {
+        val asset = MESSAGE_ASSET_CONTENT.value.copy(
+            remoteData = DUMMY_ASSET_REMOTE_DATA.copy(assetId = "copied-blob", otrKey = ByteArray(32), sha256 = ByteArray(32)),
+            preview = null,
+        )
+        val origin = MessageContent.QuoteReference("source-message", ByteArray(32), false)
+        val message = TestMessage.TEXT_MESSAGE.copy(
+            content = MessageContent.Forward(MessageContent.Asset(asset), origin),
+            senderUserId = TestUser.SELF.id,
+            isSelfMessage = true,
+            status = Message.Status.Sent,
+        )
+        for (everyone in listOf(false, true)) {
+            val (arrangement, delete) = Arrangement(testKaliumDispatcher)
+                .withSendMessageSucceed()
+                .withCurrentClientId(SELF_CLIENT_ID)
+                .withSelfConversationIds(listOf(SELF_CONVERSATION_ID))
+                .withCompletedSlowSync()
+                .withMessageRepositoryMarkMessageAsDeletedSucceed()
+                .withAssetRepositoryDeleteAssetSucceed()
+                .arrange()
+            everySuspend { arrangement.messageRepository.getMessageById(any(), any()) } returns Either.Right(message)
+            everySuspend { arrangement.assetRepository.deleteMessageFiles(any(), any()) } returns Either.Right(Unit)
+
+            delete(TEST_CONVERSATION_ID, TEST_MESSAGE_UUID, everyone).toEither().shouldSucceed()
+
+            verifySuspend {
+                arrangement.assetRepository.deleteMessageFiles(message.conversationId, message.id)
+            }
+            verifySuspend(VerifyMode.exactly(if (everyone) 1 else 0)) {
+                arrangement.assetRepository.deleteAsset("copied-blob", asset.remoteData.assetDomain, asset.remoteData.assetToken)
+            }
+            verifySuspend(VerifyMode.not) { arrangement.assetRepository.deleteAsset(ASSET_ID.value, any(), any()) }
+        }
+    }
+
+    @Test
     fun givenOriginalAndPreviewShareKeyWithDifferentDomains_whenDeleting_thenDeleteBothRemoteAssets() = runTest {
         val (arrangement, deleteMessageUseCase) = Arrangement(testKaliumDispatcher)
             .withSendMessageSucceed()

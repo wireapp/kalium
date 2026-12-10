@@ -18,7 +18,10 @@
 
 package com.wire.kalium.logic.feature.message
 
+import com.wire.kalium.common.error.CoreFailure
+import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.functional.flatMap
+import com.wire.kalium.common.functional.mapLeft
 import com.wire.kalium.logic.sync.SyncStateObserver
 import com.wire.kalium.messaging.sending.MessageSendFailureHandler
 import com.wire.kalium.messaging.sending.MessageSendFailureHandlerImpl
@@ -31,6 +34,7 @@ import com.wire.kalium.cells.domain.usecase.PublishAttachmentsUseCase
 import com.wire.kalium.cells.domain.usecase.RemoveAttachmentDraftsUseCase
 import com.wire.kalium.logger.KaliumLogger
 import com.wire.kalium.logic.cache.SelfConversationIdProvider
+import com.wire.kalium.logic.data.message.Message
 import com.wire.kalium.logic.data.asset.AssetRepository
 import com.wire.kalium.logic.data.asset.KaliumFileSystem
 import com.wire.kalium.logic.data.client.ClientRepository
@@ -87,8 +91,11 @@ import com.wire.kalium.logic.feature.asset.ValidateAssetFileTypeUseCase
 import com.wire.kalium.logic.feature.asset.ValidateAssetFileTypeUseCaseImpl
 import com.wire.kalium.logic.feature.asset.upload.PersistNewAssetMessageUseCase
 import com.wire.kalium.logic.feature.asset.upload.PersistNewAssetMessageUseCaseImpl
+import com.wire.kalium.logic.feature.asset.upload.ScheduleNewAssetMessageResult
 import com.wire.kalium.logic.feature.asset.upload.ScheduleNewAssetMessageUseCase
 import com.wire.kalium.logic.feature.asset.upload.ScheduleNewAssetMessageUseCaseImpl
+import com.wire.kalium.logic.feature.asset.upload.standaloneAsset
+import com.wire.kalium.logic.feature.asset.upload.validateAssetSharing
 import com.wire.kalium.logic.feature.asset.upload.StartTrackedAssetUploadUseCase
 import com.wire.kalium.logic.feature.asset.upload.UploadAssetUseCase
 import com.wire.kalium.logic.feature.asset.upload.UploadAssetUseCaseImpl
@@ -354,6 +361,9 @@ public class MessageScope internal constructor(
             failureHandler = messageSendFailureHandler,
             dispatcher = dispatcher,
             scope = scope,
+            forwardAsset = ForwardAssetMessage(
+                messageRepository, getAssetMessage, getAssetMessageTransferStatus, scheduleAssetMessage, validateForwardTarget,
+            )::invoke,
         )
     }
 
@@ -404,6 +414,17 @@ public class MessageScope internal constructor(
             dispatcher
         )
 
+    private suspend fun validateForwardUpload(message: Message.Regular): Either<CoreFailure, Unit> {
+        val asset = checkNotNull(message.content.standaloneAsset()).value
+        return validateAssetSharing(observeFileSharingStatusUseCase, validateAssetMimeTypeUseCase, asset.name.orEmpty(), asset.mimeType)
+            .mapLeft { failure ->
+                when (failure) {
+                    is ScheduleNewAssetMessageResult.Failure.Generic -> failure.coreFailure
+                    else -> CoreFailure.Unknown(IllegalStateException("Forward asset upload blocked by file-sharing policy"))
+                }
+            }
+    }
+
     internal val sendPendingAssetMessage: SendPendingAssetMessageUseCase
         get() = SendPendingAssetMessageUseCaseImpl(
             assetRepository = assetRepository,
@@ -413,6 +434,7 @@ public class MessageScope internal constructor(
             messageSender = messageSender,
             messageSendFailureHandler = messageSendFailureHandler,
             audioNormalizedLoudnessBuilder = audioNormalizedLoudnessBuilder,
+            validateForwardUpload = ::validateForwardUpload,
         )
 
     public val retryFailedMessage: RetryFailedMessageUseCase
@@ -426,7 +448,8 @@ public class MessageScope internal constructor(
             dispatcher,
             messageSender,
             updateAssetMessageTransferStatus,
-            getAssetMessageTransferStatus
+            getAssetMessageTransferStatus,
+            ::validateForwardUpload,
         )
 
     public val retryFailedMessageAndAwait: RetryFailedMessageAndAwaitUseCase

@@ -62,13 +62,19 @@ internal class MessageInsertExtensionImpl(
     @Suppress("ReturnCount", "CyclomaticComplexMethod")
     override suspend fun updateAssetMessageIfValid(message: MessageEntity): Boolean {
         if (message !is MessageEntity.Regular) return false
-        val content = message.content as? MessageEntityContent.Asset ?: return false
+        val forward = message.content as? MessageEntityContent.Forward
+        val content = (forward?.body ?: message.content) as? MessageEntityContent.Asset ?: return false
+        if (forward != null && (message.senderUserId != selfUserIDEntity || !content.hasValidRemoteData())) return false
         if (!content.hasValidRemoteData() && content.assetPreview == null) return false
         // Read only the identity and asset fields, once, while the caller owns the write transaction.
         val existing = messagesQueries.selectAssetMessageUpdateState(message.id, message.conversationId).awaitAsOneOrNull()
             ?: return false
         if (message.senderUserId != existing.sender_user_id || message.senderClientId != existing.sender_client_id) return false
+        if (contentTypeOf(message.content) != existing.content_type) return false
         val missingOriginal = existing.asset_id.isEmpty() || existing.asset_otr_key.isEmpty() || existing.asset_sha256.isEmpty()
+        if (forward != null && (!missingOriginal || existing.status != MessageEntity.Status.PENDING ||
+                existing.visibility != MessageEntity.Visibility.VISIBLE)
+        ) return false
         val updateOriginal = content.hasValidRemoteData() && missingOriginal
         val updatePreview = content.assetPreview != null && content.assetId == existing.asset_id &&
             content.assetPreview != assetPreviewEntity(
@@ -168,6 +174,11 @@ internal class MessageInsertExtensionImpl(
                     message.id, message.conversationId, content.metadata.bodyType, Json.encodeToString(content.metadata)
                 )
                 insertMessageContent(message, content.body)
+                if (content.body is MessageEntityContent.Asset && !content.body.hasValidRemoteData() &&
+                    message.status == MessageEntity.Status.PENDING && message.senderUserId == selfUserIDEntity
+                ) {
+                    messagesQueries.markStagedForwardAsset(message.id, message.conversationId)
+                }
                 content.attachments.forEachIndexed { index, asset ->
                     messagesQueries.insertForwardAttachment(
                         message.id,

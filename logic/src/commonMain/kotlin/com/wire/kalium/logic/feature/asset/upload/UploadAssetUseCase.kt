@@ -111,8 +111,8 @@ internal class UploadAssetUseCaseImpl(
                 audioNormalizedLoudness = audioNormalizedLoudnessDeferred.await()
             )
             val updatedMessage = message.copy(
-                content = MessageContent.Asset(
-                    value = updatedAssetMessageContent.toAssetContent()
+                content = message.content.withUploadedAsset(
+                    MessageContent.Asset(updatedAssetMessageContent.toAssetContent())
                 ),
                 expectsReadConfirmation = message.expectsReadConfirmation
             )

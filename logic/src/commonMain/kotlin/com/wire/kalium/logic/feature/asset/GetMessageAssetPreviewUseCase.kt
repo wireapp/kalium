@@ -25,7 +25,7 @@ import com.wire.kalium.common.functional.flatMap
 import com.wire.kalium.common.functional.fold
 import com.wire.kalium.logic.data.asset.AssetRepository
 import com.wire.kalium.logic.data.id.ConversationId
-import com.wire.kalium.logic.data.message.MessageContent
+import com.wire.kalium.logic.feature.asset.upload.standaloneAsset
 import com.wire.kalium.logic.data.message.MessageRepository
 import com.wire.kalium.logic.data.message.hasValidPendingData
 import com.wire.kalium.logic.data.message.hasValidRemoteData
@@ -61,7 +61,7 @@ internal class GetMessageAssetPreviewUseCaseImpl(
         messageRepository.getMessageById(conversationId, messageId).fold(
             { MessageAssetResult.Failure(it, false) },
             { message ->
-                val preview = (message.content as? MessageContent.Asset)?.value?.preview
+                val preview = message.content.standaloneAsset()?.value?.preview
                 val actualPreviewAssetId = preview?.remoteData?.let { AssetId(it.assetId, it.assetDomain.orEmpty()) }
                 val unexpectedPreview = expectedPreviewAssetId != null && expectedPreviewAssetId != actualPreviewAssetId
                 val validPreview = preview?.let { it.hasValidRemoteData() || it.hasValidPendingData() } == true

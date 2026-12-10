@@ -180,10 +180,12 @@ class MessageSenderImpl(
                         current.status != Message.Status.Pending -> Either.Right(null)
                     else -> Either.Right(
                         message.copy(
-                            // Keep prepared asset metadata, but use the latest persisted text.
-                            content = if (message.content is MessageContent.Text && current.content is MessageContent.Text) {
-                                current.content
-                            } else message.content,
+                            // A forward must use its durable copy, including the asset reference committed after upload.
+                            content = when {
+                                message.content is MessageContent.Forward -> current.content
+                                message.content is MessageContent.Text && current.content is MessageContent.Text -> current.content
+                                else -> message.content
+                            },
                             clientCreatedAtMillis = current.clientCreatedAtMillis
                         )
                     )

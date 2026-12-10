@@ -31,6 +31,8 @@ import com.wire.kalium.logger.KaliumLogger.Companion.ApplicationFlow.ASSETS
 import com.wire.kalium.logger.KaliumLogger.Companion.ApplicationFlow.MESSAGES
 import com.wire.kalium.logic.cache.SelfConversationIdProvider
 import com.wire.kalium.logic.data.asset.distinctRemoteAssets
+import com.wire.kalium.logic.data.message.hasValidRemoteData
+import com.wire.kalium.logic.feature.asset.upload.standaloneAsset
 import com.wire.kalium.logic.data.asset.AssetRepository
 import com.wire.kalium.logic.data.conversation.ClientId
 import com.wire.kalium.logic.data.id.ConversationId
@@ -241,13 +243,14 @@ public class DeleteMessageUseCase internal constructor(
     }
 
     private suspend fun deleteMessageAsset(message: Message, deleteForEveryone: Boolean) {
-        if (message.content is MessageContent.Forward) {
+        val copied = message.content is MessageContent.Forward
+        val assetContent = message.content.standaloneAsset()?.value
+        if (copied) {
             assetRepository.deleteMessageFiles(message.conversationId, message.id).onFailure {
                 kaliumLogger.withFeatureId(ASSETS).w("Forwarded asset cleanup failed: $it")
             }
-            return
+            if (!deleteForEveryone || message.senderUserId != selfUserId || assetContent?.hasValidRemoteData() != true) return
         }
-        val assetContent = (message.content as? MessageContent.Asset)?.value
         assetContent.distinctRemoteAssets()
             .forEach { assetToRemove ->
                 assetRepository.deleteAsset(

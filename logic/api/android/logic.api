@@ -6366,7 +6366,10 @@ public final class com/wire/kalium/logic/feature/message/ForwardMessageResult$Re
 }
 
 public final class com/wire/kalium/logic/feature/message/ForwardMessageResult$Rejection : java/lang/Enum {
+	public static final field ASSET_SHARING_DISABLED Lcom/wire/kalium/logic/feature/message/ForwardMessageResult$Rejection;
+	public static final field ASSET_TYPE_RESTRICTED Lcom/wire/kalium/logic/feature/message/ForwardMessageResult$Rejection;
 	public static final field SAME_CONVERSATION Lcom/wire/kalium/logic/feature/message/ForwardMessageResult$Rejection;
+	public static final field SOURCE_ASSET_MISSING Lcom/wire/kalium/logic/feature/message/ForwardMessageResult$Rejection;
 	public static final field SOURCE_NOT_FORWARDABLE Lcom/wire/kalium/logic/feature/message/ForwardMessageResult$Rejection;
 	public static final field SOURCE_UNAVAILABLE Lcom/wire/kalium/logic/feature/message/ForwardMessageResult$Rejection;
 	public static final field TARGET_CANNOT_POST Lcom/wire/kalium/logic/feature/message/ForwardMessageResult$Rejection;

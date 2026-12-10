@@ -12,10 +12,12 @@ import com.wire.kalium.logic.data.conversation.ConversationDetails
 import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.id.CurrentClientIdProvider
 import com.wire.kalium.logic.data.user.UserId
+import com.wire.kalium.logic.data.message.AssetContent
 import com.wire.kalium.logic.data.message.Message
 import com.wire.kalium.logic.data.message.MessageContent
 import com.wire.kalium.logic.data.message.MessageRepository
 import com.wire.kalium.logic.data.message.PersistMessageUseCase
+import com.wire.kalium.logic.data.message.hasValidRemoteData
 import com.wire.kalium.logic.data.message.isSuccessfullySent
 import com.wire.kalium.logic.data.message.isValidForwardMentionRange
 import com.wire.kalium.logic.data.properties.UserPropertyRepository
@@ -31,7 +33,7 @@ import kotlinx.coroutines.flow.first
 import kotlin.time.Clock
 import kotlin.uuid.Uuid
 
-/** Sends a durable copy of a text message to one conversation. Delivery runs in the session scope. */
+/** Sends a durable copy of a message to one conversation. Delivery runs in the session scope. */
 @Suppress("LongParameterList")
 public class ForwardMessageUseCase internal constructor(
     private val messageRepository: MessageRepository,
@@ -46,6 +48,9 @@ public class ForwardMessageUseCase internal constructor(
     private val failureHandler: MessageSendFailureHandler,
     private val dispatcher: KaliumDispatcher,
     private val scope: CoroutineScope,
+    private val forwardAsset: suspend (
+        Message.Regular, AssetContent, MessageContent.QuoteReference?, ConversationId, Boolean,
+    ) -> ForwardMessageResult,
 ) {
     /** Use the current message ID when forwarding an edited message. */
     @Suppress("ReturnCount")
@@ -68,52 +73,55 @@ public class ForwardMessageUseCase internal constructor(
 
             is Either.Right -> result.value
         }
-        val content = source.toTextForward()
+        val regular = (source as? Message.Regular)?.takeIf { it.isEligibleToForward() }
+            ?: return@async ForwardMessageResult.Rejected(ForwardMessageResult.Rejection.SOURCE_NOT_FORWARDABLE)
+        val content = regular.toForward()
             ?: return@async ForwardMessageResult.Rejected(ForwardMessageResult.Rejection.SOURCE_NOT_FORWARDABLE)
 
         when (val target = validateTarget(targetConversationId)) {
             is Either.Left -> ForwardMessageResult.Failed(target.value)
             is Either.Right -> when (val eligibility = target.value) {
                 is ForwardTarget.Rejected -> ForwardMessageResult.Rejected(eligibility.reason)
-                is ForwardTarget.Allowed -> send(content, eligibility.details)
+                is ForwardTarget.Allowed -> {
+                    val receipts = readReceipts(eligibility.details)
+                    val asset = content.body as? MessageContent.Asset
+                    if (asset == null) send(content, eligibility.details, receipts)
+                    else forwardAsset(regular, asset.value, content.origin, targetConversationId, receipts)
+                }
             }
         }
     }.await()
 
-    @Suppress("ReturnCount")
-    private fun Message.toTextForward(): MessageContent.Forward? {
-        if (this !is Message.Regular || visibility != Message.Visibility.VISIBLE || expirationData != null ||
-            !status.isSuccessfullySent()
-        ) return null
-
+    private fun Message.Regular.toForward(): MessageContent.Forward? {
         val previousForward = content as? MessageContent.Forward
-        val text = (previousForward?.body ?: content) as? MessageContent.Text ?: return null
-        if (text.value.isEmpty()) return null
-
+        val sourceBody = previousForward?.body ?: content
+        val body = when (sourceBody) {
+            is MessageContent.Text -> MessageContent.Text(sourceBody.value.takeIf(String::isNotEmpty) ?: return null)
+            is MessageContent.Asset -> sourceBody.takeIf { it.value.isCompleteForForwarding() } ?: return null
+            else -> return null
+        }
         val origin = if (previousForward != null) {
             previousForward.origin
         } else {
             MessageContent.QuoteReference(
                 quotedMessageId = id,
-                quotedMessageSha256 = messageContentEncoder.encodeMessageContent(date, text)?.sha256Digest,
+                quotedMessageSha256 = messageContentEncoder.encodeMessageContent(date, body)?.sha256Digest,
                 isVerified = false,
             )
         }
-        return MessageContent.Forward(
-            body = MessageContent.Text(text.value),
-            origin = origin,
-            displayMentions = (previousForward?.displayMentions ?: text.mentions).filter {
-                text.value.isValidForwardMentionRange(it.start, it.length)
-            },
-        )
+        val mentions = if (sourceBody is MessageContent.Text) {
+            (previousForward?.displayMentions ?: sourceBody.mentions).filter {
+                sourceBody.value.isValidForwardMentionRange(it.start, it.length)
+            }
+        } else emptyList()
+        return MessageContent.Forward(body, origin, mentions)
     }
 
-    private suspend fun send(content: MessageContent.Forward, target: ConversationDetails): ForwardMessageResult {
-        val receipts = if (target is ConversationDetails.Group) {
-            target.conversation.receiptMode == Conversation.ReceiptMode.ENABLED
-        } else {
-            userPropertyRepository.getReadReceiptsStatus()
-        }
+    private suspend fun readReceipts(target: ConversationDetails): Boolean =
+        if (target is ConversationDetails.Group) target.conversation.receiptMode == Conversation.ReceiptMode.ENABLED
+        else userPropertyRepository.getReadReceiptsStatus()
+
+    private suspend fun send(content: MessageContent.Forward, target: ConversationDetails, receipts: Boolean): ForwardMessageResult {
         val clientId = when (val result = currentClientIdProvider()) {
             is Either.Left -> return ForwardMessageResult.Failed(result.value)
             is Either.Right -> result.value
@@ -169,9 +177,18 @@ public sealed interface ForwardMessageResult {
     public enum class Rejection {
         SOURCE_UNAVAILABLE,
         SOURCE_NOT_FORWARDABLE,
+        SOURCE_ASSET_MISSING,
+        ASSET_SHARING_DISABLED,
+        ASSET_TYPE_RESTRICTED,
         SAME_CONVERSATION,
         TARGET_UNAVAILABLE,
         TARGET_CANNOT_POST,
         TARGET_REQUIRES_SELF_DELETION,
     }
 }
+
+internal fun Message.Regular.isEligibleToForward(): Boolean =
+    visibility == Message.Visibility.VISIBLE && expirationData == null && status.isSuccessfullySent()
+
+internal fun AssetContent.isCompleteForForwarding(): Boolean =
+    hasValidRemoteData() && sizeInBytes >= 0 && mimeType.isNotBlank()

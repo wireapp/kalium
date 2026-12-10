@@ -104,7 +104,11 @@ internal class ScheduleNewAssetMessageUseCaseImpl(
             is StartTrackedAssetUploadResult.Failure -> result.reason
         }
 
-    internal suspend fun startTracked(asset: AssetUploadParams, messageId: String): StartTrackedAssetUploadResult {
+    internal suspend fun startTracked(
+        asset: AssetUploadParams,
+        messageId: String,
+        forward: ForwardAssetUpload? = null,
+    ): StartTrackedAssetUploadResult {
         val writtenAtMillis = Clock.System.now().toEpochMilliseconds()
         validateAsset(asset).onFailure { return StartTrackedAssetUploadResult.Failure(it) }
         slowSyncRepository.slowSyncStatus.first { it is SlowSyncStatus.Complete }
@@ -112,7 +116,7 @@ internal class ScheduleNewAssetMessageUseCaseImpl(
         var operation: TrackedAssetUpload? = null
         return try {
             withContext(dispatcher.io) {
-                persistNewAssetMessage(messageId, userId, asset, writtenAtMillis)
+                persistNewAssetMessage(messageId, userId, asset, writtenAtMillis, forward)
                     .onFailure {
                         updateAssetMessageTransferStatus(AssetTransferStatus.FAILED_UPLOAD, asset.conversationId, messageId)
                         messageSendFailureHandler.handleFailureAndUpdateMessageStatus(
@@ -219,7 +223,7 @@ internal class ScheduleNewAssetMessageUseCaseImpl(
             currentCoroutineContext()[AssetMessageSendReceipt]?.succeeded = true
             return false
         }
-        val content = persisted?.content as? MessageContent.Asset
+        val content = persisted?.content?.standaloneAsset()
         val assetUploaded = content?.value?.remoteData?.sha256?.isNotEmpty() == true
         updateAssetMessageTransferStatus(
             if (assetUploaded) AssetTransferStatus.UPLOADED else AssetTransferStatus.FAILED_UPLOAD,
@@ -237,7 +241,7 @@ internal class ScheduleNewAssetMessageUseCaseImpl(
         // The upload may have succeeded even when message sending failed. Reuse its persisted remote data.
         messageRepository.getMessageById(originalMessage.conversationId, originalMessage.id).flatMap { persisted ->
             val message = persisted as? Message.Regular
-            val content = message?.content as? MessageContent.Asset
+            val content = message?.content?.standaloneAsset()
             if (message == null || content == null) {
                 CoreFailure.Unknown(IllegalStateException("Asset message is unavailable for retry")).left()
             } else if (message.status.isSuccessfullySent()) {
@@ -255,7 +259,7 @@ internal class ScheduleNewAssetMessageUseCaseImpl(
                     // A different attempt may have uploaded between our first read and this claim.
                     messageRepository.getMessageById(message.conversationId, message.id).flatMap { latest ->
                         val current = latest as? Message.Regular
-                        val assetContent = current?.content as? MessageContent.Asset
+                        val assetContent = current?.content?.standaloneAsset()
                         if (current == null || assetContent == null) {
                             CoreFailure.Unknown(IllegalStateException("Claimed asset message is unavailable")).left()
                         } else if (current.status.isSuccessfullySent()) {
@@ -277,7 +281,10 @@ internal class ScheduleNewAssetMessageUseCaseImpl(
         }
 
     private suspend fun validateAsset(asset: AssetUploadParams): Either<Failure, Unit> =
-        validateAssetSharing(observeFileSharingStatus, validateAssetFileUseCase, asset.assetName, asset.assetMimeType)
+        validateSharing(asset.assetName, asset.assetMimeType)
+
+    internal suspend fun validateSharing(assetName: String, mimeType: String): Either<Failure, Unit> =
+        validateAssetSharing(observeFileSharingStatus, validateAssetFileUseCase, assetName, mimeType)
 
     private companion object {
         const val TYPE = "Asset"

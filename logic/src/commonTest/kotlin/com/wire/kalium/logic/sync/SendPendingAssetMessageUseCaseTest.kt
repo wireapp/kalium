@@ -64,8 +64,39 @@ import okio.Path.Companion.toPath
 import okio.buffer
 import okio.use
 import kotlin.test.Test
+import kotlin.test.assertIs
 
 class SendPendingAssetMessageUseCaseTest {
+
+    @Test
+    fun recoversAnInterruptedForwardUploadAndSendsItsOriginalEnvelope() = runTest {
+        val path = fakeKaliumFileSystem.providePersistentAssetPath("copy.pdf")
+        val staged = ASSET_CONTENT.copy(value = ASSET_CONTENT.value.copy(name = "copy.pdf", mimeType = "application/pdf"))
+        val origin = MessageContent.QuoteReference("83ee97e6-f4e9-4ad9-bc4b-ef0053a82eb7", ByteArray(32), false)
+        val forward = MessageContent.Forward(staged, origin)
+        val message = assetMessage().copy(content = forward)
+        val (arrangement, useCase) = Arrangement()
+            .withGetAssetMessageTransferStatus(AssetTransferStatus.NOT_DOWNLOADED)
+            .withUpdateAssetMessageTransferStatus(UpdateTransferStatusResult.Success)
+            .withFetchPrivateDecodedAsset(Either.Right(path))
+            .withPersistMessage(Either.Right(Unit))
+            .withSendMessage(Either.Right(Unit))
+            .arrange()
+        everySuspend {
+            arrangement.assetRepository.uploadAndPersistPrivateAsset(any(), path, any(), any(), any(), any(), any(), true)
+        } returns Either.Right(UploadedAssetId("copied-blob", "domain", null) to SHA256Key(ByteArray(32)))
+
+        assertIs<Either.Right<Unit>>(useCase(message))
+
+        val expectedBody = staged.copy(value = staged.value.copy(
+            remoteData = staged.value.remoteData.copy(assetId = "copied-blob", assetDomain = "domain", sha256 = ByteArray(32))
+        ))
+        val expected = message.copy(content = forward.copy(body = expectedBody))
+        verifySuspend {
+            arrangement.persistMessage(expected)
+            arrangement.messageSender.sendMessage(expected, any())
+        }
+    }
 
     @Test
     fun givenFailedUploadStatus_whenInvoked_thenFetchesLocalAssetAndUploads() = runTest {

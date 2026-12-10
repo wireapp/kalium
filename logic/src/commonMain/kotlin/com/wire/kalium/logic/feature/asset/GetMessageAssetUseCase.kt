@@ -32,11 +32,13 @@ import com.wire.kalium.logic.data.asset.AssetTransferStatus
 import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.id.QualifiedID
 import com.wire.kalium.logic.data.message.AssetContent
+import com.wire.kalium.logic.feature.asset.upload.standaloneAsset
 import com.wire.kalium.logic.data.message.MessageContent
 import com.wire.kalium.logic.data.message.MessageRepository
 import com.wire.kalium.logic.data.user.UserRepository
 import com.wire.kalium.logic.sync.receiver.asset.AudioNormalizedLoudnessScheduler
 import com.wire.kalium.network.exceptions.KaliumException
+import com.wire.kalium.network.exceptions.isNotFound
 import com.wire.kalium.network.exceptions.isNotFoundLabel
 import com.wire.kalium.util.KaliumDispatcher
 import kotlinx.coroutines.CompletableDeferred
@@ -82,7 +84,7 @@ internal class GetMessageAssetUseCaseImpl(
             kaliumLogger.e("There was an error retrieving the asset message ${messageId.obfuscateId()}")
             CompletableDeferred(MessageAssetResult.Failure(it, false))
         }, { message ->
-            when (val content = message.content) {
+            when (val content = message.content.standaloneAsset()) {
                 is MessageContent.Asset -> {
                     // TODO isIncompleteImage should be used here for incomplete messages
                     val assetMetadata = with(content.value.remoteData) {
@@ -122,10 +124,9 @@ internal class GetMessageAssetUseCaseImpl(
                             ).fold({
                                 kaliumLogger.e("There was an error downloading asset with id => ${assetMetadata.assetKey.obfuscateId()}")
                                 // This should be called if there is an issue while downloading the asset
-                                if (it is NetworkFailure.ServerMiscommunication &&
-                                    it.kaliumException is KaliumException.InvalidRequestError
-                                    && (it.kaliumException as KaliumException.InvalidRequestError).isNotFoundLabel()
-                                ) {
+                                val invalidRequest = (it as? NetworkFailure.ServerMiscommunication)
+                                    ?.kaliumException as? KaliumException.InvalidRequestError
+                                if (invalidRequest != null && (invalidRequest.isNotFound() || invalidRequest.isNotFoundLabel())) {
                                     updateAssetMessageTransferStatus(AssetTransferStatus.NOT_FOUND, conversationId, messageId)
                                 } else {
                                     updateAssetMessageTransferStatus(AssetTransferStatus.FAILED_DOWNLOAD, conversationId, messageId)

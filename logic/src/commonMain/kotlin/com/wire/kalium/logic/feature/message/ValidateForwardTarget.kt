@@ -13,6 +13,7 @@ import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.id.SelfTeamIdProvider
 import com.wire.kalium.logic.data.message.Message
 import com.wire.kalium.logic.data.message.MessageContent
+import com.wire.kalium.logic.data.message.hasValidRemoteData
 import com.wire.kalium.logic.feature.message.ForwardMessageResult.Rejection
 import com.wire.kalium.logic.feature.selfDeletingMessages.ObserveSelfDeletionTimerSettingsForConversationUseCase
 import kotlinx.coroutines.flow.first
@@ -52,7 +53,12 @@ internal class ValidateForwardTarget(
 
     suspend fun prepareForDelivery(message: Message.Sendable): Either<CoreFailure, Message.Sendable> {
         val content = message.content as? MessageContent.Forward ?: return Either.Right(message)
-        if (content.body !is MessageContent.Text || message.expirationData != null) {
+        val validBody = when (val body = content.body) {
+            is MessageContent.Text -> body.value.isNotEmpty()
+            is MessageContent.Asset -> body.value.hasValidRemoteData()
+            else -> false
+        }
+        if (!validBody || message.expirationData != null) {
             return Either.Left(CoreFailure.Unknown(IllegalStateException("Unsupported outgoing forward")))
         }
 

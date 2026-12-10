@@ -48,6 +48,9 @@ import com.wire.kalium.logic.data.message.isSuccessfullySent
 import com.wire.kalium.logic.data.message.MessageContent
 import com.wire.kalium.logic.data.message.MessageRepository
 import com.wire.kalium.logic.data.message.PersistMessageUseCase
+import com.wire.kalium.logic.data.message.hasValidRemoteData
+import com.wire.kalium.logic.feature.asset.upload.standaloneAsset
+import com.wire.kalium.logic.feature.asset.upload.withUploadedAsset
 import com.wire.kalium.logic.data.message.getType
 import com.wire.kalium.logic.feature.asset.GetAssetMessageTransferStatusUseCase
 import com.wire.kalium.logic.feature.asset.UpdateAssetMessageTransferStatusUseCase
@@ -75,6 +78,7 @@ public class RetryFailedMessageUseCase internal constructor(
     private val messageSender: MessageSender,
     private val updateAssetMessageTransferStatus: UpdateAssetMessageTransferStatusUseCase,
     private val getAssetMessageTransferStatusUseCase: GetAssetMessageTransferStatusUseCase,
+    private val validateForwardUpload: suspend (Message.Regular) -> Either<CoreFailure, Unit> = { Unit.right() },
 ) {
 
     /**
@@ -202,8 +206,9 @@ public class RetryFailedMessageUseCase internal constructor(
     ): Either<CoreFailure, Unit> {
         if (message.status.isSuccessfullySent()) return Unit.right()
         val content = message.content
+        val asset = content.standaloneAsset()
         return when {
-            message is Message.Regular && content is MessageContent.Asset -> retrySendingAssetMessage(message, content.value, send)
+            message is Message.Regular && asset != null -> retrySendingAssetMessage(message, asset.value, send)
             message is Message.Regular && message.editStatus is Message.EditStatus.Edited -> retrySendingEditMessage(message, send)
             message is Message.Regular && content is MessageContent.Multipart -> retrySendingMultipartMessage(message, send)
             message is Message.Sendable -> send(message)
@@ -216,11 +221,11 @@ public class RetryFailedMessageUseCase internal constructor(
         // Never turn an acknowledged persisted send into a retryable failure during cleanup.
         val persisted = messageRepository.getMessageById(message.conversationId, message.id).getOrNull()
         if (persisted?.status?.isSuccessfullySent() == true) return
-        if (message.content is MessageContent.Asset &&
+        if (message.content.standaloneAsset() != null &&
             getAssetMessageTransferStatusUseCase(message.conversationId, message.id) != AssetTransferStatus.UPLOADED
         ) {
             // Remote data is persisted before UPLOADED; cancellation can interrupt between those writes.
-            val content = persisted?.content as? MessageContent.Asset
+            val content = persisted?.content?.standaloneAsset()
             val uploaded = content?.value?.remoteData?.sha256?.isNotEmpty() == true
             updateAssetMessageTransferStatus(
                 if (uploaded) AssetTransferStatus.UPLOADED else AssetTransferStatus.FAILED_UPLOAD,
@@ -252,6 +257,14 @@ public class RetryFailedMessageUseCase internal constructor(
         content: AssetContent,
         send: suspend (Message.Sendable) -> Either<CoreFailure, Unit>,
     ): Either<CoreFailure, Unit> {
+        if (message.content is MessageContent.Forward) {
+            if (content.hasValidRemoteData()) {
+                updateAssetMessageTransferStatus(AssetTransferStatus.UPLOADED, message.conversationId, message.id)
+                return send(message)
+            }
+            val validation = validateForwardUpload(message)
+            if (validation is Either.Left) return validation
+        }
         val assetTransferStatus = getAssetMessageTransferStatusUseCase(message.conversationId, message.id)
 
         return when (assetTransferStatus) {
@@ -259,7 +272,7 @@ public class RetryFailedMessageUseCase internal constructor(
                 updateAssetMessageTransferStatus(AssetTransferStatus.UPLOAD_IN_PROGRESS, message.conversationId, message.id)
                 retryUploadingAsset(message.conversationId, content)
                     .flatMap { uploadedAssetContent ->
-                        message.copy(content = MessageContent.Asset(value = uploadedAssetContent)).let { updatedMessage ->
+                        message.copy(content = message.content.withUploadedAsset(MessageContent.Asset(uploadedAssetContent))).let { updatedMessage ->
                             withContext(NonCancellable) {
                                 persistMessage(updatedMessage).onSuccess {
                                     assetRepository.deleteAssetLocally(content.remoteData.assetId)

@@ -102,6 +102,30 @@ class GetMessageAssetUseCaseTest {
     }
 
     @Test
+    fun loadsAForwardedAssetFromCacheOrDownloadsItsCopiedBlob() = runTest(testDispatcher.default) {
+        val conversation = ConversationId("target", "example.com")
+        val messageId = "forward-id"
+        val path = "copied-asset".toPath()
+        for (cached in listOf(true, false)) {
+            val (arrangement, getAsset) = getSuccessfulFlowArrangement(conversation, messageId, path)
+                .withFetchDecodedAsset(if (cached) Either.Right(path) else Either.Left(StorageFailure.DataNotFound))
+                .arrange()
+            val message = arrangement.mockedImageMessage
+            everySuspend { arrangement.messageRepository.getMessageById(conversation, messageId) } returns
+                Either.Right(message.copy(content = MessageContent.Forward(message.content as MessageContent.Asset, null)))
+
+            val result = getAsset(conversation, messageId).await()
+            assertTrue(result is MessageAssetResult.Success)
+            assertEquals(path, result.decodedAssetPath)
+            verifySuspend(VerifyMode.exactly(if (cached) 0 else 1)) {
+                arrangement.assetDataSource.fetchPrivateDecodedAsset(
+                    arrangement.mockedImageContent.remoteData.assetId, any(), any(), any(), any(), any(), any(), true,
+                )
+            }
+        }
+    }
+
+    @Test
     fun givenACallToGetAMessageAsset_whenThereIsAMessageRepositoryError_thenShouldReturnAFailureResult() = runTest(testDispatcher.default) {
         // Given
         val someConversationId = ConversationId("some-conversation-id", "some-domain.com")

@@ -117,7 +117,8 @@ internal interface AssetRepository {
         assetDomain: String?,
         decodedDataPath: Path,
         assetDataSize: Long,
-        extension: String?
+        extension: String?,
+        retainSource: Boolean = false,
     ): Either<CoreFailure, Path>
 
     /** Copies a caller-owned preview into the cache without ever deleting the source. */
@@ -317,16 +318,8 @@ internal class AssetDataSource(
                     .map { assetMapper.fromApiUploadResponseToDomainModel(assetResponse) }
             }
 
-    override suspend fun persistAsset(
-        assetId: String,
-        assetDomain: String?,
-        decodedDataPath: Path,
-        assetDataSize: Long,
-        extension: String?
-    ): Either<CoreFailure, Path> = persistAsset(assetId, assetDomain, decodedDataPath, assetDataSize, extension, retainSource = false)
-
     @Suppress("LongParameterList")
-    private suspend fun persistAsset(
+    override suspend fun persistAsset(
         assetId: String,
         assetDomain: String?,
         decodedDataPath: Path,

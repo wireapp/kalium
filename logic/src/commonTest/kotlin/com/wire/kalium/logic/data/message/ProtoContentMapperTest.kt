@@ -110,6 +110,29 @@ class ProtoContentMapperTest {
     }
 
     @Test
+    fun encodesAssetForwardWithTheNewBlobAndTargetSettings() {
+        val body = assertIs<MessageContent.Forward>(
+            decodeForward(Forward(content = Forward.Content.Asset(forwardedAsset("copied-blob")))).messageContent
+        ).body
+        val origin = MessageContent.QuoteReference("83ee97e6-f4e9-4ad9-bc4b-ef0053a82eb7", ByteArray(32) { 3 }, false)
+        val content = MessageContent.Forward(body, origin)
+        val encoded = protoContentMapper.encodeToProtobuf(
+            ProtoContent.Readable("copy-message", content, true, Conversation.LegalHoldStatus.ENABLED)
+        )
+
+        val wireMessage = GenericMessage.decodeFromByteArray(encoded.data)
+        val wireForward = assertIs<GenericMessage.Content.Forward>(wireMessage.content).value
+        val wireAsset = assertIs<Forward.Content.Asset>(wireForward.content).value
+        assertEquals("copy-message", wireMessage.messageId)
+        assertEquals(UnknownStrategy.DISCARD_AND_WARN, wireMessage.unknownStrategy)
+        assertEquals(true, wireAsset.expectsReadConfirmation)
+        assertEquals(LegalHoldStatus.ENABLED, wireAsset.legalHoldStatus)
+        assertEquals("copied-blob", wireAsset.uploaded?.assetId)
+        val decoded = assertIs<ProtoContent.Readable>(protoContentMapper.decodeFromProtobuf(encoded))
+        assertEquals(content, decoded.messageContent)
+    }
+
+    @Test
     fun decodesForwardedTextWithExpiryOriginAndDisplayOnlyMentions() {
         val everyone = Mention(start = 8, length = 9, everyone = true)
         val sam = Mention(start = 3, length = 4, qualifiedUserId = QualifiedUserId("sam", "example.com"))

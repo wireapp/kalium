@@ -3491,7 +3491,10 @@ sealed interface com.wire.kalium.logic.feature.meeting/MeetingSaveWarning { // c
 
 sealed interface com.wire.kalium.logic.feature.message/ForwardMessageResult { // com.wire.kalium.logic.feature.message/ForwardMessageResult|null[0]
     final enum class Rejection : kotlin/Enum<com.wire.kalium.logic.feature.message/ForwardMessageResult.Rejection> { // com.wire.kalium.logic.feature.message/ForwardMessageResult.Rejection|null[0]
+        enum entry ASSET_SHARING_DISABLED // com.wire.kalium.logic.feature.message/ForwardMessageResult.Rejection.ASSET_SHARING_DISABLED|null[0]
+        enum entry ASSET_TYPE_RESTRICTED // com.wire.kalium.logic.feature.message/ForwardMessageResult.Rejection.ASSET_TYPE_RESTRICTED|null[0]
         enum entry SAME_CONVERSATION // com.wire.kalium.logic.feature.message/ForwardMessageResult.Rejection.SAME_CONVERSATION|null[0]
+        enum entry SOURCE_ASSET_MISSING // com.wire.kalium.logic.feature.message/ForwardMessageResult.Rejection.SOURCE_ASSET_MISSING|null[0]
         enum entry SOURCE_NOT_FORWARDABLE // com.wire.kalium.logic.feature.message/ForwardMessageResult.Rejection.SOURCE_NOT_FORWARDABLE|null[0]
         enum entry SOURCE_UNAVAILABLE // com.wire.kalium.logic.feature.message/ForwardMessageResult.Rejection.SOURCE_UNAVAILABLE|null[0]
         enum entry TARGET_CANNOT_POST // com.wire.kalium.logic.feature.message/ForwardMessageResult.Rejection.TARGET_CANNOT_POST|null[0]

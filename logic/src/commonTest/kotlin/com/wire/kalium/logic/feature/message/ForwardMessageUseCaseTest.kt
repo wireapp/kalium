@@ -12,6 +12,7 @@ import com.wire.kalium.logic.data.conversation.ConversationDetails
 import com.wire.kalium.logic.data.conversation.ConversationRepository
 import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.id.CurrentClientIdProvider
+import com.wire.kalium.logic.data.message.AssetContent
 import com.wire.kalium.logic.data.message.Message
 import com.wire.kalium.logic.data.message.MessageContent
 import com.wire.kalium.logic.data.message.MessageRepository
@@ -159,6 +160,39 @@ class ForwardMessageUseCaseTest {
     }
 
     @Test
+    fun forwardsStandaloneAssetsAndKeepsTheFirstOriginWhenForwardingAgain() = runTest {
+        val arrangement = Arrangement(this)
+        val asset = TestMessage.ASSET_CONTENT.value.let { incomplete ->
+            MessageContent.Asset(
+                incomplete.copy(
+                    name = "report.pdf",
+                    mimeType = "application/pdf",
+                    remoteData = incomplete.remoteData.copy(assetId = "source-blob", otrKey = ByteArray(32), sha256 = ByteArray(32)),
+                )
+            )
+        }
+        val originalOrigin = MessageContent.QuoteReference(
+            SOURCE.id, MessageContentEncoder().encodeMessageContent(SOURCE.date, asset)?.sha256Digest, false,
+        )
+        val sources = listOf(asset, MessageContent.Forward(asset, originalOrigin))
+        sources.forEach { content ->
+            val source = SOURCE.copy(content = content)
+            arrangement.source(Either.Right(source))
+            arrangement.sendAsset = { actualSource, actualAsset, actualOrigin, target, receipts ->
+                assertEquals(source, actualSource)
+                assertEquals(asset.value, actualAsset)
+                assertEquals(originalOrigin, actualOrigin)
+                assertEquals(TARGET.conversation.id, target)
+                assertEquals(true, receipts)
+                ForwardMessageResult.Sent("copy")
+            }
+
+            assertEquals(ForwardMessageResult.Sent("copy"), arrangement.forward())
+        }
+        verifySuspend(VerifyMode.not) { arrangement.persist(any()) }
+    }
+
+    @Test
     fun persistenceFailureReturnsWithoutSending() = runTest {
         val arrangement = Arrangement(this)
         everySuspend { arrangement.persist(any()) } returns Either.Left(StorageFailure.DataNotFound)
@@ -206,6 +240,8 @@ class ForwardMessageUseCaseTest {
             },
             drivePermissionsEnabled = true,
         )
+        var sendAsset: suspend (Message.Regular, AssetContent, MessageContent.QuoteReference?, ConversationId, Boolean) -> ForwardMessageResult =
+            { _, _, _, _, _ -> error("Unexpected asset forward") }
         val useCase = ForwardMessageUseCase(
             messages,
             targetValidator,
@@ -219,6 +255,7 @@ class ForwardMessageUseCaseTest {
             failureHandler,
             StandardTestDispatcher(scope.testScheduler).testKaliumDispatcher(),
             scope.backgroundScope,
+            { source, asset, origin, target, receipts -> sendAsset(source, asset, origin, target, receipts) },
         )
 
         init {
