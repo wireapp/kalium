@@ -92,11 +92,11 @@ jobs:
         if: steps.generate_sbom.outcome == 'success'
         continue-on-error: true
         timeout-minutes: 10
-        uses: DependencyTrack/gh-upload-sbom@48feab3080ff9e8f51f4d21861d9fc914eb744f5 # v3.1.0
+        uses: DependencyTrack/gh-upload-sbom@331f980a6eba119842052f447c54b09e4888b4c6 # v4.3.0
         with:
-          serverhostname: ${{ secrets.DEPENDENCYTRACKURL }}
-          apikey: ${{ secrets.DEPENDENCYTRACKKEY }}
-          projectname: kalium
-          projectversion: ${{ steps.sbom_project.outputs.version }}
-          bomfilename: build/sbom/scan.cdx.json
-          autocreate: true
+          server-hostname: ${{ secrets.DEPENDENCYTRACKURL }}
+          api-key: ${{ secrets.DEPENDENCYTRACKKEY }}
+          project-name: kalium
+          project-version: ${{ steps.sbom_project.outputs.version }}
+          bom-filename: build/sbom/scan.cdx.json
+          auto-create: true
