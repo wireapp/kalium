@@ -9811,11 +9811,12 @@ class NotificationProcessorNativeTest {
 
     private fun legalHoldUserTransitionHandoff(mls: Boolean) = runTest(timeout = TEST_TIMEOUT) {
         withContext(Dispatchers.Default) {
-            for (type in listOf("enable", "disable")) for (user in listOf(SELF, SENDER)) withFixture(mls) { fixture ->
-                val scenario = "$type ${if (user == SELF) "self" else "other"}"
+            // The blank ID is malformed; the app, not the mapper, decides about it.
+            for (type in listOf("enable", "disable")) for (user in listOf(SELF.value, SENDER.value, "")) withFixture(mls) { fixture ->
+                val scenario = "$type ${if (user == SELF.value) "self" else if (user.isEmpty()) "blank" else "other"}"
                 val prefix = fixture.encrypt("prefix")
                 val event = fixture.batch("notification", fixture.event("prefix", prefix),
-                    fixture.plainEvent("hold", """{"type":"user.legalhold-$type","id":"${user.value}"}"""))
+                    fixture.plainEvent("hold", """{"type":"user.legalhold-$type","id":"$user"}"""))
                 val tail = fixture.event("tail", fixture.encrypt("tail"))
                 fixture.releasePrepared()
                 assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event, tail), tail.id)).value, scenario)

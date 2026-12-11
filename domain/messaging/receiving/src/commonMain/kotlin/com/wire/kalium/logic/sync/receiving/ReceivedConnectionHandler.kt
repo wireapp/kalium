@@ -7,12 +7,12 @@ package com.wire.kalium.logic.sync.receiving
 
 import com.wire.kalium.logic.data.conversation.pendingConversation
 import com.wire.kalium.logic.data.id.toDao
-import com.wire.kalium.network.api.authenticated.connection.ConnectionDTO
+import com.wire.kalium.logic.data.user.Connection
 import com.wire.kalium.persistence.dao.ConnectionEntity
 import com.wire.kalium.persistence.dao.QualifiedIDEntity
 import com.wire.kalium.persistence.db.MessageEffectDAOs
 
-internal fun ConnectionDTO.toEntity() = ConnectionEntity(
+internal fun Connection.toEntity() = ConnectionEntity(
     conversationId = conversationId,
     from = from,
     lastUpdateDate = lastUpdate,

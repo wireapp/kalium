@@ -23,30 +23,9 @@ import com.wire.kalium.cryptography.MLSClient
 import com.wire.kalium.cryptography.MlsCoreCryptoContext
 import com.wire.kalium.cryptography.ProteusClient
 import com.wire.kalium.cryptography.ProteusCoreCryptoContext
-import com.wire.kalium.logic.data.event.conversationAccessUpdate
-import com.wire.kalium.logic.data.event.conversationCodeUpdated
-import com.wire.kalium.logic.data.event.conversationCodeDeleted
-import com.wire.kalium.logic.data.event.conversationChannelPermissionUpdate
-import com.wire.kalium.logic.data.event.adminlessDeleteReminder
-import com.wire.kalium.logic.data.event.systemDeletedConversation
 import com.wire.kalium.logic.data.event.Event
-import com.wire.kalium.logic.data.event.conversationMemberJoin
-import com.wire.kalium.logic.data.event.conversationMemberLeave
-import com.wire.kalium.logic.data.event.conversationMessageTimerUpdate
-import com.wire.kalium.logic.data.event.conversationMemberUpdate
-import com.wire.kalium.logic.data.event.conversationReceiptModeUpdate
-import com.wire.kalium.logic.data.event.conversationRenamed
-import com.wire.kalium.logic.data.event.deleteUserProperties
-import com.wire.kalium.logic.data.event.featureConfig
+import com.wire.kalium.logic.data.event.fromEventContentDTO
 import com.wire.kalium.logic.data.event.metadataSystemMessageId
-import com.wire.kalium.logic.data.event.newMLSMessageOrNull
-import com.wire.kalium.logic.data.event.newMeetingConversation
-import com.wire.kalium.logic.data.event.newConversation
-import com.wire.kalium.logic.data.event.newMessage
-import com.wire.kalium.logic.data.event.updateUserProperties
-import com.wire.kalium.logic.data.event.userUpdate
-import com.wire.kalium.logic.data.featureConfig.FeatureConfigMapperImpl
-import com.wire.kalium.logic.data.id.QualifiedIdMapper
 import com.wire.kalium.logic.data.id.toApi
 import com.wire.kalium.logic.data.id.toDao
 import com.wire.kalium.logic.data.id.toModel
@@ -380,56 +359,61 @@ class NotificationProcessor(
     ): List<ReceivedPayload> = payload.flatMapIndexed { index, content ->
         currentCoroutineContext().ensureActive()
         diagnostics?.decoding(content)
-        val memberUpdateEvent = when (content) {
-            is EventContentDTO.Conversation.MemberUpdateDTO ->
-                conversationMemberUpdate(metadataSystemMessageId(eventId, index), content)
-            is EventContentDTO.Conversation.SystemMemberUpdateDTO ->
-                conversationMemberUpdate(metadataSystemMessageId(eventId, index), content)
-            else -> null
-        }
-        val metadataId = when (content) {
-            is EventContentDTO.Conversation.ConversationRenameDTO -> content.qualifiedConversation
-            is EventContentDTO.Conversation.ReceiptModeUpdate -> content.qualifiedConversation
-            is EventContentDTO.Conversation.MessageTimerUpdate -> content.qualifiedConversation
-            is EventContentDTO.Conversation.MemberLeaveDTO -> content.qualifiedConversation
-            is EventContentDTO.Conversation.AdminlessDeleteReminderDTO -> content.qualifiedConversation
-            is EventContentDTO.Conversation.SystemAdminlessDeleteReminderDTO -> content.qualifiedConversation
+        // These events get the payload's system message ID here and the event ID in the app; they differ from the second payload on.
+        val mappedId = when (content) {
+            is EventContentDTO.Conversation.NewConversationDTO,
+            is EventContentDTO.Conversation.NewMeetingConversationDTO,
             is EventContentDTO.Conversation.MemberUpdateDTO,
-            is EventContentDTO.Conversation.SystemMemberUpdateDTO -> when (memberUpdateEvent) {
-                is Event.Conversation.MemberChanged.IgnoredMemberChanged,
-                is Event.Conversation.MemberChanged.MemberChangedRole -> null
-                else -> checkNotNull(memberUpdateEvent).conversationId.toApi()
-            }
+            is EventContentDTO.Conversation.SystemMemberUpdateDTO,
+            is EventContentDTO.Conversation.DeletedConversationDTO,
+            is EventContentDTO.Conversation.SystemDeletedConversationDTO,
+            is EventContentDTO.Conversation.DeletedMeetingConversationDTO,
+            is EventContentDTO.Conversation.AccessUpdate,
+            is EventContentDTO.Team.MemberLeave,
+            is EventContentDTO.Federation -> metadataSystemMessageId(eventId, index)
+            else -> eventId
+        }
+        // The app refreshes the user's clients before it updates conversations and writes the notices.
+        // Hand off before mapping, which would reject a malformed user ID the app is left to judge.
+        if (content is EventContentDTO.User.LegalHoldEnabledDTO || content is EventContentDTO.User.LegalHoldDisabledDTO) {
+            throw NotificationAppHandoff(NotificationAppWork.LEGAL_HOLD)
+        }
+        val event = fromEventContentDTO(selfUserId, mappedId, content, index)
+        val metadataId = when (event) {
+            is Event.Conversation.RenamedConversation,
+            is Event.Conversation.ConversationReceiptMode,
+            is Event.Conversation.ConversationMessageTimer,
+            is Event.Conversation.MemberLeave,
+            is Event.Conversation.AdminlessDeleteReminder,
+            is Event.Conversation.MemberChanged.MemberMutedStatusChanged,
+            is Event.Conversation.MemberChanged.MemberArchivedStatusChanged -> event.conversationId
             else -> null
         }
         val requiredMetadata = if (metadataId == null) emptyList() else {
             diagnostics?.stage = "EVENT_FETCH_CONVERSATION"
-            conversations.fetchMissingConversation(metadataId.toModel(), mlsContext)
+            conversations.fetchMissingConversation(metadataId, mlsContext)
                 ?: return@flatMapIndexed emptyList()
         }
-        val decoded = requiredMetadata + when (content) {
-            is EventContentDTO.Conversation.NewConversationDTO -> {
-                val event = newConversation(eventId, content, index)
+        val decoded = requiredMetadata + when (event) {
+            is Event.Conversation.NewConversation ->
                 conversations.create(event) + oneOnOnes.resolve(event.conversationId, metadataSystemMessageId(eventId, index), mlsContext)
-            }
-            is EventContentDTO.Conversation.NewMeetingConversationDTO -> {
-                val event = newMeetingConversation(eventId, content, index)
-                conversations.create(event) + oneOnOnes.resolve(event.conversationId, metadataSystemMessageId(eventId, index), mlsContext)
-            }
-            is EventContentDTO.Conversation.MLSWelcomeDTO -> {
-                val id = content.qualifiedConversation.toModel()
+            is Event.Conversation.MLSWelcome -> {
+                val id = event.conversationId
                 diagnostics?.stage = "WELCOME_FETCH_CONVERSATION"
                 val metadata = conversations.fetchForWelcome(id, mlsHandler.hasJoined(id))
                     ?: return@flatMapIndexed emptyList()
                 val payloadId = metadataSystemMessageId(eventId, index)
-                val welcomed = mlsHandler.welcome(checkNotNull(mlsContext), content, payloadId) {
+                // The handler reads the Welcome's time, which the event does not carry.
+                val welcome = content as EventContentDTO.Conversation.MLSWelcomeDTO
+                val welcomed = mlsHandler.welcome(checkNotNull(mlsContext), welcome, payloadId) {
                     oneOnOnes.resolve(id, payloadId, mlsContext)
                 }
                 metadata + (welcomed ?: listOf(ReceivedPayload.JoinPendingMLSConversations))
             }
-            is EventContentDTO.Conversation.NewMessageDTO -> {
-                check(content.data.recipient == clientId) { "Notification belongs to another client" }
-                val event = newMessage(eventId, content)
+            is Event.Conversation.NewMessage -> {
+                // The event does not carry the recipient client.
+                val recipient = (content as EventContentDTO.Conversation.NewMessageDTO).data.recipient
+                check(recipient == clientId) { "Notification belongs to another client" }
                 val result = unpacker.unpackProteusMessage(checkNotNull(proteusContext), event) { it }
                 when (result) {
                     is Either.Right -> listOf(ReceivedPayload.Application(result.value))
@@ -440,52 +424,18 @@ class NotificationProcessor(
                     } else listOf(receivedProteusDecryptionFailure(event, result.value, selfUserId))
                 }
             }
-            is EventContentDTO.Conversation.NewMLSMessageDTO,
-            is EventContentDTO.Conversation.NewMLSTargetedMessageDTO,
-            is EventContentDTO.Conversation.NewMLSTransientMessageDTO,
-            is EventContentDTO.Conversation.NewMLSTransientTargetedMessageDTO -> {
+            is Event.Conversation.NewMLSMessage -> {
                 diagnostics?.stage = "MLS_FETCH_CONVERSATION"
                 val context = checkNotNull(mlsContext)
-                val event = checkNotNull(content.newMLSMessageOrNull(eventId))
                 val metadata = conversations.fetchMissingConversation(event.conversationId, context)
                     ?: return@flatMapIndexed emptyList()
                 metadata + mlsHandler.decrypt(context, event, metadataSystemMessageId(eventId, index))
             }
-            is EventContentDTO.Conversation.AdminlessDeleteReminderDTO ->
-                listOf(ReceivedPayload.Metadata(adminlessDeleteReminder(eventId, content)))
-            is EventContentDTO.Conversation.SystemAdminlessDeleteReminderDTO ->
-                listOf(ReceivedPayload.Metadata(adminlessDeleteReminder(eventId, content)))
-            is EventContentDTO.Conversation.SystemDeletedConversationDTO -> listOf(
-                ReceivedPayload.Deletion(
-                    systemDeletedConversation(metadataSystemMessageId(eventId, index), content),
-                )
-            )
-            is EventContentDTO.Conversation.DeletedConversationDTO -> listOf(
-                ReceivedPayload.Deletion(
-                    Event.Conversation.DeletedConversation(
-                        metadataSystemMessageId(eventId, index),
-                        content.qualifiedConversation.toModel(),
-                        content.qualifiedFrom.toModel(),
-                        kotlin.time.Instant.parse(content.time)
-                    ),
-                )
-            )
-            is EventContentDTO.Conversation.DeletedMeetingConversationDTO -> listOf(
-                ReceivedPayload.Deletion(
-                    Event.Conversation.DeletedConversation(
-                        metadataSystemMessageId(eventId, index),
-                        content.qualifiedConversation.toModel(),
-                        content.qualifiedFrom.toModel(),
-                        kotlin.time.Instant.parse(content.time)
-                    ),
-                )
-            )
-            is EventContentDTO.Conversation.MlsResetConversationDTO ->
-                listOf(mlsHandler.reset(checkNotNull(mlsContext), content))
-            is EventContentDTO.Conversation.ProtocolUpdate ->
-                conversations.updateProtocol(content, metadataSystemMessageId(eventId, index), mlsContext)
-            is EventContentDTO.Conversation.MemberJoinDTO -> {
-                val event = conversationMemberJoin(eventId, content, index)
+            is Event.Conversation.DeletedConversation -> listOf(ReceivedPayload.Deletion(event))
+            is Event.Conversation.MLSReset -> listOf(mlsHandler.reset(checkNotNull(mlsContext), event))
+            is Event.Conversation.ConversationProtocol ->
+                conversations.updateProtocol(event, metadataSystemMessageId(eventId, index), mlsContext)
+            is Event.Conversation.MemberJoin -> {
                 diagnostics?.stage = "JOIN_REFRESH_CONVERSATION"
                 val metadata = conversations.refreshForJoin(event.conversationId, mlsContext)
                     ?: return@flatMapIndexed emptyList()
@@ -495,60 +445,50 @@ class NotificationProcessor(
                 mlsHandler.join(event)
                 metadata + ReceivedPayload.Membership(event, users.load(event.members.map { it.id }.toSet()))
             }
-            is EventContentDTO.Conversation.MemberLeaveDTO -> {
-                val event = conversationMemberLeave(eventId, content, index)
+            is Event.Conversation.MemberLeave -> {
                 val profiles = users.load(event.removedList.toSet())
                 mlsHandler.leave(mlsContext, event)
                 listOf(ReceivedPayload.Membership(event, profiles))
             }
             // Like the app, only the self user's request is stored, for the app's request dialog.
-            is EventContentDTO.User.NewLegalHoldRequestDTO ->
-                if (QualifiedIdMapper(selfUserId).fromStringToQualifiedID(content.id) != selfUserId) emptyList()
-                else listOf(ReceivedPayload.LegalHoldRequest(content.clientId.clientId, content.lastPreKey.id, content.lastPreKey.key))
-            // The app refreshes the user's clients before it updates conversations and writes the notices.
-            is EventContentDTO.User.LegalHoldEnabledDTO,
-            is EventContentDTO.User.LegalHoldDisabledDTO -> throw NotificationAppHandoff(NotificationAppWork.LEGAL_HOLD)
+            is Event.User.LegalHoldRequest ->
+                if (event.userId != selfUserId) emptyList()
+                else listOf(ReceivedPayload.LegalHoldRequest(event.clientId.value, event.lastPreKey.id, event.lastPreKey.key))
+            // Handed off before mapping above.
+            is Event.User.LegalHoldEnabled,
+            is Event.User.LegalHoldDisabled -> throw NotificationAppHandoff(NotificationAppWork.LEGAL_HOLD)
             // Match the app event mapper: an event type introduced by a newer backend is
             // acknowledged without effects so it cannot hold up later supported events.
-            is EventContentDTO.Unknown -> emptyList()
+            is Event.Unknown -> emptyList()
             // Typing is transient app UI state; it must not hold up durable receiving.
-            is EventContentDTO.Conversation.ConversationTypingDTO -> emptyList()
-            is EventContentDTO.Conversation.AccessUpdate ->
-                listOf(ReceivedPayload.Metadata(conversationAccessUpdate(metadataSystemMessageId(eventId, index), content)))
-            is EventContentDTO.Conversation.CodeUpdated -> listOf(ReceivedPayload.Metadata(conversationCodeUpdated(eventId, content)))
-            is EventContentDTO.Conversation.CodeDeleted -> listOf(ReceivedPayload.Metadata(conversationCodeDeleted(eventId, content)))
-            is EventContentDTO.Conversation.ChannelAddPermissionUpdate ->
-                listOf(ReceivedPayload.Metadata(conversationChannelPermissionUpdate(eventId, content)))
-            is EventContentDTO.Conversation.ConversationRenameDTO ->
-                listOf(ReceivedPayload.Metadata(conversationRenamed(eventId, content, index)))
-            is EventContentDTO.Conversation.ReceiptModeUpdate ->
-                listOf(ReceivedPayload.Metadata(conversationReceiptModeUpdate(eventId, content, index)))
-            is EventContentDTO.Conversation.MessageTimerUpdate ->
-                listOf(ReceivedPayload.Metadata(conversationMessageTimerUpdate(eventId, content, index)))
-            is EventContentDTO.Conversation.MemberUpdateDTO,
-            is EventContentDTO.Conversation.SystemMemberUpdateDTO -> when (val event = checkNotNull(memberUpdateEvent)) {
-                is Event.Conversation.MemberChanged.MemberChangedRole -> {
-                    diagnostics?.stage = "EVENT_FETCH_CONVERSATION"
-                    val metadata = conversations.fetchMissingConversation(event.conversationId, mlsContext)
-                        ?: return@flatMapIndexed emptyList()
-                    // Compare the old role before the fetched member list is persisted.
-                    listOf(ReceivedPayload.MemberRole(event, (metadata.singleOrNull() as? ReceivedPayload.Creation)?.creation))
-                }
-                is Event.Conversation.MemberChanged.IgnoredMemberChanged -> emptyList()
-                else -> listOf(ReceivedPayload.Metadata(event))
+            is Event.Conversation.TypingIndicator -> emptyList()
+            is Event.Conversation.AccessUpdate,
+            is Event.Conversation.CodeUpdated,
+            is Event.Conversation.CodeDeleted,
+            is Event.Conversation.ConversationChannelAddPermission,
+            is Event.Conversation.RenamedConversation,
+            is Event.Conversation.ConversationReceiptMode,
+            is Event.Conversation.ConversationMessageTimer,
+            is Event.Conversation.AdminlessDeleteReminder,
+            is Event.Conversation.MemberChanged.MemberMutedStatusChanged,
+            is Event.Conversation.MemberChanged.MemberArchivedStatusChanged -> listOf(ReceivedPayload.Metadata(event))
+            is Event.Conversation.MemberChanged.MemberChangedRole -> {
+                diagnostics?.stage = "EVENT_FETCH_CONVERSATION"
+                val metadata = conversations.fetchMissingConversation(event.conversationId, mlsContext)
+                    ?: return@flatMapIndexed emptyList()
+                // Compare the old role before the fetched member list is persisted.
+                listOf(ReceivedPayload.MemberRole(event, (metadata.singleOrNull() as? ReceivedPayload.Creation)?.creation))
             }
-            is EventContentDTO.User.UpdateDTO -> {
-                val event = userUpdate(selfUserId, eventId, content)
+            is Event.Conversation.MemberChanged.IgnoredMemberChanged -> emptyList()
+            is Event.User.Update -> {
                 users.update(event)
                 listOf(ReceivedPayload.UserUpdate(event))
             }
-            is EventContentDTO.User.NewClientDTO -> {
-                val client = com.wire.kalium.logic.data.client.clientFromDTO(content.client)
-                if (client.id.value == clientId) emptyList() else listOf(ReceivedPayload.NewClient(client))
-            }
-            is EventContentDTO.User.NewConnectionDTO -> {
-                val connection = content.connection.toEntity()
-                val peer = content.connection.qualifiedToId.toModel()
+            is Event.User.NewClient ->
+                if (event.client.id.value == clientId) emptyList() else listOf(ReceivedPayload.NewClient(event.client))
+            is Event.User.NewConnection -> {
+                val connection = event.connection.toEntity()
+                val peer = event.connection.qualifiedToId
                 val id = metadataSystemMessageId(eventId, index)
                 val profiles = users.connectionPeer(peer)
                 val lifecycle = when (connection.status) {
@@ -566,77 +506,36 @@ class NotificationProcessor(
                 }
                 listOf(ReceivedPayload.Connection(connection, profiles)) + lifecycle
             }
-            is EventContentDTO.User.SessionRefreshSuggestedDTO -> {
+            is Event.User.SessionRefreshSuggested -> {
                 checkNotNull(sessionRefresh) { "Session refresh requires owned authenticated transport" }
-                    .handle(Event.User.SessionRefreshSuggested(eventId)).orThrow()
+                    .handle(event).orThrow()
                 emptyList()
             }
-            is EventContentDTO.User.ClientRemoveDTO -> {
-                check(content.client.clientId != clientId) { "Current-client removal requires account invalidation" }
+            is Event.User.ClientRemove -> {
+                check(event.clientId.value != clientId) { "Current-client removal requires account invalidation" }
                 emptyList()
             }
-            is EventContentDTO.User.UserDeleteDTO -> {
-                val id = content.userId.toModel()
-                check(id != selfUserId) { "Self-account deletion requires account invalidation" }
-                users.markDeleted(id)
-                listOf(ReceivedPayload.UserDeleted(id))
+            is Event.User.UserDelete -> {
+                check(event.userId != selfUserId) { "Self-account deletion requires account invalidation" }
+                users.markDeleted(event.userId)
+                listOf(ReceivedPayload.UserDeleted(event.userId))
             }
-            is EventContentDTO.Team.MemberJoin -> {
-                val memberId = UserId(content.teamMember.nonQualifiedUserId, selfUserId.domain)
-                listOf(ReceivedPayload.Profiles(users.load(setOf(memberId))))
-            }
-            is EventContentDTO.Team.MemberLeave -> {
-                val event = Event.Team.MemberLeave(
-                    metadataSystemMessageId(eventId, index),
-                    content.teamId,
-                    content.teamMember.nonQualifiedUserId,
-                    content.time
-                )
+            is Event.Team.MemberJoin -> listOf(ReceivedPayload.Profiles(users.load(setOf(UserId(event.memberId, selfUserId.domain)))))
+            is Event.Team.MemberLeave -> {
                 users.markDeleted(UserId(event.memberId, selfUserId.domain))
                 listOf(ReceivedPayload.TeamLeave(event))
             }
-            is EventContentDTO.Federation.FederationDeleteDTO -> listOf(
-                ReceivedPayload.Federation(Event.Federation.Delete(metadataSystemMessageId(eventId, index), content.domain))
-            )
-            is EventContentDTO.Federation.FederationConnectionRemovedDTO -> listOf(
-                ReceivedPayload.Federation(Event.Federation.ConnectionRemoved(metadataSystemMessageId(eventId, index), content.domains))
-            )
-            is EventContentDTO.Meeting.MeetingCreateDTO -> fetchReceivedMeeting(content.qualifiedMeetingId, meetingApi, users)
-            is EventContentDTO.Meeting.MeetingUpdateDTO -> fetchReceivedMeeting(
-                content.qualifiedMeetingId, meetingApi, users,
-                Event.Meeting.Update(eventId, content.qualifiedMeetingId.toModel(), content.time, content.qualifiedFrom?.toModel()),
-            )
-            is EventContentDTO.Meeting.MeetingMemberAddDTO -> fetchReceivedMeeting(
-                content.qualifiedMeetingId, meetingApi, users,
-                Event.Meeting.MemberAdd(eventId, content.qualifiedMeetingId.toModel(), content.time, content.qualifiedFrom?.toModel()),
-            )
-            is EventContentDTO.Meeting.MeetingDeleteDTO -> listOf(
-                ReceivedPayload.MeetingDelete(
-                    Event.Meeting.Delete(eventId, content.qualifiedMeetingId.toModel(), content.time, content.qualifiedFrom?.toModel())
-                )
-            )
-            is EventContentDTO.UserProperty.PropertiesSetDTO -> listOfNotNull(
-                (updateUserProperties(selfUserId, eventId, content) as? Event.UserProperty)?.let { ReceivedPayload.UserProperty(it) }
-            )
-            is EventContentDTO.UserProperty.PropertiesDeleteDTO -> listOfNotNull(
-                (deleteUserProperties(eventId, content) as? Event.UserProperty)?.let { ReceivedPayload.UserProperty(it) }
-            )
-            is EventContentDTO.FeatureConfig.FeatureConfigUpdatedDTO -> {
-                if (content.data is com.wire.kalium.network.api.authenticated.featureConfigs.FeatureConfigData.Legalhold) {
-                    return@flatMapIndexed emptyList()
-                }
-                val event = featureConfig(FeatureConfigMapperImpl(), eventId, content)
-                if (event is Event.FeatureConfig.UnknownFeatureUpdated) return@flatMapIndexed emptyList()
-                listOf(
-                    when (event) {
-                        is Event.FeatureConfig.MLSUpdated ->
-                            configuration.handle(event, metadataSystemMessageId(eventId, index), mlsContext)
-                        is Event.FeatureConfig.MLSMigrationUpdated ->
-                            configuration.handle(event, metadataSystemMessageId(eventId, index), mlsContext)
-                        else -> ReceivedPayload.Configuration(event)
-                    }
-                )
-            }
+            is Event.Federation -> listOf(ReceivedPayload.Federation(event))
+            is Event.Meeting.Create -> fetchReceivedMeeting(event.meetingId.toApi(), meetingApi, users)
+            is Event.Meeting.Update -> fetchReceivedMeeting(event.meetingId.toApi(), meetingApi, users, event)
+            is Event.Meeting.MemberAdd -> fetchReceivedMeeting(event.meetingId.toApi(), meetingApi, users, event)
+            is Event.Meeting.Delete -> listOf(ReceivedPayload.MeetingDelete(event))
+            is Event.UserProperty -> listOf(ReceivedPayload.UserProperty(event))
+            is Event.FeatureConfig.UnknownFeatureUpdated -> return@flatMapIndexed emptyList()
+            is Event.FeatureConfig.MLSUpdated -> listOf(configuration.handle(event, metadataSystemMessageId(eventId, index), mlsContext))
+            is Event.FeatureConfig.MLSMigrationUpdated ->
+                listOf(configuration.handle(event, metadataSystemMessageId(eventId, index), mlsContext))
+            is Event.FeatureConfig -> listOf(ReceivedPayload.Configuration(event))
         }
         onDecoded(decoded)
         decoded

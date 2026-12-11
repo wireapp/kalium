@@ -33,7 +33,6 @@ import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.data.user.UserProfiles
 import com.wire.kalium.network.api.authenticated.conversation.ConvProtocol
 import com.wire.kalium.network.api.authenticated.conversation.ConversationResponse
-import com.wire.kalium.network.api.authenticated.notification.EventContentDTO
 import com.wire.kalium.network.api.base.authenticated.conversation.ConversationApi
 import com.wire.kalium.persistence.dao.conversation.ConversationEntity
 import com.wire.kalium.persistence.dao.member.MemberEntity
@@ -193,17 +192,17 @@ internal class ReceivedConversationHandler(
     }
 
     suspend fun updateProtocol(
-        content: EventContentDTO.Conversation.ProtocolUpdate,
+        event: Event.Conversation.ConversationProtocol,
         payloadId: String,
         context: MlsCoreCryptoContext?,
     ): List<ReceivedPayload> {
-        val id = content.qualifiedConversation.toModel()
-        val result = wrapApiRequest { api.fetchConversationDetails(content.qualifiedConversation) }
+        val id = event.conversationId
+        val result = wrapApiRequest { api.fetchConversationDetails(id.toApi()) }
         if (rememberUnavailable(id, result)) return emptyList()
         val response = result.orThrow()
         check(response.id.toModel() == id) { "Required conversation metadata was not returned" }
         val current = conversation(id)
-        val protocol = ConversationEntity.Protocol.valueOf(content.data.protocol.name)
+        val protocol = ConversationEntity.Protocol.valueOf(event.protocol.name)
         val currentProtocol = when (current?.protocolInfo) {
             is ConversationEntity.ProtocolInfo.MLS -> ConversationEntity.Protocol.MLS
             is ConversationEntity.ProtocolInfo.Mixed -> ConversationEntity.Protocol.MIXED
@@ -219,7 +218,7 @@ internal class ReceivedConversationHandler(
             ),
             conversationId = id,
             date = DateTimeUtil.currentInstant(),
-            senderUserId = content.qualifiedFrom.toModel(),
+            senderUserId = event.senderUserId,
             status = Message.Status.Sent,
             visibility = Message.Visibility.VISIBLE,
             expirationData = null,
