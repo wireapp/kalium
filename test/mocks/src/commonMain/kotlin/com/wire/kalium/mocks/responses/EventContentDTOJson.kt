@@ -138,7 +138,7 @@ object EventContentDTOJson {
         |     "id" : "${serializable.qualifiedFrom.value}",
         |     "domain" : "${serializable.qualifiedFrom.domain}"
         |  },
-        |  "time":"2023-01-27T10:35:10.146Z",
+        |  "time":"${serializable.time}",
         |  "type":"conversation.receipt-mode-update"
         |}
         """.trimMargin()
@@ -238,7 +238,8 @@ object EventContentDTOJson {
                 value = "qualifiedFromId",
                 domain = "qualifiedFromDomain"
             ),
-            data = ConversationReceiptModeDTO(receiptMode = ReceiptMode.ENABLED)
+            data = ConversationReceiptModeDTO(receiptMode = ReceiptMode.ENABLED),
+            time = Instant.parse("2023-01-27T10:35:10.146Z"),
         ),
         jsonProviderUpdateConversationReceiptMode
     )

@@ -150,7 +150,8 @@ internal object TestEvent {
         eventId,
         MockConversation.ID,
         receiptMode = Conversation.ReceiptMode.ENABLED,
-        senderUserId = TestUser.USER_ID
+        senderUserId = TestUser.USER_ID,
+        dateTime = Instant.UNIX_FIRST_DATE,
     )
 
     fun accessUpdate(eventId: String = "eventId") = Event.Conversation.AccessUpdate(
