@@ -16,11 +16,11 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
 
-package com.wire.kalium.logic.feature.backup
+package com.wire.kalium.logic.feature.backup.legacy
 
-import com.wire.kalium.cryptography.backup.BackupCoder
-import com.wire.kalium.cryptography.backup.Passphrase
-import com.wire.kalium.cryptography.utils.ChaCha20Encryptor.encryptBackupFile
+import com.wire.kalium.cryptography.backup.legacy.BackupCoder
+import com.wire.kalium.cryptography.backup.legacy.ChaCha20Encryptor.encryptBackupFile
+import com.wire.kalium.cryptography.backup.legacy.Passphrase
 import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.logic.clientPlatform
 import com.wire.kalium.logic.data.asset.FakeKaliumFileSystem
@@ -31,16 +31,17 @@ import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.data.user.UserRepository
 import com.wire.kalium.logic.di.MapperProvider
 import com.wire.kalium.logic.data.id.CurrentClientIdProvider
-import com.wire.kalium.logic.feature.backup.BackupConstants.BACKUP_ENCRYPTED_FILE_NAME
-import com.wire.kalium.logic.feature.backup.BackupConstants.BACKUP_USER_DB_NAME
+import com.wire.kalium.logic.feature.backup.RestoreBackupResult
+import com.wire.kalium.logic.feature.backup.legacy.LegacyBackupArchive.DB_FILE_NAME
+import com.wire.kalium.logic.feature.backup.legacy.LegacyBackupArchive.ENCRYPTED_FILE_NAME
+import com.wire.kalium.logic.feature.backup.legacy.LegacyBackupArchive.METADATA_FILE_NAME
 import com.wire.kalium.logic.framework.TestUser
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.functional.right
 import com.wire.kalium.logic.util.ExtractFilesParam
-import com.wire.kalium.logic.util.IgnoreIOS
 import com.wire.kalium.logic.util.createCompressedFile
 import com.wire.kalium.logic.util.extractCompressedFile
-import com.wire.kalium.persistence.backup.DatabaseImporter
+import com.wire.kalium.persistence.backup.legacy.LegacyDatabaseImporter
 import com.wire.kalium.persistence.db.UserDBSecret
 import com.wire.kalium.util.DateTimeUtil
 import dev.mokkery.MockMode
@@ -63,8 +64,7 @@ import kotlin.test.Test
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
-@IgnoreIOS // TODO re-enable when BackupUtils is implemented on Darwin
-class RestoreBackupUseCaseTest {
+class RestoreLegacyBackupUseCaseTest {
 
     private val fakeFileSystem = FakeKaliumFileSystem()
 
@@ -235,11 +235,11 @@ class RestoreBackupUseCaseTest {
     }
 
     private inner class Arrangement {
-        val databaseImporter = mock<DatabaseImporter>(mode = MockMode.autoUnit)
+        val databaseImporter = mock<LegacyDatabaseImporter>(mode = MockMode.autoUnit)
         val currentClientIdProvider = mock<CurrentClientIdProvider>(mode = MockMode.autoUnit)
         val userRepository = mock<UserRepository>(mode = MockMode.autoUnit)
 
-        val fakeDBFileName = BACKUP_USER_DB_NAME
+        val fakeDBFileName = DB_FILE_NAME
         private val selfUserId = currentTestUserId
         private val fakeDBData = fakeDBFileName.encodeToByteArray()
         private val idMapper = MapperProvider.idMapper()
@@ -248,7 +248,7 @@ class RestoreBackupUseCaseTest {
             val clientId = "dummy-client-id"
             val creationTime = DateTimeUtil.currentIsoDateTimeString()
             val metadataJson = Json.encodeToString(
-                BackupMetadata(
+                LegacyBackupMetadata(
                     clientPlatform,
                     BackupCoder.version,
                     userId.toString(),
@@ -269,7 +269,7 @@ class RestoreBackupUseCaseTest {
             userDBSecret: UserDBSecret? = null,
         ) {
             with(fakeFileSystem) {
-                val metadataFileName = if (withWrongMetadataFile) "wrong-metadata.json" else BackupConstants.BACKUP_METADATA_FILE_NAME
+                val metadataFileName = if (withWrongMetadataFile) "wrong-metadata.json" else METADATA_FILE_NAME
                 val metadataPath = tempFilePath(metadataFileName)
                 createMetadataFile(metadataPath, userId, userDBSecret)
                 val dbPath = tempFilePath(fakeDBFileName)
@@ -309,7 +309,7 @@ class RestoreBackupUseCaseTest {
 
         suspend fun withEncryptedBackup(path: Path, userId: UserId, password: String) = apply {
             with(fakeFileSystem) {
-                val encryptedBackupPath = fakeFileSystem.tempFilePath(BACKUP_ENCRYPTED_FILE_NAME)
+                val encryptedBackupPath = fakeFileSystem.tempFilePath(ENCRYPTED_FILE_NAME)
                 createEncryptedBackup(encryptedBackupPath, userId, password)
                 val outputSink = sink(path)
                 createCompressedFile(listOf(source(encryptedBackupPath) to encryptedBackupPath.name), outputSink)
@@ -356,7 +356,7 @@ class RestoreBackupUseCaseTest {
         }
 
 
-        fun arrange() = this to RestoreBackupUseCaseImpl(
+        fun arrange() = this to RestoreLegacyBackupUseCaseImpl(
             databaseImporter = databaseImporter,
             kaliumFileSystem = fakeFileSystem,
             userId = selfUserId,

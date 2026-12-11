@@ -18,7 +18,7 @@
 
 @file:Suppress("StringTemplate")
 
-package com.wire.kalium.persistence.backup
+package com.wire.kalium.persistence.backup.legacy
 
 import com.wire.kalium.persistence.dao.ConnectionEntity
 import com.wire.kalium.persistence.dao.ConversationIDEntity

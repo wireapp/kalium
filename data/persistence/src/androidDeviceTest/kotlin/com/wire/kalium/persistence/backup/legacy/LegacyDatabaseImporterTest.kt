@@ -16,7 +16,7 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
 
-package com.wire.kalium.persistence.backup
+package com.wire.kalium.persistence.backup.legacy
 
 import com.wire.kalium.persistence.BaseDatabaseTest
 import com.wire.kalium.persistence.dao.ConversationIDEntity
@@ -25,9 +25,6 @@ import com.wire.kalium.persistence.dao.call.CallEntity
 import com.wire.kalium.persistence.dao.conversation.ConversationEntity
 import com.wire.kalium.persistence.dao.member.MemberEntity
 import com.wire.kalium.persistence.db.UserDatabaseBuilder
-import com.wire.kalium.persistence.utils.IgnoreJS
-import com.wire.kalium.persistence.utils.IgnoreIOS
-import com.wire.kalium.persistence.utils.IgnoreJvm
 import com.wire.kalium.persistence.utils.knownConversationTypes
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -43,10 +40,7 @@ import kotlin.test.assertTrue
 
 // There is some issue with restoring backup on JVM, investigation in progress
 @OptIn(ExperimentalCoroutinesApi::class)
-@IgnoreJvm
-@IgnoreIOS
-@IgnoreJS
-class DatabaseImporterTest : BaseDatabaseTest() {
+class LegacyDatabaseImporterTest : BaseDatabaseTest() {
 
 
     private lateinit var userDatabaseBuilder: UserDatabaseBuilder
@@ -100,7 +94,7 @@ class DatabaseImporterTest : BaseDatabaseTest() {
                 messageType = MessageType.Regular
             )
             // when
-            userDatabaseBuilder.databaseImporter.importFromFile(databasePath(backupUserIdEntity), false)
+            userDatabaseBuilder.legacyDatabaseImporter.importFromFile(databasePath(backupUserIdEntity), false)
 
             // then
             val conversationsAfterBackup: List<ConversationEntity> =
@@ -136,7 +130,7 @@ class DatabaseImporterTest : BaseDatabaseTest() {
                 )
             )
             // when
-            userDatabaseBuilder.databaseImporter.importFromFile(databasePath(backupUserIdEntity), false)
+            userDatabaseBuilder.legacyDatabaseImporter.importFromFile(databasePath(backupUserIdEntity), false)
 
             // then
             val conversationAfterRestore = userDatabaseBuilder.conversationDAO.getAllConversations().first()
@@ -165,7 +159,7 @@ class DatabaseImporterTest : BaseDatabaseTest() {
 
             backupDatabaseBuilder.conversationDAO.insertConversations(userConversations)
             // when
-            userDatabaseBuilder.databaseImporter.importFromFile(databasePath(backupUserIdEntity), false)
+            userDatabaseBuilder.legacyDatabaseImporter.importFromFile(databasePath(backupUserIdEntity), false)
 
             // then
             val conversationAfterRestore = userDatabaseBuilder.conversationDAO.getAllConversations().first()
@@ -184,7 +178,7 @@ class DatabaseImporterTest : BaseDatabaseTest() {
         )
 
         // when
-        userDatabaseBuilder.databaseImporter.importFromFile(databasePath(backupUserIdEntity), false)
+        userDatabaseBuilder.legacyDatabaseImporter.importFromFile(databasePath(backupUserIdEntity), false)
 
         // then
         val conversationAfterRestore = userDatabaseBuilder.conversationDAO.getAllConversations().first()
@@ -197,7 +191,7 @@ class DatabaseImporterTest : BaseDatabaseTest() {
         insertOverlappingConversations(10)
 
         // when
-        userDatabaseBuilder.databaseImporter.importFromFile(databasePath(backupUserIdEntity), false)
+        userDatabaseBuilder.legacyDatabaseImporter.importFromFile(databasePath(backupUserIdEntity), false)
 
         // then
         assertEquals(10, userDatabaseBuilder.conversationDAO.getAllConversations().first().size)
@@ -216,7 +210,7 @@ class DatabaseImporterTest : BaseDatabaseTest() {
         userDatabaseBuilder.conversationDAO.insertConversation(currentConversation)
 
         // when
-        userDatabaseBuilder.databaseImporter.importFromFile(databasePath(backupUserIdEntity), false)
+        userDatabaseBuilder.legacyDatabaseImporter.importFromFile(databasePath(backupUserIdEntity), false)
 
         // then
         assertEquals(
@@ -242,7 +236,7 @@ class DatabaseImporterTest : BaseDatabaseTest() {
         backupDatabaseBuilder.conversationDAO.insertConversations(userConversations)
 
         // when
-        userDatabaseBuilder.databaseImporter.importFromFile(databasePath(backupUserIdEntity), false)
+        userDatabaseBuilder.legacyDatabaseImporter.importFromFile(databasePath(backupUserIdEntity), false)
 
         // then
         val conversationAfterRestore = userDatabaseBuilder.conversationDAO.getAllConversations().first()
@@ -261,7 +255,7 @@ class DatabaseImporterTest : BaseDatabaseTest() {
             )
 
             // when
-            userDatabaseBuilder.databaseImporter.importFromFile(databasePath(backupUserIdEntity), false)
+            userDatabaseBuilder.legacyDatabaseImporter.importFromFile(databasePath(backupUserIdEntity), false)
 
             // then
             backupConversations.forEach { conversationEntity ->
@@ -294,7 +288,7 @@ class DatabaseImporterTest : BaseDatabaseTest() {
             )
 
             // when
-            userDatabaseBuilder.databaseImporter.importFromFile(databasePath(backupUserIdEntity), false)
+            userDatabaseBuilder.legacyDatabaseImporter.importFromFile(databasePath(backupUserIdEntity), false)
 
             // then
             val restoredConversations = userDatabaseBuilder.conversationDAO.getAllConversations().first()
@@ -325,7 +319,7 @@ class DatabaseImporterTest : BaseDatabaseTest() {
             backupDatabaseBuilder.teamDAO.insertTeam(teamEntity)
         }
         // when
-        userDatabaseBuilder.databaseImporter.importFromFile(databasePath(backupUserIdEntity), false)
+        userDatabaseBuilder.legacyDatabaseImporter.importFromFile(databasePath(backupUserIdEntity), false)
         // then
         teams.forEach { teamEntity ->
             val restoredTeam = backupDatabaseBuilder.teamDAO.getTeamById(teamEntity.id).first()
@@ -341,7 +335,7 @@ class DatabaseImporterTest : BaseDatabaseTest() {
             userDatabaseBuilder.teamDAO.insertTeam(teamEntity)
         }
         // when
-        userDatabaseBuilder.databaseImporter.importFromFile(databasePath(backupUserIdEntity), false)
+        userDatabaseBuilder.legacyDatabaseImporter.importFromFile(databasePath(backupUserIdEntity), false)
         // then
         teams.forEach { teamEntity ->
             val restoredTeam = userDatabaseBuilder.teamDAO.getTeamById(teamEntity.id).first()
@@ -362,7 +356,7 @@ class DatabaseImporterTest : BaseDatabaseTest() {
             conversationAmount = userConversationAmount,
         )
         // when
-        userDatabaseBuilder.databaseImporter.importFromFile(databasePath(backupUserIdEntity), false)
+        userDatabaseBuilder.legacyDatabaseImporter.importFromFile(databasePath(backupUserIdEntity), false)
 
         // then
         val conversationsAfterBackup: List<ConversationEntity> = userDatabaseBuilder.conversationDAO.getAllConversations().first()
@@ -392,7 +386,7 @@ class DatabaseImporterTest : BaseDatabaseTest() {
         )
 
         // when
-        userDatabaseBuilder.databaseImporter.importFromFile(databasePath(backupUserIdEntity), false)
+        userDatabaseBuilder.legacyDatabaseImporter.importFromFile(databasePath(backupUserIdEntity), false)
 
         // then
         val calls = conversationsWithCallToBackup.map {
@@ -418,7 +412,7 @@ class DatabaseImporterTest : BaseDatabaseTest() {
         )
 
         // when
-        userDatabaseBuilder.databaseImporter.importFromFile(databasePath(backupUserIdEntity), false)
+        userDatabaseBuilder.legacyDatabaseImporter.importFromFile(databasePath(backupUserIdEntity), false)
 
         // then
         val calls = conversationsWithCallToBackup.map { it.second }
@@ -440,7 +434,7 @@ class DatabaseImporterTest : BaseDatabaseTest() {
             conversationAmount = userConversationAmount
         )
         // when
-        userDatabaseBuilder.databaseImporter.importFromFile(databasePath(backupUserIdEntity), true)
+        userDatabaseBuilder.legacyDatabaseImporter.importFromFile(databasePath(backupUserIdEntity), true)
 
         // then
         val conversationsAfterBackup: List<ConversationEntity> = userDatabaseBuilder.conversationDAO.getAllConversations().first()
@@ -461,7 +455,7 @@ class DatabaseImporterTest : BaseDatabaseTest() {
         val userToBackup = backupDatabaseDataGenerator.generateAndInsertUsers(10)
 
         // when
-        userDatabaseBuilder.databaseImporter.importFromFile(databasePath(backupUserIdEntity), false)
+        userDatabaseBuilder.legacyDatabaseImporter.importFromFile(databasePath(backupUserIdEntity), false)
 
         // then
         val restoredUsers = userDatabaseBuilder.userDAO.getAllUsersDetails().first()
@@ -474,7 +468,7 @@ class DatabaseImporterTest : BaseDatabaseTest() {
         val usersPresent = userDatabaseDataGenerator.generateAndInsertUsers(10)
 
         // when
-        userDatabaseBuilder.databaseImporter.importFromFile(databasePath(backupUserIdEntity), false)
+        userDatabaseBuilder.legacyDatabaseImporter.importFromFile(databasePath(backupUserIdEntity), false)
 
         // then
         val restoredUsers = userDatabaseBuilder.userDAO.getAllUsersDetails().first()
@@ -488,7 +482,7 @@ class DatabaseImporterTest : BaseDatabaseTest() {
         val userToBackup = backupDatabaseDataGenerator.generateAndInsertUsers(50)
 
         // when
-        userDatabaseBuilder.databaseImporter.importFromFile(databasePath(backupUserIdEntity), false)
+        userDatabaseBuilder.legacyDatabaseImporter.importFromFile(databasePath(backupUserIdEntity), false)
 
         // then
         val restoredUsers = userDatabaseBuilder.userDAO.getAllUsersDetails().first()
@@ -510,7 +504,7 @@ class DatabaseImporterTest : BaseDatabaseTest() {
         }
 
         // when
-        userDatabaseBuilder.databaseImporter.importFromFile(databasePath(backupUserIdEntity), false)
+        userDatabaseBuilder.legacyDatabaseImporter.importFromFile(databasePath(backupUserIdEntity), false)
 
         // then
         val restoredUsers = userDatabaseBuilder.userDAO.getAllUsersDetails().first()
@@ -524,7 +518,7 @@ class DatabaseImporterTest : BaseDatabaseTest() {
         val assetsToRestore = backupDatabaseDataGenerator.generateAndInsertAssets(10)
 
         // when
-        userDatabaseBuilder.databaseImporter.importFromFile(databasePath(backupUserIdEntity), false)
+        userDatabaseBuilder.legacyDatabaseImporter.importFromFile(databasePath(backupUserIdEntity), false)
 
         // then
         assetsToRestore.forEach { assetEntity ->
@@ -540,7 +534,7 @@ class DatabaseImporterTest : BaseDatabaseTest() {
         val userAssets = userDatabaseDataGenerator.generateAndInsertAssets(10)
 
         // when
-        userDatabaseBuilder.databaseImporter.importFromFile(databasePath(backupUserIdEntity), false)
+        userDatabaseBuilder.legacyDatabaseImporter.importFromFile(databasePath(backupUserIdEntity), false)
 
         // then
         assetsToRestore.forEach { assetEntity ->

@@ -16,20 +16,17 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
 
-package com.wire.kalium.cryptography.utils
+package com.wire.kalium.cryptography.backup.legacy
 
 import com.wire.kalium.cryptography.CryptoUserID
-import com.wire.kalium.cryptography.backup.BackupCoder
-import com.wire.kalium.cryptography.backup.BackupHeader
-import com.wire.kalium.cryptography.backup.Passphrase
-import com.wire.kalium.cryptography.readBinaryResource
-import com.wire.kalium.cryptography.utils.ChaCha20Decryptor.decryptBackupFile
-import com.wire.kalium.cryptography.utils.ChaCha20Encryptor.encryptBackupFile
+import com.wire.kalium.cryptography.backup.legacy.ChaCha20Decryptor.decryptBackupFile
+import com.wire.kalium.cryptography.backup.legacy.ChaCha20Encryptor.encryptBackupFile
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
 import okio.Path.Companion.toPath
 import okio.fakefilesystem.FakeFileSystem
-import org.junit.Test
+import kotlin.random.Random
+import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
@@ -38,7 +35,7 @@ internal class ChaCha20CoderTest {
 
     @OptIn(ExperimentalUnsignedTypes::class)
     @Test
-    fun `given some passphrase, when generating the ChaCha20 secret key, it is a valid one`() = runTest {
+    fun givenSomePassphrase_whenGeneratingTheChaCha20SecretKey_thenItIsAValidOne() = runTest {
         val password = "some password"
         val passphrase = Passphrase(password)
         val backupCoder = BackupCoder(CryptoUserID("some user id", "some-domain"), passphrase)
@@ -59,7 +56,7 @@ internal class ChaCha20CoderTest {
     }
 
     @Test
-    fun `given some dummy backup data, when encrypting and decrypting with chacha20, data matches`() = runTest {
+    fun givenSomeDummyBackupData_whenEncryptingAndDecryptingWithChaCha20_thenDataMatches() = runTest {
         // Given
         val fakeData = "Some file data to be encrypted".toByteArray()
         val arrangement = Arrangement().arrange()
@@ -94,7 +91,7 @@ internal class ChaCha20CoderTest {
     }
 
     @Test
-    fun `given some dummy backup data, when decrypting an old backup format, the appropriate error is returned`() = runTest {
+    fun givenSomeDummyBackupData_whenDecryptingAnOldBackupFormat_thenTheAppropriateErrorIsReturned() = runTest {
         // Given
         val fakeData = "Some file data to be encrypted".toByteArray()
         val arrangement = Arrangement().arrange()
@@ -129,9 +126,9 @@ internal class ChaCha20CoderTest {
     }
 
     @Test
-    fun `given some big backup data, when encrypting and decrypting with chacha20, data matches`() = runTest {
+    fun givenSomeBigBackupData_whenEncryptingAndDecryptingWithChaCha20_thenDataMatches() = runTest {
         // Given
-        val realFileData = readBinaryResource("dummy.pdf")
+        val realFileData = Random(seed = 42).nextBytes(BIG_DATA_SIZE)
         val arrangement = Arrangement().arrange()
 
         with(arrangement) {
@@ -160,6 +157,11 @@ internal class ChaCha20CoderTest {
             assertTrue(realFileData.contentEquals(decryptedOutputContent))
             assertEquals(realFileData.decodeToString(), decryptedOutputContent.decodeToString())
         }
+    }
+
+    private companion object {
+        // Several encryption chunks, the last one partial.
+        const val BIG_DATA_SIZE = 64 * 1024 + 123
     }
 
     class Arrangement {

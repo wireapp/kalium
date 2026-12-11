@@ -1367,7 +1367,6 @@ public final class com/wire/kalium/logic/feature/UserSessionScope : kotlinx/coro
 	public final fun getApproveLegalHoldRequest ()Lcom/wire/kalium/logic/feature/legalhold/ApproveLegalHoldRequestUseCase;
 	public final fun getApps ()Lcom/wire/kalium/logic/feature/app/AppScope;
 	public final fun getAuthenticationScope ()Lcom/wire/kalium/logic/feature/auth/AuthenticationScope;
-	public final fun getBackup ()Lcom/wire/kalium/logic/feature/backup/BackupScope;
 	public final fun getCalls ()Lcom/wire/kalium/logic/feature/call/CallsScope;
 	public final fun getCells ()Lcom/wire/kalium/cells/CellsScope;
 	public final fun getChannels ()Lcom/wire/kalium/logic/feature/channels/ChannelsScope;
@@ -2598,21 +2597,6 @@ public final class com/wire/kalium/logic/feature/auth/verification/RequestSecond
 	public fun toString ()Ljava/lang/String;
 }
 
-public final class com/wire/kalium/logic/feature/backup/BackupFileFormat : java/lang/Enum {
-	public static final field ANDROID Lcom/wire/kalium/logic/feature/backup/BackupFileFormat;
-	public static final field MULTIPLATFORM Lcom/wire/kalium/logic/feature/backup/BackupFileFormat;
-	public static fun getEntries ()Lkotlin/enums/EnumEntries;
-	public static fun valueOf (Ljava/lang/String;)Lcom/wire/kalium/logic/feature/backup/BackupFileFormat;
-	public static fun values ()[Lcom/wire/kalium/logic/feature/backup/BackupFileFormat;
-}
-
-public final class com/wire/kalium/logic/feature/backup/BackupScope {
-	public final fun getCreate ()Lcom/wire/kalium/logic/feature/backup/CreateBackupUseCase;
-	public final fun getCreateUnEncryptedCopy ()Lcom/wire/kalium/logic/feature/backup/CreateObfuscatedCopyUseCase;
-	public final fun getRestore ()Lcom/wire/kalium/logic/feature/backup/RestoreBackupUseCase;
-	public final fun getVerify ()Lcom/wire/kalium/logic/feature/backup/VerifyBackupUseCase;
-}
-
 public abstract class com/wire/kalium/logic/feature/backup/CreateBackupResult {
 }
 
@@ -2640,16 +2624,12 @@ public final class com/wire/kalium/logic/feature/backup/CreateBackupResult$Succe
 	public fun toString ()Ljava/lang/String;
 }
 
-public abstract interface class com/wire/kalium/logic/feature/backup/CreateBackupUseCase {
-	public abstract fun invoke (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-}
-
 public abstract interface class com/wire/kalium/logic/feature/backup/CreateMPBackupUseCase {
 	public abstract fun invoke (Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public final class com/wire/kalium/logic/feature/backup/CreateObfuscatedCopyUseCase {
-	public final fun invoke (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun invoke (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public final class com/wire/kalium/logic/feature/backup/MultiPlatformBackupScope {
@@ -2731,77 +2711,8 @@ public final class com/wire/kalium/logic/feature/backup/RestoreBackupResult$Succ
 	public fun toString ()Ljava/lang/String;
 }
 
-public abstract interface class com/wire/kalium/logic/feature/backup/RestoreBackupUseCase {
-	public abstract fun invoke (Lokio/Path;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-}
-
 public abstract interface class com/wire/kalium/logic/feature/backup/RestoreMPBackupUseCase {
 	public abstract fun invoke (Lokio/Path;Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-}
-
-public abstract class com/wire/kalium/logic/feature/backup/VerifyBackupResult {
-	public static final field Companion Lcom/wire/kalium/logic/feature/backup/VerifyBackupResult$Companion;
-}
-
-public final class com/wire/kalium/logic/feature/backup/VerifyBackupResult$Companion {
-	public final fun AndroidBackup (Z)Lcom/wire/kalium/logic/feature/backup/VerifyBackupResult$Success;
-	public final fun MultiPlatformBackup (Z)Lcom/wire/kalium/logic/feature/backup/VerifyBackupResult$Success;
-}
-
-public abstract class com/wire/kalium/logic/feature/backup/VerifyBackupResult$Failure : com/wire/kalium/logic/feature/backup/VerifyBackupResult {
-}
-
-public final class com/wire/kalium/logic/feature/backup/VerifyBackupResult$Failure$Generic : com/wire/kalium/logic/feature/backup/VerifyBackupResult$Failure {
-	public fun <init> (Lcom/wire/kalium/common/error/CoreFailure;)V
-	public final fun component1 ()Lcom/wire/kalium/common/error/CoreFailure;
-	public final fun copy (Lcom/wire/kalium/common/error/CoreFailure;)Lcom/wire/kalium/logic/feature/backup/VerifyBackupResult$Failure$Generic;
-	public static synthetic fun copy$default (Lcom/wire/kalium/logic/feature/backup/VerifyBackupResult$Failure$Generic;Lcom/wire/kalium/common/error/CoreFailure;ILjava/lang/Object;)Lcom/wire/kalium/logic/feature/backup/VerifyBackupResult$Failure$Generic;
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun getError ()Lcom/wire/kalium/common/error/CoreFailure;
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
-}
-
-public final class com/wire/kalium/logic/feature/backup/VerifyBackupResult$Failure$InvalidBackupFile : com/wire/kalium/logic/feature/backup/VerifyBackupResult$Failure {
-	public static final field INSTANCE Lcom/wire/kalium/logic/feature/backup/VerifyBackupResult$Failure$InvalidBackupFile;
-	public fun equals (Ljava/lang/Object;)Z
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
-}
-
-public final class com/wire/kalium/logic/feature/backup/VerifyBackupResult$Failure$InvalidUserId : com/wire/kalium/logic/feature/backup/VerifyBackupResult$Failure {
-	public static final field INSTANCE Lcom/wire/kalium/logic/feature/backup/VerifyBackupResult$Failure$InvalidUserId;
-	public fun equals (Ljava/lang/Object;)Z
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
-}
-
-public final class com/wire/kalium/logic/feature/backup/VerifyBackupResult$Failure$UnsupportedVersion : com/wire/kalium/logic/feature/backup/VerifyBackupResult$Failure {
-	public fun <init> (Ljava/lang/String;)V
-	public final fun component1 ()Ljava/lang/String;
-	public final fun copy (Ljava/lang/String;)Lcom/wire/kalium/logic/feature/backup/VerifyBackupResult$Failure$UnsupportedVersion;
-	public static synthetic fun copy$default (Lcom/wire/kalium/logic/feature/backup/VerifyBackupResult$Failure$UnsupportedVersion;Ljava/lang/String;ILjava/lang/Object;)Lcom/wire/kalium/logic/feature/backup/VerifyBackupResult$Failure$UnsupportedVersion;
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun getVersion ()Ljava/lang/String;
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
-}
-
-public final class com/wire/kalium/logic/feature/backup/VerifyBackupResult$Success : com/wire/kalium/logic/feature/backup/VerifyBackupResult {
-	public fun <init> (Lcom/wire/kalium/logic/feature/backup/BackupFileFormat;Z)V
-	public final fun component1 ()Lcom/wire/kalium/logic/feature/backup/BackupFileFormat;
-	public final fun component2 ()Z
-	public final fun copy (Lcom/wire/kalium/logic/feature/backup/BackupFileFormat;Z)Lcom/wire/kalium/logic/feature/backup/VerifyBackupResult$Success;
-	public static synthetic fun copy$default (Lcom/wire/kalium/logic/feature/backup/VerifyBackupResult$Success;Lcom/wire/kalium/logic/feature/backup/BackupFileFormat;ZILjava/lang/Object;)Lcom/wire/kalium/logic/feature/backup/VerifyBackupResult$Success;
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun getFormat ()Lcom/wire/kalium/logic/feature/backup/BackupFileFormat;
-	public fun hashCode ()I
-	public final fun isEncrypted ()Z
-	public fun toString ()Ljava/lang/String;
-}
-
-public abstract interface class com/wire/kalium/logic/feature/backup/VerifyBackupUseCase {
-	public abstract fun invoke (Lokio/Path;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public final class com/wire/kalium/logic/feature/call/CallsScope {

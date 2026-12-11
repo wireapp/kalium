@@ -1,3 +1,6 @@
+-- Legacy Android backup only: used by LegacyDatabaseExporter (androidMain) to copy the user database, attached as
+-- `local_db`, into a plain database. It lives in commonMain only because SQLDelight generates all queries of a database there.
+
 
 dumpAllTables{
 INSERT INTO User SELECT * FROM local_db.User;
