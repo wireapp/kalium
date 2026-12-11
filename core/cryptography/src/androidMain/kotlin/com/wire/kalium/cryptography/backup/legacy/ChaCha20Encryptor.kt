@@ -16,7 +16,7 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
 
-package com.wire.kalium.cryptography.utils
+package com.wire.kalium.cryptography.backup.legacy
 
 import com.ionspin.kotlin.crypto.secretstream.SecretStream
 import com.ionspin.kotlin.crypto.secretstream.SecretStreamCorruptedOrTamperedDataException
@@ -24,8 +24,6 @@ import com.ionspin.kotlin.crypto.secretstream.crypto_secretstream_xchacha20poly1
 import com.ionspin.kotlin.crypto.secretstream.crypto_secretstream_xchacha20poly1305_TAG_MESSAGE
 import com.wire.kalium.cryptography.CryptoUserID
 import com.wire.kalium.cryptography.LibsodiumInitializer.initializeLibsodiumIfNeeded
-import com.wire.kalium.cryptography.backup.BackupCoder
-import com.wire.kalium.cryptography.backup.Passphrase
 import com.wire.kalium.cryptography.kaliumLogger
 import okio.Buffer
 import okio.IOException

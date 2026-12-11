@@ -17,23 +17,22 @@
  */
 @file:Suppress("konsist.useCasesShouldNotAccessDaoLayerDirectly", "konsist.useCasesShouldNotAccessNetworkLayerDirectly")
 
-package com.wire.kalium.logic.feature.backup
+package com.wire.kalium.logic.feature.backup.legacy
 
-import com.wire.kalium.cryptography.backup.BackupHeader.HeaderDecodingErrors
-import com.wire.kalium.cryptography.backup.BackupHeader.HeaderDecodingErrors.INVALID_FORMAT
-import com.wire.kalium.cryptography.backup.BackupHeader.HeaderDecodingErrors.INVALID_USER_ID
-import com.wire.kalium.cryptography.backup.BackupHeader.HeaderDecodingErrors.INVALID_VERSION
-import com.wire.kalium.cryptography.backup.Passphrase
-import com.wire.kalium.cryptography.utils.ChaCha20Decryptor.decryptBackupFile
+import com.wire.kalium.cryptography.backup.legacy.BackupHeader.HeaderDecodingErrors
+import com.wire.kalium.cryptography.backup.legacy.BackupHeader.HeaderDecodingErrors.INVALID_FORMAT
+import com.wire.kalium.cryptography.backup.legacy.BackupHeader.HeaderDecodingErrors.INVALID_USER_ID
+import com.wire.kalium.cryptography.backup.legacy.BackupHeader.HeaderDecodingErrors.INVALID_VERSION
+import com.wire.kalium.cryptography.backup.legacy.Passphrase
+import com.wire.kalium.cryptography.backup.legacy.ChaCha20Decryptor.decryptBackupFile
 import com.wire.kalium.logic.data.asset.KaliumFileSystem
 import com.wire.kalium.logic.data.id.CurrentClientIdProvider
 import com.wire.kalium.logic.data.id.IdMapper
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.data.user.UserRepository
 import com.wire.kalium.logic.di.MapperProvider
-import com.wire.kalium.logic.feature.backup.BackupConstants.BACKUP_ENCRYPTED_EXTENSION
-import com.wire.kalium.logic.feature.backup.BackupConstants.acceptedFileNames
 import com.wire.kalium.logic.feature.backup.BackupConstants.createBackupFileName
+import com.wire.kalium.logic.feature.backup.RestoreBackupResult
 import com.wire.kalium.logic.feature.backup.RestoreBackupResult.BackupRestoreFailure.BackupIOFailure
 import com.wire.kalium.logic.feature.backup.RestoreBackupResult.BackupRestoreFailure.DecryptionFailure
 import com.wire.kalium.logic.feature.backup.RestoreBackupResult.BackupRestoreFailure.IncompatibleBackup
@@ -49,7 +48,7 @@ import com.wire.kalium.logic.util.ExtractFilesParam
 import com.wire.kalium.logic.util.extractCompressedFile
 import com.wire.kalium.common.error.wrapStorageRequest
 import com.wire.kalium.network.tools.KtxSerializer
-import com.wire.kalium.persistence.backup.DatabaseImporter
+import com.wire.kalium.persistence.backup.legacy.LegacyDatabaseImporter
 import com.wire.kalium.util.DateTimeUtil
 import com.wire.kalium.util.KaliumDispatcher
 import com.wire.kalium.util.KaliumDispatcherImpl
@@ -60,7 +59,11 @@ import okio.Source
 import okio.buffer
 import okio.use
 
-public interface RestoreBackupUseCase {
+/**
+ * Restores a legacy Android backup (see [LegacyBackupArchive]).
+ * Cross-platform backups are restored by `UserSessionScope.multiPlatformBackup` instead; use [LegacyBackupScope.verify] to tell them apart.
+ */
+public interface RestoreLegacyBackupUseCase {
 
     /**
      * Restores a valid previously created backup file into the current database, respecting the current data if there is any overlap.
@@ -72,15 +75,15 @@ public interface RestoreBackupUseCase {
 }
 
 @Suppress("TooManyFunctions", "LongParameterList")
-internal class RestoreBackupUseCaseImpl(
-    private val databaseImporter: DatabaseImporter,
+internal class RestoreLegacyBackupUseCaseImpl(
+    private val databaseImporter: LegacyDatabaseImporter,
     private val kaliumFileSystem: KaliumFileSystem,
     private val userId: UserId,
     private val userRepository: UserRepository,
     private val currentClientIdProvider: CurrentClientIdProvider,
     private val dispatchers: KaliumDispatcher = KaliumDispatcherImpl,
     private val idMapper: IdMapper = MapperProvider.idMapper(),
-) : RestoreBackupUseCase {
+) : RestoreLegacyBackupUseCase {
 
     override suspend operator fun invoke(backupFilePath: Path, password: String?): RestoreBackupResult =
         withContext(dispatchers.io) {
@@ -106,7 +109,7 @@ internal class RestoreBackupUseCaseImpl(
 
     private suspend fun importUnencryptedBackup(
         extractedBackupRootPath: Path,
-        metadata: BackupMetadata,
+        metadata: LegacyBackupMetadata,
     ): Either<Failure, Unit> = isValidBackupAuthor(metadata)
         .flatMap { metaData ->
                 val isFromOtherClient = isFromOtherClient(metaData)
@@ -197,13 +200,18 @@ internal class RestoreBackupUseCaseImpl(
     private suspend fun checkIsValidEncryption(extractedBackupPath: Path): Either<Failure, Path> =
         with(kaliumFileSystem) {
             listDirectories(extractedBackupPath)
-                .firstOrNull { it.name.endsWith(".$BACKUP_ENCRYPTED_EXTENSION") }?.let {
+                .firstOrNull { it.name.endsWith(".${LegacyBackupArchive.ENCRYPTED_EXTENSION}") }?.let {
                     Either.Right(it)
                 } ?: Either.Left(Failure(DecryptionFailure("No encrypted backup file found")))
         }
 
     private fun extractFiles(inputSource: Source, extractedBackupRootPath: Path) =
-        extractCompressedFile(inputSource, extractedBackupRootPath, ExtractFilesParam.Only(acceptedFileNames()), kaliumFileSystem)
+        extractCompressedFile(
+            inputSource,
+            extractedBackupRootPath,
+            ExtractFilesParam.Only(LegacyBackupArchive.ACCEPTED_FILE_NAMES),
+            kaliumFileSystem
+        )
 
     private suspend fun getDbPathAndImport(
         extractedBackupRootPath: Path,
@@ -222,9 +230,9 @@ internal class RestoreBackupUseCaseImpl(
     private suspend fun getBackupDBPath(extractedBackupRootFilesPath: Path): Path? =
         kaliumFileSystem.listDirectories(extractedBackupRootFilesPath).firstOrNull { it.name.contains(".db") }
 
-    private suspend fun backupMetadata(extractedBackupPath: Path): Either<Failure, BackupMetadata> =
+    private suspend fun backupMetadata(extractedBackupPath: Path): Either<Failure, LegacyBackupMetadata> =
         kaliumFileSystem.listDirectories(extractedBackupPath)
-            .firstOrNull { it.name == BackupConstants.BACKUP_METADATA_FILE_NAME }
+            .firstOrNull { it.name == LegacyBackupArchive.METADATA_FILE_NAME }
             .let { it ?: return Either.Left(Failure(IncompatibleBackup("backupMetadata: No metadata file found"))) }
             .let { metadataFile ->
                 try {
@@ -235,18 +243,18 @@ internal class RestoreBackupUseCaseImpl(
                 }
             }
 
-    private fun isValidBackupAuthor(metadata: BackupMetadata): Either<Failure, BackupMetadata> =
+    private fun isValidBackupAuthor(metadata: LegacyBackupMetadata): Either<Failure, LegacyBackupMetadata> =
         if (metadata.userId == userId.toString() || metadata.userId == userId.value) {
             Either.Right(metadata)
         } else {
             Either.Left(Failure(InvalidUserId))
         }
 
-    private suspend fun isFromOtherClient(metadata: BackupMetadata): Boolean =
+    private suspend fun isFromOtherClient(metadata: LegacyBackupMetadata): Boolean =
         metadata.clientId != currentClientIdProvider().fold({ "" }, { it.value })
 
     private companion object {
-        const val TAG = "[RestoreBackupUseCase]"
+        const val TAG = "[RestoreLegacyBackupUseCase]"
     }
 }
 

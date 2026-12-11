@@ -16,7 +16,7 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
 
-package com.wire.kalium.cryptography.backup
+package com.wire.kalium.cryptography.backup.legacy
 
 import okio.Buffer
 

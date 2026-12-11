@@ -21,7 +21,6 @@ package com.wire.kalium.logic.util
 import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.logic.data.asset.KaliumFileSystem
 import com.wire.kalium.common.functional.Either
-import okio.BufferedSource
 import okio.Path
 import okio.Sink
 import okio.Source
@@ -34,17 +33,9 @@ internal expect fun extractCompressedFile(
     fileSystem: KaliumFileSystem
 ): Either<CoreFailure, Long>
 
-internal expect fun checkIfCompressedFileContainsFileTypes(
-    compressedFilePath: Path,
-    fileSystem: KaliumFileSystem,
-    expectedFileExtensions: List<String>
-): Either<CoreFailure, Map<String, Boolean>>
-
 internal sealed interface ExtractFilesParam {
     data object All : ExtractFilesParam
     data class Only(val files: Set<String>) : ExtractFilesParam {
         internal constructor(vararg files: String) : this(files.toSet())
     }
 }
-
-internal expect inline fun <reified T> decodeBufferSequence(bufferedSource: BufferedSource): Sequence<T>

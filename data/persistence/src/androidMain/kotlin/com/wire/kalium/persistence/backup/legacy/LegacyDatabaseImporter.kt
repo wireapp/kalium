@@ -16,7 +16,7 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
 
-package com.wire.kalium.persistence.backup
+package com.wire.kalium.persistence.backup.legacy
 
 import com.wire.kalium.persistence.ImportContentQueries
 import com.wire.kalium.persistence.UserDatabase
@@ -27,16 +27,26 @@ import com.wire.kalium.persistence.db.migrate
 import com.wire.kalium.persistence.db.userDatabaseDriverByPath
 import kotlin.coroutines.cancellation.CancellationException
 
-interface DatabaseImporter {
+/**
+ * Imports the database file of a legacy Android backup (`.zip`) into the user database.
+ *
+ * The legacy format predates the cross-platform backup (`:domain:backup`) and is only kept so that Android can still
+ * restore backups created by older app versions.
+ */
+interface LegacyDatabaseImporter {
+    /**
+     * Merges the content of the backup database at [filePath] into the user database, keeping existing rows on conflict.
+     * @param fromOtherClient whether the backup was created by another client, in which case call history is skipped.
+     */
     suspend fun importFromFile(filePath: String, fromOtherClient: Boolean)
 }
 
-internal class DatabaseImporterImpl internal constructor(
+internal class LegacyDatabaseImporterImpl internal constructor(
     private val localDatabase: UserDatabaseBuilder,
     private val importContentQueries: ImportContentQueries,
     private val isDataEncrypted: Boolean,
     private val platformDatabaseData: PlatformDatabaseData,
-) : DatabaseImporter {
+) : LegacyDatabaseImporter {
     private val localDBDriver = localDatabase.sqlDriver
 
     override suspend fun importFromFile(filePath: String, fromOtherClient: Boolean) {
@@ -103,3 +113,12 @@ internal class DatabaseImporterImpl internal constructor(
         const val BACKUP_DB_ALIAS = "backup_db"
     }
 }
+
+/** Importer that merges a legacy Android backup database file into this user database. */
+val UserDatabaseBuilder.legacyDatabaseImporter: LegacyDatabaseImporter
+    get() = LegacyDatabaseImporterImpl(
+        localDatabase = this,
+        importContentQueries = database.importContentQueries,
+        isDataEncrypted = isEncrypted,
+        platformDatabaseData = platformDatabaseData,
+    )

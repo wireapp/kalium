@@ -1,3 +1,6 @@
+-- Legacy Android backup only: used by LegacyDatabaseImporter (androidMain) to merge a legacy backup database
+-- attached as `backup_db`. It lives in commonMain only because SQLDelight generates all queries of a database there.
+
 importUserTable:
 INSERT OR IGNORE INTO User SELECT * FROM backup_db.User;
 

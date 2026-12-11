@@ -23,10 +23,6 @@ import app.cash.sqldelight.db.SqlDriver
 import app.cash.sqldelight.db.SqlSchema
 import com.wire.kalium.persistence.HistoryClientQueries
 import com.wire.kalium.persistence.UserDatabase
-import com.wire.kalium.persistence.backup.DatabaseExporter
-import com.wire.kalium.persistence.backup.DatabaseExporterImpl
-import com.wire.kalium.persistence.backup.DatabaseImporter
-import com.wire.kalium.persistence.backup.DatabaseImporterImpl
 import com.wire.kalium.persistence.backup.ObfuscatedCopyExporter
 import com.wire.kalium.persistence.config.UserConfigStorage
 import com.wire.kalium.persistence.dao.AppDAO
@@ -164,11 +160,11 @@ internal expect fun userDatabaseDriverByPath(
 
 @Suppress("LongParameterList")
 class UserDatabaseBuilder internal constructor(
-    private val userId: UserIDEntity,
+    internal val userId: UserIDEntity,
     internal val sqlDriver: SqlDriver,
     dispatcher: CoroutineDispatcher,
-    private val platformDatabaseData: PlatformDatabaseData,
-    private val isEncrypted: Boolean,
+    internal val platformDatabaseData: PlatformDatabaseData,
+    internal val isEncrypted: Boolean,
     val dbInvalidationController: DbInvalidationController,
     initializeSelfUser: Boolean = true,
 ) {
@@ -337,17 +333,6 @@ class UserDatabaseBuilder internal constructor(
 
     val pendingActionDAO: PendingActionDAO
         get() = PendingActionDAOImpl(database.pendingActionsQueries, readDispatcher, writeDispatcher)
-
-    val databaseImporter: DatabaseImporter
-        get() = DatabaseImporterImpl(
-            this,
-            database.importContentQueries,
-            isEncrypted,
-            platformDatabaseData
-        )
-
-    val databaseExporter: DatabaseExporter
-        get() = DatabaseExporterImpl(userId, platformDatabaseData, this)
 
     val obfuscatedCopyExporter: ObfuscatedCopyExporter
         get() = ObfuscatedCopyExporter(userId, platformDatabaseData, this)
