@@ -148,12 +148,29 @@ private fun readCompressedEntry(
     entry: ZipEntry
 ): Long {
     var totalExtractedFilesSize = 0L
-    val entryPathName = "$outputRootPath/${entry.name}"
-    val outputSink = fileSystem.sink(entryPathName.toPath().normalized())
+    val outputPath = resolveEntryOutputPath(outputRootPath, entry.name)
+    val outputSink = fileSystem.sink(outputPath)
     outputSink.buffer().outputStream().use { output ->
         totalExtractedFilesSize = zipInputStream.copyTo(output, BUFFER_SIZE.toInt())
     }
     return totalExtractedFilesSize
 }
+
+/**
+ * Resolves where a zip entry should be written, rejecting entry names that would
+ * place the file outside [outputRootPath] (zip slip), e.g. `../evil` or `/etc/evil`.
+ */
+private fun resolveEntryOutputPath(outputRootPath: Path, entryName: String): Path {
+    require(!isInvalidEntryPathDestination(entryName)) { "Archive contains invalid entry path" }
+    val normalizedRoot = outputRootPath.normalized()
+    val outputPath = "$normalizedRoot/$entryName".toPath().normalized()
+    require(outputPath != normalizedRoot && outputPath.isDescendantOf(normalizedRoot)) {
+        "Archive contains invalid entry path"
+    }
+    return outputPath
+}
+
+private fun Path.isDescendantOf(ancestor: Path): Boolean =
+    generateSequence(parent) { it.parent }.any { it == ancestor }
 
 private const val BUFFER_SIZE = 8192L

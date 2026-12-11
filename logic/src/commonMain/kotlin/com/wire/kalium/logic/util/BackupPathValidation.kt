@@ -18,5 +18,17 @@
 
 package com.wire.kalium.logic.util
 
-internal fun isInvalidEntryPathDestination(entryName: String): Boolean =
-    entryName.contains("../") || entryName.startsWith("/")
+/**
+ * Returns true when a zip entry name could escape the extraction folder:
+ * absolute paths (`/x`, `\\x`, `C:x`) or any `..` path segment, using either separator.
+ */
+internal fun isInvalidEntryPathDestination(entryName: String): Boolean {
+    val unixStyleName = entryName.replace('\\', '/')
+    return entryName.contains("../") ||
+            unixStyleName.startsWith("/") ||
+            WINDOWS_DRIVE_PREFIX.containsMatchIn(unixStyleName) ||
+            unixStyleName.split('/').any { it == PARENT_DIRECTORY_SEGMENT }
+}
+
+private val WINDOWS_DRIVE_PREFIX = Regex("^[A-Za-z]:")
+private const val PARENT_DIRECTORY_SEGMENT = ".."
