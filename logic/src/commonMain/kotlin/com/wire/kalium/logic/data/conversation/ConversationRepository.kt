@@ -22,6 +22,7 @@ import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.common.error.NetworkFailure
 import com.wire.kalium.common.error.StorageFailure
 import com.wire.kalium.common.error.wrapApiRequest
+import com.wire.kalium.common.error.wrapFlowStorageRequest
 import com.wire.kalium.common.error.wrapStorageNullableRequest
 import com.wire.kalium.common.error.wrapStorageRequest
 import com.wire.kalium.common.functional.Either
@@ -76,7 +77,6 @@ import com.wire.kalium.util.DelicateKaliumApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlin.time.Instant
@@ -420,9 +420,10 @@ internal class ConversationDataSource internal constructor(
     // region Get/Observe by id
 
     override suspend fun observeConversationById(conversationId: ConversationId): Flow<Either<StorageFailure, Conversation>> =
-        conversationDAO.observeConversationById(conversationId.toDao()).filterNotNull()
-            .map(conversationMapper::fromDaoModel)
-            .wrapStorageRequest()
+        wrapFlowStorageRequest {
+            conversationDAO.observeConversationById(conversationId.toDao())
+                .map { it?.let(conversationMapper::fromDaoModel) }
+        }
 
     override suspend fun getConversationById(conversationId: ConversationId): Either<StorageFailure, Conversation> = wrapStorageRequest {
         conversationDAO.getConversationById(conversationId.toDao())?.let {
