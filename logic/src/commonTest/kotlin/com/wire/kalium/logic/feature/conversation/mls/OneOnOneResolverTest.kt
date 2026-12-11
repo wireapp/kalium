@@ -269,7 +269,7 @@ class OneOnOneResolverTest {
     }
 
     @Test
-    fun givenResolvingOneConversationFails_whenResolveAllOneOnOneConversations_thenTheWholeOperationFails() = runTest {
+    fun givenResolvingOneConversationFailsWithStorageError_whenResolveAllOneOnOneConversations_thenTheWholeOperationFails() = runTest {
         val oneOnOneUsers = listOf(TestUser.OTHER.copy(id = TestUser.OTHER_USER_ID), TestUser.OTHER.copy(id = TestUser.OTHER_USER_ID_2))
         val (arrangement, resolver) = arrange {
             withGetUsersWithOneOnOneConversationReturning(oneOnOneUsers)
@@ -279,7 +279,7 @@ class OneOnOneResolverTest {
 
         everySuspend {
             arrangement.oneOnOneMigrator.migrateToMLS(mokkeryAny(), oneOnOneUsers.last(), mokkeryAny())
-        } returns Either.Left(CoreFailure.Unknown(null))
+        } returns Either.Left(StorageFailure.Generic(RuntimeException()))
 
         resolver.resolveAllOneOnOneConversations(arrangement.transactionContext).shouldFail()
     }
