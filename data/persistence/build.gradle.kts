@@ -89,13 +89,20 @@ kotlin {
         }
         val jvmMain by getting {
             dependencies {
-                implementation(libs.sqldelight.jvmDriver)
-                implementation(libs.sqlite.xerialDriver)
+                // PooledJdbcSqliteDriver builds on SQLDelight's JdbcDriver; sqlite-jdbc-crypt provides the
+                // org.sqlite JDBC driver with SQLCipher support, replacing org.xerial:sqlite-jdbc.
+                implementation(libs.sqldelight.jdbcDriver)
+                implementation(libs.sqlite.jdbcCrypt)
             }
         }
         val jvmTest by getting {
             dependencies {
                 implementation(libs.difference.jvm)
+                // Migration tests open fixture databases with JdbcSqliteDriver. Both JDBC drivers ship the
+                // org.sqlite classes, so keep only sqlite-jdbc-crypt on the classpath.
+                implementation(libs.sqldelight.jvmDriver.get().toString()) {
+                    exclude(group = "org.xerial", module = "sqlite-jdbc")
+                }
             }
         }
         val jsMain by getting {

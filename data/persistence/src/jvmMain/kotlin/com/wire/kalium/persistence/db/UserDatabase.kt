@@ -22,7 +22,6 @@ package com.wire.kalium.persistence.db
 
 import app.cash.sqldelight.async.coroutines.synchronous
 import app.cash.sqldelight.db.SqlDriver
-import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import com.wire.kalium.persistence.UserDatabase
 import com.wire.kalium.persistence.dao.UserIDEntity
 import kotlinx.coroutines.CoroutineDispatcher
@@ -46,17 +45,13 @@ actual fun userDatabaseBuilder(
     if (storageData !is StorageData.FileBacked) {
         throw IllegalStateException("Unsupported storage data type: $storageData")
     }
-    if (passphrase != null) {
-        throw NotImplementedError("Encrypted DB is not supported on JVM")
-    }
-
     val schema = UserDatabase.Schema.synchronous()
     val databasePath = storageData.file.resolve(DATABASE_NAME)
 
     // Make sure all intermediate directories exist
     storageData.file.mkdirs()
     val url = "jdbc:sqlite:${databasePath.absolutePath}"
-    val rawDriver: SqlDriver = databaseDriver(uri = url, schema = schema) {
+    val rawDriver: SqlDriver = databaseDriver(uri = url, schema = schema, passphrase = passphrase?.value) {
         isWALEnabled = enableWAL
         areForeignKeyConstraintsEnforced = true
     }
@@ -76,7 +71,7 @@ actual fun userDatabaseBuilder(
         sqlDriver = driver,
         dispatcher = dispatcher,
         platformDatabaseData = platformDatabaseData,
-        isEncrypted = !passphrase.isNullOrBlank(),
+        isEncrypted = passphrase != null && passphrase.value.isNotEmpty(),
         dbInvalidationController = invalidationController
     )
 }
@@ -86,7 +81,7 @@ actual fun userDatabaseDriverByPath(
     path: String,
     passphrase: UserDBSecret?,
     enableWAL: Boolean
-): SqlDriver = databaseDriver("jdbc:sqlite:$path") {
+): SqlDriver = databaseDriver("jdbc:sqlite:$path", passphrase = passphrase?.value) {
     isWALEnabled = enableWAL
     areForeignKeyConstraintsEnforced = true
 }
@@ -120,7 +115,7 @@ fun inMemoryDatabase(
     userId: UserIDEntity,
     dispatcher: CoroutineDispatcher
 ): UserDatabaseBuilder = InMemoryDatabaseCache.getOrCreate(userId) {
-    val rawDriver = databaseDriver(uri = JdbcSqliteDriver.IN_MEMORY, schema = UserDatabase.Schema.synchronous()) {
+    val rawDriver = databaseDriver(uri = IN_MEMORY_DATABASE_URL, schema = UserDatabase.Schema.synchronous()) {
         isWALEnabled = false
         areForeignKeyConstraintsEnforced = true
     }

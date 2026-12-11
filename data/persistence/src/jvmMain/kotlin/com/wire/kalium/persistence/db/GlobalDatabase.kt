@@ -19,7 +19,6 @@
 package com.wire.kalium.persistence.db
 
 import app.cash.sqldelight.async.coroutines.synchronous
-import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import com.wire.kalium.persistence.GlobalDatabase
 import com.wire.kalium.persistence.util.FileNameUtil
 import kotlinx.coroutines.CoroutineDispatcher
@@ -39,17 +38,13 @@ actual fun globalDatabaseProvider(
         throw IllegalStateException("Unsupported storage data type: $storageData")
     }
 
-    if (passphrase != null) {
-        throw NotImplementedError("Encrypted DB is not supported on JVM")
-    }
-
     val schema = GlobalDatabase.Schema.synchronous()
     val databasePath = storageData.file.resolve(FileNameUtil.globalDBName())
 
     // Make sure all intermediate directories exist
     storageData.file.mkdirs()
     val url = "jdbc:sqlite:${databasePath.absolutePath}"
-    val driver = databaseDriver(uri = url, schema = schema) {
+    val driver = databaseDriver(uri = url, schema = schema, passphrase = passphrase?.value) {
         isWALEnabled = enableWAL
         areForeignKeyConstraintsEnforced = true
     }
@@ -62,7 +57,7 @@ actual fun nuke(platformDatabaseData: PlatformDatabaseData): Boolean {
 }
 
 fun createGlobalInMemoryDatabase(dispatcher: CoroutineDispatcher): GlobalDatabaseBuilder {
-    val driver = databaseDriver(uri = JdbcSqliteDriver.IN_MEMORY, schema = GlobalDatabase.Schema.synchronous()) {
+    val driver = databaseDriver(uri = IN_MEMORY_DATABASE_URL, schema = GlobalDatabase.Schema.synchronous()) {
         isWALEnabled = false
         areForeignKeyConstraintsEnforced = true
     }
