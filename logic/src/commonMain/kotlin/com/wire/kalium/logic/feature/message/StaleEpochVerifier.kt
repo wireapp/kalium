@@ -22,11 +22,14 @@ import com.wire.kalium.common.error.MLSFailure
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.functional.flatMap
 import com.wire.kalium.common.functional.map
+import com.wire.kalium.common.functional.onSuccess
 import com.wire.kalium.common.logger.kaliumLogger
 import com.wire.kalium.common.logger.logStructuredJson
 import com.wire.kalium.cryptography.CryptoTransactionContext
 import com.wire.kalium.logger.KaliumLogLevel
 import com.wire.kalium.logger.KaliumLogger
+import com.wire.kalium.logic.data.analytics.MetricEvent
+import com.wire.kalium.logic.data.analytics.SessionMetricObserver
 import com.wire.kalium.logic.data.client.wrapInMLSContext
 import com.wire.kalium.logic.data.conversation.Conversation
 import com.wire.kalium.logic.data.conversation.ConversationRepository
@@ -59,7 +62,8 @@ internal class StaleEpochVerifierImpl(
     private val conversationRepository: ConversationRepository,
     private val subconversationRepository: SubconversationRepository,
     private val mlsConversationRepository: MLSConversationRepository,
-    private val joinExistingMLSConversation: JoinExistingMLSConversationUseCase
+    private val joinExistingMLSConversation: JoinExistingMLSConversationUseCase,
+    private val metricObserver: SessionMetricObserver = SessionMetricObserver.None,
 ) : StaleEpochVerifier {
 
     private val logger by lazy { kaliumLogger.withFeatureId(KaliumLogger.Companion.ApplicationFlow.MESSAGES) }
@@ -93,7 +97,7 @@ internal class StaleEpochVerifierImpl(
             ).flatMap { comparison ->
                 if (comparison.isLocalEpochStale) {
                     logger.w("Epoch stale due to missing commits, re-joining")
-                    rejoinAndWarn(transactionContext, conversationId)
+                    rejoinAndWarn(transactionContext, conversationId, remoteMlsInfo, comparison.localEpoch)
                 } else {
                     logger.i("Epoch stale due to unprocessed events")
                     Either.Right(Unit)
@@ -105,7 +109,9 @@ internal class StaleEpochVerifierImpl(
     @OptIn(ConversationPersistenceApi::class)
     private suspend fun rejoinAndWarn(
         transactionContext: CryptoTransactionContext,
-        conversationId: ConversationId
+        conversationId: ConversationId,
+        expectedGroup: RemoteMLSConversationInfo,
+        previousEpoch: ULong?,
     ): Either<CoreFailure, Unit> = joinExistingMLSConversation(transactionContext, conversationId).flatMap {
         conversationRepository.getConversationProtocolInfo(conversationId).flatMap { it.toRemoteMLSConversationInfo() }
     }.flatMap { (groupId) ->
@@ -116,6 +122,11 @@ internal class StaleEpochVerifierImpl(
                 Either.Right(Unit)
             } else {
                 systemMessageInserter.insertLostCommitSystemMessage(conversationId, groupId, rejoinedEpoch, Clock.System.now())
+                    .onSuccess {
+                        if (groupId == expectedGroup.groupId && (previousEpoch == null || rejoinedEpoch > previousEpoch)) {
+                            metricObserver.onMetricEvent(MetricEvent.MlsRejoinedStaleGroup)
+                        }
+                    }
             }
         }
     }
@@ -156,7 +167,9 @@ internal class StaleEpochVerifierImpl(
                                         transactionContext.mls!!,
                                         subConversationDetails.groupId,
                                         groupInfo
-                                    )
+                                    ).onSuccess {
+                                        metricObserver.onMetricEvent(MetricEvent.MlsRejoinedStaleGroup)
+                                    }
                                 }
                         } else {
                             logger.i("Epoch stale due to unprocessed events")

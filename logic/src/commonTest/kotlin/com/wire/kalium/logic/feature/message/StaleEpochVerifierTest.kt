@@ -23,6 +23,8 @@ import com.wire.kalium.common.error.NetworkFailure
 import com.wire.kalium.common.error.StorageFailure
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.logic.data.MockConversation
+import com.wire.kalium.logic.data.analytics.MetricEvent
+import com.wire.kalium.logic.data.analytics.SessionMetricObserver
 import com.wire.kalium.logic.data.conversation.Conversation
 import com.wire.kalium.logic.data.conversation.ConversationRepository
 import com.wire.kalium.logic.data.conversation.ConversationSyncReason
@@ -59,6 +61,7 @@ import dev.mokkery.verify.VerifyMode
 import dev.mokkery.verifySuspend
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
+import kotlin.test.assertEquals
 
 @OptIn(ConversationPersistenceApi::class)
 class StaleEpochVerifierTest {
@@ -322,6 +325,7 @@ class StaleEpochVerifierTest {
         verifySuspend(VerifyMode.exactly(1)) {
             arrangement.systemMessageInserter.insertLostCommitSystemMessage(CONVERSATION_ID, groupId, REMOTE_EPOCH + 1UL, mokkeryAny())
         }
+        assertEquals(listOf<MetricEvent>(MetricEvent.MlsRejoinedStaleGroup), arrangement.metricEvents)
     }
 
     @Test
@@ -343,6 +347,7 @@ class StaleEpochVerifierTest {
         verifySuspend(VerifyMode.exactly(1)) {
             arrangement.systemMessageInserter.insertLostCommitSystemMessage(CONVERSATION_ID, newGroupId, mokkeryAny(), mokkeryAny())
         }
+        assertEquals(emptyList<MetricEvent>(), arrangement.metricEvents)
     }
 
     @Test
@@ -383,6 +388,7 @@ class StaleEpochVerifierTest {
         val subconversationRepository = mock<SubconversationRepository>(mode = MockMode.autoUnit)
         val joinExistingMLSConversationUseCase = mock<JoinExistingMLSConversationUseCase>(mode = MockMode.autoUnit)
         val fetchConversationUseCase = mock<FetchConversationUseCase>(mode = MockMode.autoUnit)
+        val metricEvents = mutableListOf<MetricEvent>()
 
         suspend fun withFetchConversationResponse(result: Either<CoreFailure, ConversationResponse>) {
             everySuspend {
@@ -464,7 +470,8 @@ class StaleEpochVerifierTest {
                 conversationRepository = conversationRepository,
                 subconversationRepository = subconversationRepository,
                 mlsConversationRepository = mlsConversationRepository,
-                joinExistingMLSConversation = joinExistingMLSConversationUseCase
+                joinExistingMLSConversation = joinExistingMLSConversationUseCase,
+                metricObserver = SessionMetricObserver { metricEvents.add(it) },
             )
         }
     }
