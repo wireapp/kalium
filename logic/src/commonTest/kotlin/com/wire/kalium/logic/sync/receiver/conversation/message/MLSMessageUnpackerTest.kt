@@ -21,6 +21,8 @@ package com.wire.kalium.logic.sync.receiver.conversation.message
 import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.common.error.MLSFailure
 import com.wire.kalium.logic.data.MockConversation
+import com.wire.kalium.logic.data.analytics.MetricEvent
+import com.wire.kalium.logic.data.analytics.SessionMetricObserver
 import com.wire.kalium.logic.data.conversation.Conversation
 import com.wire.kalium.logic.data.conversation.ApplicationMessage
 import com.wire.kalium.logic.data.conversation.CORE_CRYPTO_DECRYPT_FAILURE
@@ -236,6 +238,10 @@ internal class MLSMessageUnpackerTest {
             )
 
             result.shouldFail { assertEquals(failure, it) }
+            assertEquals(
+                listOf<MetricEvent>(MetricEvent.MlsDecryptionFailed(MetricEvent.MlsDecryptionCause.BUFFERING)),
+                arrangement.metricEvents,
+            )
             verifySuspend(VerifyMode.exactly(1)) {
                 arrangement.mlsConversationRepository.getLocalGroupEpoch(any(), MockConversation.GROUP_ID)
             }
@@ -253,6 +259,10 @@ internal class MLSMessageUnpackerTest {
         val result = mlsUnpacker.unpackMlsMessage(arrangement.mlsContext, mlsMessageEvent(epoch = 4UL))
 
         result.shouldFail { assertEquals(MLSFailure.MessageEpochTooOld, it) }
+        assertEquals(
+            listOf<MetricEvent>(MetricEvent.MlsDecryptionFailed(MetricEvent.MlsDecryptionCause.STALE_MESSAGE)),
+            arrangement.metricEvents,
+        )
     }
 
     @Test
@@ -333,6 +343,8 @@ internal class MLSMessageUnpackerTest {
         val subconversationRepository = mock<SubconversationRepository>(mode = MockMode.autoUnit)
         val protoContentMapper = mock<ProtoContentMapper>()
 
+        val metricEvents = mutableListOf<MetricEvent>()
+
         private val mlsMessageUnpacker = MLSMessageUnpackerImpl(
             conversationRepository,
             subconversationRepository,
@@ -340,6 +352,7 @@ internal class MLSMessageUnpackerTest {
             pendingProposalScheduler,
             SELF_USER_ID,
             protoContentMapper,
+            metricObserver = SessionMetricObserver { metricEvents.add(it) },
         )
 
 

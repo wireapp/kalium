@@ -27,11 +27,15 @@ import com.wire.kalium.common.functional.flatMap
 import com.wire.kalium.common.functional.getOrFail
 import com.wire.kalium.common.functional.getOrNull
 import com.wire.kalium.common.functional.map
+import com.wire.kalium.common.functional.onFailure
 import com.wire.kalium.common.logger.kaliumLogger
 import com.wire.kalium.common.logger.logStructuredJson
 import com.wire.kalium.cryptography.MlsCoreCryptoContext
 import com.wire.kalium.logger.KaliumLogLevel
 import com.wire.kalium.logger.KaliumLogger
+import com.wire.kalium.logic.data.analytics.MetricEvent
+import com.wire.kalium.logic.data.analytics.SessionMetricObserver
+import com.wire.kalium.logic.data.analytics.toMlsDecryptionCause
 import com.wire.kalium.logic.data.conversation.Conversation
 import com.wire.kalium.logic.data.conversation.ConversationRepository
 import com.wire.kalium.logic.data.conversation.DecryptedMessageBundle
@@ -75,6 +79,7 @@ internal class MLSMessageUnpackerImpl(
     private val pendingProposalScheduler: PendingProposalScheduler,
     private val selfUserId: UserId,
     private val protoContentMapper: ProtoContentMapper = MapperProvider.protoContentMapper(selfUserId = selfUserId),
+    private val metricObserver: SessionMetricObserver = SessionMetricObserver.None,
 ) : MLSMessageUnpacker {
 
     private val logger get() = kaliumLogger.withFeatureId(KaliumLogger.Companion.ApplicationFlow.EVENT_RECEIVER)
@@ -200,7 +205,9 @@ internal class MLSMessageUnpackerImpl(
         messageEvent: Event.Conversation.NewMLSMessage,
         groupId: GroupID
     ): Either<CoreFailure, List<DecryptedMessageBundle>> {
-        val result = decryptMessage(mlsContext, messageEvent, groupId)
+        val result = decryptMessage(mlsContext, messageEvent, groupId).onFailure {
+            metricObserver.onMetricEvent(MetricEvent.MlsDecryptionFailed(it.toMlsDecryptionCause()))
+        }
         val bufferType = when ((result as? Either.Left)?.value) {
             MLSFailure.BufferedFutureMessage -> "FUTURE_MESSAGE"
             MLSFailure.BufferedCommit -> "COMMIT"
