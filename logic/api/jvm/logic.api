@@ -2851,6 +2851,96 @@ public final class com/wire/kalium/logic/feature/call/CallsScope {
 	public final fun isLastCallClosed ()Lcom/wire/kalium/logic/feature/call/usecase/IsLastCallClosedUseCase;
 }
 
+public abstract interface class com/wire/kalium/logic/feature/call/JvmAudioRouteState {
+}
+
+public final class com/wire/kalium/logic/feature/call/JvmAudioRouteState$Confirmed : com/wire/kalium/logic/feature/call/JvmAudioRouteState {
+	public fun <init> (Ljava/lang/String;Z)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Z
+	public final fun copy (Ljava/lang/String;Z)Lcom/wire/kalium/logic/feature/call/JvmAudioRouteState$Confirmed;
+	public static synthetic fun copy$default (Lcom/wire/kalium/logic/feature/call/JvmAudioRouteState$Confirmed;Ljava/lang/String;ZILjava/lang/Object;)Lcom/wire/kalium/logic/feature/call/JvmAudioRouteState$Confirmed;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDeviceUid ()Ljava/lang/String;
+	public final fun getSpeaker ()Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/wire/kalium/logic/feature/call/JvmAudioRouteState$Unknown : com/wire/kalium/logic/feature/call/JvmAudioRouteState {
+	public static final field INSTANCE Lcom/wire/kalium/logic/feature/call/JvmAudioRouteState$Unknown;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/wire/kalium/logic/feature/call/JvmAudioRouteState$Unsupported : com/wire/kalium/logic/feature/call/JvmAudioRouteState {
+	public static final field INSTANCE Lcom/wire/kalium/logic/feature/call/JvmAudioRouteState$Unsupported;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class com/wire/kalium/logic/feature/call/JvmCallMedia {
+	public abstract fun flipCamera (Lcom/wire/kalium/logic/data/id/QualifiedID;ZLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun getReadiness ()Lkotlinx/coroutines/flow/StateFlow;
+	public abstract fun getRoute ()Lkotlinx/coroutines/flow/StateFlow;
+	public abstract fun setSpeaker (ZLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun setUIRotation (Lcom/wire/kalium/logic/util/PlatformRotation;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun setVideoPreview (Lcom/wire/kalium/logic/data/id/QualifiedID;ILkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun startFlowManager (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun startMediaManager (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/wire/kalium/logic/feature/call/JvmCallMediaProvider {
+	public static final field INSTANCE Lcom/wire/kalium/logic/feature/call/JvmCallMediaProvider;
+	public final fun register (Lcom/wire/kalium/logic/feature/call/JvmCallMedia;)V
+}
+
+public final class com/wire/kalium/logic/feature/call/JvmCallMediaRegistry {
+	public fun <init> ()V
+	public final fun register (Lcom/wire/kalium/logic/feature/call/JvmCallMedia;)V
+	public final fun requireMedia ()Lcom/wire/kalium/logic/feature/call/JvmCallMedia;
+}
+
+public abstract interface class com/wire/kalium/logic/feature/call/JvmMediaReadiness {
+}
+
+public final class com/wire/kalium/logic/feature/call/JvmMediaReadiness$Prepared : com/wire/kalium/logic/feature/call/JvmMediaReadiness {
+	public static final field INSTANCE Lcom/wire/kalium/logic/feature/call/JvmMediaReadiness$Prepared;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/wire/kalium/logic/feature/call/JvmMediaReadiness$Quiescent : com/wire/kalium/logic/feature/call/JvmMediaReadiness {
+	public static final field INSTANCE Lcom/wire/kalium/logic/feature/call/JvmMediaReadiness$Quiescent;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/wire/kalium/logic/feature/call/JvmMediaReadiness$Ready : com/wire/kalium/logic/feature/call/JvmMediaReadiness {
+	public static final field INSTANCE Lcom/wire/kalium/logic/feature/call/JvmMediaReadiness$Ready;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/wire/kalium/logic/feature/call/JvmMediaReadiness$Stopping : com/wire/kalium/logic/feature/call/JvmMediaReadiness {
+	public static final field INSTANCE Lcom/wire/kalium/logic/feature/call/JvmMediaReadiness$Stopping;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/wire/kalium/logic/feature/call/JvmMediaReadiness$Unprepared : com/wire/kalium/logic/feature/call/JvmMediaReadiness {
+	public static final field INSTANCE Lcom/wire/kalium/logic/feature/call/JvmMediaReadiness$Unprepared;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public abstract interface class com/wire/kalium/logic/feature/call/usecase/AnswerCallUseCase {
 	public abstract fun invoke (Lcom/wire/kalium/logic/data/id/QualifiedID;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
