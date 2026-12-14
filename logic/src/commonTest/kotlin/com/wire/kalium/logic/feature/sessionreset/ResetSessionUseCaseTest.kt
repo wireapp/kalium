@@ -21,6 +21,8 @@ package com.wire.kalium.logic.feature.sessionreset
 import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.cryptography.CryptoUserID
+import com.wire.kalium.logic.data.analytics.MetricEvent
+import com.wire.kalium.logic.data.analytics.SessionMetricObserver
 import com.wire.kalium.logic.data.id.IdMapper
 import com.wire.kalium.logic.data.message.MessageRepository
 import com.wire.kalium.logic.feature.message.SessionResetSender
@@ -68,6 +70,7 @@ class ResetSessionUseCaseTest {
         verifySuspend(VerifyMode.exactly(1)) { arrangement.proteusContext.deleteSession(any()) }
         verifySuspend(VerifyMode.exactly(1)) { arrangement.sessionResetSender.invoke(any(), any(), any()) }
         assertEquals(ResetSessionResult.Failure(failure), result)
+        assertEquals(emptyList<MetricEvent>(), arrangement.metricEvents)
     }
 
     @Test
@@ -97,6 +100,7 @@ class ResetSessionUseCaseTest {
         val result = useCase(TestClient.CONVERSATION_ID, TestClient.USER_ID, TestClient.CLIENT_ID)
 
         assertEquals(ResetSessionResult.Success, result)
+        assertEquals(listOf<MetricEvent>(MetricEvent.ProteusResetSession), arrangement.metricEvents)
     }
 
     companion object {
@@ -108,6 +112,7 @@ class ResetSessionUseCaseTest {
         val sessionResetSender = mock<SessionResetSender>(mode = MockMode.autoUnit)
         val messageRepository = mock<MessageRepository>(mode = MockMode.autoUnit)
         val idMapper = IdMapper()
+        val metricEvents = mutableListOf<MetricEvent>()
 
         suspend fun withSessionResetReturning(result: Either<CoreFailure, Unit>) = apply {
             everySuspend { sessionResetSender.invoke(any(), any(), any()) } returns result
@@ -130,7 +135,8 @@ class ResetSessionUseCaseTest {
                 sessionResetSender = sessionResetSender,
                 messageRepository = messageRepository,
                 idMapper = idMapper,
-                dispatchers = TestKaliumDispatcher
+                dispatchers = TestKaliumDispatcher,
+                metricObserver = SessionMetricObserver { metricEvents.add(it) },
             )
         }
     }
