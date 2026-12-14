@@ -22,6 +22,7 @@ import app.cash.sqldelight.db.QueryResult
 import app.cash.sqldelight.db.SqlDriver
 import org.sqlite.SQLiteConfig
 import java.io.File
+import java.nio.charset.CharacterCodingException
 import java.nio.file.Files
 import java.sql.DriverManager
 import java.sql.SQLException
@@ -227,6 +228,16 @@ class PooledJdbcSqliteDriverTest {
         assertFailsWith<SQLException> {
             databaseDriver(databaseUrl, passphrase = wrongKey) { isWALEnabled = true }.use { it.count() }
         }
+    }
+
+    @Test
+    fun givenMalformedUtf8Passphrase_whenOpening_thenItIsRejectedBeforeCreatingTheDatabase() {
+        val malformed = byteArrayOf(0xFF.toByte())
+
+        assertFailsWith<CharacterCodingException> {
+            databaseDriver(databaseUrl, passphrase = malformed).close()
+        }
+        assertFalse(directory.resolve("test.db").exists())
     }
 
     @Test

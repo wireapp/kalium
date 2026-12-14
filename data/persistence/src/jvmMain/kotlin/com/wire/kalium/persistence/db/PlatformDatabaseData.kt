@@ -59,9 +59,9 @@ internal const val JVM_MAX_READER_CONNECTIONS = 8
  * Use the raw mode only for special flows that intentionally control migration externally
  * (for example import/backup flows).
  *
- * @param passphrase encrypts the database with SQLCipher 4's format, the one Android and Apple use. It's applied as
- * `PRAGMA key`, so SQLCipher's raw-key form `x'<hex>'`, which Kalium's secrets use, skips key derivation. Null or
- * empty opens a plain database, which can still attach SQLCipher databases with `ATTACH … KEY`.
+ * @param passphrase UTF-8 encoded passphrase or SQLCipher 4 raw key in Kalium's `x'<hex>'` format.
+ * Raw keys skip key derivation. Invalid UTF-8 is rejected before opening the database. Null or empty opens
+ * a plain database, which can still attach SQLCipher databases with `ATTACH … KEY`.
  */
 fun databaseDriver(
     uri: String,
@@ -86,7 +86,9 @@ fun databaseDriver(
 
 private fun sqliteConfig(driverConfiguration: DriverConfigurationBuilder, passphrase: ByteArray?): SQLiteConfig {
     val cipherConfig = SQLiteMCSqlCipherConfig.getV4Defaults()
-    if (passphrase != null && passphrase.isNotEmpty()) cipherConfig.withKey(passphrase.decodeToString())
+    if (passphrase != null && passphrase.isNotEmpty()) {
+        cipherConfig.withKey(passphrase.decodeToString(throwOnInvalidSequence = true))
+    }
     return cipherConfig.build().apply {
         val journalMode = if (driverConfiguration.isWALEnabled) SQLiteConfig.JournalMode.WAL else SQLiteConfig.JournalMode.DELETE
         setJournalMode(journalMode)
