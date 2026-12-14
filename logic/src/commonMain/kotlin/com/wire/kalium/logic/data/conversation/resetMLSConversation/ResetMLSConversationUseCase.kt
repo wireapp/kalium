@@ -35,6 +35,9 @@ import com.wire.kalium.common.logger.kaliumLogger
 import com.wire.kalium.cryptography.CryptoTransactionContext
 import com.wire.kalium.cryptography.MlsCoreCryptoContext
 import com.wire.kalium.logic.configuration.UserConfigRepository
+import com.wire.kalium.logic.data.analytics.MetricEvent
+import com.wire.kalium.logic.data.analytics.MetricEvent.MlsResetCause
+import com.wire.kalium.logic.data.analytics.SessionMetricObserver
 import com.wire.kalium.logic.data.call.EndCallOnMLSResetUseCase
 import com.wire.kalium.logic.data.client.CryptoTransactionProvider
 import com.wire.kalium.logic.data.conversation.Conversation
@@ -61,18 +64,22 @@ import com.wire.kalium.util.ConversationPersistenceApi
  *  - Leaving the MLS group (wipeConversation)
  *  - Fetching the conversation to update group ID
  *  - Re-establishing the MLS group with the updated group ID and current members.
+ *
+ * Pass a recovery cause to report a metric when the backend accepts the reset.
  */
 public interface ResetMLSConversationUseCase {
     // TODO(refactor): transactionProvider should be always required to avoid deadlocks.
     //                 Callers of this function should get one if needed.
     @Deprecated("Transaction provider should be provided")
     public suspend operator fun invoke(
-        conversationId: ConversationId
+        conversationId: ConversationId,
+        recoveryCause: MlsResetCause? = null,
     ): ResetMLSConversationResult
 
     public suspend operator fun invoke(
         conversationId: ConversationId,
-        transactionContext: CryptoTransactionContext
+        transactionContext: CryptoTransactionContext,
+        recoveryCause: MlsResetCause? = null,
     ): ResetMLSConversationResult
 }
 
@@ -86,22 +93,24 @@ internal class ResetMLSConversationUseCaseImpl(
     private val fetchConversationUseCase: FetchConversationUseCase,
     private val endCallOnMLSReset: EndCallOnMLSResetUseCase,
     private val kaliumConfigs: KaliumConfigs,
+    private val metricObserver: SessionMetricObserver = SessionMetricObserver.None,
 ) : ResetMLSConversationUseCase {
 
     private val logger by lazy { kaliumLogger.withTextTag("ResetMLSConversationUseCase") }
 
-    override suspend fun invoke(conversationId: ConversationId): ResetMLSConversationResult {
+    override suspend fun invoke(conversationId: ConversationId, recoveryCause: MlsResetCause?): ResetMLSConversationResult {
         return transactionProvider.transaction("ResetMLSConversation") {
-            invoke(conversationId, it).toEither()
+            invoke(conversationId, it, recoveryCause).toEither()
         }.fold(
             { ResetMLSConversationResult.Failure(it) },
             { ResetMLSConversationResult.Success }
         )
     }
 
-    override suspend operator fun invoke(
+    override suspend fun invoke(
         conversationId: ConversationId,
-        transactionContext: CryptoTransactionContext
+        transactionContext: CryptoTransactionContext,
+        recoveryCause: MlsResetCause?,
     ): ResetMLSConversationResult {
         if (!kaliumConfigs.isMlsResetEnabled) {
             logger.i("MLS conversation reset feature is disabled via compile time flag.")
@@ -118,7 +127,7 @@ internal class ResetMLSConversationUseCaseImpl(
             return ResetMLSConversationResult.Success
         }
 
-        return transactionContext.resetConversation(conversationId)
+        return transactionContext.resetConversation(conversationId, recoveryCause)
             .fold(
                 { ResetMLSConversationResult.Failure(it) },
                 { ResetMLSConversationResult.Success }
@@ -126,7 +135,8 @@ internal class ResetMLSConversationUseCaseImpl(
     }
 
     private suspend fun CryptoTransactionContext.resetConversation(
-        conversationId: ConversationId
+        conversationId: ConversationId,
+        recoveryCause: MlsResetCause?,
     ): Either<CoreFailure, Unit> {
         val mlsContext = mls ?: return errorNotMlsConversation()
 
@@ -143,7 +153,8 @@ internal class ResetMLSConversationUseCaseImpl(
                     conversationId = conversationId,
                     mlsContext = mlsContext,
                     localGroupId = groupId,
-                    epoch = localEpoch
+                    epoch = localEpoch,
+                    recoveryCause = recoveryCause,
                 )
             }
             .flatMap {
@@ -185,10 +196,11 @@ internal class ResetMLSConversationUseCaseImpl(
         mlsContext: MlsCoreCryptoContext,
         localGroupId: GroupID,
         epoch: ULong?,
+        recoveryCause: MlsResetCause?,
     ): Either<CoreFailure, Unit> {
-        if (epoch == null) return resetWithRemoteInfo(conversationId, mlsContext, localGroupId, previousEpoch = null)
+        if (epoch == null) return resetWithRemoteInfo(conversationId, mlsContext, localGroupId, null, recoveryCause)
 
-        return performReset(conversationId, mlsContext, localGroupId, epoch)
+        return performReset(conversationId, mlsContext, localGroupId, epoch, recoveryCause)
             .flatMapLeft { failure ->
                 if (!failure.isMlsStaleMessageConflict()) return@flatMapLeft failure.left()
 
@@ -197,7 +209,8 @@ internal class ResetMLSConversationUseCaseImpl(
                     conversationId = conversationId,
                     mlsContext = mlsContext,
                     localGroupId = localGroupId,
-                    previousEpoch = epoch
+                    previousEpoch = epoch,
+                    recoveryCause = recoveryCause,
                 )
             }
     }
@@ -208,6 +221,7 @@ internal class ResetMLSConversationUseCaseImpl(
         mlsContext: MlsCoreCryptoContext,
         localGroupId: GroupID,
         previousEpoch: ULong?,
+        recoveryCause: MlsResetCause?,
     ): Either<CoreFailure, Unit> =
         fetchResetInfo(conversationId)
             .flatMap { remoteInfo ->
@@ -229,14 +243,15 @@ internal class ResetMLSConversationUseCaseImpl(
                     ).left()
                 }
 
-                performReset(conversationId, mlsContext, localGroupId, remoteInfo.epoch)
+                performReset(conversationId, mlsContext, localGroupId, remoteInfo.epoch, recoveryCause)
                     .flatMapLeft { retryFailure ->
                         if (!retryFailure.isMlsStaleMessageConflict()) return@flatMapLeft retryFailure.left()
                         resetWithRemoteInfo(
                             conversationId = conversationId,
                             mlsContext = mlsContext,
                             localGroupId = localGroupId,
-                            previousEpoch = remoteInfo.epoch
+                            previousEpoch = remoteInfo.epoch,
+                            recoveryCause = recoveryCause,
                         )
                     }
             }
@@ -245,10 +260,12 @@ internal class ResetMLSConversationUseCaseImpl(
         conversationId: ConversationId,
         mlsContext: MlsCoreCryptoContext,
         localGroupId: GroupID,
-        epoch: ULong
+        epoch: ULong,
+        recoveryCause: MlsResetCause?,
     ): Either<CoreFailure, Unit> =
         conversationRepository.resetMlsConversation(localGroupId, epoch)
             .onSuccess {
+                recoveryCause?.let { metricObserver.onMetricEvent(MetricEvent.MlsResetGroup(it)) }
                 endCallOnMLSReset(conversationId)
                 // the result of the leave can be ignored
                 mlsConversationRepository.leaveGroup(mlsContext, localGroupId)

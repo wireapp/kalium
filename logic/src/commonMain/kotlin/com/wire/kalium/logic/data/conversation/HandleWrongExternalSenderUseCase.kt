@@ -22,6 +22,7 @@ import com.wire.kalium.common.functional.getOrNull
 import com.wire.kalium.common.logger.kaliumLogger
 import com.wire.kalium.cryptography.CryptoTransactionContext
 import com.wire.kalium.logic.configuration.UserConfigRepository
+import com.wire.kalium.logic.data.analytics.MetricEvent.MlsResetCause
 import com.wire.kalium.logic.data.conversation.resetMLSConversation.ResetMLSConversationResult
 import com.wire.kalium.logic.data.conversation.resetMLSConversation.ResetMLSConversationUseCase
 import com.wire.kalium.logic.data.id.ConversationId
@@ -77,7 +78,7 @@ internal class HandleWrongExternalSenderUseCaseImpl(
 
     private suspend fun reset(transactionContext: CryptoTransactionContext, conversationId: ConversationId): Boolean {
         logger.w("Resetting ${conversationId.toLogString()}, its external sender is not this backend's removal key")
-        val result = resetMLSConversation(conversationId, transactionContext)
+        val result = resetMLSConversation(conversationId, transactionContext, MlsResetCause.OTHER)
         if (result is ResetMLSConversationResult.Failure) {
             logger.e("Failed to reset ${conversationId.toLogString()}: ${result.error}")
         }

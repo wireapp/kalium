@@ -26,6 +26,9 @@ import com.wire.kalium.common.functional.isRight
 import com.wire.kalium.common.functional.left
 import com.wire.kalium.common.functional.right
 import com.wire.kalium.logic.data.MockConversation
+import com.wire.kalium.logic.data.analytics.MetricEvent
+import com.wire.kalium.logic.data.analytics.MetricEvent.MlsResetCause
+import com.wire.kalium.logic.data.analytics.SessionMetricObserver
 import dev.mokkery.MockMode
 import dev.mokkery.answering.returns
 import dev.mokkery.answering.throws
@@ -52,6 +55,7 @@ import com.wire.kalium.network.exceptions.KaliumException
 import com.wire.kalium.util.ConversationPersistenceApi
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
@@ -66,9 +70,10 @@ class ResetMLSConversationUseCaseTest {
             .withRuntimeFlagEnabled()
             .arrange()
 
-        val result = useCase(TEST_CONVERSATION_ID).toEither()
+        val result = useCase(TEST_CONVERSATION_ID, MlsResetCause.INVALID_LEAF_NODE_INDEX).toEither()
 
         assertTrue(result.isRight())
+        assertTrue(arrangement.metricEvents.isEmpty())
 
         verifySuspend(VerifyMode.not) {
             arrangement.conversationRepository.resetMlsConversation(any(), any())
@@ -98,9 +103,11 @@ class ResetMLSConversationUseCaseTest {
             .withRuntimeFlagEnabled()
             .arrange()
 
-        val result = useCase(TEST_CONVERSATION_ID).toEither()
+        val cause = MlsResetCause.INVALID_LEAF_NODE_SIGNATURE
+        val result = useCase(TEST_CONVERSATION_ID, cause).toEither()
 
         assertTrue(result.isRight())
+        assertEquals(listOf<MetricEvent>(MetricEvent.MlsResetGroup(cause)), arrangement.metricEvents)
 
         verifySuspend(VerifyMode.exactly(1)) {
             arrangement.conversationRepository.resetMlsConversation(any(), any())
@@ -135,6 +142,8 @@ class ResetMLSConversationUseCaseTest {
             .arrange()
 
         useCase(TEST_CONVERSATION_ID)
+
+        assertTrue(arrangement.metricEvents.isEmpty())
 
         verifySuspend(VerifyMode.exactly(1)) {
             arrangement.conversationRepository.resetMlsConversation(any(), any())
@@ -604,6 +613,8 @@ class ResetMLSConversationUseCaseTest {
             } returns CoreFailure.Unknown(RuntimeException("Leave group failed")).left()
         }
 
+        val metricEvents = mutableListOf<MetricEvent>()
+
         @OptIn(ConversationPersistenceApi::class)
         suspend fun arrange(): Pair<Arrangement, ResetMLSConversationUseCaseImpl> {
             val conversationResults = conversations.map { it.right() }
@@ -690,6 +701,7 @@ class ResetMLSConversationUseCaseTest {
                 fetchConversationUseCase = fetchConversationUseCase,
                 endCallOnMLSReset = endCallOnMLSReset,
                 kaliumConfigs = kaliumConfigs,
+                metricObserver = SessionMetricObserver { metricEvents.add(it) },
             )
         }
     }
