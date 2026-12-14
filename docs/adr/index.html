@@ -2317,6 +2317,73 @@ needed for it.</li>
                 </div>
             </div>
             
+            <div class="panel panel-default">
+                <div class="panel-heading adr-accepted">
+                    <h4 class="panel-title">
+                        <a data-toggle="collapse" href="#collapse19">19. Host Wire&#39;s detekt rules in Kalium as an included build</a>
+
+                        
+                        <i class="adr-icon fas fa-fw fa-check"></i>
+                        
+
+                    </h4>
+                </div>
+                <div id="collapse19" class="panel-collapse collapse">
+                    <div class="panel-body"><h1>19. Host Wire's detekt rules in Kalium as an included build</h1>
+<p>Date: 2026-11-25</p>
+<h2>Status</h2>
+<p>Accepted</p>
+<h2>Context</h2>
+<p>Wire's custom detekt rules lived in <code>wireapp/wire-detekt-rules</code>. Each push to <code>main</code> committed a jar to
+<code>dist/</code>, and consumers downloaded it from <code>raw.githubusercontent.com</code> through an ivy repository. The workflow
+ran no tests. Kalium, wire-android and wire-prism each pinned a jar version by hand, so they ran different,
+untested binaries, and two of the six rules had no tests.</p>
+<p>Kalium is part of every consumer: wire-android and wire-prism include it as a submodule and an included build.
+Rules that check Kalium's logging API, such as log-safety rules, must change in the same commit as that API.</p>
+<h2>Decision</h2>
+<p>Keep the rules in <code>detekt-rules/</code>, a standalone Gradle build, and include it from <code>settings.gradle.kts</code> with
+<code>includeBuild(&quot;detekt-rules&quot;)</code>. Consumers declare <code>detektPlugins(&quot;com.wire.kalium:detekt-rules&quot;)</code> with no version,
+and Gradle builds the rules from source. The rules compile against the detekt and Kotlin versions in
+<code>gradle/libs.versions.toml</code>.</p>
+<p>The build publishes <code>com.wire.kalium:detekt-rules</code>, not <code>com.wire:detekt-rules</code>. The apps still pin the external jar
+under <code>com.wire:detekt-rules:&lt;version&gt;</code>, and Gradle substitutes an included build for any dependency with a matching
+coordinate, whatever the version. A shared coordinate would swap the apps' jar for these sources on the Kalium bump
+and silently drop <code>EnforceTestCoreUIWaitRule</code>. With a distinct coordinate each app switches in its own change.</p>
+<p>The rules have one version per Kalium commit. wire-android and wire-prism get that version through their Kalium
+pin. A rule and the API it checks change in one pull request, and CI runs the rule tests.</p>
+<p><code>EnforceTestCoreUIWaitRule</code> stays outside Kalium because it targets Android UI tests. It moves to an app-side rule
+set loaded next to this one. Detekt loads every rule set on the <code>detektPlugins</code> configuration, so each app can add
+its own set. Rule-set ids, Maven coordinates and <code>RuleSetProvider</code> class names must not overlap. Never load both
+coordinates at once: both jars ship <code>com.wire.detekt.WireRuleSetProvider</code>, only one is loaded, and the other's rules
+stop running without an error.</p>
+<p>An app switches in one change: replace <code>detektPlugins(&quot;com.wire:detekt-rules:&lt;version&gt;&quot;)</code> with
+<code>detektPlugins(&quot;com.wire.kalium:detekt-rules&quot;)</code>, delete <code>wireDetektRulesRepo()</code>, and move
+<code>EnforceTestCoreUIWaitRule</code> into the app's own rule set. Until then the app keeps the external jar.</p>
+<h2>Options considered</h2>
+<ul>
+<li><strong>Keep the external repository and add a test workflow.</strong> Smallest change, but every rule change needs a bump in
+each consumer and the versions can still drift.</li>
+<li><strong>Publish to Maven Central or GitHub Packages.</strong> Same drift. GitHub Packages needs a token to read, and Maven
+Central needs a release process for an internal tool.</li>
+<li><strong>Add the external repository to Kalium as a submodule.</strong> One version, but a rule change takes three pull
+requests, and Kalium's CI would need recursive submodule checkout.</li>
+<li><strong>Put the rules in wire-android.</strong> Kalium's CI cannot see them, so Kalium keeps the jar and the two-version
+problem returns.</li>
+<li><strong>Gradle source dependencies.</strong> Incubating, and each consumer still pins its own revision.</li>
+</ul>
+<h2>Consequences</h2>
+<ul>
+<li>No jar, ivy repository or <code>isChanging</code> dependency remains in Kalium.</li>
+<li>A detekt upgrade happens in Kalium first. Consumers follow through their Kalium pin.</li>
+<li>A running Gradle daemon keeps the rule classes it loaded. After a rule edit, run <code>./gradlew --stop</code> before
+<code>detekt</code>. CI is not affected.</li>
+<li><code>detekt-rules</code> is excluded from Kalium's own <code>detekt</code> run and from the root project list, so its code follows its
+own conventions and is verified by its tests.</li>
+</ul>
+</div>
+                </div>
+            </div>
+            
         </div>
         <footer>
             Generated with &lt;3 using ADR Viewer
