@@ -35,6 +35,13 @@ interface EventDAO {
     suspend fun getEventById(id: String): EventEntity?
     suspend fun markEventAsProcessed(eventId: String)
     fun observeUnprocessedEvents(limit: Long = DEFAULT_UNPROCESSED_EVENTS_LIMIT): Flow<List<EventEntity>>
+
+    /**
+     * Emit additions to the first [limit] pending events. An empty emission means the queue has drained.
+     * Each collection starts at the oldest unprocessed event, including after cancellation.
+     */
+    fun observeNewUnprocessedEvents(limit: Long = DEFAULT_UNPROCESSED_EVENTS_LIMIT): Flow<List<EventEntity>>
+
     suspend fun setAllUnprocessedEventsAsPending()
     suspend fun deleteUnprocessedLiveEventsByIds(ids: List<String>)
     suspend fun markEventsAsProcessed(eventIds: List<String>)

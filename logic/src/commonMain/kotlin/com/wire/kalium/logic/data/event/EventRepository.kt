@@ -52,8 +52,6 @@ import com.wire.kalium.persistence.dao.event.EventDAO
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.onEach
-import kotlinx.coroutines.flow.transform
 import kotlinx.serialization.json.Json
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.days
@@ -155,46 +153,13 @@ internal class EventDataSource(
         logger.i("set unprocessed events batch limit to $batchLimit")
     }
 
-    override fun observeEvents(): Flow<List<EventEnvelope>> {
-        var lastEmittedEventId: String? = null
-        val batchLimit = unprocessedEventsBatchLimit.get().toLong()
-        return eventDAO.observeUnprocessedEvents(batchLimit).transform { eventEntities ->
-            logger.d("got ${eventEntities.size} unprocessed events")
-            if (eventEntities.isNotEmpty()) {
-                logger.d("first unprocessed event ${eventEntities.firstOrNull()?.eventId}")
-                logger.d("last unprocessed event ${eventEntities.lastOrNull()?.eventId}")
-            }
-            logger.d("current last emitted event id: $lastEmittedEventId")
-
-            val emittedEventIndex = eventEntities.indexOfFirst { entity -> entity.eventId == lastEmittedEventId }
-
-            if (emittedEventIndex == -1) {
-                emit(eventEntities)
-                return@transform
-            }
-            if (emittedEventIndex != eventEntities.lastIndex) {
-                logger.d("filtered out ${emittedEventIndex + 1} events already marked as processed")
-                emit(eventEntities.subList(emittedEventIndex + 1, eventEntities.size))
-            } else {
-                logger.d("no unprocessed events found")
+    override fun observeEvents(): Flow<List<EventEnvelope>> =
+        eventDAO.observeNewUnprocessedEvents(unprocessedEventsBatchLimit.get().toLong()).map { events ->
+            events.flatMap { entity ->
+                val payload: List<EventContentDTO>? = entity.payload?.let { KtxSerializer.json.decodeFromString(it) }
+                eventMapper.fromStoredDTO(eventId = entity.eventId, payload = payload, isLive = entity.isLive)
             }
         }
-            .onEach { entities ->
-                entities.lastOrNull()?.let {
-                    lastEmittedEventId = it.eventId
-                }
-            }
-            .map { eventEntities ->
-                eventEntities.map { entity ->
-                    val payload: List<EventContentDTO>? =
-                        entity.payload?.let {
-                            KtxSerializer.json.decodeFromString<List<EventContentDTO>>(it)
-                        }
-                    eventMapper.fromStoredDTO(eventId = entity.eventId, payload = payload, isLive = entity.isLive)
-                }
-                    .flatten()
-            }
-    }
 
     override suspend fun acknowledgeMissedEvent(): Either<CoreFailure, Unit> {
         logger.d("Handling acknowledgeMissedEvent")
