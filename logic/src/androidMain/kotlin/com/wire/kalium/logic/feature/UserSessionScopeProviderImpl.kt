@@ -21,6 +21,7 @@ package com.wire.kalium.logic.feature
 
 import android.content.Context
 import com.wire.kalium.logic.GlobalKaliumScope
+import com.wire.kalium.logic.data.analytics.MetricObserver
 import com.wire.kalium.logic.data.asset.AssetsStorageFolder
 import com.wire.kalium.logic.data.asset.CacheFolder
 import com.wire.kalium.logic.data.asset.DBFolder
@@ -57,6 +58,7 @@ internal actual open class UserSessionScopeProviderImpl(
     private val logoutCallback: LogoutCallback,
     userAgent: String,
     private val syncShutdownCoordinator: SyncShutdownCoordinator,
+    private val metricObserver: MetricObserver? = null,
 ) : UserSessionScopeProviderCommon(
     globalCallManager,
     userStorageProvider,
@@ -89,6 +91,7 @@ internal actual open class UserSessionScopeProviderImpl(
             networkStateObserver = networkStateObserver,
             logoutCallback = logoutCallback,
             syncShutdownCoordinator = syncShutdownCoordinator,
+            metricObserver = metricObserver,
         )
     }
 }

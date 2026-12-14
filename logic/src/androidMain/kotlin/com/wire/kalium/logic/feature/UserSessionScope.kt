@@ -23,6 +23,7 @@ import android.content.Context
 import com.wire.kalium.logic.GlobalKaliumScope
 import com.wire.kalium.logic.configuration.ClientConfig
 import com.wire.kalium.logic.configuration.ClientConfigImpl
+import com.wire.kalium.logic.data.analytics.MetricObserver
 import com.wire.kalium.logic.data.asset.DataStoragePaths
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.sync.SyncShutdownCoordinator
@@ -61,6 +62,7 @@ internal fun UserSessionScope(
     networkStateObserver: NetworkStateObserver,
     logoutCallback: LogoutCallback,
     syncShutdownCoordinator: SyncShutdownCoordinator,
+    metricObserver: MetricObserver? = null,
 ): UserSessionScope {
     val securityHelper = SecurityHelperImpl(globalPreferences.passphraseStorage)
     val platformUserStorageProperties =
@@ -97,5 +99,6 @@ internal fun UserSessionScope(
         networkStateObserver,
         logoutCallback,
         syncShutdownCoordinator,
+        metricObserver = metricObserver,
     )
 }
