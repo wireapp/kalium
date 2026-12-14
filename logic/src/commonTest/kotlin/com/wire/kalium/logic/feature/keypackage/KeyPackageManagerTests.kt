@@ -26,7 +26,6 @@ import com.wire.kalium.logic.data.sync.IncrementalSyncRepository
 import com.wire.kalium.logic.data.sync.IncrementalSyncStatus
 import com.wire.kalium.logic.feature.TimestampKeyRepository
 import com.wire.kalium.logic.featureFlags.FeatureSupport
-import com.wire.kalium.logic.framework.TestClient
 import com.wire.kalium.logic.test_util.TestKaliumDispatcher
 import dev.mokkery.answering.calls
 import dev.mokkery.answering.returns
@@ -44,24 +43,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class KeyPackageManagerTests {
-
-    @Test
-    fun givenLastCheckWithinDurationAndMLSValidPackageCountFailed_whenObservingAndSyncFinishes_refillKeyPackagesIsNotPerformed() =
-        runTest(TestKaliumDispatcher.default) {
-
-            val (arrangement, _) = Arrangement()
-                .withIsMLSSupported(false)
-                .withLastKeyPackageCountCheck(false)
-                .withKeyPackageCountFailed()
-                .arrange()
-
-            arrangement.incrementalSyncRepository.updateIncrementalSyncState(IncrementalSyncStatus.Live)
-            yield()
-
-            verifySuspend(VerifyMode.not) {
-                arrangement.refillKeyPackagesUseCase.invoke()
-            }
-        }
 
     @Test
     fun givenMLSSupportIsDisabled_whenObservingSyncFinishes_refillKeyPackagesIsNotPerformed() =
@@ -102,7 +83,6 @@ class KeyPackageManagerTests {
                 .withHasRegisteredMLSClient(true)
                 .withLastKeyPackageCountCheck(true)
                 .withRefillKeyPackagesUseCaseSuccessful()
-                .withKeyPackageCountFailed()
                 .withUpdateLastKeyPackageCountCheckSuccessful()
                 .arrange()
 
@@ -119,27 +99,52 @@ class KeyPackageManagerTests {
         }
 
     @Test
-    fun givenLastCheckBeforeDuration_whenKeyPackageCountsReturnRefillTrue_refillKeyPackagesIsPerformed() =
+    fun givenRecentCheck_whenSyncRepeatedlyBecomesLive_thenSkipKeyPackageWork() =
         runTest(TestKaliumDispatcher.default) {
             val (arrangement, _) = Arrangement()
                 .withIsMLSSupported(true)
                 .withHasRegisteredMLSClient(true)
                 .withLastKeyPackageCountCheck(false)
                 .withRefillKeyPackagesUseCaseSuccessful()
-                .withKeyPackageCountReturnsRefillTrue()
                 .withUpdateLastKeyPackageCountCheckSuccessful()
                 .arrange()
 
-            arrangement.incrementalSyncRepository.updateIncrementalSyncState(IncrementalSyncStatus.Live)
-            yield()
-
-            verifySuspend(VerifyMode.exactly(1)) {
-                arrangement.refillKeyPackagesUseCase.invoke()
+            repeat(3) {
+                arrangement.incrementalSyncRepository.updateIncrementalSyncState(IncrementalSyncStatus.Pending)
+                arrangement.incrementalSyncRepository.updateIncrementalSyncState(IncrementalSyncStatus.Live)
+                advanceUntilIdle()
             }
 
-            verifySuspend(VerifyMode.exactly(1)) {
-                arrangement.timestampKeyRepository.reset(any())
+            verifySuspend(VerifyMode.not) { arrangement.refillKeyPackagesUseCase.invoke() }
+            verifySuspend(VerifyMode.not) { arrangement.timestampKeyRepository.reset(any()) }
+        }
+
+    @Test
+    fun givenScheduledRefillFailed_whenSyncBecomesLive_thenRetryUntilSuccessful() =
+        runTest(TestKaliumDispatcher.default) {
+            val (arrangement, manager) = Arrangement()
+                .withIsMLSSupported(true)
+                .withHasRegisteredMLSClient(true)
+                .withLastKeyPackageCountCheck(false)
+                .withUpdateLastKeyPackageCountCheckSuccessful()
+                .arrange()
+            var attempts = 0
+            everySuspend { arrangement.refillKeyPackagesUseCase.invoke() } calls {
+                attempts++
+                if (attempts == 1) RefillKeyPackagesResult.Failure(CoreFailure.MissingClientRegistration) else RefillKeyPackagesResult.Success
             }
+
+            manager.scheduleRefill()
+            advanceUntilIdle()
+            verifySuspend(VerifyMode.not) { arrangement.timestampKeyRepository.reset(any()) }
+            repeat(2) {
+                arrangement.incrementalSyncRepository.updateIncrementalSyncState(IncrementalSyncStatus.Pending)
+                arrangement.incrementalSyncRepository.updateIncrementalSyncState(IncrementalSyncStatus.Live)
+                advanceUntilIdle()
+            }
+
+            assertEquals(2, attempts)
+            verifySuspend(VerifyMode.exactly(1)) { arrangement.timestampKeyRepository.reset(any()) }
         }
 
     @Test
@@ -160,9 +165,6 @@ class KeyPackageManagerTests {
             }
             verifySuspend(VerifyMode.not) {
                 arrangement.timestampKeyRepository.hasPassed(any(), any())
-            }
-            verifySuspend(VerifyMode.not) {
-                arrangement.keyPackageCountUseCase.invoke(any())
             }
         }
 
@@ -223,7 +225,6 @@ class KeyPackageManagerTests {
         val featureSupport: FeatureSupport = mock()
         val timestampKeyRepository: TimestampKeyRepository = mock()
         val refillKeyPackagesUseCase: RefillKeyPackagesUseCase = mock()
-        val keyPackageCountUseCase: MLSKeyPackageCountUseCase = mock()
 
         suspend fun withLastKeyPackageCountCheck(hasPassed: Boolean) = apply {
             everySuspend {
@@ -243,22 +244,6 @@ class KeyPackageManagerTests {
             } returns Either.Right(Unit)
         }
 
-        suspend fun withKeyPackageCountReturnsRefillTrue() = apply {
-            everySuspend {
-                keyPackageCountUseCase.invoke(any())
-            } returns
-                MLSKeyPackageCountResult.Success(
-                    TestClient.CLIENT_ID,
-                    0, true
-                )
-        }
-
-        suspend fun withKeyPackageCountFailed() = apply {
-            everySuspend {
-                keyPackageCountUseCase.invoke(any())
-            } returns MLSKeyPackageCountResult.Failure.Generic(CoreFailure.MissingClientRegistration)
-        }
-
         fun withIsMLSSupported(supported: Boolean) = apply {
             every {
                 featureSupport.isMLSSupported
@@ -276,7 +261,6 @@ class KeyPackageManagerTests {
             incrementalSyncRepository,
             lazy { clientRepository },
             lazy { refillKeyPackagesUseCase },
-            lazy { keyPackageCountUseCase },
             lazy { timestampKeyRepository },
             TestKaliumDispatcher
         )
