@@ -21,6 +21,7 @@ package com.wire.kalium.logic.feature.call
 import com.wire.kalium.calling.Calling
 import com.wire.kalium.calling.CallTypeCalling
 import com.wire.kalium.calling.ConversationTypeCalling
+import com.wire.kalium.calling.LifecycleCalling
 import com.wire.kalium.calling.callbacks.ReadyHandler
 import com.wire.kalium.calling.types.Handle
 import com.wire.kalium.common.error.CoreFailure
@@ -263,6 +264,44 @@ internal class CallManagerTest {
         verify(VerifyMode.exactly(1)) {
             arrangement.calling.wcall_set_clients_for_conv(inst = any(), convId = call.toString(), clientsJson = clients)
         }
+    }
+
+    @Test
+    fun recoveredMeetingStartsConferenceOnCapableRuntime() = runTest {
+        val native = mock<LifecycleCalling>(MockMode.autoUnit)
+        every { native.canRecoverMeetingOnStart } returns true
+        val handle = Handle(42)
+        val (_, manager) = Arrangement(testDispatcher.testKaliumDispatcher(), native)
+            .onWcallCreateReturning(handle)
+            .withCallMetadataReturning(CALL_CONV_ID, CALL_METADATA.copy(conversationType = Conversation.Type.Group.Meeting))
+            .onWcallStartReturning(0)
+            .arrange()
+        manager.answerCall(CALL_CONV_ID, isAudioCbr = false, isVideoCall = true)
+        verify(VerifyMode.exactly(1)) {
+            native.wcall_start(
+                handle,
+                CALL_CONV_ID.toString(),
+                CallTypeCalling.VIDEO.avsValue,
+                ConversationTypeCalling.Conference.avsValue,
+                0,
+                1
+            )
+        }
+        verify(VerifyMode.exactly(0)) { native.wcall_answer(any(), any(), any(), any()) }
+        manager.cancelJobs()
+    }
+
+    @Test
+    fun meetingWithoutRecoveryUsesAnswer() = runTest {
+        val (arrangement, manager) = Arrangement(testDispatcher.testKaliumDispatcher())
+            .withCallMetadataReturning(CALL_CONV_ID, CALL_METADATA.copy(conversationType = Conversation.Type.Group.Meeting))
+            .arrange()
+        manager.answerCall(CALL_CONV_ID, isAudioCbr = false, isVideoCall = false)
+        verify(VerifyMode.exactly(1)) {
+            arrangement.calling.wcall_answer(BASE_HANDLE, CALL_CONV_ID.toString(), CallTypeCalling.AUDIO.avsValue, false)
+        }
+        verify(VerifyMode.exactly(0)) { arrangement.calling.wcall_start(any(), any(), any(), any(), any(), any()) }
+        manager.cancelJobs()
     }
 
     inner class Arrangement(

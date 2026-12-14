@@ -411,36 +411,39 @@ internal class CallManagerImpl internal constructor(
             prepareNativeMedia(conversationId, isVideoCall)
             val callType = if (isVideoCall) CallTypeCalling.VIDEO else CallTypeCalling.AUDIO
 
-            if (callRepository.getCallMetadata(conversationId)?.protocol is Conversation.ProtocolInfo.MLS) {
-                callRepository.joinMlsConference(
+            val metadata = callRepository.getCallMetadata(conversationId)
+            val mls = metadata?.protocol is Conversation.ProtocolInfo.MLS
+            val answer: suspend () -> Unit = {
+                val nativeConversation = federatedIdMapper.parseToFederatedId(conversationId)
+                if ((calling as? LifecycleCalling)?.canRecoverMeetingOnStart == true &&
+                    metadata?.conversationType is Conversation.Type.Group.Meeting
+                ) {
+                    // The Linux runtime resolves an existing invitation or a recovered conference on its AVS queue.
+                    val type = if (mls) ConversationTypeCalling.ConferenceMls else ConversationTypeCalling.Conference
+                    val status = wcall_start(
+                        inst = deferredHandle.await(),
+                        conversationId = nativeConversation,
+                        callType = callType.avsValue,
+                        convType = type.avsValue,
+                        audioCbr = isAudioCbr.toInt(),
+                        meeting = 1
+                    )
+                    check(status == 0) { "AVS rejected meeting Join: $status" }
+                } else {
+                    wcall_answer(deferredHandle.await(), nativeConversation, callType.avsValue, isAudioCbr)
+                }
+            }
+            if (mls) {
+                val joined = callRepository.joinMlsConference(
                     conversationId = conversationId,
-                    onJoined = {
-                        wcall_answer(
-                            inst = deferredHandle.await(),
-                            conversationId = federatedIdMapper.parseToFederatedId(conversationId),
-                            callType = callType.avsValue,
-                            cbrEnabled = isAudioCbr
-                        )
-                        callingLogger.i(
-                            "$tagWithUserId: wcall_answer() called -> Incoming call for conversationId: " +
-                                    "${conversationId.toLogString()} answered"
-                        )
-                    },
-                    onEpochChange = { conversationId, epochInfo ->
-                        updateEpochInfo(conversationId, epochInfo)
-                    }
+                    onJoined = answer,
+                    onEpochChange = { conversation, epoch -> updateEpochInfo(conversation, epoch) }
                 )
+                if (calling is LifecycleCalling) {
+                    joined.fold({ throw CallStartException("MLS conference join failed: ${it::class.simpleName}") }, {})
+                }
             } else {
-                wcall_answer(
-                    inst = deferredHandle.await(),
-                    conversationId = federatedIdMapper.parseToFederatedId(conversationId),
-                    callType = callType.avsValue,
-                    cbrEnabled = isAudioCbr
-                )
-                callingLogger.i(
-                    "$tagWithUserId: wcall_answer() called -> Incoming call for conversationId: " +
-                            "${conversationId.toLogString()} answered"
-                )
+                answer()
             }
         }
     }

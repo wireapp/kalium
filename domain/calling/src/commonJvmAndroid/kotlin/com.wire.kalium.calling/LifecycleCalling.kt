@@ -22,6 +22,9 @@ import com.wire.kalium.calling.types.Handle
 
 /** Optional JVM runtime contract. Implementations must keep callbacks alive until native shutdown acknowledges release. */
 interface LifecycleCalling : Calling {
+    /** Supports joining a persisted meeting even when this process has no native invitation. */
+    val canRecoverMeetingOnStart: Boolean get() = false
+
     /** Starts the runtime or throws a bounded, sticky startup failure. */
     fun initialize()
 
