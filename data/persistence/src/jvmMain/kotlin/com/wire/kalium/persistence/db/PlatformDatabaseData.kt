@@ -87,7 +87,9 @@ private fun sqliteConfig(driverConfiguration: DriverConfigurationBuilder): SQLit
 /** Whether every connection to [this] URL opens its own database, so the driver must use a single connection. */
 private fun String.isPrivateDatabase(): Boolean {
     val path = substringBefore('?').removePrefix(IN_MEMORY_DATABASE_URL)
-    return path.isEmpty() || path == ":memory:" || path == "file::memory:" || contains("mode=memory")
+    // Xerial extracts a separate copy of a JAR resource for each new connection.
+    return path.isEmpty() || path == ":memory:" || path == "file::memory:" ||
+        path.startsWith(":resource:") || contains("mode=memory")
 }
 
 /** Creates [schema] in an empty database or migrates it to [SqlSchema.version], as `JdbcSqliteDriver(schema)` does. */

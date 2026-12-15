@@ -29,6 +29,8 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.jar.JarEntry
+import java.util.jar.JarOutputStream
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -189,6 +191,21 @@ class PooledJdbcSqliteDriverTest {
             driver.insert("kept")
 
             assertEquals(1, driver.count())
+        }
+    }
+
+    @Test
+    fun givenJarResource_whenWalIsEnabled_thenReadsSeeTheWritersCopy() {
+        databaseDriver(databaseUrl).use { it.createTable() }
+        val jar = directory.resolve("fixture.jar")
+        JarOutputStream(jar.outputStream()).use { output ->
+            output.putNextEntry(JarEntry("test.db"))
+            directory.resolve("test.db").inputStream().use { it.copyTo(output) }
+        }
+
+        databaseDriver("jdbc:sqlite::resource:jar:${jar.toURI()}!/test.db") { isWALEnabled = true }.use {
+            it.insert("kept")
+            assertEquals(1, it.count())
         }
     }
 
