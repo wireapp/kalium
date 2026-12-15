@@ -457,6 +457,30 @@ class SlowSyncWorkerTest {
     }
 
     @Test
+    fun givenExpiredEmptyNotificationStreamMarker_whenWorking_thenShouldRefreshMarkerInsteadOfSavingMostRecentEvent() = runTest {
+        val (arrangement, slowSyncWorker) = Arrangement().apply {
+            withLastProcessedEventIdReturning(Either.Left(StorageFailure.DataNotFound))
+            withRecentEmptyNotificationStreamMarker(false)
+            withEmptyNotificationStreamMarker(true)
+            withMarkNotificationStreamEmptyReturning(Either.Right(Unit))
+        }.withAllStepsSucceeding()
+            .arrange()
+
+        slowSyncWorker.slowSyncStepsFlow(successfullyMigration).collect()
+
+        // The most recent event ID would skip the events received while offline
+        coVerify {
+            arrangement.eventRepository.fetchMostRecentEventId()
+        }.wasNotInvoked()
+        coVerify {
+            arrangement.eventRepository.updateLastProcessedEventId(any())
+        }.wasNotInvoked()
+        coVerify {
+            arrangement.eventRepository.markNotificationStreamEmpty(eq(NOW))
+        }.wasInvoked(exactly = once)
+    }
+
+    @Test
     fun givenMigrationFails_whenPerformingSlowSync_thenThrowSyncException() = runTest(TestKaliumDispatcher.default) {
         val steps = hashSetOf(SlowSyncStep.MIGRATION)
         val (arrangement, worker) = Arrangement()
@@ -554,6 +578,7 @@ class SlowSyncWorkerTest {
             runBlocking {
                 withLastProcessedEventIdReturning(Either.Right("lastProcessedEventId"))
                 withRecentEmptyNotificationStreamMarker(false)
+                withEmptyNotificationStreamMarker(false)
             }
         }
 

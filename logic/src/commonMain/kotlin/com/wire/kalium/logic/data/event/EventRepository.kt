@@ -75,7 +75,8 @@ interface EventRepository {
     suspend fun lastProcessedEventId(): Either<StorageFailure, String>
 
     /**
-     * Clears the last processed event ID and the empty notification stream marker.
+     * Clears the last processed event ID. The empty notification stream marker is cleared only together with an event ID:
+     * without one, the marker is all that tells the next slow sync to read the stream from its beginning.
      *
      * @return An [Either] object representing the result of the operation.
      * The [Either] object contains either a [StorageFailure] if the operation fails, or [Unit] if the operation succeeds.
@@ -92,6 +93,9 @@ interface EventRepository {
      * An older marker must lead to a slow sync: events that expired while offline would otherwise be missed silently.
      */
     suspend fun hasRecentEmptyNotificationStreamMarker(now: Instant): Boolean
+
+    /** @return true if the stream was marked as empty, whatever the marker's age. */
+    suspend fun hasEmptyNotificationStreamMarker(): Boolean
 
     /**
      * Fetches the oldest available event ID from remote.
@@ -192,8 +196,12 @@ class EventDataSource(
     }
 
     override suspend fun clearLastProcessedEventId(): Either<StorageFailure, Unit> = wrapStorageRequest {
-        // Marker first: a marker left without a cursor would replay the whole stream instead of slow syncing.
-        metadataDAO.deleteValue(NOTIFICATION_STREAM_EMPTY_SINCE_KEY)
+        // With an event ID, the stream was read past the marker: clear it so the next slow sync fetches the most recent ID.
+        // Without one, keep it: the next slow sync must still read the stream from its beginning, or events received
+        // while offline would be skipped.
+        if (metadataDAO.valueByKey(LAST_PROCESSED_EVENT_ID_KEY) != null) {
+            metadataDAO.deleteValue(NOTIFICATION_STREAM_EMPTY_SINCE_KEY)
+        }
         metadataDAO.deleteValue(LAST_PROCESSED_EVENT_ID_KEY)
     }
 
@@ -222,6 +230,10 @@ class EventDataSource(
         { false },
         { markedAt -> (now - markedAt) in Duration.ZERO..EventRepository.EMPTY_NOTIFICATION_STREAM_MARKER_MAX_AGE }
     )
+
+    override suspend fun hasEmptyNotificationStreamMarker(): Boolean = wrapStorageRequest {
+        metadataDAO.valueByKey(NOTIFICATION_STREAM_EMPTY_SINCE_KEY)
+    }.fold({ false }, { true })
 
     override suspend fun updateLastProcessedEventId(eventId: String) =
         wrapStorageRequest { metadataDAO.insertValue(eventId, LAST_PROCESSED_EVENT_ID_KEY) }

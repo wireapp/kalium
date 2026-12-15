@@ -142,6 +142,13 @@ internal class SlowSyncWorkerImpl(
             StreamPositionToSave.None
         }
 
+        eventRepository.hasEmptyNotificationStreamMarker() -> {
+            // The marker expired while offline. The most recent event ID would skip the events received meanwhile,
+            // so refresh the marker and keep reading the stream from its beginning.
+            logger.i("Empty notification stream marker expired, refreshing it instead of fetching the most recent event ID")
+            StreamPositionToSave.EmptyNotificationStream(since = clock.now())
+        }
+
         else -> fetchMostRecentStreamPosition()
     }
 

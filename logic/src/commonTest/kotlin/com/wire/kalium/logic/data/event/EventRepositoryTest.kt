@@ -59,6 +59,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.milliseconds
 
 class EventRepositoryTest {
@@ -200,8 +201,9 @@ class EventRepositoryTest {
     }
 
     @Test
-    fun givenClearingLastProcessedEventId_whenCleared_thenShouldAlsoClearEmptyNotificationStreamMarker() = runTest {
+    fun givenLastProcessedEventId_whenClearing_thenShouldAlsoClearEmptyNotificationStreamMarker() = runTest {
         val (arrangement, eventRepository) = Arrangement()
+            .withLastStoredEventId("lastEventId")
             .withDeletingValues()
             .arrange()
 
@@ -213,6 +215,43 @@ class EventRepositoryTest {
         coVerify {
             arrangement.metaDAO.deleteValue(NOTIFICATION_STREAM_EMPTY_SINCE_KEY)
         }.wasInvoked(exactly = once)
+    }
+
+    @Test
+    fun givenNoLastProcessedEventId_whenClearing_thenShouldKeepEmptyNotificationStreamMarker() = runTest {
+        val (arrangement, eventRepository) = Arrangement()
+            .withLastStoredEventId(null)
+            .withDeletingValues()
+            .arrange()
+
+        eventRepository.clearLastProcessedEventId()
+
+        coVerify {
+            arrangement.metaDAO.deleteValue(LAST_PROCESSED_EVENT_ID_KEY)
+        }.wasInvoked(exactly = once)
+        coVerify {
+            arrangement.metaDAO.deleteValue(NOTIFICATION_STREAM_EMPTY_SINCE_KEY)
+        }.wasNotInvoked()
+    }
+
+    @Test
+    fun givenExpiredEmptyStreamMarker_whenCheckingIfMarked_thenShouldReturnTrue() = runTest {
+        val markedAt = Instant.fromEpochMilliseconds(MARKED_AT_MILLIS)
+        val (_, eventRepository) = Arrangement()
+            .withStoredValue(NOTIFICATION_STREAM_EMPTY_SINCE_KEY, MARKED_AT_MILLIS.toString())
+            .arrange()
+
+        assertFalse(eventRepository.hasRecentEmptyNotificationStreamMarker(markedAt + 15.days))
+        assertTrue(eventRepository.hasEmptyNotificationStreamMarker())
+    }
+
+    @Test
+    fun givenNoEmptyStreamMarker_whenCheckingIfMarked_thenShouldReturnFalse() = runTest {
+        val (_, eventRepository) = Arrangement()
+            .withStoredValue(NOTIFICATION_STREAM_EMPTY_SINCE_KEY, null)
+            .arrange()
+
+        assertFalse(eventRepository.hasEmptyNotificationStreamMarker())
     }
 
     @Test
