@@ -63,7 +63,12 @@ internal class PooledJdbcSqliteDriver(
     private val writer: Connection = openConnection()
     private val writerLock = ReentrantLock()
     private val readers: ReaderPool? = if (maxReaders > 0) {
-        ReaderPool(maxReaders) { openConnection().apply { runStatement("PRAGMA query_only = 1") } }
+        ReaderPool(maxReaders) {
+            openConnection().closeOnFailure { reader ->
+                reader.runStatement("PRAGMA query_only = 1")
+                reader
+            }
+        }
     } else {
         null
     }
@@ -143,13 +148,22 @@ internal class PooledJdbcSqliteDriver(
         parameters: Int,
         binders: (SqlPreparedStatement.() -> Unit)?,
     ): QueryResult<R> {
-        val readers = readers
-        if (readers == null || !canUseReader(sql)) return super.executeQuery(identifier, sql, mapper, parameters, binders)
-        check(!isClosed) { "The database driver is closed" }
-        return readers.use { reader ->
-            JdbcPreparedStatement(reader.prepareStatement(sql))
-                .apply { if (binders != null) binders() }
-                .executeQuery(mapper)
+        // JdbcPreparedStatement closes after execution, but binding can fail before execution starts.
+        fun query(connection: Connection): QueryResult<R> = connection.prepareStatement(sql).use { statement ->
+            val prepared = JdbcPreparedStatement(statement)
+            binders?.invoke(prepared)
+            prepared.executeQuery(mapper)
+        }
+
+        if (readers != null && canUseReader(sql)) {
+            check(!isClosed) { "The database driver is closed" }
+            return readers.use(::query)
+        }
+        val (connection, release) = connectionAndClose()
+        return try {
+            query(connection)
+        } finally {
+            release()
         }
     }
 

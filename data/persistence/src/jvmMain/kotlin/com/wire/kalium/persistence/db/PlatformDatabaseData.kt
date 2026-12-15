@@ -67,15 +67,17 @@ fun databaseDriver(
     val properties = sqliteConfig(driverConfiguration).toProperties()
     val maxReaders = if (driverConfiguration.isWALEnabled && !uri.isPrivateDatabase()) JVM_MAX_READER_CONNECTIONS else 0
     val driver = PooledJdbcSqliteDriver(openConnection = { DriverManager.getConnection(uri, properties) }, maxReaders)
-    if (schema != null) {
-        try {
-            driver.createOrMigrate(schema)
-        } catch (@Suppress("TooGenericExceptionCaught") failure: Throwable) {
-            driver.close()
-            throw failure
-        }
+    return driver.closeOnFailure {
+        if (schema != null) it.createOrMigrate(schema)
+        it
     }
-    return driver
+}
+
+/** Transfer ownership only after initialization succeeds. Keep the original error if close also fails. */
+internal inline fun <T : AutoCloseable, R> T.closeOnFailure(initialize: (T) -> R): R = try {
+    initialize(this)
+} catch (@Suppress("TooGenericExceptionCaught") failure: Throwable) {
+    use { throw failure }
 }
 
 private fun sqliteConfig(driverConfiguration: DriverConfigurationBuilder): SQLiteConfig = SQLiteConfig().apply {

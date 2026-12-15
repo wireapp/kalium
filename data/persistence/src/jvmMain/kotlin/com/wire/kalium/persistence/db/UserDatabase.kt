@@ -70,14 +70,16 @@ actual fun userDatabaseBuilder(
         invalidationController = invalidationController
     )
 
-    return UserDatabaseBuilder(
-        userId = userId,
-        sqlDriver = driver,
-        dispatcher = dispatcher,
-        platformDatabaseData = platformDatabaseData,
-        isEncrypted = !passphrase.isNullOrBlank(),
-        dbInvalidationController = invalidationController
-    )
+    return driver.closeOnFailure {
+        UserDatabaseBuilder(
+            userId = userId,
+            sqlDriver = it,
+            dispatcher = dispatcher,
+            platformDatabaseData = platformDatabaseData,
+            isEncrypted = !passphrase.isNullOrBlank(),
+            dbInvalidationController = invalidationController
+        )
+    }
 }
 
 actual fun userDatabaseDriverByPath(

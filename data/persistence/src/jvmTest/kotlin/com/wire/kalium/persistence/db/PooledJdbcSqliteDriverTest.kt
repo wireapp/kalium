@@ -23,8 +23,11 @@ import app.cash.sqldelight.db.SqlDriver
 import org.sqlite.SQLiteConfig
 import java.io.File
 import java.nio.file.Files
+import java.sql.Connection
 import java.sql.DriverManager
+import java.sql.PreparedStatement
 import java.sql.SQLException
+import java.sql.Statement
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -206,6 +209,48 @@ class PooledJdbcSqliteDriverTest {
         databaseDriver("jdbc:sqlite::resource:jar:${jar.toURI()}!/test.db") { isWALEnabled = true }.use {
             it.insert("kept")
             assertEquals(1, it.count())
+        }
+    }
+
+    @Test
+    fun failedQueryBindClosesStatementOnReadersAndWriter() {
+        for (limit in listOf(1, 0)) {
+            lateinit var statement: PreparedStatement
+            val open = {
+                val connection = DriverManager.getConnection(databaseUrl)
+                object : Connection by connection {
+                    override fun prepareStatement(sql: String): PreparedStatement =
+                        connection.prepareStatement(sql).also { statement = it }
+                }
+            }
+            PooledJdbcSqliteDriver(open, limit).use { driver ->
+                assertFailsWith<IllegalStateException> {
+                    driver.executeQuery(null, "SELECT ?", { QueryResult.Value(Unit) }, 1) { error("bind failed") }
+                }
+                assertTrue(statement.isClosed, "maxReaders = $limit")
+            }
+        }
+    }
+
+    @Test
+    fun failedReaderSetupClosesConnectionAndReturnsPermit() {
+        val failedReader = DriverManager.getConnection(databaseUrl)
+        var opened = 0
+        val open = {
+            if (++opened == 2) {
+                object : Connection by failedReader {
+                    override fun createStatement(): Statement = throw SQLException("reader setup failed")
+                }
+            } else {
+                DriverManager.getConnection(databaseUrl)
+            }
+        }
+        PooledJdbcSqliteDriver(open, 1).use { driver ->
+            driver.createTable()
+            val failure = assertFailsWith<SQLException> { driver.count() }
+            assertEquals("reader setup failed", failure.message)
+            assertTrue(failedReader.isClosed)
+            assertEquals(0L, executor.submit<Long> { driver.count() }.get(TIMEOUT_SECONDS, TimeUnit.SECONDS))
         }
     }
 
