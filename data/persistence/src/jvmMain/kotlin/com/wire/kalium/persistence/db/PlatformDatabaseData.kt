@@ -23,6 +23,7 @@ import app.cash.sqldelight.db.SqlCursor
 import app.cash.sqldelight.db.SqlDriver
 import app.cash.sqldelight.db.SqlSchema
 import org.sqlite.SQLiteConfig
+import org.sqlite.SQLiteOpenMode
 import java.io.File
 import java.sql.DriverManager
 
@@ -58,8 +59,18 @@ fun databaseDriver(
 ): SqlDriver {
     val driverConfiguration = DriverConfigurationBuilder().apply(config)
     val properties = sqliteConfig(driverConfiguration).toProperties()
-    val maxReaders = if (driverConfiguration.isWALEnabled && !uri.isPrivateDatabase()) JVM_MAX_READER_CONNECTIONS else 0
-    val driver = PooledJdbcSqliteDriver(openConnection = { DriverManager.getConnection(uri, properties) }, maxReaders)
+    val privateDatabase = uri.isPrivateDatabase()
+    val maxReaders = if (driverConfiguration.isWALEnabled && !privateDatabase) JVM_MAX_READER_CONNECTIONS else 0
+
+    // Only the initial connection can create a database. Later connections must find the file on disk.
+    val existing = sqliteConfig(driverConfiguration).apply { resetOpenMode(SQLiteOpenMode.CREATE) }.toProperties()
+    val existingUri = uri.existingDatabaseUri()
+    val openExisting = { DriverManager.getConnection(existingUri, existing) }
+    val driver = PooledJdbcSqliteDriver(
+        openConnection = { DriverManager.getConnection(uri, properties) },
+        maxReaders = maxReaders,
+        openExisting = if (privateDatabase) null else openExisting
+    )
     return driver.closeOnFailure {
         if (schema != null) it.createOrMigrate(schema)
         it
@@ -76,6 +87,13 @@ private fun sqliteConfig(driverConfiguration: DriverConfigurationBuilder): SQLit
     val journalMode = if (driverConfiguration.isWALEnabled) SQLiteConfig.JournalMode.WAL else SQLiteConfig.JournalMode.DELETE
     setJournalMode(journalMode)
     enforceForeignKeys(driverConfiguration.areForeignKeyConstraintsEnforced)
+}
+
+// SQLite rejects mode=rwc when the CREATE flag is cleared.
+private fun String.existingDatabaseUri(): String {
+    if (!startsWith("${IN_MEMORY_DATABASE_URL}file:") || '?' !in this) return this
+    val options = substringAfter('?').split('&').joinToString("&") { if (it == "mode=rwc") "mode=rw" else it }
+    return "${substringBefore('?')}?$options"
 }
 
 private fun String.isPrivateDatabase(): Boolean {
