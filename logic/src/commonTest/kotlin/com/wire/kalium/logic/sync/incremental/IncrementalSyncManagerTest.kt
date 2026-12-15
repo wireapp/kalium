@@ -37,6 +37,7 @@ import io.mockative.once
 import io.mockative.twice
 import io.mockative.verify
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -285,6 +286,23 @@ class IncrementalSyncManagerTest {
         }
     }
 
+    @Test
+    fun givenSyncIsWaitingToRetry_whenCancellingSync_thenShouldUpdateIncrementalSyncStatusToPendingAgain() = runTest {
+        val (arrangement, incrementalSyncManager) = Arrangement()
+            .withWorkerReturning(flowThatFailsOnFirstTime())
+            .withRecoveringFromFailure()
+            .withRetryDelayNeverEnding()
+            .arrange()
+
+        incrementalSyncManager.performSyncFlow().test { // Start
+            advanceUntilIdle()
+            assertIs<IncrementalSyncStatus.Failed>(arrangement.incrementalSyncRepository.incrementalSyncState.first())
+            cancelAndIgnoreRemainingEvents()
+        } // Stop while waiting for the retry delay
+
+        assertEquals(IncrementalSyncStatus.Pending, arrangement.incrementalSyncRepository.incrementalSyncState.first())
+    }
+
     private class Arrangement {
 
         @Mock
@@ -320,6 +338,12 @@ class IncrementalSyncManagerTest {
                 val onRetryCallback = args[1] as OnIncrementalSyncRetryCallback
                 onRecover(onRetryCallback)
             }
+        }
+
+        suspend fun withRetryDelayNeverEnding() = apply {
+            coEvery {
+                networkStateObserver.delayUntilConnectedWithInternetAgain(any())
+            }.invokes { _ -> awaitCancellation() }
         }
 
         fun withNetworkState(networkStateFlow: StateFlow<NetworkState>) = apply {

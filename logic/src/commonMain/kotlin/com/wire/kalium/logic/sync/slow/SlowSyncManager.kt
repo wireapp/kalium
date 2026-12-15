@@ -35,6 +35,7 @@ import com.wire.kalium.logic.util.ExponentialDurationHelper
 import com.wire.kalium.logic.util.ExponentialDurationHelperImpl
 import com.wire.kalium.network.NetworkStateObserver
 import com.wire.kalium.util.DateTimeUtil
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -114,14 +115,22 @@ internal fun SlowSyncManager(
         },
         onFailure = { failure ->
             logger.i("SlowSync ExceptionHandler error $failure")
-            val delay = exponentialDurationHelper.next()
-            slowSyncRepository.updateSlowSyncStatus(SlowSyncStatus.Failed(failure, delay))
-            slowSyncRecoveryHandler.recover(failure) {
-                logger.i("SlowSync Triggering delay($delay) and waiting for reconnection")
-                networkStateObserver.delayUntilConnectedWithInternetAgain(delay)
-                logger.i("SlowSync Delay and waiting for connection finished - retrying")
-                logger.i("SlowSync Connected - retrying")
-                onRetry()
+            try {
+                val delay = exponentialDurationHelper.next()
+                slowSyncRepository.updateSlowSyncStatus(SlowSyncStatus.Failed(failure, delay))
+                slowSyncRecoveryHandler.recover(failure) {
+                    logger.i("SlowSync Triggering delay($delay) and waiting for reconnection")
+                    networkStateObserver.delayUntilConnectedWithInternetAgain(delay)
+                    logger.i("SlowSync Delay and waiting for connection finished - retrying")
+                    logger.i("SlowSync Connected - retrying")
+                    onRetry()
+                }
+            } catch (cancelled: CancellationException) {
+                // Cancelled while waiting to retry: this runs from the catch block, so onCancellation is not called.
+                withContext(NonCancellable) {
+                    slowSyncRepository.updateSlowSyncStatus(SlowSyncStatus.Pending)
+                }
+                throw cancelled
             }
         }
     )

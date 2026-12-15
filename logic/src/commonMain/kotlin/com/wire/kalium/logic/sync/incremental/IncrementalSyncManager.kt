@@ -32,6 +32,7 @@ import com.wire.kalium.logic.sync.slow.SlowSyncManager
 import com.wire.kalium.logic.util.ExponentialDurationHelper
 import com.wire.kalium.logic.util.ExponentialDurationHelperImpl
 import com.wire.kalium.network.NetworkStateObserver
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -112,16 +113,24 @@ internal fun IncrementalSyncManager(
         },
         onFailure = { failure ->
             logger.i("ExceptionHandler error $failure")
-            val delay = exponentialDurationHelper.next()
-            incrementalSyncRepository.updateIncrementalSyncState(
-                IncrementalSyncStatus.Failed(failure, delay)
-            )
+            try {
+                val delay = exponentialDurationHelper.next()
+                incrementalSyncRepository.updateIncrementalSyncState(
+                    IncrementalSyncStatus.Failed(failure, delay)
+                )
 
-            incrementalSyncRecoveryHandler.recover(failure = failure) {
-                logger.i("Triggering delay($delay) and waiting for reconnection")
-                networkStateObserver.delayUntilConnectedWithInternetAgain(delay)
-                logger.i("Delay and waiting for connection finished - retrying")
-                onRetry()
+                incrementalSyncRecoveryHandler.recover(failure = failure) {
+                    logger.i("Triggering delay($delay) and waiting for reconnection")
+                    networkStateObserver.delayUntilConnectedWithInternetAgain(delay)
+                    logger.i("Delay and waiting for connection finished - retrying")
+                    onRetry()
+                }
+            } catch (cancelled: CancellationException) {
+                // Cancelled while waiting to retry: this runs from the catch block, so onCancellation is not called.
+                withContext(NonCancellable) {
+                    incrementalSyncRepository.updateIncrementalSyncState(IncrementalSyncStatus.Pending)
+                }
+                throw cancelled
             }
         }
     )

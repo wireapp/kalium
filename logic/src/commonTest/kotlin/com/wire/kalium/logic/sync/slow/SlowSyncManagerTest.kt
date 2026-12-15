@@ -44,6 +44,7 @@ import io.mockative.once
 import io.mockative.twice
 import io.mockative.verify
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -124,6 +125,31 @@ class SlowSyncManagerTest {
 
         coVerify {
             arrangement.slowSyncWorker.slowSyncStepsFlow(any())
+        }.wasInvoked(exactly = once)
+    }
+
+    @Test
+    fun givenSyncIsWaitingToRetry_whenCancellingSync_thenShouldUpdateSlowSyncStatusToPendingAgain() = runTest {
+        val (arrangement, slowSyncManager) = Arrangement().arrange {
+            withSatisfiedCriteria()
+            withSlowSyncWorkerReturning(flowThatFailsOnFirstTime())
+            withRecoveringFromFailure()
+            withRetryDelayNeverEnding()
+        }
+
+        slowSyncManager.performSyncFlow().test { // Start
+            advanceUntilIdle()
+            coVerify {
+                arrangement.slowSyncRepository.updateSlowSyncStatus(instanceOf<SlowSyncStatus.Failed>())
+            }.wasInvoked(exactly = once)
+            coVerify {
+                arrangement.slowSyncRepository.updateSlowSyncStatus(eq(SlowSyncStatus.Pending))
+            }.wasNotInvoked()
+            cancelAndIgnoreRemainingEvents()
+        } // Stop while waiting for the retry delay
+
+        coVerify {
+            arrangement.slowSyncRepository.updateSlowSyncStatus(eq(SlowSyncStatus.Pending))
         }.wasInvoked(exactly = once)
     }
 
@@ -468,6 +494,12 @@ class SlowSyncManagerTest {
                 val onRetryCallback = args[1] as OnSlowSyncRetryCallback
                 onRetryCallback.retry()
             }
+        }
+
+        suspend fun withRetryDelayNeverEnding() = apply {
+            coEvery {
+                networkStateObserver.delayUntilConnectedWithInternetAgain(any())
+            }.invokes { _ -> awaitCancellation() }
         }
 
         fun withNetworkState(networkStateFlow: StateFlow<NetworkState>) = apply {
