@@ -88,16 +88,20 @@ internal class EventGathererImpl(
     override suspend fun gatherEvents(): Flow<EventEnvelope> = flow {
         offlineEventBuffer.clear()
         _currentSource.value = EventSource.PENDING
-        eventRepository.lastProcessedEventId().flatMap {
-            eventRepository.liveEvents()
-        }.onSuccess { webSocketEventFlow ->
-            emitEvents(webSocketEventFlow)
-        }.onFailure {
-            // throw so it is handled by coroutineExceptionHandler
-            throw KaliumSyncException("Failure when gathering events", it)
+        try {
+            eventRepository.lastProcessedEventId().flatMap {
+                eventRepository.liveEvents()
+            }.onSuccess { webSocketEventFlow ->
+                emitEvents(webSocketEventFlow)
+            }.onFailure {
+                // throw so it is handled by coroutineExceptionHandler
+                throw KaliumSyncException("Failure when gathering events", it)
+            }
+        } finally {
+            // When it ends or fails (e.g. the websocket closed), reset source back to PENDING,
+            // so the next attempt doesn't start from a stale LIVE.
+            _currentSource.value = EventSource.PENDING
         }
-        // When it ends, reset source back to PENDING
-        _currentSource.value = EventSource.PENDING
     }
 
     private suspend fun FlowCollector<EventEnvelope>.emitEvents(
