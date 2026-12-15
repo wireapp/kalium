@@ -22,7 +22,6 @@ import app.cash.sqldelight.db.QueryResult
 import app.cash.sqldelight.db.SqlDriver
 import org.sqlite.SQLiteConfig
 import java.io.File
-import java.nio.charset.CharacterCodingException
 import java.nio.file.Files
 import java.sql.DriverManager
 import java.sql.SQLException
@@ -32,10 +31,8 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.AfterTest
 import kotlin.test.Test
-import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
-import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class PooledJdbcSqliteDriverTest {
@@ -205,79 +202,6 @@ class PooledJdbcSqliteDriverTest {
         assertFailsWith<IllegalStateException> { driver.count() }
     }
 
-    @Test
-    fun givenPassphrase_whenReopeningWithIt_thenTheDataIsReadableAndTheFileIsEncrypted() {
-        databaseDriver(databaseUrl, passphrase = RAW_KEY) { isWALEnabled = true }.use {
-            it.createTable()
-            it.insert("secret")
-            // Read on a reader, which needs the key too.
-            assertEquals("secret", it.singleValue())
-        }
-
-        databaseDriver(databaseUrl, passphrase = RAW_KEY) { isWALEnabled = true }.use {
-            assertEquals("secret", it.singleValue())
-        }
-        assertFalse(directory.resolve("test.db").startsWithSqliteHeader())
-    }
-
-    @Test
-    fun givenPassphrase_whenReopeningWithAnotherKey_thenOpeningFails() {
-        databaseDriver(databaseUrl, passphrase = RAW_KEY) { isWALEnabled = true }.use { it.createTable() }
-
-        val wrongKey = "x'${"fedcba9876543210".repeat(4)}'".encodeToByteArray()
-        assertFailsWith<SQLException> {
-            databaseDriver(databaseUrl, passphrase = wrongKey) { isWALEnabled = true }.use { it.count() }
-        }
-    }
-
-    @Test
-    fun givenMalformedUtf8Passphrase_whenOpening_thenItIsRejectedBeforeCreatingTheDatabase() {
-        val malformed = byteArrayOf(0xFF.toByte())
-
-        assertFailsWith<CharacterCodingException> {
-            databaseDriver(databaseUrl, passphrase = malformed).close()
-        }
-        assertFalse(directory.resolve("test.db").exists())
-    }
-
-    @Test
-    fun givenNoOrEmptyPassphrase_whenCreatingTheDatabase_thenItIsPlainSqlite() {
-        databaseDriver(databaseUrl, passphrase = ByteArray(0)).use { it.createTable() }
-
-        assertTrue(directory.resolve("test.db").startsWithSqliteHeader())
-    }
-
-    @Test
-    fun givenPlainDatabase_whenAttachingAnEncryptedOneWithItsKey_thenItsDataCanBeCopied() {
-        val encrypted = directory.resolve("encrypted.db")
-        databaseDriver("jdbc:sqlite:${encrypted.absolutePath}", passphrase = RAW_KEY) { isWALEnabled = true }.use {
-            it.createTable()
-            it.insert("from encrypted")
-        }
-
-        databaseDriver(databaseUrl, passphrase = ByteArray(0)).use { plain ->
-            plain.createTable()
-            plain.execute(null, "ATTACH DATABASE ? AS encrypted KEY ?", 2) {
-                bindString(0, encrypted.absolutePath)
-                bindBytes(1, RAW_KEY)
-            }
-            plain.execute(null, "INSERT INTO Item SELECT * FROM encrypted.Item", 0)
-            plain.execute(null, "DETACH DATABASE encrypted", 0)
-
-            assertEquals("from encrypted", plain.singleValue())
-        }
-        assertTrue(directory.resolve("test.db").startsWithSqliteHeader())
-    }
-
-    @Test
-    fun givenKey_whenOpening_thenTheKeyBytesAreNotChanged() {
-        val key = RAW_KEY.copyOf()
-
-        databaseDriver(databaseUrl, passphrase = key).use { it.createTable() }
-
-        assertContentEquals(RAW_KEY, key)
-    }
-
     private fun walDriver(): SqlDriver = databaseDriver(databaseUrl) { isWALEnabled = true }
 
     private fun withWalDriver(block: (SqlDriver) -> Unit) = walDriver().use {
@@ -306,14 +230,9 @@ class PooledJdbcSqliteDriverTest {
             QueryResult.Value(if (cursor.next().value) cursor.getString(0) else null)
         }, 0).value
 
-    private fun File.startsWithSqliteHeader(): Boolean =
-        inputStream().use { it.readNBytes(SQLITE_HEADER.length) }.decodeToString() == SQLITE_HEADER
-
     private companion object {
         const val THREADS = 8
         const val WRITES_PER_THREAD = 50
         const val TIMEOUT_SECONDS = 30L
-        const val SQLITE_HEADER = "SQLite format 3"
-        val RAW_KEY = "x'${"0123456789abcdef".repeat(4)}'".encodeToByteArray()
     }
 }

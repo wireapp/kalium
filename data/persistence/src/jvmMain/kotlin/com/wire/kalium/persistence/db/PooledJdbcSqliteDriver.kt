@@ -38,8 +38,7 @@ import java.util.concurrent.locks.ReentrantLock
  * A SQLite [JdbcDriver] that keeps its connections open, like the Android and Apple drivers do.
  *
  * SQLDelight's `JdbcSqliteDriver` opens a new connection for every statement that runs outside a transaction, and
- * closes it afterwards. Every query then pays for opening the file, applying the pragmas and, on an encrypted
- * database, applying the key. This driver instead keeps:
+ * closes it afterwards. Every query then pays for opening the file and applying the pragmas. This driver instead keeps:
  *
  * - **One writer connection**, guarded by a lock. Every [execute], every transaction and every query that may write
  *   runs on it, so writes from this process never contend on SQLite's file lock. A transaction holds the lock from
@@ -52,8 +51,8 @@ import java.util.concurrent.locks.ReentrantLock
  * Reads move to the writer while a database is attached, because `ATTACH` only applies to the connection that ran
  * it, and the backup flows read from the attached database.
  *
- * @param openConnection opens a connection with the database's configuration, including the key of an encrypted
- * database. It's called once for the writer and once for each reader.
+ * @param openConnection opens a connection with the database's configuration. It's called once for the writer and
+ * once for each reader.
  */
 @Suppress("TooManyFunctions") // Most are the SqlDriver and JdbcDriver members this driver has to override.
 internal class PooledJdbcSqliteDriver(

@@ -21,7 +21,6 @@ import app.cash.sqldelight.db.SqlDriver
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestDispatcher
-import org.sqlite.SQLiteConfig
 import java.io.File
 import java.nio.file.Files
 import kotlin.test.AfterTest
@@ -124,12 +123,8 @@ abstract class SchemaMigrationTest {
             }
         }
 
-        // Create a JDBC SQLite driver pointing to the temporary database. Foreign keys stay off, as these tests were
-        // written with them: JdbcSqliteDriver runs the PRAGMA below on a connection it closes right after.
-        val driver = JdbcSqliteDriver(
-            "jdbc:sqlite:${tempDbFile.absolutePath}",
-            SQLiteConfig().apply { enforceForeignKeys(false) }.toProperties()
-        )
+        // Create a JDBC SQLite driver pointing to the temporary database
+        val driver = JdbcSqliteDriver("jdbc:sqlite:${tempDbFile.absolutePath}")
 
         // Enable foreign keys for accurate migration testing
         driver.execute(null, "PRAGMA foreign_keys = ON", 0)

@@ -23,7 +23,6 @@ import app.cash.sqldelight.db.SqlCursor
 import app.cash.sqldelight.db.SqlDriver
 import app.cash.sqldelight.db.SqlSchema
 import org.sqlite.SQLiteConfig
-import org.sqlite.mc.SQLiteMCSqlCipherConfig
 import java.io.File
 import java.sql.DriverManager
 
@@ -58,19 +57,14 @@ internal const val JVM_MAX_READER_CONNECTIONS = 8
  *
  * Use the raw mode only for special flows that intentionally control migration externally
  * (for example import/backup flows).
- *
- * @param passphrase UTF-8 encoded passphrase or SQLCipher 4 raw key in Kalium's `x'<hex>'` format.
- * Raw keys skip key derivation. Invalid UTF-8 is rejected before opening the database. Null or empty opens
- * a plain database, which can still attach SQLCipher databases with `ATTACH … KEY`.
  */
 fun databaseDriver(
     uri: String,
     schema: SqlSchema<QueryResult.Value<Unit>>? = null,
-    passphrase: ByteArray? = null,
     config: DriverConfigurationBuilder.() -> Unit = {}
 ): SqlDriver {
     val driverConfiguration = DriverConfigurationBuilder().apply(config)
-    val properties = sqliteConfig(driverConfiguration, passphrase).toProperties()
+    val properties = sqliteConfig(driverConfiguration).toProperties()
     val maxReaders = if (driverConfiguration.isWALEnabled && !uri.isPrivateDatabase()) JVM_MAX_READER_CONNECTIONS else 0
     val driver = PooledJdbcSqliteDriver(openConnection = { DriverManager.getConnection(uri, properties) }, maxReaders)
     if (schema != null) {
@@ -84,16 +78,10 @@ fun databaseDriver(
     return driver
 }
 
-private fun sqliteConfig(driverConfiguration: DriverConfigurationBuilder, passphrase: ByteArray?): SQLiteConfig {
-    val cipherConfig = SQLiteMCSqlCipherConfig.getV4Defaults()
-    if (passphrase != null && passphrase.isNotEmpty()) {
-        cipherConfig.withKey(passphrase.decodeToString(throwOnInvalidSequence = true))
-    }
-    return cipherConfig.build().apply {
-        val journalMode = if (driverConfiguration.isWALEnabled) SQLiteConfig.JournalMode.WAL else SQLiteConfig.JournalMode.DELETE
-        setJournalMode(journalMode)
-        enforceForeignKeys(driverConfiguration.areForeignKeyConstraintsEnforced)
-    }
+private fun sqliteConfig(driverConfiguration: DriverConfigurationBuilder): SQLiteConfig = SQLiteConfig().apply {
+    val journalMode = if (driverConfiguration.isWALEnabled) SQLiteConfig.JournalMode.WAL else SQLiteConfig.JournalMode.DELETE
+    setJournalMode(journalMode)
+    enforceForeignKeys(driverConfiguration.areForeignKeyConstraintsEnforced)
 }
 
 /** Whether every connection to [this] URL opens its own database, so the driver must use a single connection. */

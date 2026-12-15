@@ -45,13 +45,17 @@ actual fun userDatabaseBuilder(
     if (storageData !is StorageData.FileBacked) {
         throw IllegalStateException("Unsupported storage data type: $storageData")
     }
+    if (passphrase != null) {
+        throw NotImplementedError("Encrypted DB is not supported on JVM")
+    }
+
     val schema = UserDatabase.Schema.synchronous()
     val databasePath = storageData.file.resolve(DATABASE_NAME)
 
     // Make sure all intermediate directories exist
     storageData.file.mkdirs()
     val url = "jdbc:sqlite:${databasePath.absolutePath}"
-    val rawDriver: SqlDriver = databaseDriver(uri = url, schema = schema, passphrase = passphrase?.value) {
+    val rawDriver: SqlDriver = databaseDriver(uri = url, schema = schema) {
         isWALEnabled = enableWAL
         areForeignKeyConstraintsEnforced = true
     }
@@ -71,7 +75,7 @@ actual fun userDatabaseBuilder(
         sqlDriver = driver,
         dispatcher = dispatcher,
         platformDatabaseData = platformDatabaseData,
-        isEncrypted = passphrase != null && passphrase.value.isNotEmpty(),
+        isEncrypted = !passphrase.isNullOrBlank(),
         dbInvalidationController = invalidationController
     )
 }
@@ -81,7 +85,7 @@ actual fun userDatabaseDriverByPath(
     path: String,
     passphrase: UserDBSecret?,
     enableWAL: Boolean
-): SqlDriver = databaseDriver("jdbc:sqlite:$path", passphrase = passphrase?.value) {
+): SqlDriver = databaseDriver("jdbc:sqlite:$path") {
     isWALEnabled = enableWAL
     areForeignKeyConstraintsEnforced = true
 }
