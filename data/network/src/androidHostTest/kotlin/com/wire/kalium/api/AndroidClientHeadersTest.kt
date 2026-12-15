@@ -16,22 +16,31 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
 
-@file:Suppress("MatchingDeclarationName")
-
 package com.wire.kalium.api
 
+import com.wire.kalium.network.configureAndroidClientHeaders
 import io.ktor.client.request.get
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.test.runTest
+import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 internal class AndroidClientHeadersTest : ApiTest() {
+    @AfterTest
+    fun resetHeaders() {
+        configureAndroidClientHeaders(null, 0)
+    }
+
     @Test
-    fun backendRequestsIdentifyAndroidOnce() = runTest {
-        val client = mockUnauthenticatedNetworkClient("", HttpStatusCode.OK, assertion = {
-            assertEquals(listOf("Android"), headers.getAll("Wire-Client"))
-        })
-        client.httpClient.get("self")
+    fun backendRequestsIncludeVersionAndFullBuildOnce() = runTest {
+        for (name in listOf("4.21.0-23456-dev", "4.21.0")) {
+            configureAndroidClientHeaders(name, 123456)
+            val client = mockUnauthenticatedNetworkClient("", HttpStatusCode.OK, assertion = {
+                assertEquals(listOf("Android"), headers.getAll("Wire-Client"))
+                assertEquals(listOf("4.21.0+123456"), headers.getAll("Wire-Client-Version"))
+            })
+            client.httpClient.get("self")
+        }
     }
 }

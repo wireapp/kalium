@@ -43,5 +43,3 @@ private object OkHttpSingleton {
         return sharedClient.newBuilder().apply(block).build()
     }
 }
-
-internal actual val wireClientHeaders: Map<String, String> = mapOf("Wire-Client" to "Android")

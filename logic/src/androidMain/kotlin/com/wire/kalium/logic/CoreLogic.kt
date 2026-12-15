@@ -35,6 +35,7 @@ import com.wire.kalium.logic.util.DatabaseKeyLock
 import com.wire.kalium.logic.util.PlatformContext
 import com.wire.kalium.logic.util.SecurityHelperImpl
 import com.wire.kalium.network.NetworkStateObserver
+import com.wire.kalium.network.configureAndroidClientHeaders
 import com.wire.kalium.persistence.db.GlobalDatabaseBuilder
 import com.wire.kalium.persistence.db.PlatformDatabaseData
 import com.wire.kalium.persistence.db.globalDatabaseProvider
@@ -56,6 +57,10 @@ public actual class CoreLogic(
     kaliumConfigs: KaliumConfigs,
     private val userAuthenticatedNetworkProvider: UserAuthenticatedNetworkProvider = PlatformUserAuthenticatedNetworkProvider()
 ) : CoreLogicCommon(rootPath, userAgent, kaliumConfigs) {
+
+    init {
+        configureAndroidClientHeaders(appContext)
+    }
 
     actual override val globalPreferences: GlobalPrefProvider = GlobalPrefProvider(
         appContext,
