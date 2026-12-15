@@ -35,7 +35,11 @@ import com.wire.kalium.logic.data.id.ConversationId
 internal interface GetCallConversationTypeProvider {
     suspend operator fun invoke(conversationId: ConversationId): Result
 
-    data class Result(val conversationTypeCalling: ConversationTypeCalling, val isMeeting: Boolean) {
+    data class Result(
+        val conversationTypeCalling: ConversationTypeCalling,
+        val isMeeting: Boolean,
+        val incomingSignalHint: ConversationTypeCalling = conversationTypeCalling
+    ) {
         companion object {
             val Unknown = Result(ConversationTypeCalling.Unknown, false)
         }
@@ -65,7 +69,12 @@ internal class GetCallConversationTypeProviderImpl(
                 }.map { conversationTypeCalling ->
                     GetCallConversationTypeProvider.Result(
                         conversationTypeCalling = conversationTypeCalling,
-                        isMeeting = type is Conversation.Type.Group.Meeting
+                        isMeeting = type is Conversation.Type.Group.Meeting,
+                        // The caller chooses whether to forward a one-to-one call. AVS routes SETUP
+                        // directly and consults this hint for CONFSTART and CONFCHECK only.
+                        incomingSignalHint = if (conversationTypeCalling == ConversationTypeCalling.OneOnOne &&
+                            protocolInfo is Conversation.ProtocolInfo.MLS
+                        ) ConversationTypeCalling.ConferenceMls else conversationTypeCalling
                     )
                 }
             }.fold(
