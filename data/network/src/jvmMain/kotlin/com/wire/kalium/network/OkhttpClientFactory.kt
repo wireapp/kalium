@@ -33,3 +33,5 @@ fun buildOkhttpClient(
             .readTimeout(WEBSOCKET_TIMEOUT, TimeUnit.MILLISECONDS)
             .writeTimeout(WEBSOCKET_TIMEOUT, TimeUnit.MILLISECONDS)
     }.connectionSpecs(supportedConnectionSpecs()).build()
+
+internal actual val wireClientHeaders: Map<String, String> = emptyMap()
