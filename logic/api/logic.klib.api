@@ -1324,7 +1324,7 @@ abstract interface com.wire.kalium.logic.feature.giphy/SendGifMessageUseCase { /
 }
 
 abstract interface com.wire.kalium.logic.feature.keypackage/MLSKeyPackageCountUseCase { // com.wire.kalium.logic.feature.keypackage/MLSKeyPackageCountUseCase|null[0]
-    abstract suspend fun invoke(kotlin/Boolean = ...): com.wire.kalium.logic.feature.keypackage/MLSKeyPackageCountResult // com.wire.kalium.logic.feature.keypackage/MLSKeyPackageCountUseCase.invoke|invoke(kotlin.Boolean){}[0]
+    abstract suspend fun invoke(): com.wire.kalium.logic.feature.keypackage/MLSKeyPackageCountResult // com.wire.kalium.logic.feature.keypackage/MLSKeyPackageCountUseCase.invoke|invoke(){}[0]
 }
 
 abstract interface com.wire.kalium.logic.feature.legalhold/ApproveLegalHoldRequestUseCase { // com.wire.kalium.logic.feature.legalhold/ApproveLegalHoldRequestUseCase|null[0]
