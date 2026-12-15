@@ -147,7 +147,7 @@ Install the Detekt plugin and configure:
 
 - Configuration file: `<project-root>/detekt/detekt.yml`
 - Baseline file: `<project-root>/detekt/baseline.xml`
-- Plugin jars: the `detekt-formatting`, `detekt-rules-libraries` and `com.wire:detekt-rules` artifacts listed in `buildSrc/src/main/kotlin/scripts/detekt.gradle.kts`
+- Plugin jars: the `detekt-formatting`, `detekt-rules-libraries` and `com.wire.kalium:detekt-rules` artifacts listed in `buildSrc/src/main/kotlin/scripts/detekt.gradle.kts`
 
 Or run Detekt from the terminal:
 
