@@ -579,6 +579,34 @@ class SlowSyncWorkerTest {
     }
 
     @Test
+    fun givenExpiredEmptyNotificationStreamMarker_whenWorking_thenShouldRefreshMarkerInsteadOfSavingMostRecentEvent() = runTest {
+        val (arrangement, slowSyncWorker) = Arrangement().apply {
+            withLastSavedEventIdReturning(Either.Left(StorageFailure.DataNotFound))
+            withRecentEmptyNotificationStreamMarker(false)
+            withEmptyNotificationStreamMarker(true)
+            withMarkNotificationStreamEmptyReturning(Either.Right(Unit))
+        }.withAllStepsSucceeding(allowJoinByExternalCommit = false)
+            .arrange()
+
+        slowSyncWorker.slowSyncStepsFlow(successfullyMigration).collect()
+
+        // The most recent event ID would skip the events received while offline
+        verifySuspend(VerifyMode.not) {
+            arrangement.eventRepository.fetchMostRecentEventId()
+        }
+        verifySuspend(VerifyMode.not) {
+            arrangement.eventRepository.updateLastSavedEventId(any())
+        }
+        verifySuspend(VerifyMode.exactly(1)) {
+            arrangement.eventRepository.markNotificationStreamEmpty(NOW)
+        }
+        // The stream is read from its beginning, so joins come from it
+        verifySuspend(VerifyMode.exactly(1)) {
+            arrangement.joinMLSConversations.invoke(true, false, any(), any())
+        }
+    }
+
+    @Test
     fun givenRecentEmptyNotificationStreamMarker_whenWorking_thenShouldNotFetchAndShouldSkipExternalCommitJoins() = runTest {
         val (arrangement, slowSyncWorker) = Arrangement().apply {
             withLastSavedEventIdReturning(Either.Left(StorageFailure.DataNotFound))
@@ -831,6 +859,7 @@ class SlowSyncWorkerTest {
             runBlocking {
                 withLastSavedEventIdReturning(Either.Right("LastSavedEventId"))
                 withRecentEmptyNotificationStreamMarker(false)
+                withEmptyNotificationStreamMarker(false)
                 withIsClientAsyncNotificationsCapableReturning(false)
                 withTransactionReturning(Either.Right(Unit))
                 withSyncUserPropertiesSuccess()

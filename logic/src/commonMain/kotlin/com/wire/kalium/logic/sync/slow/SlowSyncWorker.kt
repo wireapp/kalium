@@ -196,6 +196,8 @@ internal class SlowSyncWorkerImpl(
         val hasLastEventId = eventRepository.lastSavedEventId().isRight()
         val isStreamMarkedEmpty = !hasLastEventId && !isClientAsyncNotificationsCapable &&
             eventRepository.hasRecentEmptyNotificationStreamMarker(clock.now())
+        val hasExpiredStreamMarker = !hasLastEventId && !isClientAsyncNotificationsCapable && !isStreamMarkedEmpty &&
+            eventRepository.hasEmptyNotificationStreamMarker()
         val streamPositionToSaveOnSuccess = when {
             hasLastEventId -> {
                 logger.i("Last saved event ID already exists, skipping fetch")
@@ -212,10 +214,18 @@ internal class SlowSyncWorkerImpl(
                 StreamPositionToSave.None
             }
 
+            hasExpiredStreamMarker -> {
+                // The marker expired while offline. The most recent event ID would skip the events received meanwhile,
+                // so refresh the marker and keep reading the stream from its beginning.
+                logger.i("Empty notification stream marker expired, refreshing it instead of fetching the most recent event ID")
+                StreamPositionToSave.EmptyNotificationStream(since = clock.now())
+            }
+
             else -> fetchMostRecentStreamPosition()
         }
         return LastSavedEventIdState(
-            hasExistingLastSavedEventId = hasLastEventId || isStreamMarkedEmpty,
+            // The stream is read from its beginning with a marker, so joins come from it, not from external commits.
+            hasExistingLastSavedEventId = hasLastEventId || isStreamMarkedEmpty || hasExpiredStreamMarker,
             streamPositionToSaveOnSuccess = streamPositionToSaveOnSuccess
         )
     }
