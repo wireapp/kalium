@@ -21,6 +21,8 @@ package com.wire.kalium.logic.feature.backup
 import com.wire.backup.ingest.BackupPeekResult
 import com.wire.backup.ingest.isCreatedBySameUser
 import com.wire.kalium.common.error.CoreFailure
+import com.wire.kalium.common.error.StorageFailure
+import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.functional.fold
 import com.wire.kalium.common.logger.kaliumLogger
 import com.wire.kalium.logic.data.asset.KaliumFileSystem
@@ -28,14 +30,19 @@ import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.feature.backup.mapper.toBackupQualifiedId
 import com.wire.kalium.logic.feature.backup.provider.MPBackupImporterProvider
 import com.wire.kalium.logic.feature.backup.provider.MPBackupImporterProviderImpl
-import com.wire.kalium.logic.util.checkIfCompressedFileContainsFileTypes
+import com.wire.kalium.logic.feature.backup.legacy.LegacyBackupArchive
 import com.wire.kalium.util.KaliumDispatcher
 import com.wire.kalium.util.KaliumDispatcherImpl
 import kotlinx.coroutines.withContext
 import okio.FileSystem
 import okio.Path
 import okio.SYSTEM
+import okio.buffer
+import java.util.zip.ZipInputStream
 
+/**
+ * Tells a cross-platform backup from a legacy Android backup, so that the matching restore use case can be picked.
+ */
 public interface VerifyBackupUseCase {
     /**
      * Checks whether the given backup file is encrypted and requires a password.
@@ -55,35 +62,38 @@ internal class VerifyBackupUseCaseImpl(
 
     override suspend operator fun invoke(compressedBackupFilePath: Path): VerifyBackupResult = withContext(dispatchers.io) {
         when (val result = verifyMpBackupFile(compressedBackupFilePath)) {
-            VerifyBackupResult.Failure.InvalidBackupFile -> verifyRegularBackupFile(compressedBackupFilePath)
+            VerifyBackupResult.Failure.InvalidBackupFile -> verifyLegacyBackupFile(compressedBackupFilePath)
             else -> result
         }
     }
 
-    private fun verifyRegularBackupFile(
-        compressedBackupFilePath: Path,
-    ) = checkIfCompressedFileContainsFileTypes(
-        compressedBackupFilePath,
-        kaliumFileSystem,
-        BackupConstants.ACCEPTED_EXTENSIONS
-    ).fold(
-        {
-            VerifyBackupResult.Failure.Generic(it)
-        },
-        { result ->
+    private fun verifyLegacyBackupFile(compressedBackupFilePath: Path) = entryExtensions(compressedBackupFilePath).fold(
+        { VerifyBackupResult.Failure.Generic(it) },
+        { extensions ->
             when {
-                result.keys.any { it !in BackupConstants.ACCEPTED_EXTENSIONS } -> VerifyBackupResult.Failure.InvalidBackupFile
+                LegacyBackupArchive.ENCRYPTED_EXTENSION in extensions -> VerifyBackupResult.AndroidBackup(true)
 
-                result[BackupConstants.BACKUP_ENCRYPTED_EXTENSION] == true ->
-                    VerifyBackupResult.AndroidBackup(true)
-
-                result[BackupConstants.BACKUP_DB_EXTENSION] == true && result[BackupConstants.BACKUP_METADATA_EXTENSION] == true ->
+                LegacyBackupArchive.DB_EXTENSION in extensions && LegacyBackupArchive.METADATA_EXTENSION in extensions ->
                     VerifyBackupResult.AndroidBackup(false)
 
                 else -> VerifyBackupResult.Failure.InvalidBackupFile
             }
         }
     )
+
+    /** Extensions of the entries of the zip file at [compressedFilePath]. */
+    @Suppress("TooGenericExceptionCaught")
+    private fun entryExtensions(compressedFilePath: Path): Either<CoreFailure, Set<String>> = try {
+        val extensions = mutableSetOf<String>()
+        ZipInputStream(kaliumFileSystem.source(compressedFilePath).buffer().inputStream()).use { zipInputStream ->
+            generateSequence { zipInputStream.nextEntry }.forEach { entry ->
+                extensions += entry.name.substringAfterLast('.', "")
+            }
+        }
+        Either.Right(extensions)
+    } catch (e: Exception) {
+        Either.Left(StorageFailure.Generic(RuntimeException("There was an error trying to validate the provided compressed file", e)))
+    }
 
     private suspend fun verifyMpBackupFile(
         backupFilePath: Path,
@@ -108,7 +118,11 @@ internal class VerifyBackupUseCaseImpl(
 }
 
 public enum class BackupFileFormat {
-    ANDROID, MULTIPLATFORM
+    /** Legacy Android backup, restored with `LegacyBackupScope.restore`. */
+    ANDROID,
+
+    /** Cross-platform backup, restored with `MultiPlatformBackupScope.restore`. */
+    MULTIPLATFORM
 }
 
 public sealed class VerifyBackupResult {

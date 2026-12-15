@@ -16,7 +16,7 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
 
-package com.wire.kalium.persistence.backup
+package com.wire.kalium.persistence.backup.legacy
 
 import app.cash.sqldelight.async.coroutines.await
 import com.wire.kalium.persistence.dao.UserIDEntity
@@ -30,7 +30,13 @@ import com.wire.kalium.persistence.kaliumLogger
 import com.wire.kalium.util.KaliumDispatcherImpl
 import kotlin.coroutines.cancellation.CancellationException
 
-interface DatabaseExporter {
+/**
+ * Copies the user database into an unencrypted SQLite file, the payload of the legacy Android backup (`.zip`).
+ *
+ * The legacy format predates the cross-platform backup (`:domain:backup`) and is only kept so that Android can still
+ * create and restore it. New clients and platforms should use the cross-platform backup instead.
+ */
+interface LegacyDatabaseExporter {
 
     /**
      * Export the user DB to a plain DB
@@ -47,11 +53,11 @@ interface DatabaseExporter {
     fun deleteBackupDBFile(): Boolean
 }
 
-internal class DatabaseExporterImpl internal constructor(
+internal class LegacyDatabaseExporterImpl internal constructor(
     user: UserIDEntity,
     private val platformDatabaseData: PlatformDatabaseData,
     private val localDatabase: UserDatabaseBuilder
-) : DatabaseExporter {
+) : LegacyDatabaseExporter {
 
     private val backupUserId = user.copy(value = "backup-${user.value}")
 
@@ -152,3 +158,7 @@ internal class DatabaseExporterImpl internal constructor(
         const val MAIN_DB_ALIAS = "local_db"
     }
 }
+
+/** Exporter that writes this user database into a legacy Android backup database file. */
+val UserDatabaseBuilder.legacyDatabaseExporter: LegacyDatabaseExporter
+    get() = LegacyDatabaseExporterImpl(userId, platformDatabaseData, this)

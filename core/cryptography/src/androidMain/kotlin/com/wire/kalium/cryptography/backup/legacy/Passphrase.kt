@@ -16,27 +16,6 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
 
-package com.wire.kalium.logic.feature.backup
+package com.wire.kalium.cryptography.backup.legacy
 
-import kotlinx.serialization.SerialName
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.Json
-
-@Serializable
-internal data class BackupMetadata(
-    @SerialName("platform")
-    val platform: String,
-    @SerialName("version")
-    val version: String,
-    @SerialName("user_id")
-    val userId: String,
-    @SerialName("creation_time")
-    val creationTime: String,
-    @SerialName("client_id")
-    val clientId: String?
-) {
-    override fun toString(): String = Json.encodeToString(this)
-}
-
-internal fun BackupMetadata.isWebBackup(): Boolean = platform == "Web"
+data class Passphrase(val password: String)

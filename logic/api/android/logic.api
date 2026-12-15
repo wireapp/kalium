@@ -1367,7 +1367,6 @@ public final class com/wire/kalium/logic/feature/UserSessionScope : kotlinx/coro
 	public final fun getApproveLegalHoldRequest ()Lcom/wire/kalium/logic/feature/legalhold/ApproveLegalHoldRequestUseCase;
 	public final fun getApps ()Lcom/wire/kalium/logic/feature/app/AppScope;
 	public final fun getAuthenticationScope ()Lcom/wire/kalium/logic/feature/auth/AuthenticationScope;
-	public final fun getBackup ()Lcom/wire/kalium/logic/feature/backup/BackupScope;
 	public final fun getCalls ()Lcom/wire/kalium/logic/feature/call/CallsScope;
 	public final fun getCells ()Lcom/wire/kalium/cells/CellsScope;
 	public final fun getChannels ()Lcom/wire/kalium/logic/feature/channels/ChannelsScope;
@@ -2606,13 +2605,6 @@ public final class com/wire/kalium/logic/feature/backup/BackupFileFormat : java/
 	public static fun values ()[Lcom/wire/kalium/logic/feature/backup/BackupFileFormat;
 }
 
-public final class com/wire/kalium/logic/feature/backup/BackupScope {
-	public final fun getCreate ()Lcom/wire/kalium/logic/feature/backup/CreateBackupUseCase;
-	public final fun getCreateUnEncryptedCopy ()Lcom/wire/kalium/logic/feature/backup/CreateObfuscatedCopyUseCase;
-	public final fun getRestore ()Lcom/wire/kalium/logic/feature/backup/RestoreBackupUseCase;
-	public final fun getVerify ()Lcom/wire/kalium/logic/feature/backup/VerifyBackupUseCase;
-}
-
 public abstract class com/wire/kalium/logic/feature/backup/CreateBackupResult {
 }
 
@@ -2640,16 +2632,12 @@ public final class com/wire/kalium/logic/feature/backup/CreateBackupResult$Succe
 	public fun toString ()Ljava/lang/String;
 }
 
-public abstract interface class com/wire/kalium/logic/feature/backup/CreateBackupUseCase {
-	public abstract fun invoke (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-}
-
 public abstract interface class com/wire/kalium/logic/feature/backup/CreateMPBackupUseCase {
 	public abstract fun invoke (Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public final class com/wire/kalium/logic/feature/backup/CreateObfuscatedCopyUseCase {
-	public final fun invoke (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun invoke (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public final class com/wire/kalium/logic/feature/backup/MultiPlatformBackupScope {
@@ -2731,10 +2719,6 @@ public final class com/wire/kalium/logic/feature/backup/RestoreBackupResult$Succ
 	public fun toString ()Ljava/lang/String;
 }
 
-public abstract interface class com/wire/kalium/logic/feature/backup/RestoreBackupUseCase {
-	public abstract fun invoke (Lokio/Path;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-}
-
 public abstract interface class com/wire/kalium/logic/feature/backup/RestoreMPBackupUseCase {
 	public abstract fun invoke (Lokio/Path;Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
@@ -2802,6 +2786,24 @@ public final class com/wire/kalium/logic/feature/backup/VerifyBackupResult$Succe
 
 public abstract interface class com/wire/kalium/logic/feature/backup/VerifyBackupUseCase {
 	public abstract fun invoke (Lokio/Path;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public abstract interface class com/wire/kalium/logic/feature/backup/legacy/CreateLegacyBackupUseCase {
+	public abstract fun invoke (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/wire/kalium/logic/feature/backup/legacy/LegacyBackupScope {
+	public final fun getCreate ()Lcom/wire/kalium/logic/feature/backup/legacy/CreateLegacyBackupUseCase;
+	public final fun getRestore ()Lcom/wire/kalium/logic/feature/backup/legacy/RestoreLegacyBackupUseCase;
+	public final fun getVerify ()Lcom/wire/kalium/logic/feature/backup/VerifyBackupUseCase;
+}
+
+public final class com/wire/kalium/logic/feature/backup/legacy/LegacyBackupScopeKt {
+	public static final fun getLegacyBackup (Lcom/wire/kalium/logic/feature/UserSessionScope;)Lcom/wire/kalium/logic/feature/backup/legacy/LegacyBackupScope;
+}
+
+public abstract interface class com/wire/kalium/logic/feature/backup/legacy/RestoreLegacyBackupUseCase {
+	public abstract fun invoke (Lokio/Path;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public final class com/wire/kalium/logic/feature/call/CallsScope {

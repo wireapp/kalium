@@ -16,26 +16,27 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
 
-package com.wire.kalium.logic.feature.backup
+package com.wire.kalium.logic.feature.backup.legacy
 
 import com.wire.kalium.common.error.StorageFailure
+import com.wire.kalium.cryptography.backup.legacy.BackupCoder
 import com.wire.kalium.logic.data.asset.FakeKaliumFileSystem
 import com.wire.kalium.logic.data.conversation.ClientId
 import com.wire.kalium.logic.data.user.SelfUser
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.data.user.UserRepository
 import com.wire.kalium.logic.data.id.CurrentClientIdProvider
-import com.wire.kalium.logic.feature.backup.BackupConstants.BACKUP_ENCRYPTED_FILE_NAME
-import com.wire.kalium.logic.feature.backup.BackupConstants.BACKUP_METADATA_FILE_NAME
+import com.wire.kalium.logic.feature.backup.CreateBackupResult
+import com.wire.kalium.logic.feature.backup.legacy.LegacyBackupArchive.ENCRYPTED_FILE_NAME
+import com.wire.kalium.logic.feature.backup.legacy.LegacyBackupArchive.METADATA_FILE_NAME
 import com.wire.kalium.logic.framework.TestUser.SELF
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.functional.right
 import com.wire.kalium.logic.test_util.TestKaliumDispatcher
 import com.wire.kalium.logic.util.ExtractFilesParam
-import com.wire.kalium.logic.util.IgnoreIOS
 import com.wire.kalium.logic.util.SecurityHelper
 import com.wire.kalium.logic.util.extractCompressedFile
-import com.wire.kalium.persistence.backup.DatabaseExporter
+import com.wire.kalium.persistence.backup.legacy.LegacyDatabaseExporter
 import com.wire.kalium.persistence.db.UserDBSecret
 import dev.mokkery.MockMode
 import dev.mokkery.answering.returns
@@ -62,9 +63,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
-@IgnoreIOS // TODO re-enable when BackupUtils is implemented on Darwin
 @OptIn(ExperimentalCoroutinesApi::class)
-class CreateBackupUseCaseTest {
+class CreateLegacyBackupUseCaseTest {
 
     private val fakeFileSystem = FakeKaliumFileSystem()
     private val dispatcher = TestKaliumDispatcher
@@ -111,7 +111,7 @@ class CreateBackupUseCaseTest {
             createDirectory(extractedFilesPath)
             extractCompressedFile(source(result.backupFilePath), extractedFilesPath, ExtractFilesParam.All, fakeFileSystem)
 
-            assertTrue(listDirectories(extractedFilesPath).firstOrNull { it.name == BACKUP_METADATA_FILE_NAME } != null)
+            assertTrue(listDirectories(extractedFilesPath).firstOrNull { it.name == METADATA_FILE_NAME } != null)
             val extractedDB = listDirectories(extractedFilesPath).firstOrNull {
                 it.name.contains(".db")
             }?.let {
@@ -178,8 +178,13 @@ class CreateBackupUseCaseTest {
             createDirectory(extractedFilesPath)
             extractCompressedFile(source(result.backupFilePath), extractedFilesPath, ExtractFilesParam.All, fakeFileSystem)
             val extractedDBPath = listDirectories(extractedFilesPath).firstOrNull { it.name.contains(".cc20") }
-            assertEquals(BACKUP_ENCRYPTED_FILE_NAME, extractedDBPath?.name)
+            assertEquals(ENCRYPTED_FILE_NAME, extractedDBPath?.name)
         }
+    }
+
+    @Test
+    fun givenTheLegacyEncryption_thenTheMetadataVersionMatchesTheEncryptionVersion() {
+        assertEquals(BackupCoder.version, LegacyBackupArchive.VERSION)
     }
 
     @Suppress("NestedBlockDepth")
@@ -188,7 +193,7 @@ class CreateBackupUseCaseTest {
 
         val clientIdProvider = mock<CurrentClientIdProvider>(mode = MockMode.autoUnit)
         val userRepository = mock<UserRepository>(mode = MockMode.autoUnit)
-        val databaseExporter = mock<DatabaseExporter>(mode = MockMode.autoUnit)
+        val databaseExporter = mock<LegacyDatabaseExporter>(mode = MockMode.autoUnit)
         val securityHelper = mock<SecurityHelper>(mode = MockMode.autoUnit)
 
         fun withUserDBPassphrase(passphrase: UserDBSecret?) = apply {
@@ -231,15 +236,15 @@ class CreateBackupUseCaseTest {
             } returns (selfUser.right())
         }
 
-        fun arrange(): Pair<Arrangement, CreateBackupUseCase> =
-            this to CreateBackupUseCaseImpl(
-                userId,
-                clientIdProvider,
-                userRepository,
-                fakeFileSystem,
-                databaseExporter,
-                securityHelper,
-                dispatcher
+        fun arrange(): Pair<Arrangement, CreateLegacyBackupUseCase> =
+            this to CreateLegacyBackupUseCaseImpl(
+                userId = userId,
+                userRepository = userRepository,
+                databaseExporter = databaseExporter,
+                archiveWriter = LegacyBackupArchiveWriter(userId, clientIdProvider, fakeFileSystem),
+                archiveEncryptor = LegacyBackupArchiveEncryptor(userId, fakeFileSystem),
+                securityHelper = securityHelper,
+                dispatchers = dispatcher,
             )
     }
 }

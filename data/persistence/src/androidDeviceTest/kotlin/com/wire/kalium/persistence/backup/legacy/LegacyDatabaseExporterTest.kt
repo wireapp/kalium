@@ -15,16 +15,13 @@
  * You should have received a copy of the GNU General Public License
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
-package com.wire.kalium.persistence.backup
+package com.wire.kalium.persistence.backup.legacy
 
 import com.wire.kalium.persistence.BaseDatabaseTest
 import com.wire.kalium.persistence.dao.UserIDEntity
 import com.wire.kalium.persistence.dao.message.MessageEntity
 import com.wire.kalium.persistence.dao.message.MessageEntityContent
 import com.wire.kalium.persistence.db.UserDatabaseBuilder
-import com.wire.kalium.persistence.utils.IgnoreJS
-import com.wire.kalium.persistence.utils.IgnoreIOS
-import com.wire.kalium.persistence.utils.IgnoreJvm
 import com.wire.kalium.persistence.utils.stubs.newConversationEntity
 import com.wire.kalium.persistence.utils.stubs.newRegularMessageEntity
 import com.wire.kalium.persistence.utils.stubs.newUserDetailsEntity
@@ -40,10 +37,7 @@ import kotlin.test.assertEquals
 import kotlin.test.fail
 
 @OptIn(ExperimentalCoroutinesApi::class)
-@IgnoreJvm
-@IgnoreIOS
-@IgnoreJS
-class DatabaseExporterTest : BaseDatabaseTest() {
+class LegacyDatabaseExporterTest : BaseDatabaseTest() {
     private lateinit var localDB: UserDatabaseBuilder
 
     private val selfUserId = UserIDEntity("selfValue", "selfDomain")
@@ -87,7 +81,7 @@ class DatabaseExporterTest : BaseDatabaseTest() {
             assertEquals(selfDeleteMessage, it)
         } ?: fail("Message should not be null")
 
-        localDB.databaseExporter.exportToPlainDB(null) ?: fail("Backup should not be null")
+        localDB.legacyDatabaseExporter.exportToPlainDB(null) ?: fail("Backup should not be null")
 
         createDatabase(backupUserId, passphrase = null, enableWAL = false).also { backupDB ->
             backupDB.messageDAO.getMessageById(selfDeleteMessage.id, selfDeleteMessage.conversationId)?.also {

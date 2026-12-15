@@ -16,6 +16,25 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
 
-package com.wire.kalium.cryptography.backup
+package com.wire.kalium.logic.feature.backup.legacy
 
-data class Passphrase(val password: String)
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+
+/** Content of [LegacyBackupArchive.METADATA_FILE_NAME]. The serial names are part of the format: do not change them. */
+@Serializable
+internal data class LegacyBackupMetadata(
+    @SerialName("platform")
+    val platform: String,
+    @SerialName("version")
+    val version: String,
+    @SerialName("user_id")
+    val userId: String,
+    @SerialName("creation_time")
+    val creationTime: String,
+    @SerialName("client_id")
+    val clientId: String?
+) {
+    override fun toString(): String = Json.encodeToString(this)
+}

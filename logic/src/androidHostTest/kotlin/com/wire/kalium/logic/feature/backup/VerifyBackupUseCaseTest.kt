@@ -19,8 +19,8 @@
 package com.wire.kalium.logic.feature.backup
 
 import com.wire.kalium.logic.data.asset.FakeKaliumFileSystem
-import com.wire.kalium.logic.data.id.QualifiedID
-import com.wire.kalium.logic.util.IgnoreIOS
+import com.wire.kalium.logic.data.user.UserId
+import com.wire.kalium.logic.feature.backup.legacy.LegacyBackupArchive
 import com.wire.kalium.logic.util.createCompressedFile
 import kotlinx.coroutines.test.runTest
 import okio.Path
@@ -32,9 +32,6 @@ import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-typealias UserId = QualifiedID
-
-@IgnoreIOS // TODO re-enable when backup support is implemented
 class VerifyBackupUseCaseTest {
 
     @BeforeTest
@@ -68,7 +65,7 @@ class VerifyBackupUseCaseTest {
         val dbFileName = "unencryptedData.db"
         val dbPath = fakeKaliumFileSystem.tempFilePath(dbFileName)
         val dummyDBData = dbPath.toString().encodeToByteArray()
-        val metadataFileName = BackupConstants.BACKUP_METADATA_FILE_NAME
+        val metadataFileName = LegacyBackupArchive.METADATA_FILE_NAME
         val metadataPath = fakeKaliumFileSystem.tempFilePath(metadataFileName)
         val metadataContent = metadataPath.toString().encodeToByteArray()
         val compressedBackupFilePath = fakeKaliumFileSystem.tempFilePath("compressedBackupFile.zip")

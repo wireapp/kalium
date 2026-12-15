@@ -16,16 +16,16 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
 
-package com.wire.kalium.cryptography.backup
+package com.wire.kalium.cryptography.backup.legacy
 
 import com.ionspin.kotlin.crypto.pwhash.PasswordHash
 import com.ionspin.kotlin.crypto.pwhash.crypto_pwhash_ALG_DEFAULT
 import com.ionspin.kotlin.crypto.pwhash.crypto_pwhash_SALTBYTES
 import com.wire.kalium.cryptography.CryptoUserID
-import com.wire.kalium.cryptography.backup.BackupHeader.HeaderDecodingErrors
-import com.wire.kalium.cryptography.backup.BackupHeader.HeaderDecodingErrors.INVALID_FORMAT
-import com.wire.kalium.cryptography.backup.BackupHeader.HeaderDecodingErrors.INVALID_USER_ID
-import com.wire.kalium.cryptography.backup.BackupHeader.HeaderDecodingErrors.INVALID_VERSION
+import com.wire.kalium.cryptography.backup.legacy.BackupHeader.HeaderDecodingErrors
+import com.wire.kalium.cryptography.backup.legacy.BackupHeader.HeaderDecodingErrors.INVALID_FORMAT
+import com.wire.kalium.cryptography.backup.legacy.BackupHeader.HeaderDecodingErrors.INVALID_USER_ID
+import com.wire.kalium.cryptography.backup.legacy.BackupHeader.HeaderDecodingErrors.INVALID_VERSION
 import com.wire.kalium.cryptography.kaliumLogger
 import okio.Buffer
 import okio.IOException
@@ -33,6 +33,10 @@ import okio.Source
 import kotlin.random.Random
 import kotlin.random.nextUBytes
 
+/**
+ * Header and key derivation of the legacy Android backup encryption (`.cc20`), used with [ChaCha20Encryptor] and
+ * [ChaCha20Decryptor]. Android only: the cross-platform backup has its own encryption in `:domain:backup`.
+ */
 @OptIn(ExperimentalUnsignedTypes::class)
 class BackupCoder(val userId: CryptoUserID, val passphrase: Passphrase) {
 
