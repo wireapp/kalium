@@ -1,6 +1,6 @@
 /*
  * Wire
- * Copyright (C) 2024 Wire Swiss GmbH
+ * Copyright (C) 2026 Wire Swiss GmbH
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -21,27 +21,21 @@ package com.wire.kalium.logic.feature.backup
 import com.wire.backup.ingest.BackupPeekResult
 import com.wire.backup.ingest.isCreatedBySameUser
 import com.wire.kalium.common.error.CoreFailure
-import com.wire.kalium.common.error.StorageFailure
-import com.wire.kalium.common.functional.Either
-import com.wire.kalium.common.functional.fold
 import com.wire.kalium.common.logger.kaliumLogger
-import com.wire.kalium.logic.data.asset.KaliumFileSystem
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.feature.backup.mapper.toBackupQualifiedId
 import com.wire.kalium.logic.feature.backup.provider.MPBackupImporterProvider
 import com.wire.kalium.logic.feature.backup.provider.MPBackupImporterProviderImpl
-import com.wire.kalium.logic.feature.backup.legacy.LegacyBackupArchive
 import com.wire.kalium.util.KaliumDispatcher
 import com.wire.kalium.util.KaliumDispatcherImpl
 import kotlinx.coroutines.withContext
 import okio.FileSystem
 import okio.Path
 import okio.SYSTEM
-import okio.buffer
-import java.util.zip.ZipInputStream
 
 /**
- * Tells a cross-platform backup from a legacy Android backup, so that the matching restore use case can be picked.
+ * Checks a backup file before restoring it: its format, whether it needs a password, and whether it belongs to the
+ * self user.
  */
 public interface VerifyBackupUseCase {
     /**
@@ -52,59 +46,20 @@ public interface VerifyBackupUseCase {
     public suspend operator fun invoke(compressedBackupFilePath: Path): VerifyBackupResult
 }
 
-internal class VerifyBackupUseCaseImpl(
+/** Recognizes cross-platform backups only; `LegacyBackupScope.verify` also recognizes legacy Android backups. */
+internal class VerifyMPBackupUseCaseImpl(
     private val userId: UserId,
-    private val kaliumFileSystem: KaliumFileSystem,
     private val fileSystem: FileSystem = FileSystem.SYSTEM,
     private val backupImporterProvider: MPBackupImporterProvider = MPBackupImporterProviderImpl(fileSystem),
     private val dispatchers: KaliumDispatcher = KaliumDispatcherImpl
 ) : VerifyBackupUseCase {
 
     override suspend operator fun invoke(compressedBackupFilePath: Path): VerifyBackupResult = withContext(dispatchers.io) {
-        when (val result = verifyMpBackupFile(compressedBackupFilePath)) {
-            VerifyBackupResult.Failure.InvalidBackupFile -> verifyLegacyBackupFile(compressedBackupFilePath)
-            else -> result
-        }
-    }
-
-    private fun verifyLegacyBackupFile(compressedBackupFilePath: Path) = entryExtensions(compressedBackupFilePath).fold(
-        { VerifyBackupResult.Failure.Generic(it) },
-        { extensions ->
-            when {
-                LegacyBackupArchive.ENCRYPTED_EXTENSION in extensions -> VerifyBackupResult.AndroidBackup(true)
-
-                LegacyBackupArchive.DB_EXTENSION in extensions && LegacyBackupArchive.METADATA_EXTENSION in extensions ->
-                    VerifyBackupResult.AndroidBackup(false)
-
-                else -> VerifyBackupResult.Failure.InvalidBackupFile
-            }
-        }
-    )
-
-    /** Extensions of the entries of the zip file at [compressedFilePath]. */
-    @Suppress("TooGenericExceptionCaught")
-    private fun entryExtensions(compressedFilePath: Path): Either<CoreFailure, Set<String>> = try {
-        val extensions = mutableSetOf<String>()
-        ZipInputStream(kaliumFileSystem.source(compressedFilePath).buffer().inputStream()).use { zipInputStream ->
-            generateSequence { zipInputStream.nextEntry }.forEach { entry ->
-                extensions += entry.name.substringAfterLast('.', "")
-            }
-        }
-        Either.Right(extensions)
-    } catch (e: Exception) {
-        Either.Left(StorageFailure.Generic(RuntimeException("There was an error trying to validate the provided compressed file", e)))
-    }
-
-    private suspend fun verifyMpBackupFile(
-        backupFilePath: Path,
-    ): VerifyBackupResult {
-
-        val mpBackupImporter = backupImporterProvider.providePeekImporter()
-        val peek = mpBackupImporter.peekBackupFile(backupFilePath.toString())
+        val peek = backupImporterProvider.providePeekImporter().peekBackupFile(compressedBackupFilePath.toString())
 
         kaliumLogger.i("Peek result: $peek")
 
-        return when (peek) {
+        when (peek) {
             BackupPeekResult.Failure.UnknownFormat -> VerifyBackupResult.Failure.InvalidBackupFile
             is BackupPeekResult.Failure.UnsupportedVersion -> VerifyBackupResult.Failure.UnsupportedVersion(peek.backupVersion)
             is BackupPeekResult.Success ->
