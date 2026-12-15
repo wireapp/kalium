@@ -29,6 +29,8 @@ import com.wire.kalium.persistence.dao.QualifiedIDEntity
 import com.wire.kalium.persistence.dao.UserAvailabilityStatusEntity
 import com.wire.kalium.persistence.dao.client.DeviceTypeEntity
 import com.wire.kalium.persistence.dao.client.InsertClientParam
+import com.wire.kalium.persistence.dao.conversation.ConversationListPagingSource
+import com.wire.kalium.persistence.dao.conversation.ConversationListQueryEntity
 import com.wire.kalium.persistence.dao.message.attachment.MessageAttachmentEntity
 import com.wire.kalium.persistence.dao.receipt.ReceiptTypeEntity
 import com.wire.kalium.persistence.db.UserDatabaseBuilder
@@ -192,6 +194,34 @@ class MessageTimelineDAOTest : BaseDatabaseTest() {
             assertIs<MessageTimelineLoadResultEntity.InvalidCursor>(it.load(MessageTimelineRequestEntity.AroundMessage(cursor.messageId, cursor), 20))
         }
         assertIs<MessageTimelineLoadResultEntity.InvalidCursor>(open().load(MessageTimelineRequestEntity.AroundMessage("different", cursor), 20))
+    }
+
+    @Test
+    fun unpersistedSignalLeavesPagesValidWhenOnlyAnotherConversationHasPendingMessages() = runTest(dispatcher) {
+        val pending = message(1).copy(conversationId = otherConversation.id, status = MessageEntity.Status.PENDING)
+        seed(listOf(message(0), pending))
+        val timeline = open()
+        val list = ConversationListPagingSource(db.database.conversationListQueries, ConversationListQueryEntity(), db.readDispatcher)
+        try {
+            db.messageDAO.promoteMessageToSentUpdatingServerTime(conversation.id, "signal", Instant.fromEpochMilliseconds(2_000), 50)
+            assertFalse(timeline.invalidated.value)
+            assertFalse(list.invalid)
+            assertEquals(pending.date, db.messageDAO.getMessageById(pending.id, otherConversation.id)?.date)
+        } finally {
+            list.invalidate()
+        }
+    }
+
+    @Test
+    fun unpersistedSignalStillAdjustsPendingMessagesAndInvalidatesTimeline() = runTest(dispatcher) {
+        val pending = message(1).copy(status = MessageEntity.Status.PENDING)
+        seed(listOf(pending))
+        val timeline = open()
+        db.messageDAO.promoteMessageToSentUpdatingServerTime(conversation.id, "signal", Instant.fromEpochMilliseconds(2_000), 50)
+        assertTrue(timeline.invalidated.value)
+        val adjusted = assertNotNull(db.messageDAO.getMessageById(pending.id, conversation.id))
+        assertEquals(MessageEntity.Status.PENDING, adjusted.status)
+        assertEquals(pending.date.toEpochMilliseconds() + 50, adjusted.date.toEpochMilliseconds())
     }
 
     @Test

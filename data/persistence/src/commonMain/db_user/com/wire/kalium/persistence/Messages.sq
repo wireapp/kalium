@@ -719,6 +719,14 @@ WHERE
 ORDER BY
     Message.creation_date DESC;
 
+-- Match both updates below. Separate branches allow the primary key and pending index to be used.
+hasMessagesToPromoteOrAdjust:
+SELECT EXISTS(
+    SELECT 1 FROM Message WHERE id = :messageId AND conversation_id = :conversationId
+    UNION ALL
+    SELECT 1 FROM Message WHERE conversation_id = :conversationId AND status = 'PENDING'
+);
+
 promoteMessageToSentUpdatingServerTime {
 -- @NotifyCustomKey message_list_:conversation_id
 -- @NotifyCustomKey conversation_list_last_message
