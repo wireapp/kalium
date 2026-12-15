@@ -76,7 +76,9 @@ import dev.mokkery.mock
 import dev.mokkery.verify
 import dev.mokkery.verify.VerifyMode
 import dev.mokkery.verifySuspend
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -234,6 +236,29 @@ class CallManagerStartupTest {
     }
 
     @Test
+    fun missingOrUnchangedRowCannotStartOrRollBackAnOlderCall() = runTest {
+        val f = Fixture(StandardTestDispatcher(testScheduler).testKaliumDispatcher())
+        everySuspend { f.repository.createCall(any(), any(), any(), any(), any(), any(), any()) } returns Unit
+        val manager = f.manager()
+        try {
+            assertFailsWith<CallStartException> { manager.start(ConversationTypeCalling.ConferenceMls) }
+            f.metadata = TestCall.oneOnOneCallMetadata().copy(
+                callStatus = CallStatus.STARTED, callRoute = ConversationTypeForCall.ConferenceMls, localCallId = "previous"
+            )
+            assertFailsWith<CallStartException> { manager.start(ConversationTypeCalling.ConferenceMls) }
+            everySuspend { f.repository.createCall(any(), any(), any(), any(), any(), any(), any()) } calls {
+                f.metadata = f.metadata?.copy(isMuted = false)
+            }
+            assertFailsWith<CallStartException> { manager.start(ConversationTypeCalling.ConferenceMls) }
+            verifySuspend(VerifyMode.not) { f.repository.updateCallStatusById(any(), any()) }
+            verifySuspend(VerifyMode.not) { f.repository.joinMlsConference(any(), any(), any()) }
+            verify(VerifyMode.not) { f.avs.startCall(any(), any(), any(), any(), any(), any()) }
+        } finally {
+            manager.cancelJobs()
+        }
+    }
+
+    @Test
     fun missingCallbackMetadataCannotCreateUntrackedMlsMembership() = runTest {
         val f = Fixture(StandardTestDispatcher(testScheduler).testKaliumDispatcher())
         val manager = f.manager()
@@ -283,6 +308,111 @@ class CallManagerStartupTest {
             manager.start(ConversationTypeCalling.Group)
             manager.endCall(CONVERSATION)
             verifySuspend(VerifyMode.exactly(1)) { f.repository.joinMlsConference(CONVERSATION, any(), any()) }
+            verifySuspend(VerifyMode.exactly(1)) { f.repository.leaveMlsConference(CONVERSATION) }
+        } finally {
+            manager.cancelJobs()
+        }
+    }
+
+    @Test
+    fun hangupDuringJoinPreventsLateStartAndAllowsRetryAfterRollback() = runTest {
+        val f = Fixture(StandardTestDispatcher(testScheduler).testKaliumDispatcher(), mls = true)
+        val manager = f.manager()
+        val resume = f.pauseJoin()
+        try {
+            val attempt = launch { assertFailsWith<CallStartException> { manager.start(ConversationTypeCalling.ConferenceMls) } }
+            runCurrent()
+            assertEquals(CallStatus.STARTED, f.metadata?.callStatus)
+            manager.endCall(CONVERSATION)
+            assertFailsWith<CallStartException> { manager.start(ConversationTypeCalling.ConferenceMls) }
+            resume.complete(Unit)
+            attempt.join()
+            assertEquals(CallStatus.CLOSED, f.metadata?.callStatus)
+            verify(VerifyMode.not) { f.avs.startCall(any(), any(), any(), any(), any(), any()) }
+            verifySuspend(VerifyMode.exactly(2)) { f.repository.leaveMlsConference(CONVERSATION) }
+            manager.start(ConversationTypeCalling.ConferenceMls)
+            verify(VerifyMode.exactly(1)) { f.avs.startCall(any(), any(), any(), any(), any(), any()) }
+        } finally {
+            manager.cancelJobs()
+        }
+    }
+
+    @Test
+    fun closeDuringJoinPreventsLateAnswerBeforeCallbackEffectsRun() = runTest {
+        val f = Fixture(StandardTestDispatcher(testScheduler).testKaliumDispatcher(), mls = true)
+        val manager = f.manager()
+        try {
+            manager.waitUntilInitialized()
+            f.callbacks.onIncomingCall(
+                "call@example.com", 1u, "caller@example.com", "client", false, true, ConversationTypeCalling.ConferenceMls.avsValue
+            )
+            runCurrent()
+            everySuspend { f.repository.joinMlsConference(any(), any(), any()) } calls {
+                f.callbacks.onClosedCall(CallClosedReason.NORMAL.avsValue, "call@example.com", 2u, "caller@example.com", "client")
+                it.arg<suspend () -> Unit>(1)()
+                Unit.right()
+            }
+            assertFailsWith<IllegalStateException> { manager.answerCall(CONVERSATION, false, false) }
+            verify(VerifyMode.not) { f.avs.answerCall(any(), any(), any(), any()) }
+            verifySuspend(VerifyMode.exactly(1)) { f.repository.leaveMlsConference(CONVERSATION) }
+            runCurrent()
+            assertEquals(CallStatus.CLOSED, f.metadata?.callStatus)
+        } finally {
+            manager.cancelJobs()
+        }
+    }
+
+    @Test
+    fun replacedCallIsNeverAnsweredByAnOlderJoin() = runTest {
+        val f = Fixture(StandardTestDispatcher(testScheduler).testKaliumDispatcher(), mls = true)
+        val manager = f.manager()
+        val resume = f.pauseJoin()
+        try {
+            manager.waitUntilInitialized()
+            f.callbacks.onIncomingCall(
+                "call@example.com", 1u, "caller@example.com", "client", false, true, ConversationTypeCalling.ConferenceMls.avsValue
+            )
+            runCurrent()
+            val attempt = launch { assertFailsWith<IllegalStateException> { manager.answerCall(CONVERSATION, false, false) } }
+            runCurrent()
+            f.metadata = f.metadata?.copy(localCallId = "replacement")
+            resume.complete(Unit)
+            attempt.join()
+            verify(VerifyMode.not) { f.avs.answerCall(any(), any(), any(), any()) }
+            verifySuspend(VerifyMode.exactly(1)) { f.repository.leaveMlsConference(CONVERSATION) }
+            assertEquals(CallStatus.INCOMING, f.metadata?.callStatus)
+        } finally {
+            manager.cancelJobs()
+        }
+    }
+
+    @Test
+    fun cancelledJoinClosesStartedRowWithoutLeavingUnjoinedConference() = runTest {
+        val f = Fixture(StandardTestDispatcher(testScheduler).testKaliumDispatcher(), mls = true)
+        val manager = f.manager()
+        f.pauseJoin()
+        try {
+            val attempt = launch { manager.start(ConversationTypeCalling.ConferenceMls) }
+            runCurrent()
+            assertEquals(CallStatus.STARTED, f.metadata?.callStatus)
+            attempt.cancelAndJoin()
+            assertEquals(CallStatus.CLOSED, f.metadata?.callStatus)
+            verifySuspend(VerifyMode.not) { f.repository.leaveMlsConference(any()) }
+            verify(VerifyMode.not) { f.avs.startCall(any(), any(), any(), any(), any(), any()) }
+        } finally {
+            manager.cancelJobs()
+        }
+    }
+
+    @Test
+    fun failedStatusWriteCannotSkipMembershipRollback() = runTest {
+        val f = Fixture(StandardTestDispatcher(testScheduler).testKaliumDispatcher(), mls = true)
+        every { f.avs.startCall(any(), any(), any(), any(), any(), any()) } returns -1
+        everySuspend { f.repository.updateCallStatusById(any(), any()) } calls { error("status failure") }
+        val manager = f.manager()
+        try {
+            val failure = assertFailsWith<CallStartException> { manager.start(ConversationTypeCalling.ConferenceMls) }
+            assertEquals("status failure", failure.suppressedExceptions.single().message)
             verifySuspend(VerifyMode.exactly(1)) { f.repository.leaveMlsConference(CONVERSATION) }
         } finally {
             manager.cancelJobs()
@@ -755,6 +885,16 @@ class CallManagerStartupTest {
                 Unit.right()
             }
             every { network.observeNetworkState() } returns MutableStateFlow(NetworkState.ConnectedWithInternet)
+        }
+
+        fun pauseJoin(): CompletableDeferred<Unit> {
+            val resume = CompletableDeferred<Unit>()
+            everySuspend { repository.joinMlsConference(any(), any(), any()) } calls {
+                resume.await()
+                it.arg<suspend () -> Unit>(1)()
+                Unit.right()
+            }
+            return resume
         }
 
         fun manager() = CallManagerImpl(
