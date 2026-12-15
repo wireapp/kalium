@@ -43,9 +43,7 @@ internal fun ObserveLoginContextUseCase(
     override suspend operator fun invoke(serverLinks: ServerConfig.Links): Flow<LoginContext> {
         return serverConfigRepository.observeServerConfigByLinks(serverLinks).map {
             it.flatMap { serverConfig ->
-                if (serverConfig.metaData.commonApiVersion.version >= MIN_API_VERSION_FOR_ENTERPRISE_LOGIN
-                    && serverLinks.apiProxy?.needsAuthentication != true
-                ) {
+                if (serverConfig.metaData.commonApiVersion.version >= MIN_API_VERSION_FOR_ENTERPRISE_LOGIN) {
                     LoginContext.EnterpriseLogin.right()
                 } else {
                     LoginContext.FallbackLogin.right()
@@ -62,7 +60,7 @@ public sealed interface LoginContext {
     public data object EnterpriseLogin : LoginContext
 
     /**
-     * The server does not support or in case of Proxy used we fallback to current login, for now both flows are supported.
+     * The server version is unknown or does not support enterprise login.
      */
     public data object FallbackLogin : LoginContext
 }
