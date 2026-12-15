@@ -35,19 +35,12 @@ sealed interface StorageData {
     data object InMemory : StorageData
 }
 
-/** The URL of a database private to its connection, which SQLite deletes when the connection closes. */
 const val IN_MEMORY_DATABASE_URL = "jdbc:sqlite:"
 
-/**
- * At most this many connections serve reads on a WAL database, besides the writer. They're opened when first needed.
- * Reads beyond it wait for a free reader; [UserDatabaseBuilder] already caps concurrent reads at 32.
- */
 internal const val JVM_MAX_READER_CONNECTIONS = 8
 
 /**
  * Creates a JVM SQLite driver with optional SQLDelight-managed schema initialization.
- *
- * The driver keeps its connections open between statements, see [PooledJdbcSqliteDriver].
  *
  * Behavior:
  * - When [schema] is provided: SQLDelight will create or migrate the database to [schema.version]
@@ -73,7 +66,6 @@ fun databaseDriver(
     }
 }
 
-/** Transfer ownership only after initialization succeeds. Keep the original error if close also fails. */
 internal inline fun <T : AutoCloseable, R> T.closeOnFailure(initialize: (T) -> R): R = try {
     initialize(this)
 } catch (@Suppress("TooGenericExceptionCaught") failure: Throwable) {
@@ -86,7 +78,6 @@ private fun sqliteConfig(driverConfiguration: DriverConfigurationBuilder): SQLit
     enforceForeignKeys(driverConfiguration.areForeignKeyConstraintsEnforced)
 }
 
-/** Whether every connection to [this] URL opens its own database, so the driver must use a single connection. */
 private fun String.isPrivateDatabase(): Boolean {
     val path = substringBefore('?').removePrefix(IN_MEMORY_DATABASE_URL)
     // Xerial extracts a separate copy of a JAR resource for each new connection.
@@ -94,7 +85,6 @@ private fun String.isPrivateDatabase(): Boolean {
         path.startsWith(":resource:") || contains("mode=memory")
 }
 
-/** Creates [schema] in an empty database or migrates it to [SqlSchema.version], as `JdbcSqliteDriver(schema)` does. */
 private fun SqlDriver.createOrMigrate(schema: SqlSchema<QueryResult.Value<Unit>>) {
     object : TransacterImpl(this) {}.transaction {
         val version = executeQuery(null, "PRAGMA user_version", { cursor: SqlCursor ->

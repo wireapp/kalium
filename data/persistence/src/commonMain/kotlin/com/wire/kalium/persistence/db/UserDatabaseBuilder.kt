@@ -181,7 +181,6 @@ class UserDatabaseBuilder internal constructor(
 
     private var closeFailure: Throwable? = null
 
-    /** A cache must not hand out this builder after another owner has closed or wiped it. */
     @Volatile
     var isClosed: Boolean = false
         private set

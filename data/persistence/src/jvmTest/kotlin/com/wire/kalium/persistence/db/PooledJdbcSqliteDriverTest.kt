@@ -109,7 +109,6 @@ class PooledJdbcSqliteDriverTest {
         )
 
         assertFailsWith<SQLException> {
-            // The deferred foreign key is only checked by COMMIT.
             driver.transacter().transaction { driver.execute(null, "INSERT INTO Child VALUES (42)", 0) }
         }
 
@@ -126,7 +125,6 @@ class PooledJdbcSqliteDriverTest {
             assertFailsWith<SQLException> {
                 driver.transacter().transaction {
                     driver.insert("uncommitted")
-                    // Interrupt SQLite while executing ROLLBACK.
                     ProgressHandler.setHandler(writer, 1, object : ProgressHandler() {
                         override fun progress(): Int = 1
                     })
@@ -388,7 +386,6 @@ class PooledJdbcSqliteDriverTest {
         assertSame(failure, assertFailsWith<SQLException> { driver.close() })
     }
 
-    // Use a dedicated thread so waiting on a pool permit or writer lock is distinguishable from executor idleness.
     private fun startAndAwaitBlocked(block: () -> Unit): FutureTask<Unit> {
         val task = FutureTask(block)
         val worker = Thread(task).apply { isDaemon = true; start() }

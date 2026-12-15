@@ -33,10 +33,8 @@ public data class UserStorage(public val database: UserDatabaseBuilder)
  */
 public abstract class UserStorageProvider {
     private class Entry(val storage: UserStorage, trackOwners: Boolean) {
-        // One owner per provider, even if the same session calls getOrCreate repeatedly.
         private val owners = if (trackOwners) mutableSetOf<Any>() else null
 
-        // A hard logout closes shared storage before the session releases its ownership.
         val wasClosed: Boolean get() = owners != null && storage.database.isClosed
 
         fun acquire(owner: Any) {
@@ -86,7 +84,7 @@ public abstract class UserStorageProvider {
         dbInvalidationControlEnabled: Boolean
     ): UserStorage
 
-    /** Keep live storage until the last owner releases it. A wipe invalidates it for every owner. */
+    // A shared database stays open until its last owner releases it.
     public fun remove(userId: UserId): UserStorage? = providerUserStorageCache.block { cache ->
         val entry = cache[userId] ?: return@block null
         if (entry.canEvictAfterRelease(owner)) cache.remove(userId)?.storage else null

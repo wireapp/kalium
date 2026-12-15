@@ -133,13 +133,12 @@ internal abstract class UserSessionScopeProviderCommon(
 
     override suspend fun delete(userId: UserId) {
         globalCallManager.removeInMemoryCallingManagerForUser(userId)
-        // A new scope must never acquire the storage we are about to close. Use the same lock as getOrCreate.
         val removed = userScopeStorage.block { scopes ->
             scopes.remove(userId)
             userStorageProvider.remove(userId)
         }
         try {
-            // Draining a JVM pool can block, so do it outside both cache locks.
+            // Closing a JVM pool can block, so do it outside the cache locks.
             if (removed != null) onStorageRemoved(removed)
         } finally {
             removeAuthenticatedNetworkForUser(userId)

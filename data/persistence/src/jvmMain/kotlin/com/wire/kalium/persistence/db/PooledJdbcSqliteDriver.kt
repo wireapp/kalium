@@ -36,26 +36,10 @@ import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
 
 /**
- * A SQLite [JdbcDriver] that keeps its connections open, like the Android and Apple drivers do.
- *
- * SQLDelight's `JdbcSqliteDriver` opens a new connection for every statement that runs outside a transaction, and
- * closes it afterwards. Every query then pays for opening the file and applying the pragmas. This driver instead keeps:
- *
- * - **One writer connection**, guarded by a lock. Every [execute], every transaction and every query that may write
- *   runs on it, so writes from this process never contend on SQLite's file lock. A transaction holds the lock from
- *   `BEGIN` until it commits or rolls back, on the thread that started it, as [JdbcDriver] keeps the current
- *   transaction per thread.
- * - **Up to [maxReaders] reader connections**, opened when first needed and set to `PRAGMA query_only`. Queries that
- *   only read and run outside a transaction use them, which in WAL mode lets them run while a write is in progress.
- *   With `maxReaders = 0` (rollback journal or in-memory databases) everything runs on the writer.
- *
- * Reads move to the writer while a database is attached, because `ATTACH` only affects that connection.
- * [close] rejects new borrows and waits for active operations to finish before closing the connections.
- *
- * @param openConnection opens a connection with the database's configuration. It's called once for the writer and
- * once for each reader.
+ * A SQLite [JdbcDriver] that keeps its connections open: one writer behind a lock for writes and transactions, and up
+ * to [maxReaders] `query_only` readers for reads outside a transaction.
  */
-@Suppress("TooManyFunctions") // Most are the SqlDriver and JdbcDriver members this driver has to override.
+@Suppress("TooManyFunctions")
 internal class PooledJdbcSqliteDriver(
     private val openConnection: () -> Connection,
     maxReaders: Int,
@@ -78,10 +62,6 @@ internal class PooledJdbcSqliteDriver(
 
     @Volatile
     private var isClosed = false
-
-    // The writer is handed out by getConnection, which JdbcDriver calls for statements outside a transaction and to
-    // begin one. It's handed back by closeConnection after such a statement, or by the transaction setter once the
-    // outermost transaction ends.
 
     override fun getConnection(): Connection {
         check(!isClosed) { "The database driver is closed" }
@@ -110,21 +90,19 @@ internal class PooledJdbcSqliteDriver(
         return try {
             super.newTransaction()
         } catch (@Suppress("TooGenericExceptionCaught") failure: Throwable) {
-            // BEGIN failed after JdbcDriver recorded the transaction: forget it, which hands the writer back.
             if (enclosing == null && transaction != null) transaction = null
             throw failure
         }
     }
 
-    // BEGIN IMMEDIATE takes SQLite's write lock up front, so a transaction can't fail later when it first writes.
+    // Take SQLite's write lock up front so a transaction can't fail on its first write.
     override fun Connection.beginTransaction() = runStatement("BEGIN IMMEDIATE")
 
     override fun Connection.endTransaction() {
         try {
             runStatement("COMMIT")
         } catch (@Suppress("TooGenericExceptionCaught") failure: Throwable) {
-            // SQLite keeps the transaction open when COMMIT fails. Roll it back so the writer isn't handed to the
-            // next caller in the middle of this transaction.
+            // SQLite keeps the transaction open when COMMIT fails.
             runCatching { rollbackTransaction() }.onFailure(failure::addSuppressed)
             throw failure
         }
@@ -134,8 +112,7 @@ internal class PooledJdbcSqliteDriver(
         try {
             rollbackIfActive()
         } catch (@Suppress("TooGenericExceptionCaught") failure: Throwable) {
-            // The writer may still be in the failed transaction. Retire it before releasing its lock.
-            // The owner drains the rest of the pool in close(), outside the transaction.
+            // The writer may still be inside the failed transaction, so it can't be reused.
             this@PooledJdbcSqliteDriver.isClosed = true
             runCatching { this.close() }.onFailure(failure::addSuppressed)
             throw failure
@@ -163,7 +140,6 @@ internal class PooledJdbcSqliteDriver(
         parameters: Int,
         binders: (SqlPreparedStatement.() -> Unit)?,
     ): QueryResult<R> {
-        // JdbcPreparedStatement closes after execution, but binding can fail before execution starts.
         fun query(connection: Connection): QueryResult<R> = connection.prepareStatement(sql).use { statement ->
             val prepared = JdbcPreparedStatement(statement)
             binders?.invoke(prepared)
@@ -202,11 +178,10 @@ internal class PooledJdbcSqliteDriver(
         listenersToNotify.forEach(Query.Listener::queryResultsChanged)
     }
 
-    // Concurrent callers wait for the same shutdown and observe the same failure, if any.
     private val shutdown: Result<Unit> by lazy {
         runCatching {
             isClosed = true
-            // A reader callback can need the writer. Never hold the writer lock while draining readers.
+            // A reader callback can need the writer, so drain readers before taking it.
             val idleReaders = readers?.drain().orEmpty()
             writerLock.withLock { closeAll(idleReaders + writer) }
         }
@@ -227,11 +202,10 @@ internal class PooledJdbcSqliteDriver(
         }
     }
 
-    /** Reads move to the writer inside a transaction, which sees its own writes, and while a database is attached. */
+    // A transaction must see its own writes, and ATTACH only applies to the writer.
     private fun canUseReader(sql: String): Boolean =
         !writerLock.isHeldByCurrentThread && attachedDatabases.get() == 0 && sql.isReadOnly()
 
-    /** The readers, opened when first needed. At most `maxReaders` are open, and callers wait for a free one. */
     private inner class ReaderPool(private val maxReaders: Int, private val open: () -> Connection) {
         private val permits = Semaphore(maxReaders, true)
         private val idle = ConcurrentLinkedDeque<Connection>()
@@ -262,7 +236,6 @@ internal class PooledJdbcSqliteDriver(
             return try {
                 idle.toList().also { idle.clear() }
             } finally {
-                // A caller that passed the initial open check must wake up to observe closure.
                 permits.release(maxReaders)
             }
         }
@@ -302,13 +275,8 @@ private fun Connection.rollbackIfActive() {
     }
 }
 
-/**
- * Whether [this] statement only reads, so it can run on a reader. Anything else, including pragmas, which can change
- * the connection they run on, stays on the writer. A wrong guess fails loudly, as readers are `query_only`.
- */
 private fun String.isReadOnly(): Boolean = firstKeyword() in READ_ONLY_KEYWORDS && !RETURNING.containsMatchIn(this)
 
-/** The statement's first keyword in upper case, skipping whitespace and comments. */
 private fun String.firstKeyword(): String {
     var start = 0
     while (true) {
@@ -321,7 +289,6 @@ private fun String.firstKeyword(): String {
     return substring(start, end).uppercase()
 }
 
-/** The index after the whitespace character or comment at [index], or [index] if there is none. */
 private fun String.skipWhitespaceOrComment(index: Int): Int = when {
     index >= length -> index
     this[index].isWhitespace() -> index + 1
