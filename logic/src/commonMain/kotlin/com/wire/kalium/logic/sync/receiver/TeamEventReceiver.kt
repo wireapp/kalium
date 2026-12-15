@@ -29,6 +29,7 @@ import com.wire.kalium.logic.data.user.UserRepository
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.functional.onSuccess
 import com.wire.kalium.cryptography.CryptoTransactionContext
+import com.wire.kalium.logic.data.id.TeamId
 
 internal interface TeamEventReceiver : EventReceiver<Event.Team>
 
@@ -36,6 +37,7 @@ internal class TeamEventReceiverImpl(
     private val userRepository: UserRepository,
     private val persistMessage: PersistMessageUseCase,
     private val selfUserId: UserId,
+    private val requestMembershipRefresh: suspend (TeamId) -> Either<CoreFailure, Unit>,
 ) : TeamEventReceiver {
 
     override suspend fun onEvent(
@@ -43,6 +45,10 @@ internal class TeamEventReceiverImpl(
         event: Event.Team,
         deliveryInfo: EventDeliveryInfo
     ): Either<CoreFailure, Unit> {
+        if (event is Event.Team.MemberJoin && event.memberId == selfUserId.value) {
+            // Persist before the batch acknowledges this event. Network work runs after the crypto transaction.
+            return requestMembershipRefresh(TeamId(event.teamId))
+        }
         when (event) {
             is Event.Team.MemberJoin -> handleMemberJoin(event)
             is Event.Team.MemberLeave -> handleMemberLeave(event)

@@ -22,6 +22,8 @@ import com.wire.kalium.logic.data.MockConversation
 import com.wire.kalium.logic.data.message.PersistMessageUseCase
 import com.wire.kalium.logic.framework.TestEvent
 import com.wire.kalium.logic.framework.TestUser
+import com.wire.kalium.common.error.StorageFailure
+import com.wire.kalium.logic.data.id.TeamId
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.util.arrangement.provider.CryptoTransactionProviderArrangement
@@ -38,8 +40,20 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertIs
+import kotlin.test.assertEquals
 
 class TeamEventReceiverTest {
+
+    @Test
+    fun selfJoinPersistsRefreshBeforeReturningAndPropagatesWriteFailure() = runTest {
+        val event = TestEvent.teamMemberJoin().copy(memberId = TestUser.USER_ID.value)
+        for (result in listOf(Either.Right(Unit), Either.Left(StorageFailure.DataNotFound))) {
+            val (arrangement, receiver) = Arrangement().arrange { refreshResult = result }
+            assertEquals(result, receiver.onEvent(arrangement.transactionContext, event, TestEvent.liveDeliveryInfo))
+            assertEquals(listOf(TeamId(event.teamId)), arrangement.refreshRequests)
+            verifySuspend(VerifyMode.not) { arrangement.userRepository.fetchUsersIfUnknownByIds(any()) }
+        }
+    }
 
     @Test
     fun givenMemberJoinEventUnknownUserIsFetched() = runTest {
@@ -91,11 +105,14 @@ class TeamEventReceiverTest {
     private class Arrangement : UserRepositoryArrangement by UserRepositoryArrangementImpl(),
         CryptoTransactionProviderArrangement by CryptoTransactionProviderArrangementMokkeryImpl() {
         val persistMessageUseCase = mock<PersistMessageUseCase>()
+        val refreshRequests = mutableListOf<TeamId>()
+        var refreshResult: Either<com.wire.kalium.common.error.CoreFailure, Unit> = Either.Right(Unit)
 
         private val teamEventReceiver: TeamEventReceiver = TeamEventReceiverImpl(
             userRepository,
             persistMessageUseCase,
-            TestUser.USER_ID
+            TestUser.USER_ID,
+            requestMembershipRefresh = { team -> refreshRequests += team; refreshResult },
         )
 
         suspend fun withPersistMessageSuccess() = apply {

@@ -144,7 +144,7 @@ import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.id.CurrentClientIdProvider
 import com.wire.kalium.logic.data.id.FederatedIdMapper
 import com.wire.kalium.logic.data.id.QualifiedIdMapper
-import com.wire.kalium.logic.data.id.SelfTeamIdProvider
+import com.wire.kalium.logic.data.id.CachedSelfTeamIdProvider
 import com.wire.kalium.logic.data.id.TeamId
 import com.wire.kalium.logic.data.id.toApi
 import com.wire.kalium.logic.data.id.toDao
@@ -461,6 +461,7 @@ import com.wire.kalium.logic.sync.ObserveSyncStateUseCase
 import com.wire.kalium.logic.sync.ObserveSyncStateUseCaseImpl
 import com.wire.kalium.logic.sync.SendPendingMessagesUseCase
 import com.wire.kalium.logic.sync.SendPendingMessagesUseCaseImpl
+import com.wire.kalium.logic.sync.TeamMembershipSyncCoordinator
 import com.wire.kalium.logic.sync.SyncExecutor
 import com.wire.kalium.logic.sync.SyncExecutorImpl
 import com.wire.kalium.logic.sync.SyncRetryController
@@ -742,26 +743,13 @@ public class UserSessionScope internal constructor(
 
     private val proposalTimersFlow = MutableSharedFlow<ProposalTimer>()
 
-    // TODO(refactor): Extract to Provider class and make atomic
-    // val _teamId: Atomic<Either<CoreFailure, TeamId?>> = Atomic(Either.Left(CoreFailure.Unknown(Throwable("NotInitialized"))))
-    private var _teamId: Either<CoreFailure, TeamId?> = Either.Left(CoreFailure.Unknown(Throwable("NotInitialized")))
-
-    private suspend fun teamId(): Either<CoreFailure, TeamId?> = if (_teamId.isRight()) _teamId else {
-        // this can depend directly on DAO it will make it easier to user
-        // and remove any circular dependency when using this inside user repository
+    private val selfTeamId = CachedSelfTeamIdProvider {
         wrapStorageNullableRequest {
             userStorage.database.userDAO.getTeamIdByQualifiedID(userId.toDao())
-        }.map { teamId ->
-            _teamId = Either.Right(teamId?.let { TeamId(it) })
-            teamId?.let { TeamId(it) }
-        }
+        }.map { it?.let { TeamId(it) } }
     }
 
-    private val invalidateTeamId = {
-        _teamId = Either.Left(CoreFailure.Unknown(Throwable("NotInitialized")))
-    }
-
-    private val selfTeamId = SelfTeamIdProvider { teamId() }
+    private val invalidateTeamId = { selfTeamId.invalidate() }
 
     private val epochChangesObserver: EpochChangesObserver = EpochChangesObserverImpl()
 
@@ -1679,6 +1667,7 @@ public class UserSessionScope internal constructor(
                 pending != null
             },
             rejoinQueue = mlsRejoinQueue,
+            refreshTeamMembership = { teamMembershipSyncCoordinator.refreshIfNeeded(it) },
         )
 
     private val incrementalSyncRecoveryHandler: IncrementalSyncRecoveryHandlerImpl
@@ -2333,8 +2322,12 @@ public class UserSessionScope internal constructor(
             userId
         )
 
+    private val teamMembershipSyncCoordinator by lazy {
+        TeamMembershipSyncCoordinator(userStorage.database, userRepository, userId, userScopedLogger)
+    }
+
     private val teamEventReceiver: TeamEventReceiver
-        get() = TeamEventReceiverImpl(userRepository, persistMessage, userId)
+        get() = TeamEventReceiverImpl(userRepository, persistMessage, userId, teamMembershipSyncCoordinator::requestRefresh)
 
     private val guestRoomConfigHandler
         get() = GuestRoomConfigHandler(userConfigRepository, kaliumConfigs.guestRoomLink)

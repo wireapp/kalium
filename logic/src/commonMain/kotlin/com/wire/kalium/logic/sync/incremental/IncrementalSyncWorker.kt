@@ -44,6 +44,7 @@ internal class IncrementalSyncWorkerImpl(
     private val consumePendingLegalHoldTransitions: suspend () -> Unit = {},
     private val consumePendingConversationCleanup: suspend () -> Unit = {},
     private val rejoinQueue: MLSRejoinQueue? = null,
+    private val refreshTeamMembership: suspend (checkPersonalAccount: Boolean) -> Boolean = { false },
 ) : IncrementalSyncWorker {
     private val logger = logger.withFeatureId(SYNC)
 
@@ -53,6 +54,7 @@ internal class IncrementalSyncWorkerImpl(
         if (consumePendingAccountInvalidation()) awaitCancellation()
         consumePendingConversationCleanup()
         consumePendingLegalHoldTransitions()
+        if (refreshTeamMembership(true)) awaitCancellation()
 
         logger.d("$TAG gatherEvents starting...")
         eventGatherer.gatherEvents()
@@ -61,6 +63,8 @@ internal class IncrementalSyncWorkerImpl(
             .collect { streamData ->
                 logger.d("$TAG Received ${streamData.eventList.size} events to process")
                 batchProcessor.processBatch(streamData.eventList)
+                // The batch's crypto transaction and event acknowledgement have both completed.
+                if (refreshTeamMembership(false)) awaitCancellation()
                 rejoinQueue?.rejoinQueued()
             }
         logger.i("SYNC Finished gathering and processing events")
