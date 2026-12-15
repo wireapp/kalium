@@ -35,6 +35,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.retryWhen
 import kotlin.time.Duration.Companion.seconds
 import com.wire.kalium.logic.data.user.UserId
+import com.wire.kalium.userstorage.di.UserStorage
 import com.wire.kalium.userstorage.di.UserStorageProvider
 import com.wire.kalium.logic.feature.call.GlobalCallManager
 
@@ -78,7 +79,8 @@ internal abstract class UserSessionScopeProviderCommon(
     private val globalCallManager: GlobalCallManager,
     private val userStorageProvider: UserStorageProvider,
     private val removeAuthenticatedNetworkForUser: suspend (UserId) -> Unit,
-    protected val userAgent: String
+    protected val userAgent: String,
+    private val onStorageRemoved: (UserStorage) -> Unit = {}
 ) : UserSessionScopeProvider {
 
     override suspend fun invalidateReceiving(userId: UserId, originatingScope: CoroutineScope) = Unit
@@ -131,9 +133,17 @@ internal abstract class UserSessionScopeProviderCommon(
 
     override suspend fun delete(userId: UserId) {
         globalCallManager.removeInMemoryCallingManagerForUser(userId)
-        userScopeStorage.remove(userId)
-        userStorageProvider.remove(userId)
-        removeAuthenticatedNetworkForUser(userId)
+        // A new scope must never acquire the storage we are about to close. Use the same lock as getOrCreate.
+        val removed = userScopeStorage.block { scopes ->
+            scopes.remove(userId)
+            userStorageProvider.remove(userId)
+        }
+        try {
+            // Draining a JVM pool can block, so do it outside both cache locks.
+            if (removed != null) onStorageRemoved(removed)
+        } finally {
+            removeAuthenticatedNetworkForUser(userId)
+        }
     }
 
     internal abstract fun create(userId: UserId): UserSessionScope

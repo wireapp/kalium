@@ -109,6 +109,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlin.concurrent.Volatile
 import kotlin.coroutines.AbstractCoroutineContextElement
 import kotlin.coroutines.CoroutineContext
 
@@ -179,7 +180,11 @@ class UserDatabaseBuilder internal constructor(
     }
 
     private var closeFailure: Throwable? = null
-    private var closed = false
+
+    /** A cache must not hand out this builder after another owner has closed or wiped it. */
+    @Volatile
+    var isClosed: Boolean = false
+        private set
 
     internal val database: UserDatabase = UserDatabase(
         driver = sqlDriver,
@@ -538,10 +543,10 @@ class UserDatabaseBuilder internal constructor(
     @Suppress("TooGenericExceptionCaught")
     fun close() {
         closeFailure?.let { throw it }
-        if (closed) return
+        if (isClosed) return
         try {
             sqlDriver.close()
-            closed = true
+            isClosed = true
         } catch (failure: Throwable) {
             closeFailure = failure
             throw failure
