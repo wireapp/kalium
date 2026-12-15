@@ -224,3 +224,5 @@ fun supportedConnectionSpecs(): List<ConnectionSpec> {
     val wireSpec = ConnectionSpec.Builder(ConnectionSpec.RESTRICTED_TLS).build()
     return listOf(wireSpec)
 }
+
+internal actual val wireClientHeaders: Map<String, String> = emptyMap()

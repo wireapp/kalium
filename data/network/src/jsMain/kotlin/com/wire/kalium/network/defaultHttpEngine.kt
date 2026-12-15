@@ -44,3 +44,5 @@ actual fun defaultHttpEngine(
         }
     }
 }
+
+internal actual val wireClientHeaders: Map<String, String> = emptyMap()

@@ -25,6 +25,10 @@ import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.engine.ProxyBuilder
 import io.ktor.client.engine.darwin.Darwin
 import io.ktor.client.engine.darwin.certificates.CertificatePinner
+import platform.Foundation.NSBundle
+import kotlin.experimental.ExperimentalNativeApi
+import kotlin.native.OsFamily
+import kotlin.native.Platform
 
 actual fun defaultHttpEngine(
     serverConfigDTOApiProxy: ServerConfigDTO.ApiProxy?,
@@ -53,5 +57,21 @@ actual fun defaultHttpEngine(
             handleChallenge(certPinner)
         }
 
+    }
+}
+
+@OptIn(ExperimentalNativeApi::class)
+internal actual val wireClientHeaders: Map<String, String> by lazy {
+    if (Platform.osFamily != OsFamily.IOS) return@lazy emptyMap()
+    val bundle = NSBundle.mainBundle
+    val version = bundle.objectForInfoDictionaryKey("CFBundleShortVersionString") as? String
+    val build = bundle.objectForInfoDictionaryKey("CFBundleVersion") as? String
+    iosClientHeaders(version, build)
+}
+
+internal fun iosClientHeaders(version: String?, build: String?): Map<String, String> = buildMap {
+    put("Wire-Client", "iOS")
+    if (!version.isNullOrBlank() && !build.isNullOrBlank()) {
+        put("Wire-Client-Version", "$version+$build")
     }
 }

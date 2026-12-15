@@ -30,3 +30,5 @@ expect fun defaultHttpEngine(
     certificatePinning: CertificatePinning,
     httpTrafficObserver: HttpTrafficObserver? = null,
 ): HttpClientEngine
+
+internal expect val wireClientHeaders: Map<String, String>
