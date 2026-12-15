@@ -28,6 +28,7 @@ import com.wire.kalium.network.utils.NetworkResponse
 import com.wire.kalium.network.utils.mapSuccess
 import com.wire.kalium.network.utils.setUrl
 import com.wire.kalium.network.utils.wrapRequest
+import com.wire.kalium.network.wireClientHeaders
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.http.HttpStatusCode
@@ -62,6 +63,7 @@ class VersionApiImpl internal constructor(
         }) {
             httpClient.get {
                 setUrl(baseApiUrl, API_VERSION_PATH)
+                wireClientHeaders.forEach { (name, value) -> headers[name] = value }
             }
         }.mapSuccess {
             util.calculateApiVersion(it, developmentApiEnabled = developmentApiEnabled)
