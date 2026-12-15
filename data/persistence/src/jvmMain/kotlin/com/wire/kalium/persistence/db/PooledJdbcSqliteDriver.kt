@@ -33,6 +33,7 @@ import java.util.concurrent.Semaphore
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
 
 /**
  * A SQLite [JdbcDriver] that keeps its connections open, like the Android and Apple drivers do.
@@ -48,8 +49,8 @@ import java.util.concurrent.locks.ReentrantLock
  *   only read and run outside a transaction use them, which in WAL mode lets them run while a write is in progress.
  *   With `maxReaders = 0` (rollback journal or in-memory databases) everything runs on the writer.
  *
- * Reads move to the writer while a database is attached, because `ATTACH` only applies to the connection that ran
- * it, and the backup flows read from the attached database.
+ * Reads move to the writer while a database is attached, because `ATTACH` only affects that connection.
+ * [close] rejects new borrows and waits for active operations to finish before closing the connections.
  *
  * @param openConnection opens a connection with the database's configuration. It's called once for the writer and
  * once for each reader.
@@ -85,6 +86,10 @@ internal class PooledJdbcSqliteDriver(
     override fun getConnection(): Connection {
         check(!isClosed) { "The database driver is closed" }
         acquireWriter()
+        if (isClosed) {
+            writerLock.unlock()
+            error("The database driver is closed")
+        }
         return writer
     }
 
@@ -187,11 +192,21 @@ internal class PooledJdbcSqliteDriver(
         listenersToNotify.forEach(Query.Listener::queryResultsChanged)
     }
 
+    // Concurrent callers wait for the same shutdown and observe the same failure, if any.
+    private val shutdown: Result<Unit> by lazy {
+        runCatching {
+            isClosed = true
+            // A reader callback can need the writer. Never hold the writer lock while draining readers.
+            val idleReaders = readers?.drain().orEmpty()
+            writerLock.withLock { closeAll(idleReaders + writer) }
+        }
+    }
+
     override fun close() {
-        if (isClosed) return
-        isClosed = true
-        readers?.close()
-        writer.close()
+        check(!writerLock.isHeldByCurrentThread && readers?.isHeldByCurrentThread != true) {
+            "Cannot close the database driver from inside a database operation"
+        }
+        shutdown.getOrThrow()
     }
 
     private fun acquireWriter() {
@@ -203,33 +218,43 @@ internal class PooledJdbcSqliteDriver(
     }
 
     /** Reads move to the writer inside a transaction, which sees its own writes, and while a database is attached. */
-    private fun canUseReader(sql: String): Boolean = transaction == null && attachedDatabases.get() == 0 && sql.isReadOnly()
+    private fun canUseReader(sql: String): Boolean =
+        !writerLock.isHeldByCurrentThread && attachedDatabases.get() == 0 && sql.isReadOnly()
 
     /** The readers, opened when first needed. At most `maxReaders` are open, and callers wait for a free one. */
-    private class ReaderPool(maxReaders: Int, private val open: () -> Connection) {
+    private inner class ReaderPool(private val maxReaders: Int, private val open: () -> Connection) {
         private val permits = Semaphore(maxReaders, true)
         private val idle = ConcurrentLinkedDeque<Connection>()
 
-        @Volatile
-        private var isClosed = false
+        private val current = ThreadLocal<Connection>()
+        val isHeldByCurrentThread: Boolean get() = current.get() != null
 
         fun <T> use(block: (Connection) -> T): T {
+            current.get()?.let { return block(it) }
             permits.acquire()
             try {
+                check(!isClosed) { "The database driver is closed" }
                 val reader = idle.pollFirst() ?: open()
+                current.set(reader)
                 try {
                     return block(reader)
                 } finally {
-                    if (isClosed) reader.close() else idle.addFirst(reader)
+                    current.remove()
+                    idle.addFirst(reader)
                 }
             } finally {
                 permits.release()
             }
         }
 
-        fun close() {
-            isClosed = true
-            generateSequence { idle.pollFirst() }.forEach(Connection::close)
+        fun drain(): List<Connection> {
+            permits.acquireUninterruptibly(maxReaders)
+            return try {
+                idle.toList().also { idle.clear() }
+            } finally {
+                // A caller that passed the initial open check must wake up to observe closure.
+                permits.release(maxReaders)
+            }
         }
     }
 
@@ -241,6 +266,18 @@ internal class PooledJdbcSqliteDriver(
 private const val NO_ACTIVE_TRANSACTION = "no transaction is active"
 private val READ_ONLY_KEYWORDS = setOf("SELECT", "WITH", "VALUES", "EXPLAIN")
 private val RETURNING = Regex("""\bRETURNING\b""", RegexOption.IGNORE_CASE)
+
+private fun closeAll(connections: List<Connection>) {
+    var failure: Throwable? = null
+    for (connection in connections) {
+        try {
+            connection.close()
+        } catch (@Suppress("TooGenericExceptionCaught") error: Throwable) {
+            if (failure == null) failure = error else failure.addSuppressed(error)
+        }
+    }
+    failure?.let { throw it }
+}
 
 private fun Connection.runStatement(sql: String) {
     createStatement().use { it.execute(sql) }

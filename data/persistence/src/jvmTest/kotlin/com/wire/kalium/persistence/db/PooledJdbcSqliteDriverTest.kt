@@ -30,6 +30,7 @@ import java.sql.SQLException
 import java.sql.Statement
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
+import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.jar.JarEntry
@@ -38,6 +39,7 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class PooledJdbcSqliteDriverTest {
@@ -262,6 +264,105 @@ class PooledJdbcSqliteDriverTest {
 
         assertFailsWith<IllegalStateException> { driver.insert("late") }
         assertFailsWith<IllegalStateException> { driver.count() }
+    }
+
+    @Test
+    fun closeWaitsForActiveReaderAndRejectsQueuedReader() {
+        val opened = AtomicInteger()
+        val driver = PooledJdbcSqliteDriver({
+            opened.incrementAndGet()
+            DriverManager.getConnection(databaseUrl)
+        }, 1)
+        driver.use {
+            driver.createTable()
+            val active = CountDownLatch(1)
+            val release = CountDownLatch(1)
+            val read = executor.submit {
+                driver.executeQuery(null, "SELECT 1", {
+                    active.countDown()
+                    check(release.await(TIMEOUT_SECONDS, TimeUnit.SECONDS))
+                    QueryResult.Value(Unit)
+                }, 0)
+            }
+            try {
+                assertTrue(active.await(TIMEOUT_SECONDS, TimeUnit.SECONDS))
+                val queued = startAndAwaitBlocked { assertFailsWith<IllegalStateException> { driver.count() } }
+                val close = startAndAwaitBlocked { driver.close() }
+                release.countDown()
+                read.get(TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                queued.get(TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                close.get(TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                assertEquals(2, opened.get())
+            } finally {
+                release.countDown()
+            }
+        }
+    }
+
+    @Test
+    fun closeAllowsActiveTransactionToCommitAndRejectsWaitingWriter() {
+        val driver = walDriver()
+        driver.use {
+            driver.createTable()
+            val active = CountDownLatch(1)
+            val release = CountDownLatch(1)
+            val transaction = executor.submit {
+                driver.transacter().transaction {
+                    driver.insert("first")
+                    active.countDown()
+                    check(release.await(TIMEOUT_SECONDS, TimeUnit.SECONDS))
+                    driver.insert("second")
+                    assertEquals(2L, driver.count())
+                }
+            }
+            try {
+                assertTrue(active.await(TIMEOUT_SECONDS, TimeUnit.SECONDS))
+                val queued = startAndAwaitBlocked { assertFailsWith<IllegalStateException> { driver.insert("late") } }
+                val close = startAndAwaitBlocked { driver.close() }
+                release.countDown()
+                transaction.get(TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                queued.get(TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                close.get(TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            } finally {
+                release.countDown()
+            }
+        }
+        walDriver().use { assertEquals(2L, it.count()) }
+    }
+
+    @Test
+    fun closeAttemptsAllConnectionsAndRetainsFailures() {
+        val connections = mutableListOf<Connection>()
+        val driver = PooledJdbcSqliteDriver({
+            val connection = DriverManager.getConnection(databaseUrl)
+            val index = connections.size
+            connections.add(connection)
+            object : Connection by connection {
+                override fun close() {
+                    connection.close()
+                    throw SQLException("close $index")
+                }
+            }
+        }, 1)
+        driver.createTable()
+        driver.count()
+        val failure = assertFailsWith<SQLException> { driver.close() }
+        assertEquals("close 1", failure.message)
+        assertEquals("close 0", failure.suppressed.single().message)
+        assertTrue(connections.all { it.isClosed })
+        assertSame(failure, assertFailsWith<SQLException> { driver.close() })
+    }
+
+    // Use a dedicated thread so waiting on a pool permit or writer lock is distinguishable from executor idleness.
+    private fun startAndAwaitBlocked(block: () -> Unit): FutureTask<Unit> {
+        val task = FutureTask(block)
+        val worker = Thread(task).apply { isDaemon = true; start() }
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(TIMEOUT_SECONDS)
+        while (worker.state != Thread.State.WAITING && worker.state != Thread.State.TIMED_WAITING) {
+            check(!task.isDone && System.nanoTime() < deadline) { "Operation did not block" }
+            Thread.sleep(1)
+        }
+        return task
     }
 
     private fun walDriver(): SqlDriver = databaseDriver(databaseUrl) { isWALEnabled = true }
