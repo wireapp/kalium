@@ -46,8 +46,18 @@ class CallManagerIncomingLifecycleTest {
         val work = async(Dispatchers.Default) {
             withTimeout(90_000) {
                 assertTrue(AppleAvsFlowManager().startIfAvailable())
-                for (type in listOf(ConversationTypeCalling.OneOnOne, ConversationTypeCalling.Group,
-                    ConversationTypeCalling.Conference, ConversationTypeCalling.ConferenceMls)) {
+                // SETUP is always direct. Only CONFSTART uses the hint to select MLS media keys.
+                val scenarios = listOf(
+                    ConversationTypeCalling.OneOnOne to ConversationTypeCalling.OneOnOne,
+                    ConversationTypeCalling.Group to ConversationTypeCalling.Group,
+                    ConversationTypeCalling.Conference to ConversationTypeCalling.Conference,
+                    ConversationTypeCalling.ConferenceMls to ConversationTypeCalling.ConferenceMls,
+                    ConversationTypeCalling.OneOnOne to ConversationTypeCalling.ConferenceMls,
+                    ConversationTypeCalling.ConferenceMls to ConversationTypeCalling.OneOnOne,
+                )
+                for ((type, outgoing) in scenarios) {
+                    val forwardedToDirect = type == ConversationTypeCalling.ConferenceMls && outgoing == ConversationTypeCalling.OneOnOne
+                    val hint = if (forwardedToDirect) ConversationTypeCalling.ConferenceMls else outgoing
                     for (termination in listOf("answer", "reject", "cancel")) {
                         val self = UserId(Uuid.random().toString(), "example.com")
                         val peer = UserId(Uuid.random().toString(), "example.com")
@@ -65,8 +75,9 @@ class CallManagerIncomingLifecycleTest {
                         everySuspend { repository.createCall(any(), any(), any(), any(), any(), any(), any()) } calls {
                             metadata = TestCall.oneOnOneCallMetadata().copy(
                                 callerId = peer,
+                                callRoute = it.arg(1),
                                 callStatus = it.arg(2),
-                                conversationType = if (type == ConversationTypeCalling.OneOnOne) {
+                                conversationType = if (type == ConversationTypeCalling.OneOnOne || forwardedToDirect) {
                                     Conversation.Type.OneOnOne
                                 } else Conversation.Type.Group.Regular,
                             )
@@ -92,9 +103,10 @@ class CallManagerIncomingLifecycleTest {
                             QualifiedID(id.substringBefore('@'), id.substringAfter('@'))
                         }
                         val types = mock<GetCallConversationTypeProvider>()
-                        everySuspend { types(any()) } returns GetCallConversationTypeProvider.Result(type, false)
+                        everySuspend { types(any()) } returns GetCallConversationTypeProvider.Result(outgoing, false, hint)
                         val network = mock<NetworkStateObserver>()
                         every { network.observeNetworkState() } returns MutableStateFlow(NetworkState.ConnectedWithInternet)
+                        var retainedHandle: UInt? = null
                         val native = object : AppleAvsBridge by AppleAvs.bridge {
                             override fun userHandle(selfUserId: String, selfClientId: String, callbacks: AppleAvsCallbacks): UInt? =
                                 // Audio teardown is independent of the signaling/repository assertions below.
@@ -105,7 +117,7 @@ class CallManagerIncomingLifecycleTest {
                                         reasons.trySend(reason)
                                         callbacks.onClosedCall(reason, conversationId, messageTime, userId, clientId)
                                     }
-                                })
+                                }).also { retainedHandle = it }
                         }
                         val config = mock<com.wire.kalium.logic.configuration.UserConfigRepository>()
                         everySuspend { config.shouldUseSFTForOneOnOneCalls() } returns false.right()
@@ -157,6 +169,7 @@ class CallManagerIncomingLifecycleTest {
                             receive(start, false, false, session, 0)
                             if (!queuedReject) {
                                 assertEquals(CallStatus.INCOMING, withTimeout(5000) { states.receive() })
+                                assertEquals(CallMapperImpl(qualified).toConversationType(type), metadata?.callRoute)
                                 assertEquals(
                                     IncomingCallReference(conversation.toDao(), peer.toDao(), "def0", now.epochSeconds),
                                     withTimeout(5000) { incomingReferences.receive() },
@@ -171,8 +184,10 @@ class CallManagerIncomingLifecycleTest {
                                 if (termination == "answer" && type.avsValue == 0) "other" else session, 1)
                             var queuedState: CallStatus? = null
                             if (queuedReject) {
-                                // No wait for native callback effects before enqueueing Answer.
-                                manager.answerCall(conversation, false, false)
+                                // Bypass both the runtime and manager route guards deliberately.
+                                // Verify AVS itself still cannot join after a queued reject.
+                                val nativeId = federated.parseToFederatedId(conversation)
+                                assertEquals(0, native.answerCall(checkNotNull(retainedHandle), nativeId, CallTypeCalling.AUDIO.avsValue, false))
                                 queuedState = withTimeout(5000) { states.receive() }
                                 // AVS may suppress the ringing callback when a REJECT is already queued.
                                 assertTrue(queuedState in setOf(CallStatus.INCOMING, CallStatus.REJECTED))
@@ -181,12 +196,13 @@ class CallManagerIncomingLifecycleTest {
                             val expected = when {
                                 termination == "cancel" && type.avsValue < 2 -> CallStatus.MISSED
                                 termination == "cancel" -> CallStatus.CLOSED
+                                forwardedToDirect && termination == "answer" -> CallStatus.CLOSED
                                 type != ConversationTypeCalling.OneOnOne -> CallStatus.STILL_ONGOING
                                 termination == "answer" -> CallStatus.CLOSED
                                 else -> CallStatus.REJECTED
                             }
                             val actual = if (queuedState == CallStatus.REJECTED) queuedState else withTimeout(5000) { states.receive() }
-                            println("FULL_MANAGER type=${type.avsValue} termination=$termination reason=$reason repository=$actual")
+                            println("FULL_MANAGER type=${type.avsValue} termination=$termination reason=$reason repository=$actual hint=${hint.avsValue} outgoing=${outgoing.avsValue}")
                             assertEquals(expected, actual)
                             if (queuedReject) {
                                 // This deliberately bypasses the runtime presentation guard. AVS may

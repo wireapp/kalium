@@ -31,7 +31,7 @@ internal interface CallHelper {
     /**
      * Check if the OneOnOne call that uses SFT should be ended when the participants of that call are changed.
      * The call should be ended in that case when:
-     * - the config states that SFT should be used for 1on1 calls
+     * - the call uses SFT, falling back to configuration if the route is unavailable
      * - the call for given conversationId is established
      * - the conversation is 1on1
      * - the participants of the call are changed from 2 to 1, for both Proteus and MLS
@@ -49,19 +49,27 @@ internal interface CallHelper {
 internal class CallHelperImpl(
     private val userConfigRepository: UserConfigRepository,
     private val callRepository: CallRepository,
+    private val resolvedRoute: (ConversationId) -> ConversationTypeForCall? = { null },
 ) : CallHelper {
 
     override suspend fun shouldEndSFTOneOnOneCall(
         conversationId: ConversationId,
         newCallParticipants: List<ParticipantMinimized>,
-    ): Boolean =
-        userConfigRepository.shouldUseSFTForOneOnOneCalls().getOrElse(false).takeIf { it }?.let {
-            callRepository.establishedCallsFlow().firstOrNull()?.firstOrNull { it.conversationId == conversationId }?.let { call ->
-                call.conversationType == Conversation.Type.OneOnOne &&
-                        call.participants.size == TWO_PARTICIPANTS &&
-                        newCallParticipants.size == ONE_PARTICIPANTS
-            }
-        } ?: false
+    ): Boolean {
+        if (newCallParticipants.size != ONE_PARTICIPANTS || !isForwarded(conversationId)) return false
+        val call = callRepository.establishedCallsFlow().firstOrNull()?.firstOrNull { it.conversationId == conversationId }
+        return call?.conversationType == Conversation.Type.OneOnOne && call.participants.size == TWO_PARTICIPANTS
+    }
+
+    private suspend fun isForwarded(conversationId: ConversationId): Boolean {
+        // An incoming call can use the peer's forwarding policy. A direct call must
+        // never be ended by the conference participant-count heuristic.
+        return when (resolvedRoute(conversationId)) {
+            ConversationTypeForCall.OneOnOne -> false
+            ConversationTypeForCall.Conference, ConversationTypeForCall.ConferenceMls -> true
+            ConversationTypeForCall.Unknown, null -> userConfigRepository.shouldUseSFTForOneOnOneCalls().getOrElse(false)
+        }
+    }
 
     internal companion object {
         internal const val TWO_PARTICIPANTS = 2

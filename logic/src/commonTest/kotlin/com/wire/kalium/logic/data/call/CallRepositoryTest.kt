@@ -312,9 +312,9 @@ class CallRepositoryTest {
             arrangement.callDAO.insertCall(any())
         }
 
-        assertNotNull(
-            callRepository.getCallMetadata(Arrangement.conversationId)
-        )
+        val created = assertNotNull(callRepository.getCallMetadata(Arrangement.conversationId))
+        assertEquals(ConversationTypeForCall.Conference, created.callRoute)
+        assertNotNull(created.localCallId)
     }
 
     @Test
