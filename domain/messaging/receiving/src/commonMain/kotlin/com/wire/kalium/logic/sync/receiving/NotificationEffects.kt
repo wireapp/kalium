@@ -67,6 +67,7 @@ import com.wire.kalium.logic.sync.receiver.handler.EnableUserProfileQRCodeConfig
 import com.wire.kalium.logic.sync.receiver.handler.MeetingsConfigHandler
 import com.wire.kalium.logic.sync.receiver.handler.PreventAdminlessGroupsConfigHandler
 import com.wire.kalium.logic.sync.receiver.handler.UserPropertiesEventHandler
+import com.wire.kalium.persistence.dao.LAST_MLS_KEY_PACKAGE_COUNT_CHECK_KEY
 import com.wire.kalium.persistence.dao.QualifiedIDEntity
 import com.wire.kalium.persistence.dao.conversation.ConversationEntity
 import com.wire.kalium.persistence.dao.meeting.MeetingOccurrencesGenerator.GenerationLimit
@@ -156,6 +157,10 @@ internal class NotificationEffects(
                         requiredByEarlierPayload = received.event.conversationId.toDao() in requiredEarlier,
                         recreatedLater = (lastCreationIndex[received.event.conversationId.toDao()] ?: -1) > index
                     )
+                    ReceivedPayload.MLSKeyPackageConsumed -> {
+                        // The app checks the backend pool when incremental sync next goes live.
+                        metadata.deleteValue(LAST_MLS_KEY_PACKAGE_COUNT_CHECK_KEY)
+                    }
                     is ReceivedPayload.DecryptionFailure -> messageHandler.failedDecryption(received.message)
                     is ReceivedPayload.Creation -> received.creation.persist(this, selfUserId, persistMessage)
                     is ReceivedPayload.OneOnOne -> {
@@ -486,6 +491,7 @@ internal class NotificationEffects(
 }
 
 internal sealed interface ReceivedPayload {
+    data object MLSKeyPackageConsumed : ReceivedPayload
     data class Connection(
         val connection: com.wire.kalium.persistence.dao.ConnectionEntity,
         val profiles: com.wire.kalium.logic.data.user.UserProfiles,
