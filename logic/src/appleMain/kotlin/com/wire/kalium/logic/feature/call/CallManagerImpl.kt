@@ -336,15 +336,23 @@ internal class CallManagerImpl internal constructor(
         received
     }
 
+    private suspend fun submitCall(
+        event: CallTraceEvent,
+        id: ConversationId,
+        action: suspend (CallTraceContext) -> Unit
+    ) = traceCommand(event, id) { trace ->
+        submissions.submit(event, id) { action(trace) }
+    }
+
     override suspend fun startCall(
         conversationId: ConversationId,
         callType: CallType,
         conversationTypeCalling: ConversationTypeCalling,
         isAudioCbr: Boolean,
         isMeeting: Boolean
-    ) = traceCommand(CallTraceEvent.START, conversationId) { trace ->
+    ) = submitCall(CallTraceEvent.START, conversationId) { trace ->
         callingLogger.d("$tagWithUserId: starting call for conversationId: ${conversationId.toLogString()}..")
-        var rowCreated = false
+        var startedCall: CallMetadata? = null
         var joinedMls = false
         try {
             if (conversationTypeCalling == ConversationTypeCalling.Unknown) throw CallStartException("Unknown AVS call route")
@@ -354,13 +362,15 @@ internal class CallManagerImpl internal constructor(
             val handle = deferredHandle.await()
             callingReady.await()
 
+            submissions.checkPending(conversationId)
             val route = callMapper.toConversationType(conversationTypeCalling)
             val created = submissions.createStartedCall(conversationId, route, callType, isAudioCbr)
-            rowCreated = true
+            startedCall = created
             created.checkMlsRoute()
             val nativeId = federatedIdMapper.parseToFederatedId(conversationId)
 
             val startAvs: suspend () -> Unit = {
+                submissions.checkPending(conversationId, created)
                 val result = avs.startCall(
                     handle = handle,
                     conversationId = nativeId,
@@ -380,6 +390,7 @@ internal class CallManagerImpl internal constructor(
             }
 
             if (created.requiresMlsConference) {
+                submissions.checkPending(conversationId, created)
                 callRepository.joinMlsConference(
                     conversationId = conversationId,
                     onJoined = {
@@ -392,13 +403,13 @@ internal class CallManagerImpl internal constructor(
                 startAvs()
             }
         } catch (@Suppress("TooGenericExceptionCaught") failure: Exception) {
+            submissions.rollbackStartup(conversationId, startedCall, joinedMls, failure)
             if (failure is CancellationException) throw failure
-            submissions.rollbackStartup(conversationId, rowCreated, joinedMls, failure)
             throw failure as? CallStartException ?: CallStartException("Call startup failed", failure)
         }
     }
 
-    override suspend fun answerCall(conversationId: ConversationId, isAudioCbr: Boolean, isVideoCall: Boolean) = traceCommand(
+    override suspend fun answerCall(conversationId: ConversationId, isAudioCbr: Boolean, isVideoCall: Boolean) = submitCall(
         CallTraceEvent.ANSWER,
         conversationId
     ) { trace ->
@@ -408,6 +419,7 @@ internal class CallManagerImpl internal constructor(
             val metadata = submissions.incomingCall(conversationId)
             val nativeId = federatedIdMapper.parseToFederatedId(conversationId)
             val answerAvs = suspend {
+                submissions.checkPending(conversationId, metadata)
                 val result = avs.answerCall(
                     handle = handle,
                     conversationId = nativeId,
@@ -425,6 +437,7 @@ internal class CallManagerImpl internal constructor(
             }
 
             if (metadata.requiresMlsConference) {
+                submissions.checkPending(conversationId, metadata)
                 callRepository.joinMlsConference(
                     conversationId = conversationId,
                     onJoined = {
@@ -432,7 +445,7 @@ internal class CallManagerImpl internal constructor(
                             answerAvs()
                         } catch (@Suppress("TooGenericExceptionCaught") failure: Exception) {
                             // Only roll back local membership. The remote conference remains available for retry.
-                            submissions.rollbackStartup(conversationId, rowCreated = false, joinedMls = true, cause = failure)
+                            submissions.rollbackStartup(conversationId, startedCall = null, joinedMls = true, cause = failure)
                             throw failure
                         }
                     },
@@ -441,11 +454,11 @@ internal class CallManagerImpl internal constructor(
             } else {
                 answerAvs()
             }
-            Unit
         }
     }
 
     override suspend fun endCall(conversationId: ConversationId) = traceCommand(CallTraceEvent.END, conversationId) {
+        submissions.invalidate(conversationId)
         withCalling { handle ->
             callingLogger.d("$tagWithUserId: endCall -> ${conversationId.toLogString()}")
             avs.endCall(handle, federatedIdMapper.parseToFederatedId(conversationId))
@@ -457,6 +470,7 @@ internal class CallManagerImpl internal constructor(
     }
 
     override suspend fun rejectCall(conversationId: ConversationId) = traceCommand(CallTraceEvent.REJECT, conversationId) {
+        submissions.invalidate(conversationId)
         withCalling { handle ->
             callingLogger.d("$tagWithUserId: rejectCall -> ${conversationId.toLogString()}")
             avs.rejectCall(handle, federatedIdMapper.parseToFederatedId(conversationId))
@@ -861,6 +875,7 @@ internal class CallManagerImpl internal constructor(
         val avsReason = CallClosedReason.fromInt(reason)
         val conversationIdWithDomain = qualifiedIdMapper.fromStringToQualifiedID(conversationId)
 
+        submissions.invalidate(conversationIdWithDomain)
         val closeContext = traceContext(conversationIdWithDomain, Uuid.random().toString())
         // Cleanup below can wait (e.g. MLS leave) while a newer call's signals are submitted to this engine.
         val closedAt = Clock.System.now().toEpochMilliseconds()

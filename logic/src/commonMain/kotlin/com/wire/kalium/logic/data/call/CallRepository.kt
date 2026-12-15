@@ -331,6 +331,7 @@ internal class CallDataSource(
             callAnsweredElsewhere = false,
             protocol = conversation.protocol,
             callRoute = type,
+            localCallId = callEntity.id,
             activeSpeakers = mapOf()
         )
 
