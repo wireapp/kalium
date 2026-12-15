@@ -77,7 +77,7 @@ public abstract class CoreLogicCommon internal constructor(
         AuthenticationScopeProvider(userAgent)
     internal val syncShutdownCoordinator = SyncShutdownCoordinator()
 
-    private val globalKaliumScope by lazy {
+    internal open val globalKaliumScope: GlobalKaliumScope by lazy {
         GlobalKaliumScope(
             userAgent,
             globalDatabaseBuilder,
