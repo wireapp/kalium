@@ -25,6 +25,7 @@ import app.cash.sqldelight.db.SqlDriver
 import com.wire.kalium.persistence.UserDatabase
 import com.wire.kalium.persistence.dao.UserIDEntity
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.sync.Mutex
 import java.io.File
 
 private const val DATABASE_NAME = "main.db"
@@ -78,7 +79,7 @@ actual fun userDatabaseBuilder(
             platformDatabaseData = platformDatabaseData,
             isEncrypted = !passphrase.isNullOrBlank(),
             dbInvalidationController = invalidationController
-        )
+        ).apply { wipeLock = Mutex() }
     }
 }
 

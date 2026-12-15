@@ -128,6 +128,8 @@ internal actual class GlobalCallManager actual constructor(
         }
     }
 
+    internal fun detachCallManager(userId: UserId): CallManager? = callManagerHolder.remove(userId)
+
     internal actual suspend fun removeInMemoryCallingManagerForUser(userId: UserId) {
         callManagerHolder[userId]?.cancelJobs()
         callManagerHolder.remove(userId)
