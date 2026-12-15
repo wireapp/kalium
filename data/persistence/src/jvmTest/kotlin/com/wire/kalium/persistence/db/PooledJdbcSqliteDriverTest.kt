@@ -20,6 +20,7 @@ package com.wire.kalium.persistence.db
 import app.cash.sqldelight.TransacterImpl
 import app.cash.sqldelight.db.QueryResult
 import app.cash.sqldelight.db.SqlDriver
+import org.sqlite.ProgressHandler
 import org.sqlite.SQLiteConfig
 import java.io.File
 import java.nio.file.Files
@@ -115,6 +116,40 @@ class PooledJdbcSqliteDriverTest {
         executor.submit { driver.execute(null, "INSERT INTO Parent VALUES (1)", 0) }.get(TIMEOUT_SECONDS, TimeUnit.SECONDS)
         assertEquals(0, driver.count("Child"))
         assertEquals(1, driver.count("Parent"))
+    }
+
+    @Test
+    fun interruptedRollbackRetiresTheWriterBeforeTheNextWrite() {
+        val writer = DriverManager.getConnection(databaseUrl)
+        PooledJdbcSqliteDriver({ writer }, 0).use { driver ->
+            driver.createTable()
+            assertFailsWith<SQLException> {
+                driver.transacter().transaction {
+                    driver.insert("uncommitted")
+                    // Interrupt SQLite while executing ROLLBACK.
+                    ProgressHandler.setHandler(writer, 1, object : ProgressHandler() {
+                        override fun progress(): Int = 1
+                    })
+                    rollback()
+                }
+            }
+            assertTrue(writer.isClosed)
+            assertFailsWith<IllegalStateException> { driver.insert("late") }
+        }
+        databaseDriver(databaseUrl).use { assertEquals(0L, it.count()) }
+    }
+
+    @Test
+    fun sqliteAutomaticRollbackKeepsTheWriterUsable() = withWalDriver { driver ->
+        driver.insert("committed")
+        assertFailsWith<SQLException> {
+            driver.transacter().transaction {
+                driver.insert("discarded")
+                driver.execute(null, "INSERT OR ROLLBACK INTO Item VALUES (1, 'duplicate')", 0)
+            }
+        }
+        driver.insert("next")
+        assertEquals(2L, driver.count())
     }
 
     @Test

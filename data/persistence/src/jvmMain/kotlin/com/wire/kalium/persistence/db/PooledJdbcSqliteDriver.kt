@@ -122,15 +122,25 @@ internal class PooledJdbcSqliteDriver(
     override fun Connection.endTransaction() {
         try {
             runStatement("COMMIT")
-        } catch (failure: SQLException) {
+        } catch (@Suppress("TooGenericExceptionCaught") failure: Throwable) {
             // SQLite keeps the transaction open when COMMIT fails. Roll it back so the writer isn't handed to the
             // next caller in the middle of this transaction.
-            rollbackIfActive()
+            runCatching { rollbackTransaction() }.onFailure(failure::addSuppressed)
             throw failure
         }
     }
 
-    override fun Connection.rollbackTransaction() = rollbackIfActive()
+    override fun Connection.rollbackTransaction() {
+        try {
+            rollbackIfActive()
+        } catch (@Suppress("TooGenericExceptionCaught") failure: Throwable) {
+            // The writer may still be in the failed transaction. Retire it before releasing its lock.
+            // The owner drains the rest of the pool in close(), outside the transaction.
+            this@PooledJdbcSqliteDriver.isClosed = true
+            runCatching { this.close() }.onFailure(failure::addSuppressed)
+            throw failure
+        }
+    }
 
     override fun execute(
         identifier: Int?,
