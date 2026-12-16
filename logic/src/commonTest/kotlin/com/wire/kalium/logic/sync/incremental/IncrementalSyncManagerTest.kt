@@ -46,7 +46,6 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.consumeAsFlow
-import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.launchIn
@@ -209,12 +208,30 @@ class IncrementalSyncManagerTest {
     @Test
     fun givenDefaultState_whenCancellingSync_thenShouldUpdateIncrementalSyncStatusToPendingAgain() =
         runTest {
-
+            val workerChannel = Channel<EventSource>(capacity = Channel.UNLIMITED)
             val (arrangement, incrementalSyncManager) = Arrangement()
-                .withWorkerReturning(emptyFlow())
+                .withWorkerReturning(workerChannel.consumeAsFlow())
                 .arrange()
 
             incrementalSyncManager.performSyncFlow().test { // Start
+                workerChannel.send(EventSource.PENDING)
+                advanceUntilIdle()
+                cancelAndIgnoreRemainingEvents()
+            } // Stop
+
+            assertEquals(IncrementalSyncStatus.Pending, arrangement.incrementalSyncRepository.incrementalSyncState.first())
+        }
+
+    @Test
+    fun givenLiveState_whenCancellingSync_thenShouldUpdateIncrementalSyncStatusToPendingAgain() =
+        runTest {
+            val workerChannel = Channel<EventSource>(capacity = Channel.UNLIMITED)
+            val (arrangement, incrementalSyncManager) = Arrangement()
+                .withWorkerReturning(workerChannel.consumeAsFlow())
+                .arrange()
+
+            incrementalSyncManager.performSyncFlow().test { // Start
+                workerChannel.send(EventSource.LIVE)
                 advanceUntilIdle()
                 cancelAndIgnoreRemainingEvents()
             } // Stop
@@ -275,6 +292,23 @@ class IncrementalSyncManagerTest {
             }.wasInvoked(exactly = once)
             cancelAndIgnoreRemainingEvents()
         }
+    }
+
+    @Test
+    fun givenSyncIsWaitingToRetry_whenCancellingSync_thenShouldUpdateIncrementalSyncStatusToPendingAgain() = runTest {
+        val (arrangement, incrementalSyncManager) = Arrangement()
+            .withWorkerReturning(flowThatFailsOnFirstTime())
+            .withRecoveringFromFailure()
+            .withRetryDelayNeverEnding()
+            .arrange()
+
+        incrementalSyncManager.performSyncFlow().test { // Start
+            advanceUntilIdle()
+            assertIs<IncrementalSyncStatus.Failed>(arrangement.incrementalSyncRepository.incrementalSyncState.first())
+            cancelAndIgnoreRemainingEvents()
+        } // Stop while waiting for the retry delay
+
+        assertEquals(IncrementalSyncStatus.Pending, arrangement.incrementalSyncRepository.incrementalSyncState.first())
     }
 
     @Test
@@ -418,6 +452,10 @@ class IncrementalSyncManagerTest {
                 val onRetryCallback = args[1] as OnIncrementalSyncRetryCallback
                 onRecover(onRetryCallback)
             }
+        }
+
+        fun withRetryDelayNeverEnding() = apply {
+            networkStateObserver.reconnectWaitOverride = { awaitCancellation() }
         }
 
         fun withNetworkState(networkStateFlow: StateFlow<NetworkState>) = apply {

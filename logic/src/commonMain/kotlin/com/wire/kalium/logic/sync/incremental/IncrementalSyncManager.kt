@@ -33,6 +33,8 @@ import com.wire.kalium.logic.sync.slow.SlowSyncManager
 import com.wire.kalium.logic.util.ExponentialDurationHelper
 import com.wire.kalium.logic.util.ExponentialDurationHelperImpl
 import com.wire.kalium.network.NetworkStateObserver
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.cancellable
@@ -40,6 +42,7 @@ import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.runningFold
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.datetime.Clock
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -105,18 +108,28 @@ internal fun IncrementalSyncManager(
     private fun coroutineExceptionHandler(attemptNetworkId: String?, onRetry: suspend () -> Unit) = SyncExceptionHandler(
         onCancellation = {
             logger.i("Cancellation exception handled in SyncExceptionHandler for IncrementalSyncManager")
-            incrementalSyncRepository.updateIncrementalSyncState(IncrementalSyncStatus.Pending)
+            withContext(NonCancellable) {
+                incrementalSyncRepository.updateIncrementalSyncState(IncrementalSyncStatus.Pending)
+            }
         },
         onFailure = { failure ->
             logger.i("ExceptionHandler error $failure")
-            val delay = exponentialDurationHelper.next()
-            incrementalSyncRepository.updateIncrementalSyncState(
-                IncrementalSyncStatus.Failed(failure, delay)
-            )
+            try {
+                val delay = exponentialDurationHelper.next()
+                incrementalSyncRepository.updateIncrementalSyncState(
+                    IncrementalSyncStatus.Failed(failure, delay)
+                )
 
-            incrementalSyncRecoveryHandler.recover(failure = failure) {
-                networkStateObserver.delayBeforeSyncRetry(delay, exponentialDurationHelper, logger, attemptNetworkId)
-                onRetry()
+                incrementalSyncRecoveryHandler.recover(failure = failure) {
+                    networkStateObserver.delayBeforeSyncRetry(delay, exponentialDurationHelper, logger, attemptNetworkId)
+                    onRetry()
+                }
+            } catch (cancelled: CancellationException) {
+                // Cancelled while waiting to retry: this runs from the catch block, so onCancellation is not called.
+                withContext(NonCancellable) {
+                    incrementalSyncRepository.updateIncrementalSyncState(IncrementalSyncStatus.Pending)
+                }
+                throw cancelled
             }
         }
     )

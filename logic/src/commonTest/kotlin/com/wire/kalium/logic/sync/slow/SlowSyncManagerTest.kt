@@ -134,6 +134,31 @@ class SlowSyncManagerTest {
     }
 
     @Test
+    fun givenSyncIsWaitingToRetry_whenCancellingSync_thenShouldUpdateSlowSyncStatusToPendingAgain() = runTest {
+        val (arrangement, slowSyncManager) = Arrangement().arrange {
+            withSatisfiedCriteria()
+            withSlowSyncWorkerReturning(flowThatFailsOnFirstTime())
+            withRecoveringFromFailure()
+            withRetryDelayNeverEnding()
+        }
+
+        slowSyncManager.performSyncFlow().test { // Start
+            advanceUntilIdle()
+            coVerify {
+                arrangement.slowSyncRepository.updateSlowSyncStatus(instanceOf<SlowSyncStatus.Failed>())
+            }.wasInvoked(exactly = once)
+            coVerify {
+                arrangement.slowSyncRepository.updateSlowSyncStatus(eq(SlowSyncStatus.Pending))
+            }.wasNotInvoked()
+            cancelAndIgnoreRemainingEvents()
+        } // Stop while waiting for the retry delay
+
+        coVerify {
+            arrangement.slowSyncRepository.updateSlowSyncStatus(eq(SlowSyncStatus.Pending))
+        }.wasInvoked(exactly = once)
+    }
+
+    @Test
     fun givenCriteriaAreMet_whenStepsAreOver_thenShouldUpdateStateInRepository() = runTest {
         val (arrangement, slowSyncManager) = Arrangement().arrange {
             withSatisfiedCriteria()
@@ -526,6 +551,10 @@ class SlowSyncManagerTest {
                 val onRetryCallback = args[1] as OnSlowSyncRetryCallback
                 onRetryCallback.retry()
             }
+        }
+
+        fun withRetryDelayNeverEnding() = apply {
+            networkStateObserver.reconnectWaitOverride = { awaitCancellation() }
         }
 
         fun withNetworkState(networkStateFlow: StateFlow<NetworkState>) = apply {
