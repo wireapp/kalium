@@ -26,6 +26,7 @@ import com.wire.kalium.logic.data.id.CurrentClientIdProvider
 import com.wire.kalium.logic.framework.TestClient
 import com.wire.kalium.logic.framework.TestConversation
 import com.wire.kalium.logic.framework.TestUser
+import com.wire.kalium.common.error.StorageFailure
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.logic.test_util.TestNetworkException
 import com.wire.kalium.logic.util.shouldFail
@@ -242,7 +243,7 @@ class EventRepositoryTest {
             .arrange()
 
         assertFalse(eventRepository.hasRecentEmptyNotificationStreamMarker(markedAt + 15.days))
-        assertTrue(eventRepository.hasEmptyNotificationStreamMarker())
+        assertEquals(Either.Right(true), eventRepository.hasEmptyNotificationStreamMarker())
     }
 
     @Test
@@ -251,7 +252,18 @@ class EventRepositoryTest {
             .withStoredValue(NOTIFICATION_STREAM_EMPTY_SINCE_KEY, null)
             .arrange()
 
-        assertFalse(eventRepository.hasEmptyNotificationStreamMarker())
+        assertEquals(Either.Right(false), eventRepository.hasEmptyNotificationStreamMarker())
+    }
+
+    @Test
+    fun givenReadingEmptyStreamMarkerFails_whenCheckingIfMarked_thenShouldPropagateTheFailure() = runTest {
+        val (_, eventRepository) = Arrangement()
+            .withStoredValueThrowing(NOTIFICATION_STREAM_EMPTY_SINCE_KEY, RuntimeException("DB failed"))
+            .arrange()
+
+        val result = eventRepository.hasEmptyNotificationStreamMarker()
+
+        assertIs<Either.Left<StorageFailure.Generic>>(result)
     }
 
     @Test
@@ -313,6 +325,12 @@ class EventRepositoryTest {
             coEvery {
                 metaDAO.valueByKey(key)
             }.returns(value)
+        }
+
+        suspend fun withStoredValueThrowing(key: String, exception: Exception) = apply {
+            coEvery {
+                metaDAO.valueByKey(key)
+            }.throws(exception)
         }
 
         suspend fun withDeletingValues() = apply {

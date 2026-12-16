@@ -21,6 +21,7 @@ package com.wire.kalium.logic.sync.slow
 import com.wire.kalium.logger.KaliumLogger
 import com.wire.kalium.logger.KaliumLogger.Companion.ApplicationFlow.SYNC
 import com.wire.kalium.common.error.CoreFailure
+import com.wire.kalium.common.error.StorageFailure
 import com.wire.kalium.logic.data.conversation.JoinExistingMLSConversationsUseCase
 import com.wire.kalium.logic.data.event.EventRepository
 import com.wire.kalium.logic.data.sync.SlowSyncStep
@@ -37,7 +38,6 @@ import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.functional.flatMap
 import com.wire.kalium.common.functional.fold
 import com.wire.kalium.common.functional.foldToEitherWhileRight
-import com.wire.kalium.common.functional.isRight
 import com.wire.kalium.common.functional.map
 import com.wire.kalium.common.functional.onFailure
 import com.wire.kalium.common.logger.kaliumLogger
@@ -132,7 +132,7 @@ internal class SlowSyncWorkerImpl(
         }
 
     private suspend fun getStreamPositionToSaveOnSuccess(): StreamPositionToSave = when {
-        eventRepository.lastProcessedEventId().isRight() -> {
+        hasLastProcessedEventId() -> {
             logger.i("Last processed event ID already exists, skipping fetch")
             StreamPositionToSave.None
         }
@@ -142,7 +142,7 @@ internal class SlowSyncWorkerImpl(
             StreamPositionToSave.None
         }
 
-        eventRepository.hasEmptyNotificationStreamMarker() -> {
+        hasEmptyNotificationStreamMarker() -> {
             // The marker expired while offline. The most recent event ID would skip the events received meanwhile,
             // so refresh the marker and keep reading the stream from its beginning.
             logger.i("Empty notification stream marker expired, refreshing it instead of fetching the most recent event ID")
@@ -151,6 +151,19 @@ internal class SlowSyncWorkerImpl(
 
         else -> fetchMostRecentStreamPosition()
     }
+
+    // A storage failure other than DataNotFound fails the slow sync, so it is retried: without knowing the stream
+    // position, fetching the most recent event ID could skip the pending events.
+    private suspend fun hasLastProcessedEventId(): Boolean = eventRepository.lastProcessedEventId().fold({ failure ->
+        if (failure !is StorageFailure.DataNotFound) {
+            throw KaliumSyncException("Failure during SlowSync. Unable to read the last processed event ID", failure)
+        }
+        false
+    }, { true })
+
+    private suspend fun hasEmptyNotificationStreamMarker(): Boolean = eventRepository.hasEmptyNotificationStreamMarker().fold({ failure ->
+        throw KaliumSyncException("Failure during SlowSync. Unable to read the empty notification stream marker", failure)
+    }, { it })
 
     private suspend fun fetchMostRecentStreamPosition(): StreamPositionToSave {
         logger.i("Last processed event ID does not exist, fetching most recent event ID from remote")

@@ -457,11 +457,42 @@ class SlowSyncWorkerTest {
     }
 
     @Test
+    fun givenReadingLastProcessedEventIdFails_whenWorking_thenShouldFailWithoutSavingAnyStreamPosition() = runTest {
+        val (arrangement, slowSyncWorker) = Arrangement().apply {
+            withLastProcessedEventIdReturning(Either.Left(StorageFailure.Generic(RuntimeException("DB failed"))))
+        }.withAllStepsSucceeding()
+            .arrange()
+
+        assertFailsWith<KaliumSyncException> {
+            slowSyncWorker.slowSyncStepsFlow(successfullyMigration).collect()
+        }
+
+        // Without knowing the stream position, the most recent event ID could skip the pending events
+        arrangement.verifyNoStreamPositionFetchedOrSaved()
+    }
+
+    @Test
+    fun givenReadingEmptyNotificationStreamMarkerFails_whenWorking_thenShouldFailWithoutSavingAnyStreamPosition() = runTest {
+        val (arrangement, slowSyncWorker) = Arrangement().apply {
+            withLastProcessedEventIdReturning(Either.Left(StorageFailure.DataNotFound))
+            withRecentEmptyNotificationStreamMarker(false)
+            withEmptyNotificationStreamMarker(Either.Left(StorageFailure.Generic(RuntimeException("DB failed"))))
+        }.withAllStepsSucceeding()
+            .arrange()
+
+        assertFailsWith<KaliumSyncException> {
+            slowSyncWorker.slowSyncStepsFlow(successfullyMigration).collect()
+        }
+
+        arrangement.verifyNoStreamPositionFetchedOrSaved()
+    }
+
+    @Test
     fun givenExpiredEmptyNotificationStreamMarker_whenWorking_thenShouldRefreshMarkerInsteadOfSavingMostRecentEvent() = runTest {
         val (arrangement, slowSyncWorker) = Arrangement().apply {
             withLastProcessedEventIdReturning(Either.Left(StorageFailure.DataNotFound))
             withRecentEmptyNotificationStreamMarker(false)
-            withEmptyNotificationStreamMarker(true)
+            withEmptyNotificationStreamMarker(Either.Right(true))
             withMarkNotificationStreamEmptyReturning(Either.Right(Unit))
         }.withAllStepsSucceeding()
             .arrange()
@@ -578,8 +609,20 @@ class SlowSyncWorkerTest {
             runBlocking {
                 withLastProcessedEventIdReturning(Either.Right("lastProcessedEventId"))
                 withRecentEmptyNotificationStreamMarker(false)
-                withEmptyNotificationStreamMarker(false)
+                withEmptyNotificationStreamMarker(Either.Right(false))
             }
+        }
+
+        suspend fun verifyNoStreamPositionFetchedOrSaved() {
+            coVerify {
+                eventRepository.fetchMostRecentEventId()
+            }.wasNotInvoked()
+            coVerify {
+                eventRepository.updateLastProcessedEventId(any())
+            }.wasNotInvoked()
+            coVerify {
+                eventRepository.markNotificationStreamEmpty(any())
+            }.wasNotInvoked()
         }
 
         fun arrange() = this to SlowSyncWorkerImpl(
