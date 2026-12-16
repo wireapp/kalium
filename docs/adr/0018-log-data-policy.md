@@ -1,6 +1,6 @@
 # 18. Log data policy
 
-Date: 2026-11-25
+Date: 2026-11-25. Revised 2026-12-16: hosts, domains and URL paths are logged in clear.
 
 ## Status
 
@@ -8,7 +8,7 @@ Proposed
 
 ## Context
 
-No document says what a log may contain, so each case is decided in review. Logs reach logcat, log files that users send to support, and DataDog. Android sends logs to DataDog from internal builds only. prism's iOS app also sends them from production builds. Today they can hold credentials, customer domains and IDs. HTTP failure logs print the exception message, and Ktor messages carry the full URL, query credentials included (kalium#4786).
+No document says what a log may contain, so each case is decided in review. Logs reach logcat, log files that users send to support, and DataDog. Android sends logs to DataDog from internal builds only. prism's iOS app also sends them from production builds. Today they can hold credentials and full IDs. HTTP failure logs print the exception message, and Ktor messages carry the full URL, query credentials included (kalium#4786).
 
 `ObfuscateUtil` said IDs may be logged in clear "according to the agreed policy", but that policy was never written down. Lint rules, canary tests and reviews need one table to check against.
 
@@ -21,17 +21,17 @@ A log line follows the rule for each kind of data it carries.
 | Data | Prod logs |
 | --- | --- |
 | Credentials: tokens, push tokens, guest link `code` and `key`, signatures, passwords, `access_token` | Never. Fully masked (`***` or `{}`), no hint. |
-| IDs: user, conversation, client, team | The first 7 characters, then `***` (`9a1d6c0***`). |
-| Domains inside paths and IDs | The first 3 characters, then `***` (`ant***`). |
-| Backend host | Wire-owned hosts (`*.wire.com`, `*.wire.link`, `*.zinfra.io`) in clear. Customer hosts get the domain hint. |
-| Query values | Paging numbers (`size`, `page`, `limit`, `offset`) in clear, ASCII digits only. `client`, `cursor` and `since` keep a 3-character hint. Every other value, credentials included, is fully masked. |
+| IDs: user, conversation, client, team | The first 7 characters, then `***` (`9a1d6c0***`). In a qualified ID (`uuid@domain`) only the UUID is hinted. |
+| Backend hosts and domains, Wire-owned or customer, also inside paths and qualified IDs | In clear. They name a server, not a person. |
+| URL paths | In clear. An ID-shaped segment (UUID, client ID) gets the ID hint. A credential segment, such as the push token in `push/tokens/{token}`, is fully masked. |
+| Query values | In clear by default, such as `size`, `page` and `cursor`. Credential keys (tokens, signatures, `access_token`, guest link `code` and `key`, push tokens) are fully masked, with no hint. ID keys and ID-shaped values (`client`, `since` holding a notification ID) get the ID hint. Content (emails, phone numbers, handles) is masked. |
 | Exception messages | HTTP failure logs show the exception class only. Other exception logs keep the full message for now. |
 | Content: message text, file names, file paths, emails, phone numbers, handles | Never, not even a hint. Log a type, size or count instead. |
 | Event names, error codes, counts, durations | Allowed. |
 
 ```text
 before: nginz-https.acme-corp.com/v9/users/acme-corp.com/9a1d6c0e-…?client=5f2b9e7c4d1a
-after:  ngi***/v9/users/acm***/9a1d6c0***?client=5f2***
+after:  nginz-https.acme-corp.com/v9/users/acme-corp.com/9a1d6c0***?client=5f2b9e7***
 ```
 
 Rules that apply to every row:
@@ -40,13 +40,14 @@ Rules that apply to every row:
 - Non-prod builds follow the prod rules. Kalium does not know the build type yet. When it does, a non-prod build may log more, never credentials. That change needs a revision of this ADR.
 - Hints are prefixes of the real value, so they are stable across installs and log lines.
 - A value no longer than its hint is fully masked, because the hint would show all of it.
+- A path segment or query value is masked only when a rule above covers it. An uncovered one is logged as it is, so a new credential key or content key needs a rule.
 - Changes to the policy go through this ADR. Code does not restate the table. It links here.
 
 ## Consequences
 
-Reviews, lint rules and canary tests check against one table. Support can still match log lines that belong to the same conversation or device, because IDs and domains keep a short prefix.
+Reviews, lint rules and canary tests check against one table. Support can still match log lines that belong to the same conversation or device, because IDs keep a short prefix and hosts and domains are in clear.
 
-A short prefix is still real data, and 7 characters narrow an ID a lot. We accept that for support. A keyed hint per install, replacing the prefix, is possible later work. It is not decided here and would revise this ADR.
+A short prefix is still real data, and 7 characters narrow an ID a lot. We accept that for support. Hosts and domains in clear name a customer's backend. We accept that too, because they are not secret and they make a log line useful. A keyed hint per install, replacing the prefix, is possible later work. It is not decided here and would revise this ADR.
 
 Retained logs, meaning files already on devices and in support bundles, are not covered. Each application decides how to treat them.
 
