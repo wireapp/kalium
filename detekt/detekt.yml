@@ -653,4 +653,4 @@ WireRuleSet:
         excludes: [ '**/build/**', '**/*Test/**' ]
     OneShotFlowReadRule:
         active: true
-        excludes: [ '**/build/**', '**/*Test/**' ]
+        excludes: [ '**/build/**', '**/*Test/**', '**/sample/**' ]
