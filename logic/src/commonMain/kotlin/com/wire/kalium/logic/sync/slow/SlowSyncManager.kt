@@ -27,6 +27,7 @@ import com.wire.kalium.logic.data.sync.SlowSyncRepository
 import com.wire.kalium.logic.data.sync.SlowSyncStatus
 import com.wire.kalium.logic.sync.SyncExceptionHandler
 import com.wire.kalium.logic.sync.SyncType
+import com.wire.kalium.logic.sync.delayBeforeSyncRetry
 import com.wire.kalium.logic.sync.incremental.IncrementalSyncManager
 import com.wire.kalium.logic.sync.provideNewSyncManagerLogger
 import com.wire.kalium.logic.sync.slow.migration.SyncMigrationStepsProvider
@@ -102,9 +103,9 @@ internal fun SlowSyncManager(
     )
 ): SlowSyncManager = object : SlowSyncManager {
 
-    private val logger = userScopedLogger.withFeatureId(SYNC)
+    private val logger = userScopedLogger.withFeatureId(SYNC).withTextTag("SlowSyncManager")
 
-    private fun coroutineExceptionHandler(onRetry: suspend () -> Unit) = SyncExceptionHandler(
+    private fun coroutineExceptionHandler(attemptNetworkId: String?, onRetry: suspend () -> Unit) = SyncExceptionHandler(
         onCancellation = {
             slowSyncRepository.updateSlowSyncStatus(SlowSyncStatus.Pending)
         },
@@ -113,16 +114,11 @@ internal fun SlowSyncManager(
             val delay = exponentialDurationHelper.next()
             slowSyncRepository.updateSlowSyncStatus(SlowSyncStatus.Failed(failure, delay))
             slowSyncRecoveryHandler.recover(failure) {
-                logger.i("SlowSync Triggering delay($delay) and waiting for reconnection")
-                networkStateObserver.delayUntilConnectedWithInternetAgain(delay)
-                logger.i("SlowSync Delay and waiting for connection finished - retrying")
-                logger.i("SlowSync Connected - retrying")
+                networkStateObserver.delayBeforeSyncRetry(delay, exponentialDurationHelper, logger, attemptNetworkId)
                 onRetry()
             }
         }
     )
-
-    private val exceptionHandler = coroutineExceptionHandler { doSync() }
 
     private suspend fun isSlowSyncNeededFlow(): Flow<SlowSyncParam> =
         slowSyncRepository.observeLastSlowSyncCompletionInstant()
@@ -155,6 +151,8 @@ internal fun SlowSyncManager(
 
     override fun performSyncFlow(): Flow<SlowSyncStatus> = channelFlow {
         coroutineScope {
+            // A new sync request must not inherit a stale retry delay from a previous collector.
+            exponentialDurationHelper.reset()
             launch {
                 // TODO: Instead of forwarding repository state, we could just emit within the flow. Killing the repository completely.
                 slowSyncRepository.slowSyncStatus.collect { slowSyncStatus ->
@@ -165,8 +163,11 @@ internal fun SlowSyncManager(
         }
     }
 
+    /** [attemptNetworkId]: the network this attempt starts on. If it fails, switching to another network wakes the retry. */
     @Suppress("TooGenericExceptionCaught")
-    private suspend fun doSync(): Unit = try {
+    private suspend fun doSync(
+        attemptNetworkId: String? = networkStateObserver.observeCurrentNetwork().value?.id,
+    ): Unit = try {
         slowSyncCriteriaProvider
             .syncCriteriaFlow()
             .combine(isSlowSyncNeededFlow())
@@ -176,7 +177,7 @@ internal fun SlowSyncManager(
                 handleCriteriaResolution(syncCriteriaResolution, isSlowSyncNeeded)
             }
     } catch (t: Throwable) {
-        exceptionHandler.handleException(t)
+        coroutineExceptionHandler(attemptNetworkId) { doSync() }.handleException(t)
     }
 
     private suspend fun handleCriteriaResolution(
