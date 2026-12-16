@@ -19,6 +19,7 @@ okio = "3.18.2"
 ok-http = "5.5.1"
 mokkery = "3.5.1"
 android-work = "2.9.0"
+android-exifinterface = "1.4.2"
 android-test-runner = "1.6.2"
 android-test-core-ktx = "1.7.0"
 android-test-rules = "1.7.0"
@@ -127,6 +128,7 @@ threetenbp = { module = "org.threeten:threetenbp", version.ref = "threetenbp" }
 appCompat = { module = "androidx.appcompat:appcompat", version.ref = "app-compat" }
 activityCompose = { module = "androidx.activity:activity-compose", version.ref = "activity-compose" }
 work = { module = "androidx.work:work-runtime-ktx", version.ref = "android-work" }
+exifinterface = { module = "androidx.exifinterface:exifinterface", version.ref = "android-exifinterface" }
 composeMaterial = { module = "androidx.compose.material:material", version.ref = "compose-material" }
 composeMaterial3-common = { module = "androidx.compose.material3:material3-common", version.ref = "compose-material3" }
 composeMaterial3-android = { module = "androidx.compose.material3:material3-common-android", version.ref = "compose-material3" }
