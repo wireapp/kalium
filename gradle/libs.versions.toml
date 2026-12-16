@@ -209,6 +209,7 @@ sqldelight-androidDriver = { module = "com.wire.sqldelight:android-driver", vers
 sqldelight-androidxPaging = { module = "com.wire.sqldelight:androidx-paging3-extensions", version.ref = "sqldelight" }
 sqldelight-nativeDriver = { module = "com.wire.sqldelight:native-driver", version.ref = "sqldelight" }
 sqldelight-jvmDriver = { module = "com.wire.sqldelight:sqlite-driver", version.ref = "sqldelight" }
+sqldelight-jdbcDriver = { module = "com.wire.sqldelight:jdbc-driver", version.ref = "sqldelight" }
 sqldelight-jsDriver = { module = "com.wire.sqldelight:web-worker-driver", version.ref = "sqldelight" }
 sqldelight-primitiveAdapters = { module = "com.wire.sqldelight:primitive-adapters", version.ref = "sqldelight" }
 sqldelight-dialect = { module = "com.wire.sqldelight:sqlite-3-38-dialect", version.ref = "sqldelight" }
