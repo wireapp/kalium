@@ -20,7 +20,8 @@
 
 package com.wire.kalium.network.utils
 
-import com.wire.kalium.logger.obfuscateId
+import com.wire.kalium.logger.ID_HINT_LENGTH
+import com.wire.kalium.logger.UUID_REGEX
 import com.wire.kalium.util.serialization.toJsonElement
 import io.ktor.http.Url
 import io.ktor.http.encodeURLParameter
@@ -69,13 +70,9 @@ fun obfuscatedJsonElement(element: JsonElement): JsonElement =
 
                     /**
                      * NOTE:
-                     * The log data policy (docs/adr/0018-log-data-policy.md) says IDs get a hint:
-                     * the first 7 characters, then "***". They are not logged in clear.
-                     * This code does not apply that hint to ID values yet, so treat it as a gap
-                     * in the code, not as permission to log IDs in clear.
-                     *
-                     * If you ever need to change this policy, change the ADR and do it centrally
-                     * (redactor), not by sprinkling obfuscation across models.
+                     * The log data policy is docs/adr/0020-log-data-policy.md.
+                     * If you ever need to change it, change the ADR and do it centrally (redactor),
+                     * not by sprinkling obfuscation across models.
                      */
 
                     /**
@@ -97,33 +94,25 @@ private const val MASKED_VALUE = "***"
 private const val MASKED_SEGMENT = "{}"
 
 /** The segment after `push/tokens` is the device push token, a credential, so it is fully masked. */
-private const val PUSH_TOKENS_SEGMENT = "tokens"
+private val PUSH_TOKENS_PATH = listOf("push", "tokens")
 
-/** Query keys whose value is a credential or content. The value is fully masked, with no hint. */
-private val maskedQueryKeys = setOf(
-    // credentials
-    "code", "key", "sig", "signature", "access_token", "refresh_token", "push_token", "password",
-    // content
-    "q", "email", "phone", "handle"
-)
+/** Query keys whose value is content, or a credential not covered by [sensitiveLogKeys] or a `token` key. Masked in full. */
+private val maskedQueryKeys = setOf("code", "key", "sig", "signature", "q", "email", "phone", "handle")
 
 /** Query keys whose value is an ID, so it gets the ID hint. A UUID under any other key gets it too. */
 private val idQueryKeys = setOf("client", "client_id", "since", "sync_marker")
-
-private val uuidShape = Regex("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
 
 /**
  * Returns the URL in a form that is safe to log in every build: `host/path?query`.
  * The host, the domains and the path words are not secret, so they stay in clear. What a rule covers is masked:
  * - A path segment shaped like an ID (UUID, client ID, asset key) keeps its first 7 characters, then `***`.
  *   In a `uuid@domain` segment the domain stays in clear. The push token in `push/tokens/{token}` is fully masked.
- * - A query value is masked when its key is a credential or content (`code`, `key`, `access_token`, `q`, `email`, ...)
- *   or contains `token`. It gets the ID hint when its key is an ID (`client`, `since`, ...) or the value is a UUID.
+ * - A query value is masked when its key is a credential (`code`, `key`, `password`, `access_token`, ...) or content
+ *   (`q`, `email`, ...) or contains `token`. It gets the ID hint when its key is an ID (`client`, `since`, ...) or the value is a UUID.
  *   Every other value, such as `size`, `page` or `cursor`, stays in clear.
  * - An ID no longer than its hint is fully masked, because the hint would show all of it.
  * Everything that stays in clear is URL-encoded, so a value cannot break the log line.
- * The scheme, user info, port and fragment are dropped. A URL without a host (Ktor reports `localhost` for it)
- * starts at the path.
+ * The scheme, user info, port and fragment are dropped. Only the first value of a repeated query key is logged.
  *
  * Example: `https://nginz-https.acme-corp.com/v9/users/acme-corp.com/9a1d6c0e-...?client=5f2b9e7c4d1a&size=20` logs as
  * `nginz-https.acme-corp.com/v9/users/acme-corp.com/9a1d6c0***?client=5f2b9e7***&size=20`.
@@ -131,14 +120,9 @@ private val uuidShape = Regex("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9
 fun obfuscatePath(url: Url): String {
     val segments = url.segments
     val path = segments.mapIndexed { index, segment ->
-        when {
-            segments.getOrNull(index - 1) == PUSH_TOKENS_SEGMENT -> MASKED_SEGMENT
-            else -> segment.obfuscatePathSegment()
-        }
+        segment.obfuscatePathSegment(previous = segments.subList(0, index))
     }.joinToString(separator = "/", prefix = "/")
-    // Ktor parses a relative URL as http://localhost/..., so "localhost" means there was no host to log.
-    val host = if (url.host.equals("localhost", ignoreCase = true)) "" else url.host.encodeURLParameter()
-    val hostAndPath = host + path
+    val hostAndPath = url.host.encodeURLParameter() + path
 
     val params = url.parameters.entries().filter { it.value.isNotEmpty() }
     if (params.isEmpty()) return hostAndPath
@@ -150,15 +134,17 @@ fun obfuscatePath(url: Url): String {
     return "$hostAndPath?$query"
 }
 
-private fun String.obfuscatePathSegment(): String = when {
-    '@' in this -> substringBefore('@').obfuscatePathSegment() + "@" + substringAfter('@').encodeURLParameter()
+private fun String.obfuscatePathSegment(previous: List<String>): String = when {
+    previous.takeLast(PUSH_TOKENS_PATH.size) == PUSH_TOKENS_PATH -> MASKED_SEGMENT
+    '@' in this -> substringBefore('@').obfuscatePathSegment(previous) + "@" + substringAfter('@').encodeURLParameter()
     isIdShaped() -> idHint(MASKED_SEGMENT)
     else -> encodeURLParameter()
 }
 
 private fun String.obfuscateQueryValue(lowerKey: String): String = when {
-    lowerKey in maskedQueryKeys || "token" in lowerKey -> MASKED_VALUE
-    lowerKey in idQueryKeys || uuidShape.matches(this) -> idHint(MASKED_VALUE)
+    lowerKey in maskedQueryKeys || lowerKey in sensitiveLogKeys || "token" in lowerKey -> MASKED_VALUE
+    // Query values use the strict UUID shape: numbers such as size=500 are hex-shaped, and a path segment never is one.
+    lowerKey in idQueryKeys || UUID_REGEX.matches(this) -> idHint(MASKED_VALUE)
     else -> encodeURLParameter()
 }
 
@@ -166,11 +152,9 @@ private fun String.obfuscateQueryValue(lowerKey: String): String = when {
 private fun String.isIdShaped(): Boolean =
     isNotEmpty() && any { it in '0'..'9' } && all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' || it == '-' }
 
-/** The logger's ID hint (the first 7 characters, then `***`), or [mask] when the hint would show the whole value. */
-private fun String.idHint(mask: String): String {
-    val shown = obfuscateId().removeSuffix(MASKED_VALUE)
-    return if (shown == this) mask else shown.encodeURLParameter() + MASKED_VALUE
-}
+/** The first [ID_HINT_LENGTH] characters, then `***`, or [mask] when the hint would show the whole value. */
+private fun String.idHint(mask: String): String =
+    if (length <= ID_HINT_LENGTH) mask else take(ID_HINT_LENGTH).encodeURLParameter() + MASKED_VALUE
 
 fun deleteSensitiveItemsFromJson(text: String): String {
     var logMessage = ""

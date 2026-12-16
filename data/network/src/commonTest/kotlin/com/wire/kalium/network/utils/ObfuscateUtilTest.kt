@@ -52,199 +52,104 @@ class ObfuscateUtilTest {
     }
 
     @Test
-    fun givenAnyBackendHost_whenObfuscatingPath_thenHostIsLoggedInClear() {
-        listOf(
-            "wire.com",
-            "prod-nginz-https.wire.com",
-            "nginz-https.acme-corp.com",
-            "evilwire.com",
-            "acmecorpbackend",
-            "a.b"
-        ).forEach { host ->
-            assertEquals("$host/v9/self", obfuscatePath(Url("https://$host/v9/self")), host)
-        }
-    }
+    fun givenHost_whenObfuscatingPath_thenItIsLoggedInClearAndEncoded() = assertLoggedUrls(
+        "https://wire.com/v9/self" to "wire.com/v9/self",
+        "https://prod-nginz-https.wire.com/v9/self" to "prod-nginz-https.wire.com/v9/self",
+        "https://evilwire.com/v9/self" to "evilwire.com/v9/self",
+        "https://acmecorpbackend/v9/self" to "acmecorpbackend/v9/self",
+        "https://a.b/v9/self" to "a.b/v9/self",
+        "http://localhost:8080/v9/self" to "localhost/v9/self",
+        "https://a\"b.acme-corp.com/v9/self" to "a%22b.acme-corp.com/v9/self",
+        "https://$HOST" to "$HOST/",
+    )
 
     @Test
-    fun givenHostWithReservedCharacter_whenObfuscatingPath_thenHostIsEncoded() {
-        assertEquals("a%22b.acme-corp.com/v9/self", obfuscatePath(Url("https://a\"b.acme-corp.com/v9/self")))
-    }
+    fun givenPathSegments_whenObfuscatingPath_thenOnlyIdsAreHinted() = assertLoggedPaths(
+        // words, versions and domains stay in clear
+        "v9/some-new-endpoint/one2one/e2ei/Self" to "v9/some-new-endpoint/one2one/e2ei/Self",
+        "v5/custom-backend/by-domain/acme-corp.example.com" to "v5/custom-backend/by-domain/acme-corp.example.com",
+        "v9/self/handle" to "v9/self/handle",
+        "v9/conversations/list-ids" to "v9/conversations/list-ids",
+        "v9/mls/key-packages/self/acme-corp.com/count" to "v9/mls/key-packages/self/acme-corp.com/count",
+        "v9/feature-configs" to "v9/feature-configs",
+        // IDs keep the first 7 characters
+        "v9/conversations/acme-corp.com/$UUID/members/acme-corp.com/$UUID" to
+            "v9/conversations/acme-corp.com/9a1d6c0***/members/acme-corp.com/9a1d6c0***",
+        "v9/users/$UUID@acme-corp.com" to "v9/users/9a1d6c0***@acme-corp.com",
+        "v9/clients/5f2b9e7c4d1a8e3b" to "v9/clients/5f2b9e7***",
+        "v9/assets/v4/acme-corp.com/3-1-$UUID" to "v9/assets/v4/acme-corp.com/3-1-9a1***",
+        "v9/conversations/one2one/acme-corp.com/9a1d6c0e" to "v9/conversations/one2one/acme-corp.com/9a1d6c0***",
+        // an ID no longer than its hint is fully masked
+        "v9/clients/abc1234/5" to "v9/clients/{}/{}",
+        // reserved characters are encoded
+        "v9/some%2Fword%0Aline%22x" to "v9/some%2Fword%0Aline%22x",
+    )
 
     @Test
-    fun givenHostLessUrl_whenObfuscatingPath_thenNoHostIsInvented() {
-        assertEquals("/v9/users/self?size=5", obfuscatePath(Url("/v9/users/self?size=5")))
-    }
+    fun givenPushTokenInPath_whenObfuscatingPath_thenItIsFullyMasked() = assertLoggedPaths(
+        "v9/push/tokens/dGVzdC1wdXNoLXRva2Vu:APA91bHx" to "v9/push/tokens/{}",
+        "push/tokens/dGVzdC1wdXNoLXRva2Vu" to "push/tokens/{}",
+    )
 
     @Test
-    fun givenCustomBackendLookup_whenObfuscatingPath_thenDomainStaysInClear() {
-        val result = obfuscatePath(Url("https://prod-nginz-https.wire.com/v5/custom-backend/by-domain/acme-corp.example.com"))
-
-        assertEquals("prod-nginz-https.wire.com/v5/custom-backend/by-domain/acme-corp.example.com", result)
-    }
-
-    @Test
-    fun givenQualifiedIdInPath_whenObfuscatingPath_thenDomainStaysInClearAndIdGetsTheHint() {
-        val domain = "acme-corp.com"
-        val id = "9a1d6c0e-3b5f-4c5e-8f2a-1e0f7b6d4c3a"
-
-        val result = obfuscatePath(Url("https://nginz-https.$domain/v9/conversations/$domain/$id/members/$domain/$id"))
-
-        assertEquals("nginz-https.$domain/v9/conversations/$domain/9a1d6c0***/members/$domain/9a1d6c0***", result)
-        assertFalse(result.contains(id))
-    }
+    fun givenTokensSegmentOutsidePush_whenObfuscatingPath_thenTheNextSegmentStaysInClear() = assertLoggedPaths(
+        "v9/oauth/tokens/some-word" to "v9/oauth/tokens/some-word",
+        "v9/tokens/some-word" to "v9/tokens/some-word",
+        "v9/push/some-word" to "v9/push/some-word",
+    )
 
     @Test
-    fun givenQualifiedIdInOneSegment_whenObfuscatingPath_thenDomainStaysInClearAndIdGetsTheHint() {
-        val result = obfuscatePath(Url("https://nginz-https.acme-corp.com/v9/users/9a1d6c0e-3b5f-4c5e-8f2a-1e0f7b6d4c3a@acme-corp.com"))
-
-        assertEquals("nginz-https.acme-corp.com/v9/users/9a1d6c0***@acme-corp.com", result)
-    }
-
-    @Test
-    fun givenClientIdAndAssetKeyInPath_whenObfuscatingPath_thenTheyGetTheIdHint() {
-        val result = obfuscatePath(
-            Url("https://nginz-https.acme-corp.com/v9/clients/5f2b9e7c4d1a8e3b/assets/v4/acme-corp.com/3-1-9a1d6c0e-3b5f-4c5e-8f2a-1e0f7b6d4c3a")
-        )
-
-        assertEquals("nginz-https.acme-corp.com/v9/clients/5f2b9e7***/assets/v4/acme-corp.com/3-1-9a1***", result)
-    }
+    fun givenIdKeysInQuery_whenObfuscatingPath_thenValuesGetTheIdHint() = assertLoggedPaths(
+        "v9/notifications?since=$UUID&client=5f2b9e7c4d1a&client_id=5f2b9e7c4d1a&sync_marker=abcdef12" to
+            "v9/notifications?since=9a1d6c0***&client=5f2b9e7***&client_id=5f2b9e7***&sync_marker=abcdef1***",
+        "v9/self?team=$UUID" to "v9/self?team=9a1d6c0***",
+        "v9/notifications?since=a%26b%3Dcdefgh" to "v9/notifications?since=a%26b%3Dcde***",
+    )
 
     @Test
-    fun givenPathWordsAndVersion_whenObfuscatingPath_thenTheyStayInClear() {
-        val result = obfuscatePath(Url("https://nginz-https.acme-corp.com/v9/some-new-endpoint/one2one/e2ei/Self"))
-
-        assertEquals("nginz-https.acme-corp.com/v9/some-new-endpoint/one2one/e2ei/Self", result)
-    }
-
-    @Test
-    fun givenIdNoLongerThanItsHint_whenObfuscatingPath_thenItIsFullyMasked() {
-        val result = obfuscatePath(Url("https://nginz-https.acme-corp.com/v9/clients/abc1234/5"))
-
-        assertEquals("nginz-https.acme-corp.com/v9/clients/{}/{}", result)
-    }
+    fun givenIdKeyWithValueNoLongerThanItsHint_whenObfuscatingPath_thenItIsFullyMasked() = assertLoggedPaths(
+        "v9/notifications?client=5f2b9e7&since=abc" to "v9/notifications?client=***&since=***",
+        "v9/notifications?since=ab***" to "v9/notifications?since=***",
+    )
 
     @Test
-    fun givenSegmentWithReservedCharacters_whenObfuscatingPath_thenItIsEncoded() {
-        val result = obfuscatePath(Url("https://nginz-https.acme-corp.com/v9/some%2Fword%0Aline%22x"))
-
-        assertEquals("nginz-https.acme-corp.com/v9/some%2Fword%0Aline%22x", result)
-    }
-
-    @Test
-    fun givenPushTokenInPath_whenObfuscatingPath_thenItIsFullyMasked() {
-        val result = obfuscatePath(Url("https://nginz-https.acme-corp.com/v9/push/tokens/dGVzdC1wdXNoLXRva2Vu:APA91bHx"))
-
-        assertEquals("nginz-https.acme-corp.com/v9/push/tokens/{}", result)
-    }
+    fun givenCredentialKeysInQuery_whenObfuscatingPath_thenValuesAreFullyMaskedWithoutHint() = assertLoggedPaths(
+        "v9/join?code=9275abcd&key=abcdef12&sig=abcdef123&signature=abcdef123&password=hunter22" to
+            "v9/join?code=***&key=***&sig=***&signature=***&password=***",
+        "v9/join?access_token=eyJhbGci&refresh_token=eyJhbGci&push_token=APA91bHxyz&Device-Token=abcdefgh" to
+            "v9/join?access_token=***&refresh_token=***&push_token=***&Device-Token=***",
+        "v9/join?CODE=123456&Key=7890&token=42" to "v9/join?CODE=***&Key=***&token=***",
+    )
 
     @Test
-    fun givenIdKeysInQuery_whenObfuscatingPath_thenValuesGetTheIdHint() {
-        val result = obfuscatePath(
-            Url(
-                "https://nginz-https.acme-corp.com/v9/notifications" +
-                    "?since=9a1d6c0e-3b5f-4c5e-8f2a-1e0f7b6d4c3a&client=5f2b9e7c4d1a&client_id=5f2b9e7c4d1a&sync_marker=abcdef12"
-            )
-        )
-
-        assertEquals(
-            "nginz-https.acme-corp.com/v9/notifications?since=9a1d6c0***&client=5f2b9e7***&client_id=5f2b9e7***&sync_marker=abcdef1***",
-            result
-        )
-    }
+    fun givenContentKeysInQuery_whenObfuscatingPath_thenValuesAreMasked() = assertLoggedPaths(
+        "v9/search/contacts?q=alice%20smith&email=alice@acme-corp.com&phone=%2B491701234567&handle=alice" to
+            "v9/search/contacts?q=***&email=***&phone=***&handle=***",
+    )
 
     @Test
-    fun givenIdKeyWithValueNoLongerThanItsHint_whenObfuscatingPath_thenItIsFullyMasked() {
-        val result = obfuscatePath(Url("https://nginz-https.acme-corp.com/v9/notifications?client=5f2b9e7&since=abc"))
-
-        assertEquals("nginz-https.acme-corp.com/v9/notifications?client=***&since=***", result)
-    }
-
-    @Test
-    fun givenUuidValueUnderUncoveredKey_whenObfuscatingPath_thenItGetsTheIdHint() {
-        val result = obfuscatePath(Url("https://nginz-https.acme-corp.com/v9/self?team=9a1d6c0e-3b5f-4c5e-8f2a-1e0f7b6d4c3a"))
-
-        assertEquals("nginz-https.acme-corp.com/v9/self?team=9a1d6c0***", result)
-    }
+    fun givenUncoveredQueryValues_whenObfuscatingPath_thenTheyStayInClearAndAreEncoded() = assertLoggedPaths(
+        "v9/teams?size=500&page=0&limit=abc&offset=20&cursor=eyJwYWdl&pagingState=abcdef0123456789&domain=acme-corp.com" to
+            "v9/teams?size=500&page=0&limit=abc&offset=20&cursor=eyJwYWdl&pagingState=abcdef0123456789&domain=acme-corp.com",
+        "v9/teams?cursor=a%26b%3Dc%22d%0Ae" to "v9/teams?cursor=a%26b%3Dc%22d%0Ae",
+        "v9/teams?a%22b=1" to "v9/teams?a%22b=1",
+    )
 
     @Test
-    fun givenCredentialKeysInQuery_whenObfuscatingPath_thenValuesAreFullyMaskedWithoutHint() {
-        val result = obfuscatePath(
-            Url(
-                "https://nginz-https.acme-corp.com/v9/conversations/join" +
-                    "?code=9275abcd&key=abcdef12&sig=abcdef123&signature=abcdef123&access_token=eyJhbGci&refresh_token=eyJhbGci" +
-                    "&push_token=APA91bHxyz&Device-Token=abcdefgh&password=hunter22"
-            )
-        )
+    fun givenRepeatedQueryKey_whenObfuscatingPath_thenOnlyTheFirstValueIsLogged() = assertLoggedPaths(
+        "v9/teams?size=1&size=2" to "v9/teams?size=1",
+    )
 
-        assertEquals(
-            "nginz-https.acme-corp.com/v9/conversations/join?code=***&key=***&sig=***&signature=***&access_token=***" +
-                "&refresh_token=***&push_token=***&Device-Token=***&password=***",
-            result
-        )
+    private fun assertLoggedUrls(vararg cases: Pair<String, String>) = cases.forEach { (url, expected) ->
+        assertEquals(expected, obfuscatePath(Url(url)), url)
     }
 
-    @Test
-    fun givenCredentialKeysWithDigitsAndUppercase_whenObfuscatingPath_thenTheyAreStillMasked() {
-        val result = obfuscatePath(Url("https://nginz-https.acme-corp.com/v9/conversations/join?CODE=123456&Key=7890&token=42"))
-
-        assertEquals("nginz-https.acme-corp.com/v9/conversations/join?CODE=***&Key=***&token=***", result)
+    private fun assertLoggedPaths(vararg cases: Pair<String, String>) = cases.forEach { (pathAndQuery, expected) ->
+        assertEquals("$HOST/$expected", obfuscatePath(Url("https://$HOST/$pathAndQuery")), pathAndQuery)
     }
 
-    @Test
-    fun givenContentKeysInQuery_whenObfuscatingPath_thenValuesAreMasked() {
-        val result = obfuscatePath(
-            Url("https://nginz-https.acme-corp.com/v9/search/contacts?q=alice%20smith&email=alice@acme-corp.com&phone=%2B491701234567&handle=alice")
-        )
-
-        assertEquals("nginz-https.acme-corp.com/v9/search/contacts?q=***&email=***&phone=***&handle=***", result)
-    }
-
-    @Test
-    fun givenUncoveredQueryValues_whenObfuscatingPath_thenTheyStayInClear() {
-        val result = obfuscatePath(
-            Url("https://nginz-https.acme-corp.com/v9/teams?size=500&page=0&limit=abc&offset=20&cursor=eyJwYWdl&pagingState=abcdef0123456789&domain=acme-corp.com")
-        )
-
-        assertEquals(
-            "nginz-https.acme-corp.com/v9/teams?size=500&page=0&limit=abc&offset=20&cursor=eyJwYWdl&pagingState=abcdef0123456789&domain=acme-corp.com",
-            result
-        )
-    }
-
-    @Test
-    fun givenQueryValueWithReservedCharacters_whenObfuscatingPath_thenItIsEncoded() {
-        val result = obfuscatePath(Url("https://nginz-https.acme-corp.com/v9/teams?cursor=a%26b%3Dc%22d%0Ae"))
-
-        assertEquals("nginz-https.acme-corp.com/v9/teams?cursor=a%26b%3Dc%22d%0Ae", result)
-    }
-
-    @Test
-    fun givenQueryKeyWithReservedCharacters_whenObfuscatingPath_thenItIsEncoded() {
-        val result = obfuscatePath(Url("https://nginz-https.acme-corp.com/v9/teams?a%22b=1"))
-
-        assertEquals("nginz-https.acme-corp.com/v9/teams?a%22b=1", result)
-    }
-
-    @Test
-    fun givenIdValueWithReservedCharactersInItsHint_whenObfuscatingPath_thenTheHintIsEncoded() {
-        val result = obfuscatePath(Url("https://nginz-https.acme-corp.com/v9/notifications?since=a%26b%3Dcdefgh"))
-
-        assertEquals("nginz-https.acme-corp.com/v9/notifications?since=a%26b%3Dcde***", result)
-    }
-
-    @Test
-    fun givenRealEndpointPaths_whenObfuscatingPath_thenOnlyIdsAreHinted() {
-        val endpoints = mapOf(
-            "self/handle" to "self/handle",
-            "conversations/list-ids" to "conversations/list-ids",
-            "mls/key-packages/self/acme-corp.com/count" to "mls/key-packages/self/acme-corp.com/count",
-            "conversations/one2one/acme-corp.com/9a1d6c0e" to "conversations/one2one/acme-corp.com/9a1d6c0***",
-            "custom-backend/by-domain/acme-corp.com" to "custom-backend/by-domain/acme-corp.com",
-            "feature-configs" to "feature-configs",
-        )
-
-        endpoints.forEach { (path, expected) ->
-            assertEquals("nginz-https.acme-corp.com/v9/$expected", obfuscatePath(Url("https://nginz-https.acme-corp.com/v9/$path")), path)
-        }
+    private companion object {
+        const val HOST = "nginz-https.acme-corp.com"
+        const val UUID = "9a1d6c0e-3b5f-4c5e-8f2a-1e0f7b6d4c3a"
     }
 }
