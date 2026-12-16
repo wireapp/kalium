@@ -71,6 +71,6 @@ sealed class ApiVersionDTO(open val version: Int) {
 
         const val NEW_API_VERSION_NUMBER = -1
         const val UNKNOWN_API_VERSION_NUMBER = -2
-        const val MINIMUM_VALID_API_VERSION = 0
+        const val MINIMUM_VALID_API_VERSION = 5
     }
 }

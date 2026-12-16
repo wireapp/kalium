@@ -114,7 +114,7 @@ class V18NetworkContainerTest {
 
     @Test
     fun olderApisRejectReplaceMembersWithoutSendingARequest() = runTest {
-        for (version in 0..17) {
+        for (version in 5..17) {
             val engine = MockEngine { error("API $version must reject replaceMembers locally") }
             withAuthenticated(engine, version) { container ->
                 val response = assertIs<NetworkResponse.Error>(container.conversationApi.replaceMembers(conversationId, replaceRequest))

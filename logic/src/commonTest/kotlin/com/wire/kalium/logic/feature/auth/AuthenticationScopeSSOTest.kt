@@ -77,7 +77,7 @@ class AuthenticationScopeSSOTest {
 
     private fun scope(version: Int, settings: String, settingsStatus: HttpStatusCode = HttpStatusCode.OK) = AuthenticationScope(
         userAgent = "test/useragent",
-        serverConfig = newServerConfig(version),
+        serverConfig = newServerConfig(1, apiVersion = version),
         proxyCredentials = proxy,
         // The closed database cannot service a query. Pending login has no account resource dependency.
         globalDatabase = closedGlobalDatabase(),

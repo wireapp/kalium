@@ -53,7 +53,6 @@ import com.wire.kalium.network.api.base.authenticated.serverpublickey.MLSPublicK
 import com.wire.kalium.network.api.base.authenticated.userDetails.UserDetailsApi
 import com.wire.kalium.network.api.model.UserId
 import com.wire.kalium.network.api.unbound.configuration.ServerConfigDTO
-import com.wire.kalium.network.api.v0.authenticated.networkContainer.AuthenticatedNetworkContainerV0
 import com.wire.kalium.network.api.v10.authenticated.networkContainer.AuthenticatedNetworkContainerV10
 import com.wire.kalium.network.api.v11.authenticated.networkContainer.AuthenticatedNetworkContainerV11
 import com.wire.kalium.network.api.v12.authenticated.networkContainer.AuthenticatedNetworkContainerV12
@@ -64,8 +63,6 @@ import com.wire.kalium.network.api.v16.authenticated.networkContainer.Authentica
 import com.wire.kalium.network.api.v17.authenticated.networkContainer.AuthenticatedNetworkContainerV17
 import com.wire.kalium.network.api.v18.authenticated.networkContainer.AuthenticatedNetworkContainerV18
 import com.wire.kalium.network.api.v19.authenticated.networkContainer.AuthenticatedNetworkContainerV19
-import com.wire.kalium.network.api.v2.authenticated.networkContainer.AuthenticatedNetworkContainerV2
-import com.wire.kalium.network.api.v4.authenticated.networkContainer.AuthenticatedNetworkContainerV4
 import com.wire.kalium.network.api.v5.authenticated.networkContainer.AuthenticatedNetworkContainerV5
 import com.wire.kalium.network.api.v6.authenticated.networkContainer.AuthenticatedNetworkContainerV6
 import com.wire.kalium.network.api.v7.authenticated.networkContainer.AuthenticatedNetworkContainerV7
@@ -195,56 +192,6 @@ interface AuthenticatedNetworkContainer {
             )
 
             return when (val version = sessionManager.serverConfig().metaData.commonApiVersion.version) {
-                0 -> AuthenticatedNetworkContainerV0(
-                    sessionManager,
-                    certificatePinning,
-                    mockEngine,
-                    mockWebSocketSession,
-                    kaliumLogger,
-                    engine = engine,
-                )
-
-                1 -> AuthenticatedNetworkContainerV0(
-                    sessionManager,
-                    certificatePinning,
-                    mockEngine,
-                    mockWebSocketSession,
-                    kaliumLogger,
-                    engine = engine,
-                )
-
-                2 -> AuthenticatedNetworkContainerV2(
-                    sessionManager,
-                    selfUserId,
-                    certificatePinning,
-                    mockEngine,
-                    mockWebSocketSession,
-                    kaliumLogger,
-                    engine = engine,
-                )
-
-                // this is intentional since we should drop support for api v3
-                // and we default back to v2
-                3 -> AuthenticatedNetworkContainerV2(
-                    sessionManager,
-                    selfUserId,
-                    certificatePinning,
-                    mockEngine,
-                    mockWebSocketSession,
-                    kaliumLogger,
-                    engine = engine,
-                )
-
-                4 -> AuthenticatedNetworkContainerV4(
-                    sessionManager,
-                    selfUserId,
-                    certificatePinning,
-                    mockEngine,
-                    mockWebSocketSession,
-                    kaliumLogger,
-                    engine = engine,
-                )
-
                 5 -> AuthenticatedNetworkContainerV5(
                     sessionManager,
                     selfUserId,
