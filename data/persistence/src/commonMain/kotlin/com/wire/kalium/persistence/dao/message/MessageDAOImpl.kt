@@ -716,10 +716,6 @@ internal class MessageDAOImpl internal constructor(
         clientCreatedAtMillis: Long?
     ) {
         withContext(writeDispatcher.value) {
-            // A negative read completes the operation here. Unstored signals with no pending rows
-            // should not invalidate the timeline or conversation list. Otherwise the original write
-            // transaction checks both predicates again, avoiding a stale WAL snapshot upgrade.
-            if (!queries.hasMessagesToPromoteOrAdjust(messageUuid, conversationId).awaitAsOne()) return@withContext
             queries.promoteMessageToSentUpdatingServerTime(
                 server_creation_date = serverDate,
                 conversation_id = conversationId,
