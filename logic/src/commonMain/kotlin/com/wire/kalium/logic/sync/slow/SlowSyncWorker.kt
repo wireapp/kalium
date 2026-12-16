@@ -19,11 +19,11 @@
 package com.wire.kalium.logic.sync.slow
 
 import com.wire.kalium.common.error.CoreFailure
+import com.wire.kalium.common.error.StorageFailure
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.functional.flatMap
 import com.wire.kalium.common.functional.flatMapLeft
 import com.wire.kalium.common.functional.foldToEitherWhileRight
-import com.wire.kalium.common.functional.isRight
 import com.wire.kalium.common.functional.map
 import com.wire.kalium.common.functional.fold
 import com.wire.kalium.common.functional.onFailure
@@ -193,9 +193,11 @@ internal class SlowSyncWorkerImpl(
     private suspend fun getLastSavedEventIdState(
         isClientAsyncNotificationsCapable: Boolean
     ): LastSavedEventIdState {
-        val hasLastEventId = eventRepository.lastSavedEventId().isRight()
+        val hasLastEventId = hasLastSavedEventId()
         val isStreamMarkedEmpty = !hasLastEventId && !isClientAsyncNotificationsCapable &&
             eventRepository.hasRecentEmptyNotificationStreamMarker(clock.now())
+        val hasExpiredStreamMarker = !hasLastEventId && !isClientAsyncNotificationsCapable && !isStreamMarkedEmpty &&
+            hasEmptyNotificationStreamMarker()
         val streamPositionToSaveOnSuccess = when {
             hasLastEventId -> {
                 logger.i("Last saved event ID already exists, skipping fetch")
@@ -212,13 +214,34 @@ internal class SlowSyncWorkerImpl(
                 StreamPositionToSave.None
             }
 
+            hasExpiredStreamMarker -> {
+                // The marker expired while offline. The most recent event ID would skip the events received meanwhile,
+                // so refresh the marker and keep reading the stream from its beginning.
+                logger.i("Empty notification stream marker expired, refreshing it instead of fetching the most recent event ID")
+                StreamPositionToSave.EmptyNotificationStream(since = clock.now())
+            }
+
             else -> fetchMostRecentStreamPosition()
         }
         return LastSavedEventIdState(
-            hasExistingLastSavedEventId = hasLastEventId || isStreamMarkedEmpty,
+            // The stream is read from its beginning with a marker, so joins come from it, not from external commits.
+            hasExistingLastSavedEventId = hasLastEventId || isStreamMarkedEmpty || hasExpiredStreamMarker,
             streamPositionToSaveOnSuccess = streamPositionToSaveOnSuccess
         )
     }
+
+    // A storage failure other than DataNotFound fails the slow sync, so it is retried: without knowing the stream
+    // position, fetching the most recent event ID could skip the pending events.
+    private suspend fun hasLastSavedEventId(): Boolean = eventRepository.lastSavedEventId().fold({ failure ->
+        if (failure !is StorageFailure.DataNotFound) {
+            throw KaliumSyncException("Failure during SlowSync. Unable to read the last saved event ID", failure)
+        }
+        false
+    }, { true })
+
+    private suspend fun hasEmptyNotificationStreamMarker(): Boolean = eventRepository.hasEmptyNotificationStreamMarker().fold({ failure ->
+        throw KaliumSyncException("Failure during SlowSync. Unable to read the empty notification stream marker", failure)
+    }, { it })
 
     private suspend fun fetchMostRecentStreamPosition(): StreamPositionToSave {
         logger.i("Last saved event ID does not exist, fetching most recent event ID from remote")
