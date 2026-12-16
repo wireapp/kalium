@@ -29,11 +29,15 @@ import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.functional.flatMap
 import com.wire.kalium.common.functional.fold
 import com.wire.kalium.common.functional.map
+import com.wire.kalium.common.functional.mapLeft
 import com.wire.kalium.common.error.wrapApiRequest
 import com.wire.kalium.common.error.wrapStorageRequest
 import com.wire.kalium.network.api.authenticated.notification.NotificationResponse
 import com.wire.kalium.network.api.base.authenticated.notification.NotificationApi
 import com.wire.kalium.network.api.base.authenticated.notification.WebSocketEvent
+import com.wire.kalium.network.exceptions.KaliumException
+import com.wire.kalium.network.exceptions.isNotFound
+import com.wire.kalium.network.exceptions.isNotFoundLabel
 import com.wire.kalium.network.utils.NetworkResponse
 import com.wire.kalium.network.utils.isSuccessful
 import com.wire.kalium.persistence.dao.MetadataDAO
@@ -41,9 +45,13 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.isActive
+import kotlinx.datetime.Instant
 import kotlinx.serialization.json.Json
 import kotlin.coroutines.coroutineContext
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.days
 
+@Suppress("TooManyFunctions")
 interface EventRepository {
 
     suspend fun pendingEvents(): Flow<Either<CoreFailure, EventEnvelope>>
@@ -67,14 +75,30 @@ interface EventRepository {
     suspend fun lastProcessedEventId(): Either<StorageFailure, String>
 
     /**
-     * Clears the last processed event ID.
+     * Clears the last processed event ID. The empty notification stream marker is cleared only together with an event ID:
+     * without one, the marker is all that tells the next slow sync to read the stream from its beginning.
      *
      * @return An [Either] object representing the result of the operation.
      * The [Either] object contains either a [StorageFailure] if the operation fails, or [Unit] if the operation succeeds.
      */
     suspend fun clearLastProcessedEventId(): Either<StorageFailure, Unit>
 
+    /** @return the most recent event ID, or [CoreFailure.NotificationStreamEmpty] if none is visible to this client. */
     suspend fun fetchMostRecentEventId(): Either<CoreFailure, String>
+
+    /** Records that the stream was empty, letting incremental sync start without a last processed event ID. */
+    suspend fun markNotificationStreamEmpty(since: Instant): Either<StorageFailure, Unit>
+
+    /**
+     * An older marker must lead to a slow sync: events that expired while offline would otherwise be missed silently.
+     */
+    suspend fun hasRecentEmptyNotificationStreamMarker(now: Instant): Boolean
+
+    /**
+     * @return true if the stream was marked as empty, whatever the marker's age, or a [StorageFailure] other than
+     * [StorageFailure.DataNotFound] if the marker could not be read.
+     */
+    suspend fun hasEmptyNotificationStreamMarker(): Either<StorageFailure, Boolean>
 
     /**
      * Fetches the oldest available event ID from remote.
@@ -83,8 +107,14 @@ interface EventRepository {
      */
     suspend fun fetchOldestAvailableEventId(): Either<CoreFailure, String>
     suspend fun fetchServerTime(): String?
+
+    companion object {
+        // Well below the backend's default (configurable) notification retention of 28 days.
+        val EMPTY_NOTIFICATION_STREAM_MARKER_MAX_AGE = 14.days
+    }
 }
 
+@Suppress("TooManyFunctions")
 class EventDataSource(
     private val notificationApi: NotificationApi,
     private val metadataDAO: MetadataDAO,
@@ -169,6 +199,12 @@ class EventDataSource(
     }
 
     override suspend fun clearLastProcessedEventId(): Either<StorageFailure, Unit> = wrapStorageRequest {
+        // With an event ID, the stream was read past the marker: clear it so the next slow sync fetches the most recent ID.
+        // Without one, keep it: the next slow sync must still read the stream from its beginning, or events received
+        // while offline would be skipped.
+        if (metadataDAO.valueByKey(LAST_PROCESSED_EVENT_ID_KEY) != null) {
+            metadataDAO.deleteValue(NOTIFICATION_STREAM_EMPTY_SINCE_KEY)
+        }
         metadataDAO.deleteValue(LAST_PROCESSED_EVENT_ID_KEY)
     }
 
@@ -178,6 +214,32 @@ class EventDataSource(
                 wrapApiRequest { notificationApi.mostRecentNotification(currentClientId.value) }
                     .map { it.id }
             }
+            .mapLeft { failure ->
+                if (failure.isNotificationStreamNotFound()) CoreFailure.NotificationStreamEmpty else failure
+            }
+
+    private fun CoreFailure.isNotificationStreamNotFound(): Boolean {
+        val exception = (this as? NetworkFailure.ServerMiscommunication)?.kaliumException
+        return exception is KaliumException.InvalidRequestError && exception.isNotFound() && exception.isNotFoundLabel()
+    }
+
+    override suspend fun markNotificationStreamEmpty(since: Instant): Either<StorageFailure, Unit> = wrapStorageRequest {
+        metadataDAO.insertValue(since.toEpochMilliseconds().toString(), NOTIFICATION_STREAM_EMPTY_SINCE_KEY)
+    }
+
+    override suspend fun hasRecentEmptyNotificationStreamMarker(now: Instant): Boolean = wrapStorageRequest {
+        metadataDAO.valueByKey(NOTIFICATION_STREAM_EMPTY_SINCE_KEY)?.toLongOrNull()?.let(Instant::fromEpochMilliseconds)
+    }.fold(
+        { false },
+        { markedAt -> (now - markedAt) in Duration.ZERO..EventRepository.EMPTY_NOTIFICATION_STREAM_MARKER_MAX_AGE }
+    )
+
+    override suspend fun hasEmptyNotificationStreamMarker(): Either<StorageFailure, Boolean> = wrapStorageRequest {
+        metadataDAO.valueByKey(NOTIFICATION_STREAM_EMPTY_SINCE_KEY)
+    }.fold(
+        { failure -> if (failure is StorageFailure.DataNotFound) Either.Right(false) else Either.Left(failure) },
+        { Either.Right(true) }
+    )
 
     override suspend fun updateLastProcessedEventId(eventId: String) =
         wrapStorageRequest { metadataDAO.insertValue(eventId, LAST_PROCESSED_EVENT_ID_KEY) }
@@ -208,5 +270,6 @@ class EventDataSource(
     private companion object {
         const val NOTIFICATIONS_QUERY_SIZE = 100
         const val LAST_PROCESSED_EVENT_ID_KEY = "last_processed_event_id"
+        const val NOTIFICATION_STREAM_EMPTY_SINCE_KEY = "legacy_notification_stream_empty_since"
     }
 }

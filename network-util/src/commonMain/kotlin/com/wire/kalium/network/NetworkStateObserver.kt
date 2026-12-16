@@ -17,10 +17,15 @@
  */
 package com.wire.kalium.network
 
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration
 
@@ -28,21 +33,34 @@ interface NetworkStateObserver {
 
     fun observeNetworkState(): StateFlow<NetworkState>
 
-    // Delay which will be completed earlier if there is a reconnection in the meantime.
-    suspend fun delayUntilConnectedWithInternetAgain(delay: Duration) {
-        // Delay for given amount but break it if reconnected again.
+    /** The current default network, or `null` when unknown. Only the Android implementation provides it. */
+    fun observeCurrentNetwork(): StateFlow<CurrentNetwork?> = NO_CURRENT_NETWORK
+
+    /**
+     * Delays for [delay], completing earlier if a newly validated network becomes available: either internet
+     * access comes back, or a validated network other than [previousNetworkId] becomes the current one.
+     *
+     * @param previousNetworkId the network the caller last used, the current one by default.
+     * @return `true` when a reconnection ended the wait, or `false` when [delay] elapsed.
+     */
+    suspend fun delayUntilConnectedWithInternetAgain(
+        delay: Duration,
+        previousNetworkId: String? = observeCurrentNetwork().value?.id,
+    ): Boolean {
         kaliumUtilLogger.i("$TAG delayUntilConnectedWithInternetAgain for $delay")
-        withTimeoutOrNull(delay) {
-            // Drop the current value, so it will complete only if the connection changed again to connected during that time.
-            observeNetworkState()
-                .drop(1)
-                .filter { it is NetworkState.ConnectedWithInternet }
-                .firstOrNull()
-        }
+        return withTimeoutOrNull(delay) {
+            merge(
+                // Drop the current value, so it only completes if the state changes back to connected.
+                observeNetworkState().drop(1).filterIsInstance<NetworkState.ConnectedWithInternet>().map { },
+                // Switching between validated networks, e.g. from Wi-Fi to mobile data, keeps the state above unchanged.
+                observeCurrentNetwork().filter { it != null && it.hasInternetAccess && it.id != previousNetworkId }.map { },
+            ).first()
+        } != null
     }
 
     companion object {
         const val TAG = "NetworkStateObserver"
+        private val NO_CURRENT_NETWORK: StateFlow<CurrentNetwork?> = MutableStateFlow<CurrentNetwork?>(null).asStateFlow()
     }
 }
 
@@ -50,4 +68,8 @@ sealed class NetworkState {
     data object ConnectedWithInternet : NetworkState()
     data object ConnectedWithoutInternet : NetworkState()
     data object NotConnected : NetworkState()
+}
+
+data class CurrentNetwork(val id: String, val type: Type?, val hasInternetAccess: Boolean) {
+    enum class Type { WIFI, CELLULAR, OTHER }
 }

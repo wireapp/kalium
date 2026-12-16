@@ -23,13 +23,13 @@ import com.wire.kalium.logic.data.sync.SlowSyncRepository
 import com.wire.kalium.logic.data.sync.SlowSyncStatus
 import com.wire.kalium.logic.data.sync.SlowSyncStep
 import com.wire.kalium.common.logger.kaliumLogger
+import com.wire.kalium.logic.fakes.network.FakeNetworkStateObserver
 import com.wire.kalium.logic.test_util.TestKaliumDispatcher
 import com.wire.kalium.logic.util.ExponentialDurationHelper
 import com.wire.kalium.logic.util.arrangement.provider.SyncMigrationStepsProviderArrangement
 import com.wire.kalium.logic.util.arrangement.provider.SyncMigrationStepsProviderArrangementImpl
 import com.wire.kalium.logic.util.flowThatFailsOnFirstTime
 import com.wire.kalium.network.NetworkState
-import com.wire.kalium.network.NetworkStateObserver
 import com.wire.kalium.util.DateTimeUtil
 import io.mockative.Mock
 import io.mockative.any
@@ -43,7 +43,9 @@ import io.mockative.mock
 import io.mockative.once
 import io.mockative.twice
 import io.mockative.verify
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -53,10 +55,13 @@ import kotlinx.coroutines.flow.consumeAsFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.Instant
+import okio.IOException
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -64,6 +69,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -124,6 +130,31 @@ class SlowSyncManagerTest {
 
         coVerify {
             arrangement.slowSyncWorker.slowSyncStepsFlow(any())
+        }.wasInvoked(exactly = once)
+    }
+
+    @Test
+    fun givenSyncIsWaitingToRetry_whenCancellingSync_thenShouldUpdateSlowSyncStatusToPendingAgain() = runTest {
+        val (arrangement, slowSyncManager) = Arrangement().arrange {
+            withSatisfiedCriteria()
+            withSlowSyncWorkerReturning(flowThatFailsOnFirstTime())
+            withRecoveringFromFailure()
+            withRetryDelayNeverEnding()
+        }
+
+        slowSyncManager.performSyncFlow().test { // Start
+            advanceUntilIdle()
+            coVerify {
+                arrangement.slowSyncRepository.updateSlowSyncStatus(instanceOf<SlowSyncStatus.Failed>())
+            }.wasInvoked(exactly = once)
+            coVerify {
+                arrangement.slowSyncRepository.updateSlowSyncStatus(eq(SlowSyncStatus.Pending))
+            }.wasNotInvoked()
+            cancelAndIgnoreRemainingEvents()
+        } // Stop while waiting for the retry delay
+
+        coVerify {
+            arrangement.slowSyncRepository.updateSlowSyncStatus(eq(SlowSyncStatus.Pending))
         }.wasInvoked(exactly = once)
     }
 
@@ -393,7 +424,7 @@ class SlowSyncManagerTest {
 
         verify {
             arrangement.exponentialDurationHelper.reset()
-        }.wasInvoked(exactly = once)
+        }.wasInvoked(exactly = twice)
     }
 
     @Test
@@ -415,7 +446,60 @@ class SlowSyncManagerTest {
         }.wasInvoked(exactly = once)
     }
 
-    private class Arrangement : SyncMigrationStepsProviderArrangement by SyncMigrationStepsProviderArrangementImpl() {
+    @Test
+    fun givenSlowSyncIsBackingOff_whenNetworkReconnects_thenShouldResetDelayAndRetryImmediately() = runTest {
+        val reconnectResult = CompletableDeferred<Boolean>()
+        val exponentialDurationHelper = RecordingExponentialDurationHelper(10.minutes)
+        var attempts = 0
+        val workerFlow = flow<SlowSyncStep> {
+            attempts++
+            throw IOException("Network unavailable")
+        }
+        val (arrangement, slowSyncManager) = Arrangement(
+            exponentialDurationHelperOverride = exponentialDurationHelper,
+            configureDefaultExponentialDuration = false,
+        ).arrange {
+            withSatisfiedCriteria()
+            withSlowSyncWorkerReturning(workerFlow)
+            withRecoveringFromFailure()
+            withReconnectWaitOverride {
+                if (attempts == 1) reconnectResult.await() else awaitCancellation()
+            }
+        }
+
+        val syncJob = slowSyncManager.performSyncFlow().launchIn(backgroundScope)
+        runCurrent()
+        assertEquals(1, attempts)
+        assertEquals(1, arrangement.networkStateObserver.reconnectWaitCallCount)
+        assertEquals(1, exponentialDurationHelper.resetCount)
+
+        reconnectResult.complete(true)
+        runCurrent()
+
+        assertEquals(2, attempts)
+        assertEquals(2, arrangement.networkStateObserver.reconnectWaitCallCount)
+        assertEquals(2, exponentialDurationHelper.resetCount)
+        syncJob.cancel()
+    }
+
+    private class RecordingExponentialDurationHelper(
+        private val duration: Duration,
+    ) : ExponentialDurationHelper {
+
+        var resetCount: Int = 0
+            private set
+
+        override fun reset() {
+            resetCount++
+        }
+
+        override fun next(): Duration = duration
+    }
+
+    private class Arrangement(
+        exponentialDurationHelperOverride: ExponentialDurationHelper? = null,
+        private val configureDefaultExponentialDuration: Boolean = true,
+    ) : SyncMigrationStepsProviderArrangement by SyncMigrationStepsProviderArrangementImpl() {
 
         @Mock
         val slowSyncCriteriaProvider: SlowSyncCriteriaProvider = mock(SlowSyncCriteriaProvider::class)
@@ -429,13 +513,12 @@ class SlowSyncManagerTest {
         @Mock
         val slowSyncRecoveryHandler: SlowSyncRecoveryHandler = mock(SlowSyncRecoveryHandler::class)
 
-        @Mock
-        val networkStateObserver: NetworkStateObserver = mock(NetworkStateObserver::class)
+        val networkStateObserver = FakeNetworkStateObserver()
 
         @Mock
-        val exponentialDurationHelper: ExponentialDurationHelper =
-            mock(ExponentialDurationHelper::class)
+        private val mockedExponentialDurationHelper = mock(ExponentialDurationHelper::class)
 
+        val exponentialDurationHelper: ExponentialDurationHelper = exponentialDurationHelperOverride ?: mockedExponentialDurationHelper
 
         init {
             every { slowSyncRepository.slowSyncStatus }.returns(MutableStateFlow(SlowSyncStatus.Pending))
@@ -470,10 +553,16 @@ class SlowSyncManagerTest {
             }
         }
 
+        fun withRetryDelayNeverEnding() = apply {
+            networkStateObserver.reconnectWaitOverride = { awaitCancellation() }
+        }
+
         fun withNetworkState(networkStateFlow: StateFlow<NetworkState>) = apply {
-            every {
-                networkStateObserver.observeNetworkState()
-            }.returns(networkStateFlow)
+            networkStateObserver.networkStateFlow = networkStateFlow
+        }
+
+        fun withReconnectWaitOverride(override: suspend (Duration) -> Boolean) = apply {
+            networkStateObserver.reconnectWaitOverride = override
         }
 
         fun withNextExponentialDuration(duration: Duration) = apply {
@@ -508,7 +597,9 @@ class SlowSyncManagerTest {
         suspend fun arrange(block: suspend Arrangement.() -> Unit = { }) = run {
             withLastSlowSyncPerformedAt(flowOf(null))
             withNetworkState(MutableStateFlow(NetworkState.ConnectedWithInternet))
-            withNextExponentialDuration(1.seconds)
+            if (configureDefaultExponentialDuration) {
+                withNextExponentialDuration(1.seconds)
+            }
             withLastSlowSyncPerformedOnANewVersion()
             apply {
                 coEvery {

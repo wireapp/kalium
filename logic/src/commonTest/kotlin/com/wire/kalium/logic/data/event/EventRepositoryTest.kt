@@ -19,13 +19,16 @@
 package com.wire.kalium.logic.data.event
 
 import app.cash.turbine.test
+import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.common.error.NetworkFailure
 import com.wire.kalium.logic.data.conversation.ClientId
 import com.wire.kalium.logic.data.id.CurrentClientIdProvider
 import com.wire.kalium.logic.framework.TestClient
 import com.wire.kalium.logic.framework.TestConversation
 import com.wire.kalium.logic.framework.TestUser
+import com.wire.kalium.common.error.StorageFailure
 import com.wire.kalium.common.functional.Either
+import com.wire.kalium.logic.test_util.TestNetworkException
 import com.wire.kalium.logic.util.shouldFail
 import com.wire.kalium.logic.util.shouldSucceed
 import com.wire.kalium.network.api.authenticated.notification.EventContentDTO
@@ -33,6 +36,7 @@ import com.wire.kalium.network.api.authenticated.notification.EventResponse
 import com.wire.kalium.network.api.base.authenticated.notification.NotificationApi
 import com.wire.kalium.network.api.authenticated.notification.NotificationResponse
 import com.wire.kalium.network.api.authenticated.notification.conversation.MessageEventData
+import com.wire.kalium.network.api.model.ErrorResponse
 import com.wire.kalium.network.api.model.UserId
 import com.wire.kalium.network.exceptions.KaliumException
 import com.wire.kalium.network.utils.NetworkResponse
@@ -51,9 +55,13 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.milliseconds
 
 class EventRepositoryTest {
 
@@ -166,8 +174,115 @@ class EventRepositoryTest {
         assertNotNull(time)
     }
 
+    @Test
+    fun givenNoNotificationVisibleToClient_whenFetchingMostRecentEventId_thenShouldFailWithNotificationStreamEmpty() = runTest {
+        val notificationsNotFound = KaliumException.InvalidRequestError(
+            ErrorResponse(code = 404, message = "Some notifications not found", label = "not-found")
+        )
+        val (_, eventRepository) = Arrangement()
+            .withMostRecentNotificationReturning(NetworkResponse.Error(notificationsNotFound))
+            .arrange()
+
+        eventRepository.fetchMostRecentEventId()
+            .shouldFail {
+                assertIs<CoreFailure.NotificationStreamEmpty>(it)
+            }
+    }
+
+    @Test
+    fun givenNotFoundWithOtherLabel_whenFetchingMostRecentEventId_thenShouldPropagateServerFailure() = runTest {
+        val (_, eventRepository) = Arrangement()
+            .withMostRecentNotificationReturning(NetworkResponse.Error(TestNetworkException.notFound))
+            .arrange()
+
+        eventRepository.fetchMostRecentEventId()
+            .shouldFail {
+                assertIs<NetworkFailure.ServerMiscommunication>(it)
+            }
+    }
+
+    @Test
+    fun givenLastProcessedEventId_whenClearing_thenShouldAlsoClearEmptyNotificationStreamMarker() = runTest {
+        val (arrangement, eventRepository) = Arrangement()
+            .withLastStoredEventId("lastEventId")
+            .withDeletingValues()
+            .arrange()
+
+        eventRepository.clearLastProcessedEventId()
+
+        coVerify {
+            arrangement.metaDAO.deleteValue(LAST_PROCESSED_EVENT_ID_KEY)
+        }.wasInvoked(exactly = once)
+        coVerify {
+            arrangement.metaDAO.deleteValue(NOTIFICATION_STREAM_EMPTY_SINCE_KEY)
+        }.wasInvoked(exactly = once)
+    }
+
+    @Test
+    fun givenNoLastProcessedEventId_whenClearing_thenShouldKeepEmptyNotificationStreamMarker() = runTest {
+        val (arrangement, eventRepository) = Arrangement()
+            .withLastStoredEventId(null)
+            .withDeletingValues()
+            .arrange()
+
+        eventRepository.clearLastProcessedEventId()
+
+        coVerify {
+            arrangement.metaDAO.deleteValue(LAST_PROCESSED_EVENT_ID_KEY)
+        }.wasInvoked(exactly = once)
+        coVerify {
+            arrangement.metaDAO.deleteValue(NOTIFICATION_STREAM_EMPTY_SINCE_KEY)
+        }.wasNotInvoked()
+    }
+
+    @Test
+    fun givenExpiredEmptyStreamMarker_whenCheckingIfMarked_thenShouldReturnTrue() = runTest {
+        val markedAt = Instant.fromEpochMilliseconds(MARKED_AT_MILLIS)
+        val (_, eventRepository) = Arrangement()
+            .withStoredValue(NOTIFICATION_STREAM_EMPTY_SINCE_KEY, MARKED_AT_MILLIS.toString())
+            .arrange()
+
+        assertFalse(eventRepository.hasRecentEmptyNotificationStreamMarker(markedAt + 15.days))
+        assertEquals(Either.Right(true), eventRepository.hasEmptyNotificationStreamMarker())
+    }
+
+    @Test
+    fun givenNoEmptyStreamMarker_whenCheckingIfMarked_thenShouldReturnFalse() = runTest {
+        val (_, eventRepository) = Arrangement()
+            .withStoredValue(NOTIFICATION_STREAM_EMPTY_SINCE_KEY, null)
+            .arrange()
+
+        assertEquals(Either.Right(false), eventRepository.hasEmptyNotificationStreamMarker())
+    }
+
+    @Test
+    fun givenReadingEmptyStreamMarkerFails_whenCheckingIfMarked_thenShouldPropagateTheFailure() = runTest {
+        val (_, eventRepository) = Arrangement()
+            .withStoredValueThrowing(NOTIFICATION_STREAM_EMPTY_SINCE_KEY, RuntimeException("DB failed"))
+            .arrange()
+
+        val result = eventRepository.hasEmptyNotificationStreamMarker()
+
+        assertIs<Either.Left<StorageFailure.Generic>>(result)
+    }
+
+    @Test
+    fun givenEmptyStreamMarker_whenCheckingIfRecent_thenOnlyAgesWithinMaxAgeAreRecent() = runTest {
+        val markedAt = Instant.fromEpochMilliseconds(MARKED_AT_MILLIS)
+        val maxAge = EventRepository.EMPTY_NOTIFICATION_STREAM_MARKER_MAX_AGE
+        val (_, eventRepository) = Arrangement()
+            .withStoredValue(NOTIFICATION_STREAM_EMPTY_SINCE_KEY, MARKED_AT_MILLIS.toString())
+            .arrange()
+
+        assertTrue(eventRepository.hasRecentEmptyNotificationStreamMarker(markedAt + maxAge))
+        assertFalse(eventRepository.hasRecentEmptyNotificationStreamMarker(markedAt + maxAge + 1.milliseconds))
+        assertFalse(eventRepository.hasRecentEmptyNotificationStreamMarker(markedAt - 1.milliseconds))
+    }
+
     private companion object {
         const val LAST_PROCESSED_EVENT_ID_KEY = "last_processed_event_id"
+        const val NOTIFICATION_STREAM_EMPTY_SINCE_KEY = "legacy_notification_stream_empty_since"
+        const val MARKED_AT_MILLIS = 1_796_000_000_000L
     }
 
     private class Arrangement {
@@ -198,6 +313,30 @@ class EventRepositoryTest {
             coEvery {
                 notificationApi.notificationsByBatch(any(), any(), any())
             }.returns(result)
+        }
+
+        suspend fun withMostRecentNotificationReturning(result: NetworkResponse<EventResponse>) = apply {
+            coEvery {
+                notificationApi.mostRecentNotification(any())
+            }.returns(result)
+        }
+
+        suspend fun withStoredValue(key: String, value: String?) = apply {
+            coEvery {
+                metaDAO.valueByKey(key)
+            }.returns(value)
+        }
+
+        suspend fun withStoredValueThrowing(key: String, exception: Exception) = apply {
+            coEvery {
+                metaDAO.valueByKey(key)
+            }.throws(exception)
+        }
+
+        suspend fun withDeletingValues() = apply {
+            coEvery {
+                metaDAO.deleteValue(any())
+            }.returns(Unit)
         }
 
         suspend fun withOldestNotificationReturning(result: NetworkResponse<EventResponse>) = apply {

@@ -37,6 +37,7 @@ import io.mockative.Mock
 import io.mockative.any
 import io.mockative.coEvery
 import io.mockative.coVerify
+import io.mockative.eq
 import io.mockative.mock
 import io.mockative.once
 import kotlinx.coroutines.channels.Channel
@@ -48,6 +49,8 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.Clock
+import kotlinx.datetime.Instant
 import okio.IOException
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -194,6 +197,42 @@ class EventGathererTest {
     }
 
     @Test
+    fun givenLiveWebSocketClosesNormally_whenGatheringAgain_thenSourceShouldStartFromPendingInsteadOfStaleLive() = runTest {
+        val firstAttempt = Channel<WebSocketEvent<EventEnvelope>>(capacity = Channel.UNLIMITED)
+        val (arrangement, eventGatherer) = Arrangement()
+            .withLastEventIdReturning(Either.Right("lastEventId"))
+            .withPendingEventsReturning(emptyFlow())
+            .withLiveEventsReturning(Either.Right(firstAttempt.consumeAsFlow()))
+            .withFetchServerTimeReturning(null)
+            .arrange()
+
+        eventGatherer.gatherEvents().test {
+            firstAttempt.send(WebSocketEvent.Open())
+            advanceUntilIdle()
+            assertEquals(EventSource.LIVE, eventGatherer.currentSource.value)
+
+            firstAttempt.send(WebSocketEvent.Close(null))
+            advanceUntilIdle()
+            assertIs<KaliumSyncException>(awaitError())
+        }
+        assertEquals(EventSource.PENDING, eventGatherer.currentSource.value)
+
+        // The retry subscribes to the source before the new websocket is open, like IncrementalSyncWorker does
+        val secondAttempt = Channel<WebSocketEvent<EventEnvelope>>(capacity = Channel.UNLIMITED)
+        arrangement.withLiveEventsReturning(Either.Right(secondAttempt.consumeAsFlow()))
+        eventGatherer.currentSource.test {
+            assertEquals(EventSource.PENDING, awaitItem())
+            eventGatherer.gatherEvents().test {
+                secondAttempt.send(WebSocketEvent.Open())
+                advanceUntilIdle()
+                cancelAndIgnoreRemainingEvents()
+            }
+            assertEquals(EventSource.LIVE, awaitItem())
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
     fun givenWebSocketOpensAndCloses_whenGathering_thenSyncSourceShouldBeResetToPending() = runTest {
         val liveEventsChannel = Channel<WebSocketEvent<EventEnvelope>>(capacity = Channel.UNLIMITED)
 
@@ -221,6 +260,28 @@ class EventGathererTest {
                 cancelAndIgnoreRemainingEvents()
             }
             cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun givenWebSocketClosesNormally_whenGathering_thenGatheringShouldFailSoSyncReconnects() = runTest {
+        val liveEventsChannel = Channel<WebSocketEvent<EventEnvelope>>(capacity = Channel.UNLIMITED)
+
+        val (_, eventGatherer) = Arrangement()
+            .withLastEventIdReturning(Either.Right("lastEventId"))
+            .withPendingEventsReturning(emptyFlow())
+            .withLiveEventsReturning(Either.Right(liveEventsChannel.consumeAsFlow()))
+            .withFetchServerTimeReturning(null)
+            .arrange()
+
+        eventGatherer.gatherEvents().test {
+            liveEventsChannel.send(WebSocketEvent.Open())
+            liveEventsChannel.send(WebSocketEvent.Close(null))
+            advanceUntilIdle()
+
+            val error = awaitError()
+            assertIs<KaliumSyncException>(error)
+            assertIs<CoreFailure.Unknown>(error.coreFailureCause)
         }
     }
 
@@ -397,6 +458,51 @@ class EventGathererTest {
         }
     }
 
+    @Test
+    fun givenNoLastProcessedEventIdAndRecentEmptyStreamMarker_whenGathering_thenShouldGoLiveAndRefreshMarker() = runTest {
+        val liveEventsChannel = Channel<WebSocketEvent<EventEnvelope>>(capacity = Channel.UNLIMITED)
+        val (arrangement, eventGatherer) = Arrangement()
+            .withLastEventIdReturning(Either.Left(StorageFailure.DataNotFound))
+            .withRecentEmptyNotificationStreamMarker(true)
+            .withMarkNotificationStreamEmptyReturning(Either.Right(Unit))
+            .withPendingEventsReturning(emptyFlow())
+            .withLiveEventsReturning(Either.Right(liveEventsChannel.consumeAsFlow()))
+            .withFetchServerTimeReturning(null)
+            .arrange()
+
+        eventGatherer.gatherEvents().test {
+            liveEventsChannel.send(WebSocketEvent.Open())
+            advanceUntilIdle()
+            assertEquals(EventSource.LIVE, eventGatherer.currentSource.value)
+            cancelAndIgnoreRemainingEvents()
+        }
+
+        coVerify {
+            arrangement.eventRepository.liveEvents()
+        }.wasInvoked(exactly = once)
+        coVerify {
+            arrangement.eventRepository.markNotificationStreamEmpty(eq(Arrangement.NOW))
+        }.wasInvoked(exactly = once)
+    }
+
+    @Test
+    fun givenNoLastProcessedEventIdAndNoRecentEmptyStreamMarker_whenGathering_thenShouldFailSoSlowSyncRestarts() = runTest {
+        val (arrangement, eventGatherer) = Arrangement()
+            .withLastEventIdReturning(Either.Left(StorageFailure.DataNotFound))
+            .withRecentEmptyNotificationStreamMarker(false)
+            .arrange()
+
+        eventGatherer.gatherEvents().test {
+            val error = awaitError()
+            assertIs<KaliumSyncException>(error)
+            assertEquals(CoreFailure.SyncEventOrClientNotFound, error.coreFailureCause)
+        }
+
+        coVerify {
+            arrangement.eventRepository.liveEvents()
+        }.wasNotInvoked()
+    }
+
     private class Arrangement {
 
         @Mock
@@ -408,7 +514,25 @@ class EventGathererTest {
         @Mock
         val serverTimeHandler = mock(ServerTimeHandler::class)
 
-        val eventGatherer: EventGatherer = EventGathererImpl(eventRepository, serverTimeHandler)
+        val eventGatherer: EventGatherer = EventGathererImpl(
+            eventRepository = eventRepository,
+            serverTimeHandler = serverTimeHandler,
+            clock = object : Clock {
+                override fun now(): Instant = NOW
+            }
+        )
+
+        suspend fun withRecentEmptyNotificationStreamMarker(result: Boolean) = apply {
+            coEvery {
+                eventRepository.hasRecentEmptyNotificationStreamMarker(any())
+            }.returns(result)
+        }
+
+        suspend fun withMarkNotificationStreamEmptyReturning(either: Either<StorageFailure, Unit>) = apply {
+            coEvery {
+                eventRepository.markNotificationStreamEmpty(any())
+            }.returns(either)
+        }
 
         suspend fun withLiveEventsReturning(either: Either<CoreFailure, Flow<WebSocketEvent<EventEnvelope>>>) = apply {
             coEvery {
@@ -435,5 +559,9 @@ class EventGathererTest {
         }
 
         fun arrange() = this to eventGatherer
+
+        companion object {
+            val NOW: Instant = Instant.fromEpochMilliseconds(1_796_000_000_000)
+        }
     }
 }

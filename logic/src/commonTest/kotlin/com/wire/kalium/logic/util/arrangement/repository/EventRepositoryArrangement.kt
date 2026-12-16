@@ -38,6 +38,12 @@ internal interface EventRepositoryArrangement {
     suspend fun withLastProcessedEventIdReturning(result: Either<StorageFailure, String>)
 
     suspend fun withUpdateLastProcessedEventIdReturning(result: Either<StorageFailure, Unit>)
+
+    suspend fun withRecentEmptyNotificationStreamMarker(result: Boolean)
+
+    suspend fun withEmptyNotificationStreamMarker(result: Either<StorageFailure, Boolean>)
+
+    suspend fun withMarkNotificationStreamEmptyReturning(result: Either<StorageFailure, Unit>)
 }
 
 internal class EventRepositoryArrangementImpl : EventRepositoryArrangement {
@@ -71,6 +77,24 @@ internal class EventRepositoryArrangementImpl : EventRepositoryArrangement {
     override suspend fun withUpdateLastProcessedEventIdReturning(result: Either<StorageFailure, Unit>) {
         coEvery {
             eventRepository.updateLastProcessedEventId(any())
+        }.returns(result)
+    }
+
+    override suspend fun withRecentEmptyNotificationStreamMarker(result: Boolean) {
+        coEvery {
+            eventRepository.hasRecentEmptyNotificationStreamMarker(any())
+        }.returns(result)
+    }
+
+    override suspend fun withEmptyNotificationStreamMarker(result: Either<StorageFailure, Boolean>) {
+        coEvery {
+            eventRepository.hasEmptyNotificationStreamMarker()
+        }.returns(result)
+    }
+
+    override suspend fun withMarkNotificationStreamEmptyReturning(result: Either<StorageFailure, Unit>) {
+        coEvery {
+            eventRepository.markNotificationStreamEmpty(any())
         }.returns(result)
     }
 }
