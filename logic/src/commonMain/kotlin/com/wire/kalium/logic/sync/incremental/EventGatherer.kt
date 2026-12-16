@@ -88,16 +88,20 @@ internal class EventGathererImpl(
     override suspend fun gatherEvents(): Flow<EventEnvelope> = flow {
         offlineEventBuffer.clear()
         _currentSource.value = EventSource.PENDING
-        eventRepository.lastProcessedEventId().flatMap {
-            eventRepository.liveEvents()
-        }.onSuccess { webSocketEventFlow ->
-            emitEvents(webSocketEventFlow)
-        }.onFailure {
-            // throw so it is handled by coroutineExceptionHandler
-            throw KaliumSyncException("Failure when gathering events", it)
+        try {
+            eventRepository.lastProcessedEventId().flatMap {
+                eventRepository.liveEvents()
+            }.onSuccess { webSocketEventFlow ->
+                emitEvents(webSocketEventFlow)
+            }.onFailure {
+                // throw so it is handled by coroutineExceptionHandler
+                throw KaliumSyncException("Failure when gathering events", it)
+            }
+        } finally {
+            // When it ends or fails (e.g. the websocket closed), reset source back to PENDING,
+            // so the next attempt doesn't start from a stale LIVE.
+            _currentSource.value = EventSource.PENDING
         }
-        // When it ends, reset source back to PENDING
-        _currentSource.value = EventSource.PENDING
     }
 
     private suspend fun FlowCollector<EventEnvelope>.emitEvents(
@@ -117,9 +121,14 @@ internal class EventGathererImpl(
         is WebSocketEvent.NonBinaryPayloadReceived -> logger.w("Non binary event received on Websocket")
     }
 
-    private fun handleWebSocketClosure(webSocketEvent: WebSocketEvent.Close<EventEnvelope>) =
+    @Suppress("ThrowsCount")
+    private fun handleWebSocketClosure(webSocketEvent: WebSocketEvent.Close<EventEnvelope>): Nothing =
         when (val cause = webSocketEvent.cause) {
-            null -> logger.i("Websocket closed normally")
+            null -> {
+                logger.i("Websocket closed normally, will retry to keep connection alive")
+                throw KaliumSyncException("Websocket closed normally", CoreFailure.Unknown(null))
+            }
+
             is IOException ->
                 throw KaliumSyncException("Websocket disconnected", NetworkFailure.NoNetworkConnection(cause))
 
