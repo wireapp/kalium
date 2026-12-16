@@ -52,6 +52,7 @@ data class FeatureConfigModel(
     val assetAuditLogConfigModel: AssetAuditLogConfigModel?,
     val preventAdminlessGroupsModel: PreventAdminlessGroupsConfigModel?,
     val meetingsConfigModel: MeetingsConfigModel?,
+    val meetingsPremiumConfigModel: MeetingsConfigModel? = null,
 )
 
 enum class Status {

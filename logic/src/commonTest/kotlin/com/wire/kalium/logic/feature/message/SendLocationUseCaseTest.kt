@@ -112,30 +112,6 @@ class SendLocationUseCaseTest {
     }
 
     @Test
-    fun givenNoNetworkAndPendingMessagesDisabled_whenSendingLocation_thenDoesNotScheduleResend() = runTest {
-        // Given
-        val conversationId = ConversationId("some-convo-id", "some-domain-id")
-        val (arrangement, sendLocationUseCase) = Arrangement(testKaliumDispatcher)
-            .withCurrentClientProviderSuccess()
-            .withPersistMessageSuccess()
-            .withSlowSyncStatusComplete()
-            .withSendMessageFailure()
-            .withPendingMessagesDisabled()
-            .arrange {
-                withConversationTimer(flowOf(SelfDeletionTimer.Disabled))
-            }
-
-        // When
-        val result = sendLocationUseCase.invoke(conversationId, LATITUDE, LONGITUDE, NAME, ZOOM)
-
-        // Then
-        result.toEither().shouldFail()
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.messageSendFailureHandler.handleFailureAndUpdateMessageStatus(any(), any(), any(), any(), false)
-        }
-    }
-
-    @Test
     fun givenConversationHasTimer_whenSendingLocation_thenTheTimerIsAdded() = runTest {
         // Given
         val expectedDuration = Duration.parse("PT1H")
@@ -176,7 +152,6 @@ class SendLocationUseCaseTest {
         val messageSendFailureHandler = mock<MessageSendFailureHandler>(mode = MockMode.autoUnit)
         val observeSelfDeletionTimerSettingsForConversation =
             mock<ObserveSelfDeletionTimerSettingsForConversationUseCase>(mode = MockMode.autoUnit)
-        private var pendingMessages = true
 
         suspend fun withSendMessageSuccess() = apply {
             everySuspend {
@@ -215,10 +190,6 @@ class SendLocationUseCaseTest {
             } returns result
         }
 
-        fun withPendingMessagesDisabled() = apply {
-            pendingMessages = false
-        }
-
         fun arrange(block: suspend (Arrangement.() -> Unit) = {}): Pair<Arrangement, SendLocationUseCase> {
             runBlocking { block() }
             return this to SendLocationUseCase(
@@ -229,7 +200,6 @@ class SendLocationUseCaseTest {
                 messageSender = messageSender,
                 messageSendFailureHandler = messageSendFailureHandler,
                 selfDeleteTimer = observeSelfDeletionTimerSettingsForConversation,
-                pendingMessagesEnabled = pendingMessages,
                 dispatcher = dispatcher,
             )
         }

@@ -1232,6 +1232,17 @@ class ConversationRepositoryTest {
         assertTrue { result.isRight() }
     }
 
+    @Test
+    fun givenConversationNotStored_whenObservingConversationById_thenDataNotFoundIsEmitted() = runTest {
+        val (_, conversationRepository) = Arrangement()
+            .withExpectedObservableConversation()
+            .arrange()
+
+        val result = conversationRepository.observeConversationById(MockConversation.ID).first()
+
+        assertEquals(Either.Left(StorageFailure.DataNotFound), result)
+    }
+
     private class Arrangement : MemberDAOArrangement by MemberDAOArrangementImpl() {
 
         val userRepository: UserRepository = mock<UserRepository>(mode = MockMode.autoUnit)

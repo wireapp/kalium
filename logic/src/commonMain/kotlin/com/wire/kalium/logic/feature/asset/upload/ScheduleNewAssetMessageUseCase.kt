@@ -90,7 +90,7 @@ internal class ScheduleNewAssetMessageUseCaseImpl(
     private val observeFileSharingStatus: ObserveFileSharingStatusUseCase,
     private val validateAssetFileUseCase: ValidateAssetFileTypeUseCase,
     private val messageSendFailureHandler: MessageSendFailureHandler,
-    private val pendingMessagesEnabled: Boolean = true,
+    private val scheduleResendOnNetworkLoss: Boolean = true,
     private val scope: CoroutineScope,
     private val dispatcher: KaliumDispatcher,
 ) : ScheduleNewAssetMessageUseCase {
@@ -120,7 +120,7 @@ internal class ScheduleNewAssetMessageUseCaseImpl(
                             conversationId = asset.conversationId,
                             messageId = messageId,
                             messageType = TYPE,
-                            scheduleResendIfNoNetwork = pendingMessagesEnabled
+                            scheduleResendIfNoNetwork = scheduleResendOnNetworkLoss
                         )
                     }.fold(
                         { StartTrackedAssetUploadResult.Failure(Failure.Generic(it)) },
@@ -184,7 +184,7 @@ internal class ScheduleNewAssetMessageUseCaseImpl(
             },
             onFailed = { failure ->
                 if (ownsMessage) {
-                    if (!isRetry && pendingMessagesEnabled && failure is NetworkFailure.NoNetworkConnection) {
+                    if (!isRetry && scheduleResendOnNetworkLoss && failure is NetworkFailure.NoNetworkConnection) {
                         if (restoreTransferStatus(originalMessage.conversationId, originalMessage.id)) {
                             messageSendFailureHandler.handleFailureAndUpdateMessageStatus(
                                 failure,

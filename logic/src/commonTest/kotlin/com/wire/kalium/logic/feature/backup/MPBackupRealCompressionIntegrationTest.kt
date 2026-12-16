@@ -111,6 +111,10 @@ class MPBackupRealCompressionIntegrationTest {
         assertIs<CreateBackupResult.Success>(createResult)
         assertTrue(fileSystem.exists(createResult.backupFilePath))
         assertTrue((fileSystem.metadata(createResult.backupFilePath).size ?: 0L) > 0)
+        assertEquals(
+            VerifyBackupResult.MultiPlatformBackup(isEncrypted = true),
+            VerifyMPBackupUseCaseImpl(TestUser.SELF.id, fileSystem, dispatchers = dispatchers)(createResult.backupFilePath),
+        )
 
         val restoreWithWrongPassword = restoreUseCase(BackupRepositoryStub(), backgroundScope).invoke(
             createResult.backupFilePath,

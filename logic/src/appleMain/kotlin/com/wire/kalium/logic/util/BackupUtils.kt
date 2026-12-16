@@ -25,7 +25,6 @@ import com.wire.kalium.common.error.StorageFailure
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.logger.kaliumLogger
 import com.wire.kalium.logic.data.asset.KaliumFileSystem
-import com.wire.kalium.logic.data.web.KtxWebSerializer
 import kotlinx.cinterop.CPointer
 import kotlinx.cinterop.UByteVar
 import kotlinx.cinterop.addressOf
@@ -150,36 +149,6 @@ internal actual fun extractCompressedFile(
 } catch (e: Exception) {
     kaliumLogger.e("Error extracting compressed backup file", e)
     Either.Left(StorageFailure.Generic(RuntimeException("There was an error trying to extract the provided compressed file", e)))
-}
-
-@Suppress("TooGenericExceptionCaught")
-internal actual fun checkIfCompressedFileContainsFileTypes(
-    compressedFilePath: Path,
-    fileSystem: KaliumFileSystem,
-    expectedFileExtensions: List<String>
-): Either<CoreFailure, Map<String, Boolean>> = try {
-    if (!fileSystem.exists(compressedFilePath)) {
-        return Either.Left(StorageFailure.DataNotFound)
-    }
-    val foundExtensions = mutableSetOf<String>()
-    fileSystem.source(compressedFilePath).buffer().use { source ->
-        val reader = StreamingZipReader(source)
-        while (true) {
-            val signature = reader.readIntLe()
-            if (signature != LOCAL_FILE_HEADER_SIGNATURE) break
-            val header = reader.readLocalFileHeader()
-            foundExtensions += header.name.substringAfterLast('.', "")
-            extractEntry(reader, output = null, header = header)
-        }
-    }
-    Either.Right(expectedFileExtensions.associateWith { it in foundExtensions })
-} catch (e: Exception) {
-    Either.Left(StorageFailure.Generic(RuntimeException("There was an error trying to validate the provided compressed file", e)))
-}
-
-internal actual inline fun <reified T> decodeBufferSequence(bufferedSource: BufferedSource): Sequence<T> {
-    val jsonString = bufferedSource.readUtf8()
-    return KtxWebSerializer.json.decodeFromString<List<T>>(jsonString).asSequence()
 }
 
 private data class ZipEntryMetadata(

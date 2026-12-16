@@ -18,7 +18,6 @@
 
 package com.wire.kalium.logic.util
 
-import com.wire.kalium.common.error.StorageFailure
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.logic.data.asset.KaliumFileSystem
 import okio.Buffer
@@ -225,44 +224,6 @@ class BackupUtilsTest {
         val extractedBytes = fileSystem.source(outputDir / "large.bin").buffer().use { it.readByteArray() }
         assertEquals(LARGE_TEST_SIZE_BYTES, extractedBytes.size)
         assertTrue(extractedBytes.contentEquals(largeContent), "Large round-trip content mismatch")
-    }
-
-    // endregion
-
-    // region checkIfCompressedFileContainsFileTypes
-
-    @Test
-    fun givenZipWithMixedTypes_whenChecking_thenReturnsCorrectMap() {
-        val zipPath = testDir / "filetypes.zip"
-        createCompressedFile(
-            listOf(
-                "a".toSource() to "data.json",
-                "b".toSource() to "data.proto",
-            ),
-            fileSystem.sink(zipPath)
-        )
-
-        val result = checkIfCompressedFileContainsFileTypes(
-            compressedFilePath = zipPath,
-            fileSystem = testKaliumFileSystem,
-            expectedFileExtensions = listOf("json", "proto", "txt"),
-        )
-
-        assertIs<Either.Right<Map<String, Boolean>>>(result)
-        assertEquals(true, result.value["json"])
-        assertEquals(true, result.value["proto"])
-        assertEquals(false, result.value["txt"])
-    }
-
-    @Test
-    fun givenNonExistentFile_whenChecking_thenReturnsDataNotFound() {
-        val result = checkIfCompressedFileContainsFileTypes(
-            compressedFilePath = testDir / "does-not-exist.zip",
-            fileSystem = testKaliumFileSystem,
-            expectedFileExtensions = listOf("json"),
-        )
-
-        assertIs<Either.Left<StorageFailure.DataNotFound>>(result)
     }
 
     // endregion

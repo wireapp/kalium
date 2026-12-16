@@ -454,16 +454,8 @@ abstract interface com.wire.kalium.logic.feature.auth/ValidateUserHandleUseCase 
     abstract fun invoke(kotlin/String): com.wire.kalium.logic.feature.auth/ValidateUserHandleResult // com.wire.kalium.logic.feature.auth/ValidateUserHandleUseCase.invoke|invoke(kotlin.String){}[0]
 }
 
-abstract interface com.wire.kalium.logic.feature.backup/CreateBackupUseCase { // com.wire.kalium.logic.feature.backup/CreateBackupUseCase|null[0]
-    abstract suspend fun invoke(kotlin/String): com.wire.kalium.logic.feature.backup/CreateBackupResult // com.wire.kalium.logic.feature.backup/CreateBackupUseCase.invoke|invoke(kotlin.String){}[0]
-}
-
 abstract interface com.wire.kalium.logic.feature.backup/CreateMPBackupUseCase { // com.wire.kalium.logic.feature.backup/CreateMPBackupUseCase|null[0]
     abstract suspend fun invoke(kotlin/String, kotlin/Function1<kotlin/Float, kotlin/Unit>): com.wire.kalium.logic.feature.backup/CreateBackupResult // com.wire.kalium.logic.feature.backup/CreateMPBackupUseCase.invoke|invoke(kotlin.String;kotlin.Function1<kotlin.Float,kotlin.Unit>){}[0]
-}
-
-abstract interface com.wire.kalium.logic.feature.backup/RestoreBackupUseCase { // com.wire.kalium.logic.feature.backup/RestoreBackupUseCase|null[0]
-    abstract suspend fun invoke(okio/Path, kotlin/String?): com.wire.kalium.logic.feature.backup/RestoreBackupResult // com.wire.kalium.logic.feature.backup/RestoreBackupUseCase.invoke|invoke(okio.Path;kotlin.String?){}[0]
 }
 
 abstract interface com.wire.kalium.logic.feature.backup/RestoreMPBackupUseCase { // com.wire.kalium.logic.feature.backup/RestoreMPBackupUseCase|null[0]
@@ -2033,6 +2025,10 @@ abstract interface com.wire.kalium.logic.feature.server/UpdateApiVersionsUseCase
 
 abstract interface com.wire.kalium.logic.feature.service/GetServiceByIdUseCase { // com.wire.kalium.logic.feature.service/GetServiceByIdUseCase|null[0]
     abstract suspend fun invoke(com.wire.kalium.logic.data.service/ServiceId): com.wire.kalium.logic.data.service/ServiceDetails? // com.wire.kalium.logic.feature.service/GetServiceByIdUseCase.invoke|invoke(com.wire.kalium.logic.data.service.ServiceId){}[0]
+}
+
+abstract interface com.wire.kalium.logic.feature.service/HasWhitelistedServicesUseCase { // com.wire.kalium.logic.feature.service/HasWhitelistedServicesUseCase|null[0]
+    abstract suspend fun invoke(): kotlin/Boolean // com.wire.kalium.logic.feature.service/HasWhitelistedServicesUseCase.invoke|invoke(){}[0]
 }
 
 abstract interface com.wire.kalium.logic.feature.service/ObserveAllServicesUseCase { // com.wire.kalium.logic.feature.service/ObserveAllServicesUseCase|null[0]
@@ -4606,19 +4602,8 @@ final class com.wire.kalium.logic.feature.auth/DomainLookupUseCase { // com.wire
     }
 }
 
-final class com.wire.kalium.logic.feature.backup/BackupScope { // com.wire.kalium.logic.feature.backup/BackupScope|null[0]
-    final val create // com.wire.kalium.logic.feature.backup/BackupScope.create|{}create[0]
-        final fun <get-create>(): com.wire.kalium.logic.feature.backup/CreateBackupUseCase // com.wire.kalium.logic.feature.backup/BackupScope.create.<get-create>|<get-create>(){}[0]
-    final val createUnEncryptedCopy // com.wire.kalium.logic.feature.backup/BackupScope.createUnEncryptedCopy|{}createUnEncryptedCopy[0]
-        final fun <get-createUnEncryptedCopy>(): com.wire.kalium.logic.feature.backup/CreateObfuscatedCopyUseCase // com.wire.kalium.logic.feature.backup/BackupScope.createUnEncryptedCopy.<get-createUnEncryptedCopy>|<get-createUnEncryptedCopy>(){}[0]
-    final val restore // com.wire.kalium.logic.feature.backup/BackupScope.restore|{}restore[0]
-        final fun <get-restore>(): com.wire.kalium.logic.feature.backup/RestoreBackupUseCase // com.wire.kalium.logic.feature.backup/BackupScope.restore.<get-restore>|<get-restore>(){}[0]
-    final val verify // com.wire.kalium.logic.feature.backup/BackupScope.verify|{}verify[0]
-        final fun <get-verify>(): com.wire.kalium.logic.feature.backup/VerifyBackupUseCase // com.wire.kalium.logic.feature.backup/BackupScope.verify.<get-verify>|<get-verify>(){}[0]
-}
-
 final class com.wire.kalium.logic.feature.backup/CreateObfuscatedCopyUseCase { // com.wire.kalium.logic.feature.backup/CreateObfuscatedCopyUseCase|null[0]
-    final suspend fun invoke(kotlin/String?): com.wire.kalium.logic.feature.backup/CreateBackupResult // com.wire.kalium.logic.feature.backup/CreateObfuscatedCopyUseCase.invoke|invoke(kotlin.String?){}[0]
+    final suspend fun invoke(): com.wire.kalium.logic.feature.backup/CreateBackupResult // com.wire.kalium.logic.feature.backup/CreateObfuscatedCopyUseCase.invoke|invoke(){}[0]
 }
 
 final class com.wire.kalium.logic.feature.backup/MultiPlatformBackupScope { // com.wire.kalium.logic.feature.backup/MultiPlatformBackupScope|null[0]
@@ -4626,6 +4611,8 @@ final class com.wire.kalium.logic.feature.backup/MultiPlatformBackupScope { // c
         final fun <get-create>(): com.wire.kalium.logic.feature.backup/CreateMPBackupUseCase // com.wire.kalium.logic.feature.backup/MultiPlatformBackupScope.create.<get-create>|<get-create>(){}[0]
     final val restore // com.wire.kalium.logic.feature.backup/MultiPlatformBackupScope.restore|{}restore[0]
         final fun <get-restore>(): com.wire.kalium.logic.feature.backup/RestoreMPBackupUseCase // com.wire.kalium.logic.feature.backup/MultiPlatformBackupScope.restore.<get-restore>|<get-restore>(){}[0]
+    final val verify // com.wire.kalium.logic.feature.backup/MultiPlatformBackupScope.verify|{}verify[0]
+        final fun <get-verify>(): com.wire.kalium.logic.feature.backup/VerifyBackupUseCase // com.wire.kalium.logic.feature.backup/MultiPlatformBackupScope.verify.<get-verify>|<get-verify>(){}[0]
 
     final fun restore(kotlinx.coroutines/CoroutineDispatcher): com.wire.kalium.logic.feature.backup/RestoreMPBackupUseCase // com.wire.kalium.logic.feature.backup/MultiPlatformBackupScope.restore|restore(kotlinx.coroutines.CoroutineDispatcher){}[0]
 }
@@ -6212,6 +6199,8 @@ final class com.wire.kalium.logic.feature.server/ServerConfigForAccountUseCase {
 final class com.wire.kalium.logic.feature.service/ServiceScope { // com.wire.kalium.logic.feature.service/ServiceScope|null[0]
     final val getServiceById // com.wire.kalium.logic.feature.service/ServiceScope.getServiceById|{}getServiceById[0]
         final fun <get-getServiceById>(): com.wire.kalium.logic.feature.service/GetServiceByIdUseCase // com.wire.kalium.logic.feature.service/ServiceScope.getServiceById.<get-getServiceById>|<get-getServiceById>(){}[0]
+    final val hasWhitelistedServices // com.wire.kalium.logic.feature.service/ServiceScope.hasWhitelistedServices|{}hasWhitelistedServices[0]
+        final fun <get-hasWhitelistedServices>(): com.wire.kalium.logic.feature.service/HasWhitelistedServicesUseCase // com.wire.kalium.logic.feature.service/ServiceScope.hasWhitelistedServices.<get-hasWhitelistedServices>|<get-hasWhitelistedServices>(){}[0]
     final val observeAllServices // com.wire.kalium.logic.feature.service/ServiceScope.observeAllServices|{}observeAllServices[0]
         final fun <get-observeAllServices>(): com.wire.kalium.logic.feature.service/ObserveAllServicesUseCase // com.wire.kalium.logic.feature.service/ServiceScope.observeAllServices.<get-observeAllServices>|<get-observeAllServices>(){}[0]
     final val observeIsAppsAllowedForUsage // com.wire.kalium.logic.feature.service/ServiceScope.observeIsAppsAllowedForUsage|{}observeIsAppsAllowedForUsage[0]
@@ -6593,8 +6582,6 @@ final class com.wire.kalium.logic.feature/UserSessionScope : kotlinx.coroutines/
         final fun <get-apps>(): com.wire.kalium.logic.feature.app/AppScope // com.wire.kalium.logic.feature/UserSessionScope.apps.<get-apps>|<get-apps>(){}[0]
     final val authenticationScope // com.wire.kalium.logic.feature/UserSessionScope.authenticationScope|{}authenticationScope[0]
         final fun <get-authenticationScope>(): com.wire.kalium.logic.feature.auth/AuthenticationScope // com.wire.kalium.logic.feature/UserSessionScope.authenticationScope.<get-authenticationScope>|<get-authenticationScope>(){}[0]
-    final val backup // com.wire.kalium.logic.feature/UserSessionScope.backup|{}backup[0]
-        final fun <get-backup>(): com.wire.kalium.logic.feature.backup/BackupScope // com.wire.kalium.logic.feature/UserSessionScope.backup.<get-backup>|<get-backup>(){}[0]
     final val calls // com.wire.kalium.logic.feature/UserSessionScope.calls|{}calls[0]
         final fun <get-calls>(): com.wire.kalium.logic.feature.call/CallsScope // com.wire.kalium.logic.feature/UserSessionScope.calls.<get-calls>|<get-calls>(){}[0]
     final val cells // com.wire.kalium.logic.feature/UserSessionScope.cells|{}cells[0]
@@ -6749,7 +6736,7 @@ final class com.wire.kalium.logic.feature/UserSessionScope : kotlinx.coroutines/
 }
 
 final class com.wire.kalium.logic.featureFlags/KaliumConfigs { // com.wire.kalium.logic.featureFlags/KaliumConfigs|null[0]
-    constructor <init>(kotlin/Boolean = ..., kotlin/Lazy<com.wire.kalium.logic.featureFlags/BuildFileRestrictionState> = ..., kotlin/Function0<kotlin/Boolean> = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin.collections/Map<kotlin/String, kotlin.collections/List<kotlin/String>> = ..., kotlin.collections/List<com.wire.kalium.network.utils/TestRequestHandler>? = ..., com.wire.kalium.network/NetworkStateObserver? = ..., com.wire.kalium.logic.util/KaliumMockWebsocket? = ..., kotlin.time/Duration = ..., kotlin/Int? = ..., kotlin/Int = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin.collections/Map<kotlin/String, kotlin.collections/List<kotlin/String>> = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/Function1<kotlin/String, kotlin/String>? = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., com.wire.kalium.network/HttpTrafficObserver? = ..., kotlin/Boolean = ...) // com.wire.kalium.logic.featureFlags/KaliumConfigs.<init>|<init>(kotlin.Boolean;kotlin.Lazy<com.wire.kalium.logic.featureFlags.BuildFileRestrictionState>;kotlin.Function0<kotlin.Boolean>;kotlin.Boolean;kotlin.Boolean;kotlin.Boolean;kotlin.Boolean;kotlin.Boolean;kotlin.Boolean;kotlin.Boolean;kotlin.Boolean;kotlin.Boolean;kotlin.collections.Map<kotlin.String,kotlin.collections.List<kotlin.String>>;kotlin.collections.List<com.wire.kalium.network.utils.TestRequestHandler>?;com.wire.kalium.network.NetworkStateObserver?;com.wire.kalium.logic.util.KaliumMockWebsocket?;kotlin.time.Duration;kotlin.Int?;kotlin.Int;kotlin.Boolean;kotlin.Boolean;kotlin.Boolean;kotlin.Boolean;kotlin.Boolean;kotlin.Boolean;kotlin.Boolean;kotlin.collections.Map<kotlin.String,kotlin.collections.List<kotlin.String>>;kotlin.Boolean;kotlin.Boolean;kotlin.Function1<kotlin.String,kotlin.String>?;kotlin.Boolean;kotlin.Boolean;com.wire.kalium.network.HttpTrafficObserver?;kotlin.Boolean){}[0]
+    constructor <init>(kotlin/Boolean = ..., kotlin/Lazy<com.wire.kalium.logic.featureFlags/BuildFileRestrictionState> = ..., kotlin/Function0<kotlin/Boolean> = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin.collections/Map<kotlin/String, kotlin.collections/List<kotlin/String>> = ..., kotlin.collections/List<com.wire.kalium.network.utils/TestRequestHandler>? = ..., com.wire.kalium.network/NetworkStateObserver? = ..., com.wire.kalium.logic.util/KaliumMockWebsocket? = ..., kotlin.time/Duration = ..., kotlin/Int? = ..., kotlin/Int = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin.collections/Map<kotlin/String, kotlin.collections/List<kotlin/String>> = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/Function1<kotlin/String, kotlin/String>? = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., com.wire.kalium.network/HttpTrafficObserver? = ...) // com.wire.kalium.logic.featureFlags/KaliumConfigs.<init>|<init>(kotlin.Boolean;kotlin.Lazy<com.wire.kalium.logic.featureFlags.BuildFileRestrictionState>;kotlin.Function0<kotlin.Boolean>;kotlin.Boolean;kotlin.Boolean;kotlin.Boolean;kotlin.Boolean;kotlin.Boolean;kotlin.Boolean;kotlin.Boolean;kotlin.Boolean;kotlin.Boolean;kotlin.collections.Map<kotlin.String,kotlin.collections.List<kotlin.String>>;kotlin.collections.List<com.wire.kalium.network.utils.TestRequestHandler>?;com.wire.kalium.network.NetworkStateObserver?;com.wire.kalium.logic.util.KaliumMockWebsocket?;kotlin.time.Duration;kotlin.Int?;kotlin.Int;kotlin.Boolean;kotlin.Boolean;kotlin.Boolean;kotlin.Boolean;kotlin.Boolean;kotlin.Boolean;kotlin.collections.Map<kotlin.String,kotlin.collections.List<kotlin.String>>;kotlin.Boolean;kotlin.Boolean;kotlin.Function1<kotlin.String,kotlin.String>?;kotlin.Boolean;kotlin.Boolean;com.wire.kalium.network.HttpTrafficObserver?){}[0]
 
     final val blockCrossBackendLogin // com.wire.kalium.logic.featureFlags/KaliumConfigs.blockCrossBackendLogin|{}blockCrossBackendLogin[0]
         final fun <get-blockCrossBackendLogin>(): kotlin/Boolean // com.wire.kalium.logic.featureFlags/KaliumConfigs.blockCrossBackendLogin.<get-blockCrossBackendLogin>|<get-blockCrossBackendLogin>(){}[0]
@@ -6801,10 +6788,6 @@ final class com.wire.kalium.logic.featureFlags/KaliumConfigs { // com.wire.kaliu
         final fun <get-mockedRequests>(): kotlin.collections/List<com.wire.kalium.network.utils/TestRequestHandler>? // com.wire.kalium.logic.featureFlags/KaliumConfigs.mockedRequests.<get-mockedRequests>|<get-mockedRequests>(){}[0]
     final val mockedWebSocket // com.wire.kalium.logic.featureFlags/KaliumConfigs.mockedWebSocket|{}mockedWebSocket[0]
         final fun <get-mockedWebSocket>(): com.wire.kalium.logic.util/KaliumMockWebsocket? // com.wire.kalium.logic.featureFlags/KaliumConfigs.mockedWebSocket.<get-mockedWebSocket>|<get-mockedWebSocket>(){}[0]
-    final val pendingConnections // com.wire.kalium.logic.featureFlags/KaliumConfigs.pendingConnections|{}pendingConnections[0]
-        final fun <get-pendingConnections>(): kotlin/Boolean // com.wire.kalium.logic.featureFlags/KaliumConfigs.pendingConnections.<get-pendingConnections>|<get-pendingConnections>(){}[0]
-    final val pendingMessages // com.wire.kalium.logic.featureFlags/KaliumConfigs.pendingMessages|{}pendingMessages[0]
-        final fun <get-pendingMessages>(): kotlin/Boolean // com.wire.kalium.logic.featureFlags/KaliumConfigs.pendingMessages.<get-pendingMessages>|<get-pendingMessages>(){}[0]
     final val securePublicLinkSettings // com.wire.kalium.logic.featureFlags/KaliumConfigs.securePublicLinkSettings|{}securePublicLinkSettings[0]
         final fun <get-securePublicLinkSettings>(): kotlin/Boolean // com.wire.kalium.logic.featureFlags/KaliumConfigs.securePublicLinkSettings.<get-securePublicLinkSettings>|<get-securePublicLinkSettings>(){}[0]
     final val selfDeletingMessages // com.wire.kalium.logic.featureFlags/KaliumConfigs.selfDeletingMessages|{}selfDeletingMessages[0]
@@ -6838,23 +6821,21 @@ final class com.wire.kalium.logic.featureFlags/KaliumConfigs { // com.wire.kaliu
     final fun component23(): kotlin/Boolean // com.wire.kalium.logic.featureFlags/KaliumConfigs.component23|component23(){}[0]
     final fun component24(): kotlin/Boolean // com.wire.kalium.logic.featureFlags/KaliumConfigs.component24|component24(){}[0]
     final fun component25(): kotlin/Boolean // com.wire.kalium.logic.featureFlags/KaliumConfigs.component25|component25(){}[0]
-    final fun component26(): kotlin/Boolean // com.wire.kalium.logic.featureFlags/KaliumConfigs.component26|component26(){}[0]
-    final fun component27(): kotlin.collections/Map<kotlin/String, kotlin.collections/List<kotlin/String>> // com.wire.kalium.logic.featureFlags/KaliumConfigs.component27|component27(){}[0]
+    final fun component26(): kotlin.collections/Map<kotlin/String, kotlin.collections/List<kotlin/String>> // com.wire.kalium.logic.featureFlags/KaliumConfigs.component26|component26(){}[0]
+    final fun component27(): kotlin/Boolean // com.wire.kalium.logic.featureFlags/KaliumConfigs.component27|component27(){}[0]
     final fun component28(): kotlin/Boolean // com.wire.kalium.logic.featureFlags/KaliumConfigs.component28|component28(){}[0]
-    final fun component29(): kotlin/Boolean // com.wire.kalium.logic.featureFlags/KaliumConfigs.component29|component29(){}[0]
+    final fun component29(): kotlin/Function1<kotlin/String, kotlin/String>? // com.wire.kalium.logic.featureFlags/KaliumConfigs.component29|component29(){}[0]
     final fun component3(): kotlin/Function0<kotlin/Boolean> // com.wire.kalium.logic.featureFlags/KaliumConfigs.component3|component3(){}[0]
-    final fun component30(): kotlin/Function1<kotlin/String, kotlin/String>? // com.wire.kalium.logic.featureFlags/KaliumConfigs.component30|component30(){}[0]
+    final fun component30(): kotlin/Boolean // com.wire.kalium.logic.featureFlags/KaliumConfigs.component30|component30(){}[0]
     final fun component31(): kotlin/Boolean // com.wire.kalium.logic.featureFlags/KaliumConfigs.component31|component31(){}[0]
-    final fun component32(): kotlin/Boolean // com.wire.kalium.logic.featureFlags/KaliumConfigs.component32|component32(){}[0]
-    final fun component33(): com.wire.kalium.network/HttpTrafficObserver? // com.wire.kalium.logic.featureFlags/KaliumConfigs.component33|component33(){}[0]
-    final fun component34(): kotlin/Boolean // com.wire.kalium.logic.featureFlags/KaliumConfigs.component34|component34(){}[0]
+    final fun component32(): com.wire.kalium.network/HttpTrafficObserver? // com.wire.kalium.logic.featureFlags/KaliumConfigs.component32|component32(){}[0]
     final fun component4(): kotlin/Boolean // com.wire.kalium.logic.featureFlags/KaliumConfigs.component4|component4(){}[0]
     final fun component5(): kotlin/Boolean // com.wire.kalium.logic.featureFlags/KaliumConfigs.component5|component5(){}[0]
     final fun component6(): kotlin/Boolean // com.wire.kalium.logic.featureFlags/KaliumConfigs.component6|component6(){}[0]
     final fun component7(): kotlin/Boolean // com.wire.kalium.logic.featureFlags/KaliumConfigs.component7|component7(){}[0]
     final fun component8(): kotlin/Boolean // com.wire.kalium.logic.featureFlags/KaliumConfigs.component8|component8(){}[0]
     final fun component9(): kotlin/Boolean // com.wire.kalium.logic.featureFlags/KaliumConfigs.component9|component9(){}[0]
-    final fun copy(kotlin/Boolean = ..., kotlin/Lazy<com.wire.kalium.logic.featureFlags/BuildFileRestrictionState> = ..., kotlin/Function0<kotlin/Boolean> = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin.collections/Map<kotlin/String, kotlin.collections/List<kotlin/String>> = ..., kotlin.collections/List<com.wire.kalium.network.utils/TestRequestHandler>? = ..., com.wire.kalium.network/NetworkStateObserver? = ..., com.wire.kalium.logic.util/KaliumMockWebsocket? = ..., kotlin.time/Duration = ..., kotlin/Int? = ..., kotlin/Int = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin.collections/Map<kotlin/String, kotlin.collections/List<kotlin/String>> = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/Function1<kotlin/String, kotlin/String>? = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., com.wire.kalium.network/HttpTrafficObserver? = ..., kotlin/Boolean = ...): com.wire.kalium.logic.featureFlags/KaliumConfigs // com.wire.kalium.logic.featureFlags/KaliumConfigs.copy|copy(kotlin.Boolean;kotlin.Lazy<com.wire.kalium.logic.featureFlags.BuildFileRestrictionState>;kotlin.Function0<kotlin.Boolean>;kotlin.Boolean;kotlin.Boolean;kotlin.Boolean;kotlin.Boolean;kotlin.Boolean;kotlin.Boolean;kotlin.Boolean;kotlin.Boolean;kotlin.Boolean;kotlin.collections.Map<kotlin.String,kotlin.collections.List<kotlin.String>>;kotlin.collections.List<com.wire.kalium.network.utils.TestRequestHandler>?;com.wire.kalium.network.NetworkStateObserver?;com.wire.kalium.logic.util.KaliumMockWebsocket?;kotlin.time.Duration;kotlin.Int?;kotlin.Int;kotlin.Boolean;kotlin.Boolean;kotlin.Boolean;kotlin.Boolean;kotlin.Boolean;kotlin.Boolean;kotlin.Boolean;kotlin.collections.Map<kotlin.String,kotlin.collections.List<kotlin.String>>;kotlin.Boolean;kotlin.Boolean;kotlin.Function1<kotlin.String,kotlin.String>?;kotlin.Boolean;kotlin.Boolean;com.wire.kalium.network.HttpTrafficObserver?;kotlin.Boolean){}[0]
+    final fun copy(kotlin/Boolean = ..., kotlin/Lazy<com.wire.kalium.logic.featureFlags/BuildFileRestrictionState> = ..., kotlin/Function0<kotlin/Boolean> = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin.collections/Map<kotlin/String, kotlin.collections/List<kotlin/String>> = ..., kotlin.collections/List<com.wire.kalium.network.utils/TestRequestHandler>? = ..., com.wire.kalium.network/NetworkStateObserver? = ..., com.wire.kalium.logic.util/KaliumMockWebsocket? = ..., kotlin.time/Duration = ..., kotlin/Int? = ..., kotlin/Int = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin.collections/Map<kotlin/String, kotlin.collections/List<kotlin/String>> = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/Function1<kotlin/String, kotlin/String>? = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., com.wire.kalium.network/HttpTrafficObserver? = ...): com.wire.kalium.logic.featureFlags/KaliumConfigs // com.wire.kalium.logic.featureFlags/KaliumConfigs.copy|copy(kotlin.Boolean;kotlin.Lazy<com.wire.kalium.logic.featureFlags.BuildFileRestrictionState>;kotlin.Function0<kotlin.Boolean>;kotlin.Boolean;kotlin.Boolean;kotlin.Boolean;kotlin.Boolean;kotlin.Boolean;kotlin.Boolean;kotlin.Boolean;kotlin.Boolean;kotlin.Boolean;kotlin.collections.Map<kotlin.String,kotlin.collections.List<kotlin.String>>;kotlin.collections.List<com.wire.kalium.network.utils.TestRequestHandler>?;com.wire.kalium.network.NetworkStateObserver?;com.wire.kalium.logic.util.KaliumMockWebsocket?;kotlin.time.Duration;kotlin.Int?;kotlin.Int;kotlin.Boolean;kotlin.Boolean;kotlin.Boolean;kotlin.Boolean;kotlin.Boolean;kotlin.Boolean;kotlin.collections.Map<kotlin.String,kotlin.collections.List<kotlin.String>>;kotlin.Boolean;kotlin.Boolean;kotlin.Function1<kotlin.String,kotlin.String>?;kotlin.Boolean;kotlin.Boolean;com.wire.kalium.network.HttpTrafficObserver?){}[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // com.wire.kalium.logic.featureFlags/KaliumConfigs.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // com.wire.kalium.logic.featureFlags/KaliumConfigs.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // com.wire.kalium.logic.featureFlags/KaliumConfigs.toString|toString(){}[0]

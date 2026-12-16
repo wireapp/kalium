@@ -21,7 +21,6 @@ package com.wire.kalium.cryptography
 import com.wire.kalium.cryptography.utils.AES256Key
 import com.wire.kalium.cryptography.utils.EncryptedData
 import com.wire.kalium.cryptography.utils.PlainData
-import com.wire.kalium.cryptography.utils.calcFileMd5
 import com.wire.kalium.cryptography.utils.calcFileSHA256
 import com.wire.kalium.cryptography.utils.decryptDataWithAES256
 import com.wire.kalium.cryptography.utils.decryptFileWithAES256
@@ -115,28 +114,6 @@ class CryptoUtilsTest {
             assertEquals(size.toLong(), decryptFileWithAES256(encrypted, decrypted, key))
             assertContentEquals(input, decrypted.readByteArray())
         }
-    }
-
-    @Test
-    @IgnoreJS
-    @IgnoreAndroidInstrumented
-    fun testGivenByteArray_whenCallingCalcMd5_returnsExpectedDigest() {
-        // Given
-        val fileSystem = FakeFileSystem()
-        val userHome = "/Users/me".toPath()
-        val inputPath = "$userHome/test-text.txt".toPath()
-        val input = "Hello World".encodeToByteArray()
-        fileSystem.createDirectories(userHome)
-        fileSystem.write(inputPath) {
-            write(input)
-        }
-        val dataSource = fileSystem.source(inputPath)
-
-        // When
-        val digest = calcFileMd5(dataSource)
-
-        // Then
-        assertEquals("sQqNsWTgdUEFt6mb5y4/5Q==", digest)
     }
 
     @Test

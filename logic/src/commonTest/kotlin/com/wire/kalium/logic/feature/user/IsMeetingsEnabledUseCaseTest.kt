@@ -59,15 +59,18 @@ class IsMeetingsEnabledUseCaseTest {
         testMeetings(enabled = false, supported = false, expected = false)
 
     @Test
-    fun guestLinkSharingRequiresMeetingsEnabledAndApiSupport() = runTest {
+    fun guestLinkSharingRequiresBothFlagsAndApiSupport() = runTest {
         for (meetingsEnabled in listOf(false, true)) {
-            for (guestLinksSupported in listOf(false, true)) {
-                val (_, useCase) = Arrangement()
-                    .withMeetingsEnabled(meetingsEnabled)
-                    .withMeetingsSupported(true)
-                    .withGuestLinksSupported(guestLinksSupported)
-                    .arrange()
-                assertEquals(meetingsEnabled && guestLinksSupported, useCase.isGuestLinkSharingEnabled())
+            for (premiumEnabled in listOf(false, true)) {
+                for (guestLinksSupported in listOf(false, true)) {
+                    val (_, useCase) = Arrangement()
+                        .withMeetingsEnabled(meetingsEnabled)
+                        .withPremiumEnabled(premiumEnabled)
+                        .withMeetingsSupported(true)
+                        .withGuestLinksSupported(guestLinksSupported)
+                        .arrange()
+                    assertEquals(meetingsEnabled && premiumEnabled && guestLinksSupported, useCase.isGuestLinkSharingEnabled())
+                }
             }
         }
     }
@@ -76,6 +79,7 @@ class IsMeetingsEnabledUseCaseTest {
     fun guestLinkSharingRequiresApiV19WhileMeetingsRemainEnabledOnV17AndV18() = runTest {
         val repository: UserConfigRepository = mock()
         everySuspend { repository.isMeetingsEnabled() } returns true
+        everySuspend { repository.isMeetingsPremiumEnabled() } returns true
         for (apiVersion in listOf(17, 18, 19)) {
             val useCase = IsMeetingsEnabledUseCaseImpl(repository, FeatureSupportImpl(apiVersion, KaliumConfigs()))
             assertEquals(true, useCase.invoke())
@@ -87,6 +91,7 @@ class IsMeetingsEnabledUseCaseTest {
     fun guestLinkJoiningDependsOnlyOnApiVersionEvenWhenMeetingsAreDisabled() = runTest {
         val repository: UserConfigRepository = mock()
         everySuspend { repository.isMeetingsEnabled() } returns false
+        everySuspend { repository.isMeetingsPremiumEnabled() } returns false
         for (apiVersion in listOf(17, 18, 19)) {
             val useCase = IsMeetingsEnabledUseCaseImpl(repository, FeatureSupportImpl(apiVersion, KaliumConfigs()))
             assertEquals(false, useCase())
@@ -98,6 +103,10 @@ class IsMeetingsEnabledUseCaseTest {
     private class Arrangement {
         val userConfigRepository: UserConfigRepository = mock()
         val featureSupport: FeatureSupport = mock()
+
+        fun withPremiumEnabled(enabled: Boolean) = apply {
+            everySuspend { userConfigRepository.isMeetingsPremiumEnabled() } returns enabled
+        }
 
         fun withMeetingsEnabled(enabled: Boolean) = apply {
             everySuspend { userConfigRepository.isMeetingsEnabled() } returns enabled

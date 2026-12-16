@@ -23,5 +23,4 @@ import com.wire.kalium.network.api.v17.authenticated.UserDetailsApiV17
 
 internal open class UserDetailsApiV18 internal constructor(
     authenticatedNetworkClient: AuthenticatedNetworkClient,
-    pendingConnectionsEnabled: Boolean = false,
-) : UserDetailsApiV17(authenticatedNetworkClient, pendingConnectionsEnabled)
+) : UserDetailsApiV17(authenticatedNetworkClient)

@@ -60,7 +60,6 @@ public data class KaliumConfigs(
     val securePublicLinkSettings: Boolean = false,
     val collaboraIntegration: Boolean = false,
     val dbInvalidationControlEnabled: Boolean = false,
-    val pendingMessages: Boolean = true,
     val linkPreviewEnabled: Boolean = false,
     val domainWithFaultyKeysMap: Map<String, List<String>> = emptyMap(),
     // Consumer-provided debug mode used by persistence and debug-only flows.
@@ -83,5 +82,4 @@ public data class KaliumConfigs(
     // Opt-in hook to observe real HTTP traffic (including bodies) for debugging purposes.
     // See HttpTrafficObserver's documentation for how this differs from KaliumHttpLogger.
     val httpTrafficObserver: HttpTrafficObserver? = null,
-    val pendingConnections: Boolean = false,
 )

@@ -52,7 +52,6 @@ public class SendLocationUseCase internal constructor(
     private val messageSender: MessageSender,
     private val messageSendFailureHandler: MessageSendFailureHandler,
     private val selfDeleteTimer: ObserveSelfDeletionTimerSettingsForConversationUseCase,
-    private val pendingMessagesEnabled: Boolean = true,
     private val dispatcher: KaliumDispatcher = KaliumDispatcherImpl,
 ) {
 
@@ -112,7 +111,7 @@ public class SendLocationUseCase internal constructor(
                     conversationId = conversationId,
                     messageId = generatedMessageUuid,
                     messageType = TYPE,
-                    scheduleResendIfNoNetwork = pendingMessagesEnabled,
+                    scheduleResendIfNoNetwork = true,
                 )
                 MessageOperationResult.Failure(it)
             },

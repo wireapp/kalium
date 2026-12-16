@@ -231,7 +231,8 @@ class KaliumNSEPresentationTest {
             val stopsQueue = when (work) {
                 NotificationAppWork.LEGAL_HOLD,
                 NotificationAppWork.MLS_SUBCONVERSATION,
-                NotificationAppWork.MLS_GROUP_MISMATCH -> true
+                NotificationAppWork.MLS_GROUP_MISMATCH,
+                NotificationAppWork.MLS_INVALID_SIGNATURE -> true
 
                 NotificationAppWork.CALL_MODERATION,
                 NotificationAppWork.ACCOUNT_INVALIDATION,

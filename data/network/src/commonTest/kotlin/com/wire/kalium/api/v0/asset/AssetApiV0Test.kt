@@ -50,7 +50,7 @@ internal class AssetApiV0Test : ApiTest() {
     fun givenAValidAssetUploadApiRequest_whenCallingTheAssetUploadApiEndpoint_theRequestShouldBeConfiguredCorrectly() = runTest {
         // Given
         val fileSystem = FakeFileSystem()
-        val assetMetadata = AssetMetadataRequest("image/jpeg", true, AssetRetentionType.ETERNAL, "md5-hash")
+        val assetMetadata = AssetMetadataRequest("image/jpeg", true, AssetRetentionType.ETERNAL)
         val encryptedData = "some-data".encodeToByteArray()
         val encryptedDataSource = { getDummyDataSource(fileSystem, encryptedData) }
         val networkClient = mockAuthenticatedNetworkClient(
@@ -85,7 +85,7 @@ internal class AssetApiV0Test : ApiTest() {
     fun givenAnInvalidAssetUploadApiRequest_whenCallingTheAssetUploadApiEndpoint_theRequestShouldContainAnError() = runTest {
         // Given
         val fileSystem = FakeFileSystem()
-        val assetMetadata = AssetMetadataRequest("image/jpeg", true, AssetRetentionType.ETERNAL, "md5-hash")
+        val assetMetadata = AssetMetadataRequest("image/jpeg", true, AssetRetentionType.ETERNAL)
         val encryptedData = "some-data".encodeToByteArray()
         val encryptedDataSource = { getDummyDataSource(fileSystem, encryptedData) }
         val networkClient = mockAuthenticatedNetworkClient(

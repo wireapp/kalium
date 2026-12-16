@@ -771,7 +771,11 @@ internal class MessageDAOImpl internal constructor(
 
     override suspend fun moveMessages(from: ConversationIDEntity, to: ConversationIDEntity) {
         withContext(writeDispatcher.value) {
-            queries.moveMessages(to, from)
+            queries.transaction {
+                // Unread entries follow the moved messages. Their old notification cutoff stays on the source.
+                unreadEventsQueries.suppressPreviouslyNotifiedEvents(from)
+                queries.moveMessages(to, from)
+            }
         }
     }
 

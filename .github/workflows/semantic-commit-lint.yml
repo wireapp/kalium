@@ -15,6 +15,7 @@ jobs:
   semantic-commit-pr-title-lint:
     name: Semantic Commit Pr Title Lint
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read # required for semantic PR title validation
       issues: write # required to add or remove title-fix labels

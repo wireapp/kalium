@@ -20,7 +20,7 @@ import kotlin.time.Duration.Companion.seconds
 
 class AppleMissedCallPersistenceTest {
     @Test
-    fun extensionPersistsMissedConferenceWithoutRingingForMutedOrAwayUsers() = runTest {
+    fun extensionPersistsMissedConferenceWithoutRingingForMutedOrAwayUsers() = runTest(timeout = TEST_TIMEOUT) {
         for (muted in listOf(false, true)) {
             withTestUserDatabase(SELF) { database ->
                 val db = database.builder
@@ -49,7 +49,7 @@ class AppleMissedCallPersistenceTest {
     }
 
     @Test
-    fun lateOneToOneStartPersistsMissedCallWithoutCallKit() = runTest {
+    fun lateOneToOneStartPersistsMissedCallWithoutCallKit() = runTest(timeout = TEST_TIMEOUT) {
         withTestUserDatabase(SELF) { database ->
             val db = database.builder
             db.userDAO.insertOrIgnoreIncompleteUsers(listOf(SELF, SENDER))
@@ -70,7 +70,7 @@ class AppleMissedCallPersistenceTest {
     }
 
     @Test
-    fun delayedAnswerOrRejectionOnAnotherDeviceDoesNotBecomeMissed() = runTest {
+    fun delayedAnswerOrRejectionOnAnotherDeviceDoesNotBecomeMissed() = runTest(timeout = TEST_TIMEOUT) {
         for (type in listOf("SETUP", "REJECT")) {
             withTestUserDatabase(SELF) { database ->
                 val db = database.builder
@@ -99,7 +99,7 @@ class AppleMissedCallPersistenceTest {
     }
 
     @Test
-    fun delayedConferenceWaitsForEndBeforeRecordingMissedCall() = runTest {
+    fun delayedConferenceWaitsForEndBeforeRecordingMissedCall() = runTest(timeout = TEST_TIMEOUT) {
         withTestUserDatabase(SELF) { database ->
             val db = database.builder
             db.userDAO.insertOrIgnoreIncompleteUsers(listOf(SELF, SENDER))
@@ -129,7 +129,7 @@ class AppleMissedCallPersistenceTest {
     }
 
     @Test
-    fun startAndCancellationReceivedTogetherPersistEvenWithoutNativeMissedCallback() = runTest {
+    fun startAndCancellationReceivedTogetherPersistEvenWithoutNativeMissedCallback() = runTest(timeout = TEST_TIMEOUT) {
         withTestUserDatabase(SELF) { database ->
             val db = database.builder
             db.userDAO.insertOrIgnoreIncompleteUsers(listOf(SELF, SENDER))
@@ -150,7 +150,7 @@ class AppleMissedCallPersistenceTest {
     }
 
     @Test
-    fun ownConferenceAnswerOverridesTheLightweightMissedVerdict() = runTest {
+    fun ownConferenceAnswerOverridesTheLightweightMissedVerdict() = runTest(timeout = TEST_TIMEOUT) {
         withTestUserDatabase(SELF) { database ->
             val db = database.builder
             db.userDAO.insertOrIgnoreIncompleteUsers(listOf(SELF, SENDER))
@@ -186,7 +186,7 @@ class AppleMissedCallPersistenceTest {
     }
 
     @Test
-    fun conferenceEndAfterRetentionUsesStoredIdentityAndOtherDeviceAnswer() = runTest {
+    fun conferenceEndAfterRetentionUsesStoredIdentityAndOtherDeviceAnswer() = runTest(timeout = TEST_TIMEOUT) {
         for ((startType, isGroup) in listOf("GROUPSTART" to true, "CONFSTART" to false)) {
             for (answered in listOf(false, true)) {
                 withTestUserDatabase(SELF) { database ->
@@ -229,7 +229,7 @@ class AppleMissedCallPersistenceTest {
     }
 
     @Test
-    fun answeredConferenceDoesNotBecomeMissedWhenAppTimesOutAfterExtensionCleanup() = runTest {
+    fun answeredConferenceDoesNotBecomeMissedWhenAppTimesOutAfterExtensionCleanup() = runTest(timeout = TEST_TIMEOUT) {
         withTestUserDatabase(SELF) { database ->
             val db = database.builder
             db.userDAO.insertOrIgnoreIncompleteUsers(listOf(SELF, SENDER))

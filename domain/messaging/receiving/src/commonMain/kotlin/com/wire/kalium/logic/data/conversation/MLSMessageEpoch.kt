@@ -16,23 +16,36 @@ inline fun isPastEpochDecryptFailure(failure: CoreFailure, message: ByteArray, l
 
 const val CORE_CRYPTO_DECRYPT_FAILURE = "An application message failed to decrypt"
 
-class MLSMessageHeader(val groupId: ByteArray, val epoch: ULong)
+class MLSMessageHeader(val groupId: ByteArray, val epoch: ULong, val isCommit: Boolean)
 
 fun mlsMessageHeader(message: ByteArray): MLSMessageHeader? = runCatching {
     val buffer = Buffer().write(message)
     // MLSMessage: version (mls10) and wire format (public or private), then group_id<V> and the epoch.
-    check(buffer.readShort().toInt() == MLS_10 && buffer.readShort().toInt() in PUBLIC_MESSAGE..PRIVATE_MESSAGE)
-    val first = buffer.readByte().toInt() and BYTE_MASK
-    // A <V> length is 1, 2 or 4 bytes; the top two bits of its first byte give the size.
+    check(buffer.readShort().toInt() == MLS_10)
+    val wireFormat = buffer.readShort().toInt()
+    check(wireFormat in PUBLIC_MESSAGE..PRIVATE_MESSAGE)
+    val groupId = buffer.readByteArray(buffer.readVarint())
+    val epoch = buffer.readLong().toULong()
+    // A public message has the sender and authenticated_data<V> before the content type; a private one has it next.
+    val isCommit = runCatching {
+        if (wireFormat == PUBLIC_MESSAGE) {
+            if (buffer.readByte().toInt() in MEMBER_SENDER..EXTERNAL_SENDER) buffer.skip(Int.SIZE_BYTES.toLong())
+            buffer.skip(buffer.readVarint())
+        }
+        buffer.readByte().toInt() == COMMIT
+    }.getOrDefault(false)
+    MLSMessageHeader(groupId, epoch, isCommit)
+}.getOrNull()
+
+// A <V> length is 1, 2 or 4 bytes; the top two bits of its first byte give the size.
+private fun Buffer.readVarint(): Long {
+    val first = readByte().toInt() and BYTE_MASK
     val lengthBytes = 1 shl (first ushr VARINT_SIZE_SHIFT)
     check(lengthBytes <= MAX_VARINT_BYTES)
-    var groupIdLength = (first and VARINT_VALUE_MASK).toLong()
-    repeat(lengthBytes - 1) {
-        groupIdLength = (groupIdLength shl Byte.SIZE_BITS) or (buffer.readByte().toLong() and BYTE_MASK.toLong())
-    }
-    val groupId = buffer.readByteArray(groupIdLength)
-    MLSMessageHeader(groupId, buffer.readLong().toULong())
-}.getOrNull()
+    var length = (first and VARINT_VALUE_MASK).toLong()
+    repeat(lengthBytes - 1) { length = (length shl Byte.SIZE_BITS) or (readByte().toLong() and BYTE_MASK.toLong()) }
+    return length
+}
 
 private const val MLS_10 = 1
 private const val PUBLIC_MESSAGE = 1
@@ -41,3 +54,6 @@ private const val BYTE_MASK = 0xFF
 private const val VARINT_SIZE_SHIFT = 6
 private const val VARINT_VALUE_MASK = 0x3F
 private const val MAX_VARINT_BYTES = 4
+private const val MEMBER_SENDER = 1
+private const val EXTERNAL_SENDER = 2
+private const val COMMIT = 3

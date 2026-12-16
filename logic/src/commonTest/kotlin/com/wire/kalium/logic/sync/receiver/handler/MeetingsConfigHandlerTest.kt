@@ -91,6 +91,20 @@ class MeetingsConfigHandlerTest {
             assertTrue { result.isLeft() }
         }
 
+    @Test
+    fun givenPremiumConfigEnabledDisabledOrMissing_whenHandling_thenPersistStatusWithDisabledDefault() = runTest {
+        for (status in listOf(Status.ENABLED, Status.DISABLED, null)) {
+            val (arrangement, handler) = Arrangement().arrange()
+            everySuspend { arrangement.userConfigRepository.setMeetingsPremiumEnabled(any()) } returns Either.Right(Unit)
+            assertTrue(handler.handlePremium(status?.let { MeetingsConfigModel(it) }).isRight())
+            verifySuspend(VerifyMode.exactly(1)) {
+                arrangement.userConfigRepository.setMeetingsPremiumEnabled(status == Status.ENABLED)
+            }
+            verifySuspend(VerifyMode.not) { arrangement.userConfigRepository.setMeetingsEnabled(any()) }
+            verifySuspend(VerifyMode.not) { arrangement.slowSyncRepository.clearLastSlowSyncCompletionInstant() }
+        }
+    }
+
     private class Arrangement {
         val userConfigRepository: UserConfigRepository = mock(mode = MockMode.autoUnit)
         val slowSyncRepository: SlowSyncRepository = mock(mode = MockMode.autoUnit)

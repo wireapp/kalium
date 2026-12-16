@@ -57,7 +57,7 @@ internal class UploadAssetUseCaseImpl(
     private val updateAudioNormalizedLoudness: UpdateAudioMessageNormalizedLoudnessUseCase,
     private val persistMessage: PersistMessageUseCase,
     private val audioNormalizedLoudnessBuilder: AudioNormalizedLoudnessBuilder,
-    private val pendingMessagesEnabled: Boolean = true,
+    private val scheduleResendOnNetworkLoss: Boolean = true,
     private val dispatcher: KaliumDispatcher,
 ) : UploadAssetUseCase {
 
@@ -144,7 +144,7 @@ internal class UploadAssetUseCaseImpl(
             conversationId = message.conversationId,
             messageId = message.id,
             messageType = TYPE,
-            scheduleResendIfNoNetwork = pendingMessagesEnabled
+            scheduleResendIfNoNetwork = scheduleResendOnNetworkLoss
         )
     }
 
@@ -167,7 +167,7 @@ internal class UploadAssetUseCaseImpl(
                 conversationId = message.conversationId,
                 messageId = message.id,
                 messageType = TYPE,
-                scheduleResendIfNoNetwork = pendingMessagesEnabled
+                scheduleResendIfNoNetwork = scheduleResendOnNetworkLoss
             )
         }
     }

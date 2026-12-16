@@ -36,7 +36,7 @@ public class SearchScope internal constructor(
     private val kaliumConfigs: KaliumConfigs
 ) {
     public val refreshContactStatuses: RefreshContactStatusesUseCase
-        get() = RefreshContactStatusesUseCaseImpl(searchUserRepository, kaliumConfigs.pendingConnections)
+        get() = RefreshContactStatusesUseCaseImpl(searchUserRepository)
 
     public val searchUsersByName: SearchUsersByNameUseCase
         get() = SearchUsersByNameUseCaseImpl(

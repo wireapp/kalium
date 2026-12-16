@@ -10,6 +10,7 @@ import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.logger.kaliumLogger
 import com.wire.kalium.cryptography.MlsCoreCryptoContext
 import com.wire.kalium.logic.data.event.Event
+import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.id.toApi
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.sync.KaliumSyncException
@@ -39,31 +40,38 @@ class MLSReceiveRecovery(
     private val selfUserId: UserId,
     private val join: suspend (MlsCoreCryptoContext, String, ByteArray) -> ULong,
 ) {
+    /** With [skipFailedJoin], a join that fails for a reason other than the network is skipped even though the group exists. */
     suspend fun recover(
         context: MlsCoreCryptoContext,
         event: Event.Conversation.NewMLSMessage,
         expectedGroupId: String,
-    ): MLSReceiveRecoveryResult? = skippingUnrecoverable(context, expectedGroupId) {
-        rejoinIfBehind(context, event, expectedGroupId)
+        skipFailedJoin: Boolean = false,
+    ): MLSReceiveRecoveryResult? = skippingUnrecoverable(context, expectedGroupId, skipFailedJoin) {
+        check(event.subconversationId == null) { "Subconversation recovery is not supported" }
+        rejoinIfBehind(context, event.conversationId, expectedGroupId, warningId(event, expectedGroupId))
     }
+
+    /** Joins a group whose Welcome could not be processed. [warningId] names the notice for the messages sent before the join. */
+    suspend fun join(context: MlsCoreCryptoContext, conversationId: ConversationId, groupId: String, warningId: String) =
+        skippingUnrecoverable(context, groupId) { rejoinIfBehind(context, conversationId, groupId, warningId) }
 
     private suspend fun rejoinIfBehind(
         context: MlsCoreCryptoContext,
-        event: Event.Conversation.NewMLSMessage,
+        conversationId: ConversationId,
         expectedGroupId: String,
+        warningId: String,
     ): MLSReceiveRecoveryResult? {
-        check(event.subconversationId == null) { "Subconversation recovery is not supported" }
-        val details = fetchDetails(event)
+        val details = wrapApiRequest { conversationApi.fetchConversationDetails(conversationId.toApi()) }
         // A conversation this account can no longer read keeps the no-rejoin policy.
         if (details is Either.Left && details.value.isConversationUnavailable()) return null
-        val response = details.validated(event, expectedGroupId)
+        val response = details.validated(conversationId, expectedGroupId)
         val remoteEpoch = checkNotNull(response.epoch) { "MLS recovery requires a remote epoch" }
         val current = context.conversationExists(expectedGroupId) && context.conversationEpoch(expectedGroupId) >= remoteEpoch
         return if (current) null else MLSReceiveRecoveryResult(
             response = response,
             groupId = expectedGroupId,
             epoch = rejoin(context, response, expectedGroupId),
-            warningId = warningId(event, expectedGroupId),
+            warningId = warningId,
         )
     }
 
@@ -71,6 +79,7 @@ class MLSReceiveRecovery(
     private suspend fun skippingUnrecoverable(
         context: MlsCoreCryptoContext,
         groupId: String,
+        skipFailedJoin: Boolean = false,
         recovery: suspend () -> MLSReceiveRecoveryResult?,
     ): MLSReceiveRecoveryResult? = try {
         recovery()
@@ -78,7 +87,7 @@ class MLSReceiveRecovery(
         throw failure
     } catch (failure: Exception) {
         val cause = failure.coreFailure()
-        if (cause.isTransientNetworkFailure() || context.conversationExists(groupId)) throw failure
+        if (cause.isTransientNetworkFailure() || !skipFailedJoin && context.conversationExists(groupId)) throw failure
         kaliumLogger.w("Skipping an MLS message whose missing group failed to rejoin: ${cause::class.simpleName}")
         null
     }
@@ -86,15 +95,12 @@ class MLSReceiveRecovery(
     private fun Exception.coreFailure(): CoreFailure =
         (this as? KaliumSyncException)?.coreFailureCause ?: commonizeMLSException(this).failure
 
-    private suspend fun fetchDetails(event: Event.Conversation.NewMLSMessage) =
-        wrapApiRequest { conversationApi.fetchConversationDetails(event.conversationId.toApi()) }
-
     private fun Either<NetworkFailure, ConversationResponse>.validated(
-        event: Event.Conversation.NewMLSMessage,
+        conversationId: ConversationId,
         groupId: String,
     ): ConversationResponse {
         val response = orThrow()
-        check(response.id == event.conversationId.toApi()) { "Recovery response belongs to another conversation" }
+        check(response.id == conversationId.toApi()) { "Recovery response belongs to another conversation" }
         check(response.protocol == ConvProtocol.MLS || response.protocol == ConvProtocol.MIXED) { "Recovery requires MLS" }
         check(!response.groupId.isNullOrBlank() && response.groupId == groupId) { "Recovery response changed the MLS group" }
         check(response.members.self?.id == selfUserId.toApi()) { "Recovery requires current self membership" }

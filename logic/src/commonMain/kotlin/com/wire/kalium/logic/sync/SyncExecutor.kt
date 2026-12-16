@@ -116,11 +116,11 @@ public abstract class SyncExecutor {
                 val followsFailedAttempt =
                     retryStatus is SyncRetryStatus.Scheduled && observedRetryId != null && retryId != observedRetryId
                 val result = when {
+                    state == SyncState.Live -> SyncRequestResult.Success
                     index == 0 -> null
                     state is SyncState.Failed -> SyncRequestResult.Failure(state.cause).takeIf {
                         followsFailedAttempt || (hasObservedSyncProgress && retryStatus !is SyncRetryStatus.Attempting)
                     }
-                    state == SyncState.Live -> SyncRequestResult.Success
                     else -> null
                 }
                 // A retry attempt is progress, even one already running when this wait starts:

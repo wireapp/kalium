@@ -58,7 +58,6 @@ internal open class AssetApiV2 internal constructor(
                 setBody(
                     StreamAssetContent(
                         metadata = buildUploadMetaData(metadata),
-                        md5 = metadata.md5,
                         encryptedDataSize = encryptedDataSize,
                         fileContentStream = encryptedDataSource
                     )

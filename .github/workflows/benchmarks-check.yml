@@ -27,6 +27,7 @@ jobs:
     # Pull requests only run benchmarks when they carry the `benchmarks` label. Other events always run.
     if: github.event_name != 'pull_request' || (contains(github.event.pull_request.labels.*.name, 'benchmarks') && (github.event.action != 'labeled' || github.event.label.name == 'benchmarks'))
     runs-on: ubuntu-latest
+    timeout-minutes: 35
     container: wirebot/cryptobox:1.4.0@sha256:f0d41d90f5af96cd68a8f151fed66f83616b1b01ea6b2d71bdad319c66617e36
     env:
       BENCHER_PROJECT: kalium-hgtkc47o

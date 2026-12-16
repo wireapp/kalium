@@ -77,6 +77,8 @@ data class FeatureConfigResponse(
     val preventAdminlessGroups: FeatureConfigData.PreventAdminlessGroups?,
     @SerialName("meetings")
     val meetings: FeatureConfigData.Meetings?,
+    @SerialName("meetingsPremium")
+    val meetingsPremium: FeatureConfigData.MeetingsPremium? = null,
 )
 
 @Serializable
@@ -376,6 +378,13 @@ sealed class FeatureConfigData {
     @SerialName("meetings")
     @Serializable
     data class Meetings(
+        @SerialName("status")
+        val status: FeatureFlagStatusDTO
+    ) : FeatureConfigData()
+
+    @SerialName("meetingsPremium")
+    @Serializable
+    data class MeetingsPremium(
         @SerialName("status")
         val status: FeatureFlagStatusDTO
     ) : FeatureConfigData()

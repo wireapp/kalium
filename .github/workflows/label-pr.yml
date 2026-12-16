@@ -15,6 +15,7 @@ jobs:
   label:
     name: Label PR based on title
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: srvaroa/labeler@bf262763a8a8e191f5847873aecc0f29df84f957
         env:

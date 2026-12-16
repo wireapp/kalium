@@ -13,6 +13,7 @@ jobs:
   static-code-analysis:
     name: Static Code Analysis
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Checkout
         uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
@@ -24,6 +25,10 @@ jobs:
 
       - name: Check CI cache policy
         run: python3 -m unittest discover -s .github/actions/setup-java-gradle -p 'test_*.py'
+
+      - name: Test detekt rules
+        run: |
+          ./gradlew :detekt-rules:test
 
       - name: Run Detekt
         run: |

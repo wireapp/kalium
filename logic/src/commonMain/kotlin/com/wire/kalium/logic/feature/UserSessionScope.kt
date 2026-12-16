@@ -240,7 +240,6 @@ import com.wire.kalium.logic.feature.auth.ClearUserDataUseCaseImpl
 import com.wire.kalium.logic.feature.auth.LogoutCallback
 import com.wire.kalium.logic.feature.auth.LogoutUseCase
 import com.wire.kalium.logic.feature.auth.LogoutUseCaseImpl
-import com.wire.kalium.logic.feature.backup.BackupScope
 import com.wire.kalium.logic.feature.backup.MultiPlatformBackupScope
 import com.wire.kalium.logic.feature.call.CallBackgroundManager
 import com.wire.kalium.logic.feature.call.CallBackgroundManagerImpl
@@ -652,7 +651,7 @@ public class UserSessionScope internal constructor(
     private val globalScope: GlobalKaliumScope,
     internal val globalCallManager: GlobalCallManager,
     private val globalDatabaseBuilder: GlobalDatabaseBuilder,
-    private val globalPreferences: GlobalPrefProvider,
+    internal val globalPreferences: GlobalPrefProvider,
     authenticationScopeProvider: AuthenticationScopeProvider,
     internal val rootPathsProvider: RootPathsProvider,
     private val dataStoragePaths: DataStoragePaths,
@@ -805,7 +804,6 @@ public class UserSessionScope internal constructor(
                     mockWebSocketSession = kaliumConfigs.mockedWebSocket?.session,
                     kaliumLogger = userScopedLogger,
                     httpTrafficObserver = kaliumConfigs.httpTrafficObserver,
-                    pendingConnectionsEnabled = kaliumConfigs.pendingConnections,
                 )
             )
         }.container
@@ -1097,7 +1095,7 @@ public class UserSessionScope internal constructor(
         )
     }
 
-    private val userRepository: UserRepository
+    internal val userRepository: UserRepository
         get() = UserDataSource(
             userDAO = userStorage.database.userDAO,
             clientDAO = userStorage.database.clientDAO,
@@ -1218,17 +1216,6 @@ public class UserSessionScope internal constructor(
             userSearchApiWrapper,
             userId,
             selfTeamId,
-            pendingConnectionsEnabled = kaliumConfigs.pendingConnections,
-        )
-
-    public val backup: BackupScope
-        get() = BackupScope(
-            userId = userId,
-            clientIdProvider = clientIdProvider,
-            userRepository = userRepository,
-            kaliumFileSystem = kaliumFileSystem,
-            userStorage = userStorage,
-            globalPreferences = globalPreferences,
         )
 
     public val multiPlatformBackup: MultiPlatformBackupScope
@@ -2487,7 +2474,6 @@ public class UserSessionScope internal constructor(
             userId = userId,
             sendPendingAssetMessage = messages.sendPendingAssetMessage,
             messageSendFailureHandler = messages.messageSendFailureHandler,
-            pendingMessagesEnabled = kaliumConfigs.pendingMessages,
         )
     }
 
@@ -2705,6 +2691,7 @@ public class UserSessionScope internal constructor(
                 )
             },
             kaliumConfigs.targetedAndTransientMLSMessagesEnabled,
+            { kaliumFileSystem },
             userScopedLogger,
         )
     }
