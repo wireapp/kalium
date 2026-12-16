@@ -8,7 +8,7 @@ Proposed
 
 ## Context
 
-No document says what a log may contain, so each case is decided in review. Logs reach logcat, log files that users send to support, and DataDog. Android sends logs to DataDog from internal builds only. prism's iOS app also sends them from production builds. Today they can hold credentials and full IDs. HTTP failure logs print the exception message, and Ktor messages carry the full URL, query credentials included (kalium#4786).
+No document says what a log may contain, so each case is decided in review. Logs reach logcat, log files that users send to support, and DataDog. Android sends logs to DataDog from its `dev`, `alpha` and `beta` builds. `alpha` and `beta` are the internal builds that Wire staff use. prism's iOS app also sends them from production builds. Today they can hold credentials and full IDs. HTTP failure logs print the exception message, and Ktor messages carry the full URL, query credentials included (kalium#4786).
 
 `ObfuscateUtil` said IDs may be logged in clear "according to the agreed policy", but that policy was never written down. Lint rules, canary tests and reviews need one table to check against.
 
@@ -37,7 +37,7 @@ after:  nginz-https.acme-corp.com/v9/users/acme-corp.com/9a1d6c0***?client=5f2b9
 Rules that apply to every row:
 
 - The table applies to every level, sink, tag, structured attribute and exception. One exception for now: exception messages outside HTTP failure logs are logged in full, and they can hold file paths or other content. A later change brings them under the content row and revises this ADR.
-- Non-prod builds follow the prod rules. Kalium does not know the build type yet. When it does, a non-prod build may log more, never credentials. That change needs a revision of this ADR.
+- Every build follows the table, including `alpha` and `beta`. They are internal builds on the production backend, and they may log and send to DataDog, but their log content follows the same rules. Kalium does not know the build type. A rule that lets one build type log more needs a revision of this ADR, and credentials stay masked.
 - Hints are prefixes of the real value, so they are stable across installs and log lines.
 - A value no longer than its hint is fully masked, because the hint would show all of it.
 - A path segment or query value is masked only when a rule above covers it. An uncovered one is logged as it is, so a new credential key or content key needs a rule.
