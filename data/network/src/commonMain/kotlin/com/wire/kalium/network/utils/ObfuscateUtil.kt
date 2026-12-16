@@ -20,7 +20,6 @@
 
 package com.wire.kalium.network.utils
 
-import com.wire.kalium.logger.obfuscateDomain
 import com.wire.kalium.logger.obfuscateId
 import com.wire.kalium.util.serialization.toJsonElement
 import io.ktor.http.Url
@@ -97,99 +96,81 @@ fun obfuscatedJsonElement(element: JsonElement): JsonElement =
 private const val MASKED_VALUE = "***"
 private const val MASKED_SEGMENT = "{}"
 
-/** Characters of a query value kept as a debugging hint. Shorter values are fully masked. */
-private const val QUERY_VALUE_HINT_LENGTH = 3
-
-/**
- * Query keys whose value keeps a hint. Every other value, including codes, keys, signatures and tokens,
- * is fully masked, because a credential must never appear in a log.
- */
-private val hintedQueryKeys = setOf("client", "cursor", "since")
-
-/** Paging keys whose value stays in clear when it is only ASCII digits. */
-private val pagingQueryKeys = setOf("size", "page", "limit", "offset")
-
-/** Hosts that equal or end with one of these (on a dot boundary) are Wire-owned and stay in clear. */
-private val wireHostSuffixes = listOf("wire.com", "wire.link", "zinfra.io")
-
 /** The segment after `push/tokens` is the device push token, a credential, so it is fully masked. */
 private const val PUSH_TOKENS_SEGMENT = "tokens"
 
-/**
- * Path segments that stay readable: API words made of lowercase letters and hyphens (`conversations`,
- * `by-domain`) and version segments (`v9`). IDs, client IDs and asset keys contain digits, and domains contain dots,
- * so they never match. No Kalium path carries a handle or another user-chosen word.
- */
-private val readablePathSegment = Regex("[a-z-]+|v[0-9]+")
+/** Query keys whose value is a credential or content. The value is fully masked, with no hint. */
+private val maskedQueryKeys = setOf(
+    // credentials
+    "code", "key", "sig", "signature", "access_token", "refresh_token", "push_token", "password",
+    // content
+    "q", "email", "phone", "handle"
+)
+
+/** Query keys whose value is an ID, so it gets the ID hint. A UUID under any other key gets it too. */
+private val idQueryKeys = setOf("client", "client_id", "since", "sync_marker")
+
+private val uuidShape = Regex("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
 
 /**
  * Returns the URL in a form that is safe to log in every build: `host/path?query`.
- * The host stays in clear when it is Wire-owned (`wire.com`, `wire.link`, `zinfra.io` and their subdomains).
- * Any other host is a customer backend and keeps a 3-character hint (`ngi`, then asterisks), or `{}` when it is
- * no longer than its hint. A URL without a host (Ktor reports `localhost` for it) starts at the path.
- * Each path segment that is not an API word is obfuscated like the logger's IDs (7 characters) and domains
- * (3 characters). Query values are masked, except paging numbers (`size`, `page`, `limit`, `offset`) made only of
- * ASCII digits, which stay in clear, and `client`, `cursor` and `since`, which keep a 3-character hint.
- * The scheme, user info, port and fragment are dropped.
+ * The host, the domains and the path words are not secret, so they stay in clear. What a rule covers is masked:
+ * - A path segment shaped like an ID (UUID, client ID, asset key) keeps its first 7 characters, then `***`.
+ *   In a `uuid@domain` segment the domain stays in clear. The push token in `push/tokens/{token}` is fully masked.
+ * - A query value is masked when its key is a credential or content (`code`, `key`, `access_token`, `q`, `email`, ...)
+ *   or contains `token`. It gets the ID hint when its key is an ID (`client`, `since`, ...) or the value is a UUID.
+ *   Every other value, such as `size`, `page` or `cursor`, stays in clear.
+ * - An ID no longer than its hint is fully masked, because the hint would show all of it.
+ * Everything that stays in clear is URL-encoded, so a value cannot break the log line.
+ * The scheme, user info, port and fragment are dropped. A URL without a host (Ktor reports `localhost` for it)
+ * starts at the path.
  *
- * Example: `https://nginz-https.acme-corp.com/v5/users/example.com/9a1d6c0e-...?client=5f2b9e&size=20` logs as the
- * host hint `ngi***`, then `/v5/users/`, the domain hint `exa***`, `/`, the ID hint `9a1d6c0***`, and
- * `?client=5f2***&size=20`.
+ * Example: `https://nginz-https.acme-corp.com/v9/users/acme-corp.com/9a1d6c0e-...?client=5f2b9e7c4d1a&size=20` logs as
+ * `nginz-https.acme-corp.com/v9/users/acme-corp.com/9a1d6c0***?client=5f2b9e7***&size=20`.
  */
 fun obfuscatePath(url: Url): String {
     val segments = url.segments
     val path = segments.mapIndexed { index, segment ->
         when {
-            segment.isEmpty() -> segment
             segments.getOrNull(index - 1) == PUSH_TOKENS_SEGMENT -> MASKED_SEGMENT
-            readablePathSegment.matches(segment) -> segment
             else -> segment.obfuscatePathSegment()
         }
     }.joinToString(separator = "/", prefix = "/")
-    val hostAndPath = url.host.obfuscateHost() + path
+    // Ktor parses a relative URL as http://localhost/..., so "localhost" means there was no host to log.
+    val host = if (url.host.equals("localhost", ignoreCase = true)) "" else url.host.encodeURLParameter()
+    val hostAndPath = host + path
 
     val params = url.parameters.entries().filter { it.value.isNotEmpty() }
     if (params.isEmpty()) return hostAndPath
 
     val query = params.joinToString("&") { (key, values) ->
-        val value = values.first()
-        val lowerKey = key.lowercase()
-        val loggedValue = when {
-            lowerKey in hintedQueryKeys -> value.queryValueHint()
-            lowerKey in pagingQueryKeys && value.isNotEmpty() && value.all { it in '0'..'9' } -> value
-            else -> MASKED_VALUE
-        }
-        "$key=$loggedValue"
+        "${key.encodeURLParameter()}=${values.first().obfuscateQueryValue(key.lowercase())}"
     }
 
     return "$hostAndPath?$query"
 }
 
-private fun String.obfuscateHost(): String {
-    // Ktor parses a relative URL as http://localhost/..., so "localhost" means there was no host to log.
-    if (isEmpty() || equals("localhost", ignoreCase = true)) return ""
-    val isWireOwned = wireHostSuffixes.any { equals(it, ignoreCase = true) || endsWith(".$it", ignoreCase = true) }
-    val encoded = encodeURLParameter()
-    return if (isWireOwned) encoded else encoded.hintOrMask(String::obfuscateDomain)
+private fun String.obfuscatePathSegment(): String = when {
+    '@' in this -> substringBefore('@').obfuscatePathSegment() + "@" + substringAfter('@').encodeURLParameter()
+    isIdShaped() -> idHint(MASKED_SEGMENT)
+    else -> encodeURLParameter()
 }
 
-/**
- * Applies the logger's rules for IDs and domains: a segment with a dot is treated as a domain, anything else as an ID.
- * A segment no longer than its hint is replaced by `{}`, so it is never logged in full.
- */
-private fun String.obfuscatePathSegment(): String {
-    val encoded = encodeURLParameter()
-    return encoded.hintOrMask(if ('.' in encoded) String::obfuscateDomain else String::obfuscateId)
+private fun String.obfuscateQueryValue(lowerKey: String): String = when {
+    lowerKey in maskedQueryKeys || "token" in lowerKey -> MASKED_VALUE
+    lowerKey in idQueryKeys || uuidShape.matches(this) -> idHint(MASKED_VALUE)
+    else -> encodeURLParameter()
 }
 
-/** Applies [hint], or returns `{}` when the hint would show the whole value. */
-private fun String.hintOrMask(hint: String.() -> String): String {
-    val obfuscated = hint()
-    return if (obfuscated.removeSuffix(MASKED_VALUE) == this) MASKED_SEGMENT else obfuscated
-}
+/** An ID is hexadecimal digits and hyphens with at least one digit: UUIDs, client IDs and asset keys such as `3-1-<uuid>`. */
+private fun String.isIdShaped(): Boolean =
+    isNotEmpty() && any { it in '0'..'9' } && all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' || it == '-' }
 
-private fun String.queryValueHint(): String =
-    if (length > QUERY_VALUE_HINT_LENGTH) take(QUERY_VALUE_HINT_LENGTH).encodeURLParameter() + MASKED_VALUE else MASKED_VALUE
+/** The logger's ID hint (the first 7 characters, then `***`), or [mask] when the hint would show the whole value. */
+private fun String.idHint(mask: String): String {
+    val shown = obfuscateId().removeSuffix(MASKED_VALUE)
+    return if (shown == this) mask else shown.encodeURLParameter() + MASKED_VALUE
+}
 
 fun deleteSensitiveItemsFromJson(text: String): String {
     var logMessage = ""

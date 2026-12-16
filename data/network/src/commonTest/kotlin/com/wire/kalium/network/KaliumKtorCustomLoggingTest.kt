@@ -116,9 +116,9 @@ class KaliumKtorCustomLoggingTest {
     }
 
     @Test
-    fun givenFederatedRequest_whenLogging_thenEndpointKeepsWireHostAndObfuscatesIdsAndQueryValues() = runTest {
+    fun givenFederatedRequest_whenLogging_thenEndpointKeepsHostAndDomainAndHintsIds() = runTest {
         val writer = RecordingLogWriter()
-        val domain = "anta.wire.link"
+        val domain = "acme-corp.com"
         val userId = "9a1d6c0e-3b5f-4c5e-8f2a-1e0f7b6d4c3a"
         val client = HttpClient(MockEngine { respond(content = "", status = HttpStatusCode.OK) }) {
             install(KaliumKtorCustomLogging) {
@@ -138,8 +138,7 @@ class KaliumKtorCustomLoggingTest {
             )
 
             logs.forEach { log ->
-                assertEquals("nginz-https.$domain/v9/users/ant***/9a1d6c0***?client=5f2***", Json.parseToJsonElement(log).jsonObject["endpoint"]?.jsonPrimitive?.content)
-                assertFalse(log.contains("/$domain/"))
+                assertEquals("nginz-https.$domain/v9/users/$domain/9a1d6c0***?client=5f2b9e7***", Json.parseToJsonElement(log).jsonObject["endpoint"]?.jsonPrimitive?.content)
                 assertFalse(log.contains(userId))
                 assertFalse(log.contains("5f2b9e7c4d1a"))
             }
