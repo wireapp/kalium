@@ -108,7 +108,8 @@ actual fun defaultHttpEngine(
         }
 
     }.also {
-        preconfigured = it
+        // OkHttp also pings idle HTTP/2 connections. Only WebSockets need the heartbeat.
+        preconfigured = it.newBuilder().pingInterval(0, TimeUnit.MILLISECONDS).build()
         webSocketFactory = KaliumWebSocketFactory(it)
     }
 }

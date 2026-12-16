@@ -17,16 +17,34 @@
  */
 package com.wire.kalium
 
+import com.wire.kalium.network.KaliumWebSocketFactory
+import com.wire.kalium.network.WEBSOCKET_PING_INTERVAL_MILLIS
 import com.wire.kalium.network.buildOkhttpClient
+import com.wire.kalium.network.defaultHttpEngine
+import io.ktor.client.engine.okhttp.OkHttpConfig
 import okhttp3.CipherSuite
 import okhttp3.ConnectionSpec
 import okhttp3.TlsVersion
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 class HttpClientConnectionSpecsTest {
+
+    @Test
+    fun onlyWebSocketsUsePeriodicPings() {
+        val engine = defaultHttpEngine(null, null, certificatePinning = emptyMap())
+        try {
+            val config = assertIs<OkHttpConfig>(engine.config)
+            assertEquals(0, config.preconfigured?.pingIntervalMillis)
+            val factory = assertIs<KaliumWebSocketFactory>(config.webSocketFactory)
+            assertEquals(WEBSOCKET_PING_INTERVAL_MILLIS, factory.okHttpClient.pingIntervalMillis.toLong())
+        } finally {
+            engine.close()
+        }
+    }
 
     @Test
     // This test conforms to the following testing standards:

@@ -30,7 +30,7 @@ import okio.ByteString
  * to add logging.
  * @see WrapperListener
  */
-class KaliumWebSocketFactory(private val okHttpClient: OkHttpClient) : WebSocket.Factory {
+class KaliumWebSocketFactory(internal val okHttpClient: OkHttpClient) : WebSocket.Factory {
 
     override fun newWebSocket(request: Request, listener: WebSocketListener): WebSocket {
         val wrapperListener = WrapperListener(listener)
