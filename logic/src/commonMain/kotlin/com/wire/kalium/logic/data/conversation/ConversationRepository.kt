@@ -363,6 +363,8 @@ internal interface ConversationRepository : SendingConversations {
 
     suspend fun setLegalHoldStatusChangeNotified(conversationId: ConversationId): Either<CoreFailure, Boolean>
 
+    suspend fun getLegalHoldStatus(conversationId: ConversationId): Either<StorageFailure, Conversation.LegalHoldStatus>
+
     fun observeLegalHoldStatus(conversationId: ConversationId): Flow<Either<StorageFailure, Conversation.LegalHoldStatus>>
 
     fun observeLegalHoldStatusChangeNotified(conversationId: ConversationId): Flow<Either<StorageFailure, Boolean>>
@@ -1158,6 +1160,10 @@ internal class ConversationDataSource internal constructor(
         wrapStorageRequest {
             conversationDAO.updateLegalHoldStatusChangeNotified(conversationId = conversationId.toDao(), notified = true)
         }
+
+    override suspend fun getLegalHoldStatus(conversationId: ConversationId) = wrapStorageRequest {
+        conversationMapper.legalHoldStatusFromEntity(conversationDAO.getLegalHoldStatus(conversationId.toDao()))
+    }
 
     override fun observeLegalHoldStatus(conversationId: ConversationId) =
         conversationDAO.observeLegalHoldStatus(conversationId.toDao())

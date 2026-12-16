@@ -93,7 +93,6 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -778,7 +777,7 @@ internal class CallManagerImpl internal constructor(
 
         override fun onMuteStateChanged(isMuted: Boolean) {
             scope.launch {
-                callRepository.establishedCallsFlow().first().firstOrNull()?.conversationId?.let {
+                callRepository.establishedCallConversationId()?.let {
                     callRepository.updateIsMutedById(it, isMuted)
                 }
             }

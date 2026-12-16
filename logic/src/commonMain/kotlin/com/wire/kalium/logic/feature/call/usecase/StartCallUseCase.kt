@@ -20,6 +20,7 @@ package com.wire.kalium.logic.feature.call.usecase
 
 import com.wire.kalium.common.functional.fold
 import com.wire.kalium.logic.data.call.CallRepository
+import com.wire.kalium.logic.data.call.CallStatus
 import com.wire.kalium.logic.data.call.CallType
 import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.feature.call.CallStartException
@@ -28,7 +29,8 @@ import com.wire.kalium.logic.featureFlags.KaliumConfigs
 import com.wire.kalium.logic.sync.SyncStateObserver
 import com.wire.kalium.util.KaliumDispatcher
 import com.wire.kalium.util.KaliumDispatcherImpl
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
 /**
@@ -55,13 +57,10 @@ public class StartCallUseCase internal constructor(
         syncStateObserver.waitUntilLiveOrFailure().fold({
             return@withContext Result.SyncFailure
         }, {
-            callRepository.incomingCallsFlow().first().run {
-                find {
-                    it.conversationId == conversationId
-                }?.apply {
-                    answerCall(conversationId)
-                    return@withContext Result.Success
-                }
+            currentCoroutineContext().ensureActive()
+            if (callRepository.getCallMetadata(conversationId)?.callStatus == CallStatus.INCOMING) {
+                answerCall(conversationId)
+                return@withContext Result.Success
             }
 
             val (callConversationType, isMeeting) = getCallConversationType(conversationId)
