@@ -579,11 +579,42 @@ class SlowSyncWorkerTest {
     }
 
     @Test
+    fun givenReadingLastSavedEventIdFails_whenWorking_thenShouldFailWithoutSavingAnyStreamPosition() = runTest {
+        val (arrangement, slowSyncWorker) = Arrangement().apply {
+            withLastSavedEventIdReturning(Either.Left(StorageFailure.Generic(RuntimeException("DB failed"))))
+        }.withAllStepsSucceeding(allowJoinByExternalCommit = false)
+            .arrange()
+
+        assertFailsWith<KaliumSyncException> {
+            slowSyncWorker.slowSyncStepsFlow(successfullyMigration).collect()
+        }
+
+        // Without knowing the stream position, the most recent event ID could skip the pending events
+        arrangement.verifyNoStreamPositionFetchedOrSaved()
+    }
+
+    @Test
+    fun givenReadingEmptyNotificationStreamMarkerFails_whenWorking_thenShouldFailWithoutSavingAnyStreamPosition() = runTest {
+        val (arrangement, slowSyncWorker) = Arrangement().apply {
+            withLastSavedEventIdReturning(Either.Left(StorageFailure.DataNotFound))
+            withRecentEmptyNotificationStreamMarker(false)
+            withEmptyNotificationStreamMarker(Either.Left(StorageFailure.Generic(RuntimeException("DB failed"))))
+        }.withAllStepsSucceeding(allowJoinByExternalCommit = false)
+            .arrange()
+
+        assertFailsWith<KaliumSyncException> {
+            slowSyncWorker.slowSyncStepsFlow(successfullyMigration).collect()
+        }
+
+        arrangement.verifyNoStreamPositionFetchedOrSaved()
+    }
+
+    @Test
     fun givenExpiredEmptyNotificationStreamMarker_whenWorking_thenShouldRefreshMarkerInsteadOfSavingMostRecentEvent() = runTest {
         val (arrangement, slowSyncWorker) = Arrangement().apply {
             withLastSavedEventIdReturning(Either.Left(StorageFailure.DataNotFound))
             withRecentEmptyNotificationStreamMarker(false)
-            withEmptyNotificationStreamMarker(true)
+            withEmptyNotificationStreamMarker(Either.Right(true))
             withMarkNotificationStreamEmptyReturning(Either.Right(Unit))
         }.withAllStepsSucceeding(allowJoinByExternalCommit = false)
             .arrange()
@@ -859,12 +890,24 @@ class SlowSyncWorkerTest {
             runBlocking {
                 withLastSavedEventIdReturning(Either.Right("LastSavedEventId"))
                 withRecentEmptyNotificationStreamMarker(false)
-                withEmptyNotificationStreamMarker(false)
+                withEmptyNotificationStreamMarker(Either.Right(false))
                 withIsClientAsyncNotificationsCapableReturning(false)
                 withTransactionReturning(Either.Right(Unit))
                 withSyncUserPropertiesSuccess()
                 withOptimizeDatabaseSuccess()
                 withSyncMeetingsDisabled()
+            }
+        }
+
+        suspend fun verifyNoStreamPositionFetchedOrSaved() {
+            verifySuspend(VerifyMode.not) {
+                eventRepository.fetchMostRecentEventId()
+            }
+            verifySuspend(VerifyMode.not) {
+                eventRepository.updateLastSavedEventId(any())
+            }
+            verifySuspend(VerifyMode.not) {
+                eventRepository.markNotificationStreamEmpty(any())
             }
         }
 

@@ -115,8 +115,11 @@ internal interface EventRepository {
      */
     suspend fun hasRecentEmptyNotificationStreamMarker(now: Instant): Boolean
 
-    /** @return true if the stream was marked as empty, whatever the marker's age. */
-    suspend fun hasEmptyNotificationStreamMarker(): Boolean
+    /**
+     * @return true if the stream was marked as empty, whatever the marker's age, or a [StorageFailure] other than
+     * [StorageFailure.DataNotFound] if the marker could not be read.
+     */
+    suspend fun hasEmptyNotificationStreamMarker(): Either<StorageFailure, Boolean>
 
     /**
      * Fetches the oldest available event ID from remote.
@@ -292,9 +295,12 @@ internal class EventDataSource(
         { markedAt -> (now - markedAt) in Duration.ZERO..EventRepository.EMPTY_NOTIFICATION_STREAM_MARKER_MAX_AGE }
     )
 
-    override suspend fun hasEmptyNotificationStreamMarker(): Boolean = wrapStorageRequest {
+    override suspend fun hasEmptyNotificationStreamMarker(): Either<StorageFailure, Boolean> = wrapStorageRequest {
         metadataDAO.valueByKey(NOTIFICATION_STREAM_EMPTY_SINCE_KEY)
-    }.fold({ false }, { true })
+    }.fold(
+        { failure -> if (failure is StorageFailure.DataNotFound) Either.Right(false) else Either.Left(failure) },
+        { Either.Right(true) }
+    )
 
     override suspend fun updateLastSavedEventId(eventId: String): Either<StorageFailure, Unit> = wrapStorageRequest {
         metadataDAO.insertValue(eventId, LAST_SAVED_EVENT_ID_KEY)

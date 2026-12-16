@@ -21,6 +21,7 @@ package com.wire.kalium.logic.data.event
 import app.cash.turbine.test
 import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.common.error.NetworkFailure
+import com.wire.kalium.common.error.StorageFailure
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.functional.fold
 import com.wire.kalium.common.logger.kaliumLogger
@@ -57,6 +58,7 @@ import com.wire.kalium.persistence.dao.event.EventEntity
 import com.wire.kalium.util.time.UNIX_FIRST_DATE
 import dev.mokkery.MockMode
 import dev.mokkery.answering.returns
+import dev.mokkery.answering.throws
 import dev.mokkery.everySuspend
 import dev.mokkery.matcher.any
 import dev.mokkery.matcher.matches
@@ -185,7 +187,7 @@ class EventRepositoryTest {
             .arrange()
 
         assertFalse(eventRepository.hasRecentEmptyNotificationStreamMarker(markedAt + 15.days))
-        assertTrue(eventRepository.hasEmptyNotificationStreamMarker())
+        assertEquals(Either.Right(true), eventRepository.hasEmptyNotificationStreamMarker())
     }
 
     @Test
@@ -194,7 +196,18 @@ class EventRepositoryTest {
             .withStoredValue(NOTIFICATION_STREAM_EMPTY_SINCE_KEY, null)
             .arrange()
 
-        assertFalse(eventRepository.hasEmptyNotificationStreamMarker())
+        assertEquals(Either.Right(false), eventRepository.hasEmptyNotificationStreamMarker())
+    }
+
+    @Test
+    fun givenReadingEmptyStreamMarkerFails_whenCheckingIfMarked_thenShouldPropagateTheFailure() = runTest {
+        val (_, eventRepository) = Arrangement()
+            .withStoredValueThrowing(NOTIFICATION_STREAM_EMPTY_SINCE_KEY, RuntimeException("DB failed"))
+            .arrange()
+
+        val result = eventRepository.hasEmptyNotificationStreamMarker()
+
+        assertIs<Either.Left<StorageFailure.Generic>>(result)
     }
 
     @Test
@@ -732,6 +745,12 @@ class EventRepositoryTest {
             everySuspend {
                 metaDAO.valueByKey(key)
             }.returns(value)
+        }
+
+        suspend fun withStoredValueThrowing(key: String, exception: Exception) = apply {
+            everySuspend {
+                metaDAO.valueByKey(key)
+            }.throws(exception)
         }
 
         suspend fun withOldestNotificationReturning(result: NetworkResponse<EventResponseToStore>) = apply {
