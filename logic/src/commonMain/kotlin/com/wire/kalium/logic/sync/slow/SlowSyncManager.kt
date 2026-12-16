@@ -105,7 +105,7 @@ internal fun SlowSyncManager(
 
     private val logger = userScopedLogger.withFeatureId(SYNC).withTextTag("SlowSyncManager")
 
-    private fun coroutineExceptionHandler(onRetry: suspend () -> Unit) = SyncExceptionHandler(
+    private fun coroutineExceptionHandler(attemptNetworkId: String?, onRetry: suspend () -> Unit) = SyncExceptionHandler(
         onCancellation = {
             slowSyncRepository.updateSlowSyncStatus(SlowSyncStatus.Pending)
         },
@@ -114,13 +114,11 @@ internal fun SlowSyncManager(
             val delay = exponentialDurationHelper.next()
             slowSyncRepository.updateSlowSyncStatus(SlowSyncStatus.Failed(failure, delay))
             slowSyncRecoveryHandler.recover(failure) {
-                networkStateObserver.delayBeforeSyncRetry(delay, exponentialDurationHelper, logger)
+                networkStateObserver.delayBeforeSyncRetry(delay, exponentialDurationHelper, logger, attemptNetworkId)
                 onRetry()
             }
         }
     )
-
-    private val exceptionHandler = coroutineExceptionHandler { doSync() }
 
     private suspend fun isSlowSyncNeededFlow(): Flow<SlowSyncParam> =
         slowSyncRepository.observeLastSlowSyncCompletionInstant()
@@ -165,8 +163,11 @@ internal fun SlowSyncManager(
         }
     }
 
+    /** [attemptNetworkId]: the network this attempt starts on. If it fails, switching to another network wakes the retry. */
     @Suppress("TooGenericExceptionCaught")
-    private suspend fun doSync(): Unit = try {
+    private suspend fun doSync(
+        attemptNetworkId: String? = networkStateObserver.observeCurrentNetwork().value?.id,
+    ): Unit = try {
         slowSyncCriteriaProvider
             .syncCriteriaFlow()
             .combine(isSlowSyncNeededFlow())
@@ -176,7 +177,7 @@ internal fun SlowSyncManager(
                 handleCriteriaResolution(syncCriteriaResolution, isSlowSyncNeeded)
             }
     } catch (t: Throwable) {
-        exceptionHandler.handleException(t)
+        coroutineExceptionHandler(attemptNetworkId) { doSync() }.handleException(t)
     }
 
     private suspend fun handleCriteriaResolution(

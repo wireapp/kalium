@@ -29,14 +29,20 @@ import kotlin.time.Duration
  * On reconnection, [exponentialDurationHelper] is reset: if the retry fails right away
  * (e.g. DNS is still catching up), the next failure backs off from the minimum delay
  * instead of inheriting the stale pre-reconnect backoff.
+ *
+ * The wait also ends when a validated network other than [previousNetworkId] becomes available,
+ * e.g. when switching from Wi-Fi to mobile data while the failed attempt waits.
+ *
+ * @param previousNetworkId the network the failed attempt started on.
  */
 internal suspend fun NetworkStateObserver.delayBeforeSyncRetry(
     retryDelay: Duration,
     exponentialDurationHelper: ExponentialDurationHelper,
     logger: KaliumLogger,
+    previousNetworkId: String? = observeCurrentNetwork().value?.id,
 ) {
     logger.i("Waiting $retryDelay or until reconnection before retrying")
-    if (delayUntilConnectedWithInternetAgain(retryDelay)) {
+    if (delayUntilConnectedWithInternetAgain(retryDelay, previousNetworkId)) {
         logger.i("Network reconnected - resetting retry delay and retrying")
         exponentialDurationHelper.reset()
     } else {
