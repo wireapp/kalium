@@ -41,7 +41,7 @@ import io.ktor.client.request.setBody
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 
-internal open class SelfApiV5 internal constructor(
+internal class SelfApiV5 internal constructor(
     private val authenticatedNetworkClient: AuthenticatedNetworkClient,
     private val sessionManager: SessionManager
 ) : SelfApi {

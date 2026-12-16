@@ -42,7 +42,7 @@ import io.ktor.client.request.post
 import io.ktor.client.request.put
 import io.ktor.client.request.setBody
 
-internal open class ClientApiV5 internal constructor(
+internal class ClientApiV5 internal constructor(
     private val authenticatedNetworkClient: AuthenticatedNetworkClient,
     private val apiModelMapper: ApiModelMapper = ApiModelMapperImpl()
 ) : ClientApi {

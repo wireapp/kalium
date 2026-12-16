@@ -25,7 +25,7 @@ import com.wire.kalium.network.utils.wrapRequest
 import io.ktor.client.request.get
 import io.ktor.client.request.parameter
 
-internal open class CallApiV5 internal constructor(private val authenticatedNetworkClient: AuthenticatedNetworkClient) :
+internal class CallApiV5 internal constructor(private val authenticatedNetworkClient: AuthenticatedNetworkClient) :
     CallApi {
 
     private val httpClient get() = authenticatedNetworkClient.httpClient

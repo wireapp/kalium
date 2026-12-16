@@ -31,7 +31,7 @@ import io.ktor.client.request.parameter
 import io.ktor.client.request.post
 import io.ktor.http.HttpHeaders
 
-internal open class AccessTokenApiV5 internal constructor(
+internal class AccessTokenApiV5 internal constructor(
     private val httpClient: HttpClient
 ) : AccessTokenApi {
     override suspend fun getToken(refreshToken: String, clientId: String?): NetworkResponse<Pair<AccessTokenDTO, RefreshTokenDTO?>> =

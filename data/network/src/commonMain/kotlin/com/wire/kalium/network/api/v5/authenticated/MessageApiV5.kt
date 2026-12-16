@@ -38,7 +38,7 @@ import io.ktor.http.contentType
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-internal open class MessageApiV5 internal constructor(
+internal class MessageApiV5 internal constructor(
     private val authenticatedNetworkClient: AuthenticatedNetworkClient,
     private val envelopeProtoMapper: EnvelopeProtoMapper
 ) : MessageApi {

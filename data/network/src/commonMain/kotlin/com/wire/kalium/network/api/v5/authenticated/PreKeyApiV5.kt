@@ -30,7 +30,7 @@ import io.ktor.client.request.post
 import io.ktor.client.request.put
 import io.ktor.client.request.setBody
 
-internal open class PreKeyApiV5 internal constructor(
+internal class PreKeyApiV5 internal constructor(
     private val authenticatedNetworkClient: AuthenticatedNetworkClient
 ) : PreKeyApi {
 

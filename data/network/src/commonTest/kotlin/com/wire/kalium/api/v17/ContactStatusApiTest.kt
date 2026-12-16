@@ -28,10 +28,9 @@ import com.wire.kalium.network.api.authenticated.userDetails.qualifiedIds
 import com.wire.kalium.network.api.model.ContactStatusDTO
 import com.wire.kalium.network.api.model.UserProfileDTO
 import com.wire.kalium.network.api.unbound.configuration.ApiVersionDTO
-import com.wire.kalium.network.api.v16.authenticated.UserDetailsApiV16
-import com.wire.kalium.network.api.v17.authenticated.TeamsApiV17
+import com.wire.kalium.network.api.v15.authenticated.TeamsApiV15
 import com.wire.kalium.network.api.v17.authenticated.UserDetailsApiV17
-import com.wire.kalium.network.api.v18.authenticated.UserDetailsApiV18
+import com.wire.kalium.network.api.v5.authenticated.UserDetailsApiV5
 import com.wire.kalium.network.kaliumLogger
 import com.wire.kalium.network.networkContainer.AuthenticatedNetworkContainer
 import com.wire.kalium.network.session.SessionManager
@@ -93,7 +92,7 @@ internal class ContactStatusApiTest : ApiTest() {
 
     @Test
     fun bulkProfilesRequestContactStatusOnlyFromV17() = runTest {
-        for (version in listOf(16, 17, 18)) {
+        for (version in listOf(16, 17)) {
             val params = ListUserRequest.qualifiedIds(listOf(profile.id))
             val client = mockAuthenticatedNetworkClient(
                 ListUsersResponseJson.v4.rawJson,
@@ -105,18 +104,14 @@ internal class ContactStatusApiTest : ApiTest() {
                     if (version >= 17) assertQueryParameter("include-contact-status", "true") else assertNoQueryParams()
                 }
             )
-            val api = when (version) {
-                16 -> UserDetailsApiV16(client)
-                17 -> UserDetailsApiV17(client)
-                else -> UserDetailsApiV18(client)
-            }
+            val api = if (version >= 17) UserDetailsApiV17(client) else UserDetailsApiV5(client)
             assertTrue(api.getMultipleUsers(params).isSuccessful())
         }
     }
 
     @Test
     fun singleProfilesNeverRequestContactStatus() = runTest {
-        for (version in listOf(16, 17, 18)) {
+        for (version in listOf(16, 17)) {
             val client = mockAuthenticatedNetworkClient(
                 KtxSerializer.json.encodeToString(profile),
                 HttpStatusCode.OK,
@@ -126,11 +121,7 @@ internal class ContactStatusApiTest : ApiTest() {
                     assertNoQueryParams()
                 }
             )
-            val api = when (version) {
-                16 -> UserDetailsApiV16(client)
-                17 -> UserDetailsApiV17(client)
-                else -> UserDetailsApiV18(client)
-            }
+            val api = if (version >= 17) UserDetailsApiV17(client) else UserDetailsApiV5(client)
             assertTrue(api.getUserInfo(profile.id).isSuccessful())
         }
     }
@@ -156,7 +147,7 @@ internal class ContactStatusApiTest : ApiTest() {
         assertTrue(user.isSuccessful())
         assertEquals(pending.contactStatus, user.value.contactStatus)
         val appsClient = mockAuthenticatedNetworkClient(KtxSerializer.json.encodeToString(listOf(pending)), HttpStatusCode.OK)
-        val apps = TeamsApiV17(appsClient).getTeamApps("team")
+        val apps = TeamsApiV15(appsClient).getTeamApps("team")
         assertTrue(apps.isSuccessful())
         assertEquals(pending.contactStatus, apps.value.single().contactStatus)
     }

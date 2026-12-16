@@ -27,7 +27,7 @@ import com.wire.kalium.network.utils.wrapRequest
 import io.ktor.client.request.get
 import io.ktor.client.request.parameter
 
-internal open class UserSearchApiV5 internal constructor(
+internal class UserSearchApiV5 internal constructor(
     private val authenticatedNetworkClient: AuthenticatedNetworkClient
 ) : UserSearchApi {
 

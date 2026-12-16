@@ -39,7 +39,7 @@ import io.ktor.client.request.setBody
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-internal open class LoginApiV5 internal constructor(
+internal class LoginApiV5 internal constructor(
     private val unauthenticatedNetworkClient: UnauthenticatedNetworkClient
 ) : LoginApi {
 

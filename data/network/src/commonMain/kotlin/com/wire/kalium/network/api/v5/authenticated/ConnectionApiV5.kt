@@ -33,7 +33,7 @@ import io.ktor.client.request.post
 import io.ktor.client.request.put
 import io.ktor.client.request.setBody
 
-internal open class ConnectionApiV5 internal constructor(private val authenticatedNetworkClient: AuthenticatedNetworkClient) :
+internal class ConnectionApiV5 internal constructor(private val authenticatedNetworkClient: AuthenticatedNetworkClient) :
     ConnectionApi {
 
     private val httpClient get() = authenticatedNetworkClient.httpClient

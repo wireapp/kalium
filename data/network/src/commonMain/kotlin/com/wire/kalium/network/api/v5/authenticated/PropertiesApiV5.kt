@@ -30,7 +30,7 @@ import io.ktor.client.request.put
 import io.ktor.client.request.setBody
 import kotlinx.serialization.json.JsonObject
 
-internal open class PropertiesApiV5 internal constructor(
+internal class PropertiesApiV5 internal constructor(
     private val authenticatedNetworkClient: AuthenticatedNetworkClient,
 ) : PropertiesApi {
 
