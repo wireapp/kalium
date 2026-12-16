@@ -1159,5 +1159,44 @@
     <ID>Wrapping:ValidateUserHandleUseCaseTest.kt$ValidateUserHandleUseCaseTest$validateUserHandleUseCase( "1234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890" + "1234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890" + "123456789012345678901234567890123456789012345678901234567890" ) is ValidateUserHandleResult.Invalid.TooLong</ID>
     <ID>Wrapping:VerifyBackupUseCaseTest.kt$VerifyBackupUseCaseTest.Arrangement$(</ID>
     <ID>Wrapping:VerifyBackupUseCaseTest.kt$VerifyBackupUseCaseTest.Arrangement$(data.map { source(it.second) to it.second.name }, outputSink)</ID>
+    <ID>OneShotFlowReadRule:AnswerCallUseCase.kt$AnswerCallUseCaseImpl$observeOngoingAndIncomingCalls().first()</ID>
+    <ID>OneShotFlowReadRule:AppleAccountRuntime.kt$AppleAccountRuntime$database.conversationDAO.observeUnreadConversationBadgeCount().first()</ID>
+    <ID>OneShotFlowReadRule:AppleNotificationProcessor.kt$com.wire.kalium.persistence.client.ClientRegistrationStorageImpl(database.metadataDAO) .observeHasConsumableNotifications().first()</ID>
+    <ID>OneShotFlowReadRule:CheckConversationInviteCodeUseCase.kt$CheckConversationInviteCodeUseCase$conversationRepository.observeIsUserMember( conversationId, selfUserId ).first()</ID>
+    <ID>OneShotFlowReadRule:CheckConversationLeaveConditionsUseCase.kt$CheckConversationLeaveConditionsUseCaseImpl$conversationRepository.observeConversationMembers(conversationId).firstOrNull()</ID>
+    <ID>OneShotFlowReadRule:CheckConversationLeaveConditionsUseCase.kt$CheckConversationLeaveConditionsUseCaseImpl$observeEligibleMembers(conversationId).firstOrNull()</ID>
+    <ID>OneShotFlowReadRule:CheckOneToOneConversationIsReadyUseCase.kt$CheckOneToOneConversationIsReadyUseCaseImpl$conversationRepository.observeOneToOneConversationWithOtherUser(otherUserId).first()</ID>
+    <ID>OneShotFlowReadRule:ClientRegistrationStorageImpl.kt$ClientRegistrationStorageImpl$observeRegisteredClientId().first()</ID>
+    <ID>OneShotFlowReadRule:Command.kt$Command.Jump$userSession.conversations.observeConversationListDetailsWithEvents( fromArchive = true, conversationFilter = ConversationFilter.All ).first()</ID>
+    <ID>OneShotFlowReadRule:DebugScope.kt$DebugScope$conversationRepository.observeLegalHoldStatus(it).first()</ID>
+    <ID>OneShotFlowReadRule:DeletedConversationEventHandler.kt$DeletedConversationEventHandlerImpl$userRepository.observeUser(it).firstOrNull()</ID>
+    <ID>OneShotFlowReadRule:EnrollE2EIUseCase.kt$EnrollE2EIUseCaseImpl$conversationRepository.observeConversationList().first()</ID>
+    <ID>OneShotFlowReadRule:EventRepository.kt$EventDataSource$clientRegistrationStorage.observeHasConsumableNotifications().firstOrNull()</ID>
+    <ID>OneShotFlowReadRule:IsSelfATeamMemberUseCase.kt$IsSelfATeamMemberUseCaseImpl$observe().first()</ID>
+    <ID>OneShotFlowReadRule:IsSelfUserViewerOnConversationUseCase.kt$IsSelfUserViewerOnConversationUseCase$conversationRepository .observeConversationDetailsById(conversationId) .map { it.getOrElse(null) } .first()</ID>
+    <ID>OneShotFlowReadRule:KaliumNSEReceiver.kt$KaliumNSEReceiver$runtime.database.messageDAO.observeNotificationRemovalCandidates( request.deliveredNotifications.map { it.messageId }.distinct() ).first()</ID>
+    <ID>OneShotFlowReadRule:KaliumShareSender.kt$KaliumShareSender$runtime.database.eventDAO.observeUnprocessedEvents(limit = 1).first()</ID>
+    <ID>OneShotFlowReadRule:LegalHoldHandler.kt$LegalHoldHandlerImpl$conversationRepository.observeIsUserMember(conversationId, selfUserId).first()</ID>
+    <ID>OneShotFlowReadRule:LegalHoldHandler.kt$LegalHoldHandlerImpl$conversationRepository.observeLegalHoldStatus(conversationId).first()</ID>
+    <ID>OneShotFlowReadRule:LegalHoldHandler.kt$LegalHoldHandlerImpl$observeLegalHoldStateForUser(userId).firstOrNull()</ID>
+    <ID>OneShotFlowReadRule:MLSWelcomeEventHandler.kt$MLSWelcomeEventHandlerImpl$conversationRepository.observeConversationDetailsById(conversationId) .first()</ID>
+    <ID>OneShotFlowReadRule:MeetingDeleteEventHandler.kt$MeetingDeleteEventHandlerImpl$userRepository.observeUser(it).firstOrNull()</ID>
+    <ID>OneShotFlowReadRule:MeetingMemberAddEventHandler.kt$MeetingMemberAddEventHandlerImpl$userRepository.observeUser(it).firstOrNull()</ID>
+    <ID>OneShotFlowReadRule:MeetingUpdateEventHandler.kt$MeetingUpdateEventHandlerImpl$userRepository.observeUser(it).firstOrNull()</ID>
+    <ID>OneShotFlowReadRule:MemberLeaveEventHandler.kt$MemberLeaveEventHandlerImpl$userRepository.observeUser(event.removedBy).firstOrNull()</ID>
+    <ID>OneShotFlowReadRule:MembersToMentionUseCase.kt$MembersToMentionUseCase$observeConversationMembers(conversationId).first()</ID>
+    <ID>OneShotFlowReadRule:MessageScope.kt$MessageScope$conversationRepository.observeLegalHoldStatus(it).first()</ID>
+    <ID>OneShotFlowReadRule:ReceivedConversationHandler.kt$ReceivedConversationHandler$database.memberDAO.observeConversationMembers(connection.qualifiedConversationId).first()</ID>
+    <ID>OneShotFlowReadRule:SaveNotificationTokenUseCase.kt$SaveNotificationTokenUseCaseImpl$observeValidAccounts() .first()</ID>
+    <ID>OneShotFlowReadRule:ScheduleNewAssetMessageUseCase.kt$observeFileSharingStatus().firstOrNull()</ID>
+    <ID>OneShotFlowReadRule:ShareBlock.kt$conversationDAO.observeDegradedConversationNotified(conversation.id).first()</ID>
+    <ID>OneShotFlowReadRule:ShareBlock.kt$conversationDAO.observeLegalHoldStatusChangeNotified(conversation.id).first()</ID>
+    <ID>OneShotFlowReadRule:ShareExtensionServing.kt$ComposerSending$conversations.observeConversationDetailsById(conversationId).first()</ID>
+    <ID>OneShotFlowReadRule:UpdateConversationAccessRoleUseCase.kt$UpdateConversationAccessRoleUseCaseImpl$conversationGroupRepository.observeGuestRoomLink(conversationId).first()</ID>
+    <ID>OneShotFlowReadRule:UserPropertyRepository.kt$LinkPreviewsPropertyDataSource$userConfigRepository.observeLinkPreviewsEnabled() .firstOrNull()</ID>
+    <ID>OneShotFlowReadRule:UserSearchApiWrapper.kt$UserSearchApiWrapperImpl$memberDAO.observeConversationMembers( qualifiedID = conversationMembersExcluded.toDao() ).firstOrNull()</ID>
+    <ID>OneShotFlowReadRule:UserSessionScopeExtensions.kt$conversations.observeConversationMembers(conversationId).first()</ID>
+    <ID>ReturnCount:OneShotFlowReadRule.kt$OneShotFlowReadRule$override fun visitQualifiedExpression(expression: KtQualifiedExpression)</ID>
+    <ID>ReturnCount:OneShotFlowReadRule.kt$OneShotFlowReadRule$private fun KtExpression.findObserveSource(): String?</ID>
   </CurrentIssues>
 </SmellBaseline>
