@@ -48,7 +48,77 @@ public data class MessageListItem(
     public val reactions: List<MessageListReaction>,
     public val deliveryFailures: MessageListDeliveryFailures,
     public val cursor: MessageTimelineCursor,
-)
+    /** Client writing time in epoch milliseconds, if supplied. [date] remains the timeline sort time. */
+    public val clientCreatedAtMillis: Long? = null,
+) {
+    /** Preserves the constructor used by previously compiled SDK consumers. */
+    @Suppress("LongParameterList")
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.WARNING)
+    public constructor(
+        id: String,
+        conversationId: ConversationId,
+        date: Instant,
+        sender: MessageListUser,
+        senderClientId: String?,
+        status: Message.Status,
+        editDate: Instant?,
+        expirationData: Message.ExpirationData?,
+        expectsReadConfirmation: Boolean,
+        content: MessageListContent,
+        reactions: List<MessageListReaction>,
+        deliveryFailures: MessageListDeliveryFailures,
+        cursor: MessageTimelineCursor,
+    ) : this(
+        id = id,
+        conversationId = conversationId,
+        date = date,
+        sender = sender,
+        senderClientId = senderClientId,
+        status = status,
+        editDate = editDate,
+        expirationData = expirationData,
+        expectsReadConfirmation = expectsReadConfirmation,
+        content = content,
+        reactions = reactions,
+        deliveryFailures = deliveryFailures,
+        cursor = cursor,
+        clientCreatedAtMillis = null,
+    )
+
+    /** Preserve the original copy descriptors and keep the writing time on copies. */
+    @Suppress("LongParameterList")
+    @Deprecated("Retained for binary compatibility", level = DeprecationLevel.WARNING)
+    public fun copy(
+        id: String = this.id,
+        conversationId: ConversationId = this.conversationId,
+        date: Instant = this.date,
+        sender: MessageListUser = this.sender,
+        senderClientId: String? = this.senderClientId,
+        status: Message.Status = this.status,
+        editDate: Instant? = this.editDate,
+        expirationData: Message.ExpirationData? = this.expirationData,
+        expectsReadConfirmation: Boolean = this.expectsReadConfirmation,
+        content: MessageListContent = this.content,
+        reactions: List<MessageListReaction> = this.reactions,
+        deliveryFailures: MessageListDeliveryFailures = this.deliveryFailures,
+        cursor: MessageTimelineCursor = this.cursor,
+    ): MessageListItem = copy(
+        id = id,
+        conversationId = conversationId,
+        date = date,
+        sender = sender,
+        senderClientId = senderClientId,
+        status = status,
+        editDate = editDate,
+        expirationData = expirationData,
+        expectsReadConfirmation = expectsReadConfirmation,
+        content = content,
+        reactions = reactions,
+        deliveryFailures = deliveryFailures,
+        cursor = cursor,
+        clientCreatedAtMillis = clientCreatedAtMillis,
+    )
+}
 
 /** Display fields shared by sender, member-event and delivery-failure rendering. */
 public data class MessageListUser(
