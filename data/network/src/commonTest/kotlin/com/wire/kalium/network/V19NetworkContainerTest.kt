@@ -6,7 +6,7 @@
 package com.wire.kalium.network
 
 import com.wire.kalium.api.TEST_BACKEND_CONFIG
-import com.wire.kalium.api.TestSessionManagerV0
+import com.wire.kalium.api.TestSessionManager
 import com.wire.kalium.mocks.responses.conversation.ConversationResponseJson
 import com.wire.kalium.network.api.authenticated.meeting.CreateMeetingRequest
 import com.wire.kalium.network.api.authenticated.meeting.MeetingTypeDTO
@@ -54,7 +54,7 @@ class V19NetworkContainerTest {
         var calls = 0
         val engine = MockEngine { request ->
             val body = Json.parseToJsonElement(assertIs<TextContent>(request.body).text).jsonObject
-            assertEquals("Bearer ${TestSessionManagerV0.SESSION.accessToken}", request.headers[HttpHeaders.Authorization])
+            assertEquals("Bearer ${TestSessionManager.SESSION.accessToken}", request.headers[HttpHeaders.Authorization])
             assertEquals("immediate", body.getValue("type").jsonPrimitive.content)
             assertEquals("Europe/Warsaw", body.getValue("tzid").jsonPrimitive.content)
             when (calls++) {
@@ -71,7 +71,7 @@ class V19NetworkContainerTest {
             }
             respond(response, headers = headersOf(HttpHeaders.ContentType, "application/json"))
         }
-        val manager = object : SessionManager by TestSessionManagerV0() {
+        val manager = object : SessionManager by TestSessionManager() {
             override fun serverConfig() = TEST_BACKEND_CONFIG.copy(
                 metaData = TEST_BACKEND_CONFIG.metaData.copy(commonApiVersion = ApiVersionDTO.Valid(19))
             )

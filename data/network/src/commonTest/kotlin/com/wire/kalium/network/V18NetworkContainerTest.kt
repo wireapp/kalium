@@ -19,7 +19,7 @@
 package com.wire.kalium.network
 
 import com.wire.kalium.api.TEST_BACKEND_CONFIG
-import com.wire.kalium.api.TestSessionManagerV0
+import com.wire.kalium.api.TestSessionManager
 import com.wire.kalium.network.api.authenticated.conversation.AddConversationMembersRequest
 import com.wire.kalium.network.api.model.ConversationId
 import com.wire.kalium.network.api.model.UserId
@@ -70,7 +70,7 @@ class V18NetworkContainerTest {
         val engine = MockEngine { request ->
             assertEquals(HttpMethod.Put, request.method)
             assertEquals("/v18/conversations/wire.com/conversation/members", request.url.encodedPath)
-            assertEquals("Bearer ${TestSessionManagerV0.SESSION.accessToken}", request.headers[HttpHeaders.Authorization])
+            assertEquals("Bearer ${TestSessionManager.SESSION.accessToken}", request.headers[HttpHeaders.Authorization])
             val expected = Json.parseToJsonElement(
                 """{"qualified_users":[{"id":"member","domain":"wire.com"}],"conversation_role":"wire_member"}"""
             )
@@ -222,7 +222,7 @@ class V18NetworkContainerTest {
         version: Int = config.metaData.commonApiVersion.version,
         block: suspend (AuthenticatedNetworkContainer) -> Unit,
     ) {
-        val manager = object : SessionManager by TestSessionManagerV0() {
+        val manager = object : SessionManager by TestSessionManager() {
             override fun serverConfig() = config.copy(metaData = config.metaData.copy(commonApiVersion = ApiVersionDTO.Valid(version)))
             override fun proxyCredentials() = null
         }

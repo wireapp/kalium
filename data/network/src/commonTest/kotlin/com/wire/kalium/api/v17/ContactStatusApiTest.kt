@@ -19,7 +19,7 @@ package com.wire.kalium.api.v17
 
 import com.wire.kalium.api.ApiTest
 import com.wire.kalium.api.TEST_BACKEND_CONFIG
-import com.wire.kalium.api.TestSessionManagerV0
+import com.wire.kalium.api.TestSessionManager
 import com.wire.kalium.mocks.responses.ListUsersResponseJson
 import com.wire.kalium.network.DevelopmentApiVersions
 import com.wire.kalium.network.SupportedApiVersions
@@ -66,7 +66,7 @@ internal class ContactStatusApiTest : ApiTest() {
             val config = TEST_BACKEND_CONFIG.copy(
                 metaData = TEST_BACKEND_CONFIG.metaData.copy(commonApiVersion = ApiVersionDTO.Valid(version))
             )
-            val manager = object : SessionManager by TestSessionManagerV0() {
+            val manager = object : SessionManager by TestSessionManager() {
                 override fun serverConfig() = config
                 override fun proxyCredentials() = null
             }
