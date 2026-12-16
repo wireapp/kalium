@@ -23,10 +23,12 @@ import com.wire.kalium.common.logger.kaliumLogger
 import com.wire.kalium.logic.data.sync.InMemoryIncrementalSyncRepository
 import com.wire.kalium.logic.data.sync.IncrementalSyncRepository
 import com.wire.kalium.logic.data.sync.IncrementalSyncStatus
+import com.wire.kalium.logic.fakes.network.FakeNetworkStateObserver
 import com.wire.kalium.logic.util.ExponentialDurationHelper
+import com.wire.kalium.logic.util.ExponentialDurationHelperImpl
 import com.wire.kalium.logic.util.flowThatFailsOnFirstTime
+import com.wire.kalium.network.CurrentNetwork
 import com.wire.kalium.network.NetworkState
-import com.wire.kalium.network.NetworkStateObserver
 import io.mockative.Mock
 import io.mockative.any
 import io.mockative.coEvery
@@ -45,12 +47,18 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.consumeAsFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import okio.IOException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 class IncrementalSyncManagerTest {
@@ -303,7 +311,116 @@ class IncrementalSyncManagerTest {
         assertEquals(IncrementalSyncStatus.Pending, arrangement.incrementalSyncRepository.incrementalSyncState.first())
     }
 
-    private class Arrangement {
+    @Test
+    fun givenDnsIsNotReadyImmediately_whenNetworkReconnects_thenShouldRetryWithMinimumDelay() = runTest {
+        val networkState = MutableStateFlow<NetworkState>(NetworkState.NotConnected)
+        var attempts = 0
+        val workerFlow = flow<EventSource> {
+            attempts++
+            if (attempts <= 2) throw IOException("DNS is not ready")
+        }
+        val (arrangement, incrementalSyncManager) = Arrangement(
+            exponentialDurationHelperOverride = ExponentialDurationHelperImpl(1.seconds, 10.minutes),
+            configureDefaultExponentialDuration = false,
+        )
+            .withWorkerReturning(workerFlow)
+            .withRecoveringFromFailure()
+            .withNetworkState(networkState)
+            .arrange()
+
+        incrementalSyncManager.performSyncFlow().test {
+            awaitItem()
+            runCurrent()
+            assertEquals(
+                1.seconds,
+                (arrangement.incrementalSyncRepository.incrementalSyncState.first() as IncrementalSyncStatus.Failed).retryDelay
+            )
+
+            networkState.value = NetworkState.ConnectedWithInternet
+            runCurrent()
+
+            assertEquals(2, attempts)
+            assertEquals(
+                1.seconds,
+                (arrangement.incrementalSyncRepository.incrementalSyncState.first() as IncrementalSyncStatus.Failed).retryDelay
+            )
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun givenBackoffHasGrown_whenAnotherValidatedNetworkBecomesAvailable_thenShouldRetryRightAway() = runTest {
+        val currentNetwork = MutableStateFlow<CurrentNetwork?>(WIFI)
+        var attempts = 0
+        val workerFlow = flow {
+            attempts++
+            if (currentNetwork.value == WIFI) throw IOException("The backend is not reachable through Wi-Fi")
+            emit(EventSource.LIVE)
+            awaitCancellation()
+        }
+        val (arrangement, incrementalSyncManager) = Arrangement(
+            exponentialDurationHelperOverride = ExponentialDurationHelperImpl(1.seconds, 10.minutes),
+            configureDefaultExponentialDuration = false,
+        )
+            .withWorkerReturning(workerFlow)
+            .withRecoveringFromFailure()
+            .withCurrentNetwork(currentNetwork)
+            .arrange()
+        val syncJob = incrementalSyncManager.performSyncFlow().launchIn(backgroundScope)
+        runCurrent()
+        repeat(3) {
+            advanceTimeBy(arrangement.failedState().retryDelay)
+            runCurrent()
+        }
+        assertEquals(8.seconds, arrangement.failedState().retryDelay)
+        val attemptsOnWifi = attempts
+
+        // Moving to mobile data keeps the network state ConnectedWithInternet; only the current network changes.
+        currentNetwork.value = CELLULAR
+        runCurrent()
+
+        assertEquals(attemptsOnWifi + 1, attempts)
+        assertEquals(IncrementalSyncStatus.Live, arrangement.incrementalSyncRepository.incrementalSyncState.first())
+        syncJob.cancel()
+    }
+
+    @Test
+    fun givenNetworkChangesWhileAnAttemptRuns_whenThatAttemptFails_thenShouldRetryRightAway() = runTest {
+        val currentNetwork = MutableStateFlow<CurrentNetwork?>(WIFI)
+        var attempts = 0
+        val workerFlow = flow {
+            attempts++
+            if (attempts == 1) {
+                currentNetwork.value = CELLULAR
+                throw IOException("The Wi-Fi connection was lost")
+            }
+            emit(EventSource.LIVE)
+            awaitCancellation()
+        }
+        val (arrangement, incrementalSyncManager) = Arrangement(configureDefaultExponentialDuration = false)
+            .withWorkerReturning(workerFlow)
+            .withRecoveringFromFailure()
+            .withNextExponentialDuration(10.minutes)
+            .withCurrentNetwork(currentNetwork)
+            .arrange()
+
+        val syncJob = incrementalSyncManager.performSyncFlow().launchIn(backgroundScope)
+        runCurrent()
+
+        assertEquals(2, attempts)
+        assertEquals(IncrementalSyncStatus.Live, arrangement.incrementalSyncRepository.incrementalSyncState.first())
+        syncJob.cancel()
+    }
+
+    private class Arrangement(
+        exponentialDurationHelperOverride: ExponentialDurationHelper? = null,
+        private val configureDefaultExponentialDuration: Boolean = true,
+    ) {
+
+        @Mock
+        private val mockedExponentialDurationHelper = mock(ExponentialDurationHelper::class)
+
+        val exponentialDurationHelper: ExponentialDurationHelper = exponentialDurationHelperOverride ?: mockedExponentialDurationHelper
 
         @Mock
         val incrementalSyncWorker = mock(IncrementalSyncWorker::class)
@@ -313,16 +430,13 @@ class IncrementalSyncManagerTest {
         @Mock
         val incrementalSyncRecoveryHandler = mock(IncrementalSyncRecoveryHandler::class)
 
-        @Mock
-        val networkStateObserver: NetworkStateObserver = mock(NetworkStateObserver::class)
-
-        @Mock
-        val exponentialDurationHelper: ExponentialDurationHelper =
-            mock(ExponentialDurationHelper::class)
+        val networkStateObserver = FakeNetworkStateObserver()
 
         init {
             withNetworkState(MutableStateFlow(NetworkState.ConnectedWithInternet))
-            withNextExponentialDuration(1.seconds)
+            if (configureDefaultExponentialDuration) {
+                withNextExponentialDuration(1.seconds)
+            }
         }
 
         suspend fun withWorkerReturning(sourceFlow: Flow<EventSource>) = apply {
@@ -340,17 +454,19 @@ class IncrementalSyncManagerTest {
             }
         }
 
-        suspend fun withRetryDelayNeverEnding() = apply {
-            coEvery {
-                networkStateObserver.delayUntilConnectedWithInternetAgain(any())
-            }.invokes { _ -> awaitCancellation() }
+        fun withRetryDelayNeverEnding() = apply {
+            networkStateObserver.reconnectWaitOverride = { awaitCancellation() }
         }
 
         fun withNetworkState(networkStateFlow: StateFlow<NetworkState>) = apply {
-            every {
-                networkStateObserver.observeNetworkState()
-            }.returns(networkStateFlow)
+            networkStateObserver.networkStateFlow = networkStateFlow
         }
+
+        fun withCurrentNetwork(currentNetworkFlow: StateFlow<CurrentNetwork?>) = apply {
+            networkStateObserver.currentNetworkFlow = currentNetworkFlow
+        }
+
+        suspend fun failedState() = assertIs<IncrementalSyncStatus.Failed>(incrementalSyncRepository.incrementalSyncState.first())
 
         fun withNextExponentialDuration(duration: Duration) = apply {
             every {
@@ -366,5 +482,10 @@ class IncrementalSyncManagerTest {
             exponentialDurationHelper = exponentialDurationHelper,
             userScopedLogger = kaliumLogger
         )
+    }
+
+    private companion object {
+        val WIFI = CurrentNetwork("wifi", CurrentNetwork.Type.WIFI, hasInternetAccess = true)
+        val CELLULAR = CurrentNetwork("cellular", CurrentNetwork.Type.CELLULAR, hasInternetAccess = true)
     }
 }

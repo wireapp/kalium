@@ -27,6 +27,7 @@ import com.wire.kalium.logic.data.sync.IncrementalSyncRepository
 import com.wire.kalium.logic.data.sync.IncrementalSyncStatus
 import com.wire.kalium.logic.sync.SyncExceptionHandler
 import com.wire.kalium.logic.sync.SyncType
+import com.wire.kalium.logic.sync.delayBeforeSyncRetry
 import com.wire.kalium.logic.sync.provideNewSyncManagerLogger
 import com.wire.kalium.logic.sync.slow.SlowSyncManager
 import com.wire.kalium.logic.util.ExponentialDurationHelper
@@ -104,7 +105,7 @@ internal fun IncrementalSyncManager(
 
     private val logger = userScopedLogger.withFeatureId(SYNC).withTextTag("IncrementalSyncManager")
 
-    private fun coroutineExceptionHandler(onRetry: suspend () -> Unit) = SyncExceptionHandler(
+    private fun coroutineExceptionHandler(attemptNetworkId: String?, onRetry: suspend () -> Unit) = SyncExceptionHandler(
         onCancellation = {
             logger.i("Cancellation exception handled in SyncExceptionHandler for IncrementalSyncManager")
             withContext(NonCancellable) {
@@ -120,9 +121,7 @@ internal fun IncrementalSyncManager(
                 )
 
                 incrementalSyncRecoveryHandler.recover(failure = failure) {
-                    logger.i("Triggering delay($delay) and waiting for reconnection")
-                    networkStateObserver.delayUntilConnectedWithInternetAgain(delay)
-                    logger.i("Delay and waiting for connection finished - retrying")
+                    networkStateObserver.delayBeforeSyncRetry(delay, exponentialDurationHelper, logger, attemptNetworkId)
                     onRetry()
                 }
             } catch (cancelled: CancellationException) {
@@ -134,8 +133,6 @@ internal fun IncrementalSyncManager(
             }
         }
     )
-
-    private val exceptionHandler = coroutineExceptionHandler { doIncrementalSync() }
 
     override fun performSyncFlow(): Flow<IncrementalSyncStatus> = channelFlow {
         coroutineScope {
@@ -151,8 +148,11 @@ internal fun IncrementalSyncManager(
         }
     }
 
+    /** [attemptNetworkId]: the network this attempt starts on. If it fails, switching to another network wakes the retry. */
     @Suppress("TooGenericExceptionCaught")
-    private suspend fun doIncrementalSync(): Unit = try {
+    private suspend fun doIncrementalSync(
+        attemptNetworkId: String? = networkStateObserver.observeCurrentNetwork().value?.id,
+    ): Unit = try {
         incrementalSyncWorker
             .processEventsFlow()
             .cancellable()
@@ -178,6 +178,6 @@ internal fun IncrementalSyncManager(
         incrementalSyncRepository.updateIncrementalSyncState(IncrementalSyncStatus.Pending)
         logger.i("IncrementalSync stopped.")
     } catch (t: Throwable) {
-        exceptionHandler.handleException(t)
+        coroutineExceptionHandler(attemptNetworkId) { doIncrementalSync() }.handleException(t)
     }
 }

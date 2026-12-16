@@ -30,6 +30,7 @@ import com.wire.kalium.logic.feature.session.token.AccessTokenRefresherFactory
 import com.wire.kalium.logic.framework.TestUser
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.logic.data.conversation.ClientId
+import com.wire.kalium.logic.test_util.TestNetworkException
 import com.wire.kalium.network.api.base.authenticated.AccessTokenApi
 import com.wire.kalium.network.api.model.QualifiedID
 import com.wire.kalium.network.api.model.SessionDTO
@@ -45,6 +46,7 @@ import io.mockative.coVerify
 import io.mockative.eq
 import io.mockative.every
 import io.mockative.mock
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.test.Test
@@ -64,6 +66,19 @@ class SessionManagerTest {
         assertFailsWith<FailureToRefreshTokenException> {
             sessionManager.updateToken(arrangement.accessTokenApi, "egal")
         }
+    }
+
+    @Test
+    fun givenInvalidCredentialsOnRefresh_whenRefreshingToken_thenShouldExpireSessionWithoutRetryableFailure() = runTest {
+        val failure = NetworkFailure.ServerMiscommunication(TestNetworkException.invalidCredentials)
+        val (arrangement, sessionManager) = arrange {
+            withTokenRefresherResult(Either.Left(failure))
+        }
+
+        assertFailsWith<CancellationException> {
+            sessionManager.updateToken(arrangement.accessTokenApi, "refreshToken")
+        }
+        assertEquals(listOf(LogoutReason.SESSION_EXPIRED), arrangement.logoutReasons)
     }
 
     @Test
@@ -195,7 +210,8 @@ class SessionManagerTest {
         @Mock
         private val tokenStorage = mock(AuthTokenStorage::class)
 
-        private val logout = { _: LogoutReason -> }
+        val logoutReasons = mutableListOf<LogoutReason>()
+        private val logout = { reason: LogoutReason -> logoutReasons += reason }
 
         @Mock
         private val serverConfigMapper = mock(ServerConfigMapper::class)
