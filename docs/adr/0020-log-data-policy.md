@@ -1,4 +1,4 @@
-# 18. Log data policy
+# 20. Log data policy
 
 Date: 2026-11-25. Revised 2026-12-16: hosts, domains and URL paths are logged in clear.
 
@@ -51,4 +51,4 @@ A short prefix is still real data, and 7 characters narrow an ID a lot. We accep
 
 Retained logs, meaning files already on devices and in support bundles, are not covered. Each application decides how to treat them.
 
-Existing code that logs more than the table allows is a bug against this ADR. The sanitizing code and the tests that enforce the table follow in separate changes.
+Existing code that logs more than the table allows is a bug against this ADR. For example, the JSON body redactor does not hint IDs yet. The sanitizing code and the tests that enforce the table follow in separate changes.
