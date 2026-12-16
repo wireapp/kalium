@@ -20,8 +20,9 @@ package com.wire.kalium.logic.sync.incremental
 
 import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.common.error.NetworkFailure
+import com.wire.kalium.common.error.StorageFailure
 import com.wire.kalium.common.functional.Either
-import com.wire.kalium.common.functional.flatMap
+import com.wire.kalium.common.functional.fold
 import com.wire.kalium.common.functional.onFailure
 import com.wire.kalium.common.functional.onSuccess
 import com.wire.kalium.common.logger.kaliumLogger
@@ -50,6 +51,8 @@ import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
+import kotlinx.datetime.Clock
+import kotlinx.datetime.Instant
 import kotlinx.datetime.toInstant
 
 /**
@@ -75,6 +78,7 @@ internal interface EventGatherer {
 internal class EventGathererImpl(
     private val eventRepository: EventRepository,
     private val serverTimeHandler: ServerTimeHandler = ServerTimeHandlerImpl(),
+    private val clock: Clock = Clock.System,
     logger: KaliumLogger = kaliumLogger,
 ) : EventGatherer {
 
@@ -83,15 +87,17 @@ internal class EventGathererImpl(
     override val currentSource: StateFlow<EventSource> get() = _currentSource.asStateFlow()
 
     private val offlineEventBuffer = EventProcessingHistory()
+
+    // Set when gathering starts without a last processed event ID because the notification stream was empty.
+    private var emptyNotificationStreamConnectingAt: Instant? = null
     private val logger = logger.withFeatureId(SYNC)
 
     override suspend fun gatherEvents(): Flow<EventEnvelope> = flow {
         offlineEventBuffer.clear()
         _currentSource.value = EventSource.PENDING
+        emptyNotificationStreamConnectingAt = null
         try {
-            eventRepository.lastProcessedEventId().flatMap {
-                eventRepository.liveEvents()
-            }.onSuccess { webSocketEventFlow ->
+            liveEventsFromLastProcessedEvent().onSuccess { webSocketEventFlow ->
                 emitEvents(webSocketEventFlow)
             }.onFailure {
                 // throw so it is handled by coroutineExceptionHandler
@@ -101,6 +107,36 @@ internal class EventGathererImpl(
             // When it ends or fails (e.g. the websocket closed), reset source back to PENDING,
             // so the next attempt doesn't start from a stale LIVE.
             _currentSource.value = EventSource.PENDING
+        }
+    }
+
+    private suspend fun liveEventsFromLastProcessedEvent(): Either<CoreFailure, Flow<WebSocketEvent<EventEnvelope>>> =
+        eventRepository.lastProcessedEventId().fold({ failure ->
+            when {
+                failure !is StorageFailure.DataNotFound -> Either.Left(failure)
+                eventRepository.hasRecentEmptyNotificationStreamMarker(clock.now()) -> {
+                    // Pending events are fetched from the beginning of the stream.
+                    emptyNotificationStreamConnectingAt = clock.now()
+                    eventRepository.liveEvents()
+                }
+                // last processed event ID not found, perform slow sync again to get it
+                else -> Either.Left(CoreFailure.SyncEventOrClientNotFound)
+            }
+        }, {
+            eventRepository.liveEvents()
+        })
+
+    /**
+     * If the pending events still provide no cursor, the marker is refreshed so its age measures
+     * time spent offline, not time since the last slow sync.
+     */
+    private suspend fun refreshEmptyNotificationStreamMarkerIfNeeded() {
+        val connectingAt = emptyNotificationStreamConnectingAt ?: return
+        emptyNotificationStreamConnectingAt = null
+        val hasNoCursor = eventRepository.lastProcessedEventId().fold({ it is StorageFailure.DataNotFound }, { false })
+        if (hasNoCursor) {
+            eventRepository.markNotificationStreamEmpty(connectingAt)
+                .onFailure { logger.w("Unable to refresh the empty notification stream marker: $it") }
         }
     }
 
@@ -175,6 +211,7 @@ internal class EventGathererImpl(
                 emit(it)
             }
         logger.i("Offline events collection finished. Collecting Live events.")
+        refreshEmptyNotificationStreamMarkerIfNeeded()
         _currentSource.value = EventSource.LIVE
     }
 
