@@ -454,16 +454,8 @@ abstract interface com.wire.kalium.logic.feature.auth/ValidateUserHandleUseCase 
     abstract fun invoke(kotlin/String): com.wire.kalium.logic.feature.auth/ValidateUserHandleResult // com.wire.kalium.logic.feature.auth/ValidateUserHandleUseCase.invoke|invoke(kotlin.String){}[0]
 }
 
-abstract interface com.wire.kalium.logic.feature.backup/CreateBackupUseCase { // com.wire.kalium.logic.feature.backup/CreateBackupUseCase|null[0]
-    abstract suspend fun invoke(kotlin/String): com.wire.kalium.logic.feature.backup/CreateBackupResult // com.wire.kalium.logic.feature.backup/CreateBackupUseCase.invoke|invoke(kotlin.String){}[0]
-}
-
 abstract interface com.wire.kalium.logic.feature.backup/CreateMPBackupUseCase { // com.wire.kalium.logic.feature.backup/CreateMPBackupUseCase|null[0]
     abstract suspend fun invoke(kotlin/String, kotlin/Function1<kotlin/Float, kotlin/Unit>): com.wire.kalium.logic.feature.backup/CreateBackupResult // com.wire.kalium.logic.feature.backup/CreateMPBackupUseCase.invoke|invoke(kotlin.String;kotlin.Function1<kotlin.Float,kotlin.Unit>){}[0]
-}
-
-abstract interface com.wire.kalium.logic.feature.backup/RestoreBackupUseCase { // com.wire.kalium.logic.feature.backup/RestoreBackupUseCase|null[0]
-    abstract suspend fun invoke(okio/Path, kotlin/String?): com.wire.kalium.logic.feature.backup/RestoreBackupResult // com.wire.kalium.logic.feature.backup/RestoreBackupUseCase.invoke|invoke(okio.Path;kotlin.String?){}[0]
 }
 
 abstract interface com.wire.kalium.logic.feature.backup/RestoreMPBackupUseCase { // com.wire.kalium.logic.feature.backup/RestoreMPBackupUseCase|null[0]
@@ -4610,19 +4602,8 @@ final class com.wire.kalium.logic.feature.auth/DomainLookupUseCase { // com.wire
     }
 }
 
-final class com.wire.kalium.logic.feature.backup/BackupScope { // com.wire.kalium.logic.feature.backup/BackupScope|null[0]
-    final val create // com.wire.kalium.logic.feature.backup/BackupScope.create|{}create[0]
-        final fun <get-create>(): com.wire.kalium.logic.feature.backup/CreateBackupUseCase // com.wire.kalium.logic.feature.backup/BackupScope.create.<get-create>|<get-create>(){}[0]
-    final val createUnEncryptedCopy // com.wire.kalium.logic.feature.backup/BackupScope.createUnEncryptedCopy|{}createUnEncryptedCopy[0]
-        final fun <get-createUnEncryptedCopy>(): com.wire.kalium.logic.feature.backup/CreateObfuscatedCopyUseCase // com.wire.kalium.logic.feature.backup/BackupScope.createUnEncryptedCopy.<get-createUnEncryptedCopy>|<get-createUnEncryptedCopy>(){}[0]
-    final val restore // com.wire.kalium.logic.feature.backup/BackupScope.restore|{}restore[0]
-        final fun <get-restore>(): com.wire.kalium.logic.feature.backup/RestoreBackupUseCase // com.wire.kalium.logic.feature.backup/BackupScope.restore.<get-restore>|<get-restore>(){}[0]
-    final val verify // com.wire.kalium.logic.feature.backup/BackupScope.verify|{}verify[0]
-        final fun <get-verify>(): com.wire.kalium.logic.feature.backup/VerifyBackupUseCase // com.wire.kalium.logic.feature.backup/BackupScope.verify.<get-verify>|<get-verify>(){}[0]
-}
-
 final class com.wire.kalium.logic.feature.backup/CreateObfuscatedCopyUseCase { // com.wire.kalium.logic.feature.backup/CreateObfuscatedCopyUseCase|null[0]
-    final suspend fun invoke(kotlin/String?): com.wire.kalium.logic.feature.backup/CreateBackupResult // com.wire.kalium.logic.feature.backup/CreateObfuscatedCopyUseCase.invoke|invoke(kotlin.String?){}[0]
+    final suspend fun invoke(): com.wire.kalium.logic.feature.backup/CreateBackupResult // com.wire.kalium.logic.feature.backup/CreateObfuscatedCopyUseCase.invoke|invoke(){}[0]
 }
 
 final class com.wire.kalium.logic.feature.backup/MultiPlatformBackupScope { // com.wire.kalium.logic.feature.backup/MultiPlatformBackupScope|null[0]
@@ -4630,6 +4611,8 @@ final class com.wire.kalium.logic.feature.backup/MultiPlatformBackupScope { // c
         final fun <get-create>(): com.wire.kalium.logic.feature.backup/CreateMPBackupUseCase // com.wire.kalium.logic.feature.backup/MultiPlatformBackupScope.create.<get-create>|<get-create>(){}[0]
     final val restore // com.wire.kalium.logic.feature.backup/MultiPlatformBackupScope.restore|{}restore[0]
         final fun <get-restore>(): com.wire.kalium.logic.feature.backup/RestoreMPBackupUseCase // com.wire.kalium.logic.feature.backup/MultiPlatformBackupScope.restore.<get-restore>|<get-restore>(){}[0]
+    final val verify // com.wire.kalium.logic.feature.backup/MultiPlatformBackupScope.verify|{}verify[0]
+        final fun <get-verify>(): com.wire.kalium.logic.feature.backup/VerifyBackupUseCase // com.wire.kalium.logic.feature.backup/MultiPlatformBackupScope.verify.<get-verify>|<get-verify>(){}[0]
 
     final fun restore(kotlinx.coroutines/CoroutineDispatcher): com.wire.kalium.logic.feature.backup/RestoreMPBackupUseCase // com.wire.kalium.logic.feature.backup/MultiPlatformBackupScope.restore|restore(kotlinx.coroutines.CoroutineDispatcher){}[0]
 }
@@ -6599,8 +6582,6 @@ final class com.wire.kalium.logic.feature/UserSessionScope : kotlinx.coroutines/
         final fun <get-apps>(): com.wire.kalium.logic.feature.app/AppScope // com.wire.kalium.logic.feature/UserSessionScope.apps.<get-apps>|<get-apps>(){}[0]
     final val authenticationScope // com.wire.kalium.logic.feature/UserSessionScope.authenticationScope|{}authenticationScope[0]
         final fun <get-authenticationScope>(): com.wire.kalium.logic.feature.auth/AuthenticationScope // com.wire.kalium.logic.feature/UserSessionScope.authenticationScope.<get-authenticationScope>|<get-authenticationScope>(){}[0]
-    final val backup // com.wire.kalium.logic.feature/UserSessionScope.backup|{}backup[0]
-        final fun <get-backup>(): com.wire.kalium.logic.feature.backup/BackupScope // com.wire.kalium.logic.feature/UserSessionScope.backup.<get-backup>|<get-backup>(){}[0]
     final val calls // com.wire.kalium.logic.feature/UserSessionScope.calls|{}calls[0]
         final fun <get-calls>(): com.wire.kalium.logic.feature.call/CallsScope // com.wire.kalium.logic.feature/UserSessionScope.calls.<get-calls>|<get-calls>(){}[0]
     final val cells // com.wire.kalium.logic.feature/UserSessionScope.cells|{}cells[0]
