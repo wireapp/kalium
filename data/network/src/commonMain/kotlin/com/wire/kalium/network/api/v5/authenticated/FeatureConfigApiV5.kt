@@ -19,8 +19,23 @@
 package com.wire.kalium.network.api.v5.authenticated
 
 import com.wire.kalium.network.AuthenticatedNetworkClient
-import com.wire.kalium.network.api.v4.authenticated.FeatureConfigApiV4
+import com.wire.kalium.network.api.authenticated.featureConfigs.FeatureConfigResponse
+import com.wire.kalium.network.api.base.authenticated.featureConfigs.FeatureConfigApi
+import com.wire.kalium.network.utils.NetworkResponse
+import com.wire.kalium.network.utils.wrapRequest
+import io.ktor.client.request.get
 
 internal open class FeatureConfigApiV5 internal constructor(
-    authenticatedNetworkClient: AuthenticatedNetworkClient
-) : FeatureConfigApiV4(authenticatedNetworkClient)
+    private val authenticatedNetworkClient: AuthenticatedNetworkClient
+) : FeatureConfigApi {
+    private val httpClient get() = authenticatedNetworkClient.httpClient
+
+    override suspend fun featureConfigs(): NetworkResponse<FeatureConfigResponse> =
+        wrapRequest {
+            httpClient.get(FEATURE_CONFIG)
+        }
+
+    companion object {
+        const val FEATURE_CONFIG = "feature-configs"
+    }
+}

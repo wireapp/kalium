@@ -18,8 +18,23 @@
 package com.wire.kalium.network.api.v5.unauthenticated
 
 import com.wire.kalium.network.UnauthenticatedNetworkClient
-import com.wire.kalium.network.api.v4.unauthenticated.DomainLookupApiV4
+import com.wire.kalium.network.api.base.unauthenticated.domainLookup.DomainLookupApi
+import com.wire.kalium.network.api.unauthenticated.domainLookup.DomainLookupResponse
+import com.wire.kalium.network.utils.NetworkResponse
+import com.wire.kalium.network.utils.wrapRequest
+import io.ktor.client.request.get
 
 internal open class DomainLookupApiV5 internal constructor(
-    unauthenticatedNetworkClient: UnauthenticatedNetworkClient
-) : DomainLookupApiV4(unauthenticatedNetworkClient)
+    private val unauthenticatedNetworkClient: UnauthenticatedNetworkClient
+) : DomainLookupApi {
+    private val httpClient get() = unauthenticatedNetworkClient.httpClient
+
+    override suspend fun lookup(domain: String): NetworkResponse<DomainLookupResponse> = wrapRequest {
+        httpClient.get("$CUSTOM_BACKEND_PATH/$BY_DOMAIN_PATH/$domain")
+    }
+
+    private companion object {
+        const val CUSTOM_BACKEND_PATH = "custom-backend"
+        const val BY_DOMAIN_PATH = "by-domain"
+    }
+}

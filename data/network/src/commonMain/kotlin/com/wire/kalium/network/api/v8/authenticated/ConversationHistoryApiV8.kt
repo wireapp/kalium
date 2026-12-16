@@ -18,6 +18,6 @@
 
 package com.wire.kalium.network.api.v8.authenticated
 
-import com.wire.kalium.network.api.v0.authenticated.ConversationHistoryApiV0
+import com.wire.kalium.network.api.v5.authenticated.ConversationHistoryApiV5
 
-internal open class ConversationHistoryApiV8 internal constructor() : ConversationHistoryApiV0()
+internal open class ConversationHistoryApiV8 internal constructor() : ConversationHistoryApiV5()

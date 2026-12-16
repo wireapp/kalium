@@ -1,6 +1,6 @@
 /*
  * Wire
- * Copyright (C) 2025 Wire Swiss GmbH
+ * Copyright (C) 2024 Wire Swiss GmbH
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -16,8 +16,15 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
 
-package com.wire.kalium.network.api.v4.authenticated
+package com.wire.kalium.network.api.model
 
-import com.wire.kalium.network.api.v0.authenticated.ConversationHistoryApiV0
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 
-internal open class ConversationHistoryApiV4 internal constructor() : ConversationHistoryApiV0()
+@Serializable
+data class JoinConversationRequestV4(
+    @SerialName("code") val code: String,
+    @SerialName("key") val key: String,
+    @SerialName("uri") val uri: String?,
+    @SerialName("password") val password: String?
+)

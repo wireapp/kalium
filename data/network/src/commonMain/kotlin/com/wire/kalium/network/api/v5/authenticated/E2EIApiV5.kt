@@ -19,7 +19,7 @@ package com.wire.kalium.network.api.v5.authenticated
 
 import com.wire.kalium.network.AuthenticatedNetworkClient
 import com.wire.kalium.network.api.authenticated.e2ei.AccessTokenResponse
-import com.wire.kalium.network.api.v4.authenticated.E2EIApiV4
+import com.wire.kalium.network.api.base.authenticated.e2ei.E2EIApi
 import com.wire.kalium.network.serialization.JoseJson
 import com.wire.kalium.network.utils.CustomErrors
 import com.wire.kalium.network.utils.NetworkResponse
@@ -34,7 +34,7 @@ import io.ktor.http.isSuccess
 
 internal open class E2EIApiV5 internal constructor(
     private val authenticatedNetworkClient: AuthenticatedNetworkClient
-) : E2EIApiV4() {
+) : E2EIApi {
     private val httpClient get() = authenticatedNetworkClient.httpClient
 
     override suspend fun getWireNonce(clientId: String): NetworkResponse<String> =

@@ -20,9 +20,87 @@ package com.wire.kalium.network.api.v5.authenticated
 
 import com.wire.kalium.network.AuthenticatedNetworkClient
 import com.wire.kalium.network.api.base.authenticated.message.EnvelopeProtoMapper
-import com.wire.kalium.network.api.v4.authenticated.MessageApiV4
+import com.wire.kalium.network.api.base.authenticated.message.MessageApi
+import com.wire.kalium.network.api.authenticated.message.MessagePriority
+import com.wire.kalium.network.api.authenticated.message.Parameters
+import com.wire.kalium.network.api.authenticated.message.QualifiedSendMessageResponse
+import com.wire.kalium.network.api.authenticated.message.UserToClientToEncMsgMap
+import com.wire.kalium.network.api.model.ConversationId
+import com.wire.kalium.network.exceptions.ProteusClientsChangedError
+import com.wire.kalium.network.serialization.XProtoBuf
+import com.wire.kalium.network.utils.NetworkResponse
+import com.wire.kalium.network.utils.wrapRequest
+import io.ktor.client.request.post
+import io.ktor.client.request.setBody
+import io.ktor.http.ContentType
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.contentType
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 
 internal open class MessageApiV5 internal constructor(
-    authenticatedNetworkClient: AuthenticatedNetworkClient,
-    envelopeProtoMapper: EnvelopeProtoMapper
-) : MessageApiV4(authenticatedNetworkClient, envelopeProtoMapper)
+    private val authenticatedNetworkClient: AuthenticatedNetworkClient,
+    private val envelopeProtoMapper: EnvelopeProtoMapper
+) : MessageApi {
+
+    private val httpClient get() = authenticatedNetworkClient.httpClient
+
+    @Serializable
+    internal data class RequestBody(
+        @SerialName("sender") val sender: String,
+        @SerialName("data") val data: String?,
+        @SerialName("native_push") val nativePush: Boolean,
+        @SerialName("recipients") val recipients: UserToClientToEncMsgMap,
+        @SerialName("transient") val transient: Boolean,
+        @SerialName("report_missing") var reportMissing: List<String>? = null,
+        @SerialName("native_priority") val priority: MessagePriority
+    )
+
+    private fun Parameters.DefaultParameters.toRequestBody(): RequestBody = RequestBody(
+        sender = this.sender,
+        data = this.data,
+        nativePush = this.nativePush,
+        recipients = this.recipients,
+        transient = this.transient,
+        priority = this.priority
+    )
+
+    override suspend fun qualifiedSendMessage(
+        parameters: Parameters.QualifiedDefaultParameters,
+        conversationId: ConversationId
+    ): NetworkResponse<QualifiedSendMessageResponse> = wrapRequest<QualifiedSendMessageResponse.MessageSent>(customErrorInterceptor = {
+        if (it.status != STATUS_CLIENTS_HAVE_CHANGED) null
+        else NetworkResponse.Error(
+            kException = ProteusClientsChangedError(
+                errorBody = it.parseBody()
+            )
+        )
+    }) {
+        httpClient.post("$PATH_CONVERSATIONS/${conversationId.domain}/${conversationId.value}/$PATH_PROTEUS_MESSAGE") {
+            setBody(envelopeProtoMapper.encodeToProtobuf(parameters))
+            contentType(ContentType.Application.XProtoBuf)
+        }
+    }
+
+    override suspend fun qualifiedBroadcastMessage(
+        parameters: Parameters.QualifiedDefaultParameters
+    ): NetworkResponse<QualifiedSendMessageResponse> = wrapRequest<QualifiedSendMessageResponse.MessageSent>(customErrorInterceptor = {
+        if (it.status != STATUS_CLIENTS_HAVE_CHANGED) null
+        else NetworkResponse.Error(kException = ProteusClientsChangedError(errorBody = it.parseBody()))
+    }) {
+        httpClient.post("$PATH_BROADCAST/$PATH_PROTEUS_MESSAGE") {
+            setBody(envelopeProtoMapper.encodeToProtobuf(parameters))
+            contentType(ContentType.Application.XProtoBuf)
+        }
+    }
+
+    private companion object {
+        val STATUS_CLIENTS_HAVE_CHANGED = HttpStatusCode(
+            412,
+            "Proteus clients have changed"
+        )
+        const val PATH_PROTEUS_MESSAGE = "proteus/messages"
+        const val PATH_CONVERSATIONS = "conversations"
+        const val PATH_BROADCAST = "broadcast"
+    }
+}

@@ -19,8 +19,50 @@
 package com.wire.kalium.network.api.v5.authenticated
 
 import com.wire.kalium.network.AuthenticatedNetworkClient
-import com.wire.kalium.network.api.v4.authenticated.ConnectionApiV4
+import com.wire.kalium.network.api.authenticated.connection.ConnectionDTO
+import com.wire.kalium.network.api.authenticated.connection.ConnectionResponse
+import com.wire.kalium.network.api.authenticated.connection.ConnectionStateDTO
+import com.wire.kalium.network.api.authenticated.connection.UpdateConnectionRequest
+import com.wire.kalium.network.api.base.authenticated.connection.ConnectionApi
+import com.wire.kalium.network.api.model.PaginationRequest
+import com.wire.kalium.network.api.model.UserId
+import com.wire.kalium.network.utils.NetworkResponse
+import com.wire.kalium.network.utils.wrapRequest
+import io.ktor.client.request.get
+import io.ktor.client.request.post
+import io.ktor.client.request.put
+import io.ktor.client.request.setBody
 
-internal open class ConnectionApiV5 internal constructor(
-    authenticatedNetworkClient: AuthenticatedNetworkClient
-) : ConnectionApiV4(authenticatedNetworkClient)
+internal open class ConnectionApiV5 internal constructor(private val authenticatedNetworkClient: AuthenticatedNetworkClient) :
+    ConnectionApi {
+
+    private val httpClient get() = authenticatedNetworkClient.httpClient
+
+    override suspend fun fetchSelfUserConnections(pagingState: String?): NetworkResponse<ConnectionResponse> =
+        wrapRequest {
+            httpClient.post(PATH_CONNECTIONS) {
+                setBody(PaginationRequest(pagingState = pagingState, size = MAX_CONNECTIONS_COUNT))
+            }
+        }
+
+    override suspend fun createConnection(userId: UserId): NetworkResponse<ConnectionDTO> = wrapRequest {
+        httpClient.post("$PATH_CONNECTIONS_ENDPOINTS/${userId.domain}/${userId.value}")
+    }
+
+    override suspend fun updateConnection(userId: UserId, connectionStatus: ConnectionStateDTO): NetworkResponse<ConnectionDTO> =
+        wrapRequest {
+            httpClient.put("$PATH_CONNECTIONS_ENDPOINTS/${userId.domain}/${userId.value}") {
+                setBody(UpdateConnectionRequest(connectionStatus))
+            }
+        }
+
+    override suspend fun userConnectionInfo(userId: UserId): NetworkResponse<ConnectionDTO> = wrapRequest {
+        httpClient.get("$PATH_CONNECTIONS_ENDPOINTS/${userId.domain}/${userId.value}")
+    }
+
+    private companion object {
+        const val PATH_CONNECTIONS = "list-connections"
+        const val PATH_CONNECTIONS_ENDPOINTS = "connections"
+        const val MAX_CONNECTIONS_COUNT = 500
+    }
+}

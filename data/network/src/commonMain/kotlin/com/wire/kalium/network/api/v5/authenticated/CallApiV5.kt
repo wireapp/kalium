@@ -19,8 +19,28 @@
 package com.wire.kalium.network.api.v5.authenticated
 
 import com.wire.kalium.network.AuthenticatedNetworkClient
-import com.wire.kalium.network.api.v4.authenticated.CallApiV4
+import com.wire.kalium.network.api.base.authenticated.CallApi
+import com.wire.kalium.network.utils.NetworkResponse
+import com.wire.kalium.network.utils.wrapRequest
+import io.ktor.client.request.get
+import io.ktor.client.request.parameter
 
-internal open class CallApiV5 internal constructor(
-    authenticatedNetworkClient: AuthenticatedNetworkClient
-) : CallApiV4(authenticatedNetworkClient)
+internal open class CallApiV5 internal constructor(private val authenticatedNetworkClient: AuthenticatedNetworkClient) :
+    CallApi {
+
+    private val httpClient get() = authenticatedNetworkClient.httpClient
+
+    override suspend fun getCallConfig(limit: Int?): NetworkResponse<String> =
+        wrapRequest {
+            httpClient.get("$PATH_CALLS/$PATH_CONFIG") {
+                limit?.let { parameter(QUERY_KEY_LIMIT, it) }
+            }
+        }
+
+    private companion object {
+        const val PATH_CALLS = "calls"
+        const val PATH_CONFIG = "config/v2"
+
+        const val QUERY_KEY_LIMIT = "limit"
+    }
+}
