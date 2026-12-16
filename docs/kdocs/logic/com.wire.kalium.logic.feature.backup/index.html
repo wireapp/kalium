@@ -38,10 +38,11 @@
             </a>        <button class="navigation-controls--btn navigation-controls--btn_toc ui-kit_mobile-only" id="toc-toggle" type="button">Toggle table of contents
         </button>
         <div class="navigation-controls--break ui-kit_mobile-only"></div>
-        <div class="library-version" id="library-version">86d1582
+        <div class="library-version" id="library-version">dc69e7a
         </div>
         <div class="navigation-controls">
         <ul class="filter-section filter-section_loading" id="filter-section" aria-label="Target filter">
+                <button class="platform-tag platform-selector jvm-like" data-active="" aria-pressed="true" data-filter=":logic/androidMain">android</button>
                 <button class="platform-tag platform-selector common-like" data-active="" aria-pressed="true" data-filter=":logic/commonMain">common</button>
             <div class="dropdown filter-section--dropdown" data-role="dropdown" id="filter-section-dropdown">
                 <button class="button button_dropdown filter-section--dropdown-toggle" role="combobox" data-role="dropdown-toggle" aria-controls="platform-tags-listbox" aria-haspopup="listbox" aria-expanded="false" aria-label="Toggle source sets"></button>
@@ -51,6 +52,13 @@
                             <i class="ui-kit-icon ui-kit-icon_cross"></i>
                         </button>
                     </div>
+                        <li role="option" class="dropdown--option platform-selector-option jvm-like" tabindex="0">
+                            <label class="checkbox">
+                                <input type="checkbox" class="checkbox--input" id=":logic/androidMain" data-filter=":logic/androidMain">
+                                <span class="checkbox--icon"></span>
+                                android
+                            </label>
+                        </li>
                         <li role="option" class="dropdown--option platform-selector-option common-like" tabindex="0">
                             <label class="checkbox">
                                 <input type="checkbox" class="checkbox--input" id=":logic/commonMain" data-filter=":logic/commonMain">
@@ -89,13 +97,13 @@
         </nav>
         <div id="resizer" class="resizer" data-item-type="BAR"></div>
         <div id="main" data-item-type="SECTION" role="main">
-<div class="main-content" data-page-type="package" id="content" pageids="logic::com.wire.kalium.logic.feature.backup////PointingToDeclaration//1670827543">
+<div class="main-content" data-page-type="package" id="content" pageids="logic::com.wire.kalium.logic.feature.backup////PointingToDeclaration//1589482400">
   <div class="breadcrumbs"><a href="../index.html">logic</a><span class="delimiter">/</span><span class="current">com.wire.kalium.logic.feature.backup</span></div>
   <div class="cover ">
     <h1 class="cover"><span><span>Package-level</span></span> <span><span>declarations</span></span></h1>
   </div>
   <div class="tabbedcontent">
-    <div class="tabs-section" tabs-section="tabs-section"><button class="section-tab" data-active="" data-togglable="TYPE">Types</button><button class="section-tab" data-togglable="FUNCTION,EXTENSION_FUNCTION">Functions</button></div>
+    <div class="tabs-section" tabs-section="tabs-section"><button class="section-tab" data-active="" data-togglable="TYPE">Types</button></div>
     <div class="tabs-section-body">
       <div data-togglable="TYPE">
         <h2 class="tableheader">Types</h2>
@@ -129,36 +137,6 @@
               </div>
             </div>
           </div>
-<a data-name="-168403934%2FClasslikes%2F1670827543" anchor-label="BackupMetadata" id="-168403934%2FClasslikes%2F1670827543" data-filterable-set=":logic/commonMain"></a>
-          <div class="table-row table-row_content" data-filterable-current=":logic/commonMain" data-filterable-set=":logic/commonMain">
-            <div class="main-subrow keyValue ">
-              <div class=""><span class="inline-flex">
-                  <div><a href="-backup-metadata/index.html"><span>Backup</span><wbr><span><span>Metadata</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-168403934%2FClasslikes%2F1670827543"></span>
-                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
-                  </span></span></div>
-              <div>
-                <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":logic/commonMain"><div class="symbol monospace"><div class="block"><div class="block"><span class="token annotation builtin">@</span><span data-unresolved-link="kotlinx.serialization/Serializable///PointingToDeclaration/"><span class="token annotation builtin">Serializable</span></span></div></div><span class="token keyword">internal </span><span class="token keyword">data </span><span class="token keyword">class </span><a href="-backup-metadata/index.html">BackupMetadata</a><span class="token punctuation">(</span><span class="parameters "><span class="parameter "><span class="token keyword">val </span>platform<span class="token operator">: </span><span data-unresolved-link="kotlin/String///PointingToDeclaration/">String</span><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>version<span class="token operator">: </span><span data-unresolved-link="kotlin/String///PointingToDeclaration/">String</span><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>userId<span class="token operator">: </span><span data-unresolved-link="kotlin/String///PointingToDeclaration/">String</span><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>creationTime<span class="token operator">: </span><span data-unresolved-link="kotlin/String///PointingToDeclaration/">String</span><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>clientId<span class="token operator">: </span><span data-unresolved-link="kotlin/String///PointingToDeclaration/">String</span><span class="token operator">?</span></span></span><span class="token punctuation">)</span></div></div></div>
-                </div>
-              </div>
-            </div>
-          </div>
-<a data-name="-2041845731%2FClasslikes%2F1670827543" anchor-label="BackupScope" id="-2041845731%2FClasslikes%2F1670827543" data-filterable-set=":logic/commonMain"></a>
-          <div class="table-row table-row_content" data-filterable-current=":logic/commonMain" data-filterable-set=":logic/commonMain">
-            <div class="main-subrow keyValue ">
-              <div class=""><span class="inline-flex">
-                  <div><a href="-backup-scope/index.html"><span>Backup</span><wbr><span><span>Scope</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-2041845731%2FClasslikes%2F1670827543"></span>
-                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
-                  </span></span></div>
-              <div>
-                <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":logic/commonMain"><div class="symbol monospace"><span class="token keyword">class </span><a href="-backup-scope/index.html">BackupScope</a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">userId<span class="token operator">: </span><a href="../../logic/com.wire.kalium.logic.data.user/-user-id/index.html">UserId</a><span class="token punctuation">, </span></span><span class="parameter ">clientIdProvider<span class="token operator">: </span><a href="../com.wire.kalium.logic.data.id/-current-client-id-provider/index.html">CurrentClientIdProvider</a><span class="token punctuation">, </span></span><span class="parameter ">userRepository<span class="token operator">: </span><a href="../com.wire.kalium.logic.data.user/-user-repository/index.html">UserRepository</a><span class="token punctuation">, </span></span><span class="parameter ">kaliumFileSystem<span class="token operator">: </span><a href="../../logic/com.wire.kalium.logic.data.asset/-kalium-file-system/index.html">KaliumFileSystem</a><span class="token punctuation">, </span></span><span class="parameter ">userStorage<span class="token operator">: </span><span data-unresolved-link="com.wire.kalium.userstorage.di/UserStorage///PointingToDeclaration/">UserStorage</span><span class="token punctuation">, </span></span><span class="parameter "><span class="token keyword">val </span>globalPreferences<span class="token operator">: </span><a href="../../persistence/com.wire.kalium.persistence.kmm-settings/-global-pref-provider/index.html">GlobalPrefProvider</a></span></span><span class="token punctuation">)</span></div></div></div>
-                </div>
-              </div>
-            </div>
-          </div>
 <a data-name="-1679871528%2FClasslikes%2F1670827543" anchor-label="CreateBackupResult" id="-1679871528%2FClasslikes%2F1670827543" data-filterable-set=":logic/commonMain"></a>
           <div class="table-row table-row_content" data-filterable-current=":logic/commonMain" data-filterable-set=":logic/commonMain">
             <div class="main-subrow keyValue ">
@@ -170,36 +148,6 @@
               <div>
                 <div class="title">
                   <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":logic/commonMain"><div class="symbol monospace"><span class="token keyword">sealed </span><span class="token keyword">class </span><a href="-create-backup-result/index.html">CreateBackupResult</a></div></div></div>
-                </div>
-              </div>
-            </div>
-          </div>
-<a data-name="-784201706%2FClasslikes%2F1670827543" anchor-label="CreateBackupUseCase" id="-784201706%2FClasslikes%2F1670827543" data-filterable-set=":logic/commonMain"></a>
-          <div class="table-row table-row_content" data-filterable-current=":logic/commonMain" data-filterable-set=":logic/commonMain">
-            <div class="main-subrow keyValue ">
-              <div class=""><span class="inline-flex">
-                  <div><a href="-create-backup-use-case/index.html"><span>Create</span><wbr><span>Backup</span><wbr><span>Use</span><wbr><span><span>Case</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-784201706%2FClasslikes%2F1670827543"></span>
-                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
-                  </span></span></div>
-              <div>
-                <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":logic/commonMain"><div class="symbol monospace"><span class="token keyword">interface </span><a href="-create-backup-use-case/index.html">CreateBackupUseCase</a></div></div></div>
-                </div>
-              </div>
-            </div>
-          </div>
-<a data-name="1149976406%2FClasslikes%2F1670827543" anchor-label="CreateBackupUseCaseImpl" id="1149976406%2FClasslikes%2F1670827543" data-filterable-set=":logic/commonMain"></a>
-          <div class="table-row table-row_content" data-filterable-current=":logic/commonMain" data-filterable-set=":logic/commonMain">
-            <div class="main-subrow keyValue ">
-              <div class=""><span class="inline-flex">
-                  <div><a href="-create-backup-use-case-impl/index.html"><span>Create</span><wbr><span>Backup</span><wbr><span>Use</span><wbr><span>Case</span><wbr><span><span>Impl</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1149976406%2FClasslikes%2F1670827543"></span>
-                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
-                  </span></span></div>
-              <div>
-                <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":logic/commonMain"><div class="symbol monospace"><span class="token keyword">internal </span><span class="token keyword">class </span><a href="-create-backup-use-case-impl/index.html">CreateBackupUseCaseImpl</a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">userId<span class="token operator">: </span><a href="../../logic/com.wire.kalium.logic.data.user/-user-id/index.html">UserId</a><span class="token punctuation">, </span></span><span class="parameter ">clientIdProvider<span class="token operator">: </span><a href="../com.wire.kalium.logic.data.id/-current-client-id-provider/index.html">CurrentClientIdProvider</a><span class="token punctuation">, </span></span><span class="parameter ">userRepository<span class="token operator">: </span><a href="../com.wire.kalium.logic.data.user/-user-repository/index.html">UserRepository</a><span class="token punctuation">, </span></span><span class="parameter ">kaliumFileSystem<span class="token operator">: </span><a href="../../logic/com.wire.kalium.logic.data.asset/-kalium-file-system/index.html">KaliumFileSystem</a><span class="token punctuation">, </span></span><span class="parameter ">databaseExporter<span class="token operator">: </span><a href="../../persistence/com.wire.kalium.persistence.backup/-database-exporter/index.html">DatabaseExporter</a><span class="token punctuation">, </span></span><span class="parameter ">securityHelper<span class="token operator">: </span><a href="../com.wire.kalium.logic.util/-security-helper/index.html">SecurityHelper</a><span class="token punctuation">, </span></span><span class="parameter ">dispatchers<span class="token operator">: </span><span data-unresolved-link="com.wire.kalium.util/KaliumDispatcher///PointingToDeclaration/">KaliumDispatcher</span><span class="token operator"> = </span>KaliumDispatcherImpl<span class="token punctuation">, </span></span><span class="parameter ">idMapper<span class="token operator">: </span><a href="../../logic/com.wire.kalium.logic.data.id/-id-mapper/index.html">IdMapper</a><span class="token operator"> = </span>MapperProvider.idMapper()</span></span><span class="token punctuation">)</span> : <a href="-create-backup-use-case/index.html">CreateBackupUseCase</a></div></div></div>
                 </div>
               </div>
             </div>
@@ -244,7 +192,7 @@
                   </span></span></div>
               <div>
                 <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":logic/commonMain"><div class="symbol monospace"><span class="token keyword">class </span><a href="-create-obfuscated-copy-use-case/index.html">CreateObfuscatedCopyUseCase</a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">userId<span class="token operator">: </span><a href="../../logic/com.wire.kalium.logic.data.user/-user-id/index.html">UserId</a><span class="token punctuation">, </span></span><span class="parameter ">clientIdProvider<span class="token operator">: </span><a href="../com.wire.kalium.logic.data.id/-current-client-id-provider/index.html">CurrentClientIdProvider</a><span class="token punctuation">, </span></span><span class="parameter ">userRepository<span class="token operator">: </span><a href="../com.wire.kalium.logic.data.user/-user-repository/index.html">UserRepository</a><span class="token punctuation">, </span></span><span class="parameter ">kaliumFileSystem<span class="token operator">: </span><a href="../../logic/com.wire.kalium.logic.data.asset/-kalium-file-system/index.html">KaliumFileSystem</a><span class="token punctuation">, </span></span><span class="parameter ">obfuscatedCopyExporter<span class="token operator">: </span><a href="../../persistence/com.wire.kalium.persistence.backup/-obfuscated-copy-exporter/index.html">ObfuscatedCopyExporter</a><span class="token punctuation">, </span></span><span class="parameter ">dispatchers<span class="token operator">: </span><span data-unresolved-link="com.wire.kalium.util/KaliumDispatcher///PointingToDeclaration/">KaliumDispatcher</span><span class="token operator"> = </span>KaliumDispatcherImpl<span class="token punctuation">, </span></span><span class="parameter ">idMapper<span class="token operator">: </span><a href="../../logic/com.wire.kalium.logic.data.id/-id-mapper/index.html">IdMapper</a><span class="token operator"> = </span>MapperProvider.idMapper()</span></span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">Creates an obfuscated copy of the user's data. TO BE USED FOR DEBUGGING PURPOSES ONLY.</p></div></div></div>
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":logic/commonMain"><div class="symbol monospace"><span class="token keyword">class </span><a href="-create-obfuscated-copy-use-case/index.html">CreateObfuscatedCopyUseCase</a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">userRepository<span class="token operator">: </span><a href="../com.wire.kalium.logic.data.user/-user-repository/index.html">UserRepository</a><span class="token punctuation">, </span></span><span class="parameter ">obfuscatedCopyExporter<span class="token operator">: </span><a href="../../persistence/com.wire.kalium.persistence.backup/-obfuscated-copy-exporter/index.html">ObfuscatedCopyExporter</a><span class="token punctuation">, </span></span><span class="parameter ">archiveWriter<span class="token operator">: </span><a href="../com.wire.kalium.logic.feature.backup.legacy/-legacy-backup-archive-writer/index.html">LegacyBackupArchiveWriter</a><span class="token punctuation">, </span></span><span class="parameter ">dispatchers<span class="token operator">: </span><span data-unresolved-link="com.wire.kalium.util/KaliumDispatcher///PointingToDeclaration/">KaliumDispatcher</span><span class="token operator"> = </span>KaliumDispatcherImpl</span></span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">Creates a copy of the user's database with message content, link previews, drafts and asset keys replaced by random data, packed like an unencrypted legacy Android backup (see <code class="lang-kotlin">LegacyBackupArchive</code>). TO BE USED FOR DEBUGGING PURPOSES ONLY.</p></div></div></div>
                 </div>
               </div>
             </div>
@@ -275,36 +223,6 @@
               <div>
                 <div class="title">
                   <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":logic/commonMain"><div class="symbol monospace"><span class="token keyword">sealed </span><span class="token keyword">class </span><a href="-restore-backup-result/index.html">RestoreBackupResult</a></div></div></div>
-                </div>
-              </div>
-            </div>
-          </div>
-<a data-name="592287020%2FClasslikes%2F1670827543" anchor-label="RestoreBackupUseCase" id="592287020%2FClasslikes%2F1670827543" data-filterable-set=":logic/commonMain"></a>
-          <div class="table-row table-row_content" data-filterable-current=":logic/commonMain" data-filterable-set=":logic/commonMain">
-            <div class="main-subrow keyValue ">
-              <div class=""><span class="inline-flex">
-                  <div><a href="-restore-backup-use-case/index.html"><span>Restore</span><wbr><span>Backup</span><wbr><span>Use</span><wbr><span><span>Case</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="592287020%2FClasslikes%2F1670827543"></span>
-                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
-                  </span></span></div>
-              <div>
-                <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":logic/commonMain"><div class="symbol monospace"><span class="token keyword">interface </span><a href="-restore-backup-use-case/index.html">RestoreBackupUseCase</a></div></div></div>
-                </div>
-              </div>
-            </div>
-          </div>
-<a data-name="1564365164%2FClasslikes%2F1670827543" anchor-label="RestoreBackupUseCaseImpl" id="1564365164%2FClasslikes%2F1670827543" data-filterable-set=":logic/commonMain"></a>
-          <div class="table-row table-row_content" data-filterable-current=":logic/commonMain" data-filterable-set=":logic/commonMain">
-            <div class="main-subrow keyValue ">
-              <div class=""><span class="inline-flex">
-                  <div><a href="-restore-backup-use-case-impl/index.html"><span>Restore</span><wbr><span>Backup</span><wbr><span>Use</span><wbr><span>Case</span><wbr><span><span>Impl</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1564365164%2FClasslikes%2F1670827543"></span>
-                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
-                  </span></span></div>
-              <div>
-                <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":logic/commonMain"><div class="symbol monospace"><span class="token keyword">internal </span><span class="token keyword">class </span><a href="-restore-backup-use-case-impl/index.html">RestoreBackupUseCaseImpl</a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">databaseImporter<span class="token operator">: </span><a href="../../persistence/com.wire.kalium.persistence.backup/-database-importer/index.html">DatabaseImporter</a><span class="token punctuation">, </span></span><span class="parameter ">kaliumFileSystem<span class="token operator">: </span><a href="../../logic/com.wire.kalium.logic.data.asset/-kalium-file-system/index.html">KaliumFileSystem</a><span class="token punctuation">, </span></span><span class="parameter ">userId<span class="token operator">: </span><a href="../../logic/com.wire.kalium.logic.data.user/-user-id/index.html">UserId</a><span class="token punctuation">, </span></span><span class="parameter ">userRepository<span class="token operator">: </span><a href="../com.wire.kalium.logic.data.user/-user-repository/index.html">UserRepository</a><span class="token punctuation">, </span></span><span class="parameter ">currentClientIdProvider<span class="token operator">: </span><a href="../com.wire.kalium.logic.data.id/-current-client-id-provider/index.html">CurrentClientIdProvider</a><span class="token punctuation">, </span></span><span class="parameter ">dispatchers<span class="token operator">: </span><span data-unresolved-link="com.wire.kalium.util/KaliumDispatcher///PointingToDeclaration/">KaliumDispatcher</span><span class="token operator"> = </span>KaliumDispatcherImpl<span class="token punctuation">, </span></span><span class="parameter ">idMapper<span class="token operator">: </span><a href="../../logic/com.wire.kalium.logic.data.id/-id-mapper/index.html">IdMapper</a><span class="token operator"> = </span>MapperProvider.idMapper()</span></span><span class="token punctuation">)</span> : <a href="-restore-backup-use-case/index.html">RestoreBackupUseCase</a></div></div></div>
                 </div>
               </div>
             </div>
@@ -364,41 +282,39 @@
                   </span></span></div>
               <div>
                 <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":logic/commonMain"><div class="symbol monospace"><span class="token keyword">interface </span><a href="-verify-backup-use-case/index.html">VerifyBackupUseCase</a></div></div></div>
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":logic/commonMain"><div class="symbol monospace"><span class="token keyword">interface </span><a href="-verify-backup-use-case/index.html">VerifyBackupUseCase</a></div><div class="brief "><p class="paragraph">Checks a backup file before restoring it: its format, whether it needs a password, and whether it belongs to the self user.</p></div></div></div>
                 </div>
               </div>
             </div>
           </div>
-<a data-name="396917395%2FClasslikes%2F1670827543" anchor-label="VerifyBackupUseCaseImpl" id="396917395%2FClasslikes%2F1670827543" data-filterable-set=":logic/commonMain"></a>
-          <div class="table-row table-row_content" data-filterable-current=":logic/commonMain" data-filterable-set=":logic/commonMain">
+<a data-name="396917395%2FClasslikes%2F-1459096349" anchor-label="VerifyBackupUseCaseImpl" id="396917395%2FClasslikes%2F-1459096349" data-filterable-set=":logic/androidMain"></a>
+          <div class="table-row table-row_content" data-filterable-current=":logic/androidMain" data-filterable-set=":logic/androidMain">
             <div class="main-subrow keyValue ">
               <div class=""><span class="inline-flex">
                   <div><a href="-verify-backup-use-case-impl/index.html"><span>Verify</span><wbr><span>Backup</span><wbr><span>Use</span><wbr><span>Case</span><wbr><span><span>Impl</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="396917395%2FClasslikes%2F1670827543"></span>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="396917395%2FClasslikes%2F-1459096349"></span>
                     <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
                   </span></span></div>
               <div>
                 <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":logic/commonMain"><div class="symbol monospace"><span class="token keyword">internal </span><span class="token keyword">class </span><a href="-verify-backup-use-case-impl/index.html">VerifyBackupUseCaseImpl</a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">userId<span class="token operator">: </span><a href="../../logic/com.wire.kalium.logic.data.user/-user-id/index.html">UserId</a><span class="token punctuation">, </span></span><span class="parameter ">kaliumFileSystem<span class="token operator">: </span><a href="../../logic/com.wire.kalium.logic.data.asset/-kalium-file-system/index.html">KaliumFileSystem</a><span class="token punctuation">, </span></span><span class="parameter ">fileSystem<span class="token operator">: </span><span data-unresolved-link="okio/FileSystem///PointingToDeclaration/">FileSystem</span><span class="token operator"> = </span>FileSystem.SYSTEM<span class="token punctuation">, </span></span><span class="parameter ">backupImporterProvider<span class="token operator">: </span><a href="../com.wire.kalium.logic.feature.backup.provider/-m-p-backup-importer-provider/index.html">MPBackupImporterProvider</a><span class="token operator"> = </span>MPBackupImporterProviderImpl(fileSystem)<span class="token punctuation">, </span></span><span class="parameter ">dispatchers<span class="token operator">: </span><span data-unresolved-link="com.wire.kalium.util/KaliumDispatcher///PointingToDeclaration/">KaliumDispatcher</span><span class="token operator"> = </span>KaliumDispatcherImpl</span></span><span class="token punctuation">)</span> : <a href="-verify-backup-use-case/index.html">VerifyBackupUseCase</a></div></div></div>
+                  <div class="platform-hinted  with-platform-tabs" data-platform-hinted="data-platform-hinted">
+                    <div class="platform-bookmarks-row" data-toggle-list="data-toggle-list"><button class="platform-bookmark" data-filterable-current=":logic/androidMain" data-filterable-set=":logic/androidMain" data-active="" data-toggle=":logic/androidMain">android</button></div>
+<div class="content sourceset-dependent-content" data-active="" data-togglable=":logic/androidMain"><div class="symbol monospace"><span class="token keyword">internal </span><span class="token keyword">class </span><a href="-verify-backup-use-case-impl/index.html">VerifyBackupUseCaseImpl</a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">userId<span class="token operator">: </span><a href="../../logic/com.wire.kalium.logic.data.user/-user-id/index.html">UserId</a><span class="token punctuation">, </span></span><span class="parameter ">kaliumFileSystem<span class="token operator">: </span><a href="../../logic/com.wire.kalium.logic.data.asset/-kalium-file-system/index.html">KaliumFileSystem</a><span class="token punctuation">, </span></span><span class="parameter ">fileSystem<span class="token operator">: </span><span data-unresolved-link="okio/FileSystem///PointingToDeclaration/">FileSystem</span><span class="token operator"> = </span>FileSystem.SYSTEM<span class="token punctuation">, </span></span><span class="parameter ">verifyMpBackupFile<span class="token operator">: </span><a href="-verify-backup-use-case/index.html">VerifyBackupUseCase</a><span class="token operator"> = </span>VerifyMPBackupUseCaseImpl(userId, fileSystem)<span class="token punctuation">, </span></span><span class="parameter ">dispatchers<span class="token operator">: </span><span data-unresolved-link="com.wire.kalium.util/KaliumDispatcher///PointingToDeclaration/">KaliumDispatcher</span><span class="token operator"> = </span>KaliumDispatcherImpl</span></span><span class="token punctuation">)</span> : <a href="-verify-backup-use-case/index.html">VerifyBackupUseCase</a></div><div class="brief "><p class="paragraph">Tells a cross-platform backup from a legacy Android backup, so that the matching restore use case can be picked.</p></div></div>                  </div>
                 </div>
               </div>
             </div>
           </div>
-        </div>
-      </div>
-      <div data-togglable="EXTENSION_FUNCTION">
-        <h2 class="tableheader">Functions</h2>
-        <div class="table"><a data-name="-2115651832%2FFunctions%2F1670827543" anchor-label="isWebBackup" id="-2115651832%2FFunctions%2F1670827543" data-filterable-set=":logic/commonMain"></a>
+<a data-name="1627537078%2FClasslikes%2F1670827543" anchor-label="VerifyMPBackupUseCaseImpl" id="1627537078%2FClasslikes%2F1670827543" data-filterable-set=":logic/commonMain"></a>
           <div class="table-row table-row_content" data-filterable-current=":logic/commonMain" data-filterable-set=":logic/commonMain">
             <div class="main-subrow keyValue ">
               <div class=""><span class="inline-flex">
-                  <div><a href="is-web-backup.html"><span>is</span><wbr><span>Web</span><wbr><span><span>Backup</span></span></a></div>
-<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-2115651832%2FFunctions%2F1670827543"></span>
+                  <div><a href="-verify-m-p-backup-use-case-impl/index.html"><span>Verify</span><wbr><span>MPBackup</span><wbr><span>Use</span><wbr><span>Case</span><wbr><span><span>Impl</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1627537078%2FClasslikes%2F1670827543"></span>
                     <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
                   </span></span></div>
               <div>
                 <div class="title">
-                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":logic/commonMain"><div class="symbol monospace"><span class="token keyword">internal </span><span class="token keyword">fun </span><a href="-backup-metadata/index.html">BackupMetadata</a><span class="token punctuation">.</span><a href="is-web-backup.html"><span class="token function">isWebBackup</span></a><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token operator">: </span><span data-unresolved-link="kotlin/Boolean///PointingToDeclaration/">Boolean</span></div></div></div>
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":logic/commonMain"><div class="symbol monospace"><span class="token keyword">internal </span><span class="token keyword">class </span><a href="-verify-m-p-backup-use-case-impl/index.html">VerifyMPBackupUseCaseImpl</a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">userId<span class="token operator">: </span><a href="../../logic/com.wire.kalium.logic.data.user/-user-id/index.html">UserId</a><span class="token punctuation">, </span></span><span class="parameter ">fileSystem<span class="token operator">: </span><span data-unresolved-link="okio/FileSystem///PointingToDeclaration/">FileSystem</span><span class="token operator"> = </span>FileSystem.SYSTEM<span class="token punctuation">, </span></span><span class="parameter ">backupImporterProvider<span class="token operator">: </span><a href="../com.wire.kalium.logic.feature.backup.provider/-m-p-backup-importer-provider/index.html">MPBackupImporterProvider</a><span class="token operator"> = </span>MPBackupImporterProviderImpl(fileSystem)<span class="token punctuation">, </span></span><span class="parameter ">dispatchers<span class="token operator">: </span><span data-unresolved-link="com.wire.kalium.util/KaliumDispatcher///PointingToDeclaration/">KaliumDispatcher</span><span class="token operator"> = </span>KaliumDispatcherImpl</span></span><span class="token punctuation">)</span> : <a href="-verify-backup-use-case/index.html">VerifyBackupUseCase</a></div><div class="brief "><p class="paragraph">Recognizes cross-platform backups only; <code class="lang-kotlin">LegacyBackupScope.verify</code> also recognizes legacy Android backups.</p></div></div></div>
                 </div>
               </div>
             </div>

@@ -93,7 +93,7 @@ com.wire.kalium.cli
 com.wire.kalium.cli.commands
 module:cryptography
 com.wire.kalium.cryptography
-com.wire.kalium.cryptography.backup
+com.wire.kalium.cryptography.backup.legacy
 com.wire.kalium.cryptography.exceptions
 com.wire.kalium.cryptography.externals
 com.wire.kalium.cryptography.utils
@@ -167,6 +167,7 @@ com.wire.kalium.logic.feature.auth.autoVersioningAuth
 com.wire.kalium.logic.feature.auth.sso
 com.wire.kalium.logic.feature.auth.verification
 com.wire.kalium.logic.feature.backup
+com.wire.kalium.logic.feature.backup.legacy
 com.wire.kalium.logic.feature.backup.mapper
 com.wire.kalium.logic.feature.backup.provider
 com.wire.kalium.logic.feature.call
@@ -364,6 +365,7 @@ module:persistence
 com.wire.kalium.persistence
 com.wire.kalium.persistence.adapter
 com.wire.kalium.persistence.backup
+com.wire.kalium.persistence.backup.legacy
 com.wire.kalium.persistence.client
 com.wire.kalium.persistence.config
 com.wire.kalium.persistence.dao
