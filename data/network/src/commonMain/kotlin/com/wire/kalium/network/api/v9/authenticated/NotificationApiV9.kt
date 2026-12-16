@@ -46,14 +46,17 @@ import io.ktor.client.request.get
 import io.ktor.client.request.parameter
 import io.ktor.websocket.Frame
 import io.ktor.websocket.WebSocketSession
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.FlowCollector
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.consumeAsFlow
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.onCompletion
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.encodeToJsonElement
 
 internal open class NotificationApiV9 internal constructor(
@@ -62,7 +65,7 @@ internal open class NotificationApiV9 internal constructor(
     val serverLinks: ServerConfigDTO.Links
 ) : NotificationApiV8(authenticatedNetworkClient, authenticatedWebSocketClient, serverLinks) {
     private var session: WebSocketSession? = null
-    val mutex = Mutex()
+    private val mutex = Mutex()
 
     /**
      * Creates a new WebSocket session or returns an existing one.
@@ -135,38 +138,48 @@ internal open class NotificationApiV9 internal constructor(
     }
 
     private suspend fun FlowCollector<WebSocketEvent<ConsumableNotificationResponse>>.emitWebSocketEvents(
-        defaultClientWebSocketSession: WebSocketSession
+        openSession: WebSocketSession
     ) {
         val logger = kaliumLogger.withFeatureId(EVENT_RECEIVER)
-        logger.i("Websocket open")
-        emit(WebSocketEvent.Open(shouldProcessPendingEvents = false))
+        // Preserve the Close event for receive failures without emitting into a failed collector.
+        var closeCause: Throwable? = null
+        try {
+            logger.i("Websocket open")
+            emit(WebSocketEvent.Open(shouldProcessPendingEvents = false))
 
-        defaultClientWebSocketSession.incoming
-            .consumeAsFlow()
-            .onCompletion {
-                defaultClientWebSocketSession.cancel()
-                logger.w("Websocket Closed", it)
-                session?.cancel()
-                session = null
-                emit(WebSocketEvent.Close(it))
-            }
-            .collect { frame ->
-                logger.v("Websocket Received Frame: $frame")
-                when (frame) {
-                    is Frame.Binary -> {
-                        // assuming here the byteArray is an ASCII/UTF-8 character set
-                        val jsonString = frame.data.decodeToString()
+            openSession.incoming
+                .consumeAsFlow()
+                .map<Frame, WebSocketEvent<ConsumableNotificationResponse>> { frame ->
+                    logger.v("Websocket Received Frame: $frame")
+                    when (frame) {
+                        is Frame.Binary -> {
+                            // assuming here the byteArray is an ASCII/UTF-8 character set
+                            val jsonString = frame.data.decodeToString()
 
-                        logger.v("Binary frame content: '${deleteSensitiveItemsFromJson(jsonString)}'")
-                        val event = KtxSerializer.json.decodeFromString<ConsumableNotificationResponse>(jsonString)
-                        emit(WebSocketEvent.BinaryPayloadReceived(event))
-                    }
+                            logger.v("Binary frame content: '${deleteSensitiveItemsFromJson(jsonString)}'")
+                            val event = KtxSerializer.json.decodeFromString<ConsumableNotificationResponse>(jsonString)
+                            WebSocketEvent.BinaryPayloadReceived(event)
+                        }
 
-                    else -> {
-                        logger.v("Websocket frame not handled: $frame")
-                        emit(WebSocketEvent.NonBinaryPayloadReceived(frame.data))
+                        else -> {
+                            logger.v("Websocket frame not handled: $frame")
+                            WebSocketEvent.NonBinaryPayloadReceived(frame.data)
+                        }
                     }
                 }
+                .catch { closeCause = it }
+                .collect { emit(it) }
+        } finally {
+            // The collector may be cancelled while handling Open, before it reads any frames.
+            withContext(NonCancellable) {
+                mutex.withLock {
+                    if (session === openSession) session = null
+                }
+                openSession.cancel()
             }
+        }
+        logger.w("Websocket Closed", closeCause)
+        emit(WebSocketEvent.Close(closeCause))
+        closeCause?.let { throw it }
     }
 }

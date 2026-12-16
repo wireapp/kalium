@@ -38,7 +38,11 @@ import io.ktor.websocket.Frame
 import io.ktor.websocket.readText
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.ReceiveChannel
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.encodeToJsonElement
 import io.ktor.http.HttpStatusCode
@@ -46,7 +50,10 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
+import kotlin.test.assertSame
+import kotlin.test.assertTrue
 
 internal class NotificationApiV9Test : ApiTest() {
 
@@ -78,6 +85,67 @@ internal class NotificationApiV9Test : ApiTest() {
         val result = notificationsApi.consumeLiveEvents("some-client", "some-marker")
 
         assertIs<NetworkResponse.Error>(result)
+    }
+
+    @Test
+    fun cancellingWhileHandlingOpenReleasesTheSessionAndAllowsReconnection() = runTest {
+        val sessions = mutableListOf<Job>()
+        val websocket = AuthenticatedWebSocketClient(
+            MockEngine { error("No request expected") },
+            TEST_BEARER_AUTH_PROVIDER,
+            TEST_BACKEND_CONFIG,
+            kaliumLogger
+        ) { _, _ -> MockWebSocketSession(Job().also { sessions.add(it) }) }
+        val networkClient = mockAuthenticatedNetworkClient("", statusCode = HttpStatusCode.OK)
+        val api = NotificationApiV9(networkClient, websocket, TEST_BACKEND_CONFIG.links)
+        val events = assertIs<NetworkResponse.Success<Flow<WebSocketEvent<ConsumableNotificationResponse>>>>(
+            api.consumeLiveEvents("client", "marker")
+        ).value
+        val opened = CompletableDeferred<Unit>()
+        val collecting = launch {
+            events.collect {
+                assertIs<WebSocketEvent.Open<*>>(it)
+                opened.complete(Unit)
+                awaitCancellation()
+            }
+        }
+        opened.await()
+        collecting.cancelAndJoin()
+        assertTrue(sessions.single().isCancelled)
+        val ack = EventAcknowledgeRequest(AcknowledgeType.ACK, AcknowledgeData(7UL, false))
+        assertIs<NetworkResponse.Error>(api.acknowledgeEventsOnOpenSession("client", "marker", ack))
+
+        assertIs<WebSocketEvent.Open<*>>(events.first())
+        assertEquals(2, sessions.size)
+        assertTrue(sessions.last().isCancelled)
+    }
+
+    @Test
+    fun receiveFailureClosesTheSessionAndPropagatesTheCause() = runTest {
+        val job = Job()
+        val session = MockWebSocketSession(job)
+        val websocket = AuthenticatedWebSocketClient(
+            MockEngine { error("No request expected") },
+            TEST_BEARER_AUTH_PROVIDER,
+            TEST_BACKEND_CONFIG,
+            kaliumLogger
+        ) { _, _ -> session }
+        val networkClient = mockAuthenticatedNetworkClient("", statusCode = HttpStatusCode.OK)
+        val api = NotificationApiV9(networkClient, websocket, TEST_BACKEND_CONFIG.links)
+        val events = assertIs<NetworkResponse.Success<Flow<WebSocketEvent<ConsumableNotificationResponse>>>>(
+            api.consumeLiveEvents("client", "marker")
+        ).value
+        val failure = IllegalStateException("Disconnected")
+        (session.incoming as Channel<Frame>).close(failure)
+        val received = mutableListOf<WebSocketEvent<ConsumableNotificationResponse>>()
+        val thrown = assertFailsWith<IllegalStateException> {
+            events.collect { received.add(it) }
+        }
+        assertTrue(job.isCancelled)
+        assertEquals(2, received.size)
+        assertIs<WebSocketEvent.Open<*>>(received.first())
+        assertSame(thrown, assertIs<WebSocketEvent.Close<*>>(received.last()).cause)
+        assertEquals(failure.message, thrown.message)
     }
 
     @Test

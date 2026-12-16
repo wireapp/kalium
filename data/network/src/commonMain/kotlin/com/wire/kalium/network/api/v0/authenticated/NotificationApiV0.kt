@@ -55,6 +55,7 @@ import io.ktor.websocket.CloseReason
 import io.ktor.websocket.Frame
 import io.ktor.websocket.WebSocketSession
 import io.ktor.websocket.close
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.consumeAsFlow
@@ -128,7 +129,13 @@ internal open class NotificationApiV0 internal constructor(
                     setWSSUrl(Url(serverLinks.webSocket), PATH_AWAIT)
                     parameter(CLIENT_QUERY_KEY, clientId)
                 }
-                emitWebSocketEvents(webSocketSession)
+                try {
+                    emitWebSocketEvents(webSocketSession)
+                } catch (@Suppress("TooGenericExceptionCaught") failure: Throwable) {
+                    // Collection can stop during Open, before the incoming flow installs its close handler.
+                    webSocketSession.cancel()
+                    throw failure
+                }
             },
             headers = emptyMap(),
             httpCode = HttpStatusCode.OK.value

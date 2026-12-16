@@ -25,15 +25,21 @@ import com.wire.kalium.mocks.responses.NotificationEventsResponseJson
 import com.wire.kalium.network.AuthenticatedWebSocketClient
 import com.wire.kalium.network.api.authenticated.notification.EventContentDTO
 import com.wire.kalium.network.api.authenticated.notification.EventResponse
+import com.wire.kalium.network.api.authenticated.notification.EventResponseToStore
 import com.wire.kalium.network.api.authenticated.notification.NotificationResponse
 import com.wire.kalium.network.api.base.authenticated.notification.WebSocketEvent
 import com.wire.kalium.network.api.v0.authenticated.NotificationApiV0
 import com.wire.kalium.network.exceptions.KaliumException
+import com.wire.kalium.network.kaliumLogger
 import com.wire.kalium.network.tools.KtxSerializer
+import com.wire.kalium.network.utils.MockWebSocketSession
 import com.wire.kalium.network.utils.NetworkResponse
 import com.wire.kalium.network.utils.isSuccessful
+import io.ktor.client.engine.mock.MockEngine
 import io.ktor.http.HttpStatusCode
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -48,6 +54,28 @@ internal class NotificationApiV0Test : ApiTest() {
      * TODO: Actually mock WS with data
      */
     private fun fakeWebsocketClient(): AuthenticatedWebSocketClient = mockWebsocketClient()
+
+    @Test
+    fun stoppingCollectionDuringOpenReleasesTheLegacySocket() = runTest {
+        val job = Job()
+        val websocket = AuthenticatedWebSocketClient(
+            MockEngine { error("No request expected") },
+            TEST_BEARER_AUTH_PROVIDER,
+            TEST_BACKEND_CONFIG,
+            kaliumLogger
+        ) { _, _ -> MockWebSocketSession(job) }
+        val networkClient = mockAuthenticatedNetworkClient(
+            NotificationEventsResponseJson.notificationWithLastEvent,
+            statusCode = HttpStatusCode.OK
+        )
+        val api = NotificationApiV0(networkClient, websocket, TEST_BACKEND_CONFIG.links)
+        val events = assertIs<NetworkResponse.Success<Flow<WebSocketEvent<EventResponseToStore>>>>(
+            api.listenToLiveEvents("client")
+        ).value
+
+        assertIs<WebSocketEvent.Open<*>>(events.first())
+        assertTrue(job.isCancelled)
+    }
 
     @Test
     fun givenAValidRequest_whenGettingNotificationsByBatch_thenTheRequestShouldBeConfiguredCorrectly() = runTest {
