@@ -26,6 +26,8 @@ import com.wire.kalium.network.FailableRequests
 import com.wire.kalium.network.HttpTrafficObserver
 import com.wire.kalium.network.SupportedApiVersions
 import com.wire.kalium.network.UnboundNetworkClient
+import com.wire.kalium.network.WireClientInfo
+import com.wire.kalium.network.WireClientInfoProvider
 import com.wire.kalium.network.api.base.authenticated.AccessTokenApi
 import com.wire.kalium.network.api.base.authenticated.CallApi
 import com.wire.kalium.network.api.base.authenticated.GiphyApi
@@ -163,12 +165,14 @@ interface AuthenticatedNetworkContainer {
             mockWebSocketSession: WebSocketSession?,
             kaliumLogger: KaliumLogger,
             httpTrafficObserver: HttpTrafficObserver? = null,
+            wireClientInfo: WireClientInfo? = null,
         ): AuthenticatedNetworkContainer {
             val config = sessionManager.serverConfig()
             val version = config.metaData.commonApiVersion.version
             if (version !in SupportedApiVersions && version !in DevelopmentApiVersions) error("Unsupported version: $version")
 
             KaliumUserAgentProvider.setUserAgent(userAgent)
+            WireClientInfoProvider.set(wireClientInfo)
             val engine = mockEngine ?: defaultHttpEngine(
                 serverConfigDTOApiProxy = config.links.apiProxy,
                 proxyCredentials = sessionManager.proxyCredentials(),

@@ -21,6 +21,8 @@ package com.wire.kalium.network.networkContainer
 import com.wire.kalium.logger.KaliumLogger
 import com.wire.kalium.network.AuthenticatedNetworkClient
 import com.wire.kalium.network.HttpTrafficObserver
+import com.wire.kalium.network.WireClientInfo
+import com.wire.kalium.network.WireClientInfoProvider
 import com.wire.kalium.network.api.base.authenticated.SystemSettingsApi
 import com.wire.kalium.network.api.base.authenticated.SystemSettingsApiImpl
 import com.wire.kalium.network.api.model.ProxyCredentialsDTO
@@ -68,8 +70,10 @@ class TransientAuthenticatedNetworkContainer private constructor(
             mockEngine: HttpClientEngine?,
             kaliumLogger: KaliumLogger,
             httpTrafficObserver: HttpTrafficObserver? = null,
+            wireClientInfo: WireClientInfo? = null,
         ): TransientAuthenticatedNetworkContainer {
             KaliumUserAgentProvider.setUserAgent(userAgent)
+            WireClientInfoProvider.set(wireClientInfo)
 
             val engine = mockEngine ?: defaultHttpEngine(
                 serverConfigDTOApiProxy = serverConfigDTO.links.apiProxy,

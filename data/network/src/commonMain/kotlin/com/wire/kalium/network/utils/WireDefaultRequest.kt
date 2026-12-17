@@ -19,6 +19,7 @@
 package com.wire.kalium.network.utils
 
 import com.wire.kalium.network.api.unbound.configuration.ServerConfigDTO
+import com.wire.kalium.network.wireClientHeaders
 import io.ktor.client.HttpClientConfig
 import io.ktor.client.plugins.defaultRequest
 import io.ktor.client.request.header
@@ -31,6 +32,7 @@ import io.ktor.http.encodedPath
 fun HttpClientConfig<*>.installWireDefaultRequest(serverConfigDTO: ServerConfigDTO) {
     defaultRequest {
         header(HttpHeaders.ContentType, ContentType.Application.Json)
+        wireClientHeaders()
         with(serverConfigDTO) {
             val apiBaseUrl = Url(links.api)
             // enforce https as url protocol

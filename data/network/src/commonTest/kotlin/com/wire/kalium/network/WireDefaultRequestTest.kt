@@ -19,12 +19,15 @@
 package com.wire.kalium.network
 
 import com.wire.kalium.api.TEST_BACKEND_CONFIG
+import com.wire.kalium.network.api.base.unbound.versioning.VersionApiImpl
 import com.wire.kalium.network.utils.installWireDefaultRequest
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.request.get
+import io.ktor.http.Headers
 import io.ktor.http.URLProtocol
+import io.ktor.http.Url
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -48,5 +51,33 @@ class WireDefaultRequestTest {
                 engine.close()
             }
         }
+    }
+
+    @Test
+    fun wireClientHeadersReachWireBackendsOnly() = runTest {
+        val sent = mutableMapOf<String, Headers>()
+        val engine = MockEngine { request ->
+            sent[request.url.encodedPath] = request.headers
+            respond("{}")
+        }
+        val backend = HttpClient(engine) { installWireDefaultRequest(TEST_BACKEND_CONFIG) }
+        val unbound = HttpClient(engine)
+        WireClientInfoProvider.set(WireClientInfo("iOS", "5.0.0+1"))
+        try {
+            backend.get("self")
+            VersionApiImpl(unbound, false).fetchApiVersion(Url("https://wire.example/"))
+            unbound.get("https://media.example/gif")
+        } finally {
+            WireClientInfoProvider.info = null
+            backend.close()
+            unbound.close()
+            engine.close()
+        }
+        for (path in sent.keys.filter { it != "/gif" }) {
+            assertEquals(listOf("iOS"), sent.getValue(path).getAll("Wire-Client"), path)
+            assertEquals(listOf("5.0.0+1"), sent.getValue(path).getAll("Wire-Client-Version"), path)
+        }
+        assertEquals(null, sent.getValue("/gif")["Wire-Client"])
+        assertEquals(3, sent.size)
     }
 }
