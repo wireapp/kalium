@@ -22,6 +22,7 @@ import com.wire.kalium.network.AuthenticatedNetworkClient
 import com.wire.kalium.network.api.authenticated.asset.AssetMetadataRequest
 import com.wire.kalium.network.api.authenticated.asset.AssetResponse
 import com.wire.kalium.network.api.base.authenticated.asset.AssetApi
+import com.wire.kalium.network.api.model.UserId
 import com.wire.kalium.network.exceptions.KaliumException
 import com.wire.kalium.network.kaliumLogger
 import com.wire.kalium.network.utils.NetworkResponse
@@ -43,18 +44,19 @@ import io.ktor.http.isSuccess
 import io.ktor.utils.io.ByteReadChannel
 import io.ktor.utils.io.ByteWriteChannel
 import io.ktor.utils.io.close
-import io.ktor.utils.io.writeFully
 import io.ktor.utils.io.readAvailable
+import io.ktor.utils.io.writeFully
 import io.ktor.utils.io.writeStringUtf8
+import kotlin.coroutines.cancellation.CancellationException
 import okio.Buffer
 import okio.Sink
 import okio.Source
 import okio.buffer
 import okio.use
-import kotlin.coroutines.cancellation.CancellationException
 
 internal open class AssetApiV0 internal constructor(
-    private val authenticatedNetworkClient: AuthenticatedNetworkClient
+    private val authenticatedNetworkClient: AuthenticatedNetworkClient,
+    private val selfUserId: UserId
 ) : AssetApi {
 
     private val httpClient get() = authenticatedNetworkClient.httpClient
@@ -106,14 +108,13 @@ internal open class AssetApiV0 internal constructor(
         NetworkResponse.Error(KaliumException.GenericError(e))
     }
 
-    /**
-     * Build path for assets endpoint download.
-     * The case for using V3 is a fallback and should not happen.
-     */
-    protected open fun buildAssetsPath(assetId: String, assetDomain: String?): String = if (assetDomain.isNullOrBlank()) {
-        "$PATH_PUBLIC_ASSETS_V3/$assetId"
-    } else {
-        "$PATH_PUBLIC_ASSETS_V4/$assetDomain/$assetId"
+    protected open fun buildAssetsPath(assetId: String, assetDomain: String?): String {
+        val domain = if (assetDomain.isNullOrBlank()) {
+            selfUserId.domain
+        } else {
+            assetDomain
+        }
+        return "$PATH_ASSETS/$domain/$assetId"
     }
 
     protected open fun buildUploadMetaData(metadata: AssetMetadataRequest) = "{" +
@@ -127,7 +128,7 @@ internal open class AssetApiV0 internal constructor(
         encryptedDataSize: Long
     ): NetworkResponse<AssetResponse> =
         wrapRequest {
-            httpClient.post(PATH_PUBLIC_ASSETS_V3) {
+            httpClient.post(PATH_ASSETS) {
                 contentType(ContentType.MultiPart.Mixed)
                 setBody(
                     StreamAssetContent(
@@ -147,8 +148,7 @@ internal open class AssetApiV0 internal constructor(
         }
 
     private companion object {
-        const val PATH_PUBLIC_ASSETS_V3 = "assets/v3"
-        const val PATH_PUBLIC_ASSETS_V4 = "assets/v4"
+        const val PATH_ASSETS = "assets"
         const val HEADER_ASSET_TOKEN = "Asset-Token"
     }
 }

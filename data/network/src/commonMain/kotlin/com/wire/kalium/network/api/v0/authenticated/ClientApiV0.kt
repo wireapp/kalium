@@ -19,7 +19,6 @@
 package com.wire.kalium.network.api.v0.authenticated
 
 import com.wire.kalium.network.AuthenticatedNetworkClient
-import com.wire.kalium.network.api.base.authenticated.client.ClientApi
 import com.wire.kalium.network.api.authenticated.client.ClientDTO
 import com.wire.kalium.network.api.authenticated.client.ClientsOfUsersResponse
 import com.wire.kalium.network.api.authenticated.client.ListClientsOfUsersRequest
@@ -28,6 +27,7 @@ import com.wire.kalium.network.api.authenticated.client.SimpleClientResponse
 import com.wire.kalium.network.api.authenticated.client.UpdateClientCapabilitiesRequest
 import com.wire.kalium.network.api.authenticated.client.UpdateClientMlsPublicKeysRequest
 import com.wire.kalium.network.api.authenticated.teams.PasswordRequest
+import com.wire.kalium.network.api.base.authenticated.client.ClientApi
 import com.wire.kalium.network.api.model.ApiModelMapper
 import com.wire.kalium.network.api.model.ApiModelMapperImpl
 import com.wire.kalium.network.api.model.PushTokenBody
@@ -58,7 +58,7 @@ internal open class ClientApiV0 internal constructor(
 
     override suspend fun listClientsOfUsers(userIds: List<UserId>): NetworkResponse<Map<UserId, List<SimpleClientResponse>>> =
         wrapRequest<ClientsOfUsersResponse> {
-            httpClient.post("$PATH_USERS/$PATH_LIST_CLIENTS/v2") {
+            httpClient.post("$PATH_USERS/$PATH_LIST_CLIENTS") {
                 setBody(ListClientsOfUsersRequest(userIds))
             }
         }.mapSuccess { response ->

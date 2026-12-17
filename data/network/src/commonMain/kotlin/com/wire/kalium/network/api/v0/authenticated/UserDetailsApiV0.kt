@@ -25,7 +25,6 @@ import com.wire.kalium.network.api.base.authenticated.userDetails.UserDetailsApi
 import com.wire.kalium.network.api.model.UserId
 import com.wire.kalium.network.api.model.UserProfileDTO
 import com.wire.kalium.network.utils.NetworkResponse
-import com.wire.kalium.network.utils.mapSuccess
 import com.wire.kalium.network.utils.wrapRequest
 import io.ktor.client.request.get
 import io.ktor.client.request.post
@@ -37,15 +36,12 @@ internal open class UserDetailsApiV0 internal constructor(
 
     protected val httpClient get() = authenticatedNetworkClient.httpClient
 
-    override suspend fun getMultipleUsers(users: ListUserRequest): NetworkResponse<ListUsersDTO> {
-        return wrapRequest<List<UserProfileDTO>> {
+    override suspend fun getMultipleUsers(users: ListUserRequest): NetworkResponse<ListUsersDTO> =
+        wrapRequest<ListUsersDTO> {
             httpClient.post(PATH_LIST_USERS) {
                 setBody(users)
             }
-        }.mapSuccess {
-            ListUsersDTO(usersFailed = emptyList(), usersFound = it)
         }
-    }
 
     override suspend fun getUserInfo(userId: UserId): NetworkResponse<UserProfileDTO> {
         return wrapRequest {

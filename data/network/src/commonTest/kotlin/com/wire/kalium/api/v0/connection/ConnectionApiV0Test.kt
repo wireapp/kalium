@@ -68,29 +68,6 @@ internal class ConnectionApiV0Test : ApiTest() {
     }
 
     @Test
-    fun givenACreationRequest_whenRequestingAConnectionWithAnUser_thenShouldReturnsACorrectConnectionResponse() = runTest {
-        // given
-        val userId = UserId("user_id", "domain_id")
-        val httpClient = mockAuthenticatedNetworkClient(
-            CREATE_CONNECTION_RESPONSE.toJsonString(),
-            statusCode = HttpStatusCode.OK,
-            assertion = {
-                assertJson()
-                assertPost()
-                assertPathEqual("$PATH_CONNECTIONS_ENDPOINT/${userId.domain}/${userId.value}")
-            }
-        )
-        val connectionApi = ConnectionApiV0(httpClient)
-
-        // when
-        val response = connectionApi.createConnection(userId)
-
-        // then
-        assertTrue(response.isSuccessful())
-
-    }
-
-    @Test
     fun givenAConnectionRequestUpdate_whenInvokingWithAnUserAndAConnectionStatus_thenShouldReturnsACorrectConnectionResponse() =
         runTest {
             // given

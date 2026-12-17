@@ -19,13 +19,11 @@
 package com.wire.kalium.network.api.v0.authenticated
 
 import com.wire.kalium.network.AuthenticatedNetworkClient
-import com.wire.kalium.network.api.base.authenticated.prekey.DomainToUserIdToClientsToPreKeyMap
-import com.wire.kalium.network.api.base.authenticated.prekey.ListPrekeysResponse
-import com.wire.kalium.network.api.base.authenticated.prekey.PreKeyApi
 import com.wire.kalium.network.api.authenticated.prekey.PreKeyDTO
 import com.wire.kalium.network.api.authenticated.prekey.UploadPreKeysRequest
+import com.wire.kalium.network.api.base.authenticated.prekey.ListPrekeysResponse
+import com.wire.kalium.network.api.base.authenticated.prekey.PreKeyApi
 import com.wire.kalium.network.utils.NetworkResponse
-import com.wire.kalium.network.utils.mapSuccess
 import com.wire.kalium.network.utils.wrapRequest
 import io.ktor.client.request.get
 import io.ktor.client.request.post
@@ -38,15 +36,11 @@ internal open class PreKeyApiV0 internal constructor(
 
     protected val httpClient get() = authenticatedNetworkClient.httpClient
 
-    override suspend fun getUsersPreKey(
-        users: Map<String, Map<String, List<String>>>
-    ): NetworkResponse<ListPrekeysResponse> =
-        wrapRequest<DomainToUserIdToClientsToPreKeyMap> {
+    override suspend fun getUsersPreKey(users: Map<String, Map<String, List<String>>>) =
+        wrapRequest<ListPrekeysResponse> {
             httpClient.post("$PATH_USERS/$PATH_List_PREKEYS") {
                 setBody(users)
             }
-        }.mapSuccess {
-            ListPrekeysResponse(failedToList = emptyList(), qualifiedUserClientPrekeys = it)
         }
 
     override suspend fun getClientAvailablePrekeys(clientId: String): NetworkResponse<List<Int>> = wrapRequest {

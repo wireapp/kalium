@@ -33,13 +33,13 @@ import com.wire.kalium.network.tools.KtxSerializer
 import com.wire.kalium.network.utils.NetworkResponse
 import com.wire.kalium.network.utils.isSuccessful
 import io.ktor.http.HttpStatusCode
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.test.runTest
 
 internal class NotificationApiV0Test : ApiTest() {
 
@@ -48,6 +48,24 @@ internal class NotificationApiV0Test : ApiTest() {
      * TODO: Actually mock WS with data
      */
     private fun fakeWebsocketClient(): AuthenticatedWebSocketClient = mockWebsocketClient()
+
+    @Test
+    fun given404Response_whenGettingAllNotifications_thenTheErrorResponseIsBeingForwarded() = runTest {
+        val errorResponseJson = ErrorResponseJson.valid
+        val networkClient = mockAuthenticatedNetworkClient(
+            errorResponseJson.rawJson,
+            statusCode = HttpStatusCode.NotFound
+        )
+        val notificationsApi = NotificationApiV0(networkClient, fakeWebsocketClient(), TEST_BACKEND_CONFIG.links)
+
+        val result = notificationsApi.getAllNotifications(1, "")
+
+        assertFalse(result.isSuccessful())
+        val exception = result.kException
+        assertIs<KaliumException.InvalidRequestError>(exception)
+
+        assertEquals(errorResponseJson.serializableData, exception.errorResponse)
+    }
 
     @Test
     fun givenAValidRequest_whenGettingNotificationsByBatch_thenTheRequestShouldBeConfiguredCorrectly() = runTest {
@@ -122,23 +140,6 @@ internal class NotificationApiV0Test : ApiTest() {
 
         val firstEvent = notifications.payload
         assertIs<EventContentDTO.Unknown>(KtxSerializer.json.decodeFromString<List<EventContentDTO>>(firstEvent!!).first())
-    }
-
-    @Test
-    fun given404Response_whenGettingAllNotifications_thenTheHardcodedV0ErrorIsBeingForwarded() = runTest {
-        val networkClient = mockAuthenticatedNetworkClient(
-            NotificationEventsResponseJson.notificationsWithUnknownEventAtFirstPosition,
-            statusCode = HttpStatusCode.NotFound
-        )
-        val notificationsApi = NotificationApiV0(networkClient, fakeWebsocketClient(), TEST_BACKEND_CONFIG.links)
-
-        val result = notificationsApi.getAllNotifications(1, "")
-
-        assertFalse(result.isSuccessful())
-
-        val exception = result.kException
-        assertIs<KaliumException.InvalidRequestError>(exception)
-        assertEquals(NotificationApiV0.Hardcoded.NOTIFICATIONS_4O4_ERROR, exception.errorResponse)
     }
 
     @Test

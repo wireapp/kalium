@@ -16,7 +16,7 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
 
-package com.wire.kalium.api.v4
+package com.wire.kalium.api.v0
 
 import com.wire.kalium.api.ApiTest
 import com.wire.kalium.api.json.model.DomainToUserIdToClientToPreKeyMapJson
@@ -24,7 +24,7 @@ import com.wire.kalium.api.json.model.DomainToUserIdToClientsMapJson
 import com.wire.kalium.mocks.responses.ErrorResponseJson
 import com.wire.kalium.network.api.base.authenticated.prekey.ListPrekeysResponse
 import com.wire.kalium.network.api.base.authenticated.prekey.PreKeyApi
-import com.wire.kalium.network.api.v4.authenticated.PreKeyApiV4
+import com.wire.kalium.network.api.v0.authenticated.PreKeyApiV0
 import com.wire.kalium.network.exceptions.KaliumException
 import com.wire.kalium.network.utils.NetworkResponse
 import com.wire.kalium.network.utils.isSuccessful
@@ -37,7 +37,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 @ExperimentalCoroutinesApi
-internal class PrekeyApiV4Test : ApiTest() {
+internal class PrekeyApiV0Test : ApiTest() {
     @Test
     fun givenAValidDomainToUserIdToClientsMap_whenCallingGetUsersPrekeyEndpoint_theRequestShouldBeConfiguredCorrectly() = runTest {
         val networkClient = mockAuthenticatedNetworkClient(
@@ -49,7 +49,7 @@ internal class PrekeyApiV4Test : ApiTest() {
                 assertPathEqual(PATH_PREKEYS)
             }
         )
-        val preKeyApi = PreKeyApiV4(networkClient)
+        val preKeyApi = PreKeyApiV0(networkClient)
 
         val response: NetworkResponse<ListPrekeysResponse> = preKeyApi.getUsersPreKey(VALID_GET_USERS_PREKEY_REQUEST.serializableData)
         assertTrue(response.isSuccessful())
@@ -62,7 +62,7 @@ internal class PrekeyApiV4Test : ApiTest() {
             ErrorResponseJson.valid.rawJson,
             statusCode = HttpStatusCode.Forbidden,
         )
-        val preKeyApi: PreKeyApi = PreKeyApiV4(networkClient)
+        val preKeyApi: PreKeyApi = PreKeyApiV0(networkClient)
         val errorResponse = preKeyApi.getUsersPreKey(VALID_GET_USERS_PREKEY_REQUEST.serializableData)
         assertFalse(errorResponse.isSuccessful())
         assertTrue(errorResponse.kException is KaliumException.InvalidRequestError)

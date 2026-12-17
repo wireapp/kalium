@@ -188,7 +188,7 @@ class SessionManagerIntegrationTest {
             kaliumLogger,
             false
         )
-        val assetApi = AssetApiV0(client)
+        val assetApi = AssetApiV0(client, testCredentials.userId)
         val kaliumFileSystem: FileSystem = FakeFileSystem()
         val tempPath = "some-dummy-path".toPath()
         val tempOutputSink = kaliumFileSystem.sink(tempPath)
@@ -227,7 +227,7 @@ class SessionManagerIntegrationTest {
             kaliumLogger,
             false
         )
-        val assetApi = AssetApiV0(client)
+        val assetApi = AssetApiV0(client, testCredentials.userId)
         val kaliumFileSystem: FileSystem = FakeFileSystem()
         val tempPath = "some-dummy-path".toPath()
         val tempOutputSink = kaliumFileSystem.sink(tempPath)

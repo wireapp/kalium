@@ -15,7 +15,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
-package com.wire.kalium.api.v4
+package com.wire.kalium.api.v0
 
 import com.wire.kalium.api.ApiTest
 import com.wire.kalium.api.json.model.QualifiedIDSamples
@@ -23,7 +23,7 @@ import com.wire.kalium.mocks.responses.ListUsersResponseJson
 import com.wire.kalium.network.api.authenticated.userDetails.ListUserRequest
 import com.wire.kalium.network.api.authenticated.userDetails.ListUsersDTO
 import com.wire.kalium.network.api.authenticated.userDetails.qualifiedIds
-import com.wire.kalium.network.api.v4.authenticated.UserDetailsApiV4
+import com.wire.kalium.network.api.v0.authenticated.UserDetailsApiV0
 import com.wire.kalium.network.tools.KtxSerializer
 import com.wire.kalium.network.utils.NetworkResponse
 import com.wire.kalium.network.utils.isSuccessful
@@ -36,7 +36,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 @ExperimentalCoroutinesApi
-internal class UserDetailsApiV4Test : ApiTest() {
+internal class UserDetailsApiV0Test : ApiTest() {
 
     @Test
     fun givenListOfQualifiedIds_whenGettingListOfUsersWithFailedUsers_thenBodyShouldSerializeCorrectly() = runTest {
@@ -55,7 +55,7 @@ internal class UserDetailsApiV4Test : ApiTest() {
                 assertJsonBodyContent(expectedRequestBody)
             }
         )
-        val userDetailsApi: UserDetailsApiV4 = UserDetailsApiV4(networkClient)
+        val userDetailsApi: UserDetailsApiV0 = UserDetailsApiV0(networkClient)
 
         val response: NetworkResponse<ListUsersDTO> = userDetailsApi.getMultipleUsers(params)
         assertTrue(response.isSuccessful())
@@ -80,7 +80,7 @@ internal class UserDetailsApiV4Test : ApiTest() {
                 assertJsonBodyContent(expectedRequestBody)
             }
         )
-        val userDetailsApi: UserDetailsApiV4 = UserDetailsApiV4(networkClient)
+        val userDetailsApi: UserDetailsApiV0 = UserDetailsApiV0(networkClient)
 
         val response: NetworkResponse<ListUsersDTO> = userDetailsApi.getMultipleUsers(params)
         assertTrue(response.isSuccessful())
