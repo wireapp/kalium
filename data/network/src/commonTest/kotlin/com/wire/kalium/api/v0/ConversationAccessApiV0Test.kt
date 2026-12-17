@@ -16,7 +16,7 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
 
-package com.wire.kalium.api.v3
+package com.wire.kalium.api.v0
 
 import com.wire.kalium.api.ApiTest
 import com.wire.kalium.mocks.responses.EventContentDTOJson
@@ -29,7 +29,7 @@ import com.wire.kalium.network.api.authenticated.conversation.UpdateConversation
 import com.wire.kalium.network.api.model.ConversationAccessDTO
 import com.wire.kalium.network.api.model.ConversationAccessRoleDTO
 import com.wire.kalium.network.api.model.ConversationId
-import com.wire.kalium.network.api.v3.authenticated.ConversationApiV3
+import com.wire.kalium.network.api.v0.authenticated.ConversationApiV0
 import com.wire.kalium.network.utils.NetworkResponse
 import com.wire.kalium.network.utils.isSuccessful
 import io.ktor.http.HttpStatusCode
@@ -39,7 +39,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
-internal class ConversationApiV3Test : ApiTest() {
+internal class ConversationAccessApiV0Test : ApiTest() {
 
     @Test
     fun givenACreateNewConversationRequest_whenCallingCreateNewConversation_thenTheRequestShouldBeConfiguredOK() = runTest {
@@ -53,7 +53,7 @@ internal class ConversationApiV3Test : ApiTest() {
                 assertJsonBodyContent(CREATE_CONVERSATION_REQUEST.rawJson)
             }
         )
-        val conversationApi: ConversationApi = ConversationApiV3(networkClient)
+        val conversationApi: ConversationApi = ConversationApiV0(networkClient)
         val result = conversationApi.createNewConversation(CREATE_CONVERSATION_REQUEST.serializableData)
 
         assertTrue(result.isSuccessful())
@@ -72,7 +72,7 @@ internal class ConversationApiV3Test : ApiTest() {
             }
         )
 
-        val conversationApi: ConversationApi = ConversationApiV3(networkClient)
+        val conversationApi: ConversationApi = ConversationApiV0(networkClient)
         val result = conversationApi.createNewConversation(CREATE_CONVERSATION_REQUEST_WITH_SERVICES.serializableData)
 
         assertEquals(
@@ -97,7 +97,7 @@ internal class ConversationApiV3Test : ApiTest() {
             }
         )
 
-        val conversationApi = ConversationApiV3(networkClient)
+        val conversationApi = ConversationApiV0(networkClient)
         conversationApi.updateAccess(
             ConversationId("ebafd3d4-1548-49f2-ac4e-b2757e6ca44b", "anta.wire.link"),
             accessRoles
@@ -115,7 +115,7 @@ internal class ConversationApiV3Test : ApiTest() {
             statusCode = HttpStatusCode.NoContent
         )
 
-        val conversationApi = ConversationApiV3(networkClient)
+        val conversationApi = ConversationApiV0(networkClient)
         conversationApi.updateAccess(
             ConversationId("ebafd3d4-1548-49f2-ac4e-b2757e6ca44b", "anta.wire.link"),
             accessRoles
@@ -135,7 +135,7 @@ internal class ConversationApiV3Test : ApiTest() {
             statusCode = HttpStatusCode.OK
         )
 
-        val conversationApi = ConversationApiV3(networkClient)
+        val conversationApi = ConversationApiV0(networkClient)
         conversationApi.updateAccess(
             ConversationId("ebafd3d4-1548-49f2-ac4e-b2757e6ca44b", "anta.wire.link"),
             accessRoles

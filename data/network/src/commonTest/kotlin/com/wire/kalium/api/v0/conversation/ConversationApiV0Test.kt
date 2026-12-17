@@ -24,19 +24,10 @@ import com.wire.kalium.mocks.mocks.conversation.ConversationMocks
 import com.wire.kalium.mocks.responses.AddServiceResponseJson
 import com.wire.kalium.mocks.responses.EventContentDTOJson
 import com.wire.kalium.mocks.responses.EventContentDTOJson.validGenerateGuestRoomLink
-import com.wire.kalium.mocks.responses.conversation.ConversationDetailsResponse
-import com.wire.kalium.mocks.responses.conversation.ConversationResponseJson
-import com.wire.kalium.mocks.responses.conversation.CreateConversationRequestJson
 import com.wire.kalium.mocks.responses.conversation.MemberUpdateRequestJson
-import com.wire.kalium.mocks.responses.conversation.SendTypingStatusNotificationRequestJson
-import com.wire.kalium.mocks.responses.conversation.UpdateConversationAccessRequestJson
-import com.wire.kalium.network.api.authenticated.conversation.AddConversationMembersRequest
 import com.wire.kalium.network.api.authenticated.conversation.AddServiceRequest
-import com.wire.kalium.network.api.base.authenticated.conversation.ConversationApi
 import com.wire.kalium.network.api.authenticated.conversation.ConversationMemberAddedResponse
 import com.wire.kalium.network.api.authenticated.conversation.ReceiptMode
-import com.wire.kalium.network.api.authenticated.conversation.TypingIndicatorStatus
-import com.wire.kalium.network.api.authenticated.conversation.TypingIndicatorStatusDTO
 import com.wire.kalium.network.api.authenticated.conversation.UpdateConversationAccessRequest
 import com.wire.kalium.network.api.authenticated.conversation.UpdateConversationAccessResponse
 import com.wire.kalium.network.api.authenticated.conversation.model.ConversationMemberRoleDTO
@@ -45,7 +36,7 @@ import com.wire.kalium.network.api.authenticated.notification.EventContentDTO
 import com.wire.kalium.network.api.model.ConversationAccessDTO
 import com.wire.kalium.network.api.model.ConversationAccessRoleDTO
 import com.wire.kalium.network.api.model.ConversationId
-import com.wire.kalium.network.api.model.JoinConversationRequestV0
+import com.wire.kalium.network.api.model.JoinConversationRequestV4
 import com.wire.kalium.network.api.model.UserId
 import com.wire.kalium.network.api.v0.authenticated.ConversationApiV0
 import com.wire.kalium.network.utils.NetworkResponse
@@ -59,24 +50,6 @@ import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 internal class ConversationApiV0Test : ApiTest() {
-
-    @Test
-    fun givenACreateNewConversationRequest_whenCallingCreateNewConversation_thenTheRequestShouldBeConfiguredOK() = runTest {
-        val networkClient = mockAuthenticatedNetworkClient(
-            CREATE_CONVERSATION_RESPONSE,
-            statusCode = HttpStatusCode.Created,
-            assertion = {
-                assertJson()
-                assertPost()
-                assertPathEqual(PATH_CONVERSATIONS)
-                assertJsonBodyContent(CREATE_CONVERSATION_REQUEST.rawJson)
-            }
-        )
-        val conversationApi: ConversationApi = ConversationApiV0(networkClient)
-        val result = conversationApi.createNewConversation(CREATE_CONVERSATION_REQUEST.serializableData)
-
-        assertTrue(result.isSuccessful())
-    }
 
     @Test
     fun givenARequestToUpdateMuteStatus_whenCallingUpdateConversationState_thenTheRequestShouldBeConfiguredOK() = runTest {
@@ -115,76 +88,6 @@ internal class ConversationApiV0Test : ApiTest() {
 
         val conversationApi = ConversationApiV0(networkClient)
         conversationApi.fetchConversationsIds(pagingState = null)
-    }
-
-    @Test
-    fun givenFetchConversationsDetails_whenCallingFetchWithIdList_thenTheRequestShouldBeConfiguredOK() = runTest {
-        val networkClient = mockAuthenticatedNetworkClient(
-            CONVERSATION_DETAILS_RESPONSE.rawJson,
-            statusCode = HttpStatusCode.OK,
-            assertion = {
-                assertPost()
-                assertJson()
-                assertJsonBodyContent(CREATE_CONVERSATION_IDS_REQUEST.toJsonString())
-                assertPathEqual(PATH_CONVERSATIONS_LIST_V2)
-            }
-        )
-
-        val conversationApi = ConversationApiV0(networkClient)
-        conversationApi.fetchConversationsListDetails(
-            listOf(
-                ConversationMocks.conversationId,
-                ConversationId("f4680835-2cfe-4d4d-8491-cbb201bd5c2b", "anta.wire.link")
-            )
-        )
-    }
-
-    @Test
-    fun whenUpdatingAccessRole_thenTheRequestShouldBeConfiguredCorrectly() = runTest {
-        val accessRoles = UpdateConversationAccessRequest(
-            setOf(ConversationAccessDTO.PRIVATE), setOf(ConversationAccessRoleDTO.TEAM_MEMBER)
-        )
-        val networkClient = mockAuthenticatedNetworkClient(
-            "", statusCode = HttpStatusCode.NoContent,
-            assertion = {
-                assertPut()
-                assertPathEqual("/conversations/anta.wire.link/ebafd3d4-1548-49f2-ac4e-b2757e6ca44b/access")
-                assertJsonBodyContent(UPDATE_ACCESS_ROLE_REQUEST.rawJson)
-            }
-        )
-
-        val conversationApi = ConversationApiV0(networkClient)
-        conversationApi.updateAccess(ConversationId("ebafd3d4-1548-49f2-ac4e-b2757e6ca44b", "anta.wire.link"), accessRoles)
-    }
-
-    @Test
-    fun givenAccessUnchangedResponse_whenUpdatingAccessRole_thenAccessUnchangedIsPropagated() = runTest {
-        val accessRoles = UpdateConversationAccessRequest(
-            setOf(ConversationAccessDTO.PRIVATE, ConversationAccessDTO.INVITE), setOf()
-        )
-        val networkClient = mockAuthenticatedNetworkClient(
-            "", statusCode = HttpStatusCode.NoContent
-        )
-
-        val conversationApi = ConversationApiV0(networkClient)
-        conversationApi.updateAccess(ConversationId("ebafd3d4-1548-49f2-ac4e-b2757e6ca44b", "anta.wire.link"), accessRoles).also {
-            assertIs<NetworkResponse.Success<UpdateConversationAccessResponse.AccessUnchanged>>(it)
-        }
-    }
-
-    @Test
-    fun givenSuccessAccessUpdateResponse_whenUpdatingAccessRole_thenAccessUpdateEventIsPropagated() = runTest {
-        val accessRoles = UpdateConversationAccessRequest(
-            setOf(ConversationAccessDTO.PRIVATE, ConversationAccessDTO.INVITE), setOf()
-        )
-        val networkClient = mockAuthenticatedNetworkClient(
-            EventContentDTOJson.validAccessUpdate.rawJson, statusCode = HttpStatusCode.OK
-        )
-
-        val conversationApi = ConversationApiV0(networkClient)
-        conversationApi.updateAccess(ConversationId("ebafd3d4-1548-49f2-ac4e-b2757e6ca44b", "anta.wire.link"), accessRoles).also {
-            assertIs<NetworkResponse.Success<UpdateConversationAccessResponse.AccessUpdated>>(it)
-        }
     }
 
     @Test
@@ -233,25 +136,6 @@ internal class ConversationApiV0Test : ApiTest() {
 
         val conversationApi = ConversationApiV0(networkClient)
         conversationApi.updateConversationMemberRole(conversationId, userId, memberRole)
-    }
-
-    @Test
-    fun whenAddingMemberToGroup_thenTheMemberShouldBeAddedCorrectly() = runTest {
-        val conversationId = ConversationId("conversationId", "conversationDomain")
-        val userId = UserId("userId", "userDomain")
-        val request = AddConversationMembersRequest(listOf(userId), "Member")
-
-        val networkClient = mockAuthenticatedNetworkClient(
-            EventContentDTOJson.validMemberJoin.rawJson, statusCode = HttpStatusCode.OK,
-            assertion = {
-                assertPost()
-                assertPathEqual("$PATH_CONVERSATIONS/${conversationId.value}/$PATH_MEMBERS/$PATH_V2")
-            }
-        )
-        val conversationApi = ConversationApiV0(networkClient)
-        val response = conversationApi.addMember(request, conversationId)
-
-        assertTrue(response.isSuccessful())
     }
 
     @Test
@@ -313,7 +197,7 @@ internal class ConversationApiV0Test : ApiTest() {
 
     @Test
     fun whenJoiningConversationViaCode_whenResponseWith200_thenEventIsParsedCorrectly() = runTest {
-        val request = JoinConversationRequestV0("code", "key", null)
+        val request = JoinConversationRequestV4("code", "key", null, null)
 
         val networkClient = mockAuthenticatedNetworkClient(
             EventContentDTOJson.validMemberJoin.rawJson, statusCode = HttpStatusCode.OK,
@@ -335,7 +219,7 @@ internal class ConversationApiV0Test : ApiTest() {
 
     @Test
     fun whenJoiningConversationViaCode_whenResponseWith204_thenEventIsParsedCorrectly() = runTest {
-        val request = JoinConversationRequestV0("code", "key", null)
+        val request = JoinConversationRequestV4("code", "key", null, null)
 
         val networkClient = mockAuthenticatedNetworkClient(
             "", statusCode = HttpStatusCode.NoContent,
@@ -422,30 +306,6 @@ internal class ConversationApiV0Test : ApiTest() {
     }
 
     @Test
-    fun givenTypingNotificationRequest_whenSendingStatus_thenTheRequestShouldBeConfiguredCorrectly() = runTest {
-        // given
-        val conversationId = ConversationId("conversationId", "conversationDomain")
-        val request = TypingIndicatorStatusDTO(TypingIndicatorStatus.STOPPED)
-
-        val networkClient = mockAuthenticatedNetworkClient(
-            ByteArray(0),
-            statusCode = HttpStatusCode.OK,
-            assertion = {
-                assertPost()
-                assertPathEqual("${PATH_CONVERSATIONS}/${conversationId.value}/${PATH_TYPING_NOTIFICATION}")
-                assertJsonBodyContent(SendTypingStatusNotificationRequestJson.createValid(TypingIndicatorStatus.STOPPED).rawJson)
-            }
-        )
-        val conversationApi = ConversationApiV0(networkClient)
-
-        // when
-        val response = conversationApi.sendTypingIndicatorNotification(conversationId, request)
-
-        // then
-        assertIs<NetworkResponse.Success<Unit>>(response)
-    }
-
-    @Test
     fun givenRequest_whenFetchingMlsOneToOneConversation_thenRequestShouldFail() = runTest {
         val networkClient = mockAuthenticatedNetworkClient(responseBody = "", statusCode = HttpStatusCode.OK)
         val conversationApi = ConversationApiV0(networkClient)
@@ -456,21 +316,13 @@ internal class ConversationApiV0Test : ApiTest() {
 
     private companion object {
         const val PATH_CONVERSATIONS = "/conversations"
-        const val PATH_CONVERSATIONS_LIST_V2 = "/conversations/list/v2"
         const val PATH_CONVERSATIONS_IDS = "/conversations/list-ids"
         const val PATH_SELF = "/self"
         const val PATH_MEMBERS = "members"
-        const val PATH_V2 = "v2"
         const val PATH_JOIN = "join"
         const val PATH_RECEIPT_MODE = "receipt-mode"
         const val PATH_CODE = "code"
-        const val PATH_TYPING_NOTIFICATION = "typing"
-        val CREATE_CONVERSATION_RESPONSE = ConversationResponseJson.v0().rawJson
-        val CREATE_CONVERSATION_REQUEST = CreateConversationRequestJson.v0
-        val CREATE_CONVERSATION_IDS_REQUEST = ConversationMocks.conversationsDetailsRequest
-        val UPDATE_ACCESS_ROLE_REQUEST = UpdateConversationAccessRequestJson.v0
         val CONVERSATION_IDS_RESPONSE = ConversationMocks.conversationListIdsResponse
-        val CONVERSATION_DETAILS_RESPONSE = ConversationDetailsResponse.validGetDetailsForIds
         val MEMBER_UPDATE_REQUEST = MemberUpdateRequestJson.valid
     }
 }

@@ -16,7 +16,7 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
 
-package com.wire.kalium.api.v2
+package com.wire.kalium.api.v0
 
 import com.wire.kalium.api.ApiTest
 import com.wire.kalium.mocks.extensions.toJsonString
@@ -24,18 +24,16 @@ import com.wire.kalium.mocks.mocks.conversation.ConversationMocks
 import com.wire.kalium.mocks.responses.EventContentDTOJson
 import com.wire.kalium.mocks.responses.conversation.ConversationDetailsResponse
 import com.wire.kalium.network.api.authenticated.conversation.AddConversationMembersRequest
-import com.wire.kalium.network.api.authenticated.conversation.ReceiptMode
 import com.wire.kalium.network.api.model.ConversationId
 import com.wire.kalium.network.api.model.UserId
-import com.wire.kalium.network.api.v2.authenticated.ConversationApiV2
+import com.wire.kalium.network.api.v0.authenticated.ConversationApiV0
 import com.wire.kalium.network.utils.isSuccessful
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
-import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-internal class ConversationApiV2Test : ApiTest() {
+internal class ConversationMembersAndDetailsApiV0Test : ApiTest() {
     @Test
     fun givenFetchConversationsDetails_whenCallingFetchWithIdList_thenTheRequestShouldBeConfiguredOK() = runTest {
         val networkClient = mockAuthenticatedNetworkClient(
@@ -49,7 +47,7 @@ internal class ConversationApiV2Test : ApiTest() {
             }
         )
 
-        val conversationApi = ConversationApiV2(networkClient)
+        val conversationApi = ConversationApiV0(networkClient)
         conversationApi.fetchConversationsListDetails(
             listOf(
                 ConversationMocks.conversationId,
@@ -71,24 +69,10 @@ internal class ConversationApiV2Test : ApiTest() {
                 assertPathEqual("$PATH_CONVERSATIONS/${conversationId.domain}/${conversationId.value}/$PATH_MEMBERS")
             }
         )
-        val conversationApi = ConversationApiV2(networkClient)
+        val conversationApi = ConversationApiV0(networkClient)
         val response = conversationApi.addMember(request, conversationId)
 
         assertTrue(response.isSuccessful())
-    }
-
-    @Test
-    fun givenNullReceiptMode_whenFetchingConversationDetails_thenShouldReturnDisabled() = runTest {
-        val networkClient = mockAuthenticatedNetworkClient(
-            ConversationDetailsResponse.withNullReceiptMode.rawJson, statusCode = HttpStatusCode.OK
-        )
-
-        val conversationApi = ConversationApiV2(networkClient)
-
-        val response = conversationApi.fetchConversationsListDetails(listOf())
-
-        assertTrue(response.isSuccessful())
-        assertEquals(ReceiptMode.DISABLED, response.value.conversationsFound.first().receiptMode)
     }
 
     private companion object {

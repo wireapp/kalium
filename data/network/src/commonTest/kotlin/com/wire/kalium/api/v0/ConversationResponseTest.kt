@@ -15,19 +15,20 @@
  * You should have received a copy of the GNU General Public License
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
-package com.wire.kalium.api.v3
+package com.wire.kalium.api.v0
 
 import com.wire.kalium.api.ApiTest
 import com.wire.kalium.mocks.responses.AnyResponseProvider
 import com.wire.kalium.network.api.model.ConversationAccessRoleDTO
-import com.wire.kalium.network.api.v3.authenticated.ConversationApiV3
-import com.wire.kalium.network.utils.mapSuccess
+import com.wire.kalium.network.api.v0.authenticated.ConversationApiV0
+import com.wire.kalium.network.utils.isSuccessful
 import io.ktor.http.HttpStatusCode
-import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import kotlinx.coroutines.test.runTest
 
-internal class ConversationV3ResponseTest : ApiTest() {
+internal class ConversationResponseTest : ApiTest() {
 
     @Test
     fun givenConversationV3ResponseWithOnlyAccessRoleV2_whenMappingToConversation_thenItMapsCorrectly() = runTest {
@@ -36,19 +37,18 @@ internal class ConversationV3ResponseTest : ApiTest() {
             statusCode = HttpStatusCode.OK
         )
 
-        val conversationApiV3 = ConversationApiV3(networkClient)
+        val conversationApiV0 = ConversationApiV0(networkClient)
 
-        val response = conversationApiV3.fetchConversationsListDetails(listOf())
+        val response = conversationApiV0.fetchConversationsListDetails(listOf())
 
-        response.mapSuccess {
-            assertEquals(
-                setOf(
-                    ConversationAccessRoleDTO.TEAM_MEMBER,
-                    ConversationAccessRoleDTO.SERVICE
-                ),
-                it.conversationsFound.first().accessRole
-            )
-        }
+        assertTrue(response.isSuccessful(), response.toString())
+        assertEquals(
+            setOf(
+                ConversationAccessRoleDTO.TEAM_MEMBER,
+                ConversationAccessRoleDTO.SERVICE
+            ),
+            response.value.conversationsFound.first().accessRole
+        )
     }
 
     @Test
@@ -58,19 +58,18 @@ internal class ConversationV3ResponseTest : ApiTest() {
             statusCode = HttpStatusCode.OK
         )
 
-        val conversationApiV3 = ConversationApiV3(networkClient)
+        val conversationApiV0 = ConversationApiV0(networkClient)
 
-        val response = conversationApiV3.fetchConversationsListDetails(listOf())
+        val response = conversationApiV0.fetchConversationsListDetails(listOf())
 
-        response.mapSuccess {
-            assertEquals(
-                setOf(
-                    ConversationAccessRoleDTO.TEAM_MEMBER,
-                    ConversationAccessRoleDTO.SERVICE
-                ),
-                it.conversationsFound.first().accessRole
-            )
-        }
+        assertTrue(response.isSuccessful(), response.toString())
+        assertEquals(
+            setOf(
+                ConversationAccessRoleDTO.TEAM_MEMBER,
+                ConversationAccessRoleDTO.SERVICE
+            ),
+            response.value.conversationsFound.first().accessRole
+        )
     }
 
     @Test
@@ -80,19 +79,18 @@ internal class ConversationV3ResponseTest : ApiTest() {
             statusCode = HttpStatusCode.OK
         )
 
-        val conversationApiV3 = ConversationApiV3(networkClient)
+        val conversationApiV0 = ConversationApiV0(networkClient)
 
-        val response = conversationApiV3.fetchConversationsListDetails(listOf())
+        val response = conversationApiV0.fetchConversationsListDetails(listOf())
 
-        response.mapSuccess {
-            assertEquals(
-                setOf(
-                    ConversationAccessRoleDTO.TEAM_MEMBER,
-                    ConversationAccessRoleDTO.SERVICE
-                ),
-                it.conversationsFound.first().accessRole
-            )
-        }
+        assertTrue(response.isSuccessful(), response.toString())
+        assertEquals(
+            setOf(
+                ConversationAccessRoleDTO.TEAM_MEMBER,
+                ConversationAccessRoleDTO.SERVICE
+            ),
+            response.value.conversationsFound.first().accessRole
+        )
     }
 
     private companion object {
@@ -151,7 +149,7 @@ internal class ConversationV3ResponseTest : ApiTest() {
         |                "domain": "anta.wire.link",
         |                "id": "ebafd3d4-1548-49f2-ac4e-b2757e6ca44b"
         |            },
-        |            "receipt_mode": null,
+        |            "receipt_mode": 0,
         |            "team": null,
         |            "type": 0
         |        }
@@ -216,7 +214,7 @@ internal class ConversationV3ResponseTest : ApiTest() {
         |                "domain": "anta.wire.link",
         |                "id": "ebafd3d4-1548-49f2-ac4e-b2757e6ca44b"
         |            },
-        |            "receipt_mode": null,
+        |            "receipt_mode": 0,
         |            "team": null,
         |            "type": 0
         |        }
@@ -286,7 +284,7 @@ internal class ConversationV3ResponseTest : ApiTest() {
         |                "domain": "anta.wire.link",
         |                "id": "ebafd3d4-1548-49f2-ac4e-b2757e6ca44b"
         |            },
-        |            "receipt_mode": null,
+        |            "receipt_mode": 0,
         |            "team": null,
         |            "type": 0
         |        }
