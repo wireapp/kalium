@@ -25,7 +25,7 @@ import com.wire.kalium.network.api.authenticated.notification.ConsumableNotifica
 import com.wire.kalium.network.api.authenticated.notification.EventAcknowledgeRequest
 import com.wire.kalium.network.api.base.authenticated.notification.WebSocketEvent
 import com.wire.kalium.network.api.unbound.configuration.ServerConfigDTO
-import com.wire.kalium.network.api.v0.authenticated.NotificationApiV0
+import com.wire.kalium.network.api.v5.authenticated.NotificationApiV5
 import com.wire.kalium.network.kaliumLogger
 import com.wire.kalium.network.tools.KtxSerializer
 import com.wire.kalium.network.exceptions.KaliumException
@@ -57,7 +57,7 @@ internal class NotificationApiV9 internal constructor(
     private val authenticatedNetworkClient: AuthenticatedNetworkClient,
     private val authenticatedWebSocketClient: AuthenticatedWebSocketClient,
     val serverLinks: ServerConfigDTO.Links
-) : NotificationApiV0(authenticatedNetworkClient, authenticatedWebSocketClient, serverLinks) {
+) : NotificationApiV5(authenticatedNetworkClient, authenticatedWebSocketClient, serverLinks) {
     private var session: WebSocketSession? = null
     val mutex = Mutex()
 

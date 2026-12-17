@@ -21,18 +21,18 @@ import com.wire.kalium.network.api.v17.authenticated.UserDetailsApiV17
 import com.wire.kalium.network.api.v18.authenticated.ConversationApiV18
 import com.wire.kalium.network.api.v19.authenticated.MLSMessageApiV19
 import com.wire.kalium.network.api.v19.authenticated.MeetingApiV19
-import com.wire.kalium.network.api.v0.authenticated.AssetApiV0
-import com.wire.kalium.network.api.v0.authenticated.ConversationApiV0
-import com.wire.kalium.network.api.v0.authenticated.ConversationHistoryApiV0
-import com.wire.kalium.network.api.v0.authenticated.MLSMessageApiV0
-import com.wire.kalium.network.api.v0.authenticated.MeetingApiV0
-import com.wire.kalium.network.api.v0.authenticated.NotificationApiV0
-import com.wire.kalium.network.api.v0.authenticated.ServerTimeApiV0
-import com.wire.kalium.network.api.v0.authenticated.TeamsApiV0
-import com.wire.kalium.network.api.v0.authenticated.UpgradePersonalToTeamApiV0
-import com.wire.kalium.network.api.v0.authenticated.UserDetailsApiV0
-import com.wire.kalium.network.api.v0.unauthenticated.GetDomainRegistrationApiV0
-import com.wire.kalium.network.api.v0.unauthenticated.SSOLoginApiV0
+import com.wire.kalium.network.api.v5.authenticated.AssetApiV5
+import com.wire.kalium.network.api.v5.authenticated.ConversationApiV5
+import com.wire.kalium.network.api.v5.authenticated.ConversationHistoryApiV5
+import com.wire.kalium.network.api.v5.authenticated.MLSMessageApiV5
+import com.wire.kalium.network.api.v5.authenticated.MeetingApiV5
+import com.wire.kalium.network.api.v5.authenticated.NotificationApiV5
+import com.wire.kalium.network.api.v5.authenticated.ServerTimeApiV5
+import com.wire.kalium.network.api.v5.authenticated.TeamsApiV5
+import com.wire.kalium.network.api.v5.authenticated.UpgradePersonalToTeamApiV5
+import com.wire.kalium.network.api.v5.authenticated.UserDetailsApiV5
+import com.wire.kalium.network.api.v5.unauthenticated.GetDomainRegistrationApiV5
+import com.wire.kalium.network.api.v5.unauthenticated.SSOLoginApiV5
 import com.wire.kalium.network.api.v6.authenticated.ConversationApiV6
 import com.wire.kalium.network.api.v7.authenticated.ConversationApiV7
 import com.wire.kalium.network.api.v7.authenticated.UpgradePersonalToTeamApiV7
@@ -71,10 +71,10 @@ internal class NetworkContainerVersionTest {
             }
 
             try {
-                expect(auth.mlsMessageApi, 5 to MLSMessageApiV0::class, 19 to MLSMessageApiV19::class)
+                expect(auth.mlsMessageApi, 5 to MLSMessageApiV5::class, 19 to MLSMessageApiV19::class)
                 expect(
                     auth.conversationApi,
-                    5 to ConversationApiV0::class,
+                    5 to ConversationApiV5::class,
                     6 to ConversationApiV6::class,
                     7 to ConversationApiV7::class,
                     8 to ConversationApiV8::class,
@@ -83,18 +83,18 @@ internal class NetworkContainerVersionTest {
                     16 to ConversationApiV16::class,
                     18 to ConversationApiV18::class
                 )
-                expect(auth.assetApi, 5 to AssetApiV0::class, 12 to AssetApiV12::class)
-                expect(auth.notificationApi, 5 to NotificationApiV0::class, 9 to NotificationApiV9::class)
-                expect(auth.teamsApi, 5 to TeamsApiV0::class, 10 to TeamsApiV10::class, 15 to TeamsApiV15::class)
-                expect(auth.userDetailsApi, 5 to UserDetailsApiV0::class, 17 to UserDetailsApiV17::class)
-                expect(auth.conversationHistoryApi, 5 to ConversationHistoryApiV0::class, 11 to ConversationHistoryApiV11::class)
-                expect(auth.upgradePersonalToTeamApi, 5 to UpgradePersonalToTeamApiV0::class, 7 to UpgradePersonalToTeamApiV7::class)
-                expect(auth.serverTimeApi, 5 to ServerTimeApiV0::class, 9 to ServerTimeApiV9::class)
-                expect(auth.meetingApi, 5 to MeetingApiV0::class, 17 to MeetingApiV17::class, 19 to MeetingApiV19::class)
-                expect(guest.sso, 5 to SSOLoginApiV0::class, 15 to SSOLoginApiV15::class)
+                expect(auth.assetApi, 5 to AssetApiV5::class, 12 to AssetApiV12::class)
+                expect(auth.notificationApi, 5 to NotificationApiV5::class, 9 to NotificationApiV9::class)
+                expect(auth.teamsApi, 5 to TeamsApiV5::class, 10 to TeamsApiV10::class, 15 to TeamsApiV15::class)
+                expect(auth.userDetailsApi, 5 to UserDetailsApiV5::class, 17 to UserDetailsApiV17::class)
+                expect(auth.conversationHistoryApi, 5 to ConversationHistoryApiV5::class, 11 to ConversationHistoryApiV11::class)
+                expect(auth.upgradePersonalToTeamApi, 5 to UpgradePersonalToTeamApiV5::class, 7 to UpgradePersonalToTeamApiV7::class)
+                expect(auth.serverTimeApi, 5 to ServerTimeApiV5::class, 9 to ServerTimeApiV9::class)
+                expect(auth.meetingApi, 5 to MeetingApiV5::class, 17 to MeetingApiV17::class, 19 to MeetingApiV19::class)
+                expect(guest.sso, 5 to SSOLoginApiV5::class, 15 to SSOLoginApiV15::class)
                 expect(
                     guest.getDomainRegistrationApi,
-                    5 to GetDomainRegistrationApiV0::class,
+                    5 to GetDomainRegistrationApiV5::class,
                     8 to GetDomainRegistrationApiV8::class,
                     10 to GetDomainRegistrationApiV10::class
                 )

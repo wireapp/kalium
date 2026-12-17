@@ -25,7 +25,7 @@ import com.wire.kalium.network.api.base.authenticated.message.MLSMessageApi
 import com.wire.kalium.network.api.model.GenericAPIErrorResponse
 import com.wire.kalium.network.api.model.MLSErrorResponse
 import com.wire.kalium.network.api.v19.authenticated.MLSMessageApiV19
-import com.wire.kalium.network.api.v0.authenticated.MLSMessageApiV0
+import com.wire.kalium.network.api.v5.authenticated.MLSMessageApiV5
 import com.wire.kalium.network.exceptions.APINotSupported
 import com.wire.kalium.network.exceptions.MLSError
 import com.wire.kalium.network.serialization.Mls
@@ -89,7 +89,7 @@ internal class MLSMessageApiV19Test : ApiTest() {
             statusCode = HttpStatusCode.Created,
         )
 
-        val response = MLSMessageApiV0(networkClient).sendTargetedMessage(TARGETED_MESSAGE_BATCH)
+        val response = MLSMessageApiV5(networkClient).sendTargetedMessage(TARGETED_MESSAGE_BATCH)
 
         assertIs<NetworkResponse.Error>(response)
         assertIs<APINotSupported>(response.kException)
@@ -144,7 +144,7 @@ internal class MLSMessageApiV19Test : ApiTest() {
             statusCode = HttpStatusCode.Created,
         )
 
-        val response = MLSMessageApiV0(networkClient).sendTransientMessage(TRANSIENT_MESSAGE)
+        val response = MLSMessageApiV5(networkClient).sendTransientMessage(TRANSIENT_MESSAGE)
 
         assertIs<NetworkResponse.Error>(response)
         assertIs<APINotSupported>(response.kException)
@@ -199,7 +199,7 @@ internal class MLSMessageApiV19Test : ApiTest() {
             statusCode = HttpStatusCode.Created,
         )
 
-        val response = MLSMessageApiV0(networkClient).sendTransientTargetedMessage(TRANSIENT_TARGETED_MESSAGE_BATCH)
+        val response = MLSMessageApiV5(networkClient).sendTransientTargetedMessage(TRANSIENT_TARGETED_MESSAGE_BATCH)
 
         assertIs<NetworkResponse.Error>(response)
         assertIs<APINotSupported>(response.kException)

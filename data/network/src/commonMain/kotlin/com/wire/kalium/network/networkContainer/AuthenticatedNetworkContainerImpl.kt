@@ -57,30 +57,30 @@ import com.wire.kalium.network.api.v17.authenticated.UserDetailsApiV17
 import com.wire.kalium.network.api.v18.authenticated.ConversationApiV18
 import com.wire.kalium.network.api.v19.authenticated.MLSMessageApiV19
 import com.wire.kalium.network.api.v19.authenticated.MeetingApiV19
-import com.wire.kalium.network.api.v0.authenticated.AccessTokenApiV0
-import com.wire.kalium.network.api.v0.authenticated.AssetApiV0
-import com.wire.kalium.network.api.v0.authenticated.CallApiV0
-import com.wire.kalium.network.api.v0.authenticated.ClientApiV0
-import com.wire.kalium.network.api.v0.authenticated.ConnectionApiV0
-import com.wire.kalium.network.api.v0.authenticated.ConversationApiV0
-import com.wire.kalium.network.api.v0.authenticated.ConversationHistoryApiV0
-import com.wire.kalium.network.api.v0.authenticated.E2EIApiV0
-import com.wire.kalium.network.api.v0.authenticated.FeatureConfigApiV0
-import com.wire.kalium.network.api.v0.authenticated.KeyPackageApiV0
-import com.wire.kalium.network.api.v0.authenticated.LogoutApiV0
-import com.wire.kalium.network.api.v0.authenticated.MLSMessageApiV0
-import com.wire.kalium.network.api.v0.authenticated.MLSPublicKeyApiV0
-import com.wire.kalium.network.api.v0.authenticated.MeetingApiV0
-import com.wire.kalium.network.api.v0.authenticated.MessageApiV0
-import com.wire.kalium.network.api.v0.authenticated.NotificationApiV0
-import com.wire.kalium.network.api.v0.authenticated.PreKeyApiV0
-import com.wire.kalium.network.api.v0.authenticated.PropertiesApiV0
-import com.wire.kalium.network.api.v0.authenticated.SelfApiV0
-import com.wire.kalium.network.api.v0.authenticated.ServerTimeApiV0
-import com.wire.kalium.network.api.v0.authenticated.TeamsApiV0
-import com.wire.kalium.network.api.v0.authenticated.UpgradePersonalToTeamApiV0
-import com.wire.kalium.network.api.v0.authenticated.UserDetailsApiV0
-import com.wire.kalium.network.api.v0.authenticated.UserSearchApiV0
+import com.wire.kalium.network.api.v5.authenticated.AccessTokenApiV5
+import com.wire.kalium.network.api.v5.authenticated.AssetApiV5
+import com.wire.kalium.network.api.v5.authenticated.CallApiV5
+import com.wire.kalium.network.api.v5.authenticated.ClientApiV5
+import com.wire.kalium.network.api.v5.authenticated.ConnectionApiV5
+import com.wire.kalium.network.api.v5.authenticated.ConversationApiV5
+import com.wire.kalium.network.api.v5.authenticated.ConversationHistoryApiV5
+import com.wire.kalium.network.api.v5.authenticated.E2EIApiV5
+import com.wire.kalium.network.api.v5.authenticated.FeatureConfigApiV5
+import com.wire.kalium.network.api.v5.authenticated.KeyPackageApiV5
+import com.wire.kalium.network.api.v5.authenticated.LogoutApiV5
+import com.wire.kalium.network.api.v5.authenticated.MLSMessageApiV5
+import com.wire.kalium.network.api.v5.authenticated.MLSPublicKeyApiV5
+import com.wire.kalium.network.api.v5.authenticated.MeetingApiV5
+import com.wire.kalium.network.api.v5.authenticated.MessageApiV5
+import com.wire.kalium.network.api.v5.authenticated.NotificationApiV5
+import com.wire.kalium.network.api.v5.authenticated.PreKeyApiV5
+import com.wire.kalium.network.api.v5.authenticated.PropertiesApiV5
+import com.wire.kalium.network.api.v5.authenticated.SelfApiV5
+import com.wire.kalium.network.api.v5.authenticated.ServerTimeApiV5
+import com.wire.kalium.network.api.v5.authenticated.TeamsApiV5
+import com.wire.kalium.network.api.v5.authenticated.UpgradePersonalToTeamApiV5
+import com.wire.kalium.network.api.v5.authenticated.UserDetailsApiV5
+import com.wire.kalium.network.api.v5.authenticated.UserSearchApiV5
 import com.wire.kalium.network.api.v6.authenticated.ConversationApiV6
 import com.wire.kalium.network.api.v7.authenticated.ConversationApiV7
 import com.wire.kalium.network.api.v7.authenticated.UpgradePersonalToTeamApiV7
@@ -105,7 +105,7 @@ internal class AuthenticatedNetworkContainerImpl(
 ) : AuthenticatedNetworkContainer,
     AuthenticatedHttpClientProvider by AuthenticatedHttpClientProviderImpl(
         sessionManager = sessionManager,
-        accessTokenApi = ::AccessTokenApiV0,
+        accessTokenApi = ::AccessTokenApiV5,
         engine = engine,
         ownsEngine = ownsEngine,
         kaliumLogger = kaliumLogger,
@@ -116,19 +116,19 @@ internal class AuthenticatedNetworkContainerImpl(
         }
     ) {
 
-    override val accessTokenApi: AccessTokenApi by lazy { AccessTokenApiV0(networkClient.httpClient) }
+    override val accessTokenApi: AccessTokenApi by lazy { AccessTokenApiV5(networkClient.httpClient) }
 
-    override val logoutApi: LogoutApi by lazy { LogoutApiV0(networkClient, sessionManager) }
+    override val logoutApi: LogoutApi by lazy { LogoutApiV5(networkClient, sessionManager) }
 
-    override val clientApi: ClientApi by lazy { ClientApiV0(networkClient) }
+    override val clientApi: ClientApi by lazy { ClientApiV5(networkClient) }
 
-    override val messageApi: MessageApi by lazy { MessageApiV0(networkClient, EnvelopeProtoMapperImpl()) }
+    override val messageApi: MessageApi by lazy { MessageApiV5(networkClient, EnvelopeProtoMapperImpl()) }
 
     override val mlsMessageApi: MLSMessageApi by lazy {
-        if (version >= 19) MLSMessageApiV19(networkClient) else MLSMessageApiV0(networkClient)
+        if (version >= 19) MLSMessageApiV19(networkClient) else MLSMessageApiV5(networkClient)
     }
 
-    override val e2eiApi: E2EIApi by lazy { E2EIApiV0(networkClient) }
+    override val e2eiApi: E2EIApi by lazy { E2EIApiV5(networkClient) }
 
     override val conversationApi: ConversationApi by lazy {
         when {
@@ -139,19 +139,19 @@ internal class AuthenticatedNetworkContainerImpl(
             version >= 8 -> ConversationApiV8(networkClient)
             version >= 7 -> ConversationApiV7(networkClient)
             version >= 6 -> ConversationApiV6(networkClient)
-            else -> ConversationApiV0(networkClient)
+            else -> ConversationApiV5(networkClient)
         }
     }
 
-    override val keyPackageApi: KeyPackageApi by lazy { KeyPackageApiV0(networkClient) }
+    override val keyPackageApi: KeyPackageApi by lazy { KeyPackageApiV5(networkClient) }
 
-    override val preKeyApi: PreKeyApi by lazy { PreKeyApiV0(networkClient) }
+    override val preKeyApi: PreKeyApi by lazy { PreKeyApiV5(networkClient) }
 
     override val assetApi: AssetApi by lazy {
         if (version >= 12) {
             AssetApiV12(networkClientWithoutCompression, selfUserId)
         } else {
-            AssetApiV0(networkClientWithoutCompression, selfUserId)
+            AssetApiV5(networkClientWithoutCompression, selfUserId)
         }
     }
 
@@ -159,7 +159,7 @@ internal class AuthenticatedNetworkContainerImpl(
         if (version >= 9) {
             NotificationApiV9(networkClient, websocketClient, backendConfig)
         } else {
-            NotificationApiV0(networkClient, websocketClient, backendConfig)
+            NotificationApiV5(networkClient, websocketClient, backendConfig)
         }
     }
 
@@ -167,47 +167,47 @@ internal class AuthenticatedNetworkContainerImpl(
         when {
             version >= 15 -> TeamsApiV15(networkClient)
             version >= 10 -> TeamsApiV10(networkClient)
-            else -> TeamsApiV0(networkClient)
+            else -> TeamsApiV5(networkClient)
         }
     }
 
-    override val selfApi: SelfApi by lazy { SelfApiV0(networkClient, sessionManager) }
+    override val selfApi: SelfApi by lazy { SelfApiV5(networkClient, sessionManager) }
 
     override val userDetailsApi: UserDetailsApi by lazy {
-        if (version >= 17) UserDetailsApiV17(networkClient) else UserDetailsApiV0(networkClient)
+        if (version >= 17) UserDetailsApiV17(networkClient) else UserDetailsApiV5(networkClient)
     }
 
-    override val userSearchApi: UserSearchApi by lazy { UserSearchApiV0(networkClient) }
+    override val userSearchApi: UserSearchApi by lazy { UserSearchApiV5(networkClient) }
 
-    override val callApi: CallApi by lazy { CallApiV0(networkClient) }
+    override val callApi: CallApi by lazy { CallApiV5(networkClient) }
 
-    override val connectionApi: ConnectionApi by lazy { ConnectionApiV0(networkClient) }
+    override val connectionApi: ConnectionApi by lazy { ConnectionApiV5(networkClient) }
 
-    override val featureConfigApi: FeatureConfigApi by lazy { FeatureConfigApiV0(networkClient) }
+    override val featureConfigApi: FeatureConfigApi by lazy { FeatureConfigApiV5(networkClient) }
 
-    override val mlsPublicKeyApi: MLSPublicKeyApi by lazy { MLSPublicKeyApiV0(networkClient) }
+    override val mlsPublicKeyApi: MLSPublicKeyApi by lazy { MLSPublicKeyApiV5(networkClient) }
 
-    override val propertiesApi: PropertiesApi by lazy { PropertiesApiV0(networkClient) }
+    override val propertiesApi: PropertiesApi by lazy { PropertiesApiV5(networkClient) }
 
     override val wildCardApi: WildCardApi by lazy { WildCardApiImpl(networkClient) }
 
     override val conversationHistoryApi: ConversationHistoryApi by lazy {
-        if (version >= 11) ConversationHistoryApiV11(networkClient) else ConversationHistoryApiV0()
+        if (version >= 11) ConversationHistoryApiV11(networkClient) else ConversationHistoryApiV5()
     }
 
     override val upgradePersonalToTeamApi: UpgradePersonalToTeamApi by lazy {
-        if (version >= 7) UpgradePersonalToTeamApiV7(networkClient) else UpgradePersonalToTeamApiV0(networkClient)
+        if (version >= 7) UpgradePersonalToTeamApiV7(networkClient) else UpgradePersonalToTeamApiV5(networkClient)
     }
 
     override val serverTimeApi: ServerTimeApi by lazy {
-        if (version >= 9) ServerTimeApiV9(networkClient) else ServerTimeApiV0(networkClient)
+        if (version >= 9) ServerTimeApiV9(networkClient) else ServerTimeApiV5(networkClient)
     }
 
     override val meetingApi: MeetingApi by lazy {
         when {
             version >= 19 -> MeetingApiV19(networkClient)
             version >= 17 -> MeetingApiV17(networkClient)
-            else -> MeetingApiV0()
+            else -> MeetingApiV5()
         }
     }
 }

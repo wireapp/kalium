@@ -25,8 +25,8 @@ import com.wire.kalium.network.api.base.authenticated.AccessTokenApi
 import com.wire.kalium.network.api.model.ProxyCredentialsDTO
 import com.wire.kalium.network.api.model.SessionDTO
 import com.wire.kalium.network.api.unbound.configuration.ServerConfigDTO
-import com.wire.kalium.network.api.v0.authenticated.AccessTokenApiV0
-import com.wire.kalium.network.api.v0.authenticated.AssetApiV0
+import com.wire.kalium.network.api.v5.authenticated.AccessTokenApiV5
+import com.wire.kalium.network.api.v5.authenticated.AssetApiV5
 import com.wire.kalium.network.exceptions.KaliumException
 import com.wire.kalium.network.kaliumLogger
 import com.wire.kalium.network.networkContainer.KaliumUserAgentProvider
@@ -71,7 +71,7 @@ class SessionManagerIntegrationTest {
 
         val refreshToken: suspend RefreshTokensParams.() -> BearerTokens? = {
             val newSession = sessionManager.updateToken(
-                accessTokenApi = AccessTokenApiV0(client),
+                accessTokenApi = AccessTokenApiV5(client),
                 oldRefreshToken = oldTokens?.refreshToken
             )
             newSession.let {
@@ -117,7 +117,7 @@ class SessionManagerIntegrationTest {
 
         val refreshToken: suspend RefreshTokensParams.() -> BearerTokens? = {
             val newSession = sessionManager.updateToken(
-                accessTokenApi = AccessTokenApiV0(client),
+                accessTokenApi = AccessTokenApiV5(client),
                 oldRefreshToken = oldTokens?.refreshToken
             )
             newSession.let {
@@ -155,7 +155,7 @@ class SessionManagerIntegrationTest {
 
         val refreshToken: suspend RefreshTokensParams.() -> BearerTokens? = {
             val newSession = sessionManager.updateToken(
-                AccessTokenApiV0(client),
+                AccessTokenApiV5(client),
                 oldTokens!!.refreshToken ?: ""
             )
             newSession.let {
@@ -188,7 +188,7 @@ class SessionManagerIntegrationTest {
             kaliumLogger,
             false
         )
-        val assetApi = AssetApiV0(client, testCredentials.userId)
+        val assetApi = AssetApiV5(client, testCredentials.userId)
         val kaliumFileSystem: FileSystem = FakeFileSystem()
         val tempPath = "some-dummy-path".toPath()
         val tempOutputSink = kaliumFileSystem.sink(tempPath)
@@ -227,7 +227,7 @@ class SessionManagerIntegrationTest {
             kaliumLogger,
             false
         )
-        val assetApi = AssetApiV0(client, testCredentials.userId)
+        val assetApi = AssetApiV5(client, testCredentials.userId)
         val kaliumFileSystem: FileSystem = FakeFileSystem()
         val tempPath = "some-dummy-path".toPath()
         val tempOutputSink = kaliumFileSystem.sink(tempPath)
