@@ -476,6 +476,9 @@ internal class CellsS3Client(
                 is S3Attempt.TerminalFailure -> throw attempt.cause
                 is S3Attempt.RetryableFailure -> {
                     lastRetryableFailure = attempt.cause
+                    kaliumLogger.w(
+                        "S3 $operation attempt ${attemptIndex + 1}/$S3_MAX_ATTEMPTS failed: ${attempt.cause.diagnosticChain()}"
+                    )
                     if (attemptIndex < S3_MAX_ATTEMPTS - 1) {
                         delay(s3RetryDelayMillis(attemptIndex + 1))
                     }
@@ -684,6 +687,17 @@ private fun validateCompleteMultipartUploadResponse(responseBody: String) {
 
 private fun S3Error.isRetryable(): Boolean = code in RETRYABLE_S3_ERROR_CODES
 
+/**
+ * The classes of [this] and its causes, and an [S3RequestException]'s message, which names only the operation and the
+ * S3 error code or HTTP status. Transport messages are left out: they can carry the request URL, and with it a file name.
+ */
+private fun Throwable.diagnosticChain(): String = generateSequence(this) { it.cause }
+    .take(MAX_LOGGED_CAUSES)
+    .joinToString(" <- ") { cause ->
+        val name = cause::class.simpleName ?: "Throwable"
+        if (cause is S3RequestException) "$name(${cause.message})" else name
+    }
+
 private fun s3RetryDelayMillis(retryCount: Int): Long {
     val maximumDelay = S3_RETRY_MAX_DELAYS[retryCount - 1]
     return Random.nextLong(maximumDelay + 1)
@@ -770,6 +784,7 @@ private sealed interface S3Attempt<out T> {
 
 private const val S3_ABORT_TIMEOUT_MILLIS = 30_000L
 private const val S3_MAX_ATTEMPTS = 3
+private const val MAX_LOGGED_CAUSES = 5
 private const val S3_FIRST_RETRY_MAX_DELAY_MILLIS = 10L
 private const val S3_SECOND_RETRY_MAX_DELAY_MILLIS = 15L
 private const val DEFAULT_S3_REGION = "us-east-1"
