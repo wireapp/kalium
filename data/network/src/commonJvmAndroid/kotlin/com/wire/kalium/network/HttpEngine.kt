@@ -58,6 +58,9 @@ private const val IDLE_CONNECTION_KEEP_ALIVE_TIME_MINUTES = 1L
 private const val CONTENT_ENCODING_HEADER = "content-encoding"
 private const val GZIP_ENCODING = "gzip"
 
+/** The largest body, request or response, handed to an [HttpTrafficObserver]; larger ones are reported as null. */
+internal const val MAX_OBSERVED_BODY_BYTES = 1024 * 1024L
+
 actual fun defaultHttpEngine(
     serverConfigDTOApiProxy: ServerConfigDTO.ApiProxy?,
     proxyCredentials: ProxyCredentialsDTO?,
@@ -144,16 +147,21 @@ internal fun httpTrafficObserverInterceptor(observer: HttpTrafficObserver): Inte
 
                 override fun writeTo(sink: BufferedSink) {
                     val captured = Buffer()
+                    var tooLarge = false
                     val forwardingSink = object : ForwardingSink(sink) {
                         override fun write(source: Buffer, byteCount: Long) {
-                            source.copyTo(captured, 0, byteCount)
+                            if (!tooLarge && captured.size + byteCount > MAX_OBSERVED_BODY_BYTES) {
+                                tooLarge = true
+                                captured.clear()
+                            }
+                            if (!tooLarge) source.copyTo(captured, 0, byteCount)
                             super.write(source, byteCount)
                         }
                     }.buffer()
                     // Capture the actual send. Reading first would consume Ktor's one-shot uploads.
                     body.writeTo(forwardingSink)
                     forwardingSink.flush()
-                    reportRequest(captured.readByteArray())
+                    reportRequest(if (tooLarge) null else captured.readByteArray())
                 }
             }
         ).build()
@@ -166,7 +174,9 @@ internal fun httpTrafficObserverInterceptor(observer: HttpTrafficObserver): Inte
         // Failed sends also need request metadata without consuming the upload body.
         if (!requestReported) reportRequest(null)
     }
-    val (responseBytes, observableResponse) = readAndRewrapBody(response, response.body)
+    // A large body, such as a file download, streams to the caller unread instead of being held in memory.
+    val responseTooLarge = response.peekBody(MAX_OBSERVED_BODY_BYTES + 1).contentLength() > MAX_OBSERVED_BODY_BYTES
+    val (responseBytes, observableResponse) = if (responseTooLarge) null to response else readAndRewrapBody(response, response.body)
 
     observer.onResponse(
         method = request.method,

@@ -35,6 +35,7 @@ import okio.buffer
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
@@ -166,6 +167,33 @@ class HttpTrafficObserverInterceptorTest {
         assertEquals("POST", observer.requestMethod)
         assertEquals("https://example.com/upload", observer.requestUrl)
         assertNull(observer.requestBody)
+    }
+
+    @Test
+    fun givenARequestBodyOverTheLimit_whenIntercepting_thenTheObserverSeesNullAndTheWholeBodyIsSent() {
+        val observer = RecordingTrafficObserver()
+        val payload = ByteArray((MAX_OBSERVED_BODY_BYTES + 1).toInt()) { it.toByte() }
+        val request = Request.Builder().url("https://example.com/upload").post(payload.toRequestBody()).build()
+        var sent: ByteArray? = null
+        val chain = fakeChain(request) { req ->
+            sent = Buffer().also { req.body!!.writeTo(it) }.readByteArray()
+            okResponseFor(req, "")
+        }
+        httpTrafficObserverInterceptor(observer).intercept(chain)
+        assertNull(observer.requestBody)
+        assertContentEquals(payload, sent)
+    }
+
+    @Test
+    fun givenAResponseBodyOverTheLimit_whenIntercepting_thenTheObserverSeesNullAndTheCallerGetsTheWholeBody() {
+        val observer = RecordingTrafficObserver()
+        val payload = ByteArray((MAX_OBSERVED_BODY_BYTES + 1).toInt()) { it.toByte() }
+        val request = Request.Builder().url("https://example.com/download").build()
+        val chain = fakeChain(request) { req -> okResponseBuilder(req).body(payload.toResponseBody(null)).build() }
+        val result = httpTrafficObserverInterceptor(observer).intercept(chain)
+        assertEquals(listOf("request", "response"), observer.events)
+        assertNull(observer.responseBody)
+        assertContentEquals(payload, result.body.bytes())
     }
 
     private fun gzip(content: String): ByteArray {

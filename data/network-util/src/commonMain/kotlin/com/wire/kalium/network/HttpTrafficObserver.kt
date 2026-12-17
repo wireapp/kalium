@@ -31,9 +31,10 @@ import com.wire.kalium.util.InternalKaliumApi
  *
  * Supported on JVM/Android only. Apple/JS ignore this hook. Non-duplex request bodies are
  * captured as they are sent; duplex, unsent or failed upload bodies are reported as null.
+ * Bodies over 1 MiB, such as file transfers, are reported as null and pass through unbuffered.
  * Gzip responses are decoded
  * before observation and remain readable by callers. Callbacks run on the transport thread
- * and must not throw. Opting in buffers complete bodies in memory, so use only for debugging.
+ * and must not throw. Opting in buffers bodies of up to 1 MiB in memory, so use only for debugging.
  */
 interface HttpTrafficObserver {
     @InternalKaliumApi
