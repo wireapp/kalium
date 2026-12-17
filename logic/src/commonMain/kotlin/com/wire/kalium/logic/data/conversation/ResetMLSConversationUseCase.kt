@@ -18,26 +18,31 @@
 package com.wire.kalium.logic.data.conversation
 
 import com.wire.kalium.common.error.CoreFailure
-import com.wire.kalium.common.error.MLSFailure
 import com.wire.kalium.common.error.wrapMLSRequest
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.functional.flatMap
-import com.wire.kalium.common.functional.flatMapLeft
+import com.wire.kalium.common.functional.getOrNull
 import com.wire.kalium.common.functional.fold
 import com.wire.kalium.common.functional.getOrFail
 import com.wire.kalium.common.functional.left
 import com.wire.kalium.common.functional.map
+import com.wire.kalium.common.functional.onFailure
 import com.wire.kalium.common.functional.onSuccess
 import com.wire.kalium.common.functional.right
 import com.wire.kalium.common.logger.kaliumLogger
 import com.wire.kalium.cryptography.CryptoTransactionContext
+import com.wire.kalium.cryptography.MlsCoreCryptoContext
 import com.wire.kalium.logic.configuration.UserConfigRepository
 import com.wire.kalium.logic.data.call.EndCallOnMLSResetUseCase
 import com.wire.kalium.logic.data.client.CryptoTransactionProvider
 import com.wire.kalium.logic.data.id.ConversationId
+import com.wire.kalium.logic.data.id.GroupID
 import com.wire.kalium.logic.data.id.toCrypto
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.featureFlags.KaliumConfigs
+import com.wire.kalium.network.api.authenticated.conversation.ConvProtocol
+import com.wire.kalium.network.api.authenticated.conversation.ConversationResponse
+import com.wire.kalium.util.ConversationPersistenceApi
 import io.mockative.Mockable
 import kotlin.experimental.ExperimentalObjCRefinement
 import kotlin.native.HiddenFromObjC
@@ -121,25 +126,21 @@ internal class ResetMLSConversationUseCaseImpl(
         val mlsContext = mls ?: return errorNotMlsConversation()
 
         return getMlsProtocolInfo(conversationId)
-            .flatMap { protocolInfo ->
-                wrapMLSRequest {
-                    mlsContext.conversationEpoch(protocolInfo.groupId.toCrypto()) to protocolInfo.groupId
-                }.flatMapLeft {
-                    logger.e("Failed to reset conversation: $it.")
-                    if (it is MLSFailure.ConversationNotFound) {
-                        (protocolInfo.epoch to protocolInfo.groupId).right()
-                    } else {
-                        it.left()
-                    }
+            .map { it.groupId }
+            .flatMap { groupId ->
+                // Any CoreCrypto failure means the local epoch is unknown: the group can be missing, or left pending by
+                // an external commit the backend rejected. The stored epoch may be stale, so use the backend one.
+                val localEpoch = wrapMLSRequest {
+                    mlsContext.conversationEpoch(groupId.toCrypto())
+                }.onFailure {
+                    logger.w("Failed to get local epoch for reset conversation: $it. Using the remote epoch.")
+                }.getOrNull()
+
+                if (localEpoch == null) {
+                    resetWithRemoteInfo(conversationId, mlsContext, groupId)
+                } else {
+                    performReset(conversationId, mlsContext, groupId, localEpoch)
                 }
-            }
-            .flatMap { (epoch, groupId) ->
-                conversationRepository.resetMlsConversation(groupId, epoch)
-                    .onSuccess {
-                        endCallOnMLSReset(conversationId)
-                        // the result of the leave can be ignored
-                        mlsConversationRepository.leaveGroup(mlsContext, groupId)
-                    }
             }
             .flatMap {
                 fetchConversation(this, conversationId)
@@ -157,6 +158,38 @@ internal class ResetMLSConversationUseCaseImpl(
                 )
             }.map {}
     }
+
+    @OptIn(ConversationPersistenceApi::class)
+    private suspend fun resetWithRemoteInfo(
+        conversationId: ConversationId,
+        mlsContext: MlsCoreCryptoContext,
+        localGroupId: GroupID,
+    ): Either<CoreFailure, Unit> =
+        conversationRepository.fetchConversation(conversationId)
+            .flatMap { it.mlsResetInfo() }
+            .flatMap { remoteInfo ->
+                if (remoteInfo.groupId != localGroupId) {
+                    logger.i(
+                        "MLS group id changed before reset for ${conversationId.toLogString()}, " +
+                            "skipping the reset and continuing with conversation sync."
+                    )
+                    return@flatMap Unit.right()
+                }
+                performReset(conversationId, mlsContext, localGroupId, remoteInfo.epoch)
+            }
+
+    private suspend fun performReset(
+        conversationId: ConversationId,
+        mlsContext: MlsCoreCryptoContext,
+        groupId: GroupID,
+        epoch: ULong
+    ): Either<CoreFailure, Unit> =
+        conversationRepository.resetMlsConversation(groupId, epoch)
+            .onSuccess {
+                endCallOnMLSReset(conversationId)
+                // the result of the leave can be ignored
+                mlsConversationRepository.leaveGroup(mlsContext, groupId)
+            }
 
     private suspend fun fetchConversation(
         transaction: CryptoTransactionContext,
@@ -179,6 +212,27 @@ private fun Conversation.mlsProtocolInfo(): Conversation.ProtocolInfo.MLSCapable
         is Conversation.ProtocolInfo.MLSCapable -> this.protocol as Conversation.ProtocolInfo.MLSCapable
         else -> null
     }
+}
+
+private data class ResetInfo(
+    val groupId: GroupID,
+    val epoch: ULong
+)
+
+private fun ConversationResponse.mlsResetInfo(): Either<CoreFailure, ResetInfo> = when (protocol) {
+    ConvProtocol.MLS, ConvProtocol.MIXED -> {
+        val remoteEpoch = epoch ?: return CoreFailure.Unknown(
+            IllegalStateException("Remote conversation is missing MLS epoch.")
+        ).left()
+        val remoteGroupId = groupId ?: return CoreFailure.Unknown(
+            IllegalStateException("Remote conversation is missing MLS group id.")
+        ).left()
+        ResetInfo(groupId = GroupID(remoteGroupId), epoch = remoteEpoch).right()
+    }
+
+    ConvProtocol.PROTEUS -> CoreFailure.Unknown(
+        IllegalStateException("Conversation is not an MLS conversation.")
+    ).left()
 }
 
 public sealed class ResetMLSConversationResult {
