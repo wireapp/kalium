@@ -25,7 +25,7 @@ import com.wire.kalium.network.api.base.authenticated.conversation.history.Conve
 import com.wire.kalium.network.api.model.ConversationId
 import com.wire.kalium.network.utils.NetworkResponse
 
-internal open class ConversationHistoryApiV0 internal constructor() : ConversationHistoryApi {
+internal class ConversationHistoryApiV0 internal constructor() : ConversationHistoryApi {
     @Suppress("MagicNumber")
     override suspend fun updateHistorySettingsForConversation(
         conversationId: ConversationId,

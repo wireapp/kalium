@@ -21,15 +21,15 @@ package com.wire.kalium.network.api.v7.authenticated
 import com.wire.kalium.network.AuthenticatedNetworkClient
 import com.wire.kalium.network.api.authenticated.user.CreateUserTeamDTO
 import com.wire.kalium.network.api.unauthenticated.register.NewBindingTeamDTO
-import com.wire.kalium.network.api.v6.authenticated.UpgradePersonalToTeamApiV6
+import com.wire.kalium.network.api.v0.authenticated.UpgradePersonalToTeamApiV0
 import com.wire.kalium.network.utils.NetworkResponse
 import com.wire.kalium.network.utils.wrapRequest
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 
-internal open class UpgradePersonalToTeamApiV7 internal constructor(
+internal class UpgradePersonalToTeamApiV7 internal constructor(
     authenticatedNetworkClient: AuthenticatedNetworkClient,
-) : UpgradePersonalToTeamApiV6(authenticatedNetworkClient) {
+) : UpgradePersonalToTeamApiV0(authenticatedNetworkClient) {
 
     override suspend fun migrateToTeam(teamName: String): NetworkResponse<CreateUserTeamDTO> {
         return wrapRequest {

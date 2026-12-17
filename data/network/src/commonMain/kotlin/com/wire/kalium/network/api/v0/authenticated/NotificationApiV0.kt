@@ -83,7 +83,7 @@ internal open class NotificationApiV0 internal constructor(
     override suspend fun getAllNotifications(querySize: Int, queryClient: String): NetworkResponse<NotificationResponse> =
         notificationsCall(querySize = querySize, queryClient = queryClient, querySince = null)
 
-    protected open suspend fun notificationsCall(
+    private suspend fun notificationsCall(
         querySize: Int,
         queryClient: String?,
         querySince: String?

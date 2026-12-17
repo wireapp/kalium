@@ -37,7 +37,7 @@ import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.http.HttpHeaders
 
-internal open class RegisterApiV0 internal constructor(
+internal class RegisterApiV0 internal constructor(
     private val unauthenticatedNetworkClient: UnauthenticatedNetworkClient
 ) : RegisterApi {
 

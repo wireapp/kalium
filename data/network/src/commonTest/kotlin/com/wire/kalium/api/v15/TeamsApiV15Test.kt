@@ -21,8 +21,8 @@ import com.wire.kalium.api.ApiTest
 import com.wire.kalium.network.api.base.authenticated.TeamsApi
 import com.wire.kalium.network.api.model.UserProfileDTO
 import com.wire.kalium.network.api.model.UserTypeDTO
+import com.wire.kalium.network.api.v10.authenticated.TeamsApiV10
 import com.wire.kalium.network.api.v15.authenticated.TeamsApiV15
-import com.wire.kalium.network.api.v14.authenticated.TeamsApiV14
 import com.wire.kalium.network.exceptions.APINotSupported
 import com.wire.kalium.network.utils.NetworkResponse
 import io.ktor.http.HttpStatusCode
@@ -62,7 +62,7 @@ internal class TeamsApiV15Test : ApiTest() {
     fun givenApiV14_whenGettingApps_thenNoRequestIsSent() = runTest {
         val client = mockAuthenticatedNetworkClient("", HttpStatusCode.OK,
             assertion = { fail("Unsupported apps endpoint must not send a request") })
-        val error = assertIs<NetworkResponse.Error>(TeamsApiV14(client).getTeamApps(DUMMY_TEAM_ID))
+        val error = assertIs<NetworkResponse.Error>(TeamsApiV10(client).getTeamApps(DUMMY_TEAM_ID))
         assertContains(assertIs<APINotSupported>(error.kException).errorBody, "API V15")
     }
 

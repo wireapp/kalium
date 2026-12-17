@@ -32,7 +32,7 @@ import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 
-internal open class E2EIApiV0 internal constructor(
+internal class E2EIApiV0 internal constructor(
     private val authenticatedNetworkClient: AuthenticatedNetworkClient
 ) : E2EIApi {
     private val httpClient get() = authenticatedNetworkClient.httpClient

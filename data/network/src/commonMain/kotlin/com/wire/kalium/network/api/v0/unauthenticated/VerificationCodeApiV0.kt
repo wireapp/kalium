@@ -27,7 +27,7 @@ import io.ktor.client.request.setBody
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-internal open class VerificationCodeApiV0 internal constructor(
+internal class VerificationCodeApiV0 internal constructor(
     private val unauthenticatedNetworkClient: UnauthenticatedNetworkClient
 ) : VerificationCodeApi {
 

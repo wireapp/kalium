@@ -19,28 +19,33 @@
 package com.wire.kalium.api.v0.message
 
 import com.wire.kalium.api.ApiTest
-import com.wire.kalium.mocks.responses.ValidJsonProvider
 import com.wire.kalium.api.tools.IgnoreIOS
 import com.wire.kalium.mocks.responses.QualifiedSendMessageRequestJson
 import com.wire.kalium.mocks.responses.QualifiedSendMessageResponseJson
+import com.wire.kalium.mocks.responses.ValidJsonProvider
+import com.wire.kalium.network.api.authenticated.message.QualifiedSendMessageResponse
 import com.wire.kalium.network.api.base.authenticated.message.EnvelopeProtoMapperImpl
 import com.wire.kalium.network.api.base.authenticated.message.MessageApi
-import com.wire.kalium.network.api.authenticated.message.QualifiedSendMessageResponse
 import com.wire.kalium.network.api.model.ConversationId
 import com.wire.kalium.network.api.v0.authenticated.MessageApiV0
 import com.wire.kalium.network.exceptions.ProteusClientsChangedError
 import com.wire.kalium.network.utils.isSuccessful
 import io.ktor.http.HttpStatusCode
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.runTest
 
 @ExperimentalCoroutinesApi
 @IgnoreIOS
 internal class QualifiedMessageApiV0Test : ApiTest() {
+
+    @Test
+    fun givenFailedToSentUsersError_whenSendingAMessage_TheCorrectErrorIsPropagate() = errorCaseTest(
+        FAILED_ERROR_RESPONSE
+    )
 
     @Test
     fun givenAValid_whenSendingAMessage_theRequestShouldBeConfiguredCorrectly() =
@@ -112,6 +117,7 @@ internal class QualifiedMessageApiV0Test : ApiTest() {
         val TEST_CONVERSATION_ID = ConversationId("33d8dee6-7a55-4551-97d2-bd7a5160cd4e", "domain.com")
         val SEND_MESSAGE_PATH = "/conversations/${TEST_CONVERSATION_ID.domain}/${TEST_CONVERSATION_ID.value}/proteus/messages"
         val DEFAULT_PARAMETERS_RESPONSE = QualifiedSendMessageRequestJson.validDefaultParameters
+        val FAILED_ERROR_RESPONSE = QualifiedSendMessageResponseJson.failedSentUsersResponse
         val MISSING_ERROR_RESPONSE = QualifiedSendMessageResponseJson.missingUsersResponse
         val DELETED_ERROR_RESPONSE = QualifiedSendMessageResponseJson.deletedUsersResponse
         val REDUNDANT_ERROR_RESPONSE = QualifiedSendMessageResponseJson.redundantUsersResponse

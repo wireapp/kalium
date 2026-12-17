@@ -108,7 +108,7 @@ internal open class AssetApiV0 internal constructor(
         NetworkResponse.Error(KaliumException.GenericError(e))
     }
 
-    protected open fun buildAssetsPath(assetId: String, assetDomain: String?): String {
+    private fun buildAssetsPath(assetId: String, assetDomain: String?): String {
         val domain = if (assetDomain.isNullOrBlank()) {
             selfUserId.domain
         } else {

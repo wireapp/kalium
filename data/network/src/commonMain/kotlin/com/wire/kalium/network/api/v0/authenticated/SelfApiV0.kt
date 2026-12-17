@@ -41,12 +41,12 @@ import io.ktor.client.request.setBody
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 
-internal open class SelfApiV0 internal constructor(
+internal class SelfApiV0 internal constructor(
     private val authenticatedNetworkClient: AuthenticatedNetworkClient,
     private val sessionManager: SessionManager
 ) : SelfApi {
 
-    internal val httpClient get() = authenticatedNetworkClient.httpClient
+    private val httpClient get() = authenticatedNetworkClient.httpClient
 
     override suspend fun getSelfInfo(): NetworkResponse<SelfUserDTO> = wrapRequest {
         httpClient.get(PATH_SELF)
@@ -95,7 +95,7 @@ internal open class SelfApiV0 internal constructor(
         }
     }
 
-    companion object {
+    private companion object {
         const val PATH_SUPPORTED_PROTOCOLS = "supported-protocols"
         const val PATH_SELF = "self"
         const val PATH_HANDLE = "handle"

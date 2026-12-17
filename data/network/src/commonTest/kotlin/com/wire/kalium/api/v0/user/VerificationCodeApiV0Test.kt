@@ -68,7 +68,7 @@ internal class VerificationCodeApiV0Test : ApiTest() {
     @Test
     fun givenASendCodeRequest_whenExecutingIt_thenThePathShouldBeCorrect() = runTest {
         val client = mockUnauthenticatedNetworkClient("", HttpStatusCode.OK, {
-            assertPathEqual(VerificationCodeApiV0.PATH_VERIFICATION_CODE_SEND)
+            assertPathEqual("/verification-code/send")
         })
 
         val api = VerificationCodeApiV0(client)
