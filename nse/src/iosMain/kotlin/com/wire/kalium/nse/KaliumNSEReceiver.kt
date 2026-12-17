@@ -43,6 +43,7 @@ import com.wire.kalium.logic.sync.receiving.UnnotifiedMessageAlerts
 import com.wire.kalium.logic.sync.receiving.notificationPreview
 import com.wire.kalium.logic.sync.receiving.notificationProcessor
 import com.wire.kalium.logic.sync.receiving.upcomingMeetingReminders
+import com.wire.kalium.network.WireClientInfo
 import com.wire.kalium.persistence.dao.QualifiedIDEntity
 import com.wire.kalium.persistence.dao.message.MessageEntity
 import com.wire.kalium.persistence.dao.message.MessageEntityContent
@@ -74,6 +75,7 @@ public data class KaliumNSEConfiguration(
     public val drivePermissionsEnabled: Boolean = false,
     /** Null allows all file types; a list must match the app's BuildFileRestrictionState.AllowSome. */
     public val allowedFileExtensions: List<String>? = null,
+    public val wireClientInfo: WireClientInfo? = null,
 )
 
 public enum class KaliumNSEKeychainAccessibility {
@@ -593,6 +595,7 @@ private suspend fun <T> KaliumNSEConfiguration.useAccount(
     ),
     userAgent,
     certificatePins,
+    wireClientInfo = wireClientInfo,
     diagnostics = diagnostics,
     busyRetry = busyRetry,
     block = block,

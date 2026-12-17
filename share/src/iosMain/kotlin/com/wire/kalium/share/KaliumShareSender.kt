@@ -42,6 +42,7 @@ import com.wire.kalium.logic.sync.receiving.cryptoTransactions
 import com.wire.kalium.logic.sync.receiving.deliverMessageAlerts
 import com.wire.kalium.logic.sync.receiving.holdLive
 import com.wire.kalium.logic.sync.receiving.notificationProcessor
+import com.wire.kalium.network.WireClientInfo
 import com.wire.kalium.network.networkContainer.AuthenticatedNetworkContainer
 import com.wire.kalium.persistence.dao.QualifiedIDEntity
 import com.wire.kalium.persistence.dao.message.NotificationMessageKey
@@ -76,6 +77,7 @@ public data class KaliumShareConfiguration(
     /** Null allows all file types; a list must match the app's BuildFileRestrictionState.AllowSome. */
     public val allowedFileExtensions: List<String>? = null,
     public val appLockUnlocked: Boolean = false,
+    public val wireClientInfo: WireClientInfo? = null,
 )
 
 public enum class KaliumShareKeychainAccessibility {
@@ -369,6 +371,7 @@ public class KaliumShareSender(
         persistence,
         configuration.userAgent,
         configuration.certificatePins,
+        configuration.wireClientInfo,
         refreshWait = APP_WAIT,
         refreshWaitForExtension = extensionWait,
         block = block,
@@ -493,6 +496,7 @@ public class KaliumShareSender(
         persistence,
         configuration.userAgent,
         configuration.certificatePins,
+        configuration.wireClientInfo,
         busyRetry = APP_WAIT,
         busyRetryForExtension = minOf(EXTENSION_WAIT, budget),
         block = block,

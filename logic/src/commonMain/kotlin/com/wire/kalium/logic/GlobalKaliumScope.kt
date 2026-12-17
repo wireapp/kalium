@@ -118,6 +118,7 @@ public class GlobalKaliumScope internal constructor(
             kaliumConfigs.mockedRequests?.let { MockUnboundNetworkClient.createMockEngine(it) },
             kaliumConfigs.developmentApiEnabled,
             httpTrafficObserver = kaliumConfigs.httpTrafficObserver,
+            wireClientInfo = kaliumConfigs.wireClientInfo,
         )
     }
 

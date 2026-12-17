@@ -98,6 +98,7 @@ public class AuthenticationScope internal constructor(
             certificatePinning = kaliumConfigs.certPinningConfig,
             mockEngine = kaliumConfigs.mockedRequests?.let { MockUnboundNetworkClient.createMockEngine(it) },
             httpTrafficObserver = kaliumConfigs.httpTrafficObserver,
+            wireClientInfo = kaliumConfigs.wireClientInfo,
         )
     }
 
@@ -167,6 +168,7 @@ public class AuthenticationScope internal constructor(
                 mockEngine = kaliumConfigs.mockedRequests?.let { MockUnboundNetworkClient.createMockEngine(it) },
                 kaliumLogger = kaliumLogger,
                 httpTrafficObserver = kaliumConfigs.httpTrafficObserver,
+                wireClientInfo = kaliumConfigs.wireClientInfo,
             )
         }
     )
