@@ -22,7 +22,6 @@ import com.wire.kalium.api.ApiTest
 import com.wire.kalium.mocks.extensions.toJsonString
 import com.wire.kalium.mocks.mocks.user.UserMocks
 import com.wire.kalium.mocks.responses.ErrorResponseJson
-import com.wire.kalium.network.api.model.SupportedProtocolDTO
 import com.wire.kalium.network.api.v0.authenticated.SelfApiV0
 import com.wire.kalium.network.exceptions.KaliumException
 import com.wire.kalium.network.utils.isSuccessful
@@ -123,15 +122,6 @@ internal class SelfApiV0Test : ApiTest() {
             assertTrue(it.kException is KaliumException.InvalidRequestError)
             assertEquals(it.kException.errorResponse, ERROR_RESPONSE)
         }
-    }
-
-    @Test
-    fun givenRequest_whenUpdatingSupportedProtocols_thenRequestShouldFail() = runTest {
-        val networkClient = mockAuthenticatedNetworkClient(responseBody = "", statusCode = HttpStatusCode.OK)
-        val selfApi = SelfApiV0(networkClient, TEST_SESSION_MANAGER)
-        val response = selfApi.updateSupportedProtocols(listOf(SupportedProtocolDTO.PROTEUS))
-
-        assertFalse(response.isSuccessful())
     }
 
     private companion object {

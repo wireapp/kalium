@@ -18,6 +18,9 @@
 
 package com.wire.kalium.network.api.v4.authenticated
 
+import com.wire.kalium.network.AuthenticatedNetworkClient
 import com.wire.kalium.network.api.v3.authenticated.MLSPublicKeyApiV3
 
-internal open class MLSPublicKeyApiV4 internal constructor() : MLSPublicKeyApiV3()
+internal open class MLSPublicKeyApiV4 internal constructor(
+    authenticatedNetworkClient: AuthenticatedNetworkClient
+) : MLSPublicKeyApiV3(authenticatedNetworkClient)

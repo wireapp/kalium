@@ -18,37 +18,79 @@
 
 package com.wire.kalium.network.api.v0.authenticated
 
+import com.wire.kalium.network.AuthenticatedNetworkClient
 import com.wire.kalium.network.api.authenticated.keypackage.ClaimedKeyPackageList
 import com.wire.kalium.network.api.authenticated.keypackage.KeyPackage
-import com.wire.kalium.network.api.base.authenticated.keypackage.KeyPackageApi
 import com.wire.kalium.network.api.authenticated.keypackage.KeyPackageCountDTO
-import com.wire.kalium.network.exceptions.APINotSupported
+import com.wire.kalium.network.api.authenticated.keypackage.KeyPackageList
+import com.wire.kalium.network.api.base.authenticated.keypackage.KeyPackageApi
+import com.wire.kalium.network.kaliumLogger
 import com.wire.kalium.network.utils.NetworkResponse
+import com.wire.kalium.network.utils.wrapRequest
+import com.wire.kalium.util.int.toHexString
+import io.ktor.client.request.get
+import io.ktor.client.request.parameter
+import io.ktor.client.request.post
+import io.ktor.client.request.put
+import io.ktor.client.request.setBody
 
-internal open class KeyPackageApiV0 internal constructor() : KeyPackageApi {
+internal open class KeyPackageApiV0 internal constructor(
+    private val authenticatedNetworkClient: AuthenticatedNetworkClient
+) : KeyPackageApi {
+    private val httpClient get() = authenticatedNetworkClient.httpClient
+
     override suspend fun claimKeyPackages(
         param: KeyPackageApi.Param
-    ): NetworkResponse<ClaimedKeyPackageList> = NetworkResponse.Error(
-        APINotSupported("MLS: claimKeyPackages api is only available on API V5")
-    )
+    ): NetworkResponse<ClaimedKeyPackageList> = wrapRequest {
+        httpClient.post("$PATH_KEY_PACKAGES/$PATH_CLAIM/${param.user.domain}/${param.user.value}") {
+            param.selfClientId?.let {
+                parameter(QUERY_SKIP_OWN, it)
+            }
+            parameter(QUERY_CIPHER_SUITE, param.cipherSuite)
+        }
+    }
 
     override suspend fun uploadKeyPackages(
         clientId: String,
         keyPackages: List<KeyPackage>
-    ): NetworkResponse<Unit> = NetworkResponse.Error(
-        APINotSupported("MLS: uploadKeyPackages api is only available on API V5")
-    )
+    ): NetworkResponse<Unit> =
+        wrapRequest {
+            kaliumLogger.v("Keypackages Count to upload: ${keyPackages.size}")
+            httpClient.post("$PATH_KEY_PACKAGES/$PATH_SELF/$clientId") {
+                setBody(KeyPackageList(keyPackages))
+            }
+        }
 
     override suspend fun replaceKeyPackages(
         clientId: String,
         keyPackages: List<KeyPackage>,
         cipherSuite: Int
-    ): NetworkResponse<Unit> = NetworkResponse.Error(
-        APINotSupported("MLS: replaceKeyPackages api is only available on API V5")
-    )
+    ): NetworkResponse<Unit> =
+        wrapRequest {
+            kaliumLogger.v("Keypackages Count to replace: ${keyPackages.size}")
+            httpClient.put("$PATH_KEY_PACKAGES/$PATH_SELF/$clientId") {
+                setBody(KeyPackageList(keyPackages))
+                parameter(QUERY_CIPHER_SUITES, cipherSuite.toHexString())
+            }
+        }
 
-    override suspend fun getAvailableKeyPackageCount(clientId: String, cipherSuite: Int): NetworkResponse<KeyPackageCountDTO> =
-        NetworkResponse.Error(
-            APINotSupported("MLS: getAvailableKeyPackageCount api is only available on API V5")
-        )
+    override suspend fun getAvailableKeyPackageCount(
+        clientId: String,
+        cipherSuite: Int,
+    ): NetworkResponse<KeyPackageCountDTO> =
+        wrapRequest {
+            httpClient.get("$PATH_KEY_PACKAGES/$PATH_SELF/$clientId/$PATH_COUNT") {
+                parameter(QUERY_CIPHER_SUITE, cipherSuite.toHexString())
+            }
+        }
+
+    private companion object {
+        const val PATH_KEY_PACKAGES = "mls/key-packages"
+        const val PATH_CLAIM = "claim"
+        const val PATH_SELF = "self"
+        const val PATH_COUNT = "count"
+        const val QUERY_SKIP_OWN = "skip_own"
+        const val QUERY_CIPHER_SUITE = "ciphersuite"
+        const val QUERY_CIPHER_SUITES = "ciphersuites"
+    }
 }

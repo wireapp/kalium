@@ -19,9 +19,10 @@
 package com.wire.kalium.network.api.v0.authenticated
 
 import com.wire.kalium.network.AuthenticatedNetworkClient
+import com.wire.kalium.network.api.authenticated.self.UpdateSupportedProtocolsRequest
+import com.wire.kalium.network.api.authenticated.self.UserUpdateRequest
 import com.wire.kalium.network.api.base.authenticated.self.ChangeHandleRequest
 import com.wire.kalium.network.api.base.authenticated.self.SelfApi
-import com.wire.kalium.network.api.authenticated.self.UserUpdateRequest
 import com.wire.kalium.network.api.model.DeleteAccountRequest
 import com.wire.kalium.network.api.model.RefreshTokenProperties
 import com.wire.kalium.network.api.model.SelfUserDTO
@@ -86,15 +87,19 @@ internal open class SelfApiV0 internal constructor(
         }
     }
 
-    override suspend fun updateSupportedProtocols(protocols: List<SupportedProtocolDTO>): NetworkResponse<Unit> =
-        getApiNotSupportedError(::updateSupportedProtocols.name, MIN_API_VERSION_SUPPORTED_PROTOCOLS)
+    override suspend fun updateSupportedProtocols(
+        protocols: List<SupportedProtocolDTO>
+    ): NetworkResponse<Unit> = wrapRequest {
+        httpClient.put("$PATH_SELF/$PATH_SUPPORTED_PROTOCOLS") {
+            setBody(UpdateSupportedProtocolsRequest(protocols))
+        }
+    }
 
     companion object {
+        const val PATH_SUPPORTED_PROTOCOLS = "supported-protocols"
         const val PATH_SELF = "self"
         const val PATH_HANDLE = "handle"
         const val PATH_ACCESS = "access"
         const val PATH_EMAIL = "email"
-
-        const val MIN_API_VERSION_SUPPORTED_PROTOCOLS = 4
     }
 }

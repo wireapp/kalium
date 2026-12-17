@@ -16,7 +16,7 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
 
-package com.wire.kalium.api.v5
+package com.wire.kalium.api.v0
 
 import com.wire.kalium.api.ApiTest
 import com.wire.kalium.mocks.responses.ErrorResponseJson
@@ -27,7 +27,6 @@ import com.wire.kalium.network.api.model.GenericAPIErrorResponse
 import com.wire.kalium.network.api.model.FederationErrorResponse
 import com.wire.kalium.network.api.model.MLSErrorResponse
 import com.wire.kalium.network.api.v0.authenticated.MLSMessageApiV0
-import com.wire.kalium.network.api.v5.authenticated.MLSMessageApiV5
 import com.wire.kalium.network.exceptions.FederationError
 import com.wire.kalium.network.exceptions.MLSError
 import com.wire.kalium.network.serialization.Mls
@@ -45,7 +44,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 @ExperimentalCoroutinesApi
-internal class MLSMessageApiV5Test : ApiTest() {
+internal class MLSMessageApiV0Test : ApiTest() {
 
     @Test
     fun givenMessage_whenSendingCommitBundle_theRequestShouldBeConfiguredCorrectly() =
@@ -60,7 +59,7 @@ internal class MLSMessageApiV5Test : ApiTest() {
                     assertPathEqual(PATH_COMMIT_BUNDLES)
                 }
             )
-            val mlsMessageApi: MLSMessageApi = MLSMessageApiV5(networkClient)
+            val mlsMessageApi: MLSMessageApi = MLSMessageApiV0(networkClient)
             val response = mlsMessageApi.sendCommitBundle(COMMIT_BUNDLE)
             assertTrue(response.isSuccessful())
         }
@@ -78,17 +77,9 @@ internal class MLSMessageApiV5Test : ApiTest() {
                     assertPathEqual(PATH_MESSAGE)
                 }
             )
-            val mlsMessageApi: MLSMessageApi = MLSMessageApiV5(networkClient)
+            val mlsMessageApi: MLSMessageApi = MLSMessageApiV0(networkClient)
             val response = mlsMessageApi.sendMessage(MESSAGE)
             assertTrue(response.isSuccessful())
-        }
-
-    @Test
-    fun givenCommitBundle_whenSendingBundle_theRequestShouldFail() =
-        runTest {
-            val mlsMessageApi: MLSMessageApi = MLSMessageApiV0()
-            val response = mlsMessageApi.sendCommitBundle(COMMIT_BUNDLE)
-            assertFalse(response.isSuccessful())
         }
 
     @Test
@@ -103,7 +94,7 @@ internal class MLSMessageApiV5Test : ApiTest() {
                 assertPathEqual(PATH_COMMIT_BUNDLES)
             }
         )
-        val mlsMessageApi: MLSMessageApi = MLSMessageApiV5(networkClient)
+        val mlsMessageApi: MLSMessageApi = MLSMessageApiV0(networkClient)
         val response = mlsMessageApi.sendCommitBundle(COMMIT_BUNDLE)
 
         assertIs<NetworkResponse.Error>(response)
@@ -125,7 +116,7 @@ internal class MLSMessageApiV5Test : ApiTest() {
                 assertPathEqual(PATH_COMMIT_BUNDLES)
             }
         )
-        val mlsMessageApi: MLSMessageApi = MLSMessageApiV5(networkClient)
+        val mlsMessageApi: MLSMessageApi = MLSMessageApiV0(networkClient)
         val response = mlsMessageApi.sendCommitBundle(COMMIT_BUNDLE)
 
         assertFalse(response.isSuccessful())
@@ -155,7 +146,7 @@ internal class MLSMessageApiV5Test : ApiTest() {
                 assertPathEqual(PATH_COMMIT_BUNDLES)
             }
         )
-        val mlsMessageApi: MLSMessageApi = MLSMessageApiV5(networkClient)
+        val mlsMessageApi: MLSMessageApi = MLSMessageApiV0(networkClient)
         val response = mlsMessageApi.sendCommitBundle(COMMIT_BUNDLE)
 
         assertFalse(response.isSuccessful())
