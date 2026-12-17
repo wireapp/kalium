@@ -33,8 +33,8 @@ fun configureAndroidClientHeaders(context: Context) {
 }
 
 internal fun configureAndroidClientHeaders(versionName: String?, build: Long) {
-    // Wire appends a short build code and flavor to versionName except on F-Droid.
-    val version = versionName?.substringBefore('-')
+    // Strip Wire's short build code and optional flavor, keeping prereleases such as -beta.3.
+    val version = versionName?.replace(Regex("-[0-9]{1,5}(-[a-zA-Z]+)?$"), "")
     clientHeaders = buildMap {
         put("Wire-Client", "Android")
         if (!version.isNullOrBlank()) put("Wire-Client-Version", "$version+$build")

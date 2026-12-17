@@ -34,11 +34,18 @@ internal class AndroidClientHeadersTest : ApiTest() {
 
     @Test
     fun backendRequestsIncludeVersionAndFullBuildOnce() = runTest {
-        for (name in listOf("4.21.0-23456-dev", "4.21.0")) {
+        val versions = mapOf(
+            "4.21.0-23456-dev" to "4.21.0+123456",
+            "4.21.0-23456" to "4.21.0+123456",
+            "4.21.0" to "4.21.0+123456",
+            "4.37.0-beta" to "4.37.0-beta+123456",
+            "4.37.0-beta.3" to "4.37.0-beta.3+123456"
+        )
+        for ((name, expected) in versions) {
             configureAndroidClientHeaders(name, 123456)
             val client = mockUnauthenticatedNetworkClient("", HttpStatusCode.OK, assertion = {
                 assertEquals(listOf("Android"), headers.getAll("Wire-Client"))
-                assertEquals(listOf("4.21.0+123456"), headers.getAll("Wire-Client-Version"))
+                assertEquals(listOf(expected), headers.getAll("Wire-Client-Version"), name)
             })
             client.httpClient.get("self")
         }
