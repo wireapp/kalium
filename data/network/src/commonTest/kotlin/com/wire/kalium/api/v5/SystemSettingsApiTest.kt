@@ -16,9 +16,9 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
 
-package com.wire.kalium.api.v4
+package com.wire.kalium.api.v5
 
-import com.wire.kalium.api.TestSessionManagerV0
+import com.wire.kalium.api.TestSessionManager
 import com.wire.kalium.network.api.authenticated.systemsettings.SystemSettingsResponse
 import com.wire.kalium.network.api.model.SessionDTO
 import com.wire.kalium.network.api.unbound.configuration.ApiVersionDTO
@@ -44,7 +44,7 @@ import kotlin.coroutines.CoroutineContext
 import kotlin.test.assertIs
 
 internal class SystemSettingsApiTest {
-    private val sessionManager = TestSessionManagerV0()
+    private val sessionManager = TestSessionManager()
 
     @Test
     fun freshBearerTokenAndSelectedApiVersionAreUsed() = runTest {
@@ -77,7 +77,7 @@ internal class SystemSettingsApiTest {
             "{}" to null,
         )) {
             val engine = MockEngine { respondJson(body) }
-            val container = container(sessionManager.session(), configForVersion(4), engine)
+            val container = container(sessionManager.session(), configForVersion(5), engine)
 
             val result = container.systemSettingsApi.settings()
 

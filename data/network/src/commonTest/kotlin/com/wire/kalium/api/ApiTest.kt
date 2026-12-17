@@ -24,8 +24,8 @@ import com.wire.kalium.network.NetworkStateObserver
 import com.wire.kalium.network.UnauthenticatedNetworkClient
 import com.wire.kalium.network.UnboundNetworkClient
 import com.wire.kalium.network.api.v0.authenticated.AccessTokenApiV0
-import com.wire.kalium.network.api.v0.authenticated.networkContainer.AuthenticatedNetworkContainerV0
-import com.wire.kalium.network.api.v0.unauthenticated.networkContainer.UnauthenticatedNetworkContainerV0
+import com.wire.kalium.network.api.v5.authenticated.networkContainer.AuthenticatedNetworkContainerV5
+import com.wire.kalium.network.api.v5.unauthenticated.networkContainer.UnauthenticatedNetworkContainerV5
 import com.wire.kalium.network.kaliumLogger
 import com.wire.kalium.network.networkContainer.KaliumUserAgentProvider
 import com.wire.kalium.network.serialization.JoseJson
@@ -60,7 +60,7 @@ internal abstract class ApiTest {
     }
 
     private val json get() = KtxSerializer.json
-    val TEST_SESSION_MANAGER: TestSessionManagerV0 get() = TestSessionManagerV0()
+    val TEST_SESSION_MANAGER: TestSessionManager get() = TestSessionManager()
 
     private val loadToken: suspend () -> BearerTokens?
         get() = {
@@ -115,9 +115,10 @@ internal abstract class ApiTest {
                 headers = HeadersImpl(head)
             )
         }
-        return AuthenticatedNetworkContainerV0(
+        return AuthenticatedNetworkContainerV5(
             engine = mockEngine,
             sessionManager = TEST_SESSION_MANAGER,
+            selfUserId = TestSessionManager.SESSION.userId,
             certificatePinning = emptyMap(),
             mockEngine = null,
             kaliumLogger = kaliumLogger,
@@ -129,9 +130,10 @@ internal abstract class ApiTest {
         val mockEngine = MockEngine {
             TODO("It's not yet possible to mock WebSockets from the client side")
         }
-        return AuthenticatedNetworkContainerV0(
+        return AuthenticatedNetworkContainerV5(
             engine = mockEngine,
             sessionManager = TEST_SESSION_MANAGER,
+            selfUserId = TestSessionManager.SESSION.userId,
             certificatePinning = emptyMap(),
             mockEngine = null,
             kaliumLogger = kaliumLogger,
@@ -186,7 +188,7 @@ internal abstract class ApiTest {
 
         val mockEngine = createMockEngine(responseBody, statusCode, assertion, headers)
 
-        return UnauthenticatedNetworkContainerV0(
+        return UnauthenticatedNetworkContainerV5(
             backendLinks = TEST_BACKEND,
             engine = mockEngine,
             proxyCredentials = null,
@@ -225,7 +227,7 @@ internal abstract class ApiTest {
             }
             fail("no expected response was found for ${currentRequest.method.value}:${currentRequest.url}")
         }
-        return UnauthenticatedNetworkContainerV0(
+        return UnauthenticatedNetworkContainerV5(
             backendLinks = TEST_BACKEND,
             engine = mockEngine,
             proxyCredentials = null,
@@ -254,9 +256,10 @@ internal abstract class ApiTest {
             assertion,
             headers
         )
-        return AuthenticatedNetworkContainerV0(
+        return AuthenticatedNetworkContainerV5(
             engine = mockEngine,
             sessionManager = TEST_SESSION_MANAGER,
+            selfUserId = TestSessionManager.SESSION.userId,
             certificatePinning = emptyMap(),
             mockEngine = null,
             kaliumLogger = kaliumLogger,

@@ -31,7 +31,6 @@ import com.wire.kalium.network.api.base.unbound.configuration.ServerConfigApi
 import com.wire.kalium.network.api.base.unbound.versioning.VersionApi
 import com.wire.kalium.network.api.model.ProxyCredentialsDTO
 import com.wire.kalium.network.api.unbound.configuration.ServerConfigDTO
-import com.wire.kalium.network.api.v0.unauthenticated.networkContainer.UnauthenticatedNetworkContainerV0
 import com.wire.kalium.network.api.v10.unauthenticated.networkContainer.UnauthenticatedNetworkContainerV10
 import com.wire.kalium.network.api.v11.unauthenticated.networkContainer.UnauthenticatedNetworkContainerV11
 import com.wire.kalium.network.api.v12.unauthenticated.networkContainer.UnauthenticatedNetworkContainerV12
@@ -41,8 +40,6 @@ import com.wire.kalium.network.api.v15.unauthenticated.networkContainer.Unauthen
 import com.wire.kalium.network.api.v16.unauthenticated.networkContainer.UnauthenticatedNetworkContainerV16
 import com.wire.kalium.network.api.v17.unauthenticated.networkContainer.UnauthenticatedNetworkContainerV17
 import com.wire.kalium.network.api.v18.unauthenticated.networkContainer.UnauthenticatedNetworkContainerV18
-import com.wire.kalium.network.api.v2.unauthenticated.networkContainer.UnauthenticatedNetworkContainerV2
-import com.wire.kalium.network.api.v4.unauthenticated.networkContainer.UnauthenticatedNetworkContainerV4
 import com.wire.kalium.network.api.v5.unauthenticated.networkContainer.UnauthenticatedNetworkContainerV5
 import com.wire.kalium.network.api.v6.unauthenticated.networkContainer.UnauthenticatedNetworkContainerV6
 import com.wire.kalium.network.api.v7.unauthenticated.networkContainer.UnauthenticatedNetworkContainerV7
@@ -90,53 +87,6 @@ interface UnauthenticatedNetworkContainer {
             )
 
             return when (serverConfigDTO.metaData.commonApiVersion.version) {
-                0 -> UnauthenticatedNetworkContainerV0(
-                    developmentApiEnabled = developmentApiEnabled,
-                    backendLinks = serverConfigDTO,
-                    proxyCredentials = proxyCredentials,
-                    certificatePinning = certificatePinning,
-                    mockEngine,
-                    engine = engine,
-                )
-
-                1 -> UnauthenticatedNetworkContainerV0(
-                    developmentApiEnabled,
-                    serverConfigDTO,
-                    proxyCredentials = proxyCredentials,
-                    certificatePinning = certificatePinning,
-                    mockEngine,
-                    engine = engine,
-                )
-
-                2 -> UnauthenticatedNetworkContainerV2(
-                    developmentApiEnabled = developmentApiEnabled,
-                    backendLinks = serverConfigDTO,
-                    proxyCredentials = proxyCredentials,
-                    certificatePinning = certificatePinning,
-                    mockEngine = mockEngine,
-                    engine = engine,
-                )
-
-                // this is intentional since we should drop support for api v3
-                // and we default back to v2
-                3 -> UnauthenticatedNetworkContainerV2(
-                    developmentApiEnabled = developmentApiEnabled,
-                    backendLinks = serverConfigDTO,
-                    proxyCredentials = proxyCredentials,
-                    certificatePinning = certificatePinning,
-                    mockEngine = mockEngine,
-                    engine = engine,
-                )
-
-                4 -> UnauthenticatedNetworkContainerV4(
-                    developmentApiEnabled = developmentApiEnabled,
-                    backendLinks = serverConfigDTO,
-                    proxyCredentials = proxyCredentials,
-                    certificatePinning = certificatePinning,
-                    mockEngine = mockEngine,
-                    engine = engine,
-                )
-
                 5 -> UnauthenticatedNetworkContainerV5(
                     developmentApiEnabled = developmentApiEnabled,
                     backendLinks = serverConfigDTO,
