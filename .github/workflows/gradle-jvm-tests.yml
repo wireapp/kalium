@@ -128,6 +128,14 @@ jobs:
           name: kover-report
           path: build/reports/kover/reportJvmOnly.xml
 
+      # The focused run reuses the jvmTest output directories. Publish the full LOCAL results first.
+      - name: Test JVM storage eviction and logout with the GLOBAL provider cache
+        if: steps.tested-merge.outputs.skip-tests != 'true'
+        run: |
+          ./gradlew -Pkalium.providerCacheScope=GLOBAL -Djava.library.path="$LD_LIBRARY_PATH" \
+            :domain:userstorage:jvmTest --tests com.wire.kalium.userstorage.di.UserStorageProviderTest \
+            :logic:jvmTest --tests com.wire.kalium.logic.feature.UserSessionScopeProviderLogoutTest
+
       - name: Cleanup Gradle Cache
         # Remove some files from the Gradle cache, so they aren't cached by GitHub Actions.
         # Restoring these files from a GitHub Actions cache might cause problems for future builds.

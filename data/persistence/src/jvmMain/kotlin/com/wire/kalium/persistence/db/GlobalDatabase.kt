@@ -19,7 +19,6 @@
 package com.wire.kalium.persistence.db
 
 import app.cash.sqldelight.async.coroutines.synchronous
-import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import com.wire.kalium.persistence.GlobalDatabase
 import com.wire.kalium.persistence.util.FileNameUtil
 import kotlinx.coroutines.CoroutineDispatcher
@@ -62,7 +61,7 @@ actual fun nuke(platformDatabaseData: PlatformDatabaseData): Boolean {
 }
 
 fun createGlobalInMemoryDatabase(dispatcher: CoroutineDispatcher): GlobalDatabaseBuilder {
-    val driver = databaseDriver(uri = JdbcSqliteDriver.IN_MEMORY, schema = GlobalDatabase.Schema.synchronous()) {
+    val driver = databaseDriver(uri = IN_MEMORY_DATABASE_URL, schema = GlobalDatabase.Schema.synchronous()) {
         isWALEnabled = false
         areForeignKeyConstraintsEnforced = true
     }

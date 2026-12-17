@@ -27,42 +27,44 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.io.File
 import kotlin.time.Duration.Companion.seconds
-import kotlin.time.DurationUnit
-
-private var LOG_FILE_FLUSH_PERIOD = 5.seconds.toLong(DurationUnit.MILLISECONDS)
 
 class FileLogger(outputFile: File) : LogWriter() {
 
     private val writer = outputFile.bufferedWriter()
+    private var closed = false
 
     init {
-        // Attempt to close & flush the output file before the process terminates
-        Runtime.getRuntime().addShutdownHook(
-            Thread {
-                writer.close()
-            }
-        )
-
-        // Flush the output file every 5 seconds for the case when there a low log output
-        CoroutineScope(Dispatchers.IO).launch {
-            while (this.isActive) {
-                log(Severity.Verbose, "Flushing log", "logger")
-                delay(LOG_FILE_FLUSH_PERIOD)
-                writer.flush()
+        val flusher = CoroutineScope(Dispatchers.IO).launch {
+            while (isActive) {
+                delay(5.seconds)
+                synchronized(writer) {
+                    if (!closed) writer.flush()
+                }
             }
         }
+
+        // Cancellation alone cannot stop a flush already in progress. Other shutdown hooks may also log.
+        Runtime.getRuntime().addShutdownHook(
+            Thread {
+                flusher.cancel()
+                synchronized(writer) {
+                    closed = true
+                    writer.close()
+                }
+            }
+        )
     }
 
     override fun log(severity: Severity, message: String, tag: String, throwable: Throwable?) {
-        val str = "$severity: ($tag) $message"
-        writer.write(str)
-        writer.newLine()
-
-        throwable?.let {
-            val thString = it.stackTraceToString()
-            writer.write(thString)
+        val stackTrace = throwable?.stackTraceToString()
+        synchronized(writer) {
+            if (closed) return
+            writer.write("$severity: ($tag) $message")
             writer.newLine()
+            if (stackTrace != null) {
+                writer.write(stackTrace)
+                writer.newLine()
+            }
         }
     }
-
 }

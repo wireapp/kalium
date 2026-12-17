@@ -55,31 +55,25 @@ class ObserveLoginContextUseCaseTest {
     }
 
     @Test
-    fun givenServerConfig_whenInvokedAndProxyNeedsAuth_thenReturnFallback() = runTest {
-        val (arrangement, useCase) = Arrangement()
-            .withObserveServerConfigByLinks(
-                flowOf(
-                    newServerConfig(1).copy(
-                        metaData = ServerConfig.MetaData(
-                            commonApiVersion = com.wire.kalium.logic.configuration.server.CommonApiVersionType.Valid(7),
-                            domain = "domain",
-                            federation = false
-                        ),
-                        links = ServerConfig.DUMMY.copy(
-                            apiProxy = ServerConfig.ApiProxy(true, "dummy", 8080)
-                        )
-                    ).right()
-                )
+    fun givenApi8AndAuthenticatedProxy_whenInvoked_thenReturnEnterpriseLogin() = runTest {
+        val links = ServerConfig.DUMMY.copy(apiProxy = ServerConfig.ApiProxy(true, "dummy", 1080))
+        val config = newServerConfig(1).copy(
+            links = links,
+            metaData = ServerConfig.MetaData(
+                commonApiVersion = com.wire.kalium.logic.configuration.server.CommonApiVersionType.Valid(8),
+                domain = "domain",
+                federation = false
             )
+        )
+        val (arrangement, useCase) = Arrangement()
+            .withObserveServerConfigByLinks(flowOf(config.right()))
             .arrange()
 
-        val result = useCase(ServerConfig.DUMMY)
-
-        result.test {
-            assertEquals(LoginContext.FallbackLogin, awaitItem())
+        useCase(links).test {
+            assertEquals(LoginContext.EnterpriseLogin, awaitItem())
             cancelAndConsumeRemainingEvents()
         }
-        verifySuspend { arrangement.serverConfigRepository.observeServerConfigByLinks(ServerConfig.DUMMY) }
+        verifySuspend { arrangement.serverConfigRepository.observeServerConfigByLinks(links) }
     }
 
     @Test

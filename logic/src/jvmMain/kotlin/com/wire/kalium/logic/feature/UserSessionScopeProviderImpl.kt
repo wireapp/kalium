@@ -61,7 +61,8 @@ internal actual open class UserSessionScopeProviderImpl(
     globalCallManager,
     userStorageProvider,
     { userId -> userAuthenticatedNetworkProvider.remove(userId.toApi()) },
-    userAgent
+    userAgent,
+    onStorageRemoved = { if (!useInMemoryDatabase) it.database.close() }
 ),
     UserSessionScopeProvider {
 

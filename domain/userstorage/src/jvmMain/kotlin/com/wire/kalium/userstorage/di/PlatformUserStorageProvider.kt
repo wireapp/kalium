@@ -27,6 +27,10 @@ import com.wire.kalium.persistence.db.userDatabaseBuilder
 import com.wire.kalium.util.KaliumDispatcherImpl
 
 public actual class PlatformUserStorageProvider : UserStorageProvider() {
+    // In-memory databases are owned by InMemoryDatabaseCache and survive logout.
+    internal override fun trackOwners(properties: PlatformUserStorageProperties): Boolean =
+        properties.databaseInfo is DatabaseStorageType.FiledBacked
+
     actual override fun create(
         userId: UserId,
         shouldEncryptData: Boolean,
