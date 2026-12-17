@@ -26,7 +26,6 @@ import com.wire.kalium.common.error.wrapStorageNullableRequest
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.functional.fold
 import com.wire.kalium.common.functional.getOrNull
-import com.wire.kalium.common.functional.isRight
 import com.wire.kalium.common.functional.map
 import com.wire.kalium.common.functional.onSuccess
 import com.wire.kalium.common.logger.kaliumLogger
@@ -459,9 +458,9 @@ import com.wire.kalium.logic.sync.AvsSyncStateReporter
 import com.wire.kalium.logic.sync.AvsSyncStateReporterImpl
 import com.wire.kalium.logic.sync.ObserveSyncStateUseCase
 import com.wire.kalium.logic.sync.ObserveSyncStateUseCaseImpl
+import com.wire.kalium.logic.sync.RequestFullSyncIfTeamJoinedUseCase
 import com.wire.kalium.logic.sync.SendPendingMessagesUseCase
 import com.wire.kalium.logic.sync.SendPendingMessagesUseCaseImpl
-import com.wire.kalium.logic.sync.TeamMembershipSyncCoordinator
 import com.wire.kalium.logic.sync.SyncExecutor
 import com.wire.kalium.logic.sync.SyncExecutorImpl
 import com.wire.kalium.logic.sync.SyncRetryController
@@ -1667,7 +1666,7 @@ public class UserSessionScope internal constructor(
                 pending != null
             },
             rejoinQueue = mlsRejoinQueue,
-            refreshTeamMembership = { teamMembershipSyncCoordinator.refreshIfNeeded(it) },
+            requestFullSyncIfTeamJoined = { requestFullSyncIfTeamJoined() },
         )
 
     private val incrementalSyncRecoveryHandler: IncrementalSyncRecoveryHandlerImpl
@@ -2322,12 +2321,11 @@ public class UserSessionScope internal constructor(
             userId
         )
 
-    private val teamMembershipSyncCoordinator by lazy {
-        TeamMembershipSyncCoordinator(userStorage.database, userRepository, userId, userScopedLogger)
-    }
+    private val requestFullSyncIfTeamJoined: RequestFullSyncIfTeamJoinedUseCase
+        get() = RequestFullSyncIfTeamJoinedUseCase(userRepository, selfTeamId, slowSyncRepository, userScopedLogger)
 
     private val teamEventReceiver: TeamEventReceiver
-        get() = TeamEventReceiverImpl(userRepository, persistMessage, userId, teamMembershipSyncCoordinator::requestRefresh)
+        get() = TeamEventReceiverImpl(userRepository, persistMessage, userId, selfTeamId, slowSyncRepository)
 
     private val guestRoomConfigHandler
         get() = GuestRoomConfigHandler(userConfigRepository, kaliumConfigs.guestRoomLink)

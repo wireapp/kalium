@@ -58,38 +58,22 @@ import kotlin.test.assertFailsWith
 
 class IncrementalSyncWorkerTest {
     @Test
-    fun membershipRefreshRunsAtStartupAndAfterAcknowledgedBatchBeforeRejoinOrLive() = runTest {
+    fun givenEventBatches_whenSyncing_thenTeamJoinIsCheckedOnceBeforeGathering() = runTest {
         val order = mutableListOf<String>()
-        val event = TestEvent.teamMemberJoin().wrapInEnvelope()
-        val fixture = Arrangement().withEventGathererReturning(flowOf(EventStreamData.NewEvents(listOf(event)), EventStreamData.IsUpToDate))
-        everySuspend { fixture.batchProcessor.processBatch(any()) } calls { order += "batch acknowledged" }
-        val handoff = CompletableDeferred<Unit>()
-        val (_, worker) = fixture.arrange(refreshMembership = { startup ->
-            order += if (startup) "startup check" else "pending check"
-            if (!startup) handoff.complete(Unit)
-            !startup
-        })
-        val emitted = mutableListOf<EventSource>()
-        val job = launch { worker.processEventsFlow().collect { emitted += it } }
-        handoff.await()
-        job.cancel(); job.join()
-        assertEquals(listOf("startup check", "batch acknowledged", "pending check"), order)
-        assertEquals(listOf(EventSource.PENDING), emitted)
-        verifySuspend(VerifyMode.not) { fixture.rejoinQueue.rejoinQueued() }
-    }
+        val batch = EventStreamData.NewEvents(listOf(TestEvent.teamMemberJoin().wrapInEnvelope()))
+        val fixture = Arrangement().withEventGathererReturning(
+            flow {
+                order += "gather"
+                emit(batch)
+                emit(batch)
+            }
+        )
+        everySuspend { fixture.batchProcessor.processBatch(any()) } calls { order += "batch" }
+        val (_, worker) = fixture.arrange(requestFullSyncIfTeamJoined = { order += "team check" })
 
-    @Test
-    fun startupMembershipHandoffDoesNotGatherOrAcknowledgeAnyEvents() = runTest {
-        val handoff = CompletableDeferred<Unit>()
-        val (fixture, worker) = Arrangement().arrange(refreshMembership = {
-            handoff.complete(Unit)
-            true
-        })
-        val job = launch { worker.processEventsFlow().collect() }
-        handoff.await()
-        job.cancel(); job.join()
-        verifySuspend(VerifyMode.not) { fixture.eventGatherer.gatherEvents() }
-        verifySuspend(VerifyMode.not) { fixture.batchProcessor.processBatch(any()) }
+        worker.processEventsFlow().collect()
+
+        assertEquals(listOf("team check", "gather", "batch", "batch"), order)
     }
 
     @Test
@@ -375,14 +359,14 @@ class IncrementalSyncWorkerTest {
             consumeInvalidation: suspend () -> Boolean = { false },
             consumeCleanup: suspend () -> Unit = {},
             consumeLegalHold: suspend () -> Unit = {},
-            refreshMembership: suspend (Boolean) -> Boolean = { false },
+            requestFullSyncIfTeamJoined: suspend () -> Unit = {},
         ) =
             this to IncrementalSyncWorkerImpl(
                 eventGatherer, batchProcessor, consumePendingAccountInvalidation = consumeInvalidation,
                 consumePendingConversationCleanup = consumeCleanup,
                 consumePendingLegalHoldTransitions = consumeLegalHold,
                 rejoinQueue = rejoinQueue,
-                refreshTeamMembership = refreshMembership,
+                requestFullSyncIfTeamJoined = requestFullSyncIfTeamJoined,
             )
     }
 }

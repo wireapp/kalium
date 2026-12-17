@@ -18,17 +18,6 @@
 
 package com.wire.kalium.logic.sync.incremental
 
-import com.wire.kalium.common.functional.map
-import com.wire.kalium.logic.data.id.TeamId
-import com.wire.kalium.logic.data.user.UserRepository
-import com.wire.kalium.logic.data.message.PersistMessageUseCase
-import com.wire.kalium.logic.data.sync.SlowSyncRepositoryImpl
-import com.wire.kalium.logic.framework.TestUser
-import com.wire.kalium.logic.sync.TeamMembershipSyncCoordinator
-import com.wire.kalium.logic.sync.receiver.TeamEventReceiverImpl
-import kotlinx.coroutines.flow.first
-import kotlin.time.Instant
-import kotlin.test.assertFalse
 import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.common.error.StorageFailure
 import com.wire.kalium.common.functional.Either
@@ -62,50 +51,6 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 class EventBatchProcessorTest {
-
-    @Test
-    fun selfJoinIsDurableBeforeAcknowledgementAndFullSyncIsRequestedOutsideCryptoTransaction() = runTest(TestKaliumDispatcher.default) {
-        val event = TestEvent.teamMemberJoin().copy(memberId = TestUser.USER_ID.value)
-        val envelope = event.wrapInEnvelope()
-        val (fixture, processor) = Arrangement().arrange()
-        val database = fixture.database.builder
-        database.userDAO.upsertUser(TestUser.ENTITY.copy(team = null))
-        val slowSync = SlowSyncRepositoryImpl(database.metadataDAO)
-        val completedAt = Instant.parse("2026-01-01T00:00:00Z")
-        slowSync.setLastSlowSyncCompletionInstant(completedAt)
-        val repository = mock<UserRepository>()
-        var inCrypto = false
-        var acknowledged = false
-        everySuspend { repository.fetchSelfTeamId() } calls {
-            assertFalse(inCrypto)
-            assertTrue(acknowledged)
-            Either.Right(TeamId(event.teamId))
-        }
-        val coordinator = TeamMembershipSyncCoordinator(database, repository, TestUser.USER_ID)
-        val receiver = TeamEventReceiverImpl(repository, mock<PersistMessageUseCase>(), TestUser.USER_ID, coordinator::requestRefresh)
-        everySuspend { fixture.eventProcessor.processEvent(any(), any()) } calls {
-            receiver.onEvent(fixture.transactionContext, event, TestEvent.liveDeliveryInfo).map { event.id }
-        }
-        everySuspend { fixture.cryptoTransactionProvider.transaction<List<String>>(any(), any()) } calls {
-            @Suppress("UNCHECKED_CAST")
-            val block = it.args[1] as suspend (CryptoTransactionContext) -> Either<CoreFailure, List<String>>
-            inCrypto = true
-            try { block(fixture.transactionContext) } finally { inCrypto = false }
-        }
-        everySuspend { fixture.eventRepository.setEventsAsProcessed(any()) } calls {
-            assertFalse(inCrypto)
-            assertEquals(event.teamId, database.metadataDAO.valueByKey(TeamMembershipSyncCoordinator.PENDING_MEMBERSHIP_KEY))
-            assertEquals(completedAt, slowSync.observeLastSlowSyncCompletionInstant().first())
-            acknowledged = true
-            Either.Right(Unit)
-        }
-
-        processor.processBatch(listOf(envelope))
-        assertTrue(coordinator.refreshIfNeeded(false))
-        assertTrue(acknowledged)
-        assertEquals(null, slowSync.observeLastSlowSyncCompletionInstant().first())
-        assertEquals(null, database.metadataDAO.valueByKey(TeamMembershipSyncCoordinator.PENDING_MEMBERSHIP_KEY))
-    }
 
     @Test
     fun givenFirstEventFails_whenStandardReceive_thenLaterEventsAreStillProcessed() = runTest(TestKaliumDispatcher.default) {

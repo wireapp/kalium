@@ -20,16 +20,20 @@ package com.wire.kalium.logic.sync.receiver
 
 import kotlin.uuid.Uuid
 import com.wire.kalium.common.error.CoreFailure
+import com.wire.kalium.common.error.wrapStorageRequest
 import com.wire.kalium.logic.data.event.Event
 import com.wire.kalium.logic.data.event.EventDeliveryInfo
 import com.wire.kalium.logic.data.event.removedFromTeamMessage
+import com.wire.kalium.logic.data.id.SelfTeamIdProvider
 import com.wire.kalium.logic.data.message.PersistMessageUseCase
+import com.wire.kalium.logic.data.sync.SlowSyncRepository
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.data.user.UserRepository
 import com.wire.kalium.common.functional.Either
+import com.wire.kalium.common.functional.flatMap
 import com.wire.kalium.common.functional.onSuccess
+import com.wire.kalium.common.functional.right
 import com.wire.kalium.cryptography.CryptoTransactionContext
-import com.wire.kalium.logic.data.id.TeamId
 
 internal interface TeamEventReceiver : EventReceiver<Event.Team>
 
@@ -37,7 +41,8 @@ internal class TeamEventReceiverImpl(
     private val userRepository: UserRepository,
     private val persistMessage: PersistMessageUseCase,
     private val selfUserId: UserId,
-    private val requestMembershipRefresh: suspend (TeamId) -> Either<CoreFailure, Unit>,
+    private val selfTeamIdProvider: SelfTeamIdProvider,
+    private val slowSyncRepository: SlowSyncRepository,
 ) : TeamEventReceiver {
 
     override suspend fun onEvent(
@@ -46,8 +51,7 @@ internal class TeamEventReceiverImpl(
         deliveryInfo: EventDeliveryInfo
     ): Either<CoreFailure, Unit> {
         if (event is Event.Team.MemberJoin && event.memberId == selfUserId.value) {
-            // Persist before the batch acknowledges this event. Network work runs after the crypto transaction.
-            return requestMembershipRefresh(TeamId(event.teamId))
+            return handleSelfJoin(event)
         }
         when (event) {
             is Event.Team.MemberJoin -> handleMemberJoin(event)
@@ -70,6 +74,16 @@ internal class TeamEventReceiverImpl(
                 }
             }
     }
+
+    /** Joining a team affects contacts, conversations and settings, so restart slow sync to fetch all of them. */
+    private suspend fun handleSelfJoin(event: Event.Team.MemberJoin): Either<CoreFailure, Unit> =
+        selfTeamIdProvider().flatMap { localTeamId ->
+            if (localTeamId?.value == event.teamId) {
+                Unit.right()
+            } else {
+                wrapStorageRequest { slowSyncRepository.clearLastSlowSyncCompletionInstant() }
+            }
+        }
 
     private suspend fun handleMemberJoin(event: Event.Team.MemberJoin) {
         userRepository.fetchUsersIfUnknownByIds(

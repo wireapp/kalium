@@ -77,8 +77,10 @@ import kotlinx.coroutines.flow.map
 @Suppress("TooManyFunctions")
 internal interface UserRepository : SelfUserObservationProvider {
     suspend fun fetchSelfUser(): Either<CoreFailure, Unit>
+
     /** Reads remote membership without changing the local user or their role. */
     suspend fun fetchSelfTeamId(): Either<CoreFailure, TeamId?>
+
     suspend fun insertSelfIncompleteUserWithOnlyEmail(email: String): Either<CoreFailure, Unit>
 
     /**
@@ -177,10 +179,7 @@ internal class UserDataSource internal constructor(
 ) : UserRepository {
 
     override suspend fun fetchSelfTeamId(): Either<CoreFailure, TeamId?> = wrapApiRequest { selfApi.getSelfInfo() }
-        .flatMap { user ->
-            if (user.deleted == true) Either.Left(SelfUserDeleted)
-            else Either.Right(user.teamId?.takeIf { it.isNotEmpty() }?.let { TeamId(it) })
-        }
+        .map { user -> user.teamId?.takeIf { it.isNotEmpty() }?.let { TeamId(it) } }
 
     override suspend fun fetchSelfUser(): Either<CoreFailure, Unit> = wrapApiRequest { selfApi.getSelfInfo() }
         .flatMap { selfUserDTO ->
