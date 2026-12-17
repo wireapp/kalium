@@ -22,20 +22,13 @@ import com.wire.kalium.logic.data.MockConversation
 import com.wire.kalium.logic.data.message.PersistMessageUseCase
 import com.wire.kalium.logic.framework.TestEvent
 import com.wire.kalium.logic.framework.TestUser
-import com.wire.kalium.common.error.CoreFailure
-import com.wire.kalium.common.error.StorageFailure
-import com.wire.kalium.logic.data.id.SelfTeamIdProvider
-import com.wire.kalium.logic.data.id.TeamId
 import com.wire.kalium.common.functional.Either
-import com.wire.kalium.logic.data.sync.SlowSyncRepository
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.util.arrangement.provider.CryptoTransactionProviderArrangement
 import com.wire.kalium.logic.util.arrangement.provider.CryptoTransactionProviderArrangementMokkeryImpl
 import com.wire.kalium.logic.util.arrangement.repository.UserRepositoryArrangement
 import com.wire.kalium.logic.util.arrangement.repository.UserRepositoryArrangementImpl
-import dev.mokkery.MockMode
 import dev.mokkery.answering.returns
-import dev.mokkery.answering.throws
 import dev.mokkery.everySuspend
 import dev.mokkery.matcher.any
 import dev.mokkery.mock
@@ -45,46 +38,8 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertIs
-import kotlin.test.assertEquals
 
 class TeamEventReceiverTest {
-
-    private val selfJoinEvent = TestEvent.teamMemberJoin().copy(memberId = TestUser.USER_ID.value)
-
-    @Test
-    fun givenPersonalAccount_whenSelfJoinsTeam_thenFullSyncIsRequested() = runTest {
-        val (arrangement, eventReceiver) = Arrangement().arrange { withSelfTeamId(Either.Right(null)) }
-
-        val result = eventReceiver.onEvent(arrangement.transactionContext, selfJoinEvent, TestEvent.liveDeliveryInfo)
-
-        assertEquals(Either.Right(Unit), result)
-        arrangement.verifyFullSyncRequested(VerifyMode.exactly(1))
-        verifySuspend(VerifyMode.not) { arrangement.userRepository.fetchUsersIfUnknownByIds(any()) }
-    }
-
-    @Test
-    fun givenTeamIsAlreadyKnown_whenSelfJoinsTeam_thenFullSyncIsNotRequested() = runTest {
-        val (arrangement, eventReceiver) = Arrangement().arrange {
-            withSelfTeamId(Either.Right(TeamId(selfJoinEvent.teamId)))
-        }
-
-        val result = eventReceiver.onEvent(arrangement.transactionContext, selfJoinEvent, TestEvent.liveDeliveryInfo)
-
-        assertEquals(Either.Right(Unit), result)
-        arrangement.verifyFullSyncRequested(VerifyMode.not)
-    }
-
-    @Test
-    fun givenRequestingFullSyncFails_whenSelfJoinsTeam_thenFailureIsReturnedSoTheEventIsRetried() = runTest {
-        val (arrangement, eventReceiver) = Arrangement().arrange {
-            withSelfTeamId(Either.Right(null))
-            withRequestingFullSyncFailing()
-        }
-
-        val result = eventReceiver.onEvent(arrangement.transactionContext, selfJoinEvent, TestEvent.liveDeliveryInfo)
-
-        assertIs<Either.Left<StorageFailure>>(result)
-    }
 
     @Test
     fun givenMemberJoinEventUnknownUserIsFetched() = runTest {
@@ -108,7 +63,6 @@ class TeamEventReceiverTest {
         verifySuspend(VerifyMode.exactly(1)) {
             arrangement.userRepository.fetchUsersIfUnknownByIds(setOf(memberId))
         }
-        arrangement.verifyFullSyncRequested(VerifyMode.not)
     }
 
     @Test
@@ -137,28 +91,12 @@ class TeamEventReceiverTest {
     private class Arrangement : UserRepositoryArrangement by UserRepositoryArrangementImpl(),
         CryptoTransactionProviderArrangement by CryptoTransactionProviderArrangementMokkeryImpl() {
         val persistMessageUseCase = mock<PersistMessageUseCase>()
-        private val selfTeamIdProvider = mock<SelfTeamIdProvider>()
-        private val slowSyncRepository = mock<SlowSyncRepository>(MockMode.autoUnit)
 
         private val teamEventReceiver: TeamEventReceiver = TeamEventReceiverImpl(
             userRepository,
             persistMessageUseCase,
-            TestUser.USER_ID,
-            selfTeamIdProvider,
-            slowSyncRepository,
+            TestUser.USER_ID
         )
-
-        fun withSelfTeamId(result: Either<CoreFailure, TeamId?>) = apply {
-            everySuspend { selfTeamIdProvider.invoke() } returns result
-        }
-
-        fun withRequestingFullSyncFailing() = apply {
-            everySuspend { slowSyncRepository.clearLastSlowSyncCompletionInstant() } throws IllegalStateException("Write failed")
-        }
-
-        fun verifyFullSyncRequested(mode: VerifyMode) = verifySuspend(mode) {
-            slowSyncRepository.clearLastSlowSyncCompletionInstant()
-        }
 
         suspend fun withPersistMessageSuccess() = apply {
             everySuspend {

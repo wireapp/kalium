@@ -32,7 +32,7 @@ import com.wire.kalium.logic.data.user.UserRepository
 /**
  * Requests a full sync when a locally personal account already belongs to a team on the backend.
  *
- * Covers accounts whose own team join event was missed, or was handled before the backend returned the new team for self.
+ * Covers accounts that joined before the app handled the team in `user.update` events, or that missed the event.
  * Failures are only logged, as the check runs again the next time incremental sync starts.
  */
 internal class RequestFullSyncIfTeamJoinedUseCase(

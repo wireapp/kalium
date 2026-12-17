@@ -2300,7 +2300,9 @@ public class UserSessionScope internal constructor(
             clientIdProvider,
             legalHoldRequestHandler,
             legalHoldHandler,
-            sessionRefreshSuggestedEventHandler
+            sessionRefreshSuggestedEventHandler,
+            selfTeamId,
+            slowSyncRepository
         )
 
     private val userPropertiesEventReceiver: UserPropertiesEventReceiver
@@ -2325,7 +2327,7 @@ public class UserSessionScope internal constructor(
         get() = RequestFullSyncIfTeamJoinedUseCase(userRepository, selfTeamId, slowSyncRepository, userScopedLogger)
 
     private val teamEventReceiver: TeamEventReceiver
-        get() = TeamEventReceiverImpl(userRepository, persistMessage, userId, selfTeamId, slowSyncRepository)
+        get() = TeamEventReceiverImpl(userRepository, persistMessage, userId)
 
     private val guestRoomConfigHandler
         get() = GuestRoomConfigHandler(userConfigRepository, kaliumConfigs.guestRoomLink)
