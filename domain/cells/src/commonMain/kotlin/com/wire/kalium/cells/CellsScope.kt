@@ -30,6 +30,7 @@ import com.wire.kalium.cells.data.CellsDataSource
 import com.wire.kalium.cells.data.FileDownloader
 import com.wire.kalium.cells.data.MessageAttachmentDraftDataSource
 import com.wire.kalium.cells.data.cellsAwsClient
+import com.wire.kalium.cells.data.cellsHttpClient
 import com.wire.kalium.cells.data.fileDownloader
 import com.wire.kalium.cells.domain.CellAttachmentDraftUploads
 import com.wire.kalium.cells.domain.CellAttachmentDraftUploadsImpl
@@ -206,7 +207,7 @@ public class CellsScope(
     /**
      * A dedicated minimalist HttpClient for downloads
      */
-    public val downloadHttpClient: HttpClient = HttpClient {
+    public val downloadHttpClient: HttpClient = cellsHttpClient {
         followRedirects = true
         install(HttpRedirect) {
             checkHttpMethod = false

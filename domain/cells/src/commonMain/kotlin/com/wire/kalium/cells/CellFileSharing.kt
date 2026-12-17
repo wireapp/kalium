@@ -27,6 +27,7 @@ import com.wire.kalium.cells.data.installCellsS3HttpTimeout
 import com.wire.kalium.cells.domain.CellDrafts
 import com.wire.kalium.cells.domain.model.CellNode
 import com.wire.kalium.cells.domain.model.CellsCredentials
+import com.wire.kalium.cells.data.cellsHttpClient
 import com.wire.kalium.cells.data.prepareUploadNode
 import com.wire.kalium.cells.domain.usecase.PublishAttachmentsUseCaseImpl
 import com.wire.kalium.cells.sdk.kmp.api.NodeServiceApi
@@ -166,7 +167,7 @@ public class CellFileSharing internal constructor(
             val credentials = CellsCredentialsProvider {
                 cellsUrl?.takeIf { it.isNotBlank() }?.let { CellsCredentials(serverUrl = it, gatewaySecret = CELLS_GATEWAY_SECRET) }
             }
-            val transport = HttpClient { installCellsS3HttpTimeout() }
+            val transport = cellsHttpClient { installCellsS3HttpTimeout() }
             val drafts = CellDraftsDataSource(
                 CellsApiImpl {
                     NodeServiceApi(baseUrl = "${credentials.credentialsOrThrow().serverUrl}/v2", httpClient = apiClient)

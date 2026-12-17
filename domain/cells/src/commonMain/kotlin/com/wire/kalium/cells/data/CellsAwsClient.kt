@@ -21,7 +21,6 @@ import com.wire.kalium.cells.CellsCredentialsProvider
 import com.wire.kalium.cells.data.model.CellNodeDTO
 import com.wire.kalium.network.api.base.authenticated.AccessTokenApi
 import com.wire.kalium.network.session.SessionManager
-import io.ktor.client.HttpClient
 import okio.FileSystem
 import okio.Path
 import okio.SYSTEM
@@ -56,7 +55,7 @@ internal fun cellsAwsClient(
     sessionManager: SessionManager,
     accessTokenApi: AccessTokenApi
 ): CellsAwsClient = CellsS3Client(
-    httpClient = HttpClient {
+    httpClient = cellsHttpClient {
         installCellsS3HttpTimeout()
     },
     endpointProvider = {
