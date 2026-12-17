@@ -21,7 +21,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.HttpClientConfig
 
 /**
- * An [HttpClient] for Cells on the platform's own engine. Without an engine, Ktor takes the first one on the classpath:
- * a JVM app that also ships CIO can get CIO, whose TLS fails against the Cells S3 gateway.
+ * An [HttpClient] for Cells on a named engine. Without one, Ktor takes the first engine on the classpath, and on the JVM
+ * the Cells SDK also brings ktor-client-cio, whose TLS fails against the Cells S3 gateway.
  */
 internal expect fun cellsHttpClient(block: HttpClientConfig<*>.() -> Unit = {}): HttpClient

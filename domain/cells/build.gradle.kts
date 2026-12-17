@@ -74,5 +74,10 @@ kotlin {
                 implementation(libs.ktor.okHttp)
             }
         }
+        val appleMain by getting {
+            dependencies {
+                implementation(libs.ktor.iosHttp)
+            }
+        }
     }
 }

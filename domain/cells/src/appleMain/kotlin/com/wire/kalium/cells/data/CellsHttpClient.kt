@@ -19,6 +19,6 @@ package com.wire.kalium.cells.data
 
 import io.ktor.client.HttpClient
 import io.ktor.client.HttpClientConfig
+import io.ktor.client.engine.darwin.Darwin
 
-/** Darwin is the only engine Kalium ships for Apple, so Ktor's default is already it. */
-internal actual fun cellsHttpClient(block: HttpClientConfig<*>.() -> Unit): HttpClient = HttpClient(block)
+internal actual fun cellsHttpClient(block: HttpClientConfig<*>.() -> Unit): HttpClient = HttpClient(Darwin, block)
