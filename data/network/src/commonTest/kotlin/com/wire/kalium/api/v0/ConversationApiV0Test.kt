@@ -16,7 +16,7 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
 
-package com.wire.kalium.api.v5
+package com.wire.kalium.api.v0
 
 import com.wire.kalium.api.ApiTest
 import com.wire.kalium.mocks.responses.EventContentDTOJson
@@ -29,7 +29,7 @@ import com.wire.kalium.network.api.authenticated.conversation.SubconversationRes
 import com.wire.kalium.network.api.authenticated.conversation.UpdateConversationProtocolResponse
 import com.wire.kalium.network.api.model.ConversationId
 import com.wire.kalium.network.api.model.UserId
-import com.wire.kalium.network.api.v5.authenticated.ConversationApiV5
+import com.wire.kalium.network.api.v0.authenticated.ConversationApiV0
 import com.wire.kalium.network.utils.NetworkResponse
 import com.wire.kalium.network.utils.isSuccessful
 import io.ktor.http.HttpStatusCode
@@ -39,7 +39,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
-internal class ConversationApiV5Test : ApiTest() {
+internal class ConversationApiV0Test : ApiTest() {
 
     @Test
     fun givenRequest_whenFetchingSubconversationDetails_thenRequestIsConfiguredCorrectly() = runTest {
@@ -54,7 +54,7 @@ internal class ConversationApiV5Test : ApiTest() {
             }
         )
 
-        val conversationApi = ConversationApiV5(networkClient)
+        val conversationApi = ConversationApiV0(networkClient)
         conversationApi.fetchSubconversationDetails(
             ConversationId("ebafd3d4-1548-49f2-ac4e-b2757e6ca44b", "anta.wire.link"),
             "sub"
@@ -69,7 +69,7 @@ internal class ConversationApiV5Test : ApiTest() {
                 statusCode = HttpStatusCode.OK
             )
 
-            val conversationApi = ConversationApiV5(networkClient)
+            val conversationApi = ConversationApiV0(networkClient)
             conversationApi.fetchSubconversationDetails(
                 ConversationId("ebafd3d4-1548-49f2-ac4e-b2757e6ca44b", "anta.wire.link"),
                 "sub"
@@ -91,7 +91,7 @@ internal class ConversationApiV5Test : ApiTest() {
             }
         )
 
-        val conversationApi = ConversationApiV5(networkClient)
+        val conversationApi = ConversationApiV0(networkClient)
         conversationApi.fetchSubconversationGroupInfo(
             ConversationId("ebafd3d4-1548-49f2-ac4e-b2757e6ca44b", "anta.wire.link"),
             "sub"
@@ -115,7 +115,7 @@ internal class ConversationApiV5Test : ApiTest() {
         )
 
         val deleteRequest = SubconversationDeleteRequest(43UL, "groupid")
-        val conversationApi = ConversationApiV5(networkClient)
+        val conversationApi = ConversationApiV0(networkClient)
         conversationApi.deleteSubconversation(
             ConversationId("ebafd3d4-1548-49f2-ac4e-b2757e6ca44b", "anta.wire.link"),
             "sub",
@@ -136,7 +136,7 @@ internal class ConversationApiV5Test : ApiTest() {
             }
         )
 
-        val conversationApi = ConversationApiV5(networkClient)
+        val conversationApi = ConversationApiV0(networkClient)
         conversationApi.leaveSubconversation(
             ConversationId("ebafd3d4-1548-49f2-ac4e-b2757e6ca44b", "anta.wire.link"),
             "sub",
@@ -155,7 +155,7 @@ internal class ConversationApiV5Test : ApiTest() {
                 assertPathEqual("${PATH_CONVERSATIONS}/${conversationId.domain}/${conversationId.value}/${PATH_PROTOCOL}")
             }
         )
-        val conversationApi = ConversationApiV5(networkClient)
+        val conversationApi = ConversationApiV0(networkClient)
         val response = conversationApi.updateProtocol(conversationId, ConvProtocol.MIXED)
 
         assertIs<NetworkResponse.Success<UpdateConversationProtocolResponse>>(response)
@@ -178,7 +178,7 @@ internal class ConversationApiV5Test : ApiTest() {
                 assertPathEqual("${PATH_CONVERSATIONS}/${conversationId.domain}/${conversationId.value}/${PATH_PROTOCOL}")
             }
         )
-        val conversationApi = ConversationApiV5(networkClient)
+        val conversationApi = ConversationApiV0(networkClient)
         val response = conversationApi.updateProtocol(conversationId, ConvProtocol.MIXED)
 
         assertIs<NetworkResponse.Success<UpdateConversationProtocolResponse>>(response)
@@ -195,14 +195,14 @@ internal class ConversationApiV5Test : ApiTest() {
                 assertPathEqual("${PATH_CONVERSATIONS}/one2one/${USER_ID.domain}/${USER_ID.value}")
             }
         )
-        val conversationApi = ConversationApiV5(networkClient)
+        val conversationApi = ConversationApiV0(networkClient)
         conversationApi.fetchMlsOneToOneConversation(USER_ID)
     }
 
     @Test
     fun given200Response_whenCallingFetchMlsOneToOneConversation_thenResponseIsParsedCorrectly() = runTest {
         val networkClient = mockAuthenticatedNetworkClient(FETCH_CONVERSATION_RESPONSE, statusCode = HttpStatusCode.OK)
-        val conversationApi = ConversationApiV5(networkClient)
+        val conversationApi = ConversationApiV0(networkClient)
 
         assertTrue(conversationApi.fetchMlsOneToOneConversation(USER_ID).isSuccessful())
     }

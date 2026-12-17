@@ -40,6 +40,7 @@ import com.wire.kalium.network.api.authenticated.conversation.TypingIndicatorSta
 import com.wire.kalium.network.api.authenticated.conversation.UpdateChannelAddPermissionResponse
 import com.wire.kalium.network.api.authenticated.conversation.UpdateConversationAccessRequest
 import com.wire.kalium.network.api.authenticated.conversation.UpdateConversationAccessResponse
+import com.wire.kalium.network.api.authenticated.conversation.UpdateConversationProtocolRequest
 import com.wire.kalium.network.api.authenticated.conversation.UpdateConversationProtocolResponse
 import com.wire.kalium.network.api.authenticated.conversation.UpdateConversationReceiptModeResponse
 import com.wire.kalium.network.api.authenticated.conversation.channel.ChannelAddPermissionDTO
@@ -248,9 +249,11 @@ internal open class ConversationApiV0 internal constructor(
     }
 
     override suspend fun fetchGroupInfo(conversationId: QualifiedID): NetworkResponse<ByteArray> =
-        NetworkResponse.Error(
-            APINotSupported("MLS: fetchGroupInfo api is only available on API V5")
-        )
+        wrapRequest {
+            httpClient.get(
+                "$PATH_CONVERSATIONS/${conversationId.domain}/${conversationId.value}/$PATH_GROUP_INFO"
+            )
+        }
 
     override suspend fun joinConversation(
         code: String,
@@ -277,32 +280,54 @@ internal open class ConversationApiV0 internal constructor(
         }
 
     override suspend fun fetchMlsOneToOneConversation(userId: UserId): NetworkResponse<ConversationResponse> =
-        getApiNotSupportedError(::fetchMlsOneToOneConversation.name, MIN_API_VERSION_MLS)
+        wrapRequest {
+            httpClient.get("$PATH_CONVERSATIONS/$PATH_ONE_TO_ONE/${userId.domain}/${userId.value}")
+        }
 
     override suspend fun fetchSubconversationDetails(
         conversationId: ConversationId,
         subconversationId: SubconversationId
     ): NetworkResponse<SubconversationResponse> =
-        getApiNotSupportedError(::fetchSubconversationDetails.name, MIN_API_VERSION_MLS)
+        wrapRequest {
+            httpClient.get(
+                "$PATH_CONVERSATIONS/${conversationId.domain}/${conversationId.value}" +
+                        "/$PATH_SUBCONVERSATIONS/$subconversationId"
+            )
+        }
 
     override suspend fun fetchSubconversationGroupInfo(
         conversationId: ConversationId,
         subconversationId: SubconversationId
     ): NetworkResponse<ByteArray> =
-        getApiNotSupportedError(::fetchSubconversationGroupInfo.name, MIN_API_VERSION_MLS)
+        wrapRequest {
+            httpClient.get(
+                "$PATH_CONVERSATIONS/${conversationId.domain}/${conversationId.value}/" +
+                        "$PATH_SUBCONVERSATIONS/$subconversationId/$PATH_GROUP_INFO"
+            )
+        }
 
     override suspend fun deleteSubconversation(
         conversationId: ConversationId,
         subconversationId: SubconversationId,
         deleteRequest: SubconversationDeleteRequest
     ): NetworkResponse<Unit> =
-        getApiNotSupportedError(::deleteSubconversation.name, MIN_API_VERSION_MLS)
+        wrapRequest {
+            httpClient.delete(
+                "$PATH_CONVERSATIONS/${conversationId.domain}/${conversationId.value}/$PATH_SUBCONVERSATIONS/$subconversationId"
+            ) {
+                setBody(deleteRequest)
+            }
+        }
 
     override suspend fun leaveSubconversation(
         conversationId: ConversationId,
         subconversationId: SubconversationId
     ): NetworkResponse<Unit> =
-        getApiNotSupportedError(::leaveSubconversation.name, MIN_API_VERSION_MLS)
+        wrapRequest {
+            httpClient.delete(
+                "$PATH_CONVERSATIONS/${conversationId.domain}/${conversationId.value}/$PATH_SUBCONVERSATIONS/$subconversationId/self"
+            )
+        }
 
     protected val conversationMemberAddedHandler: suspend (HttpResponse) -> NetworkResponse<ConversationMemberAddedResponse> = { response ->
         val result = if (response.status == HttpStatusCode.NoContent) {
@@ -391,8 +416,26 @@ internal open class ConversationApiV0 internal constructor(
     override suspend fun updateProtocol(
         conversationId: ConversationId,
         protocol: ConvProtocol
-    ): NetworkResponse<UpdateConversationProtocolResponse> =
-        ConversationApi.getApiNotSupportError("updateProtocol")
+    ): NetworkResponse<UpdateConversationProtocolResponse> = try {
+        httpClient.put("$PATH_CONVERSATIONS/${conversationId.domain}/${conversationId.value}/$PATH_PROTOCOL") {
+            setBody(UpdateConversationProtocolRequest(protocol))
+        }.let { httpResponse ->
+            when (httpResponse.status) {
+                HttpStatusCode.NoContent -> NetworkResponse.Success(
+                    UpdateConversationProtocolResponse.ProtocolUnchanged,
+                    httpResponse
+                )
+                else -> {
+                    wrapRequest<EventContentDTO.Conversation.ProtocolUpdate> { httpResponse }
+                        .mapSuccess {
+                            UpdateConversationProtocolResponse.ProtocolUpdated(it)
+                        }
+                }
+            }
+        }
+    } catch (e: kotlinx.io.IOException) {
+        NetworkResponse.Error(KaliumException.GenericError(e))
+    }
 
     override suspend fun guestLinkInfo(conversationId: ConversationId): NetworkResponse<ConversationInviteLinkResponse> =
         wrapRequest {
@@ -411,6 +454,10 @@ internal open class ConversationApiV0 internal constructor(
     )
 
     protected companion object {
+        const val PATH_PROTOCOL = "protocol"
+        const val PATH_GROUP_INFO = "groupinfo"
+        const val PATH_SUBCONVERSATIONS = "subconversations"
+        const val PATH_ONE_TO_ONE = "one2one"
         const val PATH_CONVERSATIONS = "conversations"
         const val PATH_SELF = "self"
         const val PATH_MEMBERS = "members"
@@ -427,6 +474,5 @@ internal open class ConversationApiV0 internal constructor(
         const val QUERY_KEY_KEY = "key"
         const val PATH_TYPING_NOTIFICATION = "typing"
         const val MAX_CONVERSATION_DETAILS_COUNT = 1000
-        const val MIN_API_VERSION_MLS = 5
     }
 }

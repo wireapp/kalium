@@ -45,7 +45,6 @@ import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
@@ -303,15 +302,6 @@ internal class ConversationApiV0Test : ApiTest() {
 
         // then
         assertIs<NetworkResponse.Success<Unit>>(response)
-    }
-
-    @Test
-    fun givenRequest_whenFetchingMlsOneToOneConversation_thenRequestShouldFail() = runTest {
-        val networkClient = mockAuthenticatedNetworkClient(responseBody = "", statusCode = HttpStatusCode.OK)
-        val conversationApi = ConversationApiV0(networkClient)
-        val response = conversationApi.fetchMlsOneToOneConversation(UserId("domain", "id"))
-
-        assertFalse(response.isSuccessful())
     }
 
     private companion object {
