@@ -186,6 +186,10 @@ abstract fun interface com.wire.kalium.logic.feature.conversation.folder/Observe
     abstract suspend fun invoke(): kotlinx.coroutines.flow/Flow<kotlin.collections/List<com.wire.kalium.logic.data.conversation/ConversationFolder>> // com.wire.kalium.logic.feature.conversation.folder/ObserveUserFoldersUseCase.invoke|invoke(){}[0]
 }
 
+abstract fun interface com.wire.kalium.logic.feature.conversation/GetConversationMemberCountUseCase { // com.wire.kalium.logic.feature.conversation/GetConversationMemberCountUseCase|null[0]
+    abstract suspend fun invoke(com.wire.kalium.logic.data.id/QualifiedID): kotlin/Int? // com.wire.kalium.logic.feature.conversation/GetConversationMemberCountUseCase.invoke|invoke(com.wire.kalium.logic.data.id.QualifiedID){}[0]
+}
+
 abstract fun interface com.wire.kalium.logic.feature.conversation/ObserveConversationListDetailsUseCase { // com.wire.kalium.logic.feature.conversation/ObserveConversationListDetailsUseCase|null[0]
     abstract suspend fun invoke(kotlin/Boolean): kotlinx.coroutines.flow/Flow<kotlin.collections/List<com.wire.kalium.logic.data.conversation/ConversationDetails>> // com.wire.kalium.logic.feature.conversation/ObserveConversationListDetailsUseCase.invoke|invoke(kotlin.Boolean){}[0]
 }
@@ -5147,6 +5151,8 @@ final class com.wire.kalium.logic.feature.conversation/ConversationScope { // co
         final fun <get-deleteTeamConversation>(): com.wire.kalium.logic.feature.team/DeleteTeamConversationUseCase // com.wire.kalium.logic.feature.conversation/ConversationScope.deleteTeamConversation.<get-deleteTeamConversation>|<get-deleteTeamConversation>(){}[0]
     final val generateGuestRoomLink // com.wire.kalium.logic.feature.conversation/ConversationScope.generateGuestRoomLink|{}generateGuestRoomLink[0]
         final fun <get-generateGuestRoomLink>(): com.wire.kalium.logic.feature.conversation.guestroomlink/GenerateGuestRoomLinkUseCase // com.wire.kalium.logic.feature.conversation/ConversationScope.generateGuestRoomLink.<get-generateGuestRoomLink>|<get-generateGuestRoomLink>(){}[0]
+    final val getConversationMemberCount // com.wire.kalium.logic.feature.conversation/ConversationScope.getConversationMemberCount|{}getConversationMemberCount[0]
+        final fun <get-getConversationMemberCount>(): com.wire.kalium.logic.feature.conversation/GetConversationMemberCountUseCase // com.wire.kalium.logic.feature.conversation/ConversationScope.getConversationMemberCount.<get-getConversationMemberCount>|<get-getConversationMemberCount>(){}[0]
     final val getConversationProtocolInfo // com.wire.kalium.logic.feature.conversation/ConversationScope.getConversationProtocolInfo|{}getConversationProtocolInfo[0]
         final fun <get-getConversationProtocolInfo>(): com.wire.kalium.logic.feature.conversation/GetConversationProtocolInfoUseCase // com.wire.kalium.logic.feature.conversation/ConversationScope.getConversationProtocolInfo.<get-getConversationProtocolInfo>|<get-getConversationProtocolInfo>(){}[0]
     final val getConversationUnreadEventsCountUseCase // com.wire.kalium.logic.feature.conversation/ConversationScope.getConversationUnreadEventsCountUseCase|{}getConversationUnreadEventsCountUseCase[0]
