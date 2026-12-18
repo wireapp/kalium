@@ -22,7 +22,7 @@ import com.wire.kalium.network.UnauthenticatedNetworkClient
 import com.wire.kalium.network.api.unauthenticated.sso.InitiateParam
 import com.wire.kalium.network.api.unauthenticated.sso.SSOCodeRequest
 import com.wire.kalium.network.api.unauthenticated.sso.SSOCodeResponse
-import com.wire.kalium.network.api.v0.unauthenticated.SSOLoginApiV0
+import com.wire.kalium.network.api.v5.unauthenticated.SSOLoginApiV5
 import com.wire.kalium.network.utils.NetworkResponse
 import com.wire.kalium.network.utils.mapSuccess
 import com.wire.kalium.network.utils.wrapRequest
@@ -37,7 +37,7 @@ import io.ktor.http.appendPathSegments
 
 internal class SSOLoginApiV15 internal constructor(
     unauthenticatedNetworkClient: UnauthenticatedNetworkClient
-) : SSOLoginApiV0(unauthenticatedNetworkClient) {
+) : SSOLoginApiV5(unauthenticatedNetworkClient) {
     override suspend fun initiate(param: InitiateParam): NetworkResponse<String> = HttpRequestBuilder().apply {
         url.appendPathSegments(PATH_SSO, PATH_INITIATE, param.uuid)
         param.label?.let { parameter(QUERY_LABEL, it) }

@@ -23,7 +23,7 @@ import com.wire.kalium.network.AuthenticatedWebSocketClient
 import com.wire.kalium.network.NetworkStateObserver
 import com.wire.kalium.network.UnauthenticatedNetworkClient
 import com.wire.kalium.network.UnboundNetworkClient
-import com.wire.kalium.network.api.v0.authenticated.AccessTokenApiV0
+import com.wire.kalium.network.api.v5.authenticated.AccessTokenApiV5
 import com.wire.kalium.network.kaliumLogger
 import com.wire.kalium.network.networkContainer.AuthenticatedNetworkContainerImpl
 import com.wire.kalium.network.networkContainer.KaliumUserAgentProvider
@@ -71,7 +71,7 @@ internal abstract class ApiTest {
     private val refreshToken: suspend RefreshTokensParams.() -> BearerTokens?
         get() = {
             val newSession = TEST_SESSION_MANAGER.updateToken(
-                accessTokenApi = AccessTokenApiV0(client),
+                accessTokenApi = AccessTokenApiV5(client),
                 oldRefreshToken = oldTokens?.refreshToken
             )
             newSession.let {

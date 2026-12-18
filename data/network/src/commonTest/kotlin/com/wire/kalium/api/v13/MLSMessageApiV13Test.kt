@@ -23,7 +23,7 @@ import com.wire.kalium.network.api.base.authenticated.message.MLSMessageApi
 import com.wire.kalium.network.api.model.FederationErrorResponse
 import com.wire.kalium.network.api.model.MLSErrorResponse
 import com.wire.kalium.network.api.model.UserId
-import com.wire.kalium.network.api.v0.authenticated.MLSMessageApiV0
+import com.wire.kalium.network.api.v5.authenticated.MLSMessageApiV5
 import com.wire.kalium.network.exceptions.FederationError
 import com.wire.kalium.network.exceptions.MLSError
 import com.wire.kalium.network.serialization.Mls
@@ -51,7 +51,7 @@ internal class MLSMessageApiV13Test : ApiTest() {
             },
         )
 
-        val result = MLSMessageApiV0(networkClient).sendCommitBundle(COMMIT_BUNDLE)
+        val result = MLSMessageApiV5(networkClient).sendCommitBundle(COMMIT_BUNDLE)
 
         val error = assertIs<NetworkResponse.Error>(result)
         val federationError = assertIs<FederationError>(error.kException)
@@ -74,7 +74,7 @@ internal class MLSMessageApiV13Test : ApiTest() {
             },
         )
 
-        val result = MLSMessageApiV0(networkClient).sendCommitBundle(COMMIT_BUNDLE)
+        val result = MLSMessageApiV5(networkClient).sendCommitBundle(COMMIT_BUNDLE)
 
         val error = assertIs<NetworkResponse.Error>(result)
         val mlsError = assertIs<MLSError>(error.kException)
@@ -94,7 +94,7 @@ internal class MLSMessageApiV13Test : ApiTest() {
             },
         )
 
-        val result = MLSMessageApiV0(networkClient).sendMessage("Message".encodeToByteArray())
+        val result = MLSMessageApiV5(networkClient).sendMessage("Message".encodeToByteArray())
 
         val error = assertIs<NetworkResponse.Error>(result)
         val federationError = assertIs<FederationError>(error.kException)
@@ -117,7 +117,7 @@ internal class MLSMessageApiV13Test : ApiTest() {
             },
         )
 
-        val result = MLSMessageApiV0(networkClient).sendMessage("Message".encodeToByteArray())
+        val result = MLSMessageApiV5(networkClient).sendMessage("Message".encodeToByteArray())
 
         val error = assertIs<NetworkResponse.Error>(result)
         val mlsError = assertIs<MLSError>(error.kException)

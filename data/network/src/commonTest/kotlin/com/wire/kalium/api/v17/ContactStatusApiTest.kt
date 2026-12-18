@@ -30,7 +30,7 @@ import com.wire.kalium.network.api.model.UserProfileDTO
 import com.wire.kalium.network.api.unbound.configuration.ApiVersionDTO
 import com.wire.kalium.network.api.v15.authenticated.TeamsApiV15
 import com.wire.kalium.network.api.v17.authenticated.UserDetailsApiV17
-import com.wire.kalium.network.api.v0.authenticated.UserDetailsApiV0
+import com.wire.kalium.network.api.v5.authenticated.UserDetailsApiV5
 import com.wire.kalium.network.kaliumLogger
 import com.wire.kalium.network.networkContainer.AuthenticatedNetworkContainer
 import com.wire.kalium.network.session.SessionManager
@@ -104,7 +104,7 @@ internal class ContactStatusApiTest : ApiTest() {
                     if (version >= 17) assertQueryParameter("include-contact-status", "true") else assertNoQueryParams()
                 }
             )
-            val api = if (version >= 17) UserDetailsApiV17(client) else UserDetailsApiV0(client)
+            val api = if (version >= 17) UserDetailsApiV17(client) else UserDetailsApiV5(client)
             assertTrue(api.getMultipleUsers(params).isSuccessful())
         }
     }
@@ -121,7 +121,7 @@ internal class ContactStatusApiTest : ApiTest() {
                     assertNoQueryParams()
                 }
             )
-            val api = if (version >= 17) UserDetailsApiV17(client) else UserDetailsApiV0(client)
+            val api = if (version >= 17) UserDetailsApiV17(client) else UserDetailsApiV5(client)
             assertTrue(api.getUserInfo(profile.id).isSuccessful())
         }
     }

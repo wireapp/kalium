@@ -19,13 +19,13 @@ package com.wire.kalium.network.api.v9.authenticated
 
 import com.wire.kalium.network.AuthenticatedNetworkClient
 import com.wire.kalium.network.api.authenticated.time.ServerTimeDTO
-import com.wire.kalium.network.api.v0.authenticated.ServerTimeApiV0
+import com.wire.kalium.network.api.v5.authenticated.ServerTimeApiV5
 import com.wire.kalium.network.utils.NetworkResponse
 import com.wire.kalium.network.utils.wrapRequest
 import io.ktor.client.request.get
 
 internal class ServerTimeApiV9(authenticatedNetworkClient: AuthenticatedNetworkClient) :
-    ServerTimeApiV0(authenticatedNetworkClient) {
+    ServerTimeApiV5(authenticatedNetworkClient) {
 
     override suspend fun getServerTime(): NetworkResponse<ServerTimeDTO> = wrapRequest {
         httpClient.get(PATH_SERVER_TIME)

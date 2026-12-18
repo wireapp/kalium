@@ -33,12 +33,12 @@ import com.wire.kalium.network.api.base.unbound.versioning.VersionApiImpl
 import com.wire.kalium.network.api.unbound.configuration.ServerConfigDTO
 import com.wire.kalium.network.api.v10.unauthenticated.GetDomainRegistrationApiV10
 import com.wire.kalium.network.api.v15.unauthenticated.SSOLoginApiV15
-import com.wire.kalium.network.api.v0.unauthenticated.DomainLookupApiV0
-import com.wire.kalium.network.api.v0.unauthenticated.GetDomainRegistrationApiV0
-import com.wire.kalium.network.api.v0.unauthenticated.LoginApiV0
-import com.wire.kalium.network.api.v0.unauthenticated.RegisterApiV0
-import com.wire.kalium.network.api.v0.unauthenticated.SSOLoginApiV0
-import com.wire.kalium.network.api.v0.unauthenticated.VerificationCodeApiV0
+import com.wire.kalium.network.api.v5.unauthenticated.DomainLookupApiV5
+import com.wire.kalium.network.api.v5.unauthenticated.GetDomainRegistrationApiV5
+import com.wire.kalium.network.api.v5.unauthenticated.LoginApiV5
+import com.wire.kalium.network.api.v5.unauthenticated.RegisterApiV5
+import com.wire.kalium.network.api.v5.unauthenticated.SSOLoginApiV5
+import com.wire.kalium.network.api.v5.unauthenticated.VerificationCodeApiV5
 import com.wire.kalium.network.api.v8.unauthenticated.GetDomainRegistrationApiV8
 import io.ktor.client.engine.HttpClientEngine
 
@@ -54,20 +54,20 @@ internal class UnauthenticatedNetworkContainerImpl(
         engine
     ) {
 
-    override val loginApi: LoginApi by lazy { LoginApiV0(unauthenticatedNetworkClient) }
+    override val loginApi: LoginApi by lazy { LoginApiV5(unauthenticatedNetworkClient) }
 
-    override val verificationCodeApi: VerificationCodeApi by lazy { VerificationCodeApiV0(unauthenticatedNetworkClient) }
+    override val verificationCodeApi: VerificationCodeApi by lazy { VerificationCodeApiV5(unauthenticatedNetworkClient) }
 
-    override val domainLookupApi: DomainLookupApi by lazy { DomainLookupApiV0(unauthenticatedNetworkClient) }
+    override val domainLookupApi: DomainLookupApi by lazy { DomainLookupApiV5(unauthenticatedNetworkClient) }
 
     override val remoteVersion: VersionApi by lazy { VersionApiImpl(unauthenticatedNetworkClient, developmentApiEnabled) }
 
     override val serverConfigApi: ServerConfigApi by lazy { ServerConfigApiImpl(unauthenticatedNetworkClient) }
 
-    override val registerApi: RegisterApi by lazy { RegisterApiV0(unauthenticatedNetworkClient) }
+    override val registerApi: RegisterApi by lazy { RegisterApiV5(unauthenticatedNetworkClient) }
 
     override val sso: SSOLoginApi by lazy {
-        if (version >= 15) SSOLoginApiV15(unauthenticatedNetworkClient) else SSOLoginApiV0(unauthenticatedNetworkClient)
+        if (version >= 15) SSOLoginApiV15(unauthenticatedNetworkClient) else SSOLoginApiV5(unauthenticatedNetworkClient)
     }
 
     override val appVersioningApi: AppVersioningApi by lazy { AppVersioningApiImpl(unauthenticatedNetworkClient) }
@@ -76,7 +76,7 @@ internal class UnauthenticatedNetworkContainerImpl(
         when {
             version >= 10 -> GetDomainRegistrationApiV10(unauthenticatedNetworkClient)
             version >= 8 -> GetDomainRegistrationApiV8(unauthenticatedNetworkClient)
-            else -> GetDomainRegistrationApiV0(unauthenticatedNetworkClient)
+            else -> GetDomainRegistrationApiV5(unauthenticatedNetworkClient)
         }
     }
 }
