@@ -56,3 +56,5 @@ actual fun defaultHttpEngine(
 
     }
 }
+
+actual class PlatformHttpEngineConfig actual constructor()

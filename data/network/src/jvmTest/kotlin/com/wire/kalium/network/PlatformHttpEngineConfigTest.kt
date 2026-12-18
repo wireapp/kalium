@@ -27,24 +27,17 @@ import java.net.InetSocketAddress
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
-import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 
 class PlatformHttpEngineConfigTest {
-
-    private val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
-        createContext("/") { it.sendResponseHeaders(204, -1); it.close() }
-        start()
-    }
-    private val url = "http://127.0.0.1:${server.address.port}/"
-
-    @AfterTest
-    fun stopServer() = server.stop(0)
-
     @Test
     fun givenEnginesSharingAnExecutor_whenOneShutsItsExecutorDown_thenTheOtherKeepsRunningCallsOnIt() = runTest {
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
+            createContext("/") { it.sendResponseHeaders(204, -1); it.close() }
+            start()
+        }
         val pool = Executors.newCachedThreadPool()
         val calls = AtomicInteger()
         val executor = Executor { calls.incrementAndGet(); pool.execute(it) }
@@ -52,12 +45,13 @@ class PlatformHttpEngineConfigTest {
         val second = engine(executor)
 
         first.config.preconfigured!!.dispatcher.executorService.shutdown() // What Ktor does when it closes an engine.
-        HttpClient(second).use { it.get(url) }
+        HttpClient(second).use { it.get("http://127.0.0.1:${server.address.port}/") }
 
         assertEquals(1, calls.get())
         assertFalse(pool.isShutdown)
         assertEquals(15, second.config.preconfigured!!.dispatcher.maxRequestsPerHost)
         pool.shutdown()
+        server.stop(0)
     }
 
     private fun engine(executor: Executor?): OkHttpEngine =

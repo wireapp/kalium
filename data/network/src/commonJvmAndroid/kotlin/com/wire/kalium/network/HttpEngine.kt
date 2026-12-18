@@ -228,6 +228,14 @@ fun supportedConnectionSpecs(): List<ConnectionSpec> {
     return listOf(wireSpec)
 }
 
+/**
+ * @param callExecutor runs the OkHttp calls and WebSocket readers of every engine built with this config, instead of each
+ * engine starting its own threads. Borrowed: closing an engine doesn't shut it down.
+ */
+actual class PlatformHttpEngineConfig(val callExecutor: Executor?) {
+    actual constructor() : this(null)
+}
+
 private fun callDispatcher(executor: Executor?): Dispatcher =
     (executor?.let { Dispatcher(BorrowedExecutor(it)) } ?: Dispatcher())
         .apply { maxRequestsPerHost = MAX_REQUESTS_PER_HOST }

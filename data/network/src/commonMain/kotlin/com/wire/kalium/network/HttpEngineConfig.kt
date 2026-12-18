@@ -48,3 +48,6 @@ class HttpEngineConfig(
         platform = platform,
     )
 }
+
+/** Platform settings for the HTTP engines. The default gives every engine its own resources. */
+expect class PlatformHttpEngineConfig()
