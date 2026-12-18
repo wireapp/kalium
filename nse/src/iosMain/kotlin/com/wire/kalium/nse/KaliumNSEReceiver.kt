@@ -117,6 +117,7 @@ public data class KaliumNSEResult(
     public val senderDomain: String? = null,
     public val senderAvatarPath: String? = null,
     public val otherRecipientCount: Int = 0,
+    public val isPrivateChannel: Boolean? = null,
 
     /** AVS callbacks for the received prefix, in callback order. Report before completing the NSE request. */
     public val calls: List<KaliumNSECall> = emptyList(),
@@ -177,6 +178,7 @@ public data class KaliumNSEAlert(
     public val senderDomain: String? = null,
     public val senderAvatarPath: String? = null,
     public val otherRecipientCount: Int = 0,
+    public val isPrivateChannel: Boolean? = null,
 )
 
 public enum class KaliumNSEStatus { SUCCESS, FAILED }
@@ -428,6 +430,7 @@ public class KaliumNSEReceiver(private val configuration: KaliumNSEConfiguration
             preview.senderDomain,
             preview.senderAvatarPath,
             preview.otherRecipientCount,
+            preview.isPrivateChannel,
         )
     }
 
@@ -467,6 +470,7 @@ public class KaliumNSEReceiver(private val configuration: KaliumNSEConfiguration
             senderDomain = preview?.senderDomain,
             senderAvatarPath = preview?.senderAvatarPath,
             otherRecipientCount = preview?.otherRecipientCount ?: 0,
+            isPrivateChannel = preview?.isPrivateChannel,
             isGroupConversation = preview?.isGroupConversation == true,
             calls = result.calls.map { call ->
                 KaliumNSECall(

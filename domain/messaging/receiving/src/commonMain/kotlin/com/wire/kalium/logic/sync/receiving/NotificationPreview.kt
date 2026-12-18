@@ -27,6 +27,7 @@ fun ReceivedMessageResult.notificationPreview(
         senderDomain = null,
         senderAvatarPath = null,
         otherRecipientCount = 0,
+        isPrivateChannel = null,
         isGroupConversation = false,
         type = ReceivedNotificationType.MESSAGE,
         mayPreview = false,

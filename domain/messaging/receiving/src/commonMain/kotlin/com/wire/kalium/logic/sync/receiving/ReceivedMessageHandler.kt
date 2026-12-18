@@ -593,6 +593,9 @@ internal suspend fun storedMessagePresentation(
         senderId = message.senderUserId.value,
         senderDomain = message.senderUserId.domain,
         senderAvatarPath = avatar,
+        isPrivateChannel = if (conversation.type == ConversationEntity.Type.CHANNEL) {
+            conversation.channelAccess == ConversationEntity.ChannelAccess.PRIVATE
+        } else null,
         otherRecipientCount = members?.getConversationMembers(message.conversationId)?.count {
             it != message.senderUserId && it != selfUserId.toDao()
         } ?: 0,
@@ -644,6 +647,7 @@ data class ReceivedMessageResult(
     val senderDomain: String? = null,
     val senderAvatarPath: String? = null,
     val otherRecipientCount: Int = 0,
+    val isPrivateChannel: Boolean? = null,
 )
 
 enum class ReceivedNotificationType { MESSAGE, CONVERSATION_DELETED, CONNECTION_REQUEST }

@@ -214,6 +214,7 @@ public data class KaliumShareAlert(
     public val senderDomain: String? = null,
     public val senderAvatarPath: String? = null,
     public val otherRecipientCount: Int = 0,
+    public val isPrivateChannel: Boolean? = null,
 )
 
 /**
@@ -529,6 +530,7 @@ public class KaliumShareSender(
             senderDomain = message.senderDomain?.takeIf { canPreview },
             senderAvatarPath = message.senderAvatarPath?.takeIf { canPreview },
             otherRecipientCount = if (canPreview) message.otherRecipientCount else 0,
+            isPrivateChannel = message.isPrivateChannel?.takeIf { canPreview },
             isGroupConversation = canPreview && message.isGroupConversation,
             messageKind = message.messageKind?.takeIf { canPreview },
         )
