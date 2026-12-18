@@ -19,7 +19,6 @@
 package com.wire.kalium.logic.sync
 
 import com.wire.kalium.common.error.CoreFailure
-import com.wire.kalium.common.error.wrapStorageRequest
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.functional.flatMap
 import com.wire.kalium.common.functional.fold
@@ -28,7 +27,7 @@ import com.wire.kalium.logger.KaliumLogger
 import com.wire.kalium.logger.KaliumLogger.Companion.ApplicationFlow.SYNC
 import com.wire.kalium.logic.data.sync.IncrementalSyncRepository
 import com.wire.kalium.logic.data.sync.IncrementalSyncStatus
-import com.wire.kalium.logic.data.sync.SlowSyncRepository
+import com.wire.kalium.logic.data.team.SelfTeamRefreshRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -42,7 +41,7 @@ import kotlinx.coroutines.flow.map
  */
 internal class SelfTeamRefreshManager(
     private val incrementalSyncRepository: IncrementalSyncRepository,
-    private val slowSyncRepository: SlowSyncRepository,
+    private val selfTeamRefreshRepository: SelfTeamRefreshRepository,
     private val refreshSelfTeamMembership: suspend () -> Either<CoreFailure, Unit>,
     logger: KaliumLogger = kaliumLogger,
 ) {
@@ -51,7 +50,7 @@ internal class SelfTeamRefreshManager(
     suspend operator fun invoke() {
         combine(
             incrementalSyncRepository.incrementalSyncState.map { it is IncrementalSyncStatus.Live },
-            slowSyncRepository.observeNeedsToRefreshSelfTeam(),
+            selfTeamRefreshRepository.observeNeedsRefresh(),
         ) { isLive, isRefreshNeeded -> isLive && isRefreshNeeded }
             .distinctUntilChanged()
             .filter { it }
@@ -62,7 +61,7 @@ internal class SelfTeamRefreshManager(
     private suspend fun refresh() {
         try {
             refreshSelfTeamMembership()
-                .flatMap { wrapStorageRequest { slowSyncRepository.setNeedsToRefreshSelfTeam(false) } }
+                .flatMap { selfTeamRefreshRepository.setNeedsRefresh(false) }
                 .fold(
                     { logger.w("Could not refresh self team membership: $it") },
                     { logger.i("Refreshed self team membership") }

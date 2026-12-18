@@ -211,6 +211,8 @@ import com.wire.kalium.logic.data.sync.SlowSyncRepositoryImpl
 import com.wire.kalium.logic.data.sync.SlowSyncStatus
 import com.wire.kalium.logic.data.sync.SlowSyncStep
 import com.wire.kalium.logic.data.team.TeamDataSource
+import com.wire.kalium.logic.data.team.SelfTeamRefreshDataSource
+import com.wire.kalium.logic.data.team.SelfTeamRefreshRepository
 import com.wire.kalium.logic.data.team.TeamRepository
 import com.wire.kalium.logic.data.user.AccountRepository
 import com.wire.kalium.logic.data.user.AccountRepositoryImpl
@@ -2302,7 +2304,7 @@ public class UserSessionScope internal constructor(
             legalHoldHandler,
             sessionRefreshSuggestedEventHandler,
             selfTeamId,
-            slowSyncRepository
+            selfTeamRefreshRepository
         )
 
     private val userPropertiesEventReceiver: UserPropertiesEventReceiver
@@ -2323,6 +2325,9 @@ public class UserSessionScope internal constructor(
             userId
         )
 
+    private val selfTeamRefreshRepository: SelfTeamRefreshRepository
+        get() = SelfTeamRefreshDataSource(userStorage.database.metadataDAO)
+
     private val refreshSelfTeamMembership: RefreshSelfTeamMembershipUseCase
         get() = RefreshSelfTeamMembershipUseCase(
             syncSelfUser = syncSelfUser,
@@ -2336,7 +2341,7 @@ public class UserSessionScope internal constructor(
     private val selfTeamRefreshManager: SelfTeamRefreshManager
         get() = SelfTeamRefreshManager(
             incrementalSyncRepository,
-            slowSyncRepository,
+            selfTeamRefreshRepository,
             refreshSelfTeamMembership = { refreshSelfTeamMembership() },
             logger = userScopedLogger,
         )

@@ -30,7 +30,7 @@ import com.wire.kalium.logic.data.id.CurrentClientIdProvider
 import com.wire.kalium.logic.data.id.SelfTeamIdProvider
 import com.wire.kalium.logic.data.id.TeamId
 import com.wire.kalium.logic.data.logout.LogoutReason
-import com.wire.kalium.logic.data.sync.SlowSyncRepository
+import com.wire.kalium.logic.data.team.SelfTeamRefreshRepository
 import com.wire.kalium.logic.data.user.ConnectionState
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.data.user.UserRepository
@@ -431,7 +431,7 @@ class UserEventReceiverTest {
         val legalHoldHandler = mock<LegalHoldHandler>()
         val sessionRefreshSuggestedEventHandler = mock<SessionRefreshSuggestedEventHandler>()
         private val selfTeamIdProvider = mock<SelfTeamIdProvider>()
-        private val slowSyncRepository = mock<SlowSyncRepository>(mode = MockMode.autoUnit)
+        private val selfTeamRefreshRepository = mock<SelfTeamRefreshRepository>()
 
         private val userEventReceiver: UserEventReceiver = UserEventReceiverImpl(
             clientRepository,
@@ -446,7 +446,7 @@ class UserEventReceiverTest {
             legalHoldHandler,
             sessionRefreshSuggestedEventHandler,
             selfTeamIdProvider,
-            slowSyncRepository
+            selfTeamRefreshRepository
         )
 
         suspend fun withSelfTeamId(result: Either<CoreFailure, TeamId?>) = apply {
@@ -454,11 +454,11 @@ class UserEventReceiverTest {
         }
 
         suspend fun withRequestingTeamRefreshFailing() = apply {
-            everySuspend { slowSyncRepository.setNeedsToRefreshSelfTeam(true) } throws IllegalStateException("write failed")
+            everySuspend { selfTeamRefreshRepository.setNeedsRefresh(true) } returns Either.Left(StorageFailure.Generic(Throwable("write failed")))
         }
 
         suspend fun verifyTeamRefreshRequested(mode: VerifyMode) {
-            verifySuspend(mode) { slowSyncRepository.setNeedsToRefreshSelfTeam(true) }
+            verifySuspend(mode) { selfTeamRefreshRepository.setNeedsRefresh(true) }
         }
 
         suspend fun withInsertConnectionFromEventSucceeding() = apply {
@@ -525,6 +525,7 @@ class UserEventReceiverTest {
             withSaveNewClientSucceeding()
             withHandleLegalHoldNewConnectionSucceeding()
             withSessionRefreshSuggestedHandlerResult(Either.Right(Unit))
+            everySuspend { selfTeamRefreshRepository.setNeedsRefresh(any()) } returns Either.Right(Unit)
             block()
             this@Arrangement to userEventReceiver
         }

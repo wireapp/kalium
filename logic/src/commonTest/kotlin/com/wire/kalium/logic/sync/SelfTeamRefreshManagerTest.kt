@@ -22,7 +22,8 @@ import com.wire.kalium.common.error.NetworkFailure
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.logic.data.sync.InMemoryIncrementalSyncRepository
 import com.wire.kalium.logic.data.sync.IncrementalSyncStatus
-import com.wire.kalium.logic.fakes.sync.FakeSlowSyncRepository
+import com.wire.kalium.common.error.StorageFailure
+import com.wire.kalium.logic.data.team.SelfTeamRefreshRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -43,7 +44,7 @@ class SelfTeamRefreshManagerTest {
         arrangement.syncState(IncrementalSyncStatus.Live)
 
         assertEquals(1, arrangement.refreshes)
-        assertFalse(arrangement.slowSyncRepository.isRefreshNeeded.value)
+        assertFalse(arrangement.selfTeamRefreshRepository.isRefreshNeeded.value)
     }
 
     @Test
@@ -52,11 +53,11 @@ class SelfTeamRefreshManagerTest {
         arrangement.syncState(IncrementalSyncStatus.Live)
         assertEquals(0, arrangement.refreshes)
 
-        arrangement.slowSyncRepository.isRefreshNeeded.value = true
+        arrangement.selfTeamRefreshRepository.isRefreshNeeded.value = true
         runCurrent()
 
         assertEquals(1, arrangement.refreshes)
-        assertFalse(arrangement.slowSyncRepository.isRefreshNeeded.value)
+        assertFalse(arrangement.selfTeamRefreshRepository.isRefreshNeeded.value)
     }
 
     @Test
@@ -66,7 +67,7 @@ class SelfTeamRefreshManagerTest {
         arrangement.syncState(IncrementalSyncStatus.FetchingPendingEvents)
 
         assertEquals(0, arrangement.refreshes)
-        assertTrue(arrangement.slowSyncRepository.isRefreshNeeded.value)
+        assertTrue(arrangement.selfTeamRefreshRepository.isRefreshNeeded.value)
     }
 
     @Test
@@ -75,33 +76,34 @@ class SelfTeamRefreshManagerTest {
 
         arrangement.syncState(IncrementalSyncStatus.Live)
         assertEquals(1, arrangement.refreshes)
-        assertTrue(arrangement.slowSyncRepository.isRefreshNeeded.value)
+        assertTrue(arrangement.selfTeamRefreshRepository.isRefreshNeeded.value)
 
         arrangement.result = Either.Right(Unit)
         arrangement.syncState(IncrementalSyncStatus.Pending)
         arrangement.syncState(IncrementalSyncStatus.Live)
 
         assertEquals(2, arrangement.refreshes)
-        assertFalse(arrangement.slowSyncRepository.isRefreshNeeded.value)
+        assertFalse(arrangement.selfTeamRefreshRepository.isRefreshNeeded.value)
     }
 
-    private class FlagSlowSyncRepository(isRefreshNeeded: Boolean) : FakeSlowSyncRepository() {
+    private class FakeSelfTeamRefreshRepository(isRefreshNeeded: Boolean) : SelfTeamRefreshRepository {
         val isRefreshNeeded = MutableStateFlow(isRefreshNeeded)
-        override suspend fun setNeedsToRefreshSelfTeam(value: Boolean) {
+        override fun observeNeedsRefresh(): Flow<Boolean> = isRefreshNeeded
+        override suspend fun setNeedsRefresh(value: Boolean): Either<StorageFailure, Unit> {
             isRefreshNeeded.value = value
+            return Either.Right(Unit)
         }
-        override fun observeNeedsToRefreshSelfTeam(): Flow<Boolean> = isRefreshNeeded
     }
 
     private class Arrangement(isRefreshNeeded: Boolean, var result: Either<CoreFailure, Unit> = Either.Right(Unit)) {
-        val slowSyncRepository = FlagSlowSyncRepository(isRefreshNeeded)
+        val selfTeamRefreshRepository = FakeSelfTeamRefreshRepository(isRefreshNeeded)
         private val incrementalSyncRepository = InMemoryIncrementalSyncRepository()
         private lateinit var scope: TestScope
         var refreshes = 0
 
         fun start(testScope: TestScope) = apply {
             scope = testScope
-            val manager = SelfTeamRefreshManager(incrementalSyncRepository, slowSyncRepository, {
+            val manager = SelfTeamRefreshManager(incrementalSyncRepository, selfTeamRefreshRepository, {
                 refreshes++
                 result
             })

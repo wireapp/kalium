@@ -30,7 +30,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlin.time.Instant
 
-@Suppress("TooManyFunctions")
 interface SlowSyncRepository {
     val slowSyncStatus: StateFlow<SlowSyncStatus>
     suspend fun setLastSlowSyncCompletionInstant(instant: Instant)
@@ -39,11 +38,6 @@ interface SlowSyncRepository {
     suspend fun needsToRecoverMLSGroups(): Boolean
     suspend fun setNeedsToPersistHistoryLostMessage(value: Boolean)
     suspend fun needsToPersistHistoryLostMessage(): Boolean
-
-    /** Set when self joined a team on another client, until the team's data has been fetched. */
-    suspend fun setNeedsToRefreshSelfTeam(value: Boolean)
-    fun observeNeedsToRefreshSelfTeam(): Flow<Boolean>
-
     fun observeLastSlowSyncCompletionInstant(): Flow<Instant?>
     fun updateSlowSyncStatus(slowSyncStatus: SlowSyncStatus)
     suspend fun setSlowSyncVersion(version: Int)
@@ -52,7 +46,6 @@ interface SlowSyncRepository {
     suspend fun getLastSlowSyncApiVersion(): Int?
 }
 
-@Suppress("TooManyFunctions")
 class SlowSyncRepositoryImpl(
     private val metadataDao: MetadataDAO,
     logger: KaliumLogger = kaliumLogger,
@@ -95,17 +88,6 @@ class SlowSyncRepositoryImpl(
         return metadataDao.valueByKey(key = NEEDS_TO_PERSIST_HISTORY_LOST_MESSAGES_KEY).toBoolean()
     }
 
-    override suspend fun setNeedsToRefreshSelfTeam(value: Boolean) {
-        if (value) {
-            metadataDao.insertValue(value = "true", key = NEEDS_TO_REFRESH_SELF_TEAM_KEY)
-        } else {
-            metadataDao.deleteValue(key = NEEDS_TO_REFRESH_SELF_TEAM_KEY)
-        }
-    }
-
-    override fun observeNeedsToRefreshSelfTeam(): Flow<Boolean> =
-        metadataDao.valueByKeyFlow(key = NEEDS_TO_REFRESH_SELF_TEAM_KEY).map { it.toBoolean() }
-
     override fun observeLastSlowSyncCompletionInstant(): Flow<Instant?> =
         metadataDao.valueByKeyFlow(key = LAST_SLOW_SYNC_INSTANT_KEY)
             .map { instantString ->
@@ -136,6 +118,5 @@ class SlowSyncRepositoryImpl(
         private const val SLOW_SYNC_VERSION_KEY = "slowSyncVersion"
         private const val MLS_NEEDS_RECOVERY_KEY = "mlsNeedsRecovery"
         private const val NEEDS_TO_PERSIST_HISTORY_LOST_MESSAGES_KEY = "needsToPersistHistoryLostMessages"
-        private const val NEEDS_TO_REFRESH_SELF_TEAM_KEY = "needsToRefreshSelfTeam"
     }
 }

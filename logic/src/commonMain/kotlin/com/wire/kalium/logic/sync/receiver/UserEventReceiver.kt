@@ -20,7 +20,6 @@ package com.wire.kalium.logic.sync.receiver
 
 import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.common.error.StorageFailure
-import com.wire.kalium.common.error.wrapStorageRequest
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.functional.flatMap
 import com.wire.kalium.common.functional.flatMapLeft
@@ -39,7 +38,7 @@ import com.wire.kalium.logic.data.event.EventDeliveryInfo
 import com.wire.kalium.logic.data.id.CurrentClientIdProvider
 import com.wire.kalium.logic.data.id.SelfTeamIdProvider
 import com.wire.kalium.logic.data.logout.LogoutReason
-import com.wire.kalium.logic.data.sync.SlowSyncRepository
+import com.wire.kalium.logic.data.team.SelfTeamRefreshRepository
 import com.wire.kalium.logic.data.user.ConnectionState
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.data.user.UserRepository
@@ -72,7 +71,7 @@ internal class UserEventReceiverImpl internal constructor(
     private val legalHoldHandler: LegalHoldHandler,
     private val sessionRefreshSuggestedEventHandler: SessionRefreshSuggestedEventHandler,
     private val selfTeamIdProvider: SelfTeamIdProvider,
-    private val slowSyncRepository: SlowSyncRepository,
+    private val selfTeamRefreshRepository: SelfTeamRefreshRepository,
 ) : UserEventReceiver {
 
     override suspend fun onEvent(
@@ -125,7 +124,7 @@ internal class UserEventReceiverImpl internal constructor(
             if (localTeamId?.value == event.teamId) {
                 Unit.right()
             } else {
-                wrapStorageRequest { slowSyncRepository.setNeedsToRefreshSelfTeam(true) }
+                selfTeamRefreshRepository.setNeedsRefresh(true)
             }
         }
     }
