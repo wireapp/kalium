@@ -72,6 +72,7 @@ object TestCall {
     const val CALLER_TEAM_NAME = "caller team name"
 
     fun oneOnOneCallMetadata() = CallMetadata(
+        localCallId = "test-call",
         callRoute = ConversationTypeForCall.OneOnOne,
         isMuted = true,
         isCameraOn = false,

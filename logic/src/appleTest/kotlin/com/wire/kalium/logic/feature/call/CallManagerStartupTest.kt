@@ -250,7 +250,7 @@ class CallManagerStartupTest {
                 f.metadata = f.metadata?.copy(isMuted = false)
             }
             assertFailsWith<CallStartException> { manager.start(ConversationTypeCalling.ConferenceMls) }
-            verifySuspend(VerifyMode.not) { f.repository.updateCallStatusById(any(), any()) }
+            verifySuspend(VerifyMode.not) { f.repository.closeStartedCallIfCurrent(any(), any()) }
             verifySuspend(VerifyMode.not) { f.repository.joinMlsConference(any(), any(), any()) }
             verify(VerifyMode.not) { f.avs.startCall(any(), any(), any(), any(), any(), any()) }
         } finally {
@@ -408,7 +408,7 @@ class CallManagerStartupTest {
     fun failedStatusWriteCannotSkipMembershipRollback() = runTest {
         val f = Fixture(StandardTestDispatcher(testScheduler).testKaliumDispatcher(), mls = true)
         every { f.avs.startCall(any(), any(), any(), any(), any(), any()) } returns -1
-        everySuspend { f.repository.updateCallStatusById(any(), any()) } calls { error("status failure") }
+        everySuspend { f.repository.closeStartedCallIfCurrent(any(), any()) } calls { error("status failure") }
         val manager = f.manager()
         try {
             val failure = assertFailsWith<CallStartException> { manager.start(ConversationTypeCalling.ConferenceMls) }
@@ -808,6 +808,7 @@ class CallManagerStartupTest {
         val repository = mock<CallRepository>(MockMode.autoUnit)
         val routes = mock<GetCallConversationTypeProvider>()
         var metadata: CallMetadata? = null
+        private var nextCallId = 0
         lateinit var callbacks: AppleAvsCallbacks
         private val client = mock<CurrentClientIdProvider>()
         private val federated = mock<FederatedIdMapper>()
@@ -831,6 +832,7 @@ class CallManagerStartupTest {
             every { repository.getCallMetadata(any()) } calls { metadata }
             everySuspend { repository.createCall(any(), any(), any(), any(), any(), any(), any()) } calls {
                 metadata = TestCall.oneOnOneCallMetadata().copy(
+                    localCallId = "call-${nextCallId++}",
                     callStatus = it.arg(2),
                     callRoute = it.arg(1),
                     conversationType = if (group) Conversation.Type.Group.Regular else Conversation.Type.OneOnOne,
@@ -845,6 +847,12 @@ class CallManagerStartupTest {
             }
             everySuspend { repository.updateCallStatusById(any(), any()) } calls {
                 metadata = metadata?.copy(callStatus = it.arg(1))
+            }
+            everySuspend { repository.closeStartedCallIfCurrent(any(), any()) } calls {
+                val current = metadata
+                if (current?.callStatus == CallStatus.STARTED && current.localCallId == it.arg<String>(1)) {
+                    metadata = current.copy(callStatus = CallStatus.CLOSED)
+                }
             }
             everySuspend { repository.joinMlsConference(any(), any(), any()) } calls {
                 it.arg<suspend () -> Unit>(1)()

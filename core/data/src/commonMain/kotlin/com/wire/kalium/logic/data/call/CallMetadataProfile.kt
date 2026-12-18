@@ -55,7 +55,7 @@ data class CallMetadata(
     // The AVS route can be direct or forwarded for the same one-to-one MLS conversation.
     val callRoute: ConversationTypeForCall = ConversationTypeForCall.Unknown,
     // Retained by copy() across media updates, replaced by createCall for the next attempt.
-    val localCallId: String? = null
+    val localCallId: String
 ) {
     fun getFullParticipants(): List<Participant> = participants.map { participant ->
         val user = users.firstOrNull { it.id == participant.userId }

@@ -105,8 +105,7 @@ internal class CallSubmissions(
         // createCall returns without writing when the conversation lookup fails.
         // Neither join a conference nor roll back an older call in that case.
         val created = callRepository.getCallMetadata(conversationId)
-        val sameCall = created === previous || (previous?.localCallId != null && previous.localCallId == created?.localCallId)
-        if (sameCall || created?.callStatus != CallStatus.STARTED || created.callRoute != route) {
+        if (created?.callStatus != CallStatus.STARTED || created.callRoute != route || created.localCallId == previous?.localCallId) {
             throw CallStartException("Failed to create call metadata")
         }
         return created
@@ -119,10 +118,7 @@ internal class CallSubmissions(
     suspend fun rollbackStartup(conversationId: ConversationId, startedCall: CallMetadata?, joinedMls: Boolean, cause: Exception) {
         withContext(NonCancellable) {
             if (startedCall != null) runCatching {
-                val current = callRepository.getCallMetadata(conversationId)
-                if (current?.callStatus == CallStatus.STARTED && current.localCallId == startedCall.localCallId) {
-                    callRepository.updateCallStatusById(conversationId, CallStatus.CLOSED)
-                }
+                callRepository.closeStartedCallIfCurrent(conversationId, startedCall.localCallId)
             }.onFailure(cause::addSuppressed)
             if (joinedMls) runCatching {
                 callRepository.leaveMlsConference(conversationId)

@@ -142,6 +142,7 @@ internal interface CallRepository {
     )
 
     suspend fun updateCallStatusById(conversationId: ConversationId, status: CallStatus)
+    suspend fun closeStartedCallIfCurrent(conversationId: ConversationId, expectedCallId: String)
     suspend fun updateIsAnsweredElsewhere(conversationId: ConversationId)
     fun updateIsMutedById(conversationId: ConversationId, isMuted: Boolean)
     suspend fun updateIsCbrEnabled(isCbrEnabled: Boolean)
@@ -404,25 +405,27 @@ internal class CallDataSource(
         conversationId: ConversationId,
         status: CallStatus
     ) = mutexProvider.withLock(conversationId) {
+        updateCallStatusLocked(conversationId, status)
+    }
 
-        val currentStatus = _callMetadataProfile.value[conversationId]?.callStatus
-
-        if (currentStatus == CallStatus.CLOSED && status != CallStatus.CLOSED) {
-            return@withLock
+    override suspend fun closeStartedCallIfCurrent(
+        conversationId: ConversationId,
+        expectedCallId: String
+    ) = mutexProvider.withLock(conversationId) {
+        // A replacement may have arrived while rollback waited for createCall to finish.
+        val current = _callMetadataProfile.value[conversationId]
+        if (current?.callStatus == CallStatus.STARTED && current.localCallId == expectedCallId) {
+            updateCallStatusLocked(conversationId, CallStatus.CLOSED)
         }
+    }
+
+    private suspend fun updateCallStatusLocked(conversationId: ConversationId, status: CallStatus) {
+        val currentStatus = _callMetadataProfile.value[conversationId]?.callStatus
+        if (currentStatus == CallStatus.CLOSED && status != CallStatus.CLOSED) return
 
         updateCallStatusInDatabaseById(conversationId, status)
 
-        _callMetadataProfile.update(conversationId) { metadata ->
-            metadata.copy(
-                callStatus = status,
-                handState = metadata.handStateFor(status),
-                establishedTime = when (status) {
-                    CallStatus.ESTABLISHED -> DateTimeUtil.currentInstant()
-                    else -> metadata.establishedTime
-                },
-            )
-        }
+        _callMetadataProfile.update(conversationId) { it.withStatus(status) }
     }
 
     private suspend fun updateCallStatusInDatabaseById(conversationId: ConversationId, status: CallStatus) {
@@ -898,6 +901,12 @@ private fun shouldUpdateCallMetadataFromCreateCall(
     currentCallStatus !in listOf(CallStatus.ANSWERED, CallStatus.ESTABLISHED) ||
             currentSessionLastCallStatus !in activeCallStatus ||
             status == CallStatus.STARTED
+
+private fun CallMetadata.withStatus(status: CallStatus): CallMetadata = copy(
+    callStatus = status,
+    handState = handStateFor(status),
+    establishedTime = if (status == CallStatus.ESTABLISHED) DateTimeUtil.currentInstant() else establishedTime,
+)
 
 private fun CallMetadata.handStateFor(status: CallStatus): CallHandState? = when {
     status in setOf(
