@@ -94,6 +94,22 @@ class MessageTimelineTest {
     ).also(sources::add)
 
     @Test
+    fun givenDelayedMessage_whenLoadingTimeline_thenWritingTimeIsSeparateFromServerTime() = runTest(dispatcher) {
+        val pending = message("delayed").copy(senderUserId = self.id, status = MessageEntity.Status.PENDING)
+        val writtenAt = pending.date.toEpochMilliseconds()
+        val sentAt = Instant.fromEpochMilliseconds(writtenAt + 60_000)
+        seed(listOf(pending, message("legacy").copy(clientCreatedAtMillis = null)))
+        db.messageDAO.promoteMessageToSentUpdatingServerTime(conversation.id, pending.id, sentAt, 0, writtenAt)
+
+        val items = open().page().items
+        val delayed = items.first()
+        assertEquals(pending.id, delayed.id)
+        assertEquals(sentAt, delayed.date)
+        assertEquals(writtenAt, delayed.clientCreatedAtMillis)
+        assertNull(items.last().clientCreatedAtMillis)
+    }
+
+    @Test
     fun textQuotesMentionsAndPreviewsPreserveRenderingData() = runTest(dispatcher) {
         val body = "Long text with \"quotes\", slashes \\ and \n newlines. ".repeat(2_000)
         val preview = MessageEntity.LinkPreview(

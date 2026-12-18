@@ -1,5 +1,6 @@
 import com.wire.kalium.persistence.dao.QualifiedIDEntity;
 import com.wire.kalium.persistence.dao.unread.UnreadEventTypeEntity;
+import kotlin.Boolean;
 import kotlin.time.Instant;
 
 CREATE TABLE UnreadEvent (
@@ -7,6 +8,7 @@ CREATE TABLE UnreadEvent (
       type TEXT AS UnreadEventTypeEntity NOT NULL,
       conversation_id TEXT AS QualifiedIDEntity NOT NULL,
       creation_date INTEGER AS Instant NOT NULL,
+      notification_suppressed INTEGER AS Boolean NOT NULL DEFAULT 0,
 
     FOREIGN KEY (id, conversation_id) REFERENCES Message(id, conversation_id) ON DELETE CASCADE ON UPDATE CASCADE,
     PRIMARY KEY (id, conversation_id)
@@ -23,6 +25,13 @@ deleteUnreadEvents:
 -- @NotifyCustomKey conversation_list_unread
 -- @NotifyCustomKey UnreadEvent
 DELETE FROM UnreadEvent WHERE creation_date <= ? AND conversation_id = ?;
+
+suppressPreviouslyNotifiedEvents:
+-- @NotifyCustomKey UnreadEvent
+UPDATE UnreadEvent
+SET notification_suppressed = 1
+WHERE conversation_id = :conversationId
+    AND creation_date <= COALESCE((SELECT last_notified_date FROM Conversation WHERE qualified_id = :conversationId), 0);
 
 insertEvent:
 -- @NotifyCustomKey conversation_list_unread

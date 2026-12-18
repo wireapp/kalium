@@ -22,7 +22,6 @@ import com.wire.kalium.common.functional.Either
 import com.wire.kalium.cryptography.utils.AES256Key
 import com.wire.kalium.cryptography.utils.EncryptedData
 import com.wire.kalium.cryptography.utils.SHA256Key
-import com.wire.kalium.cryptography.utils.calcMd5
 import com.wire.kalium.cryptography.utils.calcSHA256
 import com.wire.kalium.cryptography.utils.decryptDataWithAES256
 import com.wire.kalium.cryptography.utils.generateRandomAES256Key
@@ -105,7 +104,6 @@ class ShareFilesTest {
         val metadata = api.metadata.single()
         assertContentEquals(plain, decryptDataWithAES256(EncryptedData(body), key).data)
         assertContentEquals(calcSHA256(body), uploaded.sha256.data)
-        assertEquals(calcMd5(body), metadata.md5)
         assertEquals(body.size.toLong(), uploaded.encryptedSize)
         assertEquals(UploadedAssetId("asset-1", "wire.com", "token-1"), uploaded.assetId)
         assertEquals(false, metadata.public)

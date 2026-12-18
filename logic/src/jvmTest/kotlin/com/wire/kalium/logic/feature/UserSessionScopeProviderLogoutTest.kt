@@ -38,6 +38,8 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.nio.file.Files
 import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -96,6 +98,35 @@ class UserSessionScopeProviderLogoutTest {
             assertNull(provider.get(userId))
         } finally {
             worker.cancel()
+            logic.getGlobalScope().coroutineContext.job.cancel()
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun logoutClosesFileStorageAndReloginRetainsData() = runTest {
+        val root = Files.createTempDirectory("logout-storage").toFile()
+        val userId = UserId("user", "example.com")
+        storeAccount(root, userId)
+        val logic = CoreLogic(
+            rootPath = root.absolutePath,
+            kaliumConfigs = KaliumConfigs(enableCalling = false, mockedRequests = emptyList()),
+            userAgent = "kalium-logout-test"
+        )
+        val provider = logic.userSessionScopeProvider.value
+        try {
+            val scope = provider.getOrCreate(userId)
+            val metadata = scope.userStorage.database.metadataDAO
+            metadata.insertValue("kept", "test")
+            assertEquals("kept", metadata.valueByKey("test"))
+            assertTrue(provider.logout(userId, scope, prepare = {}, clearLocalData = {}))
+            assertFailsWith<IllegalStateException> { metadata.valueByKey("test") }
+
+            val reopened = provider.getOrCreate(userId)
+            assertEquals("kept", reopened.userStorage.database.metadataDAO.valueByKey("test"))
+            assertTrue(provider.logout(userId, reopened, prepare = {}, clearLocalData = { reopened.userStorage.database.nuke() }))
+        } finally {
+            provider.delete(userId)
             logic.getGlobalScope().coroutineContext.job.cancel()
             root.deleteRecursively()
         }

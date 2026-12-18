@@ -17,12 +17,14 @@
  */
 package com.wire.kalium.persistence.db
 
+import app.cash.sqldelight.TransacterImpl
 import app.cash.sqldelight.db.QueryResult
+import app.cash.sqldelight.db.SqlCursor
 import app.cash.sqldelight.db.SqlDriver
 import app.cash.sqldelight.db.SqlSchema
-import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import org.sqlite.SQLiteConfig
 import java.io.File
+import java.sql.DriverManager
 
 actual data class PlatformDatabaseData(
     val storageData: StorageData
@@ -32,6 +34,10 @@ sealed interface StorageData {
     data class FileBacked(val file: File) : StorageData
     data object InMemory : StorageData
 }
+
+const val IN_MEMORY_DATABASE_URL = "jdbc:sqlite:"
+
+internal const val JVM_MAX_READER_CONNECTIONS = 8
 
 /**
  * Creates a JVM SQLite driver with optional SQLDelight-managed schema initialization.
@@ -51,18 +57,44 @@ fun databaseDriver(
     config: DriverConfigurationBuilder.() -> Unit = {}
 ): SqlDriver {
     val driverConfiguration = DriverConfigurationBuilder().apply(config)
-    val sqliteConfig = SQLiteConfig()
+    val properties = sqliteConfig(driverConfiguration).toProperties()
+    val maxReaders = if (driverConfiguration.isWALEnabled && !uri.isPrivateDatabase()) JVM_MAX_READER_CONNECTIONS else 0
+    val driver = PooledJdbcSqliteDriver(openConnection = { DriverManager.getConnection(uri, properties) }, maxReaders)
+    return driver.closeOnFailure {
+        if (schema != null) it.createOrMigrate(schema)
+        it
+    }
+}
+
+internal inline fun <T : AutoCloseable, R> T.closeOnFailure(initialize: (T) -> R): R = try {
+    initialize(this)
+} catch (@Suppress("TooGenericExceptionCaught") failure: Throwable) {
+    use { throw failure }
+}
+
+private fun sqliteConfig(driverConfiguration: DriverConfigurationBuilder): SQLiteConfig = SQLiteConfig().apply {
     val journalMode = if (driverConfiguration.isWALEnabled) SQLiteConfig.JournalMode.WAL else SQLiteConfig.JournalMode.DELETE
-    sqliteConfig.setJournalMode(journalMode)
-    sqliteConfig.enforceForeignKeys(driverConfiguration.areForeignKeyConstraintsEnforced)
-    val properties = sqliteConfig.toProperties()
-    return if (schema == null) {
-        JdbcSqliteDriver(uri, properties)
-    } else {
-        JdbcSqliteDriver(
-            url = uri,
-            properties = properties,
-            schema = schema
-        )
+    setJournalMode(journalMode)
+    enforceForeignKeys(driverConfiguration.areForeignKeyConstraintsEnforced)
+}
+
+private fun String.isPrivateDatabase(): Boolean {
+    val path = substringBefore('?').removePrefix(IN_MEMORY_DATABASE_URL)
+    // Xerial extracts a separate copy of a JAR resource for each new connection.
+    return path.isEmpty() || path == ":memory:" || path == "file::memory:" ||
+        path.startsWith(":resource:") || contains("mode=memory")
+}
+
+private fun SqlDriver.createOrMigrate(schema: SqlSchema<QueryResult.Value<Unit>>) {
+    object : TransacterImpl(this) {}.transaction {
+        val version = executeQuery(null, "PRAGMA user_version", { cursor: SqlCursor ->
+            QueryResult.Value(if (cursor.next().value) cursor.getLong(0) else null)
+        }, 0).value ?: 0L
+        if (version == 0L) {
+            schema.create(this@createOrMigrate).value
+        } else if (version < schema.version) {
+            schema.migrate(this@createOrMigrate, version, schema.version).value
+        }
+        if (version < schema.version) execute(null, "PRAGMA user_version = ${schema.version}", 0).value
     }
 }

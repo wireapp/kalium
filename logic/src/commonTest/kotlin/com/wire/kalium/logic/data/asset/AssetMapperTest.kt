@@ -23,7 +23,6 @@ import com.wire.kalium.logic.data.message.RegularMessageMapper
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.data.message.MessageContent
 import com.wire.kalium.logic.data.message.MessageEncryptionAlgorithm
-import com.wire.kalium.logic.test_util.testKaliumDispatcher
 import com.wire.kalium.protobuf.messages.Asset
 import com.wire.kalium.protobuf.messages.LegalHoldStatus
 import pbandk.ByteArr
@@ -80,7 +79,7 @@ class AssetMapperTest {
                 )
             )
         )
-        val (_, mapper) = Arrangement(testDispatcher)
+        val (_, mapper) = Arrangement()
             .arrange()
 
         // when
@@ -228,12 +227,9 @@ class AssetMapperTest {
         ))).preview)
     }
 
-    private class Arrangement(
-        testDispatcher: TestDispatcher
-    ) {
+    private class Arrangement {
         val mapper = AssetMapperImpl(
-            encryptionAlgorithmMapper = EncryptionAlgorithmMapper(),
-            dispatcher = testDispatcher.testKaliumDispatcher()
+            encryptionAlgorithmMapper = EncryptionAlgorithmMapper()
         )
 
         fun arrange() = this to mapper

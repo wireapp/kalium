@@ -76,7 +76,7 @@ class ReceiptModeUpdateEventHandlerTest {
             arrangement.persistMessage.invoke(
                 matches {
                     val content = it.content as MessageContent.ConversationReceiptModeChanged
-                    content.receiptMode
+                    content.receiptMode && it.date == event.dateTime
                 }
             )
         }

@@ -116,6 +116,12 @@ internal interface EventRepository {
     suspend fun hasRecentEmptyNotificationStreamMarker(now: Instant): Boolean
 
     /**
+     * @return true if the stream was marked as empty, whatever the marker's age, or a [StorageFailure] other than
+     * [StorageFailure.DataNotFound] if the marker could not be read.
+     */
+    suspend fun hasEmptyNotificationStreamMarker(): Either<StorageFailure, Boolean>
+
+    /**
      * Fetches the oldest available event ID from remote.
      *
      * @return Either containing a [CoreFailure] or the oldest available event ID as a String.
@@ -254,8 +260,12 @@ internal class EventDataSource(
     }
 
     override suspend fun clearLastSavedEventId(): Either<StorageFailure, Unit> = wrapStorageRequest {
-        // Marker first: a marker left without a cursor would replay the whole stream instead of slow syncing.
-        metadataDAO.deleteValue(NOTIFICATION_STREAM_EMPTY_SINCE_KEY)
+        // With an event ID, the stream was read past the marker: clear it so the next slow sync fetches the most recent ID.
+        // Without one, keep it: the next slow sync must still read the stream from its beginning, or events received
+        // while offline would be skipped.
+        if (metadataDAO.valueByKey(LAST_SAVED_EVENT_ID_KEY) != null) {
+            metadataDAO.deleteValue(NOTIFICATION_STREAM_EMPTY_SINCE_KEY)
+        }
         metadataDAO.deleteValue(LAST_SAVED_EVENT_ID_KEY)
     }
 
@@ -283,6 +293,13 @@ internal class EventDataSource(
     }.fold(
         { false },
         { markedAt -> (now - markedAt) in Duration.ZERO..EventRepository.EMPTY_NOTIFICATION_STREAM_MARKER_MAX_AGE }
+    )
+
+    override suspend fun hasEmptyNotificationStreamMarker(): Either<StorageFailure, Boolean> = wrapStorageRequest {
+        metadataDAO.valueByKey(NOTIFICATION_STREAM_EMPTY_SINCE_KEY)
+    }.fold(
+        { failure -> if (failure is StorageFailure.DataNotFound) Either.Right(false) else Either.Left(failure) },
+        { Either.Right(true) }
     )
 
     override suspend fun updateLastSavedEventId(eventId: String): Either<StorageFailure, Unit> = wrapStorageRequest {
