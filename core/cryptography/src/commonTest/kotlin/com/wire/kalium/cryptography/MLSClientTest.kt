@@ -66,6 +66,23 @@ class MLSClientTest : BaseMLSClientTest() {
     }
 
     @Test
+    fun givenExistingKeyPackages_whenGeneratingKeyPackages_thenOnlyNewOnesAreReturned() = runTest {
+        val arrangement = create(
+            ALICE1,
+            ::createMLSClient,
+        )
+
+        val countBefore = arrangement.mlsClient.transaction { it.validKeyPackageCount() }
+        val first = arrangement.mlsClient.transaction { it.generateKeyPackages(10) }
+        val second = arrangement.mlsClient.transaction { it.generateKeyPackages(10) }
+
+        assertEquals(10, first.size)
+        assertEquals(10, second.size)
+        assertTrue(second.none { kp -> first.any { it.contentEquals(kp) } })
+        assertEquals(countBefore + 20UL, arrangement.mlsClient.transaction { it.validKeyPackageCount() })
+    }
+
+    @Test
     fun givenNewConversation_whenCallingConversationEpoch_ReturnZeroEpoch() = runTest {
         val arrangement = create(
             ALICE1,
