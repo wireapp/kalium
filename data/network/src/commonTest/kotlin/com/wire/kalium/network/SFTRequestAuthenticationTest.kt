@@ -3,7 +3,7 @@
 package com.wire.kalium.network
 
 import com.wire.kalium.api.TEST_BACKEND_CONFIG
-import com.wire.kalium.api.TestSessionManagerV0
+import com.wire.kalium.api.TestSessionManager
 import com.wire.kalium.network.api.base.authenticated.AccessTokenApi
 import com.wire.kalium.network.api.model.SessionDTO
 import com.wire.kalium.network.api.model.UserId
@@ -127,7 +127,7 @@ class SFTRequestAuthenticationTest {
         version: Int = SupportedApiVersions.max(),
         block: suspend (AuthenticatedNetworkContainer) -> Unit,
     ) {
-        val manager = object : SessionManager by TestSessionManagerV0() {
+        val manager = object : SessionManager by TestSessionManager() {
             override fun serverConfig() = TEST_BACKEND_CONFIG.copy(
                 metaData = TEST_BACKEND_CONFIG.metaData.copy(commonApiVersion = ApiVersionDTO.Valid(version))
             )
@@ -156,7 +156,7 @@ class SFTRequestAuthenticationTest {
 
     private companion object {
         val BACKEND_HOST = Url(TEST_BACKEND_CONFIG.links.api).host
-        val BEARER = "Bearer ${TestSessionManagerV0.SESSION.accessToken}"
+        val BEARER = "Bearer ${TestSessionManager.SESSION.accessToken}"
         val JSON_HEADERS = headersOf(HttpHeaders.ContentType, "application/json")
     }
 }

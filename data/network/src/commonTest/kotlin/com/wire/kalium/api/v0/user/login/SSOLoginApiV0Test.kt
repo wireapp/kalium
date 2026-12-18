@@ -202,10 +202,10 @@ internal class SSOLoginApiV0Test : ApiTest() {
     }
 
     private companion object {
-        const val PATH_SSO_INITIATE = "/sso/initiate-login"
-        const val PATH_SSO_FINALIZE = "/sso/finalize-login"
-        const val PATH_ACCESS = "/access"
-        const val PATH_SELF = "/self"
+        const val PATH_SSO_INITIATE = "/v5/sso/initiate-login"
+        const val PATH_SSO_FINALIZE = "/v5/sso/finalize-login"
+        const val PATH_ACCESS = "/v5/access"
+        const val PATH_SELF = "/v5/self"
 
     }
 

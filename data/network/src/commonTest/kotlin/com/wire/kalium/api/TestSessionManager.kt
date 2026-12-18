@@ -25,7 +25,7 @@ import com.wire.kalium.network.api.model.SessionDTO
 import com.wire.kalium.network.api.unbound.configuration.ServerConfigDTO
 import com.wire.kalium.network.session.SessionManager
 
-class TestSessionManagerV0 : SessionManager {
+class TestSessionManager : SessionManager {
     private val serverConfig = TEST_BACKEND_CONFIG
     private var session = testCredentials
 

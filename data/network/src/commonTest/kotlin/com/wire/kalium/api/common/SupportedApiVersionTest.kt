@@ -20,17 +20,13 @@ package com.wire.kalium.api.common
 
 import com.wire.kalium.network.SupportedApiVersions
 import kotlin.test.Test
-import kotlin.test.fail
+import kotlin.test.assertEquals
 
 class SupportedApiVersionTest {
 
     @Test
-    fun givenEmptySupportedApiVersionList_thenFail() {
-        if (SupportedApiVersions.isNullOrEmpty()) fail()
-    }
-
-    @Test
-    fun apiV3ShouldNotBeSupported() {
-        if (SupportedApiVersions.contains(3)) fail()
+    fun minimumSupportedApiVersionIsFive() {
+        assertEquals(5, SupportedApiVersions.min())
+        assertEquals(5, SupportedApiVersions.first())
     }
 }

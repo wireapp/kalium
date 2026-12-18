@@ -163,7 +163,7 @@ internal class LoginApiV0Test : ApiTest() {
         val LOGIN_WITH_EMAIL_REQUEST = LoginWithEmailRequestJson.validLoginWithEmail
         val ERROR_RESPONSE = ErrorResponseJson.valid.serializableData
         const val QUERY_PERSIST = "persist"
-        const val PATH_LOGIN = "/login"
-        const val PATH_SELF = "/self"
+        const val PATH_LOGIN = "/v5/login"
+        const val PATH_SELF = "/v5/self"
     }
 }

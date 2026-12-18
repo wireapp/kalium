@@ -222,7 +222,7 @@ class UpdateApiVersionUseCaseTest {
     @Test
     fun givenOneVersionChanged_whenUpdatingMultipleServers_thenReportChanged() = runTest {
         val before = mapOf(userId1 to serverConfig1, userId2 to serverConfig2)
-        val changed = serverConfig2.copy(metaData = serverConfig2.metaData.copy(commonApiVersion = CommonApiVersionType.Valid(3)))
+        val changed = serverConfig2.copy(metaData = serverConfig2.metaData.copy(commonApiVersion = CommonApiVersionType.Valid(7)))
         val (_, useCase) = Arrangement().arrange {
             withSnapshots(before, Either.Right(before + (userId2 to changed)))
             withUpdateConfigMetaData(serverConfig1, Either.Right(Unit))

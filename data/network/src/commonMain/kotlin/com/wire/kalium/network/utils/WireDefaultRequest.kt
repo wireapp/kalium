@@ -19,7 +19,6 @@
 package com.wire.kalium.network.utils
 
 import com.wire.kalium.network.api.unbound.configuration.ServerConfigDTO
-import com.wire.kalium.network.shouldAddApiVersion
 import io.ktor.client.HttpClientConfig
 import io.ktor.client.plugins.defaultRequest
 import io.ktor.client.request.header
@@ -40,11 +39,7 @@ fun HttpClientConfig<*>.installWireDefaultRequest(serverConfigDTO: ServerConfigD
             if (apiBaseUrl.protocol == URLProtocol.HTTPS) url.port = apiBaseUrl.port
             // add the default host
             url.host = apiBaseUrl.host
-            // for api version 0 no api version should be added to the request
-            url.encodedPath =
-                if (shouldAddApiVersion(metaData.commonApiVersion.version))
-                    apiBaseUrl.encodedPath + "v${metaData.commonApiVersion.version}/"
-                else apiBaseUrl.encodedPath
+            url.encodedPath = apiBaseUrl.encodedPath + "v${metaData.commonApiVersion.version}/"
         }
     }
 }
