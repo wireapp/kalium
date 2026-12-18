@@ -44,6 +44,7 @@ internal class IncrementalSyncWorkerImpl(
     private val consumePendingLegalHoldTransitions: suspend () -> Unit = {},
     private val consumePendingConversationCleanup: suspend () -> Unit = {},
     private val rejoinQueue: MLSRejoinQueue? = null,
+    private val requestFullSyncIfTeamJoined: suspend () -> Unit = {},
 ) : IncrementalSyncWorker {
     private val logger = logger.withFeatureId(SYNC)
 
@@ -53,6 +54,7 @@ internal class IncrementalSyncWorkerImpl(
         if (consumePendingAccountInvalidation()) awaitCancellation()
         consumePendingConversationCleanup()
         consumePendingLegalHoldTransitions()
+        requestFullSyncIfTeamJoined()
 
         logger.d("$TAG gatherEvents starting...")
         eventGatherer.gatherEvents()

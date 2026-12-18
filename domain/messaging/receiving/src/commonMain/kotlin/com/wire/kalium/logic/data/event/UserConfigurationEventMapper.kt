@@ -228,7 +228,8 @@ fun userUpdate(
     email = event.userData.email,
     previewAssetId = event.userData.assets?.getPreviewAssetOrNull()?.key,
     completeAssetId = event.userData.assets?.getCompleteAssetOrNull()?.key,
-    supportedProtocols = event.userData.supportedProtocols?.toModel()
+    supportedProtocols = event.userData.supportedProtocols?.toModel(),
+    teamId = event.userData.teamId
 )
 
 @OptIn(InternalSerializationApi::class, ExperimentalSerializationApi::class)

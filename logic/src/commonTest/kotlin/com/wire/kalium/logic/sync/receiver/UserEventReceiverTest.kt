@@ -27,7 +27,10 @@ import com.wire.kalium.logic.data.connection.ConnectionRepository
 import com.wire.kalium.logic.data.conversation.ClientId
 import com.wire.kalium.logic.data.conversation.mls.PendingActionsRepository
 import com.wire.kalium.logic.data.id.CurrentClientIdProvider
+import com.wire.kalium.logic.data.id.SelfTeamIdProvider
+import com.wire.kalium.logic.data.id.TeamId
 import com.wire.kalium.logic.data.logout.LogoutReason
+import com.wire.kalium.logic.data.sync.SlowSyncRepository
 import com.wire.kalium.logic.data.user.ConnectionState
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.data.user.UserRepository
@@ -42,6 +45,7 @@ import com.wire.kalium.logic.util.arrangement.provider.CryptoTransactionProvider
 import com.wire.kalium.logic.util.arrangement.provider.CryptoTransactionProviderArrangementMokkeryImpl
 import dev.mokkery.MockMode
 import dev.mokkery.answering.returns
+import dev.mokkery.answering.throws
 import dev.mokkery.everySuspend
 import dev.mokkery.matcher.any
 import dev.mokkery.mock
@@ -150,6 +154,88 @@ class UserEventReceiverTest {
         }
 
         val result = eventReceiver.onEvent(arrangement.transactionContext, event, TestEvent.liveDeliveryInfo)
+
+        assertIs<Either.Left<StorageFailure.Generic>>(result)
+    }
+
+    @Test
+    fun givenSelfUpdateWithNewTeam_thenFullSyncIsRequested() = runTest {
+        val (arrangement, eventReceiver) = arrange {
+            withUpdateUserSuccess()
+            withSelfTeamId(Either.Right(null))
+        }
+
+        val result = eventReceiver.onEvent(
+            arrangement.transactionContext,
+            TestEvent.updateUser(userId = SELF_USER_ID, teamId = TEAM_ID.value),
+            TestEvent.nonLiveDeliveryInfo
+        )
+
+        assertIs<Either.Right<Unit>>(result)
+        arrangement.verifyFullSyncRequested(VerifyMode.exactly(1))
+    }
+
+    @Test
+    fun givenSelfUpdateWithKnownTeam_thenFullSyncIsNotRequested() = runTest {
+        val (arrangement, eventReceiver) = arrange {
+            withUpdateUserSuccess()
+            withSelfTeamId(Either.Right(TEAM_ID))
+        }
+
+        eventReceiver.onEvent(
+            arrangement.transactionContext,
+            TestEvent.updateUser(userId = SELF_USER_ID, teamId = TEAM_ID.value),
+            TestEvent.liveDeliveryInfo
+        )
+
+        arrangement.verifyFullSyncRequested(VerifyMode.not)
+    }
+
+    @Test
+    fun givenSelfUpdateWithoutTeam_thenFullSyncIsNotRequested() = runTest {
+        val (arrangement, eventReceiver) = arrange {
+            withUpdateUserSuccess()
+            withSelfTeamId(Either.Right(TEAM_ID))
+        }
+
+        eventReceiver.onEvent(
+            arrangement.transactionContext,
+            TestEvent.updateUser(userId = SELF_USER_ID, teamId = null),
+            TestEvent.liveDeliveryInfo
+        )
+
+        arrangement.verifyFullSyncRequested(VerifyMode.not)
+    }
+
+    @Test
+    fun givenOtherUserUpdateWithTeam_thenFullSyncIsNotRequested() = runTest {
+        val (arrangement, eventReceiver) = arrange {
+            withUpdateUserSuccess()
+            withSelfTeamId(Either.Right(null))
+        }
+
+        eventReceiver.onEvent(
+            arrangement.transactionContext,
+            TestEvent.updateUser(userId = OTHER_USER_ID, teamId = TEAM_ID.value),
+            TestEvent.liveDeliveryInfo
+        )
+
+        arrangement.verifyFullSyncRequested(VerifyMode.not)
+    }
+
+    @Test
+    fun givenSelfUpdateWithNewTeam_whenRequestingFullSyncFails_thenFailureIsPropagated() = runTest {
+        val (arrangement, eventReceiver) = arrange {
+            withUpdateUserSuccess()
+            withSelfTeamId(Either.Right(null))
+            withRequestingFullSyncFailing()
+        }
+
+        val result = eventReceiver.onEvent(
+            arrangement.transactionContext,
+            TestEvent.updateUser(userId = SELF_USER_ID, teamId = TEAM_ID.value),
+            TestEvent.liveDeliveryInfo
+        )
 
         assertIs<Either.Left<StorageFailure.Generic>>(result)
     }
@@ -344,6 +430,8 @@ class UserEventReceiverTest {
         val legalHoldRequestHandler = mock<LegalHoldRequestHandler>()
         val legalHoldHandler = mock<LegalHoldHandler>()
         val sessionRefreshSuggestedEventHandler = mock<SessionRefreshSuggestedEventHandler>()
+        private val selfTeamIdProvider = mock<SelfTeamIdProvider>()
+        private val slowSyncRepository = mock<SlowSyncRepository>(mode = MockMode.autoUnit)
 
         private val userEventReceiver: UserEventReceiver = UserEventReceiverImpl(
             clientRepository,
@@ -356,8 +444,22 @@ class UserEventReceiverTest {
             currentClientIdProvider,
             legalHoldRequestHandler,
             legalHoldHandler,
-            sessionRefreshSuggestedEventHandler
+            sessionRefreshSuggestedEventHandler,
+            selfTeamIdProvider,
+            slowSyncRepository
         )
+
+        suspend fun withSelfTeamId(result: Either<CoreFailure, TeamId?>) = apply {
+            everySuspend { selfTeamIdProvider.invoke() } returns result
+        }
+
+        suspend fun withRequestingFullSyncFailing() = apply {
+            everySuspend { slowSyncRepository.clearLastSlowSyncCompletionInstant() } throws IllegalStateException("write failed")
+        }
+
+        suspend fun verifyFullSyncRequested(mode: VerifyMode) {
+            verifySuspend(mode) { slowSyncRepository.clearLastSlowSyncCompletionInstant() }
+        }
 
         suspend fun withInsertConnectionFromEventSucceeding() = apply {
             everySuspend {
@@ -434,6 +536,7 @@ class UserEventReceiverTest {
         const val EVENT_ID = "1234"
         val SELF_USER_ID = UserId("alice", "wonderland")
         val OTHER_USER_ID = UserId("john", "public")
+        val TEAM_ID = TeamId("team")
         val CLIENT_ID1 = ClientId("clientId1")
         val CLIENT_ID2 = ClientId("clientId2")
 
