@@ -4047,6 +4047,7 @@ public final class com/wire/kalium/logic/feature/conversation/ConversationScope 
 	public final fun getDeleteConversationLocallyUseCase ()Lcom/wire/kalium/logic/feature/conversation/delete/DeleteConversationLocallyUseCase;
 	public final fun getDeleteTeamConversation ()Lcom/wire/kalium/logic/feature/team/DeleteTeamConversationUseCase;
 	public final fun getGenerateGuestRoomLink ()Lcom/wire/kalium/logic/feature/conversation/guestroomlink/GenerateGuestRoomLinkUseCase;
+	public final fun getGetConversationMemberCount ()Lcom/wire/kalium/logic/feature/conversation/GetConversationMemberCountUseCase;
 	public final fun getGetConversationProtocolInfo ()Lcom/wire/kalium/logic/feature/conversation/GetConversationProtocolInfoUseCase;
 	public final fun getGetConversationUnreadEventsCountUseCase ()Lcom/wire/kalium/logic/feature/conversation/GetConversationUnreadEventsCountUseCase;
 	public final fun getGetConversations ()Lcom/wire/kalium/logic/feature/conversation/GetConversationsUseCase;
@@ -4174,6 +4175,10 @@ public final class com/wire/kalium/logic/feature/conversation/CreateConversation
 
 public final class com/wire/kalium/logic/feature/conversation/GetAllContactsNotInConversationUseCase {
 	public final fun invoke (Lcom/wire/kalium/logic/data/id/QualifiedID;)Lkotlinx/coroutines/flow/Flow;
+}
+
+public abstract interface class com/wire/kalium/logic/feature/conversation/GetConversationMemberCountUseCase {
+	public abstract fun invoke (Lcom/wire/kalium/logic/data/id/QualifiedID;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public abstract interface class com/wire/kalium/logic/feature/conversation/GetConversationProtocolInfoUseCase {
