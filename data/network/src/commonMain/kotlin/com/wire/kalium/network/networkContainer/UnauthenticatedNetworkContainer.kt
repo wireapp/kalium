@@ -23,7 +23,6 @@ import com.wire.kalium.network.HttpTrafficObserver
 import com.wire.kalium.network.SupportedApiVersions
 import com.wire.kalium.network.UnauthenticatedNetworkClient
 import com.wire.kalium.network.WireClientInfo
-import com.wire.kalium.network.WireClientInfoProvider
 import com.wire.kalium.network.api.base.unauthenticated.appVersioning.AppVersioningApi
 import com.wire.kalium.network.api.base.unauthenticated.domainLookup.DomainLookupApi
 import com.wire.kalium.network.api.base.unauthenticated.domainregistration.GetDomainRegistrationApi
@@ -66,7 +65,6 @@ interface UnauthenticatedNetworkContainer {
             if (version !in SupportedApiVersions && version !in DevelopmentApiVersions) error("Unsupported version: $version")
 
             KaliumUserAgentProvider.setUserAgent(userAgent)
-            WireClientInfoProvider.set(wireClientInfo)
             val engine = mockEngine ?: defaultHttpEngine(
                 serverConfigDTOApiProxy = serverConfigDTO.links.apiProxy,
                 proxyCredentials = proxyCredentials,
@@ -79,6 +77,7 @@ interface UnauthenticatedNetworkContainer {
                 engine = engine,
                 backendLinks = serverConfigDTO,
                 developmentApiEnabled = developmentApiEnabled,
+                wireClientInfo = wireClientInfo,
             )
         }
     }
@@ -90,9 +89,10 @@ internal interface UnauthenticatedNetworkClientProvider {
 
 internal class UnauthenticatedNetworkClientProviderImpl internal constructor(
     backendLinks: ServerConfigDTO,
-    engine: HttpClientEngine
+    engine: HttpClientEngine,
+    wireClientInfo: WireClientInfo? = null,
 ) : UnauthenticatedNetworkClientProvider {
     override val unauthenticatedNetworkClient by lazy {
-        UnauthenticatedNetworkClient(engine, backendLinks)
+        UnauthenticatedNetworkClient(engine, backendLinks, wireClientInfo)
     }
 }

@@ -18,23 +18,12 @@
 package com.wire.kalium.network
 
 import io.ktor.http.HttpMessageBuilder
-import kotlin.concurrent.Volatile
 
 /** Sent to Wire backends only, as `Wire-Client: name` and `Wire-Client-Version: version`. */
 data class WireClientInfo(val name: String, val version: String)
 
-// Set by the container factories and read when Wire backend clients send, like KaliumUserAgentProvider.
-internal object WireClientInfoProvider {
-    @Volatile
-    var info: WireClientInfo? = null
-
-    fun set(info: WireClientInfo?) {
-        if (info != null) this.info = info
-    }
-}
-
-internal fun HttpMessageBuilder.wireClientHeaders() {
-    val info = WireClientInfoProvider.info ?: return
+internal fun HttpMessageBuilder.wireClientHeaders(info: WireClientInfo?) {
+    if (info == null) return
     headers["Wire-Client"] = info.name
     headers["Wire-Client-Version"] = info.version
 }

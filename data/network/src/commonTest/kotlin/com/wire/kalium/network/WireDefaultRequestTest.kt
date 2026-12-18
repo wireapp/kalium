@@ -60,15 +60,14 @@ class WireDefaultRequestTest {
             sent[request.url.encodedPath] = request.headers
             respond("{}")
         }
-        val backend = HttpClient(engine) { installWireDefaultRequest(TEST_BACKEND_CONFIG) }
+        val info = WireClientInfo("iOS", "5.0.0+1")
+        val backend = HttpClient(engine) { installWireDefaultRequest(TEST_BACKEND_CONFIG, info) }
         val unbound = HttpClient(engine)
-        WireClientInfoProvider.set(WireClientInfo("iOS", "5.0.0+1"))
         try {
             backend.get("self")
-            VersionApiImpl(unbound, false).fetchApiVersion(Url("https://wire.example/"))
+            VersionApiImpl(unbound, false, info).fetchApiVersion(Url("https://wire.example/"))
             unbound.get("https://media.example/gif")
         } finally {
-            WireClientInfoProvider.info = null
             backend.close()
             unbound.close()
             engine.close()
