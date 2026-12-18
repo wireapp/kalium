@@ -58,25 +58,6 @@ import kotlin.test.assertFailsWith
 
 class IncrementalSyncWorkerTest {
     @Test
-    fun givenEventBatches_whenSyncing_thenTeamJoinIsCheckedOnceBeforeGathering() = runTest {
-        val order = mutableListOf<String>()
-        val batch = EventStreamData.NewEvents(listOf(TestEvent.teamMemberJoin().wrapInEnvelope()))
-        val fixture = Arrangement().withEventGathererReturning(
-            flow {
-                order += "gather"
-                emit(batch)
-                emit(batch)
-            }
-        )
-        everySuspend { fixture.batchProcessor.processBatch(any()) } calls { order += "batch" }
-        val (_, worker) = fixture.arrange(requestFullSyncIfTeamJoined = { order += "team check" })
-
-        worker.processEventsFlow().collect()
-
-        assertEquals(listOf("team check", "gather", "batch", "batch"), order)
-    }
-
-    @Test
     fun legalHoldRecoveryRunsAfterCleanupBeforeGatheringAndRetriesFailure() = runTest {
         val order = mutableListOf<String>()
         var fail = true
@@ -359,14 +340,12 @@ class IncrementalSyncWorkerTest {
             consumeInvalidation: suspend () -> Boolean = { false },
             consumeCleanup: suspend () -> Unit = {},
             consumeLegalHold: suspend () -> Unit = {},
-            requestFullSyncIfTeamJoined: suspend () -> Unit = {},
         ) =
             this to IncrementalSyncWorkerImpl(
                 eventGatherer, batchProcessor, consumePendingAccountInvalidation = consumeInvalidation,
                 consumePendingConversationCleanup = consumeCleanup,
                 consumePendingLegalHoldTransitions = consumeLegalHold,
                 rejoinQueue = rejoinQueue,
-                requestFullSyncIfTeamJoined = requestFullSyncIfTeamJoined,
             )
     }
 }

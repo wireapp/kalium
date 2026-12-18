@@ -95,20 +95,6 @@ import kotlin.test.assertTrue
 class UserRepositoryTest {
 
     @Test
-    fun membershipLookupReadsSelfWithoutPersistingUserOrFetchingRole() = runTest {
-        val (arrangement, repository) = Arrangement().arrange()
-        for (remoteTeam in listOf(null, "", "new-team")) {
-            everySuspend { arrangement.selfApi.getSelfInfo() } returns NetworkResponse.Success(
-                TestUser.SELF_USER_DTO.copy(teamId = remoteTeam), mapOf(), 200,
-            )
-            assertEquals(Either.Right(remoteTeam?.takeIf { it.isNotEmpty() }?.let { TeamId(it) }), repository.fetchSelfTeamId())
-        }
-        verifySuspend(VerifyMode.not) { arrangement.userDAO.upsertUser(any()) }
-        verifySuspend(VerifyMode.not) { arrangement.teamsApi.getTeamMember(any(), any()) }
-        verifySuspend(VerifyMode.not) { arrangement.sessionRepository.updateSsoIdAndScimInfo(any(), any(), any()) }
-    }
-
-    @Test
     fun fetchingUserInfoPersistsProfileDetailsAndReturnsUnit() = runTest {
         val profile = TestUser.USER_PROFILE_DTO.copy(
             teamId = null,

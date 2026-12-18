@@ -112,20 +112,20 @@ internal class UserEventReceiverImpl internal constructor(
                     Either.Left(it)
                 }
             }
-            .flatMap { requestFullSyncIfSelfJoinedTeam(event) }
+            .flatMap { requestRefreshIfSelfJoinedTeam(event) }
     }
 
     /**
-     * Joining a team affects contacts, conversations and settings, so request a full sync to fetch all of them.
-     * The team is not stored here: the full sync does it, so an interrupted sync can't leave a team account with personal data.
+     * Joining a team changes the self user, team settings and contacts. Fetching them here would hold up the batch,
+     * so this only marks them as stale; [com.wire.kalium.logic.sync.SelfTeamRefreshManager] fetches them once sync is live.
      */
-    private suspend fun requestFullSyncIfSelfJoinedTeam(event: Event.User.Update): Either<CoreFailure, Unit> {
+    private suspend fun requestRefreshIfSelfJoinedTeam(event: Event.User.Update): Either<CoreFailure, Unit> {
         if (event.userId != selfUserId || event.teamId == null) return Unit.right()
         return selfTeamIdProvider().flatMap { localTeamId ->
             if (localTeamId?.value == event.teamId) {
                 Unit.right()
             } else {
-                wrapStorageRequest { slowSyncRepository.clearLastSlowSyncCompletionInstant() }
+                wrapStorageRequest { slowSyncRepository.setNeedsToRefreshSelfTeam(true) }
             }
         }
     }

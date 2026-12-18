@@ -1,1 +1,1 @@
-Refresh personal accounts that join a team on another client through the full sync pipeline, including team contacts and settings.
+Refresh the self user, team settings, team and contacts when a personal account joins a team on another client.

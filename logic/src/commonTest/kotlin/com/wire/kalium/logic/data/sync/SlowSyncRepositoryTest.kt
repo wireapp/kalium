@@ -140,6 +140,17 @@ class SlowSyncRepositoryTest {
     }
 
     @Test
+    fun givenSelfTeamRefreshIsRequestedAndCleared_whenObserving_thenTheChangesArePropagated() = runTest(testDispatcher) {
+        slowSyncRepository.observeNeedsToRefreshSelfTeam().test {
+            assertEquals(false, awaitItem())
+            slowSyncRepository.setNeedsToRefreshSelfTeam(true)
+            assertEquals(true, awaitItem())
+            slowSyncRepository.setNeedsToRefreshSelfTeam(false)
+            assertEquals(false, awaitItem())
+        }
+    }
+
+    @Test
     fun givenApiVersionIsStored_whenReadingAgain_thenReturnsVersion() = runTest(testDispatcher) {
         assertEquals(null, slowSyncRepository.getLastSlowSyncApiVersion())
         slowSyncRepository.setLastSlowSyncApiVersion(5)

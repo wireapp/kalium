@@ -159,7 +159,7 @@ class UserEventReceiverTest {
     }
 
     @Test
-    fun givenSelfUpdateWithNewTeam_thenFullSyncIsRequested() = runTest {
+    fun givenSelfUpdateWithNewTeam_thenTeamRefreshIsRequested() = runTest {
         val (arrangement, eventReceiver) = arrange {
             withUpdateUserSuccess()
             withSelfTeamId(Either.Right(null))
@@ -172,11 +172,11 @@ class UserEventReceiverTest {
         )
 
         assertIs<Either.Right<Unit>>(result)
-        arrangement.verifyFullSyncRequested(VerifyMode.exactly(1))
+        arrangement.verifyTeamRefreshRequested(VerifyMode.exactly(1))
     }
 
     @Test
-    fun givenSelfUpdateWithKnownTeam_thenFullSyncIsNotRequested() = runTest {
+    fun givenSelfUpdateWithKnownTeam_thenTeamRefreshIsNotRequested() = runTest {
         val (arrangement, eventReceiver) = arrange {
             withUpdateUserSuccess()
             withSelfTeamId(Either.Right(TEAM_ID))
@@ -188,11 +188,11 @@ class UserEventReceiverTest {
             TestEvent.liveDeliveryInfo
         )
 
-        arrangement.verifyFullSyncRequested(VerifyMode.not)
+        arrangement.verifyTeamRefreshRequested(VerifyMode.not)
     }
 
     @Test
-    fun givenSelfUpdateWithoutTeam_thenFullSyncIsNotRequested() = runTest {
+    fun givenSelfUpdateWithoutTeam_thenTeamRefreshIsNotRequested() = runTest {
         val (arrangement, eventReceiver) = arrange {
             withUpdateUserSuccess()
             withSelfTeamId(Either.Right(TEAM_ID))
@@ -204,11 +204,11 @@ class UserEventReceiverTest {
             TestEvent.liveDeliveryInfo
         )
 
-        arrangement.verifyFullSyncRequested(VerifyMode.not)
+        arrangement.verifyTeamRefreshRequested(VerifyMode.not)
     }
 
     @Test
-    fun givenOtherUserUpdateWithTeam_thenFullSyncIsNotRequested() = runTest {
+    fun givenOtherUserUpdateWithTeam_thenTeamRefreshIsNotRequested() = runTest {
         val (arrangement, eventReceiver) = arrange {
             withUpdateUserSuccess()
             withSelfTeamId(Either.Right(null))
@@ -220,15 +220,15 @@ class UserEventReceiverTest {
             TestEvent.liveDeliveryInfo
         )
 
-        arrangement.verifyFullSyncRequested(VerifyMode.not)
+        arrangement.verifyTeamRefreshRequested(VerifyMode.not)
     }
 
     @Test
-    fun givenSelfUpdateWithNewTeam_whenRequestingFullSyncFails_thenFailureIsPropagated() = runTest {
+    fun givenSelfUpdateWithNewTeam_whenRequestingTeamRefreshFails_thenFailureIsPropagated() = runTest {
         val (arrangement, eventReceiver) = arrange {
             withUpdateUserSuccess()
             withSelfTeamId(Either.Right(null))
-            withRequestingFullSyncFailing()
+            withRequestingTeamRefreshFailing()
         }
 
         val result = eventReceiver.onEvent(
@@ -453,12 +453,12 @@ class UserEventReceiverTest {
             everySuspend { selfTeamIdProvider.invoke() } returns result
         }
 
-        suspend fun withRequestingFullSyncFailing() = apply {
-            everySuspend { slowSyncRepository.clearLastSlowSyncCompletionInstant() } throws IllegalStateException("write failed")
+        suspend fun withRequestingTeamRefreshFailing() = apply {
+            everySuspend { slowSyncRepository.setNeedsToRefreshSelfTeam(true) } throws IllegalStateException("write failed")
         }
 
-        suspend fun verifyFullSyncRequested(mode: VerifyMode) {
-            verifySuspend(mode) { slowSyncRepository.clearLastSlowSyncCompletionInstant() }
+        suspend fun verifyTeamRefreshRequested(mode: VerifyMode) {
+            verifySuspend(mode) { slowSyncRepository.setNeedsToRefreshSelfTeam(true) }
         }
 
         suspend fun withInsertConnectionFromEventSucceeding() = apply {

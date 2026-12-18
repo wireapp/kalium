@@ -392,6 +392,7 @@ import com.wire.kalium.logic.feature.session.token.AccessTokenRefresher
 import com.wire.kalium.logic.feature.session.token.AccessTokenRefresherFactory
 import com.wire.kalium.logic.feature.session.token.AccessTokenRefresherFactoryImpl
 import com.wire.kalium.logic.feature.session.token.AccessTokenRefresherImpl
+import com.wire.kalium.logic.feature.team.RefreshSelfTeamMembershipUseCase
 import com.wire.kalium.logic.feature.team.SyncSelfTeamUseCase
 import com.wire.kalium.logic.feature.team.SyncSelfTeamUseCaseImpl
 import com.wire.kalium.logic.feature.team.TeamScope
@@ -458,7 +459,7 @@ import com.wire.kalium.logic.sync.AvsSyncStateReporter
 import com.wire.kalium.logic.sync.AvsSyncStateReporterImpl
 import com.wire.kalium.logic.sync.ObserveSyncStateUseCase
 import com.wire.kalium.logic.sync.ObserveSyncStateUseCaseImpl
-import com.wire.kalium.logic.sync.RequestFullSyncIfTeamJoinedUseCase
+import com.wire.kalium.logic.sync.SelfTeamRefreshManager
 import com.wire.kalium.logic.sync.SendPendingMessagesUseCase
 import com.wire.kalium.logic.sync.SendPendingMessagesUseCaseImpl
 import com.wire.kalium.logic.sync.SyncExecutor
@@ -1666,7 +1667,6 @@ public class UserSessionScope internal constructor(
                 pending != null
             },
             rejoinQueue = mlsRejoinQueue,
-            requestFullSyncIfTeamJoined = { requestFullSyncIfTeamJoined() },
         )
 
     private val incrementalSyncRecoveryHandler: IncrementalSyncRecoveryHandlerImpl
@@ -2323,8 +2323,23 @@ public class UserSessionScope internal constructor(
             userId
         )
 
-    private val requestFullSyncIfTeamJoined: RequestFullSyncIfTeamJoinedUseCase
-        get() = RequestFullSyncIfTeamJoinedUseCase(userRepository, selfTeamId, slowSyncRepository, userScopedLogger)
+    private val refreshSelfTeamMembership: RefreshSelfTeamMembershipUseCase
+        get() = RefreshSelfTeamMembershipUseCase(
+            syncSelfUser = syncSelfUser,
+            invalidateTeamId = invalidateTeamId,
+            syncFeatureConfigs = syncFeatureConfigsUseCase,
+            updateSupportedProtocols = updateSupportedProtocols,
+            syncSelfTeam = syncSelfTeamUseCase,
+            syncContacts = syncContacts,
+        )
+
+    private val selfTeamRefreshManager: SelfTeamRefreshManager
+        get() = SelfTeamRefreshManager(
+            incrementalSyncRepository,
+            slowSyncRepository,
+            refreshSelfTeamMembership = { refreshSelfTeamMembership() },
+            logger = userScopedLogger,
+        )
 
     private val teamEventReceiver: TeamEventReceiver
         get() = TeamEventReceiverImpl(userRepository, persistMessage, userId)
@@ -3294,6 +3309,10 @@ public class UserSessionScope internal constructor(
 
         launch {
             conversationsRecoveryManager.invoke()
+        }
+
+        launch {
+            selfTeamRefreshManager()
         }
 
         launch {
