@@ -71,6 +71,10 @@ internal class RegisterMLSClientUseCaseImpl(
                 .flatMap { (publicKey, cipherSuite) ->
                     clientRepository.registerMLSClient(clientId, publicKey, cipherSuite.toModel())
                 }.flatMap {
+                    // Nobody could add this client to MLS groups before it had an MLS identity (e.g. conversations
+                    // migrated from Proteus meanwhile), so those can only be joined by external commit.
+                    userConfigRepository.setShouldJoinPendingMLSConversations(true)
+                }.flatMap {
                     // Commit private keys before publishing their key packages to the backend.
                     wrapMLSRequest {
                         mlsClient.transaction("GenerateKeyPackages") { context ->
