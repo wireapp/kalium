@@ -17,6 +17,9 @@
  */
 package com.wire.kalium.network.api.v4.authenticated
 
+import com.wire.kalium.network.AuthenticatedNetworkClient
 import com.wire.kalium.network.api.v3.authenticated.E2EIApiV3
 
-internal open class E2EIApiV4 internal constructor() : E2EIApiV3()
+internal open class E2EIApiV4 internal constructor(
+    authenticatedNetworkClient: AuthenticatedNetworkClient
+) : E2EIApiV3(authenticatedNetworkClient)

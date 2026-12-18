@@ -18,6 +18,9 @@
 
 package com.wire.kalium.network.api.v4.authenticated
 
+import com.wire.kalium.network.AuthenticatedNetworkClient
 import com.wire.kalium.network.api.v3.authenticated.MLSMessageApiV3
 
-internal open class MLSMessageApiV4 internal constructor() : MLSMessageApiV3()
+internal open class MLSMessageApiV4 internal constructor(
+    authenticatedNetworkClient: AuthenticatedNetworkClient
+) : MLSMessageApiV3(authenticatedNetworkClient)

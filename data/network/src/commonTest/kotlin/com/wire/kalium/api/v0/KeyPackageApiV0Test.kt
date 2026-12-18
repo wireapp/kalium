@@ -16,13 +16,13 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
 
-package com.wire.kalium.api.v5
+package com.wire.kalium.api.v0
 
 import com.wire.kalium.api.ApiTest
 import com.wire.kalium.api.json.model.KeyPackageJson
 import com.wire.kalium.network.api.base.authenticated.keypackage.KeyPackageApi
 import com.wire.kalium.network.api.model.UserId
-import com.wire.kalium.network.api.v5.authenticated.KeyPackageApiV5
+import com.wire.kalium.network.api.v0.authenticated.KeyPackageApiV0
 import com.wire.kalium.network.utils.isSuccessful
 import com.wire.kalium.util.int.toHexString
 import io.ktor.http.HttpStatusCode
@@ -31,7 +31,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-internal class KeyPackageApiV5Test : ApiTest() {
+internal class KeyPackageApiV0Test : ApiTest() {
 
     @Test
     fun givenAValidClientId_whenCallingGetAvailableKeyPackageCountEndpoint_theRequestShouldBeConfiguredCorrectly() = runTest {
@@ -47,7 +47,7 @@ internal class KeyPackageApiV5Test : ApiTest() {
                 assertQueryParameter(name = "ciphersuite", hasValue = expectedCipherSuite)
             }
         )
-        val keyPackageApi: KeyPackageApi = KeyPackageApiV5(networkClient)
+        val keyPackageApi: KeyPackageApi = KeyPackageApiV0(networkClient)
 
         val response = keyPackageApi.getAvailableKeyPackageCount(VALID_CLIENT_ID, cipherSuite)
         assertTrue(response.isSuccessful())
@@ -65,7 +65,7 @@ internal class KeyPackageApiV5Test : ApiTest() {
                 assertPathEqual(KEY_PACKAGE_UPLOAD_PATH)
             }
         )
-        val keyPackageApi: KeyPackageApi = KeyPackageApiV5(networkClient)
+        val keyPackageApi: KeyPackageApi = KeyPackageApiV0(networkClient)
 
         val response = keyPackageApi.uploadKeyPackages(VALID_CLIENT_ID, listOf(VALID_KEY_PACKAGE))
         assertTrue(response.isSuccessful())
@@ -82,7 +82,7 @@ internal class KeyPackageApiV5Test : ApiTest() {
                 assertQueryParameter("cipherSuite", "$cipherSuite")
             }
         )
-        val keyPackageApi: KeyPackageApi = KeyPackageApiV5(networkClient)
+        val keyPackageApi: KeyPackageApi = KeyPackageApiV0(networkClient)
 
         val response = keyPackageApi.claimKeyPackages(KeyPackageApi.Param.IncludeOwnClient(VALID_USER_ID, cipherSuite))
         assertTrue(response.isSuccessful())
