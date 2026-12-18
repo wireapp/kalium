@@ -1,6 +1,8 @@
 public final class com/wire/kalium/logic/CoreLogic : com/wire/kalium/logic/CoreLogicCommon {
 	public fun <init> (Ljava/lang/String;Landroid/content/Context;Ljava/lang/String;Lcom/wire/kalium/logic/featureFlags/KaliumConfigs;Lcom/wire/kalium/usernetwork/di/UserAuthenticatedNetworkProvider;)V
 	public synthetic fun <init> (Ljava/lang/String;Landroid/content/Context;Ljava/lang/String;Lcom/wire/kalium/logic/featureFlags/KaliumConfigs;Lcom/wire/kalium/usernetwork/di/UserAuthenticatedNetworkProvider;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/lang/String;Landroid/content/Context;Ljava/lang/String;Lcom/wire/kalium/logic/featureFlags/KaliumConfigs;Lcom/wire/kalium/usernetwork/di/UserAuthenticatedNetworkProvider;Lcom/wire/kalium/logic/KaliumResources;)V
+	public synthetic fun <init> (Ljava/lang/String;Landroid/content/Context;Ljava/lang/String;Lcom/wire/kalium/logic/featureFlags/KaliumConfigs;Lcom/wire/kalium/usernetwork/di/UserAuthenticatedNetworkProvider;Lcom/wire/kalium/logic/KaliumResources;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun getAudioNormalizedLoudnessBuilder ()Lcom/wire/kalium/logic/feature/asset/AudioNormalizedLoudnessBuilder;
 	public synthetic fun getAudioNormalizedLoudnessBuilder$com_wire_kalium_logic ()Lcom/wire/kalium/logic/feature/asset/AudioNormalizedLoudnessBuilder;
 	public fun getNetworkStateObserver ()Lcom/wire/kalium/network/NetworkStateObserver;
@@ -55,6 +57,18 @@ public final class com/wire/kalium/logic/GlobalKaliumScope : kotlinx/coroutines/
 	public final fun getValidateSSOCodeUseCase ()Lcom/wire/kalium/logic/feature/auth/sso/ValidateSSOCodeUseCase;
 	public final fun getValidateUserHandleUseCase ()Lcom/wire/kalium/logic/feature/auth/ValidateUserHandleUseCase;
 	public final fun isCrossBackendLoginBlocked ()Lcom/wire/kalium/logic/feature/server/IsCrossBackendLoginBlockedUseCase;
+}
+
+public final class com/wire/kalium/logic/KaliumResources {
+}
+
+public final class com/wire/kalium/logic/KaliumResourcesBuilder {
+	public final fun getHttpCallExecutor ()Ljava/util/concurrent/Executor;
+	public final fun setHttpCallExecutor (Ljava/util/concurrent/Executor;)V
+}
+
+public final class com/wire/kalium/logic/KaliumResourcesKt {
+	public static final fun KaliumResources (Lkotlin/jvm/functions/Function1;)Lcom/wire/kalium/logic/KaliumResources;
 }
 
 public final class com/wire/kalium/logic/data/asset/AssetsStorageFolder {

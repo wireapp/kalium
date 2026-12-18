@@ -27,11 +27,13 @@ import io.ktor.client.engine.HttpClientEngine
  * How the network containers of one client build their HTTP engines. Build it once and pass it to every container.
  *
  * @param mockEngine replaces the real engine, as in tests. Called once per container.
+ * @param platform settings only some platforms have, like a shared call executor on JVM and Android.
  */
 class HttpEngineConfig(
     val certificatePinning: CertificatePinning,
     val httpTrafficObserver: HttpTrafficObserver? = null,
     val mockEngine: (() -> HttpClientEngine)? = null,
+    val platform: PlatformHttpEngineConfig = PlatformHttpEngineConfig(),
 ) {
     internal fun newEngine(
         apiProxy: ServerConfigDTO.ApiProxy?,
@@ -43,5 +45,6 @@ class HttpEngineConfig(
         ignoreSSLCertificates = ignoreSSLCertificates,
         certificatePinning = certificatePinning,
         httpTrafficObserver = httpTrafficObserver,
+        platform = platform,
     )
 }
