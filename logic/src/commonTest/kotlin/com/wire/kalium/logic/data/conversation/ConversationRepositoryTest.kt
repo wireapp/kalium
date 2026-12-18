@@ -111,10 +111,12 @@ import kotlin.test.Ignore
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -1135,6 +1137,31 @@ class ConversationRepositoryTest {
         verifySuspend(VerifyMode.exactly(0)) {
             arrange.conversationDAO.updateLegalHoldStatusChangeNotified(CONVERSATION_ID.toDao(), any())
         }
+    }
+
+    @Test
+    fun givenLegalHoldEnabled_whenReadingStatus_thenReturnEnabled() = runTest {
+        val (arrangement, repository) = Arrangement().arrange()
+        everySuspend { arrangement.conversationDAO.getLegalHoldStatus(CONVERSATION_ID.toDao()) } returns
+            ConversationEntity.LegalHoldStatus.ENABLED
+
+        assertEquals(Either.Right(Conversation.LegalHoldStatus.ENABLED), repository.getLegalHoldStatus(CONVERSATION_ID))
+    }
+
+    @Test
+    fun givenStorageFailure_whenReadingLegalHoldStatus_thenReturnFailure() = runTest {
+        val (arrangement, repository) = Arrangement().arrange()
+        everySuspend { arrangement.conversationDAO.getLegalHoldStatus(any()) } throws IllegalStateException("read failed")
+
+        assertIs<Either.Left<StorageFailure>>(repository.getLegalHoldStatus(CONVERSATION_ID))
+    }
+
+    @Test
+    fun givenCancelledRead_whenReadingLegalHoldStatus_thenPropagateCancellation() = runTest {
+        val (arrangement, repository) = Arrangement().arrange()
+        everySuspend { arrangement.conversationDAO.getLegalHoldStatus(any()) } throws CancellationException("cancelled")
+
+        assertFailsWith<CancellationException> { repository.getLegalHoldStatus(CONVERSATION_ID) }
     }
 
     @Test
