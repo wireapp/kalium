@@ -20,6 +20,8 @@ package com.wire.kalium.network.networkContainer
 
 import com.wire.kalium.network.HttpTrafficObserver
 import com.wire.kalium.network.UnauthenticatedNetworkClient
+import com.wire.kalium.network.WireClientInfo
+import com.wire.kalium.network.WireClientInfoProvider
 import com.wire.kalium.network.api.base.unauthenticated.appVersioning.AppVersioningApi
 import com.wire.kalium.network.api.base.unauthenticated.domainLookup.DomainLookupApi
 import com.wire.kalium.network.api.base.unauthenticated.domainregistration.GetDomainRegistrationApi
@@ -75,9 +77,12 @@ interface UnauthenticatedNetworkContainer {
             certificatePinning: CertificatePinning,
             mockEngine: HttpClientEngine?,
             httpTrafficObserver: HttpTrafficObserver? = null,
+            wireClientInfo: WireClientInfo? = null,
         ): UnauthenticatedNetworkContainer {
 
             KaliumUserAgentProvider.setUserAgent(userAgent)
+
+            WireClientInfoProvider.set(wireClientInfo)
 
             // Precomputed once here (rather than left to each version's own default) so that
             // [httpTrafficObserver], when provided, is installed regardless of API version -

@@ -24,6 +24,8 @@ import com.wire.kalium.network.AuthenticatedWebSocketClient
 import com.wire.kalium.network.FailableRequests
 import com.wire.kalium.network.HttpTrafficObserver
 import com.wire.kalium.network.UnboundNetworkClient
+import com.wire.kalium.network.WireClientInfo
+import com.wire.kalium.network.WireClientInfoProvider
 import com.wire.kalium.network.api.base.authenticated.AccessTokenApi
 import com.wire.kalium.network.api.base.authenticated.CallApi
 import com.wire.kalium.network.api.base.authenticated.GiphyApi
@@ -180,9 +182,12 @@ interface AuthenticatedNetworkContainer {
             mockWebSocketSession: WebSocketSession?,
             kaliumLogger: KaliumLogger,
             httpTrafficObserver: HttpTrafficObserver? = null,
+            wireClientInfo: WireClientInfo? = null,
         ): AuthenticatedNetworkContainer {
 
             KaliumUserAgentProvider.setUserAgent(userAgent)
+
+            WireClientInfoProvider.set(wireClientInfo)
 
             // Precomputed once here (rather than left to each version's own default) so that
             // [httpTrafficObserver], when provided, is installed regardless of API version -
