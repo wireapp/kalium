@@ -19,83 +19,8 @@
 package com.wire.kalium.network.api.v3.authenticated
 
 import com.wire.kalium.network.AuthenticatedNetworkClient
-import com.wire.kalium.network.api.authenticated.conversation.ConversationResponse
-import com.wire.kalium.network.api.authenticated.conversation.ConversationResponseDTO
-import com.wire.kalium.network.api.authenticated.conversation.ConversationResponseDTOV3
-import com.wire.kalium.network.api.authenticated.conversation.ConversationResponseV3
-import com.wire.kalium.network.api.authenticated.conversation.ConversationsDetailsRequest
-import com.wire.kalium.network.api.authenticated.conversation.CreateConversationRequest
-import com.wire.kalium.network.api.authenticated.conversation.UpdateConversationAccessRequest
-import com.wire.kalium.network.api.authenticated.conversation.UpdateConversationAccessResponse
-import com.wire.kalium.network.api.authenticated.notification.EventContentDTO
-import com.wire.kalium.network.api.model.ApiModelMapper
-import com.wire.kalium.network.api.model.ApiModelMapperImpl
-import com.wire.kalium.network.api.model.ConversationId
 import com.wire.kalium.network.api.v2.authenticated.ConversationApiV2
-import com.wire.kalium.network.exceptions.KaliumException
-import com.wire.kalium.network.utils.NetworkResponse
-import com.wire.kalium.network.utils.mapSuccess
-import com.wire.kalium.network.utils.wrapRequest
-import io.ktor.client.request.post
-import io.ktor.client.request.put
-import io.ktor.client.request.setBody
-import io.ktor.http.HttpStatusCode
-import okio.IOException
 
 internal open class ConversationApiV3 internal constructor(
-    authenticatedNetworkClient: AuthenticatedNetworkClient,
-    private val apiModelMapper: ApiModelMapper = ApiModelMapperImpl()
-) : ConversationApiV2(authenticatedNetworkClient) {
-
-    override suspend fun fetchConversationsListDetails(
-        conversationsIds: List<ConversationId>
-    ): NetworkResponse<ConversationResponseDTO> =
-        wrapRequest<ConversationResponseDTOV3> {
-            httpClient.post("$PATH_CONVERSATIONS/$PATH_CONVERSATIONS_LIST") {
-                setBody(ConversationsDetailsRequest(conversationsIds = conversationsIds))
-            }
-        }.mapSuccess {
-            ConversationResponseDTO(
-                conversationsFound = it.conversationsFound.map { conversationFound ->
-                    apiModelMapper.fromApiV3(conversationFound)
-                },
-                conversationsNotFound = it.conversationsNotFound,
-                conversationsFailed = it.conversationsFailed
-            )
-        }
-
-    /**
-     * returns 201 when a new conversation is created or 200 if the conversation already existed
-     */
-    override suspend fun createNewConversation(
-        createConversationRequest: CreateConversationRequest
-    ): NetworkResponse<ConversationResponse> = wrapRequest<ConversationResponseV3> {
-        httpClient.post(PATH_CONVERSATIONS) {
-            setBody(apiModelMapper.toApiV3(createConversationRequest))
-        }
-    }.mapSuccess {
-        apiModelMapper.fromApiV3(it)
-    }
-
-    override suspend fun updateAccess(
-        conversationId: ConversationId,
-        updateConversationAccessRequest: UpdateConversationAccessRequest
-    ): NetworkResponse<UpdateConversationAccessResponse> = try {
-        httpClient.put("$PATH_CONVERSATIONS/${conversationId.domain}/${conversationId.value}/$PATH_ACCESS") {
-            setBody(apiModelMapper.toApiV3(updateConversationAccessRequest))
-        }.let { httpResponse ->
-            when (httpResponse.status) {
-                HttpStatusCode.NoContent -> NetworkResponse.Success(
-                    UpdateConversationAccessResponse.AccessUnchanged,
-                    httpResponse
-                )
-                else -> wrapRequest<EventContentDTO.Conversation.AccessUpdate> { httpResponse }
-                    .mapSuccess {
-                        UpdateConversationAccessResponse.AccessUpdated(it)
-                    }
-            }
-        }
-    } catch (e: IOException) {
-        NetworkResponse.Error(KaliumException.GenericError(e))
-    }
-}
+    authenticatedNetworkClient: AuthenticatedNetworkClient
+) : ConversationApiV2(authenticatedNetworkClient)

@@ -29,6 +29,8 @@ import com.wire.kalium.network.api.authenticated.conversation.ConversationRename
 import com.wire.kalium.network.api.authenticated.conversation.ConversationRenameResponse
 import com.wire.kalium.network.api.authenticated.conversation.ConversationResponse
 import com.wire.kalium.network.api.authenticated.conversation.ConversationResponseDTO
+import com.wire.kalium.network.api.authenticated.conversation.ConversationResponseDTOV3
+import com.wire.kalium.network.api.authenticated.conversation.ConversationResponseV3
 import com.wire.kalium.network.api.authenticated.conversation.ConversationsDetailsRequest
 import com.wire.kalium.network.api.authenticated.conversation.CreateConversationRequest
 import com.wire.kalium.network.api.authenticated.conversation.MemberUpdateDTO
@@ -49,8 +51,11 @@ import com.wire.kalium.network.api.authenticated.conversation.model.Conversation
 import com.wire.kalium.network.api.authenticated.notification.EventContentDTO
 import com.wire.kalium.network.api.base.authenticated.conversation.ConversationApi
 import com.wire.kalium.network.api.model.AddServiceResponse
+import com.wire.kalium.network.api.model.ApiModelMapper
+import com.wire.kalium.network.api.model.ApiModelMapperImpl
 import com.wire.kalium.network.api.model.ConversationId
-import com.wire.kalium.network.api.model.JoinConversationRequestV0
+import com.wire.kalium.network.api.model.GenerateGuestLinkRequest
+import com.wire.kalium.network.api.model.JoinConversationRequestV4
 import com.wire.kalium.network.api.model.PaginationRequest
 import com.wire.kalium.network.api.model.QualifiedID
 import com.wire.kalium.network.api.model.ServiceAddedResponse
@@ -66,7 +71,6 @@ import io.ktor.client.request.delete
 import io.ktor.client.request.get
 import io.ktor.client.request.parameter
 import io.ktor.client.request.post
-import io.ktor.client.request.preparePost
 import io.ktor.client.request.put
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
@@ -78,6 +82,7 @@ internal open class ConversationApiV0 internal constructor(
     private val authenticatedNetworkClient: AuthenticatedNetworkClient
 ) : ConversationApi {
 
+    private val apiModelMapper: ApiModelMapper = ApiModelMapperImpl()
     protected val httpClient get() = authenticatedNetworkClient.httpClient
 
     override suspend fun fetchConversationsIds(
@@ -92,10 +97,18 @@ internal open class ConversationApiV0 internal constructor(
     override suspend fun fetchConversationsListDetails(
         conversationsIds: List<ConversationId>
     ): NetworkResponse<ConversationResponseDTO> =
-        wrapRequest {
-            httpClient.post("$PATH_CONVERSATIONS/$PATH_CONVERSATIONS_LIST/$PATH_V2") {
+        wrapRequest<ConversationResponseDTOV3> {
+            httpClient.post("$PATH_CONVERSATIONS/$PATH_CONVERSATIONS_LIST") {
                 setBody(ConversationsDetailsRequest(conversationsIds = conversationsIds))
             }
+        }.mapSuccess {
+            ConversationResponseDTO(
+                conversationsFound = it.conversationsFound.map { conversationFound ->
+                    apiModelMapper.fromApiV3(conversationFound)
+                },
+                conversationsNotFound = it.conversationsNotFound,
+                conversationsFailed = it.conversationsFailed
+            )
         }
 
     override suspend fun fetchConversationDetails(
@@ -110,13 +123,14 @@ internal open class ConversationApiV0 internal constructor(
     /**
      * returns 201 when a new conversation is created or 200 if the conversation already existed
      */
-    override suspend fun createNewConversation(
-        createConversationRequest: CreateConversationRequest
-    ): NetworkResponse<ConversationResponse> = wrapRequest {
-        httpClient.post(PATH_CONVERSATIONS) {
-            setBody(createConversationRequest)
+    override suspend fun createNewConversation(createConversationRequest: CreateConversationRequest) =
+        wrapRequest<ConversationResponseV3> {
+            httpClient.post(PATH_CONVERSATIONS) {
+                setBody(apiModelMapper.toApiV3(createConversationRequest))
+            }
+        }.mapSuccess { conversationResponseV4 ->
+            apiModelMapper.fromApiV3(conversationResponseV4)
         }
-    }
 
     /**
      * returns 200 conversation created or 204 conversation unchanged
@@ -125,9 +139,9 @@ internal open class ConversationApiV0 internal constructor(
         addParticipantRequest: AddConversationMembersRequest,
         conversationId: ConversationId
     ): NetworkResponse<ConversationMemberAddedResponse> = wrapRequest(
-        successHandler = conversationMemberAddedHandler,
+        successHandler = conversationMemberAddedHandler
     ) {
-        httpClient.post("$PATH_CONVERSATIONS/${conversationId.value}/$PATH_MEMBERS/$PATH_V2") {
+        httpClient.post("$PATH_CONVERSATIONS/${conversationId.domain}/${conversationId.value}/$PATH_MEMBERS") {
             setBody(addParticipantRequest)
         }
     }
@@ -183,10 +197,13 @@ internal open class ConversationApiV0 internal constructor(
         updateConversationAccessRequest: UpdateConversationAccessRequest
     ): NetworkResponse<UpdateConversationAccessResponse> = try {
         httpClient.put("$PATH_CONVERSATIONS/${conversationId.domain}/${conversationId.value}/$PATH_ACCESS") {
-            setBody(updateConversationAccessRequest)
+            setBody(apiModelMapper.toApiV3(updateConversationAccessRequest))
         }.let { httpResponse ->
             when (httpResponse.status) {
-                HttpStatusCode.NoContent -> NetworkResponse.Success(UpdateConversationAccessResponse.AccessUnchanged, httpResponse)
+                HttpStatusCode.NoContent -> NetworkResponse.Success(
+                    UpdateConversationAccessResponse.AccessUnchanged,
+                    httpResponse
+                )
                 else -> wrapRequest<EventContentDTO.Conversation.AccessUpdate> { httpResponse }
                     .mapSuccess {
                         UpdateConversationAccessResponse.AccessUpdated(it)
@@ -240,20 +257,18 @@ internal open class ConversationApiV0 internal constructor(
         key: String,
         uri: String?,
         password: String?
-    ): NetworkResponse<ConversationMemberAddedResponse> {
-        if (password != null) {
-            return NetworkResponse.Error(
-                APINotSupported("V0->3: joinConversation with password api is only available on API V4")
-            )
-        }
-        return wrapRequest(successHandler = conversationMemberAddedHandler) {
-            httpClient.preparePost("$PATH_CONVERSATIONS/$PATH_JOIN") {
-                setBody(JoinConversationRequestV0(code, key, uri))
-            }.execute()
+    ): NetworkResponse<ConversationMemberAddedResponse> = wrapRequest(
+        successHandler = conversationMemberAddedHandler
+    ) {
+        httpClient.post("$PATH_CONVERSATIONS/$PATH_JOIN") {
+            setBody(JoinConversationRequestV4(code, key, uri, password))
         }
     }
 
-    override suspend fun fetchLimitedInformationViaCode(code: String, key: String): NetworkResponse<ConversationCodeInfo> =
+    override suspend fun fetchLimitedInformationViaCode(
+        code: String,
+        key: String
+    ): NetworkResponse<ConversationCodeInfo> =
         wrapRequest {
             httpClient.get("$PATH_CONVERSATIONS/$PATH_JOIN") {
                 parameter(QUERY_KEY_CODE, code)
@@ -343,13 +358,9 @@ internal open class ConversationApiV0 internal constructor(
         conversationId: ConversationId,
         password: String?
     ): NetworkResponse<EventContentDTO.Conversation.CodeUpdated> =
-        if (password != null) {
-            NetworkResponse.Error(
-                APINotSupported("V0->3: generateGuestRoomLink with password api is only available on API V4")
-            )
-        } else {
-            wrapRequest {
-                httpClient.post("$PATH_CONVERSATIONS/${conversationId.value}/$PATH_CODE")
+        wrapRequest {
+            httpClient.post("$PATH_CONVERSATIONS/${conversationId.value}/$PATH_CODE") {
+                setBody(GenerateGuestLinkRequest(password))
             }
         }
 
@@ -372,7 +383,7 @@ internal open class ConversationApiV0 internal constructor(
         typingIndicatorMode: TypingIndicatorStatusDTO
     ): NetworkResponse<Unit> =
         wrapRequest {
-            httpClient.post("$PATH_CONVERSATIONS/${conversationId.value}/$PATH_TYPING_NOTIFICATION") {
+            httpClient.post("$PATH_CONVERSATIONS/${conversationId.domain}/${conversationId.value}/$PATH_TYPING_NOTIFICATION") {
                 setBody(typingIndicatorMode)
             }
         }
@@ -403,7 +414,6 @@ internal open class ConversationApiV0 internal constructor(
         const val PATH_CONVERSATIONS = "conversations"
         const val PATH_SELF = "self"
         const val PATH_MEMBERS = "members"
-        const val PATH_V2 = "v2"
         const val PATH_CONVERSATIONS_LIST = "list"
         const val PATH_LIST_IDS = "list-ids"
         const val PATH_ACCESS = "access"

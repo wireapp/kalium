@@ -22,13 +22,6 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
-data class JoinConversationRequestV0(
-    @SerialName("code") val code: String,
-    @SerialName("key") val key: String,
-    @SerialName("uri") val uri: String?
-)
-
-@Serializable
 data class JoinConversationRequestV4(
     @SerialName("code") val code: String,
     @SerialName("key") val key: String,

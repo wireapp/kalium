@@ -16,7 +16,7 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
 
-package com.wire.kalium.api.v4
+package com.wire.kalium.api.v0
 
 import com.wire.kalium.api.ApiTest
 import com.wire.kalium.mocks.responses.ErrorResponseJson
@@ -29,7 +29,7 @@ import com.wire.kalium.network.api.authenticated.conversation.TypingIndicatorSta
 import com.wire.kalium.network.api.model.ConversationId
 import com.wire.kalium.network.api.model.FederationErrorResponse
 import com.wire.kalium.network.api.model.UserId
-import com.wire.kalium.network.api.v4.authenticated.ConversationApiV4
+import com.wire.kalium.network.api.v0.authenticated.ConversationApiV0
 import com.wire.kalium.network.exceptions.FederationError
 import com.wire.kalium.network.utils.NetworkResponse
 import com.wire.kalium.network.utils.UnreachableRemoteBackends
@@ -42,7 +42,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 
-internal class ConversationApiV4Test : ApiTest() {
+internal class ConversationFederationApiV0Test : ApiTest() {
 
     @Test
     fun givenACreateNewConversation_whenReturnsNFCGFederationError_thenTheResponseShouldMapToFederationConflictError() =
@@ -61,7 +61,7 @@ internal class ConversationApiV4Test : ApiTest() {
                     assertJsonBodyContent(CREATE_CONVERSATION_REQUEST.rawJson)
                 }
             )
-            val conversationApi = ConversationApiV4(networkClient)
+            val conversationApi = ConversationApiV0(networkClient)
             val result = conversationApi.createNewConversation(CREATE_CONVERSATION_REQUEST.serializableData)
 
             assertFalse(result.isSuccessful())
@@ -87,7 +87,7 @@ internal class ConversationApiV4Test : ApiTest() {
                 assertPathEqual("${PATH_CONVERSATIONS}/${conversationId.domain}/${conversationId.value}/${PATH_MEMBERS}")
             }
         )
-        val conversationApi = ConversationApiV4(networkClient)
+        val conversationApi = ConversationApiV0(networkClient)
         val response = conversationApi.addMember(request, conversationId)
 
         assertFalse(response.isSuccessful())
@@ -114,7 +114,7 @@ internal class ConversationApiV4Test : ApiTest() {
                     assertPathEqual("${PATH_CONVERSATIONS}/${conversationId.domain}/${conversationId.value}/${PATH_MEMBERS}")
                 }
             )
-            val conversationApi = ConversationApiV4(networkClient)
+            val conversationApi = ConversationApiV0(networkClient)
             val response = conversationApi.addMember(request, conversationId)
 
             assertFalse(response.isSuccessful())
@@ -137,7 +137,7 @@ internal class ConversationApiV4Test : ApiTest() {
                 assertJsonBodyContent(SendTypingStatusNotificationRequestJson.createValid(TypingIndicatorStatus.STARTED).rawJson)
             }
         )
-        val conversationApi = ConversationApiV4(networkClient)
+        val conversationApi = ConversationApiV0(networkClient)
         conversationApi.sendTypingIndicatorNotification(conversationId, request).also {
             assertIs<NetworkResponse.Success<Unit>>(it)
         }
