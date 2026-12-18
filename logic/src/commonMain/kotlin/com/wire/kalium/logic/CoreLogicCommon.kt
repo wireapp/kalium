@@ -38,7 +38,9 @@ import com.wire.kalium.logic.feature.call.GlobalCallManager
 import com.wire.kalium.logic.featureFlags.KaliumConfigs
 import com.wire.kalium.logic.sync.SyncShutdownCoordinator
 import com.wire.kalium.logic.sync.WorkSchedulerProvider
+import com.wire.kalium.network.HttpEngineConfig
 import com.wire.kalium.network.NetworkStateObserver
+import com.wire.kalium.network.utils.MockUnboundNetworkClient
 import com.wire.kalium.persistence.db.GlobalDatabaseBuilder
 import com.wire.kalium.persistence.kmmSettings.GlobalPrefProvider
 import com.wire.kalium.persistence.util.configurePersistenceDebug
@@ -72,9 +74,11 @@ public abstract class CoreLogicCommon internal constructor(
     internal abstract val userSessionScopeProvider: Lazy<UserSessionScopeProvider>
     internal val userStorageProvider: UserStorageProvider = PlatformUserStorageProvider()
 
+    private val httpEngineConfig = kaliumConfigs.httpEngineConfig()
+
     internal val rootPathsProvider: RootPathsProvider = PlatformRootPathsProvider(rootPath)
     internal val authenticationScopeProvider: AuthenticationScopeProvider =
-        AuthenticationScopeProvider(userAgent)
+        AuthenticationScopeProvider(userAgent, httpEngineConfig)
     internal val syncShutdownCoordinator = SyncShutdownCoordinator()
 
     private val globalKaliumScope by lazy {
@@ -87,7 +91,8 @@ public abstract class CoreLogicCommon internal constructor(
             authenticationScopeProvider,
             logoutCallbackManager,
             workSchedulerProvider,
-            audioNormalizedLoudnessBuilder
+            audioNormalizedLoudnessBuilder,
+            httpEngineConfig,
         )
     }
 
@@ -152,3 +157,9 @@ public abstract class CoreLogicCommon internal constructor(
 
     internal abstract val audioNormalizedLoudnessBuilder: AudioNormalizedLoudnessBuilder
 }
+
+internal fun KaliumConfigs.httpEngineConfig() = HttpEngineConfig(
+    certificatePinning = certPinningConfig,
+    httpTrafficObserver = httpTrafficObserver,
+    mockEngine = mockedRequests?.let { requests -> { MockUnboundNetworkClient.createMockEngine(requests) } },
+)

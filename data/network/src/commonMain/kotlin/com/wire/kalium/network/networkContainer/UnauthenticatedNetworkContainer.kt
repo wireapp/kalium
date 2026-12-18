@@ -19,7 +19,7 @@
 package com.wire.kalium.network.networkContainer
 
 import com.wire.kalium.network.DevelopmentApiVersions
-import com.wire.kalium.network.HttpTrafficObserver
+import com.wire.kalium.network.HttpEngineConfig
 import com.wire.kalium.network.SupportedApiVersions
 import com.wire.kalium.network.UnauthenticatedNetworkClient
 import com.wire.kalium.network.WireClientInfo
@@ -34,8 +34,6 @@ import com.wire.kalium.network.api.base.unbound.configuration.ServerConfigApi
 import com.wire.kalium.network.api.base.unbound.versioning.VersionApi
 import com.wire.kalium.network.api.model.ProxyCredentialsDTO
 import com.wire.kalium.network.api.unbound.configuration.ServerConfigDTO
-import com.wire.kalium.network.defaultHttpEngine
-import com.wire.kalium.network.session.CertificatePinning
 import io.ktor.client.engine.HttpClientEngine
 
 interface UnauthenticatedNetworkContainer {
@@ -56,21 +54,14 @@ interface UnauthenticatedNetworkContainer {
             proxyCredentials: ProxyCredentialsDTO?,
             userAgent: String,
             developmentApiEnabled: Boolean,
-            certificatePinning: CertificatePinning,
-            mockEngine: HttpClientEngine?,
-            httpTrafficObserver: HttpTrafficObserver? = null,
+            httpEngineConfig: HttpEngineConfig,
             wireClientInfo: WireClientInfo? = null,
         ): UnauthenticatedNetworkContainer {
             val version = serverConfigDTO.metaData.commonApiVersion.version
             if (version !in SupportedApiVersions && version !in DevelopmentApiVersions) error("Unsupported version: $version")
 
             KaliumUserAgentProvider.setUserAgent(userAgent)
-            val engine = mockEngine ?: defaultHttpEngine(
-                serverConfigDTOApiProxy = serverConfigDTO.links.apiProxy,
-                proxyCredentials = proxyCredentials,
-                certificatePinning = certificatePinning,
-                httpTrafficObserver = httpTrafficObserver,
-            )
+            val engine = httpEngineConfig.newEngine(serverConfigDTO.links.apiProxy, proxyCredentials)
 
             return UnauthenticatedNetworkContainerImpl(
                 version = version,

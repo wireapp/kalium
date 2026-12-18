@@ -162,7 +162,9 @@ class V18NetworkContainerTest {
                 headers = jsonHeaders
             )
         }
-        val container = UnauthenticatedNetworkContainer.create(config, null, "test", false, emptyMap(), engine)
+        val container = UnauthenticatedNetworkContainer.create(
+            config, null, "test", false, HttpEngineConfig(emptyMap(), mockEngine = { engine })
+        )
         val client = (container as UnauthenticatedNetworkClientProvider).unauthenticatedNetworkClient.httpClient
         try {
             val response = container.domainLookupApi.lookup("wire.com")
@@ -230,8 +232,7 @@ class V18NetworkContainerTest {
             manager,
             selfUserId = UserId("self", "wire.com"),
             userAgent = "test",
-            certificatePinning = emptyMap(),
-            mockEngine = engine,
+            httpEngineConfig = HttpEngineConfig(emptyMap(), mockEngine = engine?.let { { it } }),
             mockWebSocketSession = null,
             kaliumLogger = kaliumLogger,
         )

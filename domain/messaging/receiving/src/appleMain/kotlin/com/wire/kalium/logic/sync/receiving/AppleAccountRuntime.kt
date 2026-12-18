@@ -40,6 +40,7 @@ import com.wire.kalium.logic.data.id.toCrypto
 import com.wire.kalium.logic.data.mls.CipherSuite
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.featureFlags.BuildFileRestrictionState
+import com.wire.kalium.network.HttpEngineConfig
 import com.wire.kalium.network.WireClientInfo
 import com.wire.kalium.network.api.model.QualifiedID
 import com.wire.kalium.network.networkContainer.AuthenticatedNetworkContainer
@@ -199,7 +200,7 @@ public class AppleAccountRuntime private constructor(
         cleanupUncertain = true
         openedNetwork = AuthenticatedNetworkContainer.create(
             session, QualifiedID(userId.value, userId.domain), network.userAgent,
-            network.pins, null, null, kaliumLogger, wireClientInfo = network.wireClientInfo
+            HttpEngineConfig(network.pins), null, kaliumLogger, wireClientInfo = network.wireClientInfo
         )
         cleanupUncertain = false
         openedMLS?.let { central ->
@@ -207,8 +208,7 @@ public class AppleAccountRuntime private constructor(
             val unbound = UnboundNetworkContainerCommon(
                 network.userAgent,
                 false,
-                network.pins,
-                null,
+                HttpEngineConfig(network.pins),
                 false,
                 wireClientInfo = network.wireClientInfo
             )
@@ -373,7 +373,7 @@ public class AppleAccountRuntime private constructor(
                     "Apple proxy is unsupported"
                 }
                 session to AuthenticatedNetworkContainer.create(
-                    session, QualifiedID(userId.value, userId.domain), userAgent, certificatePinning, null, null, kaliumLogger,
+                    session, QualifiedID(userId.value, userId.domain), userAgent, HttpEngineConfig(certificatePinning), null, kaliumLogger,
                     wireClientInfo = wireClientInfo
                 )
             } catch (cancellation: CancellationException) {
