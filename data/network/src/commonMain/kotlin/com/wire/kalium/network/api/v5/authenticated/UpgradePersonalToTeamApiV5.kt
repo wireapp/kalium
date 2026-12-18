@@ -19,8 +19,15 @@
 package com.wire.kalium.network.api.v5.authenticated
 
 import com.wire.kalium.network.AuthenticatedNetworkClient
-import com.wire.kalium.network.api.v4.authenticated.UpgradePersonalToTeamApiV4
+import com.wire.kalium.network.api.authenticated.user.CreateUserTeamDTO
+import com.wire.kalium.network.api.base.authenticated.UpgradePersonalToTeamApi
+import com.wire.kalium.network.utils.NetworkResponse
 
 internal open class UpgradePersonalToTeamApiV5 internal constructor(
-    authenticatedNetworkClient: AuthenticatedNetworkClient,
-) : UpgradePersonalToTeamApiV4(authenticatedNetworkClient)
+    private val authenticatedNetworkClient: AuthenticatedNetworkClient,
+) : UpgradePersonalToTeamApi {
+
+    internal val httpClient get() = authenticatedNetworkClient.httpClient
+    override suspend fun migrateToTeam(teamName: String): NetworkResponse<CreateUserTeamDTO> =
+        getApiNotSupportedError(::migrateToTeam.name, UpgradePersonalToTeamApi.MIN_API_VERSION)
+}

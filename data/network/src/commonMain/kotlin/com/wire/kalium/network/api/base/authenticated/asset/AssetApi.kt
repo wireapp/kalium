@@ -26,11 +26,10 @@ import okio.Source
 
 interface AssetApi {
     /**
-     * Downloads an asset, this will try to consume api v4 (federated aware endpoint)
+     * Downloads an asset to [tempFileSink].
      * @param assetId the asset identifier
      * @param assetDomain the asset domain
      * @param assetToken the asset token, can be null in case of public assets
-     * @return a [NetworkResponse] with a reference to an open Okio [Source] object from which one will be able to stream the data
      */
     suspend fun downloadAsset(assetId: String, assetDomain: String?, assetToken: String?, tempFileSink: Sink): NetworkResponse<Unit>
 
@@ -46,7 +45,7 @@ interface AssetApi {
     ): NetworkResponse<AssetResponse>
 
     /**
-     * Deletes an asset, this will try to consume api v4 (federated aware endpoint)
+     * Deletes an asset.
      * @param assetId the asset identifier
      * @param assetDomain the asset domain
      * @param assetToken the asset token, can be null in case of public assets

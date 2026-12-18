@@ -19,8 +19,45 @@
 package com.wire.kalium.network.api.v5.authenticated
 
 import com.wire.kalium.network.AuthenticatedNetworkClient
-import com.wire.kalium.network.api.v4.authenticated.PreKeyApiV4
+import com.wire.kalium.network.api.authenticated.prekey.PreKeyDTO
+import com.wire.kalium.network.api.authenticated.prekey.UploadPreKeysRequest
+import com.wire.kalium.network.api.base.authenticated.prekey.ListPrekeysResponse
+import com.wire.kalium.network.api.base.authenticated.prekey.PreKeyApi
+import com.wire.kalium.network.utils.NetworkResponse
+import com.wire.kalium.network.utils.wrapRequest
+import io.ktor.client.request.get
+import io.ktor.client.request.post
+import io.ktor.client.request.put
+import io.ktor.client.request.setBody
 
-internal open class PreKeyApiV5 internal constructor(
-    authenticatedNetworkClient: AuthenticatedNetworkClient
-) : PreKeyApiV4(authenticatedNetworkClient)
+internal class PreKeyApiV5 internal constructor(
+    private val authenticatedNetworkClient: AuthenticatedNetworkClient
+) : PreKeyApi {
+
+    private val httpClient get() = authenticatedNetworkClient.httpClient
+
+    override suspend fun getUsersPreKey(users: Map<String, Map<String, List<String>>>) =
+        wrapRequest<ListPrekeysResponse> {
+            httpClient.post("$PATH_USERS/$PATH_List_PREKEYS") {
+                setBody(users)
+            }
+        }
+
+    override suspend fun getClientAvailablePrekeys(clientId: String): NetworkResponse<List<Int>> = wrapRequest {
+        httpClient.get("$PATH_CLIENTS/$clientId/$PATH_PRE_KEY")
+    }
+
+    override suspend fun uploadNewPrekeys(clientId: String, preKeys: List<PreKeyDTO>): NetworkResponse<Unit> =
+        wrapRequest {
+            httpClient.put("$PATH_CLIENTS/$clientId") {
+                setBody(UploadPreKeysRequest(preKeys))
+            }
+        }
+
+    private companion object {
+        const val PATH_USERS = "users"
+        const val PATH_CLIENTS = "clients"
+        const val PATH_PRE_KEY = "prekeys"
+        const val PATH_List_PREKEYS = "list-prekeys"
+    }
+}

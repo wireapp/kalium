@@ -19,7 +19,7 @@
 package com.wire.kalium.network
 
 import com.wire.kalium.api.TEST_BACKEND_CONFIG
-import com.wire.kalium.api.TestSessionManagerV0
+import com.wire.kalium.api.TestSessionManager
 import com.wire.kalium.mocks.responses.conversation.ConversationResponseJson
 import com.wire.kalium.network.api.authenticated.meeting.MeetingDTO
 import com.wire.kalium.network.api.authenticated.meeting.UpsertMeetingResponse
@@ -70,7 +70,7 @@ class V17NetworkContainerTest {
         val engine = MockEngine { request ->
             assertEquals(HttpMethod.Get, request.method)
             assertEquals("/v17/meetings/list", request.url.encodedPath)
-            assertEquals("Bearer ${TestSessionManagerV0.SESSION.accessToken}", request.headers[HttpHeaders.Authorization])
+            assertEquals("Bearer ${TestSessionManager.SESSION.accessToken}", request.headers[HttpHeaders.Authorization])
             respond("[]", headers = headersOf(HttpHeaders.ContentType, "application/json"))
         }
         val container = authenticated(engine)
@@ -95,7 +95,9 @@ class V17NetworkContainerTest {
                 headers = headersOf(HttpHeaders.ContentType, "application/json")
             )
         }
-        val container = UnauthenticatedNetworkContainer.create(config, null, "test", false, emptyMap(), engine)
+        val container = UnauthenticatedNetworkContainer.create(
+            config, null, "test", false, HttpEngineConfig(emptyMap(), mockEngine = { engine })
+        )
         val client = (container as UnauthenticatedNetworkClientProvider).unauthenticatedNetworkClient.httpClient
         try {
             val response = container.domainLookupApi.lookup("wire.com")
@@ -216,7 +218,7 @@ class V17NetworkContainerTest {
     }
 
     private fun authenticated(engine: HttpClientEngine? = null, version: Int = 17): AuthenticatedNetworkContainer {
-        val manager = object : SessionManager by TestSessionManagerV0() {
+        val manager = object : SessionManager by TestSessionManager() {
             override fun serverConfig() = config.copy(metaData = config.metaData.copy(commonApiVersion = ApiVersionDTO.Valid(version)))
             override fun proxyCredentials() = null
         }
@@ -224,8 +226,7 @@ class V17NetworkContainerTest {
             manager,
             selfUserId = UserId("self", "wire.com"),
             userAgent = "test",
-            certificatePinning = emptyMap(),
-            mockEngine = engine,
+            httpEngineConfig = HttpEngineConfig(emptyMap(), mockEngine = engine?.let { { it } }),
             mockWebSocketSession = null,
             kaliumLogger = kaliumLogger,
         )

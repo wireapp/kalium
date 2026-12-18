@@ -32,6 +32,7 @@ actual fun defaultHttpEngine(
     ignoreSSLCertificates: Boolean,
     certificatePinning: CertificatePinning,
     httpTrafficObserver: HttpTrafficObserver?,
+    platform: PlatformHttpEngineConfig,
 ): HttpClientEngine {
     return Darwin.create {
         pipelining = true
@@ -55,3 +56,5 @@ actual fun defaultHttpEngine(
 
     }
 }
+
+actual class PlatformHttpEngineConfig actual constructor()
