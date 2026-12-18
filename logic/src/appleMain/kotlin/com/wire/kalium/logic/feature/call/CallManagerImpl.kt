@@ -135,6 +135,7 @@ internal class CallManagerImpl internal constructor(
     private val scope = CoroutineScope(job + kaliumDispatchers.io)
     private val participantMapper = ParticipantMapperImpl(videoStateChecker, callMapper, qualifiedIdMapper)
     private val callHelper = CallHelperImpl(userConfigRepository, callRepository)
+    private val submissions = CallSubmissions(callRepository, selfUserId)
     private val callbacks = AppleCallbacks()
     private var nativeHandle: UInt? = null
     private var nativeHandleCreationIncomplete = false
@@ -319,8 +320,8 @@ internal class CallManagerImpl internal constructor(
         } else {
             message.conversationId
         }
-        val (callConversationType, isMeeting) = getCallConversationType(targetConversationId)
-        val type = callMapper.toConversationType(callConversationType)
+        val route = getCallConversationType(targetConversationId)
+        val type = callMapper.toConversationType(route.incomingSignalHint)
         val received = avs.receiveCallingMessage(
             handle = handle,
             payload = content.value.encodeToByteArray(),
@@ -330,7 +331,7 @@ internal class CallManagerImpl internal constructor(
             senderUserId = federatedIdMapper.parseToFederatedId(message.senderUserId),
             senderClientId = message.senderClientId.value,
             conversationType = callMapper.toConversationTypeCalling(type).avsValue,
-            meeting = isMeeting
+            meeting = route.isMeeting
         )
         received
     }
@@ -346,27 +347,23 @@ internal class CallManagerImpl internal constructor(
         var rowCreated = false
         var joinedMls = false
         try {
+            if (conversationTypeCalling == ConversationTypeCalling.Unknown) throw CallStartException("Unknown AVS call route")
             // Obtain the account's handle before writing a row, so a failed engine
             // initialization leaves no STARTED call behind. Then wait for AVS readiness,
             // because AVS parks a START it receives before configuration is ready.
             val handle = deferredHandle.await()
             callingReady.await()
 
-            callRepository.createCall(
-                conversationId = conversationId,
-                type = callMapper.toConversationType(conversationTypeCalling),
-                status = CallStatus.STARTED,
-                isMuted = false,
-                isCameraOn = callType == CallType.VIDEO,
-                isCbrEnabled = isAudioCbr,
-                callerId = selfUserId
-            )
+            val route = callMapper.toConversationType(conversationTypeCalling)
+            val created = submissions.createStartedCall(conversationId, route, callType, isAudioCbr)
             rowCreated = true
+            created.checkMlsRoute()
+            val nativeId = federatedIdMapper.parseToFederatedId(conversationId)
 
             val startAvs: suspend () -> Unit = {
                 val result = avs.startCall(
                     handle = handle,
-                    conversationId = federatedIdMapper.parseToFederatedId(conversationId),
+                    conversationId = nativeId,
                     callType = callMapper.toCallTypeCalling(callType).avsValue,
                     conversationType = conversationTypeCalling.avsValue,
                     audioCbr = isAudioCbr,
@@ -382,7 +379,7 @@ internal class CallManagerImpl internal constructor(
                 callingLogger.d("$tagWithUserId: wcall_start() called -> ${conversationId.toLogString()}")
             }
 
-            if (callRepository.getCallMetadata(conversationId)?.protocol is Conversation.ProtocolInfo.MLS) {
+            if (created.requiresMlsConference) {
                 callRepository.joinMlsConference(
                     conversationId = conversationId,
                     onJoined = {
@@ -396,20 +393,9 @@ internal class CallManagerImpl internal constructor(
             }
         } catch (@Suppress("TooGenericExceptionCaught") failure: Exception) {
             if (failure is CancellationException) throw failure
-            rollbackStartup(conversationId, rowCreated, joinedMls, failure)
+            submissions.rollbackStartup(conversationId, rowCreated, joinedMls, failure)
             throw failure as? CallStartException ?: CallStartException("Call startup failed", failure)
         }
-    }
-
-    /**
-     * AVS sends no close callback for a start it rejected, so the partial state
-     * this attempt created is closed here.
-     */
-    private suspend fun rollbackStartup(conversationId: ConversationId, rowCreated: Boolean, joinedMls: Boolean, cause: Exception) {
-        runCatching {
-            if (rowCreated) callRepository.updateCallStatusById(conversationId, CallStatus.CLOSED)
-            if (joinedMls) callRepository.leaveMlsConference(conversationId)
-        }.onFailure(cause::addSuppressed)
     }
 
     override suspend fun answerCall(conversationId: ConversationId, isAudioCbr: Boolean, isVideoCall: Boolean) = traceCommand(
@@ -419,10 +405,12 @@ internal class CallManagerImpl internal constructor(
         withCalling { handle ->
             callingLogger.d("$tagWithUserId: answering call for conversationId: ${conversationId.toLogString()}..")
             val callType = if (isVideoCall) CallTypeCalling.VIDEO else CallTypeCalling.AUDIO
+            val metadata = submissions.incomingCall(conversationId)
+            val nativeId = federatedIdMapper.parseToFederatedId(conversationId)
             val answerAvs = suspend {
                 val result = avs.answerCall(
                     handle = handle,
-                    conversationId = federatedIdMapper.parseToFederatedId(conversationId),
+                    conversationId = nativeId,
                     callType = callType.avsValue,
                     audioCbr = isAudioCbr
                 )
@@ -436,10 +424,18 @@ internal class CallManagerImpl internal constructor(
                 callingLogger.i("$tagWithUserId: wcall_answer() called -> ${conversationId.toLogString()}")
             }
 
-            if (callRepository.getCallMetadata(conversationId)?.protocol is Conversation.ProtocolInfo.MLS) {
+            if (metadata.requiresMlsConference) {
                 callRepository.joinMlsConference(
                     conversationId = conversationId,
-                    onJoined = answerAvs,
+                    onJoined = {
+                        try {
+                            answerAvs()
+                        } catch (@Suppress("TooGenericExceptionCaught") failure: Exception) {
+                            // Only roll back local membership. The remote conference remains available for retry.
+                            submissions.rollbackStartup(conversationId, rowCreated = false, joinedMls = true, cause = failure)
+                            throw failure
+                        }
+                    },
                     onEpochChange = { conversation, epochInfo -> updateEpochInfo(conversation, epochInfo) }
                 ).fold({ error("MLS conference join failed: $it") }, {})
             } else {
@@ -455,8 +451,9 @@ internal class CallManagerImpl internal constructor(
             avs.endCall(handle, federatedIdMapper.parseToFederatedId(conversationId))
         }
         // The close callback can arrive after the host released the account, so leave while End still holds it.
-        val protocol = callRepository.getCallMetadata(conversationId)?.protocol
-        if (protocol is Conversation.ProtocolInfo.MLS) callRepository.leaveMlsConference(conversationId)
+        if (callRepository.getCallMetadata(conversationId)?.requiresMlsConference == true) {
+            callRepository.leaveMlsConference(conversationId)
+        }
     }
 
     override suspend fun rejectCall(conversationId: ConversationId) = traceCommand(CallTraceEvent.REJECT, conversationId) {
@@ -902,7 +899,7 @@ internal class CallManagerImpl internal constructor(
                 if (shouldUpdateCallStatus) {
                     callRepository.updateCallStatusById(conversationIdWithDomain, callStatus)
                 }
-                if (callMetadata?.protocol is Conversation.ProtocolInfo.MLS) {
+                if (callMetadata?.requiresMlsConference == true) {
                     callRepository.leaveMlsConference(conversationIdWithDomain)
                 }
                 createAndPersistRecentlyEndedCallMetadata(conversationIdWithDomain, reason)
@@ -938,30 +935,6 @@ internal class CallManagerImpl internal constructor(
         val source = presentation?.missedCallSource ?: journal.signals()
             .firstOrNull { it.id == presentation?.id }?.missedCallSource()
         if (source != null) journal.deferMissedCall(source, selfUserId.toDao()) { callHistorySyncLive }
-    }
-
-    private fun shouldPersistMissedCall(callMetadata: CallMetadata?, callStatus: CallStatus): Boolean = when {
-        callMetadata?.conversationType == Conversation.Type.Group.Meeting -> false
-        callStatus == CallStatus.MISSED -> true
-        callStatus == CallStatus.CLOSED -> callMetadata?.let { metadata ->
-            metadata.establishedTime == null && !metadata.callAnsweredElsewhere &&
-                    metadata.callStatus != CallStatus.CLOSED_INTERNALLY &&
-                    metadata.callStatus != CallStatus.REJECTED &&
-                    metadata.callStatus != CallStatus.STARTED
-        } ?: false
-        else -> false
-    }
-
-    private fun getCallStatusFromCloseReason(reason: CallClosedReason, conversationType: Conversation.Type?): CallStatus = when (reason) {
-        CallClosedReason.ANSWERED_ELSEWHERE -> when (conversationType) {
-            is Conversation.Type.Group -> CallStatus.STILL_ONGOING
-            else -> CallStatus.CLOSED
-        }
-
-        CallClosedReason.STILL_ONGOING -> CallStatus.STILL_ONGOING
-        CallClosedReason.CANCELLED -> CallStatus.MISSED
-        CallClosedReason.REJECTED -> CallStatus.REJECTED
-        else -> CallStatus.CLOSED
     }
 
     private fun onCallingReady() {
@@ -1033,4 +1006,28 @@ private suspend fun com.wire.kalium.logic.sync.receiving.CallSignalStore.deferMi
 ) {
     deferMissedCall(source)
     if (syncLive()) flushMissedCalls(self)
+}
+
+private fun shouldPersistMissedCall(callMetadata: CallMetadata?, callStatus: CallStatus): Boolean = when {
+    callMetadata?.conversationType == Conversation.Type.Group.Meeting -> false
+    callStatus == CallStatus.MISSED -> true
+    callStatus == CallStatus.CLOSED -> callMetadata?.let { metadata ->
+        metadata.establishedTime == null && !metadata.callAnsweredElsewhere &&
+                metadata.callStatus != CallStatus.CLOSED_INTERNALLY &&
+                metadata.callStatus != CallStatus.REJECTED &&
+                metadata.callStatus != CallStatus.STARTED
+    } ?: false
+    else -> false
+}
+
+private fun getCallStatusFromCloseReason(reason: CallClosedReason, conversationType: Conversation.Type?): CallStatus = when (reason) {
+    CallClosedReason.ANSWERED_ELSEWHERE -> when (conversationType) {
+        is Conversation.Type.Group -> CallStatus.STILL_ONGOING
+        else -> CallStatus.CLOSED
+    }
+
+    CallClosedReason.STILL_ONGOING -> CallStatus.STILL_ONGOING
+    CallClosedReason.CANCELLED -> CallStatus.MISSED
+    CallClosedReason.REJECTED -> CallStatus.REJECTED
+    else -> CallStatus.CLOSED
 }

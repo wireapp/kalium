@@ -47,6 +47,7 @@ import com.wire.kalium.logic.data.call.CallMetadata
 import com.wire.kalium.logic.data.call.CallRepository
 import com.wire.kalium.logic.data.call.CallStatus
 import com.wire.kalium.logic.data.call.CallType
+import com.wire.kalium.logic.data.call.ConversationTypeForCall
 import com.wire.kalium.logic.data.call.mapper.CallMapperImpl
 import com.wire.kalium.logic.data.conversation.ClientId
 import com.wire.kalium.logic.data.conversation.Conversation
@@ -58,6 +59,7 @@ import com.wire.kalium.logic.data.id.QualifiedID
 import com.wire.kalium.logic.data.id.QualifiedIdMapper
 import com.wire.kalium.logic.data.mls.CipherSuite
 import com.wire.kalium.logic.data.user.UserId
+import com.wire.kalium.logic.feature.call.usecase.GetCallConversationTypeProvider
 import com.wire.kalium.logic.featureFlags.KaliumConfigs
 import com.wire.kalium.logic.framework.TestCall
 import com.wire.kalium.logic.test_util.testKaliumDispatcher
@@ -166,11 +168,195 @@ class CallManagerStartupTest {
     }
 
     @Test
+    fun directAndForwardedMlsStartsOnlyManageMembershipForTheForwardedCall() = runTest {
+        for (route in listOf(ConversationTypeCalling.OneOnOne, ConversationTypeCalling.ConferenceMls)) {
+            val f = Fixture(StandardTestDispatcher(testScheduler).testKaliumDispatcher(), mls = true)
+            val manager = f.manager()
+            try {
+                manager.start(route)
+                verify(VerifyMode.exactly(1)) { f.avs.startCall(any(), any(), any(), route.avsValue, any(), any()) }
+                manager.endCall(CONVERSATION)
+                val count = if (route == ConversationTypeCalling.ConferenceMls) 1 else 0
+                verifySuspend(VerifyMode.exactly(count)) { f.repository.joinMlsConference(CONVERSATION, any(), any()) }
+                verifySuspend(VerifyMode.exactly(count)) { f.repository.leaveMlsConference(CONVERSATION) }
+            } finally {
+                manager.cancelJobs()
+            }
+        }
+    }
+
+    @Test
+    fun incomingAnswerAndRemoteCloseUseTheCallbackRouteForMlsConversations() = runTest {
+        for (route in listOf(ConversationTypeCalling.OneOnOne, ConversationTypeCalling.ConferenceMls)) {
+            val f = Fixture(StandardTestDispatcher(testScheduler).testKaliumDispatcher(), mls = true)
+            val manager = f.manager()
+            try {
+                manager.waitUntilInitialized()
+                f.callbacks.onIncomingCall("call@example.com", 1u, "caller@example.com", "client", false, true, route.avsValue)
+                runCurrent()
+                manager.answerCall(CONVERSATION, false, false)
+                verify(VerifyMode.exactly(1)) { f.avs.answerCall(any(), any(), any(), any()) }
+                f.callbacks.onClosedCall(CallClosedReason.NORMAL.avsValue, "call@example.com", 1u, "caller@example.com", "client")
+                runCurrent()
+                val count = if (route == ConversationTypeCalling.ConferenceMls) 1 else 0
+                verifySuspend(VerifyMode.exactly(count)) { f.repository.joinMlsConference(CONVERSATION, any(), any()) }
+                verifySuspend(VerifyMode.exactly(count)) { f.repository.leaveMlsConference(CONVERSATION) }
+            } finally {
+                manager.cancelJobs()
+            }
+        }
+    }
+
+    @Test
+    fun failedMlsGroupAnswerLeavesOnlyLocalMembershipAndCanRetry() = runTest {
+        val f = Fixture(StandardTestDispatcher(testScheduler).testKaliumDispatcher(), mls = true)
+        val manager = f.manager()
+        try {
+            manager.waitUntilInitialized()
+            f.callbacks.onIncomingCall(
+                "call@example.com", 1u, "caller@example.com", "client", false, false, ConversationTypeCalling.ConferenceMls.avsValue
+            )
+            runCurrent()
+            f.metadata = f.metadata?.copy(conversationType = Conversation.Type.Group.Regular)
+            every { f.avs.answerCall(any(), any(), any(), any()) } returns -1
+            assertFailsWith<IllegalStateException> { manager.answerCall(CONVERSATION, false, false) }
+            assertEquals(CallStatus.STILL_ONGOING, f.metadata?.callStatus)
+            verifySuspend(VerifyMode.exactly(1)) { f.repository.leaveMlsConference(CONVERSATION) }
+            verify(VerifyMode.not) { f.avs.endCall(any(), any()) }
+
+            every { f.avs.answerCall(any(), any(), any(), any()) } returns 0
+            manager.answerCall(CONVERSATION, false, false)
+            verifySuspend(VerifyMode.exactly(2)) { f.repository.joinMlsConference(CONVERSATION, any(), any()) }
+            verify(VerifyMode.exactly(2)) { f.avs.answerCall(any(), any(), any(), any()) }
+        } finally {
+            manager.cancelJobs()
+        }
+    }
+
+    @Test
+    fun missingCallbackMetadataCannotCreateUntrackedMlsMembership() = runTest {
+        val f = Fixture(StandardTestDispatcher(testScheduler).testKaliumDispatcher())
+        val manager = f.manager()
+        try {
+            everySuspend { f.routes(any()) } returns GetCallConversationTypeProvider.Result(ConversationTypeCalling.ConferenceMls, false)
+            assertFailsWith<IllegalStateException> { manager.answerCall(CONVERSATION, false, false) }
+            verifySuspend(VerifyMode.not) { f.repository.joinMlsConference(any(), any(), any()) }
+            verify(VerifyMode.not) { f.avs.answerCall(any(), any(), any(), any()) }
+
+            everySuspend { f.routes(any()) } returns GetCallConversationTypeProvider.Result(ConversationTypeCalling.OneOnOne, false)
+            assertFailsWith<IllegalStateException> { manager.answerCall(CONVERSATION, false, false) }
+            verify(VerifyMode.not) { f.avs.answerCall(any(), any(), any(), any()) }
+        } finally {
+            manager.cancelJobs()
+        }
+    }
+
+    @Test
+    fun queuedAnswerCannotReusePreviousTerminalRouteInEitherDirection() = runTest {
+        for (next in listOf(ConversationTypeCalling.OneOnOne, ConversationTypeCalling.ConferenceMls)) {
+            val f = Fixture(StandardTestDispatcher(testScheduler).testKaliumDispatcher(), mls = true)
+            val manager = f.manager()
+            try {
+                manager.waitUntilInitialized()
+                val forwarded = next == ConversationTypeCalling.ConferenceMls
+                val previous = if (forwarded) ConversationTypeCalling.OneOnOne else ConversationTypeCalling.ConferenceMls
+                f.callbacks.onIncomingCall("call@example.com", 1u, "caller@example.com", "client", false, true, previous.avsValue)
+                runCurrent()
+                f.metadata = f.metadata?.copy(callStatus = CallStatus.CLOSED)
+                f.callbacks.onIncomingCall("call@example.com", 2u, "caller@example.com", "client", false, true, next.avsValue)
+                assertFailsWith<IllegalStateException> { manager.answerCall(CONVERSATION, false, false) }
+                runCurrent()
+                manager.answerCall(CONVERSATION, false, false)
+                verify(VerifyMode.exactly(1)) { f.avs.answerCall(any(), any(), any(), any()) }
+                verifySuspend(VerifyMode.exactly(if (forwarded) 1 else 0)) { f.repository.joinMlsConference(CONVERSATION, any(), any()) }
+            } finally {
+                manager.cancelJobs()
+            }
+        }
+    }
+
+    @Test
+    fun legacyMlsGroupUsesConsistentStartAndEndMembership() = runTest {
+        val f = Fixture(StandardTestDispatcher(testScheduler).testKaliumDispatcher(), mls = true, group = true)
+        val manager = f.manager()
+        try {
+            manager.start(ConversationTypeCalling.Group)
+            manager.endCall(CONVERSATION)
+            verifySuspend(VerifyMode.exactly(1)) { f.repository.joinMlsConference(CONVERSATION, any(), any()) }
+            verifySuspend(VerifyMode.exactly(1)) { f.repository.leaveMlsConference(CONVERSATION) }
+        } finally {
+            manager.cancelJobs()
+        }
+    }
+
+    @Test
+    fun legacyNonMlsGroupRemainsAnswerable() = runTest {
+        val f = Fixture(StandardTestDispatcher(testScheduler).testKaliumDispatcher())
+        val manager = f.manager()
+        try {
+            manager.waitUntilInitialized()
+            f.callbacks.onIncomingCall(
+                "call@example.com", 1u, "caller@example.com", "client", false, true, ConversationTypeCalling.Group.avsValue
+            )
+            runCurrent()
+            f.metadata = f.metadata?.copy(conversationType = Conversation.Type.Group.Regular)
+            manager.answerCall(CONVERSATION, false, false)
+            verify(VerifyMode.exactly(1)) { f.avs.answerCall(any(), any(), any(), any()) }
+            verifySuspend(VerifyMode.not) { f.repository.joinMlsConference(any(), any(), any()) }
+        } finally {
+            manager.cancelJobs()
+        }
+    }
+
+    @Test
+    fun nonMlsConferenceRouteCannotStartOrAnswerAnMlsConference() = runTest {
+        val f = Fixture(StandardTestDispatcher(testScheduler).testKaliumDispatcher(), mls = true)
+        val manager = f.manager()
+        try {
+            assertFailsWith<CallStartException> { manager.start(ConversationTypeCalling.Conference) }
+            assertEquals(CallStatus.CLOSED, f.metadata?.callStatus)
+            f.callbacks.onIncomingCall(
+                "call@example.com", 1u, "caller@example.com", "client", false, true, ConversationTypeCalling.Conference.avsValue
+            )
+            runCurrent()
+            f.metadata = f.metadata?.copy(conversationType = Conversation.Type.Group.Regular)
+            assertFailsWith<IllegalStateException> { manager.answerCall(CONVERSATION, false, false) }
+            verify(VerifyMode.not) { f.avs.startCall(any(), any(), any(), any(), any(), any()) }
+            verify(VerifyMode.not) { f.avs.answerCall(any(), any(), any(), any()) }
+            verifySuspend(VerifyMode.not) { f.repository.joinMlsConference(any(), any(), any()) }
+        } finally {
+            manager.cancelJobs()
+        }
+    }
+
+    @Test
+    fun unknownOutgoingRouteAndDirectMlsGroupRouteCannotReachAvs() = runTest {
+        val f = Fixture(StandardTestDispatcher(testScheduler).testKaliumDispatcher(), mls = true, group = true)
+        val manager = f.manager()
+        try {
+            assertFailsWith<CallStartException> { manager.start(ConversationTypeCalling.Unknown) }
+            assertNull(f.metadata)
+            assertFailsWith<CallStartException> { manager.start(ConversationTypeCalling.OneOnOne) }
+            assertEquals(CallStatus.CLOSED, f.metadata?.callStatus)
+            f.callbacks.onIncomingCall(
+                "call@example.com", 1u, "caller@example.com", "client", false, true, ConversationTypeCalling.OneOnOne.avsValue
+            )
+            runCurrent()
+            assertFailsWith<IllegalStateException> { manager.answerCall(CONVERSATION, false, false) }
+            verify(VerifyMode.not) { f.avs.startCall(any(), any(), any(), any(), any(), any()) }
+            verify(VerifyMode.not) { f.avs.answerCall(any(), any(), any(), any()) }
+            verifySuspend(VerifyMode.not) { f.repository.joinMlsConference(any(), any(), any()) }
+        } finally {
+            manager.cancelJobs()
+        }
+    }
+
+    @Test
     fun mlsJoinRejectionNeverStartsAvs() = runTest {
         val f = Fixture(StandardTestDispatcher(testScheduler).testKaliumDispatcher(), mls = true)
         everySuspend { f.repository.joinMlsConference(any(), any(), any()) } returns Either.Left(CoreFailure.Unknown(null))
         val manager = f.manager()
-        assertFailsWith<CallStartException> { manager.start() }
+        assertFailsWith<CallStartException> { manager.start(ConversationTypeCalling.ConferenceMls) }
         assertEquals(CallStatus.CLOSED, f.metadata?.callStatus)
         verify(VerifyMode.exactly(0)) { f.avs.startCall(any(), any(), any(), any(), any(), any()) }
         verifySuspend(VerifyMode.exactly(0)) { f.repository.leaveMlsConference(any()) }
@@ -182,7 +368,7 @@ class CallManagerStartupTest {
         val f = Fixture(StandardTestDispatcher(testScheduler).testKaliumDispatcher(), mls = true)
         every { f.avs.startCall(any(), any(), any(), any(), any(), any()) } returns -1
         val manager = f.manager()
-        assertFailsWith<CallStartException> { manager.start() }
+        assertFailsWith<CallStartException> { manager.start(ConversationTypeCalling.ConferenceMls) }
         verifySuspend(VerifyMode.exactly(1)) { f.repository.leaveMlsConference(CONVERSATION) }
         assertEquals(CallStatus.CLOSED, f.metadata?.callStatus)
         manager.cancelJobs()
@@ -401,6 +587,11 @@ class CallManagerStartupTest {
                     callStatus = CallStatus.INCOMING,
                     establishedTime = null,
                     conversationType = it,
+                    callRoute = when (it) {
+                        Conversation.Type.Group.Meeting -> ConversationTypeForCall.ConferenceMls
+                        Conversation.Type.Group.Regular -> ConversationTypeForCall.Conference
+                        else -> ConversationTypeForCall.OneOnOne
+                    },
                     protocol = if (it == Conversation.Type.Group.Meeting) Conversation.ProtocolInfo.MLS(
                         GroupID("meeting"),
                         Conversation.ProtocolInfo.MLSCapable.GroupState.ESTABLISHED,
@@ -458,6 +649,8 @@ class CallManagerStartupTest {
     fun rejectedMlsAnswerPropagatesWithoutSubmittingAvs() = runTest {
         val f = Fixture(StandardTestDispatcher(testScheduler).testKaliumDispatcher())
         f.metadata = TestCall.oneOnOneCallMetadata().copy(
+            callStatus = CallStatus.INCOMING,
+            callRoute = ConversationTypeForCall.ConferenceMls,
             protocol = Conversation.ProtocolInfo.MLS(
                 GroupID("group"), Conversation.ProtocolInfo.MLSCapable.GroupState.ESTABLISHED,
                 1uL, Instant.DISTANT_PAST, CipherSuite.fromTag(1)
@@ -466,20 +659,24 @@ class CallManagerStartupTest {
         everySuspend { f.repository.joinMlsConference(any(), any(), any()) } returns Either.Left(CoreFailure.Unknown(null))
         val manager = f.manager()
         assertFailsWith<IllegalStateException> { manager.answerCall(CONVERSATION, false, false) }
+        verifySuspend(VerifyMode.exactly(1)) { f.repository.joinMlsConference(any(), any(), any()) }
         verify(VerifyMode.exactly(0)) { f.avs.answerCall(any(), any(), any(), any()) }
         verifySuspend(VerifyMode.exactly(0)) { f.repository.leaveMlsConference(any()) }
         manager.cancelJobs()
     }
 
-    private suspend fun CallManager.start() = startCall(CONVERSATION, CallType.AUDIO, ConversationTypeCalling.OneOnOne, false, false)
+    private suspend fun CallManager.start(route: ConversationTypeCalling = ConversationTypeCalling.OneOnOne) =
+        startCall(CONVERSATION, CallType.AUDIO, route, false, false)
 
     private class Fixture(
         private val dispatcher: KaliumDispatcher,
         private val mls: Boolean = false,
-        private val ready: Boolean = true
+        private val ready: Boolean = true,
+        private val group: Boolean = false
     ) {
         val avs = mock<AppleAvsBridge>(MockMode.autoUnit)
         val repository = mock<CallRepository>(MockMode.autoUnit)
+        val routes = mock<GetCallConversationTypeProvider>()
         var metadata: CallMetadata? = null
         lateinit var callbacks: AppleAvsCallbacks
         private val client = mock<CurrentClientIdProvider>()
@@ -505,6 +702,8 @@ class CallManagerStartupTest {
             everySuspend { repository.createCall(any(), any(), any(), any(), any(), any(), any()) } calls {
                 metadata = TestCall.oneOnOneCallMetadata().copy(
                     callStatus = it.arg(2),
+                    callRoute = it.arg(1),
+                    conversationType = if (group) Conversation.Type.Group.Regular else Conversation.Type.OneOnOne,
                     protocol = if (mls) Conversation.ProtocolInfo.MLS(
                         GroupID("group"), Conversation.ProtocolInfo.MLSCapable.GroupState.ESTABLISHED,
                         1uL, Instant.DISTANT_PAST, CipherSuite.fromTag(1)
@@ -526,7 +725,7 @@ class CallManagerStartupTest {
 
         fun manager() = CallManagerImpl(
             repository, client, mock(), mock(), CallMapperImpl(qualified), federated, qualified,
-            mock(), mock(MockMode.autoUnit), mock(MockMode.autoUnit), network, mock(), mock(), KaliumConfigs(),
+            mock(), mock(MockMode.autoUnit), mock(MockMode.autoUnit), network, routes, mock(), KaliumConfigs(),
             mock(MockMode.autoUnit), mock(MockMode.autoUnit), mock(MockMode.autoUnit), UserId("self", "example.com"),
             kaliumDispatchers = dispatcher, avs = avs
         )
