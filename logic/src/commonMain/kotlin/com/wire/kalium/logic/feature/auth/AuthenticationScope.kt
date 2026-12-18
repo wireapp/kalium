@@ -46,14 +46,16 @@ import com.wire.kalium.logic.feature.auth.sso.SSOLoginScope
 import com.wire.kalium.logic.feature.auth.verification.RequestSecondFactorVerificationCodeUseCase
 import com.wire.kalium.logic.feature.register.RegisterScope
 import com.wire.kalium.logic.featureFlags.KaliumConfigs
+import com.wire.kalium.logic.httpEngineConfig
+import com.wire.kalium.network.HttpEngineConfig
 import com.wire.kalium.network.networkContainer.UnauthenticatedNetworkContainer
 import com.wire.kalium.network.networkContainer.TransientAuthenticatedNetworkContainer
-import com.wire.kalium.network.utils.MockUnboundNetworkClient
 import com.wire.kalium.persistence.db.GlobalDatabaseBuilder
 import com.wire.kalium.util.InternalKaliumApi
 
 internal class AuthenticationScopeProvider internal constructor(
-    private val userAgent: String
+    private val userAgent: String,
+    private val httpEngineConfig: HttpEngineConfig,
 ) {
 
     private val authenticationScopeStorage: ConcurrentMutableMap<
@@ -76,7 +78,8 @@ internal class AuthenticationScopeProvider internal constructor(
                 serverConfig,
                 proxyCredentials,
                 kaliumConfigs = kaliumConfigs,
-                globalDatabase = globalDatabase
+                globalDatabase = globalDatabase,
+                httpEngineConfig = httpEngineConfig,
             )
         }
 }
@@ -87,6 +90,7 @@ public class AuthenticationScope internal constructor(
     private val proxyCredentials: ProxyCredentials?,
     private val globalDatabase: GlobalDatabaseBuilder,
     private val kaliumConfigs: KaliumConfigs,
+    private val httpEngineConfig: HttpEngineConfig = kaliumConfigs.httpEngineConfig(),
 ) {
 
     private val unauthenticatedNetworkContainer: UnauthenticatedNetworkContainer by lazy {
@@ -95,9 +99,7 @@ public class AuthenticationScope internal constructor(
             proxyCredentials = proxyCredentials?.let { MapperProvider.sessionMapper().fromModelToProxyCredentialsDTO(it) },
             userAgent = userAgent,
             developmentApiEnabled = kaliumConfigs.developmentApiEnabled,
-            certificatePinning = kaliumConfigs.certPinningConfig,
-            mockEngine = kaliumConfigs.mockedRequests?.let { MockUnboundNetworkClient.createMockEngine(it) },
-            httpTrafficObserver = kaliumConfigs.httpTrafficObserver,
+            httpEngineConfig = httpEngineConfig,
             wireClientInfo = kaliumConfigs.wireClientInfo,
         )
     }
@@ -164,10 +166,8 @@ public class AuthenticationScope internal constructor(
                     MapperProvider.sessionMapper().fromModelToProxyCredentialsDTO(it)
                 },
                 userAgent = userAgent,
-                certificatePinning = kaliumConfigs.certPinningConfig,
-                mockEngine = kaliumConfigs.mockedRequests?.let { MockUnboundNetworkClient.createMockEngine(it) },
+                httpEngineConfig = httpEngineConfig,
                 kaliumLogger = kaliumLogger,
-                httpTrafficObserver = kaliumConfigs.httpTrafficObserver,
                 wireClientInfo = kaliumConfigs.wireClientInfo,
             )
         }

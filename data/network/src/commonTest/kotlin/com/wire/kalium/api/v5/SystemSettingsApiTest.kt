@@ -19,6 +19,7 @@
 package com.wire.kalium.api.v5
 
 import com.wire.kalium.api.TestSessionManager
+import com.wire.kalium.network.HttpEngineConfig
 import com.wire.kalium.network.api.authenticated.systemsettings.SystemSettingsResponse
 import com.wire.kalium.network.api.model.SessionDTO
 import com.wire.kalium.network.api.unbound.configuration.ApiVersionDTO
@@ -173,8 +174,7 @@ internal class SystemSettingsApiTest {
         serverConfigDTO = config,
         proxyCredentials = null,
         userAgent = "test/useragent",
-        certificatePinning = emptyMap(),
-        mockEngine = engine,
+        httpEngineConfig = HttpEngineConfig(emptyMap(), mockEngine = { engine }),
         kaliumLogger = kaliumLogger,
     )
 

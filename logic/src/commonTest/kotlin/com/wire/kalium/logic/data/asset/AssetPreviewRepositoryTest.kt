@@ -31,6 +31,7 @@ import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.util.shouldFail
 import com.wire.kalium.logic.util.shouldSucceed
 import com.wire.kalium.logic.util.stubs.newServerConfigDTO
+import com.wire.kalium.network.HttpEngineConfig
 import com.wire.kalium.network.api.base.authenticated.asset.AssetApi
 import com.wire.kalium.network.exceptions.KaliumException
 import com.wire.kalium.network.networkContainer.AuthenticatedNetworkContainer
@@ -139,8 +140,8 @@ class AssetPreviewRepositoryTest {
         every { session.proxyCredentials() } returns null
         everySuspend { session.session() } returns null
         val container = AuthenticatedNetworkContainer.create(
-            session, com.wire.kalium.network.api.model.UserId("self", "domain"), "test", emptyMap(),
-            engine, null, kaliumLogger,
+            session, com.wire.kalium.network.api.model.UserId("self", "domain"), "test",
+            HttpEngineConfig(emptyMap(), mockEngine = { engine }), null, kaliumLogger,
         )
         try {
             val fixture = Fixture(container.assetApi)
