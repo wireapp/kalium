@@ -19,6 +19,10 @@
 package com.wire.kalium.logic.sync.receiver.conversation.message
 
 import com.wire.kalium.common.error.CoreFailure
+import com.wire.kalium.common.error.MLSFailure
+import com.wire.kalium.common.functional.Either
+import com.wire.kalium.common.functional.getOrNull
+import com.wire.kalium.logic.data.conversation.CORE_CRYPTO_DECRYPT_FAILURE
 import com.wire.kalium.logic.data.conversation.Conversation
 import com.wire.kalium.logic.data.conversation.ConversationRepository
 import com.wire.kalium.logic.data.conversation.DecryptedMessageBundle
@@ -28,8 +32,6 @@ import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.feature.message.PendingProposalScheduler
 import com.wire.kalium.logic.framework.TestConversation
 import com.wire.kalium.logic.framework.TestEvent
-import com.wire.kalium.common.functional.Either
-import com.wire.kalium.common.functional.getOrNull
 import com.wire.kalium.logic.util.arrangement.provider.CryptoTransactionProviderArrangement
 import com.wire.kalium.logic.util.arrangement.provider.CryptoTransactionProviderArrangementImpl
 import com.wire.kalium.logic.util.shouldFail
@@ -117,6 +119,24 @@ internal class MLSMessageUnpackerTest {
         coVerify {
             arrangement.pendingProposalScheduler.scheduleCommit(eq(TestConversation.GROUP_ID), eq(eventTimestamp.plus(commitDelay.seconds)))
         }.wasInvoked(once)
+    }
+
+    @Test
+    fun givenDecryptFailsForMessageFromBeforeTheLocalEpoch_whenUnpacking_thenFailWithMessageEpochTooOld() = runTest {
+        // MLSMessage header: mls10, private message, 1-byte group ID, epoch 4.
+        val pastEpochMessage = byteArrayOf(0, 1, 0, 2, 1, 9) + ByteArray(7) + 4
+        val (arrangement, mlsUnpacker) = Arrangement()
+            .withGetConversationProtocolInfoSuccessful(TestConversation.MLS_PROTOCOL_INFO)
+            .withDecryptMessageReturning(Either.Left(MLSFailure.Other(CORE_CRYPTO_DECRYPT_FAILURE)))
+            .arrange()
+        coEvery { arrangement.mlsConversationRepository.getLocalGroupEpoch(any(), any()) }.returns(Either.Right(5UL))
+
+        val messageEvent = TestEvent.newMLSMessageEvent(DateTimeUtil.currentInstant())
+            .copy(content = Base64.encode(pastEpochMessage))
+
+        mlsUnpacker.unpackMlsMessage(arrangement.mlsContext, messageEvent).shouldFail { failure ->
+            assertEquals(MLSFailure.MessageEpochTooOld, failure)
+        }
     }
 
     @Test

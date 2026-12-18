@@ -74,14 +74,14 @@ class StaleEpochVerifierTest {
         staleEpochHandler.verifyEpoch(arrangement.transactionContext, CONVERSATION_ID).shouldFail()
 
         coVerify {
-            arrangement.systemMessageInserter.insertLostCommitSystemMessage(any(), any())
+            arrangement.systemMessageInserter.insertLostCommitSystemMessage(any(), any(), any(), any())
         }.wasNotInvoked()
     }
 
     @Test
     fun givenMLSConversation_whenHandlingStaleEpoch_thenShouldFetchConversationAgain() = runTest {
         val (arrangement, staleEpochHandler) = arrange {
-            withIsGroupOutOfSync(Either.Right(false))
+            withLocalGroupEpochs(REMOTE_EPOCH)
             withFetchConversationResponse(Either.Right(MLS_CONVERSATION_RESPONSE))
         }
 
@@ -99,7 +99,7 @@ class StaleEpochVerifierTest {
     @Test
     fun givenEpochIsLatest_whenHandlingStaleEpoch_thenShouldNotRejoinTheConversation() = runTest {
         val (arrangement, staleEpochHandler) = arrange {
-            withIsGroupOutOfSync(Either.Right(false))
+            withLocalGroupEpochs(REMOTE_EPOCH)
             withFetchConversationResponse(Either.Right(MLS_CONVERSATION_RESPONSE))
         }
 
@@ -113,7 +113,7 @@ class StaleEpochVerifierTest {
     @Test
     fun givenStaleEpoch_whenHandlingStaleEpoch_thenShouldRejoinTheConversation() = runTest {
         val (arrangement, staleEpochHandler) = arrange {
-            withIsGroupOutOfSync(Either.Right(true))
+            withLocalGroupEpochs(REMOTE_EPOCH - 2UL, REMOTE_EPOCH)
             withFetchConversationResponse(Either.Right(MLS_CONVERSATION_RESPONSE))
             withJoinExistingMLSConversationUseCaseReturning(Either.Right(Unit))
             withInsertLostCommitSystemMessage(Either.Right(Unit))
@@ -134,7 +134,7 @@ class StaleEpochVerifierTest {
     @Test
     fun givenRejoiningFails_whenHandlingStaleEpoch_thenShouldNotInsertLostCommitSystemMessage() = runTest {
         val (arrangement, staleEpochHandler) = arrange {
-            withIsGroupOutOfSync(Either.Right(true))
+            withLocalGroupEpochs(REMOTE_EPOCH - 2UL, REMOTE_EPOCH)
             withFetchConversationResponse(Either.Right(MLS_CONVERSATION_RESPONSE))
             withJoinExistingMLSConversationUseCaseReturning(Either.Left(NetworkFailure.NoNetworkConnection(null)))
         }
@@ -142,14 +142,14 @@ class StaleEpochVerifierTest {
         staleEpochHandler.verifyEpoch(arrangement.transactionContext, CONVERSATION_ID).shouldFail()
 
         coVerify {
-            arrangement.systemMessageInserter.insertLostCommitSystemMessage(eq(CONVERSATION_ID), any())
+            arrangement.systemMessageInserter.insertLostCommitSystemMessage(eq(CONVERSATION_ID), any(), any(), any())
         }.wasNotInvoked()
     }
 
     @Test
     fun givenConversationIsRejoined_whenHandlingStaleEpoch_thenShouldInsertLostCommitSystemMessage() = runTest {
         val (arrangement, staleEpochHandler) = arrange {
-            withIsGroupOutOfSync(Either.Right(true))
+            withLocalGroupEpochs(REMOTE_EPOCH - 2UL, REMOTE_EPOCH)
             withFetchConversationResponse(Either.Right(MLS_CONVERSATION_RESPONSE))
             withJoinExistingMLSConversationUseCaseReturning(Either.Right(Unit))
             withInsertLostCommitSystemMessage(Either.Right(Unit))
@@ -158,8 +158,68 @@ class StaleEpochVerifierTest {
         staleEpochHandler.verifyEpoch(arrangement.transactionContext, CONVERSATION_ID).shouldSucceed()
 
         coVerify {
-            arrangement.systemMessageInserter.insertLostCommitSystemMessage(eq(CONVERSATION_ID), any())
+            arrangement.systemMessageInserter.insertLostCommitSystemMessage(
+                eq(CONVERSATION_ID),
+                eq(TestConversation.MLS_PROTOCOL_INFO.groupId),
+                eq(REMOTE_EPOCH),
+                any()
+            )
         }.wasInvoked(once)
+    }
+
+    @Test
+    fun givenMixedConversation_whenEpochIsStale_thenShouldRejoinTheConversation() = runTest {
+        val (arrangement, staleEpochHandler) = arrange {
+            withLocalGroupEpochs(REMOTE_EPOCH - 2UL, REMOTE_EPOCH)
+            withFetchConversationResponse(Either.Right(MLS_CONVERSATION_RESPONSE), mixed = true)
+            withJoinExistingMLSConversationUseCaseReturning(Either.Right(Unit))
+            withInsertLostCommitSystemMessage(Either.Right(Unit))
+        }
+
+        staleEpochHandler.verifyEpoch(arrangement.transactionContext, CONVERSATION_ID).shouldSucceed()
+
+        coVerify {
+            arrangement.joinExistingMLSConversationUseCase.invoke(any(), eq(CONVERSATION_ID), any(), any())
+        }.wasInvoked(once)
+    }
+
+    @Test
+    fun givenLocalGroupIsMissing_whenHandlingStaleEpoch_thenShouldRejoinAndWarnWithTheRejoinedEpoch() = runTest {
+        val (arrangement, staleEpochHandler) = arrange {
+            withLocalGroupEpochs(null, REMOTE_EPOCH + 1UL)
+            withFetchConversationResponse(Either.Right(MLS_CONVERSATION_RESPONSE))
+            withJoinExistingMLSConversationUseCaseReturning(Either.Right(Unit))
+            withInsertLostCommitSystemMessage(Either.Right(Unit))
+        }
+
+        staleEpochHandler.verifyEpoch(arrangement.transactionContext, CONVERSATION_ID).shouldSucceed()
+
+        coVerify {
+            arrangement.joinExistingMLSConversationUseCase.invoke(any(), eq(CONVERSATION_ID), any(), any())
+        }.wasInvoked(once)
+        coVerify {
+            arrangement.systemMessageInserter.insertLostCommitSystemMessage(
+                eq(CONVERSATION_ID),
+                eq(TestConversation.MLS_PROTOCOL_INFO.groupId),
+                eq(REMOTE_EPOCH + 1UL),
+                any()
+            )
+        }.wasInvoked(once)
+    }
+
+    @Test
+    fun givenRejoinLeavesNoLocalGroup_whenHandlingStaleEpoch_thenShouldNotInsertWarning() = runTest {
+        val (arrangement, staleEpochHandler) = arrange {
+            withLocalGroupEpochs(null, null)
+            withFetchConversationResponse(Either.Right(MLS_CONVERSATION_RESPONSE))
+            withJoinExistingMLSConversationUseCaseReturning(Either.Right(Unit))
+        }
+
+        staleEpochHandler.verifyEpoch(arrangement.transactionContext, CONVERSATION_ID).shouldSucceed()
+
+        coVerify {
+            arrangement.systemMessageInserter.insertLostCommitSystemMessage(any(), any(), any(), any())
+        }.wasNotInvoked()
     }
 
     @Test
@@ -294,7 +354,18 @@ class StaleEpochVerifierTest {
         JoinExistingMLSConversationUseCaseArrangement by JoinExistingMLSConversationUseCaseArrangementImpl() {
         val fetchConversationUseCase = mock(FetchConversationUseCase::class)
 
-        suspend fun withFetchConversationResponse(result: Either<CoreFailure, ConversationResponse>) {
+        /** Local epoch before the rejoin, then after it; null means CoreCrypto has no group. */
+        suspend fun withLocalGroupEpochs(before: ULong?, after: ULong? = before) {
+            coEvery {
+                mlsConversationRepository.hasEstablishedMLSGroup(any(), any())
+            }.returnsMany(Either.Right(before != null), Either.Right(after != null))
+            val epochs = listOfNotNull(before, after).map { Either.Right(it) }
+            if (epochs.isNotEmpty()) {
+                coEvery { mlsConversationRepository.getLocalGroupEpoch(any(), any()) }.returnsMany(*epochs.toTypedArray())
+            }
+        }
+
+        suspend fun withFetchConversationResponse(result: Either<CoreFailure, ConversationResponse>, mixed: Boolean = false) {
             coEvery {
                 fetchConversationUseCase.invoke(any(), any(), any())
             }.returns(
@@ -307,7 +378,10 @@ class StaleEpochVerifierTest {
             val localProtocolInfo: Either<StorageFailure, Conversation.ProtocolInfo> = when (result) {
                 is Either.Left -> Either.Left(StorageFailure.Generic(IllegalStateException(result.value.toString())))
                 is Either.Right -> when (result.value.protocol) {
-                    ConvProtocol.MLS -> Either.Right(TestConversation.MLS_PROTOCOL_INFO)
+                    ConvProtocol.MLS -> Either.Right(
+                        if (mixed) TestConversation.MIXED_PROTOCOL_INFO.copy(epoch = REMOTE_EPOCH)
+                        else TestConversation.MLS_PROTOCOL_INFO.copy(epoch = REMOTE_EPOCH)
+                    )
                     else -> Either.Right(Conversation.ProtocolInfo.Proteus)
                 }
             }
@@ -334,6 +408,7 @@ class StaleEpochVerifierTest {
         suspend fun arrange(configuration: suspend Arrangement.() -> Unit) = Arrangement(configuration).arrange()
 
         val CONVERSATION_ID = ConversationId("conversation-value", "conversation-domain")
+        const val REMOTE_EPOCH = 5UL
 
         val MLS_CONVERSATION_RESPONSE = ConversationResponse(
             creator = TestUser.USER_ID.value,

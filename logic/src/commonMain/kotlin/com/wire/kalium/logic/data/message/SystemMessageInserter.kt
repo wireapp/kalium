@@ -21,6 +21,7 @@ import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.logic.data.conversation.Conversation
 import com.wire.kalium.logic.data.id.ConversationId
+import com.wire.kalium.logic.data.id.GroupID
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.persistence.dao.message.LocalId
 import io.mockative.Mockable
@@ -45,7 +46,12 @@ internal interface SystemMessageInserter {
         conversationId: ConversationId
     )
 
-    suspend fun insertLostCommitSystemMessage(conversationId: ConversationId, instant: Instant): Either<CoreFailure, Unit>
+    suspend fun insertLostCommitSystemMessage(
+        conversationId: ConversationId,
+        groupId: GroupID,
+        epoch: ULong,
+        instant: Instant
+    ): Either<CoreFailure, Unit>
 
     suspend fun insertConversationStartedUnverifiedWarning(conversationId: ConversationId)
 
@@ -115,9 +121,15 @@ internal class SystemMessageInserterImpl(
         persistMessage(message)
     }
 
-    override suspend fun insertLostCommitSystemMessage(conversationId: ConversationId, instant: Instant): Either<CoreFailure, Unit> {
+    override suspend fun insertLostCommitSystemMessage(
+        conversationId: ConversationId,
+        groupId: GroupID,
+        epoch: ULong,
+        instant: Instant
+    ): Either<CoreFailure, Unit> {
+        // One warning per rejoined group and epoch, so a replayed rejoin adds no second warning.
         val mlsEpochWarningMessage = Message.System(
-            id = Uuid.random().toString(),
+            id = "$conversationId:${groupId.value}:$epoch:mls-lost-commit",
             content = MessageContent.MLSWrongEpochWarning,
             conversationId = conversationId,
             date = instant,

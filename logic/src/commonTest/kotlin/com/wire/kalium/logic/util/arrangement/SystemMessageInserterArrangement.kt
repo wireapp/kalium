@@ -44,7 +44,7 @@ internal class SystemMessageInserterArrangementImpl: SystemMessageInserterArrang
 
     override suspend fun withInsertLostCommitSystemMessage(result: Either<CoreFailure, Unit>) {
         coEvery {
-            systemMessageInserter.insertLostCommitSystemMessage(any(), any())
+            systemMessageInserter.insertLostCommitSystemMessage(any(), any(), any(), any())
         }.returns(result)
     }
 }

@@ -29,6 +29,7 @@ import com.wire.kalium.logic.data.id.toDao
 import com.wire.kalium.logic.framework.TestEvent
 import com.wire.kalium.logic.framework.TestEvent.wrapInEnvelope
 import com.wire.kalium.logic.sync.KaliumSyncException
+import com.wire.kalium.logic.sync.receiver.conversation.message.MLSRejoinQueue
 import com.wire.kalium.logic.test_util.TestKaliumDispatcher
 import com.wire.kalium.logic.util.arrangement.provider.CryptoTransactionProviderArrangement
 import com.wire.kalium.logic.util.arrangement.provider.CryptoTransactionProviderArrangementImpl
@@ -145,6 +146,31 @@ class IncrementalSyncWorkerTest {
     }
 
     @Test
+    fun givenBatchIsProcessed_whenPerformingIncrementalSync_thenQueuedRejoinsRunAfterTheBatch() = runTest {
+        val event = TestEvent.memberJoin().wrapInEnvelope()
+        val (arrangement, worker) = Arrangement()
+            .withEventGathererReturning(flowOf(EventStreamData.NewEvents(listOf(event))))
+            .arrange()
+
+        worker.processEventsFlow().collect()
+
+        coVerify { arrangement.rejoinQueue.rejoinQueued() }.wasInvoked(exactly = once)
+    }
+
+    @Test
+    fun givenBatchFails_whenPerformingIncrementalSync_thenQueuedRejoinsDoNotRun() = runTest {
+        val event = TestEvent.memberJoin().wrapInEnvelope()
+        val (arrangement, worker) = Arrangement()
+            .withEventGathererReturning(flowOf(EventStreamData.NewEvents(listOf(event))))
+            .withEventProcessorFailingWith(NetworkFailure.NoNetworkConnection(null))
+            .arrange()
+
+        assertFailsWith<KaliumSyncException> { worker.processEventsFlow().collect() }
+
+        coVerify { arrangement.rejoinQueue.rejoinQueued() }.wasNotInvoked()
+    }
+
+    @Test
     fun givenProcessorReturnsEventId_whenPerformingIncrementalSync_thenWorkerMarksEventAsProcessed() = runTest {
         val envelope = TestEvent.memberJoin().wrapInEnvelope()
         val eventId = envelope.event.id
@@ -216,6 +242,7 @@ class IncrementalSyncWorkerTest {
         val eventProcessor: EventProcessor = mock(EventProcessor::class)
         val eventGatherer: EventGatherer = mock(EventGatherer::class)
         val eventRepository: EventRepository = mock(EventRepository::class)
+        val rejoinQueue: MLSRejoinQueue = mock(MLSRejoinQueue::class)
         val database = TestUserDatabase(
             userId = QualifiedID("value", "domain").toDao(),
             dispatcher = TestKaliumDispatcher.default
@@ -225,6 +252,7 @@ class IncrementalSyncWorkerTest {
             runBlocking {
                 withEventProcessorSucceeding()
                 withSetEventsAsProcessedReturning(Either.Right(Unit))
+                coEvery { rejoinQueue.rejoinQueued() }.returns(Unit)
             }
         }
 
@@ -255,7 +283,8 @@ class IncrementalSyncWorkerTest {
             block()
             withTransactionReturning(Either.Right(Unit))
             this to IncrementalSyncWorkerImpl(
-                eventGatherer, eventProcessor, cryptoTransactionProvider, database.builder, eventRepository
+                eventGatherer, eventProcessor, cryptoTransactionProvider, database.builder, eventRepository,
+                rejoinQueue = rejoinQueue
             )
         }
     }
