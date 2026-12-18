@@ -22,6 +22,7 @@ import com.wire.kalium.cells.data.model.CellNodeDTO
 import com.wire.kalium.network.api.base.authenticated.AccessTokenApi
 import com.wire.kalium.network.session.SessionManager
 import io.ktor.client.HttpClient
+import io.ktor.client.engine.HttpClientEngine
 import okio.FileSystem
 import okio.Path
 import okio.SYSTEM
@@ -51,12 +52,17 @@ internal interface CellsAwsClient {
     suspend fun upload(path: Path, node: CellNodeDTO, onProgressUpdate: (Long) -> Unit)
 }
 
+/**
+ * [engine] is the app's, so S3 transfers get its TLS setup, proxy and certificate pinning. The client is S3's own:
+ * the app client's authentication headers would break S3 request signing.
+ */
 internal fun cellsAwsClient(
+    engine: HttpClientEngine,
     credentials: CellsCredentialsProvider,
     sessionManager: SessionManager,
     accessTokenApi: AccessTokenApi
 ): CellsAwsClient = CellsS3Client(
-    httpClient = HttpClient {
+    httpClient = HttpClient(engine) {
         installCellsS3HttpTimeout()
     },
     endpointProvider = {
