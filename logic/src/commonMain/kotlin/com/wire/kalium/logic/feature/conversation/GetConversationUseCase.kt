@@ -31,6 +31,7 @@ import kotlinx.coroutines.flow.map
  * @see Conversation
  * @see ObserveConversationDetailsUseCase
  */
+@Deprecated("Unused; to be deleted. Use ConversationRepository.observeConversationById directly.")
 internal class GetConversationUseCase(
     private val conversationRepository: ConversationRepository
 ) {

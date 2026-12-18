@@ -19,6 +19,8 @@
 
 package com.wire.kalium.logic.feature.debug
 
+import com.wire.kalium.logic.feature.backup.CreateObfuscatedCopyUseCase
+import com.wire.kalium.logic.feature.backup.legacy.LegacyBackupArchiveWriter
 import com.wire.kalium.logic.feature.conversation.RecoverMLSConversationsForUserUseCase
 import com.wire.kalium.logic.feature.keypackage.ResetMLSKeyPackagesUseCase
 
@@ -29,6 +31,7 @@ import com.wire.kalium.logger.KaliumLogger
 import com.wire.kalium.logic.cache.SelfConversationIdProvider
 import com.wire.kalium.logic.configuration.notification.NotificationTokenRepository
 import com.wire.kalium.logic.data.asset.AssetRepository
+import com.wire.kalium.logic.data.asset.KaliumFileSystem
 import com.wire.kalium.logic.data.client.ClientRepository
 import com.wire.kalium.logic.data.client.CryptoTransactionProvider
 import com.wire.kalium.logic.data.client.X509CredentialAcquisitionConfigProvider
@@ -82,6 +85,7 @@ import com.wire.kalium.logic.util.MessageContentEncoder
 import com.wire.kalium.messaging.sending.MessageSender
 import com.wire.kalium.network.api.authenticated.notification.EventResponse
 import com.wire.kalium.util.DebugKaliumApi
+import com.wire.kalium.util.DelicateKaliumApi
 import com.wire.kalium.util.InternalKaliumApi
 import com.wire.kalium.util.KaliumDispatcher
 import com.wire.kalium.util.KaliumDispatcherImpl
@@ -130,6 +134,7 @@ public class DebugScope internal constructor(
     public val resetMLSKeyPackages: ResetMLSKeyPackagesUseCase,
     public val recoverMLSConversations: RecoverMLSConversationsForUserUseCase,
     private val targetedAndTransientMLSMessagesEnabled: Boolean,
+    private val kaliumFileSystemProvider: () -> KaliumFileSystem,
     logger: KaliumLogger,
     internal val dispatcher: KaliumDispatcher = KaliumDispatcherImpl,
 ) {
@@ -137,6 +142,15 @@ public class DebugScope internal constructor(
     @DebugKaliumApi("Debug-only API for inspecting the active SQLCipher version.")
     public val getSqlCipherVersion: GetSqlCipherVersionUseCase
         get() = GetSqlCipherVersionUseCase(userStorage)
+
+    /** Exports a copy of the user's database with its private content replaced by random data, to share for debugging. */
+    @DelicateKaliumApi("this is NOT a backup feature, but a feature to create an unencrypted and obfuscated copy of the database")
+    public val createObfuscatedCopy: CreateObfuscatedCopyUseCase
+        get() = CreateObfuscatedCopyUseCase(
+            userRepository = userRepository,
+            obfuscatedCopyExporter = userStorage.database.obfuscatedCopyExporter,
+            archiveWriter = LegacyBackupArchiveWriter(userId, currentClientIdProvider, kaliumFileSystemProvider()),
+        )
 
     @OptIn(InternalKaliumApi::class)
     public val establishSession: EstablishSessionUseCase

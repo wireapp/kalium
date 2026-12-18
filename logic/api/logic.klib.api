@@ -186,6 +186,10 @@ abstract fun interface com.wire.kalium.logic.feature.conversation.folder/Observe
     abstract suspend fun invoke(): kotlinx.coroutines.flow/Flow<kotlin.collections/List<com.wire.kalium.logic.data.conversation/ConversationFolder>> // com.wire.kalium.logic.feature.conversation.folder/ObserveUserFoldersUseCase.invoke|invoke(){}[0]
 }
 
+abstract fun interface com.wire.kalium.logic.feature.conversation/GetConversationMemberCountUseCase { // com.wire.kalium.logic.feature.conversation/GetConversationMemberCountUseCase|null[0]
+    abstract suspend fun invoke(com.wire.kalium.logic.data.id/QualifiedID): kotlin/Int? // com.wire.kalium.logic.feature.conversation/GetConversationMemberCountUseCase.invoke|invoke(com.wire.kalium.logic.data.id.QualifiedID){}[0]
+}
+
 abstract fun interface com.wire.kalium.logic.feature.conversation/ObserveConversationListDetailsUseCase { // com.wire.kalium.logic.feature.conversation/ObserveConversationListDetailsUseCase|null[0]
     abstract suspend fun invoke(kotlin/Boolean): kotlinx.coroutines.flow/Flow<kotlin.collections/List<com.wire.kalium.logic.data.conversation/ConversationDetails>> // com.wire.kalium.logic.feature.conversation/ObserveConversationListDetailsUseCase.invoke|invoke(kotlin.Boolean){}[0]
 }
@@ -454,16 +458,8 @@ abstract interface com.wire.kalium.logic.feature.auth/ValidateUserHandleUseCase 
     abstract fun invoke(kotlin/String): com.wire.kalium.logic.feature.auth/ValidateUserHandleResult // com.wire.kalium.logic.feature.auth/ValidateUserHandleUseCase.invoke|invoke(kotlin.String){}[0]
 }
 
-abstract interface com.wire.kalium.logic.feature.backup/CreateBackupUseCase { // com.wire.kalium.logic.feature.backup/CreateBackupUseCase|null[0]
-    abstract suspend fun invoke(kotlin/String): com.wire.kalium.logic.feature.backup/CreateBackupResult // com.wire.kalium.logic.feature.backup/CreateBackupUseCase.invoke|invoke(kotlin.String){}[0]
-}
-
 abstract interface com.wire.kalium.logic.feature.backup/CreateMPBackupUseCase { // com.wire.kalium.logic.feature.backup/CreateMPBackupUseCase|null[0]
     abstract suspend fun invoke(kotlin/String, kotlin/Function1<kotlin/Float, kotlin/Unit>): com.wire.kalium.logic.feature.backup/CreateBackupResult // com.wire.kalium.logic.feature.backup/CreateMPBackupUseCase.invoke|invoke(kotlin.String;kotlin.Function1<kotlin.Float,kotlin.Unit>){}[0]
-}
-
-abstract interface com.wire.kalium.logic.feature.backup/RestoreBackupUseCase { // com.wire.kalium.logic.feature.backup/RestoreBackupUseCase|null[0]
-    abstract suspend fun invoke(okio/Path, kotlin/String?): com.wire.kalium.logic.feature.backup/RestoreBackupResult // com.wire.kalium.logic.feature.backup/RestoreBackupUseCase.invoke|invoke(okio.Path;kotlin.String?){}[0]
 }
 
 abstract interface com.wire.kalium.logic.feature.backup/RestoreMPBackupUseCase { // com.wire.kalium.logic.feature.backup/RestoreMPBackupUseCase|null[0]
@@ -3962,8 +3958,10 @@ final class com.wire.kalium.logic.data.message.timeline/MessageListDeliveryFailu
 }
 
 final class com.wire.kalium.logic.data.message.timeline/MessageListItem { // com.wire.kalium.logic.data.message.timeline/MessageListItem|null[0]
-    constructor <init>(kotlin/String, com.wire.kalium.logic.data.id/QualifiedID, kotlin.time/Instant, com.wire.kalium.logic.data.message.timeline/MessageListUser, kotlin/String?, com.wire.kalium.logic.data.message/Message.Status, kotlin.time/Instant?, com.wire.kalium.logic.data.message/Message.ExpirationData?, kotlin/Boolean, com.wire.kalium.logic.data.message.timeline/MessageListContent, kotlin.collections/List<com.wire.kalium.logic.data.message.timeline/MessageListReaction>, com.wire.kalium.logic.data.message.timeline/MessageListDeliveryFailures, com.wire.kalium.logic.data.message.timeline/MessageTimelineCursor) // com.wire.kalium.logic.data.message.timeline/MessageListItem.<init>|<init>(kotlin.String;com.wire.kalium.logic.data.id.QualifiedID;kotlin.time.Instant;com.wire.kalium.logic.data.message.timeline.MessageListUser;kotlin.String?;com.wire.kalium.logic.data.message.Message.Status;kotlin.time.Instant?;com.wire.kalium.logic.data.message.Message.ExpirationData?;kotlin.Boolean;com.wire.kalium.logic.data.message.timeline.MessageListContent;kotlin.collections.List<com.wire.kalium.logic.data.message.timeline.MessageListReaction>;com.wire.kalium.logic.data.message.timeline.MessageListDeliveryFailures;com.wire.kalium.logic.data.message.timeline.MessageTimelineCursor){}[0]
+    constructor <init>(kotlin/String, com.wire.kalium.logic.data.id/QualifiedID, kotlin.time/Instant, com.wire.kalium.logic.data.message.timeline/MessageListUser, kotlin/String?, com.wire.kalium.logic.data.message/Message.Status, kotlin.time/Instant?, com.wire.kalium.logic.data.message/Message.ExpirationData?, kotlin/Boolean, com.wire.kalium.logic.data.message.timeline/MessageListContent, kotlin.collections/List<com.wire.kalium.logic.data.message.timeline/MessageListReaction>, com.wire.kalium.logic.data.message.timeline/MessageListDeliveryFailures, com.wire.kalium.logic.data.message.timeline/MessageTimelineCursor, kotlin/Long?) // com.wire.kalium.logic.data.message.timeline/MessageListItem.<init>|<init>(kotlin.String;com.wire.kalium.logic.data.id.QualifiedID;kotlin.time.Instant;com.wire.kalium.logic.data.message.timeline.MessageListUser;kotlin.String?;com.wire.kalium.logic.data.message.Message.Status;kotlin.time.Instant?;com.wire.kalium.logic.data.message.Message.ExpirationData?;kotlin.Boolean;com.wire.kalium.logic.data.message.timeline.MessageListContent;kotlin.collections.List<com.wire.kalium.logic.data.message.timeline.MessageListReaction>;com.wire.kalium.logic.data.message.timeline.MessageListDeliveryFailures;com.wire.kalium.logic.data.message.timeline.MessageTimelineCursor;kotlin.Long?){}[0]
 
+    final val clientCreatedAtMillis // com.wire.kalium.logic.data.message.timeline/MessageListItem.clientCreatedAtMillis|{}clientCreatedAtMillis[0]
+        final fun <get-clientCreatedAtMillis>(): kotlin/Long? // com.wire.kalium.logic.data.message.timeline/MessageListItem.clientCreatedAtMillis.<get-clientCreatedAtMillis>|<get-clientCreatedAtMillis>(){}[0]
     final val content // com.wire.kalium.logic.data.message.timeline/MessageListItem.content|{}content[0]
         final fun <get-content>(): com.wire.kalium.logic.data.message.timeline/MessageListContent // com.wire.kalium.logic.data.message.timeline/MessageListItem.content.<get-content>|<get-content>(){}[0]
     final val conversationId // com.wire.kalium.logic.data.message.timeline/MessageListItem.conversationId|{}conversationId[0]
@@ -3996,6 +3994,7 @@ final class com.wire.kalium.logic.data.message.timeline/MessageListItem { // com
     final fun component11(): kotlin.collections/List<com.wire.kalium.logic.data.message.timeline/MessageListReaction> // com.wire.kalium.logic.data.message.timeline/MessageListItem.component11|component11(){}[0]
     final fun component12(): com.wire.kalium.logic.data.message.timeline/MessageListDeliveryFailures // com.wire.kalium.logic.data.message.timeline/MessageListItem.component12|component12(){}[0]
     final fun component13(): com.wire.kalium.logic.data.message.timeline/MessageTimelineCursor // com.wire.kalium.logic.data.message.timeline/MessageListItem.component13|component13(){}[0]
+    final fun component14(): kotlin/Long? // com.wire.kalium.logic.data.message.timeline/MessageListItem.component14|component14(){}[0]
     final fun component2(): com.wire.kalium.logic.data.id/QualifiedID // com.wire.kalium.logic.data.message.timeline/MessageListItem.component2|component2(){}[0]
     final fun component3(): kotlin.time/Instant // com.wire.kalium.logic.data.message.timeline/MessageListItem.component3|component3(){}[0]
     final fun component4(): com.wire.kalium.logic.data.message.timeline/MessageListUser // com.wire.kalium.logic.data.message.timeline/MessageListItem.component4|component4(){}[0]
@@ -4004,7 +4003,7 @@ final class com.wire.kalium.logic.data.message.timeline/MessageListItem { // com
     final fun component7(): kotlin.time/Instant? // com.wire.kalium.logic.data.message.timeline/MessageListItem.component7|component7(){}[0]
     final fun component8(): com.wire.kalium.logic.data.message/Message.ExpirationData? // com.wire.kalium.logic.data.message.timeline/MessageListItem.component8|component8(){}[0]
     final fun component9(): kotlin/Boolean // com.wire.kalium.logic.data.message.timeline/MessageListItem.component9|component9(){}[0]
-    final fun copy(kotlin/String = ..., com.wire.kalium.logic.data.id/QualifiedID = ..., kotlin.time/Instant = ..., com.wire.kalium.logic.data.message.timeline/MessageListUser = ..., kotlin/String? = ..., com.wire.kalium.logic.data.message/Message.Status = ..., kotlin.time/Instant? = ..., com.wire.kalium.logic.data.message/Message.ExpirationData? = ..., kotlin/Boolean = ..., com.wire.kalium.logic.data.message.timeline/MessageListContent = ..., kotlin.collections/List<com.wire.kalium.logic.data.message.timeline/MessageListReaction> = ..., com.wire.kalium.logic.data.message.timeline/MessageListDeliveryFailures = ..., com.wire.kalium.logic.data.message.timeline/MessageTimelineCursor = ...): com.wire.kalium.logic.data.message.timeline/MessageListItem // com.wire.kalium.logic.data.message.timeline/MessageListItem.copy|copy(kotlin.String;com.wire.kalium.logic.data.id.QualifiedID;kotlin.time.Instant;com.wire.kalium.logic.data.message.timeline.MessageListUser;kotlin.String?;com.wire.kalium.logic.data.message.Message.Status;kotlin.time.Instant?;com.wire.kalium.logic.data.message.Message.ExpirationData?;kotlin.Boolean;com.wire.kalium.logic.data.message.timeline.MessageListContent;kotlin.collections.List<com.wire.kalium.logic.data.message.timeline.MessageListReaction>;com.wire.kalium.logic.data.message.timeline.MessageListDeliveryFailures;com.wire.kalium.logic.data.message.timeline.MessageTimelineCursor){}[0]
+    final fun copy(kotlin/String = ..., com.wire.kalium.logic.data.id/QualifiedID = ..., kotlin.time/Instant = ..., com.wire.kalium.logic.data.message.timeline/MessageListUser = ..., kotlin/String? = ..., com.wire.kalium.logic.data.message/Message.Status = ..., kotlin.time/Instant? = ..., com.wire.kalium.logic.data.message/Message.ExpirationData? = ..., kotlin/Boolean = ..., com.wire.kalium.logic.data.message.timeline/MessageListContent = ..., kotlin.collections/List<com.wire.kalium.logic.data.message.timeline/MessageListReaction> = ..., com.wire.kalium.logic.data.message.timeline/MessageListDeliveryFailures = ..., com.wire.kalium.logic.data.message.timeline/MessageTimelineCursor = ..., kotlin/Long? = ...): com.wire.kalium.logic.data.message.timeline/MessageListItem // com.wire.kalium.logic.data.message.timeline/MessageListItem.copy|copy(kotlin.String;com.wire.kalium.logic.data.id.QualifiedID;kotlin.time.Instant;com.wire.kalium.logic.data.message.timeline.MessageListUser;kotlin.String?;com.wire.kalium.logic.data.message.Message.Status;kotlin.time.Instant?;com.wire.kalium.logic.data.message.Message.ExpirationData?;kotlin.Boolean;com.wire.kalium.logic.data.message.timeline.MessageListContent;kotlin.collections.List<com.wire.kalium.logic.data.message.timeline.MessageListReaction>;com.wire.kalium.logic.data.message.timeline.MessageListDeliveryFailures;com.wire.kalium.logic.data.message.timeline.MessageTimelineCursor;kotlin.Long?){}[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // com.wire.kalium.logic.data.message.timeline/MessageListItem.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // com.wire.kalium.logic.data.message.timeline/MessageListItem.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // com.wire.kalium.logic.data.message.timeline/MessageListItem.toString|toString(){}[0]
@@ -4610,19 +4609,8 @@ final class com.wire.kalium.logic.feature.auth/DomainLookupUseCase { // com.wire
     }
 }
 
-final class com.wire.kalium.logic.feature.backup/BackupScope { // com.wire.kalium.logic.feature.backup/BackupScope|null[0]
-    final val create // com.wire.kalium.logic.feature.backup/BackupScope.create|{}create[0]
-        final fun <get-create>(): com.wire.kalium.logic.feature.backup/CreateBackupUseCase // com.wire.kalium.logic.feature.backup/BackupScope.create.<get-create>|<get-create>(){}[0]
-    final val createUnEncryptedCopy // com.wire.kalium.logic.feature.backup/BackupScope.createUnEncryptedCopy|{}createUnEncryptedCopy[0]
-        final fun <get-createUnEncryptedCopy>(): com.wire.kalium.logic.feature.backup/CreateObfuscatedCopyUseCase // com.wire.kalium.logic.feature.backup/BackupScope.createUnEncryptedCopy.<get-createUnEncryptedCopy>|<get-createUnEncryptedCopy>(){}[0]
-    final val restore // com.wire.kalium.logic.feature.backup/BackupScope.restore|{}restore[0]
-        final fun <get-restore>(): com.wire.kalium.logic.feature.backup/RestoreBackupUseCase // com.wire.kalium.logic.feature.backup/BackupScope.restore.<get-restore>|<get-restore>(){}[0]
-    final val verify // com.wire.kalium.logic.feature.backup/BackupScope.verify|{}verify[0]
-        final fun <get-verify>(): com.wire.kalium.logic.feature.backup/VerifyBackupUseCase // com.wire.kalium.logic.feature.backup/BackupScope.verify.<get-verify>|<get-verify>(){}[0]
-}
-
 final class com.wire.kalium.logic.feature.backup/CreateObfuscatedCopyUseCase { // com.wire.kalium.logic.feature.backup/CreateObfuscatedCopyUseCase|null[0]
-    final suspend fun invoke(kotlin/String?): com.wire.kalium.logic.feature.backup/CreateBackupResult // com.wire.kalium.logic.feature.backup/CreateObfuscatedCopyUseCase.invoke|invoke(kotlin.String?){}[0]
+    final suspend fun invoke(): com.wire.kalium.logic.feature.backup/CreateBackupResult // com.wire.kalium.logic.feature.backup/CreateObfuscatedCopyUseCase.invoke|invoke(){}[0]
 }
 
 final class com.wire.kalium.logic.feature.backup/MultiPlatformBackupScope { // com.wire.kalium.logic.feature.backup/MultiPlatformBackupScope|null[0]
@@ -4630,6 +4618,8 @@ final class com.wire.kalium.logic.feature.backup/MultiPlatformBackupScope { // c
         final fun <get-create>(): com.wire.kalium.logic.feature.backup/CreateMPBackupUseCase // com.wire.kalium.logic.feature.backup/MultiPlatformBackupScope.create.<get-create>|<get-create>(){}[0]
     final val restore // com.wire.kalium.logic.feature.backup/MultiPlatformBackupScope.restore|{}restore[0]
         final fun <get-restore>(): com.wire.kalium.logic.feature.backup/RestoreMPBackupUseCase // com.wire.kalium.logic.feature.backup/MultiPlatformBackupScope.restore.<get-restore>|<get-restore>(){}[0]
+    final val verify // com.wire.kalium.logic.feature.backup/MultiPlatformBackupScope.verify|{}verify[0]
+        final fun <get-verify>(): com.wire.kalium.logic.feature.backup/VerifyBackupUseCase // com.wire.kalium.logic.feature.backup/MultiPlatformBackupScope.verify.<get-verify>|<get-verify>(){}[0]
 
     final fun restore(kotlinx.coroutines/CoroutineDispatcher): com.wire.kalium.logic.feature.backup/RestoreMPBackupUseCase // com.wire.kalium.logic.feature.backup/MultiPlatformBackupScope.restore|restore(kotlinx.coroutines.CoroutineDispatcher){}[0]
 }
@@ -5161,6 +5151,8 @@ final class com.wire.kalium.logic.feature.conversation/ConversationScope { // co
         final fun <get-deleteTeamConversation>(): com.wire.kalium.logic.feature.team/DeleteTeamConversationUseCase // com.wire.kalium.logic.feature.conversation/ConversationScope.deleteTeamConversation.<get-deleteTeamConversation>|<get-deleteTeamConversation>(){}[0]
     final val generateGuestRoomLink // com.wire.kalium.logic.feature.conversation/ConversationScope.generateGuestRoomLink|{}generateGuestRoomLink[0]
         final fun <get-generateGuestRoomLink>(): com.wire.kalium.logic.feature.conversation.guestroomlink/GenerateGuestRoomLinkUseCase // com.wire.kalium.logic.feature.conversation/ConversationScope.generateGuestRoomLink.<get-generateGuestRoomLink>|<get-generateGuestRoomLink>(){}[0]
+    final val getConversationMemberCount // com.wire.kalium.logic.feature.conversation/ConversationScope.getConversationMemberCount|{}getConversationMemberCount[0]
+        final fun <get-getConversationMemberCount>(): com.wire.kalium.logic.feature.conversation/GetConversationMemberCountUseCase // com.wire.kalium.logic.feature.conversation/ConversationScope.getConversationMemberCount.<get-getConversationMemberCount>|<get-getConversationMemberCount>(){}[0]
     final val getConversationProtocolInfo // com.wire.kalium.logic.feature.conversation/ConversationScope.getConversationProtocolInfo|{}getConversationProtocolInfo[0]
         final fun <get-getConversationProtocolInfo>(): com.wire.kalium.logic.feature.conversation/GetConversationProtocolInfoUseCase // com.wire.kalium.logic.feature.conversation/ConversationScope.getConversationProtocolInfo.<get-getConversationProtocolInfo>|<get-getConversationProtocolInfo>(){}[0]
     final val getConversationUnreadEventsCountUseCase // com.wire.kalium.logic.feature.conversation/ConversationScope.getConversationUnreadEventsCountUseCase|{}getConversationUnreadEventsCountUseCase[0]
@@ -6599,8 +6591,6 @@ final class com.wire.kalium.logic.feature/UserSessionScope : kotlinx.coroutines/
         final fun <get-apps>(): com.wire.kalium.logic.feature.app/AppScope // com.wire.kalium.logic.feature/UserSessionScope.apps.<get-apps>|<get-apps>(){}[0]
     final val authenticationScope // com.wire.kalium.logic.feature/UserSessionScope.authenticationScope|{}authenticationScope[0]
         final fun <get-authenticationScope>(): com.wire.kalium.logic.feature.auth/AuthenticationScope // com.wire.kalium.logic.feature/UserSessionScope.authenticationScope.<get-authenticationScope>|<get-authenticationScope>(){}[0]
-    final val backup // com.wire.kalium.logic.feature/UserSessionScope.backup|{}backup[0]
-        final fun <get-backup>(): com.wire.kalium.logic.feature.backup/BackupScope // com.wire.kalium.logic.feature/UserSessionScope.backup.<get-backup>|<get-backup>(){}[0]
     final val calls // com.wire.kalium.logic.feature/UserSessionScope.calls|{}calls[0]
         final fun <get-calls>(): com.wire.kalium.logic.feature.call/CallsScope // com.wire.kalium.logic.feature/UserSessionScope.calls.<get-calls>|<get-calls>(){}[0]
     final val cells // com.wire.kalium.logic.feature/UserSessionScope.cells|{}cells[0]

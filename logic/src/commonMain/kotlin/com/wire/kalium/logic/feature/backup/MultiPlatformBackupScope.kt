@@ -45,6 +45,10 @@ public class MultiPlatformBackupScope internal constructor(
             kaliumFileSystem = kaliumFileSystem,
         )
 
+    /** Checks a cross-platform backup before [restore]. On Android, `LegacyBackupScope.verify` also recognizes legacy backups. */
+    public val verify: VerifyBackupUseCase
+        get() = VerifyMPBackupUseCaseImpl(selfUserId)
+
     public val restore: RestoreMPBackupUseCase
         get() = RestoreMPBackupUseCaseImpl(
             selfUserId = selfUserId,

@@ -18,7 +18,6 @@
 
 package com.wire.kalium.logic.data.asset
 
-import com.wire.kalium.cryptography.utils.calcFileMd5
 import com.wire.kalium.logic.data.id.toModel
 import com.wire.kalium.logic.data.message.AssetContent
 import com.wire.kalium.logic.data.message.AssetContent.AssetMetadata.Audio
@@ -42,14 +41,12 @@ import com.wire.kalium.protobuf.messages.Asset
 import com.wire.kalium.protobuf.messages.CellAsset
 import com.wire.kalium.protobuf.messages.LegalHoldStatus
 import com.wire.kalium.util.DateTimeUtil
-import com.wire.kalium.util.KaliumDispatcher
-import com.wire.kalium.util.KaliumDispatcherImpl
 import okio.Path
 import okio.Path.Companion.toPath
 import pbandk.ByteArr
 
 interface AssetMapper {
-    fun toMetadataApiModel(uploadAssetMetadata: UploadAssetData, kaliumFileSystem: KaliumFileSystem): AssetMetadataRequest
+    fun toMetadataApiModel(uploadAssetMetadata: UploadAssetData): AssetMetadataRequest
     fun fromApiUploadResponseToDomainModel(asset: AssetResponse): UploadedAssetId
     fun fromUploadedAssetToDaoModel(uploadAssetData: UploadAssetData, uploadedAssetResponse: AssetResponse): AssetEntity
     fun fromUserAssetToDaoModel(assetId: String, assetDomain: String?, dataPath: Path, dataSize: Long): AssetEntity
@@ -63,25 +60,17 @@ interface AssetMapper {
 }
 
 class AssetMapperImpl(
-    private val encryptionAlgorithmMapper: EncryptionAlgorithmMapper = EncryptionAlgorithmMapper(),
-    private val dispatcher: KaliumDispatcher = KaliumDispatcherImpl
+    private val encryptionAlgorithmMapper: EncryptionAlgorithmMapper = EncryptionAlgorithmMapper()
 ) : AssetMapper {
-    override fun toMetadataApiModel(uploadAssetMetadata: UploadAssetData, kaliumFileSystem: KaliumFileSystem): AssetMetadataRequest =
-        with(dispatcher.io) {
-            val dataSource = kaliumFileSystem.source(uploadAssetMetadata.tempEncryptedDataPath)
-            val md5 = calcFileMd5(dataSource)
-            dataSource.close()
-            return AssetMetadataRequest(
-                uploadAssetMetadata.assetType,
-                uploadAssetMetadata.isPublic,
-                AssetRetentionType.valueOf(uploadAssetMetadata.retentionType.name),
-                // TODO: pass the md5 to the mapper so we can return Either left in case of any error
-                md5 ?: TODO("handle failure"),
-                conversationId = uploadAssetMetadata.conversationId,
-                filename = uploadAssetMetadata.filename,
-                filetype = uploadAssetMetadata.filetype
-            )
-        }
+    override fun toMetadataApiModel(uploadAssetMetadata: UploadAssetData): AssetMetadataRequest =
+        AssetMetadataRequest(
+            uploadAssetMetadata.assetType,
+            uploadAssetMetadata.isPublic,
+            AssetRetentionType.valueOf(uploadAssetMetadata.retentionType.name),
+            conversationId = uploadAssetMetadata.conversationId,
+            filename = uploadAssetMetadata.filename,
+            filetype = uploadAssetMetadata.filetype
+        )
 
     override fun fromApiUploadResponseToDomainModel(asset: AssetResponse) =
         UploadedAssetId(key = asset.key, domain = asset.domain, assetToken = asset.token)

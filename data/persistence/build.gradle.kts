@@ -89,13 +89,14 @@ kotlin {
         }
         val jvmMain by getting {
             dependencies {
-                implementation(libs.sqldelight.jvmDriver)
+                implementation(libs.sqldelight.jdbcDriver)
                 implementation(libs.sqlite.xerialDriver)
             }
         }
         val jvmTest by getting {
             dependencies {
                 implementation(libs.difference.jvm)
+                implementation(libs.sqldelight.jvmDriver)
             }
         }
         val jsMain by getting {
