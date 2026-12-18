@@ -37,7 +37,7 @@ val TEST_BACKEND_CONFIG =
         ),
         ServerConfigDTO.MetaData(
             false,
-            ApiVersionDTO.Valid(1),
+            ApiVersionDTO.Valid(5),
             null
         )
     )
@@ -61,7 +61,7 @@ val TEST_BACKEND =
         links = TEST_BACKEND_LINKS,
         metaData = ServerConfigDTO.MetaData(
             false,
-            ApiVersionDTO.Valid(0),
+            ApiVersionDTO.Valid(5),
             domain = null
         )
     )

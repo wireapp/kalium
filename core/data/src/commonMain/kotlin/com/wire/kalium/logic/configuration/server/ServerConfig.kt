@@ -169,7 +169,7 @@ public sealed interface CommonApiVersionType {
     public companion object {
         public const val NEW_API_VERSION_NUMBER: Int = -1
         public const val UNKNOWN_API_VERSION_NUMBER: Int = -2
-        public const val MINIMUM_VALID_API_VERSION: Int = 0
+        public const val MINIMUM_VALID_API_VERSION: Int = 5
     }
 }
 

@@ -47,6 +47,8 @@ internal interface EventRepositoryArrangement {
 
     suspend fun withRecentEmptyNotificationStreamMarker(result: Boolean)
 
+    suspend fun withEmptyNotificationStreamMarker(result: Either<StorageFailure, Boolean>)
+
     suspend fun withMarkNotificationStreamEmptyReturning(result: Either<StorageFailure, Unit>)
 }
 
@@ -93,6 +95,12 @@ internal class EventRepositoryArrangementMokkeryImpl : EventRepositoryArrangemen
     override suspend fun withRecentEmptyNotificationStreamMarker(result: Boolean) {
         everySuspend {
             eventRepository.hasRecentEmptyNotificationStreamMarker(mokkeryAny())
+        } returns result
+    }
+
+    override suspend fun withEmptyNotificationStreamMarker(result: Either<StorageFailure, Boolean>) {
+        everySuspend {
+            eventRepository.hasEmptyNotificationStreamMarker()
         } returns result
     }
 
@@ -146,6 +154,12 @@ internal class EventRepositoryArrangementImpl : EventRepositoryArrangement {
     override suspend fun withRecentEmptyNotificationStreamMarker(result: Boolean) {
         everySuspend {
             eventRepository.hasRecentEmptyNotificationStreamMarker(any())
+        } returns result
+    }
+
+    override suspend fun withEmptyNotificationStreamMarker(result: Either<StorageFailure, Boolean>) {
+        everySuspend {
+            eventRepository.hasEmptyNotificationStreamMarker()
         } returns result
     }
 

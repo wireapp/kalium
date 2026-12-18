@@ -56,6 +56,7 @@ internal class MessageListItemMapper(private val selfUserId: UserId) {
                 id = row.id,
                 conversationId = row.conversation_id.toModel(),
                 date = row.creation_date,
+                clientCreatedAtMillis = row.client_created_at_millis,
                 sender = user(row.sender_user_id),
                 senderClientId = row.sender_client_id,
                 status = row.status.toModel(page.readCounts[row.id] ?: 0),

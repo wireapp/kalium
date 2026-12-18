@@ -19,8 +19,38 @@
 package com.wire.kalium.network.api.v5.authenticated
 
 import com.wire.kalium.network.AuthenticatedNetworkClient
-import com.wire.kalium.network.api.v4.authenticated.UserDetailsApiV4
+import com.wire.kalium.network.api.authenticated.userDetails.ListUserRequest
+import com.wire.kalium.network.api.authenticated.userDetails.ListUsersDTO
+import com.wire.kalium.network.api.base.authenticated.userDetails.UserDetailsApi
+import com.wire.kalium.network.api.model.UserId
+import com.wire.kalium.network.api.model.UserProfileDTO
+import com.wire.kalium.network.utils.NetworkResponse
+import com.wire.kalium.network.utils.wrapRequest
+import io.ktor.client.request.get
+import io.ktor.client.request.post
+import io.ktor.client.request.setBody
 
 internal open class UserDetailsApiV5 internal constructor(
-    authenticatedNetworkClient: AuthenticatedNetworkClient
-) : UserDetailsApiV4(authenticatedNetworkClient)
+    private val authenticatedNetworkClient: AuthenticatedNetworkClient
+) : UserDetailsApi {
+
+    protected val httpClient get() = authenticatedNetworkClient.httpClient
+
+    override suspend fun getMultipleUsers(users: ListUserRequest): NetworkResponse<ListUsersDTO> =
+        wrapRequest<ListUsersDTO> {
+            httpClient.post(PATH_LIST_USERS) {
+                setBody(users)
+            }
+        }
+
+    override suspend fun getUserInfo(userId: UserId): NetworkResponse<UserProfileDTO> {
+        return wrapRequest {
+            httpClient.get("$PATH_USERS/${userId.domain}/${userId.value}")
+        }
+    }
+
+    protected companion object {
+        const val PATH_LIST_USERS = "list-users"
+        const val PATH_USERS = "users"
+    }
+}

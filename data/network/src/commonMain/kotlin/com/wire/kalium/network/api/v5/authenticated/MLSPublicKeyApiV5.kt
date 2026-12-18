@@ -20,14 +20,14 @@ package com.wire.kalium.network.api.v5.authenticated
 
 import com.wire.kalium.network.AuthenticatedNetworkClient
 import com.wire.kalium.network.api.authenticated.serverpublickey.MLSPublicKeysDTO
-import com.wire.kalium.network.api.v4.authenticated.MLSPublicKeyApiV4
+import com.wire.kalium.network.api.base.authenticated.serverpublickey.MLSPublicKeyApi
 import com.wire.kalium.network.utils.NetworkResponse
 import com.wire.kalium.network.utils.wrapRequest
 import io.ktor.client.request.get
 
-internal open class MLSPublicKeyApiV5 internal constructor(
+internal class MLSPublicKeyApiV5 internal constructor(
     private val authenticatedNetworkClient: AuthenticatedNetworkClient
-) : MLSPublicKeyApiV4() {
+) : MLSPublicKeyApi {
 
     private val httpClient get() = authenticatedNetworkClient.httpClient
 

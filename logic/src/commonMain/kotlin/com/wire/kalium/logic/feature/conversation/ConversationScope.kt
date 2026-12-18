@@ -185,6 +185,9 @@ public class ConversationScope internal constructor(
     public val observeConversationMembers: ObserveConversationMembersUseCase
         get() = ObserveConversationMembersUseCaseImpl(conversationRepository, userRepository)
 
+    public val getConversationMemberCount: GetConversationMemberCountUseCase
+        get() = GetConversationMemberCountUseCaseImpl(conversationRepository)
+
     public val getMembersToMention: MembersToMentionUseCase
         get() = MembersToMentionUseCase(observeConversationMembers = observeConversationMembers, selfUserId = selfUserId)
 

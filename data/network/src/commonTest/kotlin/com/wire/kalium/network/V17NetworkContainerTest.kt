@@ -19,7 +19,7 @@
 package com.wire.kalium.network
 
 import com.wire.kalium.api.TEST_BACKEND_CONFIG
-import com.wire.kalium.api.TestSessionManagerV0
+import com.wire.kalium.api.TestSessionManager
 import com.wire.kalium.mocks.responses.conversation.ConversationResponseJson
 import com.wire.kalium.network.api.authenticated.meeting.MeetingDTO
 import com.wire.kalium.network.api.authenticated.meeting.UpsertMeetingResponse
@@ -70,7 +70,7 @@ class V17NetworkContainerTest {
         val engine = MockEngine { request ->
             assertEquals(HttpMethod.Get, request.method)
             assertEquals("/v17/meetings/list", request.url.encodedPath)
-            assertEquals("Bearer ${TestSessionManagerV0.SESSION.accessToken}", request.headers[HttpHeaders.Authorization])
+            assertEquals("Bearer ${TestSessionManager.SESSION.accessToken}", request.headers[HttpHeaders.Authorization])
             respond("[]", headers = headersOf(HttpHeaders.ContentType, "application/json"))
         }
         val container = authenticated(engine)
@@ -216,7 +216,7 @@ class V17NetworkContainerTest {
     }
 
     private fun authenticated(engine: HttpClientEngine? = null, version: Int = 17): AuthenticatedNetworkContainer {
-        val manager = object : SessionManager by TestSessionManagerV0() {
+        val manager = object : SessionManager by TestSessionManager() {
             override fun serverConfig() = config.copy(metaData = config.metaData.copy(commonApiVersion = ApiVersionDTO.Valid(version)))
             override fun proxyCredentials() = null
         }

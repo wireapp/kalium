@@ -19,7 +19,7 @@
 package com.wire.kalium.network
 
 import com.wire.kalium.api.TEST_BACKEND_CONFIG
-import com.wire.kalium.api.TestSessionManagerV0
+import com.wire.kalium.api.TestSessionManager
 import com.wire.kalium.network.api.model.UserId
 import com.wire.kalium.network.api.unbound.configuration.ApiVersionDTO
 import com.wire.kalium.network.networkContainer.AuthenticatedNetworkContainer
@@ -38,9 +38,9 @@ class HttpTrafficObserverContainerTest {
     @Test
     fun allVersionsInstallObserverOnlyWhenEnabled() = runTest {
         for (observer in listOf(null, RecordingTrafficObserver())) {
-            for (version in 0..18) {
+            for (version in SupportedApiVersions + DevelopmentApiVersions) {
                 val config = TEST_BACKEND_CONFIG.copy(metaData = TEST_BACKEND_CONFIG.metaData.copy(commonApiVersion = ApiVersionDTO.Valid(version)))
-                val manager = object : SessionManager by TestSessionManagerV0() {
+                val manager = object : SessionManager by TestSessionManager() {
                     override fun serverConfig() = config
                 }
                 val authenticated = AuthenticatedNetworkContainer.create(

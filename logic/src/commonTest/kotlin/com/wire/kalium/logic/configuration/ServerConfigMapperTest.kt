@@ -47,7 +47,7 @@ class ServerConfigMapperTest {
     @BeforeTest
     fun setup() {
         serverConfigMapper = ServerConfigMapperImpl(versionMapper)
-        every { versionMapper.toDTO(SERVER_CONFIG_TEST.metaData.commonApiVersion) } returns ApiVersionDTO.Valid(1)
+        every { versionMapper.toDTO(SERVER_CONFIG_TEST.metaData.commonApiVersion) } returns ApiVersionDTO.Valid(5)
     }
 
     @Test
@@ -79,7 +79,7 @@ class ServerConfigMapperTest {
                     ),
                     ServerConfigDTO.MetaData(
                         metaData.federation,
-                        ApiVersionDTO.Valid(1),
+                        ApiVersionDTO.Valid(5),
                         metaData.domain
                     )
                 )
@@ -163,7 +163,12 @@ class ServerConfigMapperTest {
         assertIs<CommonApiVersionType.New>(actualNew)
         assertEquals(expectedNew, actualNew.version)
 
-        val expectedValid = 1
+        for (version in 0..4) {
+            assertIs<CommonApiVersionType.Unknown>(version.toCommonApiVersionType())
+            assertIs<ApiVersionDTO.Invalid.Unknown>(ApiVersionDTO.fromInt(version))
+        }
+
+        val expectedValid = 5
         val actualValid = expectedValid.toCommonApiVersionType()
         assertIs<CommonApiVersionType.Valid>(actualValid)
         assertEquals(expectedValid, actualValid.version)
