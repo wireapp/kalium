@@ -25,7 +25,7 @@ import com.wire.kalium.network.api.authenticated.meeting.UpsertMeetingResponse
 import com.wire.kalium.network.api.model.ApiModelMapper
 import com.wire.kalium.network.api.model.ApiModelMapperImpl
 import com.wire.kalium.network.api.model.MeetingId
-import com.wire.kalium.network.api.v16.authenticated.MeetingApiV16
+import com.wire.kalium.network.api.v0.authenticated.MeetingApiV0
 import com.wire.kalium.network.utils.NetworkResponse
 import com.wire.kalium.network.utils.wrapRequest
 import io.ktor.client.request.delete
@@ -37,7 +37,7 @@ import io.ktor.client.request.setBody
 internal open class MeetingApiV17 internal constructor(
     private val authenticatedNetworkClient: AuthenticatedNetworkClient,
     protected val apiModelMapper: ApiModelMapper = ApiModelMapperImpl(),
-) : MeetingApiV16() {
+) : MeetingApiV0() {
 
     protected val httpClient get() = authenticatedNetworkClient.httpClient
 

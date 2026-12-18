@@ -34,7 +34,7 @@ import io.ktor.client.request.post
 import io.ktor.client.request.put
 import io.ktor.client.request.setBody
 
-internal open class KeyPackageApiV0 internal constructor(
+internal class KeyPackageApiV0 internal constructor(
     private val authenticatedNetworkClient: AuthenticatedNetworkClient
 ) : KeyPackageApi {
     private val httpClient get() = authenticatedNetworkClient.httpClient

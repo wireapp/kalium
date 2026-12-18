@@ -23,17 +23,17 @@ import com.wire.kalium.network.api.model.ApiModelMapperImpl
 import com.wire.kalium.network.api.unauthenticated.domainregistration.DomainRegistrationDTO
 import com.wire.kalium.network.api.unauthenticated.domainregistration.DomainRegistrationDTOV10
 import com.wire.kalium.network.api.unauthenticated.domainregistration.DomainRegistrationRequest
-import com.wire.kalium.network.api.v9.unauthenticated.GetDomainRegistrationApiV9
+import com.wire.kalium.network.api.v8.unauthenticated.GetDomainRegistrationApiV8
 import com.wire.kalium.network.utils.NetworkResponse
 import com.wire.kalium.network.utils.mapSuccess
 import com.wire.kalium.network.utils.wrapRequest
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 
-internal open class GetDomainRegistrationApiV10 internal constructor(
+internal class GetDomainRegistrationApiV10 internal constructor(
     unauthenticatedNetworkClient: UnauthenticatedNetworkClient,
     private val apiModelMapper: ApiModelMapper = ApiModelMapperImpl(),
-) : GetDomainRegistrationApiV9(unauthenticatedNetworkClient) {
+) : GetDomainRegistrationApiV8(unauthenticatedNetworkClient) {
 
     override suspend fun getDomainRegistration(email: String): NetworkResponse<DomainRegistrationDTO> =
         wrapRequest<DomainRegistrationDTOV10> {

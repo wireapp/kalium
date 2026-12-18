@@ -24,7 +24,7 @@ import com.wire.kalium.network.utils.NetworkResponse
 import com.wire.kalium.network.utils.wrapRequest
 import io.ktor.client.request.get
 
-internal open class DomainLookupApiV0 internal constructor(
+internal class DomainLookupApiV0 internal constructor(
     private val unauthenticatedNetworkClient: UnauthenticatedNetworkClient
 ) : DomainLookupApi {
     private val httpClient get() = unauthenticatedNetworkClient.httpClient

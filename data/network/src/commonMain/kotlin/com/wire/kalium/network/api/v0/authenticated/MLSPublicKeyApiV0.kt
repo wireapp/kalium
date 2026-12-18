@@ -25,7 +25,7 @@ import com.wire.kalium.network.utils.NetworkResponse
 import com.wire.kalium.network.utils.wrapRequest
 import io.ktor.client.request.get
 
-open class MLSPublicKeyApiV0 internal constructor(
+internal class MLSPublicKeyApiV0 internal constructor(
     private val authenticatedNetworkClient: AuthenticatedNetworkClient
 ) : MLSPublicKeyApi {
 

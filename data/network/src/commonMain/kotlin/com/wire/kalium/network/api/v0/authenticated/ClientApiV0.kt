@@ -42,12 +42,12 @@ import io.ktor.client.request.post
 import io.ktor.client.request.put
 import io.ktor.client.request.setBody
 
-internal open class ClientApiV0 internal constructor(
+internal class ClientApiV0 internal constructor(
     private val authenticatedNetworkClient: AuthenticatedNetworkClient,
     private val apiModelMapper: ApiModelMapper = ApiModelMapperImpl()
 ) : ClientApi {
 
-    protected val httpClient get() = authenticatedNetworkClient.httpClient
+    private val httpClient get() = authenticatedNetworkClient.httpClient
 
     override suspend fun registerClient(registerClientRequest: RegisterClientRequest): NetworkResponse<ClientDTO> =
         wrapRequest {
@@ -114,7 +114,7 @@ internal open class ClientApiV0 internal constructor(
         httpClient.delete("$PUSH_TOKEN/$pid")
     }
 
-    protected companion object {
+    private companion object {
         const val PATH_USERS = "users"
         const val PATH_CLIENTS = "clients"
         const val PATH_LIST_CLIENTS = "list-clients"

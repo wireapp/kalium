@@ -25,7 +25,7 @@ import com.wire.kalium.network.api.authenticated.notification.ConsumableNotifica
 import com.wire.kalium.network.api.authenticated.notification.EventAcknowledgeRequest
 import com.wire.kalium.network.api.base.authenticated.notification.WebSocketEvent
 import com.wire.kalium.network.api.unbound.configuration.ServerConfigDTO
-import com.wire.kalium.network.api.v8.authenticated.NotificationApiV8
+import com.wire.kalium.network.api.v0.authenticated.NotificationApiV0
 import com.wire.kalium.network.kaliumLogger
 import com.wire.kalium.network.tools.KtxSerializer
 import com.wire.kalium.network.exceptions.KaliumException
@@ -53,11 +53,11 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.encodeToJsonElement
 
-internal open class NotificationApiV9 internal constructor(
+internal class NotificationApiV9 internal constructor(
     private val authenticatedNetworkClient: AuthenticatedNetworkClient,
     private val authenticatedWebSocketClient: AuthenticatedWebSocketClient,
     val serverLinks: ServerConfigDTO.Links
-) : NotificationApiV8(authenticatedNetworkClient, authenticatedWebSocketClient, serverLinks) {
+) : NotificationApiV0(authenticatedNetworkClient, authenticatedWebSocketClient, serverLinks) {
     private var session: WebSocketSession? = null
     val mutex = Mutex()
 
@@ -65,7 +65,7 @@ internal open class NotificationApiV9 internal constructor(
      * Creates a new WebSocket session or returns an existing one.
      * @param clientId the clientId of the user to connect to the websocket
      */
-    protected suspend fun getOrCreateAsyncEventsWebSocketSession(clientId: String, markerId: String, origin: String): WebSocketSession {
+    private suspend fun getOrCreateAsyncEventsWebSocketSession(clientId: String, markerId: String, origin: String): WebSocketSession {
         mutex.withLock {
             if (session == null) {
                 kaliumLogger.d("Creating new WebSocket session on $this by $origin")

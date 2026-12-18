@@ -30,11 +30,11 @@ import io.ktor.client.request.post
 import io.ktor.client.request.put
 import io.ktor.client.request.setBody
 
-internal open class PreKeyApiV0 internal constructor(
+internal class PreKeyApiV0 internal constructor(
     private val authenticatedNetworkClient: AuthenticatedNetworkClient
 ) : PreKeyApi {
 
-    protected val httpClient get() = authenticatedNetworkClient.httpClient
+    private val httpClient get() = authenticatedNetworkClient.httpClient
 
     override suspend fun getUsersPreKey(users: Map<String, Map<String, List<String>>>) =
         wrapRequest<ListPrekeysResponse> {
@@ -54,7 +54,7 @@ internal open class PreKeyApiV0 internal constructor(
             }
         }
 
-    protected companion object {
+    private companion object {
         const val PATH_USERS = "users"
         const val PATH_CLIENTS = "clients"
         const val PATH_PRE_KEY = "prekeys"

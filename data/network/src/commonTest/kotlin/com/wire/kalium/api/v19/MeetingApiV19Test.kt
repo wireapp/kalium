@@ -10,7 +10,7 @@ import com.wire.kalium.mocks.responses.conversation.ConversationResponseJson
 import com.wire.kalium.network.api.authenticated.meeting.UpsertMeetingResponse
 import com.wire.kalium.network.api.authenticated.meeting.RotateMeetingLinkRequest
 import com.wire.kalium.network.api.model.MeetingId
-import com.wire.kalium.network.api.v18.authenticated.MeetingApiV18
+import com.wire.kalium.network.api.v17.authenticated.MeetingApiV17
 import com.wire.kalium.network.api.v19.authenticated.MeetingApiV19
 import com.wire.kalium.network.exceptions.APINotSupported
 import com.wire.kalium.network.utils.NetworkResponse
@@ -60,7 +60,7 @@ internal class MeetingApiV19Test : ApiTest() {
             fail("Link refresh requires API v19")
         })
         val error = assertIs<NetworkResponse.Error>(
-            MeetingApiV18(client).rotateMeetingLink(MEETING_ID, RotateMeetingLinkRequest())
+            MeetingApiV17(client).rotateMeetingLink(MEETING_ID, RotateMeetingLinkRequest())
         )
         assertContains(assertIs<APINotSupported>(error.kException).errorBody, "API V19")
     }
@@ -99,7 +99,7 @@ internal class MeetingApiV19Test : ApiTest() {
         })
 
         val error = assertIs<NetworkResponse.Error>(
-            MeetingApiV18(client).joinViaCode("wire.test", "key", "code", null)
+            MeetingApiV17(client).joinViaCode("wire.test", "key", "code", null)
         )
 
         assertContains(assertIs<APINotSupported>(error.kException).errorBody, "API V19")

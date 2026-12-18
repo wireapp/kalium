@@ -29,9 +29,6 @@ val SupportedApiVersions: Set<Int> = setOf(5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15
 @Suppress("MagicNumber")
 val DevelopmentApiVersions: Set<Int> = emptySet()
 
-// You can use scripts/generate_new_api_version.sh or gradle task network:generateNewApiVersion to
-// bump API version and generate all needed classes
-
 interface BackendMetaDataUtil {
     fun calculateApiVersion(
         versionInfoDTO: VersionInfoDTO,

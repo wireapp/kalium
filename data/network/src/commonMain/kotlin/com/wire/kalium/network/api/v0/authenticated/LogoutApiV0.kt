@@ -32,7 +32,7 @@ import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.http.HttpHeaders
 
-internal open class LogoutApiV0 internal constructor(
+internal class LogoutApiV0 internal constructor(
     private val authenticatedNetworkClient: AuthenticatedNetworkClient,
     private val sessionManager: SessionManager
 ) : LogoutApi {

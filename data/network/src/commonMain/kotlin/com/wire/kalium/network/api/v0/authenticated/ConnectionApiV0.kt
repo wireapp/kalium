@@ -33,10 +33,10 @@ import io.ktor.client.request.post
 import io.ktor.client.request.put
 import io.ktor.client.request.setBody
 
-internal open class ConnectionApiV0 internal constructor(private val authenticatedNetworkClient: AuthenticatedNetworkClient) :
+internal class ConnectionApiV0 internal constructor(private val authenticatedNetworkClient: AuthenticatedNetworkClient) :
     ConnectionApi {
 
-    protected val httpClient get() = authenticatedNetworkClient.httpClient
+    private val httpClient get() = authenticatedNetworkClient.httpClient
 
     override suspend fun fetchSelfUserConnections(pagingState: String?): NetworkResponse<ConnectionResponse> =
         wrapRequest {
@@ -60,7 +60,7 @@ internal open class ConnectionApiV0 internal constructor(private val authenticat
         httpClient.get("$PATH_CONNECTIONS_ENDPOINTS/${userId.domain}/${userId.value}")
     }
 
-    protected companion object {
+    private companion object {
         const val PATH_CONNECTIONS = "list-connections"
         const val PATH_CONNECTIONS_ENDPOINTS = "connections"
         const val MAX_CONNECTIONS_COUNT = 500

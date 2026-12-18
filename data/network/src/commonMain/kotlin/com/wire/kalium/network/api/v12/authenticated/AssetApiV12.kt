@@ -21,15 +21,15 @@ package com.wire.kalium.network.api.v12.authenticated
 import com.wire.kalium.network.AuthenticatedNetworkClient
 import com.wire.kalium.network.api.authenticated.asset.AssetMetadataRequest
 import com.wire.kalium.network.api.model.UserId
-import com.wire.kalium.network.api.v11.authenticated.AssetApiV11
+import com.wire.kalium.network.api.v0.authenticated.AssetApiV0
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 
-internal open class AssetApiV12 internal constructor(
+internal class AssetApiV12 internal constructor(
     authenticatedNetworkClient: AuthenticatedNetworkClient,
     selfUserId: UserId
-) : AssetApiV11(authenticatedNetworkClient, selfUserId) {
+) : AssetApiV0(authenticatedNetworkClient, selfUserId) {
 
     override fun buildUploadMetaData(metadata: AssetMetadataRequest): String = buildJsonObject {
         put("public", metadata.public)
