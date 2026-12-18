@@ -17,6 +17,9 @@
  */
 package com.wire.kalium.logic.feature.featureConfig
 
+import com.wire.kalium.logic.feature.keypackage.KeyPackageManager
+import dev.mokkery.MockMode
+import dev.mokkery.mock as mokkeryMock
 import app.cash.turbine.test
 import com.wire.kalium.common.error.NetworkFailure
 import com.wire.kalium.common.functional.Either
@@ -952,7 +955,12 @@ class SyncFeatureConfigsUseCaseTest {
                 GuestRoomConfigHandler(userConfigRepository, kaliumConfigs),
                 FileSharingConfigHandler(userConfigRepository),
                 MLSConfigHandler(userConfigRepository, updateSupportedProtocolsAndResolveOneOnOnes, cryptoTransactionProvider),
-                MLSMigrationConfigHandler(userConfigRepository, updateSupportedProtocolsAndResolveOneOnOnes, cryptoTransactionProvider),
+                MLSMigrationConfigHandler(
+                    userConfigRepository,
+                    updateSupportedProtocolsAndResolveOneOnOnes,
+                    cryptoTransactionProvider,
+                    lazy { mokkeryMock<KeyPackageManager>(mode = MockMode.autoUnit) }
+                ),
                 ClassifiedDomainsConfigHandler(userConfigRepository),
                 ConferenceCallingConfigHandler(userConfigRepository),
                 SecondFactorPasswordChallengeConfigHandler(userConfigRepository),

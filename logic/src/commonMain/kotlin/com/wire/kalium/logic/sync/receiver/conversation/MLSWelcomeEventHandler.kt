@@ -35,7 +35,6 @@ import com.wire.kalium.cryptography.CryptoTransactionContext
 import com.wire.kalium.cryptography.MlsCoreCryptoContext
 import com.wire.kalium.cryptography.WelcomeBundle
 import com.wire.kalium.logger.obfuscateId
-import com.wire.kalium.logic.data.client.wrapInMLSContext
 import com.wire.kalium.logic.data.conversation.Conversation
 import com.wire.kalium.logic.data.conversation.ConversationDetails
 import com.wire.kalium.logic.data.conversation.ConversationRepository
@@ -48,8 +47,7 @@ import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.id.GroupID
 import com.wire.kalium.logic.data.id.toCrypto
 import com.wire.kalium.logic.feature.conversation.mls.OneOnOneResolver
-import com.wire.kalium.logic.feature.keypackage.RefillKeyPackagesResult
-import com.wire.kalium.logic.feature.keypackage.RefillKeyPackagesUseCase
+import com.wire.kalium.logic.feature.keypackage.KeyPackageManager
 import com.wire.kalium.logic.util.EventLoggingStatus
 import com.wire.kalium.logic.util.createEventProcessingLogger
 import com.wire.kalium.network.exceptions.KaliumException
@@ -67,11 +65,11 @@ internal interface MLSWelcomeEventHandler {
 internal class MLSWelcomeEventHandlerImpl(
     private val conversationRepository: ConversationRepository,
     private val oneOnOneResolver: OneOnOneResolver,
-    private val refillKeyPackages: RefillKeyPackagesUseCase,
     private val revocationListChecker: RevocationListChecker,
     private val joinExistingMLSConversation: JoinExistingMLSConversationUseCase,
     private val fetchConversationIfUnknown: FetchConversationIfUnknownUseCase,
-    private val certificateRevocationListRepository: CertificateRevocationListRepository
+    private val certificateRevocationListRepository: CertificateRevocationListRepository,
+    private val keyPackageManager: KeyPackageManager,
 ) : MLSWelcomeEventHandler {
     override suspend fun handle(
         transactionContext: CryptoTransactionContext,
@@ -141,23 +139,9 @@ internal class MLSWelcomeEventHandlerImpl(
                         EventLoggingStatus.SKIPPED,
                         arrayOf("info" to "Conversation no longer exists")
                     )
-                } else transactionContext.wrapInMLSContext { mlsContext ->
-                    val didSucceedRefillingKeyPackages = when (val refillResult = refillKeyPackages(mlsContext)) {
-                        is RefillKeyPackagesResult.Failure -> {
-                            val exception = (refillResult.failure as? CoreFailure.Unknown)?.rootCause
-                            kaliumLogger.w("$TAG: Failed to refill key packages; Failure: ${refillResult.failure}", exception)
-                            false
-                        }
-
-                        RefillKeyPackagesResult.Success -> {
-                            true
-                        }
-                    }
-                    eventLogger.logSuccess(
-                        "info" to "Established mls conversation from welcome message",
-                        "didSucceedRefillingKeypackages" to didSucceedRefillingKeyPackages
-                    )
-                    Unit.right()
+                } else {
+                    keyPackageManager.scheduleRefill()
+                    eventLogger.logSuccess("info" to "Established mls conversation from welcome message")
                 }
             }
             .onFailure { eventLogger.logFailure(it) }

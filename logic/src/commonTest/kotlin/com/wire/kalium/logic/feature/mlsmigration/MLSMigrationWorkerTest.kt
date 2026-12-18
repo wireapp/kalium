@@ -17,6 +17,9 @@
  */
 package com.wire.kalium.logic.feature.mlsmigration
 
+import com.wire.kalium.logic.feature.keypackage.KeyPackageManager
+import dev.mokkery.MockMode
+import dev.mokkery.mock as mokkeryMock
 import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.common.error.StorageFailure
 import com.wire.kalium.logic.configuration.UserConfigRepository
@@ -231,7 +234,8 @@ class MLSMigrationWorkerTest {
         val mlsMigrationConfigHandler = MLSMigrationConfigHandler(
             userConfigRepository,
             updateSupportedProtocolsAndResolveOneOnOnes,
-            cryptoTransactionProvider
+            cryptoTransactionProvider,
+            lazy { mokkeryMock<KeyPackageManager>(mode = MockMode.autoUnit) }
         )
 
         suspend fun withGetMLSMigrationConfigurationsReturns(result: Either<StorageFailure, MLSMigrationModel>) = apply {

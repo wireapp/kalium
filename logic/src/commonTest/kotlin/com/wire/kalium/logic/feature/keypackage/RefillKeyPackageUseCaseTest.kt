@@ -18,28 +18,29 @@
 
 package com.wire.kalium.logic.feature.keypackage
 
+import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.common.error.NetworkFailure
 import com.wire.kalium.common.functional.Either
+import com.wire.kalium.cryptography.MlsCoreCryptoContext
 import com.wire.kalium.logic.data.client.toCrypto
-import com.wire.kalium.logic.data.conversation.ClientId
 import com.wire.kalium.logic.data.id.CurrentClientIdProvider
 import com.wire.kalium.logic.data.keypackage.KeyPackageLimitsProvider
+import com.wire.kalium.logic.data.keypackage.KeyPackagePool
 import com.wire.kalium.logic.data.keypackage.KeyPackageRepository
 import com.wire.kalium.logic.data.mls.CipherSuite
 import com.wire.kalium.logic.framework.TestClient
 import com.wire.kalium.logic.util.arrangement.provider.CryptoTransactionProviderArrangement
-import com.wire.kalium.logic.util.arrangement.provider.CryptoTransactionProviderArrangementImpl
+import com.wire.kalium.logic.util.arrangement.provider.CryptoTransactionProviderArrangementMokkeryImpl
 import com.wire.kalium.network.api.authenticated.keypackage.KeyPackageCountDTO
-import io.mockative.any
-import io.mockative.coEvery
-import io.mockative.coVerify
-import io.mockative.eq
-import io.mockative.every
-import io.mockative.fake.valueOf
-import io.mockative.matchers.AnyMatcher
-import io.mockative.matches
-import io.mockative.mock
-import io.mockative.once
+import dev.mokkery.answering.calls
+import dev.mokkery.answering.returns
+import dev.mokkery.answering.throws
+import dev.mokkery.every
+import dev.mokkery.everySuspend
+import dev.mokkery.matcher.any
+import dev.mokkery.mock
+import dev.mokkery.verify.VerifyMode
+import dev.mokkery.verifySuspend
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -53,21 +54,20 @@ class RefillKeyPackageUseCaseTest {
 
         val (arrangement, refillKeyPackagesUseCase) = Arrangement()
             .withExistingSelfClientId()
-            .withKeyPackageLimits(true, Arrangement.KEY_PACKAGE_LIMIT - keyPackageCount)
+            .withKeyPackagePool(Arrangement.KEY_PACKAGE_LIMIT)
             .withKeyPackageCount(keyPackageCount)
             .withUploadKeyPackagesSuccessful()
             .withDefaultCipherSuite(CipherSuite.fromTag(1))
             .arrange()
 
-        val actual = refillKeyPackagesUseCase(arrangement.mlsContext)
+        val actual = refillKeyPackagesUseCase()
 
-        coVerify {
-            arrangement.keyPackageRepository.uploadNewKeyPackages(
-                any(),
-                eq(TestClient.CLIENT_ID),
-                eq(Arrangement.KEY_PACKAGE_LIMIT - keyPackageCount)
-            )
-        }.wasInvoked(once)
+        verifySuspend(VerifyMode.exactly(1)) {
+            arrangement.mlsContext.generateKeyPackages(Arrangement.KEY_PACKAGE_LIMIT - keyPackageCount)
+        }
+        verifySuspend(VerifyMode.exactly(1)) {
+            arrangement.keyPackageRepository.uploadKeyPackages(TestClient.CLIENT_ID, Arrangement.KEY_PACKAGES)
+        }
 
         assertIs<RefillKeyPackagesResult.Success>(actual)
     }
@@ -78,12 +78,12 @@ class RefillKeyPackageUseCaseTest {
 
         val (arrangement, refillKeyPackagesUseCase) = Arrangement()
             .withExistingSelfClientId()
-            .withKeyPackageLimits(false, 0)
+            .withKeyPackagePool(Arrangement.KEY_PACKAGE_LIMIT)
             .withKeyPackageCount(keyPackageCount)
             .withDefaultCipherSuite(CipherSuite.fromTag(1))
             .arrange()
 
-        val actual = refillKeyPackagesUseCase(arrangement.mlsContext)
+        val actual = refillKeyPackagesUseCase()
 
         assertIs<RefillKeyPackagesResult.Success>(actual)
     }
@@ -94,84 +94,214 @@ class RefillKeyPackageUseCaseTest {
 
         val (arrangement, refillKeyPackagesUseCase) = Arrangement()
             .withExistingSelfClientId()
-            .withKeyPackageLimits(true, 0)
+            .withKeyPackagePool(Arrangement.KEY_PACKAGE_LIMIT)
             .withGetAvailableKeyPackagesFailing(networkFailure)
             .withDefaultCipherSuite(CipherSuite.fromTag(1))
             .arrange()
 
-        val actual = refillKeyPackagesUseCase(arrangement.mlsContext)
+        val actual = refillKeyPackagesUseCase()
 
         assertIs<RefillKeyPackagesResult.Failure>(actual)
         assertEquals(actual.failure, networkFailure)
     }
 
-    private class Arrangement : CryptoTransactionProviderArrangement by CryptoTransactionProviderArrangementImpl() {
-        val keyPackageRepository = mock(KeyPackageRepository::class)
-        val keyPackageLimitsProvider = mock(KeyPackageLimitsProvider::class)
-        val currentClientIdProvider = mock(CurrentClientIdProvider::class)
+    @Test
+    fun givenThousandKeyPackagesMissing_whenRefilling_thenGeneratesTenBatchesEachInItsOwnTransaction() = runTest {
+        val (arrangement, refillKeyPackagesUseCase) = Arrangement()
+            .withExistingSelfClientId()
+            .withKeyPackagePool(Arrangement.MIGRATION_POOL_SIZE)
+            .withKeyPackageCount(0)
+            .withUploadKeyPackagesSuccessful()
+            .withDefaultCipherSuite(CipherSuite.fromTag(1))
+            .arrange()
+
+        val actual = refillKeyPackagesUseCase()
+
+        assertIs<RefillKeyPackagesResult.Success>(actual)
+        verifySuspend(VerifyMode.exactly(10)) {
+            arrangement.mlsContext.generateKeyPackages(Arrangement.BATCH_SIZE)
+        }
+        verifySuspend(VerifyMode.exactly(10)) {
+            arrangement.keyPackageRepository.uploadKeyPackages(TestClient.CLIENT_ID, Arrangement.KEY_PACKAGES)
+        }
+        // One transaction to read the cipher suite, then one per batch.
+        verifySuspend(VerifyMode.exactly(11)) {
+            arrangement.cryptoTransactionProvider.mlsTransaction<Any?>(any(), any())
+        }
+    }
+
+    @Test
+    fun givenBatches_whenRefilling_thenEachBatchIsUploadedOnlyAfterItsTransactionHasReturned() = runTest {
+        val (arrangement, refillKeyPackagesUseCase) = Arrangement()
+            .withExistingSelfClientId()
+            .withKeyPackagePool(Arrangement.MIGRATION_POOL_SIZE)
+            .withKeyPackageCount(0)
+            .withUploadKeyPackagesSuccessful()
+            .withDefaultCipherSuite(CipherSuite.fromTag(1))
+            .arrange()
+
+        refillKeyPackagesUseCase()
+
+        assertEquals(List(10) { false }, arrangement.uploadsInsideTransaction)
+    }
+
+    @Test
+    fun givenMissingAmountIsNotAMultipleOfTheBatchSize_whenRefilling_thenTheLastBatchGeneratesTheRest() = runTest {
+        val (arrangement, refillKeyPackagesUseCase) = Arrangement()
+            .withExistingSelfClientId()
+            .withKeyPackagePool(Arrangement.MIGRATION_POOL_SIZE)
+            .withKeyPackageCount(499)
+            .withUploadKeyPackagesSuccessful()
+            .withDefaultCipherSuite(CipherSuite.fromTag(1))
+            .arrange()
+
+        refillKeyPackagesUseCase()
+
+        verifySuspend(VerifyMode.exactly(5)) {
+            arrangement.mlsContext.generateKeyPackages(Arrangement.BATCH_SIZE)
+        }
+        verifySuspend(VerifyMode.exactly(1)) {
+            arrangement.mlsContext.generateKeyPackages(1)
+        }
+    }
+
+    @Test
+    fun givenBatchUploadFails_whenRefilling_thenStopsAndReturnsTheFailure() = runTest {
+        val failure = NetworkFailure.NoNetworkConnection(null)
+        val (arrangement, refillKeyPackagesUseCase) = Arrangement()
+            .withExistingSelfClientId()
+            .withKeyPackagePool(Arrangement.MIGRATION_POOL_SIZE)
+            .withKeyPackageCount(1)
+            .withUploadKeyPackagesFailing(failure)
+            .withDefaultCipherSuite(CipherSuite.fromTag(1))
+            .arrange()
+
+        val actual = refillKeyPackagesUseCase()
+
+        assertIs<RefillKeyPackagesResult.Failure>(actual)
+        assertEquals(failure, actual.failure)
+        verifySuspend(VerifyMode.exactly(1)) {
+            arrangement.mlsContext.generateKeyPackages(any())
+        }
+        verifySuspend(VerifyMode.exactly(1)) {
+            arrangement.keyPackageRepository.uploadKeyPackages(any(), any())
+        }
+    }
+
+    @Test
+    fun givenGeneratingKeyPackagesFails_whenRefilling_thenNothingIsUploaded() = runTest {
+        val (arrangement, refillKeyPackagesUseCase) = Arrangement()
+            .withExistingSelfClientId()
+            .withKeyPackagePool(Arrangement.MIGRATION_POOL_SIZE)
+            .withKeyPackageCount(1)
+            .withGeneratingKeyPackagesFailing()
+            .withDefaultCipherSuite(CipherSuite.fromTag(1))
+            .arrange()
+
+        val actual = refillKeyPackagesUseCase()
+
+        assertIs<RefillKeyPackagesResult.Failure>(actual)
+        verifySuspend(VerifyMode.not) {
+            arrangement.keyPackageRepository.uploadKeyPackages(any(), any())
+        }
+    }
+
+    private class Arrangement : CryptoTransactionProviderArrangement by CryptoTransactionProviderArrangementMokkeryImpl() {
+        val keyPackageRepository: KeyPackageRepository = mock()
+        val keyPackageLimitsProvider: KeyPackageLimitsProvider = mock()
+        val currentClientIdProvider: CurrentClientIdProvider = mock()
+
+        val uploadsInsideTransaction = mutableListOf<Boolean>()
+        private var openTransactions = 0
 
         private var refillKeyPackageUseCase = RefillKeyPackagesUseCaseImpl(
             keyPackageRepository,
             keyPackageLimitsProvider,
             currentClientIdProvider,
+            cryptoTransactionProvider,
         )
 
         fun withDefaultCipherSuite(cipherSuite: CipherSuite) = apply {
             every {
                 mlsContext.getDefaultCipherSuite()
-            }.returns(cipherSuite.toCrypto())
+            } returns cipherSuite.toCrypto()
         }
 
         suspend fun withExistingSelfClientId() = apply {
-            coEvery {
+            everySuspend {
                 currentClientIdProvider.invoke()
-            }.returns(Either.Right(TestClient.CLIENT_ID))
+            } returns Either.Right(TestClient.CLIENT_ID)
         }
 
-        fun withKeyPackageLimits(needRefill: Boolean, refillAmount: Int) = apply {
-            every {
-                keyPackageLimitsProvider.needsRefill(any())
-            }.returns(needRefill)
+        suspend fun withKeyPackagePool(targetSize: Int, batchSize: Int = BATCH_SIZE) = apply {
+            everySuspend {
+                keyPackageLimitsProvider.keyPackagePool()
+            } returns KeyPackagePool(targetSize)
             every {
                 keyPackageLimitsProvider.refillAmount()
-            }.returns(refillAmount)
+            } returns batchSize
         }
 
-        suspend fun withKeyPackageCount(
-            count: Int,
-            clientId: AnyMatcher<ClientId> = AnyMatcher(valueOf()),
-            cipherSuite: AnyMatcher<CipherSuite> = AnyMatcher(valueOf()),
-        ) = apply {
-            coEvery {
-                keyPackageRepository.getAvailableKeyPackageCount(matches { clientId.matches(it) }, matches { cipherSuite.matches(it) })
-            }.returns(Either.Right(KeyPackageCountDTO(count)))
+        suspend fun withKeyPackageCount(count: Int) = apply {
+            everySuspend {
+                keyPackageRepository.getAvailableKeyPackageCount(any(), any())
+            } returns Either.Right(KeyPackageCountDTO(count))
+        }
+
+        suspend fun withGeneratingKeyPackagesFailing() = apply {
+            everySuspend {
+                mlsContext.generateKeyPackages(any())
+            } throws IllegalStateException("generation failed")
+        }
+
+        suspend fun withUploadKeyPackagesFailing(failure: CoreFailure) = apply {
+            withUploadKeyPackagesReturning(Either.Left(failure))
         }
 
         suspend fun withUploadKeyPackagesSuccessful() = apply {
-            coEvery {
-                keyPackageRepository.uploadNewKeyPackages(any(), eq(TestClient.CLIENT_ID), any())
-            }.returns(Either.Right(Unit))
+            withUploadKeyPackagesReturning(Either.Right(Unit))
         }
 
-        suspend fun withGetAvailableKeyPackagesFailing(
-            failure: NetworkFailure,
-            clientId: AnyMatcher<ClientId> = AnyMatcher(valueOf()),
-            cipherSuite: AnyMatcher<CipherSuite> = AnyMatcher(valueOf()),
-        ) = apply {
-            coEvery {
-                keyPackageRepository.getAvailableKeyPackageCount(matches { clientId.matches(it) }, matches { cipherSuite.matches(it) })
-            }.returns(Either.Left(failure))
+        private suspend fun withUploadKeyPackagesReturning(result: Either<CoreFailure, Unit>) {
+            everySuspend {
+                mlsContext.generateKeyPackages(any())
+            } returns KEY_PACKAGES
+            everySuspend {
+                keyPackageRepository.uploadKeyPackages(TestClient.CLIENT_ID, any())
+            } calls {
+                uploadsInsideTransaction += openTransactions > 0
+                result
+            }
         }
 
-        suspend fun arrange() = apply {
-            withMLSTransactionReturning(Either.Right(Unit))
-        }.let {
-            this to refillKeyPackageUseCase
+        suspend fun withGetAvailableKeyPackagesFailing(failure: NetworkFailure) = apply {
+            everySuspend {
+                keyPackageRepository.getAvailableKeyPackageCount(any(), any())
+            } returns Either.Left(failure)
+        }
+
+        @Suppress("UNCHECKED_CAST")
+        suspend fun arrange(): Pair<Arrangement, RefillKeyPackagesUseCaseImpl> {
+            everySuspend {
+                cryptoTransactionProvider.mlsTransaction<Any?>(any(), any())
+            } calls {
+                val block = it.args[1] as suspend (MlsCoreCryptoContext) -> Either<CoreFailure, Any?>
+                openTransactions++
+                try {
+                    block(mlsContext)
+                } finally {
+                    openTransactions--
+                }
+            }
+            return this to refillKeyPackageUseCase
         }
 
         companion object {
             const val KEY_PACKAGE_LIMIT = 100
             const val KEY_PACKAGE_THRESHOLD = 0.5F
+            const val BATCH_SIZE = 100
+            const val MIGRATION_POOL_SIZE = 1000
+            val KEY_PACKAGES = listOf(byteArrayOf(1, 2, 3))
         }
 
     }
