@@ -91,6 +91,7 @@ kotlin {
             dependencies {
                 implementation(libs.sqldelight.jdbcDriver)
                 implementation(libs.sqlite.xerialDriver)
+                implementation(libs.jna)
             }
         }
         val jvmTest by getting {
