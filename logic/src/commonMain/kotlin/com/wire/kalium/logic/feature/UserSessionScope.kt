@@ -804,6 +804,7 @@ public class UserSessionScope internal constructor(
                     mockWebSocketSession = kaliumConfigs.mockedWebSocket?.session,
                     kaliumLogger = userScopedLogger,
                     httpTrafficObserver = kaliumConfigs.httpTrafficObserver,
+                    httpEngineConfig = globalScope.httpEngineConfig,
                 )
             )
         }.container

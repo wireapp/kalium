@@ -76,6 +76,7 @@ import com.wire.kalium.logic.sync.GlobalWorkScheduler
 import com.wire.kalium.logic.sync.WorkSchedulerProvider
 import com.wire.kalium.logic.sync.periodic.UpdateApiVersionsScheduler
 import com.wire.kalium.logic.sync.periodic.UpdateApiVersionsWorker
+import com.wire.kalium.network.HttpEngineConfig
 import com.wire.kalium.network.networkContainer.UnboundNetworkContainer
 import com.wire.kalium.network.networkContainer.UnboundNetworkContainerCommon
 import com.wire.kalium.network.utils.MockUnboundNetworkClient
@@ -105,7 +106,8 @@ public class GlobalKaliumScope internal constructor(
     private val authenticationScopeProvider: AuthenticationScopeProvider,
     public val logoutCallbackManager: LogoutCallbackManager,
     internal val workSchedulerProvider: WorkSchedulerProvider,
-    internal val audioNormalizedLoudnessBuilder: AudioNormalizedLoudnessBuilder
+    internal val audioNormalizedLoudnessBuilder: AudioNormalizedLoudnessBuilder,
+    internal val httpEngineConfig: HttpEngineConfig,
 ) : CoroutineScope {
 
     override val coroutineContext: CoroutineContext = SupervisorJob()
@@ -118,6 +120,7 @@ public class GlobalKaliumScope internal constructor(
             kaliumConfigs.mockedRequests?.let { MockUnboundNetworkClient.createMockEngine(it) },
             kaliumConfigs.developmentApiEnabled,
             httpTrafficObserver = kaliumConfigs.httpTrafficObserver,
+            httpEngineConfig = httpEngineConfig,
         )
     }
 

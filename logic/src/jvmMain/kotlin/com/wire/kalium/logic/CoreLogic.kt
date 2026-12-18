@@ -52,11 +52,21 @@ public actual class CoreLogic(
     userAgent: String,
     useInMemoryStorage: Boolean = false,
     private val userAuthenticatedNetworkProvider: UserAuthenticatedNetworkProvider = PlatformUserAuthenticatedNetworkProvider(),
+    resources: KaliumResources,
 ) : CoreLogicCommon(
     rootPath = rootPath,
     kaliumConfigs = kaliumConfigs,
-    userAgent = userAgent
+    userAgent = userAgent,
+    httpEngineConfig = resources.httpEngineConfig,
 ) {
+
+    public constructor(
+        rootPath: String,
+        kaliumConfigs: KaliumConfigs,
+        userAgent: String,
+        useInMemoryStorage: Boolean = false,
+        userAuthenticatedNetworkProvider: UserAuthenticatedNetworkProvider = PlatformUserAuthenticatedNetworkProvider(),
+    ) : this(rootPath, kaliumConfigs, userAgent, useInMemoryStorage, userAuthenticatedNetworkProvider, KaliumResources {})
 
     actual override val globalPreferences: GlobalPrefProvider =
         GlobalPrefProvider(

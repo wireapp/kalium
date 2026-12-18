@@ -38,6 +38,7 @@ import com.wire.kalium.logic.feature.call.GlobalCallManager
 import com.wire.kalium.logic.featureFlags.KaliumConfigs
 import com.wire.kalium.logic.sync.SyncShutdownCoordinator
 import com.wire.kalium.logic.sync.WorkSchedulerProvider
+import com.wire.kalium.network.HttpEngineConfig
 import com.wire.kalium.network.NetworkStateObserver
 import com.wire.kalium.persistence.db.GlobalDatabaseBuilder
 import com.wire.kalium.persistence.kmmSettings.GlobalPrefProvider
@@ -50,7 +51,8 @@ public abstract class CoreLogicCommon internal constructor(
     protected val rootPath: String,
     protected val userAgent: String,
     protected val kaliumConfigs: KaliumConfigs,
-    protected val idMapper: IdMapper = MapperProvider.idMapper()
+    protected val idMapper: IdMapper = MapperProvider.idMapper(),
+    private val httpEngineConfig: HttpEngineConfig = HttpEngineConfig(),
 ) {
     init {
         configurePersistenceDebug(kaliumConfigs.isDebug)
@@ -74,7 +76,7 @@ public abstract class CoreLogicCommon internal constructor(
 
     internal val rootPathsProvider: RootPathsProvider = PlatformRootPathsProvider(rootPath)
     internal val authenticationScopeProvider: AuthenticationScopeProvider =
-        AuthenticationScopeProvider(userAgent)
+        AuthenticationScopeProvider(userAgent, httpEngineConfig)
     internal val syncShutdownCoordinator = SyncShutdownCoordinator()
 
     private val globalKaliumScope by lazy {
@@ -87,7 +89,8 @@ public abstract class CoreLogicCommon internal constructor(
             authenticationScopeProvider,
             logoutCallbackManager,
             workSchedulerProvider,
-            audioNormalizedLoudnessBuilder
+            audioNormalizedLoudnessBuilder,
+            httpEngineConfig,
         )
     }
 

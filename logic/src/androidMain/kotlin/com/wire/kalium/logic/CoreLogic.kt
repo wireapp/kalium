@@ -54,8 +54,17 @@ public actual class CoreLogic(
     private val appContext: Context,
     rootPath: String,
     kaliumConfigs: KaliumConfigs,
-    private val userAuthenticatedNetworkProvider: UserAuthenticatedNetworkProvider = PlatformUserAuthenticatedNetworkProvider()
-) : CoreLogicCommon(rootPath, userAgent, kaliumConfigs) {
+    private val userAuthenticatedNetworkProvider: UserAuthenticatedNetworkProvider = PlatformUserAuthenticatedNetworkProvider(),
+    resources: KaliumResources,
+) : CoreLogicCommon(rootPath, userAgent, kaliumConfigs, httpEngineConfig = resources.httpEngineConfig) {
+
+    public constructor(
+        userAgent: String,
+        appContext: Context,
+        rootPath: String,
+        kaliumConfigs: KaliumConfigs,
+        userAuthenticatedNetworkProvider: UserAuthenticatedNetworkProvider = PlatformUserAuthenticatedNetworkProvider(),
+    ) : this(userAgent, appContext, rootPath, kaliumConfigs, userAuthenticatedNetworkProvider, KaliumResources {})
 
     actual override val globalPreferences: GlobalPrefProvider = GlobalPrefProvider(
         appContext,
