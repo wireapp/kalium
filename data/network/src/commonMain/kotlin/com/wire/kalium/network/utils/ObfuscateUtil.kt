@@ -68,10 +68,8 @@ fun obfuscatedJsonElement(element: JsonElement): JsonElement =
 
                     /**
                      * NOTE:
-                     * IDs are allowed to be logged in clear according to the agreed policy,
-                     * so we do NOT obfuscate them here anymore.
-                     *
-                     * If you ever need to change this policy, do it centrally (redactor),
+                     * The log data policy is docs/adr/0020-log-data-policy.md.
+                     * If you ever need to change it, change the ADR and do it centrally (redactor),
                      * not by sprinkling obfuscation across models.
                      */
 
