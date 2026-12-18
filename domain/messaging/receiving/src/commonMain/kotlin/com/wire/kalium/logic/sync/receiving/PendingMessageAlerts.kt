@@ -49,7 +49,7 @@ class PendingMessageAlerts internal constructor(
             val conversation = conversations.getConversationById(key.conversationId) ?: continue
             // Commitment already advanced this cursor. Every other eligibility check still applies.
             val alert = storedMessagePresentation(
-                message, conversation.copy(lastNotificationDate = null), mapper, selfUserId, messages, users, assets, members,
+                message, conversation.copy(lastNotificationDate = null), mapper, selfUserId,
             )?.takeIf { it.shouldNotify } ?: continue
             retained.add(record)
             result.add(message.date to alert.copy(messageId = record.message).notificationPreview(showContent, preference))
