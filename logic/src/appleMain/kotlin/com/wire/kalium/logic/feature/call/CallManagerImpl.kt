@@ -134,7 +134,9 @@ internal class CallManagerImpl internal constructor(
     private val callingReady = CompletableDeferred<Unit>(job)
     private val scope = CoroutineScope(job + kaliumDispatchers.io)
     private val participantMapper = ParticipantMapperImpl(videoStateChecker, callMapper, qualifiedIdMapper)
-    private val callHelper = CallHelperImpl(userConfigRepository, callRepository)
+    private val callHelper = CallHelperImpl(userConfigRepository, callRepository) { id ->
+        callRepository.getCallMetadata(id)?.callRoute
+    }
     private val submissions = CallSubmissions(callRepository, selfUserId)
     private val callbacks = AppleCallbacks()
     private var nativeHandle: UInt? = null

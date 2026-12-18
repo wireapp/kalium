@@ -43,7 +43,9 @@ import com.wire.kalium.calling.ConversationTypeCalling
 import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.functional.right
+import com.wire.kalium.logic.configuration.UserConfigRepository
 import com.wire.kalium.logic.data.call.CallMetadata
+import com.wire.kalium.logic.data.call.VideoStateCheckerImpl
 import com.wire.kalium.logic.data.call.CallRepository
 import com.wire.kalium.logic.data.call.CallStatus
 import com.wire.kalium.logic.data.call.CallType
@@ -207,6 +209,49 @@ class CallManagerStartupTest {
                 manager.cancelJobs()
             }
         }
+    }
+
+    @Test
+    fun onlyForwardedOneOnOneCallsEndWhenTwoParticipantsDropToOne() = runTest {
+        suspend fun verifyRoute(route: ConversationTypeCalling, localSft: Boolean, group: Boolean, shouldEnd: Boolean) {
+            val mls = route == ConversationTypeCalling.ConferenceMls
+            val f = Fixture(StandardTestDispatcher(testScheduler).testKaliumDispatcher(), mls = mls, group = group)
+            everySuspend { f.config.shouldUseSFTForOneOnOneCalls() } returns localSft.right()
+            val active = TestCall.oneOnOneEstablishedCall()
+            val self = active.participants.single()
+            val established = active.copy(
+                conversationId = CONVERSATION,
+                conversationType = if (group) Conversation.Type.Group.Regular else Conversation.Type.OneOnOne,
+                participants = listOf(self, self.copy(id = QualifiedID("peer", "example.com"), clientId = "other"))
+            )
+            every { f.repository.establishedCallsFlow() } returns MutableStateFlow(listOf(established))
+            val manager = f.manager()
+            try {
+                manager.waitUntilInitialized()
+                f.callbacks.onIncomingCall("call@example.com", 1u, "caller@example.com", "client", false, true, route.avsValue)
+                f.callbacks.onEstablishedCall("call@example.com", "caller@example.com", "client")
+                runCurrent()
+                f.callbacks.onParticipantChanged(
+                    "call@example.com",
+                    """{"convid":"call@example.com","members":[{"userid":"self@example.com","clientid":"abcd","aestab":1,"vrecv":0,"muted":0}]}"""
+                )
+                runCurrent()
+                verify(VerifyMode.exactly(if (shouldEnd) 1 else 0)) { f.avs.endCall(HANDLE, "call@example.com") }
+                verifySuspend(VerifyMode.exactly(if (shouldEnd && mls) 1 else 0)) { f.repository.leaveMlsConference(CONVERSATION) }
+                verifySuspend(VerifyMode.exactly(1)) { f.repository.updateCallParticipants(CONVERSATION, any()) }
+                verifySuspend(VerifyMode.exactly(if (route == ConversationTypeCalling.Group) 1 else 0)) {
+                    f.config.shouldUseSFTForOneOnOneCalls()
+                }
+            } finally {
+                manager.cancelJobs()
+            }
+        }
+
+        verifyRoute(ConversationTypeCalling.OneOnOne, localSft = true, group = false, shouldEnd = false)
+        verifyRoute(ConversationTypeCalling.ConferenceMls, localSft = false, group = false, shouldEnd = true)
+        verifyRoute(ConversationTypeCalling.Conference, localSft = false, group = false, shouldEnd = true)
+        verifyRoute(ConversationTypeCalling.ConferenceMls, localSft = true, group = true, shouldEnd = false)
+        verifyRoute(ConversationTypeCalling.Group, localSft = true, group = true, shouldEnd = false)
     }
 
     @Test
@@ -807,6 +852,7 @@ class CallManagerStartupTest {
         val avs = mock<AppleAvsBridge>(MockMode.autoUnit)
         val repository = mock<CallRepository>(MockMode.autoUnit)
         val routes = mock<GetCallConversationTypeProvider>()
+        val config = mock<UserConfigRepository>()
         var metadata: CallMetadata? = null
         private var nextCallId = 0
         lateinit var callbacks: AppleAvsCallbacks
@@ -873,7 +919,7 @@ class CallManagerStartupTest {
 
         fun manager() = CallManagerImpl(
             repository, client, mock(), mock(), CallMapperImpl(qualified), federated, qualified,
-            mock(), mock(MockMode.autoUnit), mock(MockMode.autoUnit), network, routes, mock(), KaliumConfigs(),
+            VideoStateCheckerImpl(), mock(MockMode.autoUnit), mock(MockMode.autoUnit), network, routes, config, KaliumConfigs(),
             mock(MockMode.autoUnit), mock(MockMode.autoUnit), mock(MockMode.autoUnit), UserId("self", "example.com"),
             kaliumDispatchers = dispatcher, avs = avs
         )
