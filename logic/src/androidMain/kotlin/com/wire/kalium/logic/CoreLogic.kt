@@ -20,6 +20,7 @@ package com.wire.kalium.logic
 
 import android.content.Context
 import com.waz.audioeffect.AudioEffect
+import com.wire.kalium.logic.data.analytics.MetricObserver
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.feature.UserSessionScope
 import com.wire.kalium.logic.feature.UserSessionScopeProvider
@@ -49,13 +50,30 @@ import kotlinx.coroutines.cancel
  * This class is only for platform specific variables,
  * and it should only override functions/variables from CoreLogicCommon
  */
-public actual class CoreLogic(
+public actual class CoreLogic private constructor(
     userAgent: String,
     private val appContext: Context,
     rootPath: String,
     kaliumConfigs: KaliumConfigs,
-    private val userAuthenticatedNetworkProvider: UserAuthenticatedNetworkProvider = PlatformUserAuthenticatedNetworkProvider()
+    private val userAuthenticatedNetworkProvider: UserAuthenticatedNetworkProvider,
+    private val metricObserver: MetricObserver?,
 ) : CoreLogicCommon(rootPath, userAgent, kaliumConfigs) {
+
+    public constructor(
+        userAgent: String,
+        appContext: Context,
+        rootPath: String,
+        kaliumConfigs: KaliumConfigs,
+        userAuthenticatedNetworkProvider: UserAuthenticatedNetworkProvider = PlatformUserAuthenticatedNetworkProvider(),
+    ) : this(userAgent, appContext, rootPath, kaliumConfigs, userAuthenticatedNetworkProvider, null)
+
+    public constructor(
+        userAgent: String,
+        appContext: Context,
+        rootPath: String,
+        kaliumConfigs: KaliumConfigs,
+        metricObserver: MetricObserver,
+    ) : this(userAgent, appContext, rootPath, kaliumConfigs, PlatformUserAuthenticatedNetworkProvider(), metricObserver)
 
     actual override val globalPreferences: GlobalPrefProvider = GlobalPrefProvider(
         appContext,
@@ -125,6 +143,7 @@ public actual class CoreLogic(
             logoutCallbackManager,
             userAgent,
             syncShutdownCoordinator,
+            metricObserver,
         )
     }
 

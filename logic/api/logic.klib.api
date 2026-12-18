@@ -127,6 +127,10 @@ final enum class com.wire.kalium.logic.feature.e2ei/MLSCredentialsType : kotlin/
     final fun values(): kotlin/Array<com.wire.kalium.logic.feature.e2ei/MLSCredentialsType> // com.wire.kalium.logic.feature.e2ei/MLSCredentialsType.values|values#static(){}[0]
 }
 
+abstract fun interface com.wire.kalium.logic.data.analytics/MetricObserver { // com.wire.kalium.logic.data.analytics/MetricObserver|null[0]
+    abstract fun onMetricEvent(com.wire.kalium.logic.data.id/QualifiedID, com.wire.kalium.logic.data.analytics/MetricEvent) // com.wire.kalium.logic.data.analytics/MetricObserver.onMetricEvent|onMetricEvent(com.wire.kalium.logic.data.id.QualifiedID;com.wire.kalium.logic.data.analytics.MetricEvent){}[0]
+}
+
 abstract fun interface com.wire.kalium.logic.feature.asset/AudioNormalizedLoudnessBuilder { // com.wire.kalium.logic.feature.asset/AudioNormalizedLoudnessBuilder|null[0]
     abstract suspend fun invoke(kotlin/String): kotlin/ByteArray? // com.wire.kalium.logic.feature.asset/AudioNormalizedLoudnessBuilder.invoke|invoke(kotlin.String){}[0]
 
@@ -207,8 +211,8 @@ abstract fun interface com.wire.kalium.logic.feature.user/UpdateDisplayNameUseCa
 }
 
 abstract interface com.wire.kalium.logic.data.conversation.resetMLSConversation/ResetMLSConversationUseCase { // com.wire.kalium.logic.data.conversation.resetMLSConversation/ResetMLSConversationUseCase|null[0]
-    abstract suspend fun invoke(com.wire.kalium.logic.data.id/QualifiedID): com.wire.kalium.logic.data.conversation.resetMLSConversation/ResetMLSConversationResult // com.wire.kalium.logic.data.conversation.resetMLSConversation/ResetMLSConversationUseCase.invoke|invoke(com.wire.kalium.logic.data.id.QualifiedID){}[0]
-    abstract suspend fun invoke(com.wire.kalium.logic.data.id/QualifiedID, com.wire.kalium.cryptography/CryptoTransactionContext): com.wire.kalium.logic.data.conversation.resetMLSConversation/ResetMLSConversationResult // com.wire.kalium.logic.data.conversation.resetMLSConversation/ResetMLSConversationUseCase.invoke|invoke(com.wire.kalium.logic.data.id.QualifiedID;com.wire.kalium.cryptography.CryptoTransactionContext){}[0]
+    abstract suspend fun invoke(com.wire.kalium.logic.data.id/QualifiedID, com.wire.kalium.cryptography/CryptoTransactionContext, com.wire.kalium.logic.data.analytics/MetricEvent.MlsResetCause? = ...): com.wire.kalium.logic.data.conversation.resetMLSConversation/ResetMLSConversationResult // com.wire.kalium.logic.data.conversation.resetMLSConversation/ResetMLSConversationUseCase.invoke|invoke(com.wire.kalium.logic.data.id.QualifiedID;com.wire.kalium.cryptography.CryptoTransactionContext;com.wire.kalium.logic.data.analytics.MetricEvent.MlsResetCause?){}[0]
+    abstract suspend fun invoke(com.wire.kalium.logic.data.id/QualifiedID, com.wire.kalium.logic.data.analytics/MetricEvent.MlsResetCause? = ...): com.wire.kalium.logic.data.conversation.resetMLSConversation/ResetMLSConversationResult // com.wire.kalium.logic.data.conversation.resetMLSConversation/ResetMLSConversationUseCase.invoke|invoke(com.wire.kalium.logic.data.id.QualifiedID;com.wire.kalium.logic.data.analytics.MetricEvent.MlsResetCause?){}[0]
 }
 
 abstract interface com.wire.kalium.logic.data.conversation/FetchConversationUseCase { // com.wire.kalium.logic.data.conversation/FetchConversationUseCase|null[0]
@@ -2359,6 +2363,86 @@ abstract interface com.wire.kalium.logic.sync/SyncStateObserver { // com.wire.ka
 abstract interface com.wire.kalium.logic.util/ExponentialDurationHelper { // com.wire.kalium.logic.util/ExponentialDurationHelper|null[0]
     abstract fun next(): kotlin.time/Duration // com.wire.kalium.logic.util/ExponentialDurationHelper.next|next(){}[0]
     abstract fun reset() // com.wire.kalium.logic.util/ExponentialDurationHelper.reset|reset(){}[0]
+}
+
+sealed interface com.wire.kalium.logic.data.analytics/MetricEvent { // com.wire.kalium.logic.data.analytics/MetricEvent|null[0]
+    final enum class MlsDecryptionCause : kotlin/Enum<com.wire.kalium.logic.data.analytics/MetricEvent.MlsDecryptionCause> { // com.wire.kalium.logic.data.analytics/MetricEvent.MlsDecryptionCause|null[0]
+        enum entry BUFFERING // com.wire.kalium.logic.data.analytics/MetricEvent.MlsDecryptionCause.BUFFERING|null[0]
+        enum entry DUPLICATE // com.wire.kalium.logic.data.analytics/MetricEvent.MlsDecryptionCause.DUPLICATE|null[0]
+        enum entry OTHER // com.wire.kalium.logic.data.analytics/MetricEvent.MlsDecryptionCause.OTHER|null[0]
+        enum entry STALE_COMMIT // com.wire.kalium.logic.data.analytics/MetricEvent.MlsDecryptionCause.STALE_COMMIT|null[0]
+        enum entry STALE_MESSAGE // com.wire.kalium.logic.data.analytics/MetricEvent.MlsDecryptionCause.STALE_MESSAGE|null[0]
+        enum entry WRONG_EPOCH // com.wire.kalium.logic.data.analytics/MetricEvent.MlsDecryptionCause.WRONG_EPOCH|null[0]
+
+        final val entries // com.wire.kalium.logic.data.analytics/MetricEvent.MlsDecryptionCause.entries|#static{}entries[0]
+            final fun <get-entries>(): kotlin.enums/EnumEntries<com.wire.kalium.logic.data.analytics/MetricEvent.MlsDecryptionCause> // com.wire.kalium.logic.data.analytics/MetricEvent.MlsDecryptionCause.entries.<get-entries>|<get-entries>#static(){}[0]
+
+        final fun valueOf(kotlin/String): com.wire.kalium.logic.data.analytics/MetricEvent.MlsDecryptionCause // com.wire.kalium.logic.data.analytics/MetricEvent.MlsDecryptionCause.valueOf|valueOf#static(kotlin.String){}[0]
+        final fun values(): kotlin/Array<com.wire.kalium.logic.data.analytics/MetricEvent.MlsDecryptionCause> // com.wire.kalium.logic.data.analytics/MetricEvent.MlsDecryptionCause.values|values#static(){}[0]
+    }
+
+    final enum class MlsResetCause : kotlin/Enum<com.wire.kalium.logic.data.analytics/MetricEvent.MlsResetCause> { // com.wire.kalium.logic.data.analytics/MetricEvent.MlsResetCause|null[0]
+        enum entry INVALID_LEAF_NODE_INDEX // com.wire.kalium.logic.data.analytics/MetricEvent.MlsResetCause.INVALID_LEAF_NODE_INDEX|null[0]
+        enum entry INVALID_LEAF_NODE_SIGNATURE // com.wire.kalium.logic.data.analytics/MetricEvent.MlsResetCause.INVALID_LEAF_NODE_SIGNATURE|null[0]
+        enum entry OTHER // com.wire.kalium.logic.data.analytics/MetricEvent.MlsResetCause.OTHER|null[0]
+
+        final val entries // com.wire.kalium.logic.data.analytics/MetricEvent.MlsResetCause.entries|#static{}entries[0]
+            final fun <get-entries>(): kotlin.enums/EnumEntries<com.wire.kalium.logic.data.analytics/MetricEvent.MlsResetCause> // com.wire.kalium.logic.data.analytics/MetricEvent.MlsResetCause.entries.<get-entries>|<get-entries>#static(){}[0]
+
+        final fun valueOf(kotlin/String): com.wire.kalium.logic.data.analytics/MetricEvent.MlsResetCause // com.wire.kalium.logic.data.analytics/MetricEvent.MlsResetCause.valueOf|valueOf#static(kotlin.String){}[0]
+        final fun values(): kotlin/Array<com.wire.kalium.logic.data.analytics/MetricEvent.MlsResetCause> // com.wire.kalium.logic.data.analytics/MetricEvent.MlsResetCause.values|values#static(){}[0]
+    }
+
+    final class MlsDecryptionFailed : com.wire.kalium.logic.data.analytics/MetricEvent { // com.wire.kalium.logic.data.analytics/MetricEvent.MlsDecryptionFailed|null[0]
+        constructor <init>(com.wire.kalium.logic.data.analytics/MetricEvent.MlsDecryptionCause) // com.wire.kalium.logic.data.analytics/MetricEvent.MlsDecryptionFailed.<init>|<init>(com.wire.kalium.logic.data.analytics.MetricEvent.MlsDecryptionCause){}[0]
+
+        final val cause // com.wire.kalium.logic.data.analytics/MetricEvent.MlsDecryptionFailed.cause|{}cause[0]
+            final fun <get-cause>(): com.wire.kalium.logic.data.analytics/MetricEvent.MlsDecryptionCause // com.wire.kalium.logic.data.analytics/MetricEvent.MlsDecryptionFailed.cause.<get-cause>|<get-cause>(){}[0]
+
+        final fun component1(): com.wire.kalium.logic.data.analytics/MetricEvent.MlsDecryptionCause // com.wire.kalium.logic.data.analytics/MetricEvent.MlsDecryptionFailed.component1|component1(){}[0]
+        final fun copy(com.wire.kalium.logic.data.analytics/MetricEvent.MlsDecryptionCause = ...): com.wire.kalium.logic.data.analytics/MetricEvent.MlsDecryptionFailed // com.wire.kalium.logic.data.analytics/MetricEvent.MlsDecryptionFailed.copy|copy(com.wire.kalium.logic.data.analytics.MetricEvent.MlsDecryptionCause){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.wire.kalium.logic.data.analytics/MetricEvent.MlsDecryptionFailed.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.wire.kalium.logic.data.analytics/MetricEvent.MlsDecryptionFailed.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.wire.kalium.logic.data.analytics/MetricEvent.MlsDecryptionFailed.toString|toString(){}[0]
+    }
+
+    final class MlsResetGroup : com.wire.kalium.logic.data.analytics/MetricEvent { // com.wire.kalium.logic.data.analytics/MetricEvent.MlsResetGroup|null[0]
+        constructor <init>(com.wire.kalium.logic.data.analytics/MetricEvent.MlsResetCause) // com.wire.kalium.logic.data.analytics/MetricEvent.MlsResetGroup.<init>|<init>(com.wire.kalium.logic.data.analytics.MetricEvent.MlsResetCause){}[0]
+
+        final val cause // com.wire.kalium.logic.data.analytics/MetricEvent.MlsResetGroup.cause|{}cause[0]
+            final fun <get-cause>(): com.wire.kalium.logic.data.analytics/MetricEvent.MlsResetCause // com.wire.kalium.logic.data.analytics/MetricEvent.MlsResetGroup.cause.<get-cause>|<get-cause>(){}[0]
+
+        final fun component1(): com.wire.kalium.logic.data.analytics/MetricEvent.MlsResetCause // com.wire.kalium.logic.data.analytics/MetricEvent.MlsResetGroup.component1|component1(){}[0]
+        final fun copy(com.wire.kalium.logic.data.analytics/MetricEvent.MlsResetCause = ...): com.wire.kalium.logic.data.analytics/MetricEvent.MlsResetGroup // com.wire.kalium.logic.data.analytics/MetricEvent.MlsResetGroup.copy|copy(com.wire.kalium.logic.data.analytics.MetricEvent.MlsResetCause){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.wire.kalium.logic.data.analytics/MetricEvent.MlsResetGroup.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.wire.kalium.logic.data.analytics/MetricEvent.MlsResetGroup.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.wire.kalium.logic.data.analytics/MetricEvent.MlsResetGroup.toString|toString(){}[0]
+    }
+
+    final class ProteusDecryptionFailed : com.wire.kalium.logic.data.analytics/MetricEvent { // com.wire.kalium.logic.data.analytics/MetricEvent.ProteusDecryptionFailed|null[0]
+        constructor <init>(kotlin/String) // com.wire.kalium.logic.data.analytics/MetricEvent.ProteusDecryptionFailed.<init>|<init>(kotlin.String){}[0]
+
+        final val code // com.wire.kalium.logic.data.analytics/MetricEvent.ProteusDecryptionFailed.code|{}code[0]
+            final fun <get-code>(): kotlin/String // com.wire.kalium.logic.data.analytics/MetricEvent.ProteusDecryptionFailed.code.<get-code>|<get-code>(){}[0]
+
+        final fun component1(): kotlin/String // com.wire.kalium.logic.data.analytics/MetricEvent.ProteusDecryptionFailed.component1|component1(){}[0]
+        final fun copy(kotlin/String = ...): com.wire.kalium.logic.data.analytics/MetricEvent.ProteusDecryptionFailed // com.wire.kalium.logic.data.analytics/MetricEvent.ProteusDecryptionFailed.copy|copy(kotlin.String){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.wire.kalium.logic.data.analytics/MetricEvent.ProteusDecryptionFailed.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.wire.kalium.logic.data.analytics/MetricEvent.ProteusDecryptionFailed.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.wire.kalium.logic.data.analytics/MetricEvent.ProteusDecryptionFailed.toString|toString(){}[0]
+    }
+
+    final object MlsRejoinedStaleGroup : com.wire.kalium.logic.data.analytics/MetricEvent { // com.wire.kalium.logic.data.analytics/MetricEvent.MlsRejoinedStaleGroup|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.wire.kalium.logic.data.analytics/MetricEvent.MlsRejoinedStaleGroup.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.wire.kalium.logic.data.analytics/MetricEvent.MlsRejoinedStaleGroup.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.wire.kalium.logic.data.analytics/MetricEvent.MlsRejoinedStaleGroup.toString|toString(){}[0]
+    }
+
+    final object ProteusResetSession : com.wire.kalium.logic.data.analytics/MetricEvent { // com.wire.kalium.logic.data.analytics/MetricEvent.ProteusResetSession|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.wire.kalium.logic.data.analytics/MetricEvent.ProteusResetSession.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.wire.kalium.logic.data.analytics/MetricEvent.ProteusResetSession.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.wire.kalium.logic.data.analytics/MetricEvent.ProteusResetSession.toString|toString(){}[0]
+    }
 }
 
 sealed interface com.wire.kalium.logic.data.conversation/ConversationListItem { // com.wire.kalium.logic.data.conversation/ConversationListItem|null[0]

@@ -57,6 +57,81 @@ public final class com/wire/kalium/logic/GlobalKaliumScope : kotlinx/coroutines/
 	public final fun isCrossBackendLoginBlocked ()Lcom/wire/kalium/logic/feature/server/IsCrossBackendLoginBlockedUseCase;
 }
 
+public abstract interface class com/wire/kalium/logic/data/analytics/MetricEvent {
+}
+
+public final class com/wire/kalium/logic/data/analytics/MetricEvent$MlsDecryptionCause : java/lang/Enum {
+	public static final field BUFFERING Lcom/wire/kalium/logic/data/analytics/MetricEvent$MlsDecryptionCause;
+	public static final field DUPLICATE Lcom/wire/kalium/logic/data/analytics/MetricEvent$MlsDecryptionCause;
+	public static final field OTHER Lcom/wire/kalium/logic/data/analytics/MetricEvent$MlsDecryptionCause;
+	public static final field STALE_COMMIT Lcom/wire/kalium/logic/data/analytics/MetricEvent$MlsDecryptionCause;
+	public static final field STALE_MESSAGE Lcom/wire/kalium/logic/data/analytics/MetricEvent$MlsDecryptionCause;
+	public static final field WRONG_EPOCH Lcom/wire/kalium/logic/data/analytics/MetricEvent$MlsDecryptionCause;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/wire/kalium/logic/data/analytics/MetricEvent$MlsDecryptionCause;
+	public static fun values ()[Lcom/wire/kalium/logic/data/analytics/MetricEvent$MlsDecryptionCause;
+}
+
+public final class com/wire/kalium/logic/data/analytics/MetricEvent$MlsDecryptionFailed : com/wire/kalium/logic/data/analytics/MetricEvent {
+	public fun <init> (Lcom/wire/kalium/logic/data/analytics/MetricEvent$MlsDecryptionCause;)V
+	public final fun component1 ()Lcom/wire/kalium/logic/data/analytics/MetricEvent$MlsDecryptionCause;
+	public final fun copy (Lcom/wire/kalium/logic/data/analytics/MetricEvent$MlsDecryptionCause;)Lcom/wire/kalium/logic/data/analytics/MetricEvent$MlsDecryptionFailed;
+	public static synthetic fun copy$default (Lcom/wire/kalium/logic/data/analytics/MetricEvent$MlsDecryptionFailed;Lcom/wire/kalium/logic/data/analytics/MetricEvent$MlsDecryptionCause;ILjava/lang/Object;)Lcom/wire/kalium/logic/data/analytics/MetricEvent$MlsDecryptionFailed;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCause ()Lcom/wire/kalium/logic/data/analytics/MetricEvent$MlsDecryptionCause;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/wire/kalium/logic/data/analytics/MetricEvent$MlsRejoinedStaleGroup : com/wire/kalium/logic/data/analytics/MetricEvent {
+	public static final field INSTANCE Lcom/wire/kalium/logic/data/analytics/MetricEvent$MlsRejoinedStaleGroup;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/wire/kalium/logic/data/analytics/MetricEvent$MlsResetCause : java/lang/Enum {
+	public static final field INVALID_LEAF_NODE_INDEX Lcom/wire/kalium/logic/data/analytics/MetricEvent$MlsResetCause;
+	public static final field INVALID_LEAF_NODE_SIGNATURE Lcom/wire/kalium/logic/data/analytics/MetricEvent$MlsResetCause;
+	public static final field OTHER Lcom/wire/kalium/logic/data/analytics/MetricEvent$MlsResetCause;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/wire/kalium/logic/data/analytics/MetricEvent$MlsResetCause;
+	public static fun values ()[Lcom/wire/kalium/logic/data/analytics/MetricEvent$MlsResetCause;
+}
+
+public final class com/wire/kalium/logic/data/analytics/MetricEvent$MlsResetGroup : com/wire/kalium/logic/data/analytics/MetricEvent {
+	public fun <init> (Lcom/wire/kalium/logic/data/analytics/MetricEvent$MlsResetCause;)V
+	public final fun component1 ()Lcom/wire/kalium/logic/data/analytics/MetricEvent$MlsResetCause;
+	public final fun copy (Lcom/wire/kalium/logic/data/analytics/MetricEvent$MlsResetCause;)Lcom/wire/kalium/logic/data/analytics/MetricEvent$MlsResetGroup;
+	public static synthetic fun copy$default (Lcom/wire/kalium/logic/data/analytics/MetricEvent$MlsResetGroup;Lcom/wire/kalium/logic/data/analytics/MetricEvent$MlsResetCause;ILjava/lang/Object;)Lcom/wire/kalium/logic/data/analytics/MetricEvent$MlsResetGroup;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCause ()Lcom/wire/kalium/logic/data/analytics/MetricEvent$MlsResetCause;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/wire/kalium/logic/data/analytics/MetricEvent$ProteusDecryptionFailed : com/wire/kalium/logic/data/analytics/MetricEvent {
+	public fun <init> (Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;)Lcom/wire/kalium/logic/data/analytics/MetricEvent$ProteusDecryptionFailed;
+	public static synthetic fun copy$default (Lcom/wire/kalium/logic/data/analytics/MetricEvent$ProteusDecryptionFailed;Ljava/lang/String;ILjava/lang/Object;)Lcom/wire/kalium/logic/data/analytics/MetricEvent$ProteusDecryptionFailed;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCode ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/wire/kalium/logic/data/analytics/MetricEvent$ProteusResetSession : com/wire/kalium/logic/data/analytics/MetricEvent {
+	public static final field INSTANCE Lcom/wire/kalium/logic/data/analytics/MetricEvent$ProteusResetSession;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class com/wire/kalium/logic/data/analytics/MetricObserver {
+	public abstract fun onMetricEvent (Lcom/wire/kalium/logic/data/id/QualifiedID;Lcom/wire/kalium/logic/data/analytics/MetricEvent;)V
+}
+
 public final class com/wire/kalium/logic/data/asset/AssetsStorageFolder {
 	public static final synthetic fun box-impl (Ljava/lang/String;)Lcom/wire/kalium/logic/data/asset/AssetsStorageFolder;
 	public static fun constructor-impl (Ljava/lang/String;)Ljava/lang/String;
@@ -553,8 +628,15 @@ public final class com/wire/kalium/logic/data/conversation/resetMLSConversation/
 }
 
 public abstract interface class com/wire/kalium/logic/data/conversation/resetMLSConversation/ResetMLSConversationUseCase {
-	public abstract fun invoke (Lcom/wire/kalium/logic/data/id/QualifiedID;Lcom/wire/kalium/cryptography/CryptoTransactionContext;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public abstract fun invoke (Lcom/wire/kalium/logic/data/id/QualifiedID;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun invoke (Lcom/wire/kalium/logic/data/id/QualifiedID;Lcom/wire/kalium/cryptography/CryptoTransactionContext;Lcom/wire/kalium/logic/data/analytics/MetricEvent$MlsResetCause;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun invoke (Lcom/wire/kalium/logic/data/id/QualifiedID;Lcom/wire/kalium/logic/data/analytics/MetricEvent$MlsResetCause;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun invoke$default (Lcom/wire/kalium/logic/data/conversation/resetMLSConversation/ResetMLSConversationUseCase;Lcom/wire/kalium/logic/data/id/QualifiedID;Lcom/wire/kalium/cryptography/CryptoTransactionContext;Lcom/wire/kalium/logic/data/analytics/MetricEvent$MlsResetCause;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public static synthetic fun invoke$default (Lcom/wire/kalium/logic/data/conversation/resetMLSConversation/ResetMLSConversationUseCase;Lcom/wire/kalium/logic/data/id/QualifiedID;Lcom/wire/kalium/logic/data/analytics/MetricEvent$MlsResetCause;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+}
+
+public final class com/wire/kalium/logic/data/conversation/resetMLSConversation/ResetMLSConversationUseCase$DefaultImpls {
+	public static synthetic fun invoke$default (Lcom/wire/kalium/logic/data/conversation/resetMLSConversation/ResetMLSConversationUseCase;Lcom/wire/kalium/logic/data/id/QualifiedID;Lcom/wire/kalium/cryptography/CryptoTransactionContext;Lcom/wire/kalium/logic/data/analytics/MetricEvent$MlsResetCause;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public static synthetic fun invoke$default (Lcom/wire/kalium/logic/data/conversation/resetMLSConversation/ResetMLSConversationUseCase;Lcom/wire/kalium/logic/data/id/QualifiedID;Lcom/wire/kalium/logic/data/analytics/MetricEvent$MlsResetCause;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 }
 
 public final class com/wire/kalium/logic/data/e2ei/E2EIAuthenticationRequest {

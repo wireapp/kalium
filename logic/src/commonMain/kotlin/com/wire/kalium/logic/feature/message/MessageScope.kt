@@ -19,6 +19,7 @@
 package com.wire.kalium.logic.feature.message
 
 import com.wire.kalium.common.functional.flatMap
+import com.wire.kalium.logic.data.analytics.SessionMetricObserver
 import com.wire.kalium.logic.sync.SyncStateObserver
 import com.wire.kalium.messaging.sending.MessageSendFailureHandler
 import com.wire.kalium.messaging.sending.MessageSendFailureHandlerImpl
@@ -193,6 +194,7 @@ public class MessageScope internal constructor(
     internal val dispatcher: KaliumDispatcher,
     private val messageTimelineDAO: MessageTimelineDAO,
     private val featureSupport: FeatureSupport,
+    private val metricObserver: SessionMetricObserver,
 ) {
 
     private val messageTimelineRepository = MessageTimelineRepository(messageTimelineDAO, selfUserId)
@@ -565,7 +567,7 @@ public class MessageScope internal constructor(
         get() = SessionResetSenderImpl(slowSyncRepository, selfUserId, currentClientIdProvider, messageSender, dispatcher)
 
     public val resetSession: ResetSessionUseCase
-        get() = ResetSessionUseCaseImpl(transactionProvider, sessionResetSender, messageRepository)
+        get() = ResetSessionUseCaseImpl(transactionProvider, sessionResetSender, messageRepository, metricObserver = metricObserver)
 
     public val sendButtonActionConfirmationMessage: SendButtonActionConfirmationMessageUseCase
         get() = SendButtonActionConfirmationMessageUseCase(

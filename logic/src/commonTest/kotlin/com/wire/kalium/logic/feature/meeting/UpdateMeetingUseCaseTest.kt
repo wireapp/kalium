@@ -21,6 +21,7 @@ import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.common.error.MLSFailure
 import com.wire.kalium.common.error.NetworkFailure
 import com.wire.kalium.common.functional.Either
+import com.wire.kalium.logic.data.analytics.MetricEvent.MlsResetCause
 import com.wire.kalium.logic.data.conversation.resetMLSConversation.ResetMLSConversationResult
 import com.wire.kalium.logic.data.conversation.resetMLSConversation.ResetMLSConversationUseCase
 import com.wire.kalium.logic.data.conversation.mls.MLSAdditionResult
@@ -73,7 +74,7 @@ class UpdateMeetingUseCaseTest {
             arrangement.refreshUsersWithoutMetadata()
         }
         verifySuspend(VerifyMode.not) {
-            arrangement.resetMLSConversation(any(), any())
+            arrangement.resetMLSConversation(any(), any(), any())
         }
     }
 
@@ -94,7 +95,11 @@ class UpdateMeetingUseCaseTest {
 
         assertEquals(UpdateMeetingUseCase.Result.Success.Partial(MeetingSaveWarning.ConversationSetupFailed), result)
         verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.resetMLSConversation(conversationId = CONVERSATION_ID, transactionContext = arrangement.transactionContext)
+            arrangement.resetMLSConversation(
+                CONVERSATION_ID,
+                arrangement.transactionContext,
+                MlsResetCause.INVALID_LEAF_NODE_INDEX,
+            )
             arrangement.refreshUsersWithoutMetadata()
         }
     }
@@ -123,7 +128,7 @@ class UpdateMeetingUseCaseTest {
             )
         }
         verifySuspend(VerifyMode.not) {
-            arrangement.resetMLSConversation(any(), any())
+            arrangement.resetMLSConversation(any(), any(), any())
             arrangement.refreshUsersWithoutMetadata()
         }
     }
@@ -225,7 +230,9 @@ class UpdateMeetingUseCaseTest {
         }
 
         fun withResetConversationReturning(conversationId: ConversationId, result: ResetMLSConversationResult) = apply {
-            everySuspend { resetMLSConversation(conversationId, transactionContext) } returns result
+            everySuspend {
+                resetMLSConversation(conversationId, transactionContext, MlsResetCause.INVALID_LEAF_NODE_INDEX)
+            } returns result
         }
 
         suspend fun arrange(): Pair<Arrangement, UpdateMeetingUseCase> {

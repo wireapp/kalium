@@ -115,7 +115,7 @@ class AddMemberToConversationUseCaseTest {
         suspend fun arrange(block: Arrangement.() -> Unit = { }): Pair<Arrangement, AddMemberToConversationUseCase> {
 
             everySuspend {
-                resetMLSConversationUseCase(any())
+                resetMLSConversationUseCase(any(), recoveryCause = any())
             } returns ResetMLSConversationResult.Success
 
             return apply(block).let { this to addMemberUseCase }

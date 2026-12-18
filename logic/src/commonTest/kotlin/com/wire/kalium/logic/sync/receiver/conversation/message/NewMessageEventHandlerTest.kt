@@ -24,6 +24,7 @@ import com.wire.kalium.common.error.MLSFailure
 import com.wire.kalium.common.error.NetworkFailure
 import com.wire.kalium.common.error.ProteusFailure
 import com.wire.kalium.common.error.StorageFailure
+import com.wire.kalium.logic.data.analytics.MetricEvent.MlsResetCause
 import com.wire.kalium.logic.data.conversation.ClientId
 import com.wire.kalium.logic.data.conversation.Conversation
 import com.wire.kalium.logic.data.id.ConversationId
@@ -826,7 +827,7 @@ class NewMessageEventHandlerTest {
         }
 
         verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.resetMlsConversation(any(), any())
+            arrangement.resetMlsConversation(any(), any(), any())
         }
         verifySuspend(VerifyMode.not) {
             arrangement.staleEpochVerifier.verifyEpoch(any(), any(), any(), any())
@@ -846,7 +847,11 @@ class NewMessageEventHandlerTest {
         result.shouldSucceed()
 
         verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.resetMlsConversation(newMessageEvent.conversationId, arrangement.transactionContext)
+            arrangement.resetMlsConversation(
+                newMessageEvent.conversationId,
+                arrangement.transactionContext,
+                MlsResetCause.INVALID_LEAF_NODE_INDEX,
+            )
         }
     }
 
@@ -1068,7 +1073,7 @@ class NewMessageEventHandlerTest {
 
         suspend fun withResetConversationReturning(result: ResetMLSConversationResult) = apply {
             everySuspend {
-                resetMlsConversation(any(), any())
+                resetMlsConversation(any(), any(), any())
             }.returns(result)
         }
 

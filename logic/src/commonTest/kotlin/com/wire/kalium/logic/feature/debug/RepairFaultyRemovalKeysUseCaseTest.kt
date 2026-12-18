@@ -80,7 +80,7 @@ class RepairFaultyRemovalKeysUseCaseTest {
 
         val result = useCase.invoke(TargetedRepairParam("domain", FAULTY_KEY))
 
-        verifySuspend(VerifyMode.not) { arrangement.resetMLSConversationUseCase(any(), any()) }
+        verifySuspend(VerifyMode.not) { arrangement.resetMLSConversationUseCase(any(), transactionContext = any()) }
         assertEquals(RepairResult.Error, result)
     }
 
@@ -95,7 +95,7 @@ class RepairFaultyRemovalKeysUseCaseTest {
         val result = useCase.invoke(TargetedRepairParam("domain", FAULTY_KEY))
 
         verifySuspend(VerifyMode.exactly(1)) { arrangement.conversationRepository.getMLSConversationsByDomain(any()) }
-        verifySuspend(VerifyMode.exactly(1)) { arrangement.resetMLSConversationUseCase(any(), any()) }
+        verifySuspend(VerifyMode.exactly(1)) { arrangement.resetMLSConversationUseCase(any(), transactionContext = any()) }
         assertIs<RepairResult.RepairPerformed>(result)
         assertEquals(1, result.successfullyRepairedConversations)
         assertEquals(0, result.failedRepairs.size)
@@ -132,7 +132,7 @@ class RepairFaultyRemovalKeysUseCaseTest {
 
         val result = useCase.invoke(TargetedRepairParam("domain", FAULTY_KEY))
 
-        verifySuspend(VerifyMode.exactly(1)) { arrangement.resetMLSConversationUseCase(matchingConversation.id, any()) }
+        verifySuspend(VerifyMode.exactly(1)) { arrangement.resetMLSConversationUseCase(matchingConversation.id, transactionContext = any()) }
         assertEquals(RepairResult.Error, result)
     }
 
@@ -147,7 +147,7 @@ class RepairFaultyRemovalKeysUseCaseTest {
         val result = useCase.invoke(TargetedRepairParam("domain", FAULTY_KEY))
 
         verifySuspend(VerifyMode.exactly(1)) { arrangement.conversationRepository.getMLSConversationsByDomain(any()) }
-        verifySuspend(VerifyMode.exactly(1)) { arrangement.resetMLSConversationUseCase(any(), any()) }
+        verifySuspend(VerifyMode.exactly(1)) { arrangement.resetMLSConversationUseCase(any(), transactionContext = any()) }
         assertIs<RepairResult.RepairPerformed>(result)
         assertEquals(0, result.successfullyRepairedConversations)
         assertEquals(1, result.failedRepairs.size)
@@ -178,7 +178,7 @@ class RepairFaultyRemovalKeysUseCaseTest {
         }
 
         suspend fun withResetMLSConversationResult(result: ResetMLSConversationResult) = apply {
-            everySuspend { resetMLSConversationUseCase.invoke(any(), any()) } returns result
+            everySuspend { resetMLSConversationUseCase.invoke(any(), transactionContext = any()) } returns result
         }
 
         suspend fun arrange(): Pair<Arrangement, RepairFaultyRemovalKeysUseCaseImpl> {

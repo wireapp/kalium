@@ -44,6 +44,8 @@ import com.wire.kalium.logic.configuration.UserConfigRepository
 import com.wire.kalium.logic.configuration.notification.NotificationTokenDataSource
 import com.wire.kalium.logic.data.analytics.AnalyticsDataSource
 import com.wire.kalium.logic.data.analytics.AnalyticsRepository
+import com.wire.kalium.logic.data.analytics.MetricObserver
+import com.wire.kalium.logic.data.analytics.SessionMetricObserver
 import com.wire.kalium.logic.data.app.AppDataSource
 import com.wire.kalium.logic.data.app.AppRepository
 import com.wire.kalium.logic.data.asset.AssetDataSource
@@ -668,8 +670,22 @@ public class UserSessionScope internal constructor(
     private val coreCryptoCentralFactory: suspend (String, ByteArray) -> com.wire.kalium.cryptography.CoreCryptoCentral = { root, key ->
         com.wire.kalium.cryptography.coreCryptoCentral(root, key)
     },
+    metricObserver: MetricObserver? = null,
 ) : CoroutineScope {
     private val notificationEventsManager = NotificationEventsManagerImpl()
+
+    @Suppress("TooGenericExceptionCaught")
+    private val sessionMetricObserver = if (metricObserver == null) {
+        SessionMetricObserver.None
+    } else {
+        SessionMetricObserver { event ->
+            try {
+                metricObserver.onMetricEvent(userId, event)
+            } catch (_: Exception) {
+                userScopedLogger.w("Metric event observer failed")
+            }
+        }
+    }
 
     override val coroutineContext: CoroutineContext = SupervisorJob()
 
@@ -1908,7 +1924,8 @@ public class UserSessionScope internal constructor(
             subconversationRepository = subconversationRepository,
             mlsConversationRepository = mlsConversationRepository,
             pendingProposalScheduler = pendingProposalScheduler,
-            selfUserId = userId
+            selfUserId = userId,
+            metricObserver = sessionMetricObserver
         )
 
     private val proteusUnpacker: ProteusMessageUnpacker
@@ -2028,7 +2045,8 @@ public class UserSessionScope internal constructor(
             conversationRepository = conversationRepository,
             mlsConversationRepository = mlsConversationRepository,
             joinExistingMLSConversation = joinExistingMLSConversationUseCase,
-            subconversationRepository = subconversationRepository
+            subconversationRepository = subconversationRepository,
+            metricObserver = sessionMetricObserver
         )
 
     private val mlsRejoinQueue: MLSRejoinQueue by lazy {
@@ -2059,6 +2077,7 @@ public class UserSessionScope internal constructor(
                 resetMLSConversation = resetMlsConversation,
             ),
             mlsRejoinQueue,
+            metricObserver = sessionMetricObserver,
         )
 
     private val newGroupConversationSystemMessagesCreator: NewGroupConversationSystemMessagesCreator
@@ -2746,6 +2765,7 @@ public class UserSessionScope internal constructor(
             KaliumDispatcherImpl,
             userStorage.database.messageTimelineDAO,
             featureSupport,
+            metricObserver = sessionMetricObserver,
         )
     }
 
@@ -3196,6 +3216,7 @@ public class UserSessionScope internal constructor(
             fetchConversationUseCase = fetchConversationUseCase,
             endCallOnMLSReset = endCallOnMLSReset,
             kaliumConfigs = kaliumConfigs,
+            metricObserver = sessionMetricObserver,
         )
 
     public val migrateConversationToMLS: MigrateConversationToMLSUseCase

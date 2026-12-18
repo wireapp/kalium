@@ -35,6 +35,7 @@ import com.wire.kalium.common.logger.kaliumLogger
 import com.wire.kalium.common.logger.logStructuredJson
 import com.wire.kalium.cryptography.CryptoTransactionContext
 import com.wire.kalium.logger.KaliumLogLevel
+import com.wire.kalium.logic.data.analytics.toMlsResetCause
 import com.wire.kalium.logic.data.client.ClientRepository
 import com.wire.kalium.logic.data.client.wrapInMLSContext
 import com.wire.kalium.logic.data.conversation.resetMLSConversation.ResetMLSConversationUseCase
@@ -263,7 +264,7 @@ internal class JoinExistingMLSConversationUseCaseImpl(
                                     leadingMessage = "Reset Conversation after join group failure",
                                     jsonStringKeyValues = conversation.logData(failure)
                                 )
-                                resetMLSConversation(conversation.id, transactionContext).toEither()
+                                resetMLSConversation(conversation.id, transactionContext, failure.toMlsResetCause()).toEither()
                             }
                             else -> {
                                 logger.logStructuredJson(

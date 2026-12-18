@@ -21,6 +21,7 @@ import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.common.functional.right
 import com.wire.kalium.logic.configuration.UserConfigRepository
 import com.wire.kalium.logic.data.MockConversation
+import com.wire.kalium.logic.data.analytics.MetricEvent.MlsResetCause
 import com.wire.kalium.logic.data.conversation.resetMLSConversation.ResetMLSConversationResult
 import com.wire.kalium.logic.data.conversation.resetMLSConversation.ResetMLSConversationUseCase
 import com.wire.kalium.logic.data.id.ConversationId
@@ -48,7 +49,11 @@ class HandleWrongExternalSenderUseCaseTest {
         assertTrue(useCase(arrangement.transactionContext, SELF_DOMAIN_CONVERSATION_ID))
 
         verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.resetMLSConversation(SELF_DOMAIN_CONVERSATION_ID, arrangement.transactionContext)
+            arrangement.resetMLSConversation(
+                SELF_DOMAIN_CONVERSATION_ID,
+                arrangement.transactionContext,
+                MlsResetCause.OTHER,
+            )
         }
     }
 
@@ -68,7 +73,7 @@ class HandleWrongExternalSenderUseCaseTest {
 
         assertFalse(useCase(arrangement.transactionContext, SELF_DOMAIN_CONVERSATION_ID))
 
-        verifySuspend(VerifyMode.not) { arrangement.resetMLSConversation(any(), any()) }
+        verifySuspend(VerifyMode.not) { arrangement.resetMLSConversation(any(), any(), any()) }
     }
 
     @Test
@@ -77,7 +82,7 @@ class HandleWrongExternalSenderUseCaseTest {
 
         assertFalse(useCase(arrangement.transactionContext, REMOTE_CONVERSATION_ID))
 
-        verifySuspend(VerifyMode.not) { arrangement.resetMLSConversation(any(), any()) }
+        verifySuspend(VerifyMode.not) { arrangement.resetMLSConversation(any(), any(), any()) }
     }
 
     @Test
@@ -86,7 +91,7 @@ class HandleWrongExternalSenderUseCaseTest {
 
         assertFalse(useCase(arrangement.transactionContext, SELF_DOMAIN_CONVERSATION_ID))
 
-        verifySuspend(VerifyMode.not) { arrangement.resetMLSConversation(any(), any()) }
+        verifySuspend(VerifyMode.not) { arrangement.resetMLSConversation(any(), any(), any()) }
     }
 
     private class Arrangement : CryptoTransactionProviderArrangement by CryptoTransactionProviderArrangementMokkeryImpl() {
@@ -108,7 +113,7 @@ class HandleWrongExternalSenderUseCaseTest {
         suspend fun arrange(): Pair<Arrangement, HandleWrongExternalSenderUseCase> {
             everySuspend { userConfig.isMlsConversationsResetEnabled() } returns resetEnabled
             everySuspend { conversationRepository.getConversationProtocolInfo(any()) } returns MockConversation.MLS_PROTOCOL_INFO.right()
-            everySuspend { resetMLSConversation(any(), any()) } returns resetResult
+            everySuspend { resetMLSConversation(any(), any(), any()) } returns resetResult
             return this to HandleWrongExternalSenderUseCaseImpl(
                 selfUserId = TestUser.SELF.id,
                 userConfig = userConfig,

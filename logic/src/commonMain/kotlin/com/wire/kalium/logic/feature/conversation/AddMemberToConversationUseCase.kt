@@ -23,6 +23,7 @@ import com.wire.kalium.common.error.MLSFailure
 import com.wire.kalium.common.error.NetworkFailure
 import com.wire.kalium.common.error.wrapNetworkMlsFailureIfApplicable
 import com.wire.kalium.common.functional.fold
+import com.wire.kalium.logic.data.analytics.toMlsResetCause
 import com.wire.kalium.logic.data.conversation.ConversationGroupRepository
 import com.wire.kalium.logic.data.conversation.resetMLSConversation.ResetMLSConversationUseCase
 import com.wire.kalium.logic.data.id.ConversationId
@@ -62,7 +63,7 @@ internal class AddMemberToConversationUseCaseImpl(
                     when (mlsError.cause) {
                         is NetworkFailure.MlsMessageRejectedFailure.InvalidLeafNodeIndex,
                         is NetworkFailure.MlsMessageRejectedFailure.InvalidLeafNodeSignature -> {
-                            resetMLSConversation(conversationId).toEither().fold(
+                            resetMLSConversation(conversationId, recoveryCause = mlsError.toMlsResetCause()).toEither().fold(
                                 {
                                     AddMemberToConversationUseCase.Result.Failure(it)
                                 },

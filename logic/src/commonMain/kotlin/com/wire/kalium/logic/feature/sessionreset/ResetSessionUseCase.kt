@@ -26,6 +26,8 @@ import com.wire.kalium.common.functional.onFailure
 import com.wire.kalium.common.logger.kaliumLogger
 import com.wire.kalium.cryptography.CryptoClientId
 import com.wire.kalium.cryptography.CryptoSessionId
+import com.wire.kalium.logic.data.analytics.MetricEvent
+import com.wire.kalium.logic.data.analytics.SessionMetricObserver
 import com.wire.kalium.logic.data.client.CryptoTransactionProvider
 import com.wire.kalium.logic.data.conversation.ClientId
 import com.wire.kalium.logic.data.id.ConversationId
@@ -50,7 +52,8 @@ internal class ResetSessionUseCaseImpl internal constructor(
     private val sessionResetSender: SessionResetSender,
     private val messageRepository: MessageRepository,
     private val idMapper: IdMapper = MapperProvider.idMapper(),
-    private val dispatchers: KaliumDispatcher = KaliumDispatcherImpl
+    private val dispatchers: KaliumDispatcher = KaliumDispatcherImpl,
+    private val metricObserver: SessionMetricObserver = SessionMetricObserver.None,
 ) : ResetSessionUseCase {
     override suspend operator fun invoke(
         conversationId: ConversationId,
@@ -89,6 +92,7 @@ internal class ResetSessionUseCaseImpl internal constructor(
                 ResetSessionResult.Failure(it)
             }) {
                 kaliumLogger.i("Successfully marked decryption error as resolved")
+                metricObserver.onMetricEvent(MetricEvent.ProteusResetSession)
                 ResetSessionResult.Success
             }
     }

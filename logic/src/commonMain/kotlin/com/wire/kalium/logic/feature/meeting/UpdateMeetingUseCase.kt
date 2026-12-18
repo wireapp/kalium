@@ -28,6 +28,7 @@ import com.wire.kalium.common.functional.onSuccess
 import com.wire.kalium.common.logger.kaliumLogger
 import com.wire.kalium.common.logger.logStructuredJson
 import com.wire.kalium.logger.KaliumLogLevel
+import com.wire.kalium.logic.data.analytics.toMlsResetCause
 import com.wire.kalium.logic.data.client.CryptoTransactionProvider
 import com.wire.kalium.logic.data.conversation.resetMLSConversation.ResetMLSConversationUseCase
 import com.wire.kalium.logic.data.id.ConversationId
@@ -98,6 +99,7 @@ internal class UpdateMeetingUseCaseImpl(
                                             resetMLSConversation(
                                                 conversationId = failure.conversationId,
                                                 transactionContext = transactionContext,
+                                                recoveryCause = failure.reason.toMlsResetCause(),
                                             )
                                         }
 

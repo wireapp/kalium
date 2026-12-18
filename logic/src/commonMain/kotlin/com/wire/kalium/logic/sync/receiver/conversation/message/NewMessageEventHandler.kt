@@ -18,10 +18,14 @@
 
 package com.wire.kalium.logic.sync.receiver.conversation.message
 
+import com.wire.kalium.common.error.ProteusFailure
 import com.wire.kalium.logger.KaliumLogger
 import com.wire.kalium.common.error.MLSFailure
 import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.common.functional.Either
+import com.wire.kalium.logic.data.analytics.MetricEvent
+import com.wire.kalium.logic.data.analytics.SessionMetricObserver
+import com.wire.kalium.logic.data.analytics.toMlsResetCause
 import com.wire.kalium.logic.data.conversation.ClientId
 import com.wire.kalium.logic.data.conversation.Conversation
 import com.wire.kalium.logic.data.event.Event
@@ -76,6 +80,7 @@ internal class NewMessageEventHandlerImpl(
     private val handleWrongExternalSender: HandleWrongExternalSenderUseCase,
     private val rejoinQueue: MLSRejoinQueue,
     private val bufferedMLSMessageRecoveryTracker: BufferedMLSMessageRecoveryTracker = BufferedMLSMessageRecoveryTracker(),
+    private val metricObserver: SessionMetricObserver = SessionMetricObserver.None,
 ) : NewMessageEventHandler {
 
     private val logger by lazy { kaliumLogger.withFeatureId(KaliumLogger.Companion.ApplicationFlow.EVENT_RECEIVER) }
@@ -95,6 +100,9 @@ internal class NewMessageEventHandlerImpl(
                 "messageType" to it.messageTypeDescription,
             )
         }.onFailure {
+            if (it is ProteusFailure) {
+                metricObserver.onMetricEvent(MetricEvent.ProteusDecryptionFailed(it.proteusException.code.name.lowercase()))
+            }
             val logMap = mapOf(
                 "event" to event.toLogMap(),
                 "errorInfo" to "$it",
@@ -190,7 +198,7 @@ internal class NewMessageEventHandlerImpl(
                     MLSMessageFailureResolution.ResetConversation -> {
                         bufferedMLSMessageRecoveryTracker.clear(event.conversationId, event.subconversationId)
                         eventLogger.logFailure(failure, "protocol" to "MLS", "mlsOutcome" to "OUT_OF_SYNC")
-                        resetMLSConversation(event.conversationId, transactionContext)
+                        resetMLSConversation(event.conversationId, transactionContext, failure.toMlsResetCause())
                     }
                 }
             }
