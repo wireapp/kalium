@@ -21,6 +21,7 @@
 package com.wire.kalium.logic.featureFlags
 
 import com.wire.kalium.logic.util.KaliumMockWebsocket
+import com.wire.kalium.network.HttpEngineConfig
 import com.wire.kalium.network.HttpTrafficObserver
 import com.wire.kalium.network.NetworkStateObserver
 import com.wire.kalium.network.utils.TestRequestHandler
@@ -82,4 +83,5 @@ public data class KaliumConfigs(
     // Opt-in hook to observe real HTTP traffic (including bodies) for debugging purposes.
     // See HttpTrafficObserver's documentation for how this differs from KaliumHttpLogger.
     val httpTrafficObserver: HttpTrafficObserver? = null,
+    val httpEngineConfig: HttpEngineConfig = HttpEngineConfig(),
 )

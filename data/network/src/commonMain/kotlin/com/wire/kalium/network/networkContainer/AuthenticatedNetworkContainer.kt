@@ -22,6 +22,7 @@ import com.wire.kalium.logger.KaliumLogger
 import com.wire.kalium.network.AuthenticatedNetworkClient
 import com.wire.kalium.network.AuthenticatedWebSocketClient
 import com.wire.kalium.network.FailableRequests
+import com.wire.kalium.network.HttpEngineConfig
 import com.wire.kalium.network.HttpTrafficObserver
 import com.wire.kalium.network.UnboundNetworkClient
 import com.wire.kalium.network.api.base.authenticated.AccessTokenApi
@@ -180,6 +181,7 @@ interface AuthenticatedNetworkContainer {
             mockWebSocketSession: WebSocketSession?,
             kaliumLogger: KaliumLogger,
             httpTrafficObserver: HttpTrafficObserver? = null,
+            httpEngineConfig: HttpEngineConfig = HttpEngineConfig(),
         ): AuthenticatedNetworkContainer {
 
             KaliumUserAgentProvider.setUserAgent(userAgent)
@@ -192,6 +194,7 @@ interface AuthenticatedNetworkContainer {
                 proxyCredentials = sessionManager.proxyCredentials(),
                 certificatePinning = certificatePinning,
                 httpTrafficObserver = httpTrafficObserver,
+                engineConfig = httpEngineConfig,
             )
 
             return when (val version = sessionManager.serverConfig().metaData.commonApiVersion.version) {

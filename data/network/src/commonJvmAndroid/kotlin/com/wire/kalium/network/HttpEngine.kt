@@ -47,6 +47,7 @@ import java.net.PasswordAuthentication
 import java.net.Proxy
 import java.security.SecureRandom
 import java.security.cert.X509Certificate
+import java.util.concurrent.ExecutorService
 import java.util.concurrent.TimeUnit
 import javax.net.ssl.SSLContext
 import javax.net.ssl.TrustManager
@@ -64,11 +65,12 @@ actual fun defaultHttpEngine(
     ignoreSSLCertificates: Boolean,
     certificatePinning: CertificatePinning,
     httpTrafficObserver: HttpTrafficObserver?,
+    engineConfig: HttpEngineConfig,
 ): HttpClientEngine = OkHttp.create {
     buildOkhttpClient {
         connectionSpecs(supportedConnectionSpecs())
         connectionPool(ConnectionPool(MAX_IDLE_CONNECTIONS, IDLE_CONNECTION_KEEP_ALIVE_TIME_MINUTES, TimeUnit.MINUTES))
-        dispatcher(Dispatcher().apply { maxRequestsPerHost = MAX_REQUESTS_PER_HOST })
+        dispatcher(callDispatcher(engineConfig.callExecutor))
 
         if (certificatePinning.isNotEmpty() && !ignoreSSLCertificates) {
             val certPinner = CertificatePinner.Builder().apply {
@@ -223,4 +225,14 @@ private fun OkHttpClient.Builder.ignoreAllSSLErrors() {
 fun supportedConnectionSpecs(): List<ConnectionSpec> {
     val wireSpec = ConnectionSpec.Builder(ConnectionSpec.RESTRICTED_TLS).build()
     return listOf(wireSpec)
+}
+
+private fun callDispatcher(executor: ExecutorService?): Dispatcher =
+    (if (executor == null) Dispatcher() else Dispatcher(executor.ignoringShutdown()))
+        .apply { maxRequestsPerHost = MAX_REQUESTS_PER_HOST }
+
+// Ktor shuts the engine's executor down when the engine closes, but a shared executor belongs to its owner.
+private fun ExecutorService.ignoringShutdown(): ExecutorService = object : ExecutorService by this {
+    override fun shutdown() = Unit
+    override fun shutdownNow(): MutableList<Runnable> = mutableListOf()
 }

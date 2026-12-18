@@ -18,6 +18,7 @@
 
 package com.wire.kalium.network.networkContainer
 
+import com.wire.kalium.network.HttpEngineConfig
 import com.wire.kalium.network.HttpTrafficObserver
 import com.wire.kalium.network.UnboundNetworkClient
 import com.wire.kalium.network.api.base.unbound.acme.ACMEApi
@@ -56,6 +57,7 @@ internal class UnboundNetworkClientProviderImpl(
     }
 }
 
+@Suppress("LongParameterList")
 class UnboundNetworkContainerCommon(
     userAgent: String,
     ignoreSSLCertificates: Boolean,
@@ -63,6 +65,7 @@ class UnboundNetworkContainerCommon(
     mockEngine: HttpClientEngine?,
     val developmentApiEnabled: Boolean,
     httpTrafficObserver: HttpTrafficObserver? = null,
+    httpEngineConfig: HttpEngineConfig = HttpEngineConfig(),
 ) : UnboundNetworkContainer,
     UnboundNetworkClientProvider by UnboundNetworkClientProviderImpl(
         userAgent,
@@ -72,6 +75,7 @@ class UnboundNetworkContainerCommon(
             serverConfigDTOApiProxy = null,
             ignoreSSLCertificates = ignoreSSLCertificates,
             httpTrafficObserver = httpTrafficObserver,
+            engineConfig = httpEngineConfig,
         )
     ) {
     override val serverConfigApi: ServerConfigApi get() = ServerConfigApiImpl(unboundNetworkClient)

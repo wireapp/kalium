@@ -29,4 +29,5 @@ expect fun defaultHttpEngine(
     ignoreSSLCertificates: Boolean = false,
     certificatePinning: CertificatePinning,
     httpTrafficObserver: HttpTrafficObserver? = null,
+    engineConfig: HttpEngineConfig = HttpEngineConfig(),
 ): HttpClientEngine
