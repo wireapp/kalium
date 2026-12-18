@@ -16,20 +16,20 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
 
-package com.wire.kalium.api.v2
+package com.wire.kalium.api.v0
 
 import com.wire.kalium.api.ApiTest
 import com.wire.kalium.mocks.extensions.toJsonString
 import com.wire.kalium.mocks.mocks.asset.AssetMocks
 import com.wire.kalium.network.AuthenticatedNetworkClient
-import com.wire.kalium.network.kaliumLogger
 import com.wire.kalium.network.api.authenticated.asset.AssetMetadataRequest
 import com.wire.kalium.network.api.base.authenticated.asset.AssetApi
 import com.wire.kalium.network.api.model.AssetId
 import com.wire.kalium.network.api.model.AssetRetentionType
 import com.wire.kalium.network.api.model.UserId
-import com.wire.kalium.network.api.v2.authenticated.AssetApiV2
+import com.wire.kalium.network.api.v0.authenticated.AssetApiV0
 import com.wire.kalium.network.exceptions.KaliumException
+import com.wire.kalium.network.kaliumLogger
 import com.wire.kalium.network.utils.NetworkResponse
 import com.wire.kalium.network.utils.isSuccessful
 import io.ktor.client.engine.mock.MockEngine
@@ -37,9 +37,17 @@ import io.ktor.client.engine.mock.respond
 import io.ktor.client.engine.mock.toByteArray
 import io.ktor.client.plugins.auth.providers.BearerAuthProvider
 import io.ktor.client.plugins.auth.providers.BearerTokens
-import io.ktor.http.headersOf
+import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.headersOf
 import io.ktor.utils.io.ByteReadChannel
+import kotlin.test.Test
+import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertTrue
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.sync.Mutex
@@ -50,15 +58,56 @@ import okio.Path.Companion.toPath
 import okio.Source
 import okio.blackholeSink
 import okio.fakefilesystem.FakeFileSystem
-import kotlin.test.Test
-import kotlin.test.assertContentEquals
-import kotlin.test.assertEquals
-import kotlin.test.assertFalse
-import kotlin.test.assertTrue
 
-internal class AssetApiV2Test : ApiTest() {
+internal class AssetApiV0Test : ApiTest() {
 
     private val userId: UserId = UserId("user_id", "domain")
+
+    @Test
+    fun givenAnInvalidAssetDownloadApiRequest_whenCallingTheAssetDownloadApiEndpoint_theResponseShouldContainAnError() = runTest {
+        // Given
+        val apiPath = "$PATH_ASSETS/$ASSET_DOMAIN/$ASSET_KEY"
+        val networkClient = mockAuthenticatedNetworkClient(
+            responseBody = AssetMocks.invalid.toJsonString(),
+            statusCode = HttpStatusCode.BadRequest,
+            assertion = {
+                assertGet()
+                assertNoQueryParams()
+                assertAuthorizationHeaderExist()
+                assertPathEqual(apiPath)
+            }
+        )
+
+        // When
+        val assetApi: AssetApi = AssetApiV0(networkClient, userId)
+        val response = assetApi.downloadAsset(assetId.value, assetId.domain, ASSET_TOKEN, tempFileSink)
+        assertIs<NetworkResponse.Error>(response)
+        assertIs<KaliumException.InvalidRequestError>(response.kException)
+    }
+
+    @Test
+    fun givenAValidAssetDownloadApiRequest_whenCallingTheAssetDownloadWithoutADomain_theRequestShouldBeConfiguredWithSelfDomain() = runTest {
+        // Given
+        val downloadedAsset = ByteArray(16)
+        val networkClient = mockAuthenticatedNetworkClient(
+            responseBody = downloadedAsset,
+            statusCode = HttpStatusCode.OK,
+            assertion = {
+                assertGet()
+                assertNoQueryParams()
+                assertAuthorizationHeaderExist()
+                assertHeaderExist(HEADER_ASSET_TOKEN)
+                assertPathEqual("$PATH_ASSETS/${userId.domain}/$ASSET_KEY")
+            },
+            headers = mapOf(HttpHeaders.ContentType to ContentType.Application.OctetStream.toString())
+        )
+
+        // When
+        val assetApi: AssetApi = AssetApiV0(networkClient, userId)
+        val assetIdFallback = assetId.copy(domain = "")
+        val response = assetApi.downloadAsset(assetIdFallback.value, assetIdFallback.domain, ASSET_TOKEN, tempFileSink)
+        assertIs<NetworkResponse.Success<Unit>>(response)
+    }
 
     @Test
     fun concurrentUploadsReplayCompleteBodiesAfterAuthenticationChallenge() = runTest {
@@ -98,7 +147,7 @@ internal class AssetApiV2Test : ApiTest() {
             kaliumLogger = kaliumLogger
         )
         try {
-            val api = AssetApiV2(client, userId)
+            val api = AssetApiV0(client, userId)
             (0 until 6).map { index ->
                 async {
                     val payload = "fixture-asset-$index".encodeToByteArray()
@@ -143,7 +192,7 @@ internal class AssetApiV2Test : ApiTest() {
         )
 
         // When
-        val assetApi: AssetApi = AssetApiV2(networkClient, userId)
+        val assetApi: AssetApi = AssetApiV0(networkClient, userId)
         val response = assetApi.uploadAsset(assetMetadata, encryptedDataSource, encryptedData.size.toLong())
 
         // Then
@@ -170,7 +219,7 @@ internal class AssetApiV2Test : ApiTest() {
         )
 
         // When
-        val assetApi: AssetApi = AssetApiV2(networkClient, userId)
+        val assetApi: AssetApi = AssetApiV0(networkClient, userId)
         val response = assetApi.uploadAsset(assetMetadata, encryptedDataSource, encryptedData.size.toLong())
 
         // Then
@@ -196,12 +245,13 @@ internal class AssetApiV2Test : ApiTest() {
         )
 
         // When
-        val assetApi: AssetApi = AssetApiV2(networkClient, userId)
+        val assetApi: AssetApi = AssetApiV0(networkClient, userId)
         val response = assetApi.downloadAsset(assetId.value, assetId.domain, ASSET_TOKEN, tempFileSink)
+        assertIs<NetworkResponse.Success<Unit>>(response)
     }
 
     @Test
-    fun givenAValidAssetDeleteApiRequest_whenCallingTheAssetDeleteWithoutADomain_thenRequestShouldBeConfiguredToV3Fallback() = runTest {
+    fun givenAValidAssetDeleteApiRequest_whenCallingTheAssetDeleteWithoutADomain_thenRequestShouldBeConfiguredWithSelfDomain() = runTest {
         // Given
         val mockedBody = ByteArray(16)
         val networkClient = mockAuthenticatedNetworkClient(
@@ -212,13 +262,13 @@ internal class AssetApiV2Test : ApiTest() {
                 assertNoQueryParams()
                 assertAuthorizationHeaderExist()
                 assertHeaderExist(HEADER_ASSET_TOKEN)
-                assertPathEqual("$PATH_ASSETS/$ASSET_DOMAIN/$ASSET_KEY")
+                assertPathEqual("$PATH_ASSETS/${userId.domain}/$ASSET_KEY")
             }
         )
 
         // When
-        val assetApi: AssetApi = AssetApiV2(networkClient, userId)
-        val assetIdFallback = assetId
+        val assetApi: AssetApi = AssetApiV0(networkClient, userId)
+        val assetIdFallback = assetId.copy(domain = "")
         val response = assetApi.deleteAsset(assetIdFallback.value, assetIdFallback.domain, ASSET_TOKEN)
 
         // Then

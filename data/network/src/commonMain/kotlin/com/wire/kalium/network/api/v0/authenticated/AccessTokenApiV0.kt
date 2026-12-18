@@ -27,14 +27,18 @@ import com.wire.kalium.network.utils.flatMap
 import com.wire.kalium.network.utils.wrapRequest
 import io.ktor.client.HttpClient
 import io.ktor.client.request.header
+import io.ktor.client.request.parameter
 import io.ktor.client.request.post
 import io.ktor.http.HttpHeaders
 
-internal open class AccessTokenApiV0(private val httpClient: HttpClient) : AccessTokenApi {
+internal open class AccessTokenApiV0 internal constructor(
+    private val httpClient: HttpClient
+) : AccessTokenApi {
     override suspend fun getToken(refreshToken: String, clientId: String?): NetworkResponse<Pair<AccessTokenDTO, RefreshTokenDTO?>> =
         wrapRequest<AccessTokenDTO> {
             httpClient.post(PATH_ACCESS) {
                 header(HttpHeaders.Cookie, "${RefreshTokenProperties.COOKIE_NAME}=$refreshToken")
+                parameter(CLIENT_ID_QUERY_KEY, clientId)
             }
         }.flatMap { accessTokenResponse ->
             accessTokenResponse.cookies[RefreshTokenProperties.COOKIE_NAME].let { newRefreshToken ->
@@ -54,5 +58,6 @@ internal open class AccessTokenApiV0(private val httpClient: HttpClient) : Acces
 
     private companion object {
         const val PATH_ACCESS = "access"
+        const val CLIENT_ID_QUERY_KEY = "client_id"
     }
 }

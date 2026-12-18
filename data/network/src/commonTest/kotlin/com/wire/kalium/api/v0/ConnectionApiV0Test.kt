@@ -16,7 +16,7 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
 
-package com.wire.kalium.api.v4
+package com.wire.kalium.api.v0
 
 import com.wire.kalium.api.ApiTest
 import com.wire.kalium.mocks.extensions.toJsonString
@@ -25,7 +25,7 @@ import com.wire.kalium.mocks.responses.ErrorResponseJson
 import com.wire.kalium.network.api.model.GenericAPIErrorResponse
 import com.wire.kalium.network.api.model.FederationErrorResponse
 import com.wire.kalium.network.api.model.UserId
-import com.wire.kalium.network.api.v4.authenticated.ConnectionApiV4
+import com.wire.kalium.network.api.v0.authenticated.ConnectionApiV0
 import com.wire.kalium.network.exceptions.FederationError
 import com.wire.kalium.network.utils.isSuccessful
 import io.ktor.http.HttpStatusCode
@@ -36,7 +36,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
-internal class ConnectionApiV4Test : ApiTest() {
+internal class ConnectionApiV0Test : ApiTest() {
 
     @Test
     fun givenACreationRequest_whenRequestingAConnectionWithAnUser_thenShouldReturnsACorrectConnectionResponse() =
@@ -53,7 +53,7 @@ internal class ConnectionApiV4Test : ApiTest() {
                 }
             )
             // when
-            val connectionApi = ConnectionApiV4(httpClient)
+            val connectionApi = ConnectionApiV0(httpClient)
             val response = connectionApi.createConnection(userId)
 
             // then
@@ -84,7 +84,7 @@ internal class ConnectionApiV4Test : ApiTest() {
                 }
             )
             // when
-            val connectionApi = ConnectionApiV4(httpClient)
+            val connectionApi = ConnectionApiV0(httpClient)
             val response = connectionApi.createConnection(userId)
 
             // then

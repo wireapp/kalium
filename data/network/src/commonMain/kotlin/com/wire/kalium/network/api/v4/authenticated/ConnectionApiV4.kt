@@ -19,29 +19,8 @@
 package com.wire.kalium.network.api.v4.authenticated
 
 import com.wire.kalium.network.AuthenticatedNetworkClient
-import com.wire.kalium.network.api.authenticated.connection.ConnectionDTO
-import com.wire.kalium.network.api.authenticated.connection.ConnectionStateDTO
-import com.wire.kalium.network.api.authenticated.connection.UpdateConnectionRequest
-import com.wire.kalium.network.api.model.UserId
 import com.wire.kalium.network.api.v3.authenticated.ConnectionApiV3
-import com.wire.kalium.network.utils.NetworkResponse
-import com.wire.kalium.network.utils.wrapRequest
-import io.ktor.client.request.post
-import io.ktor.client.request.put
-import io.ktor.client.request.setBody
 
 internal open class ConnectionApiV4 internal constructor(
     authenticatedNetworkClient: AuthenticatedNetworkClient
-) : ConnectionApiV3(authenticatedNetworkClient) {
-
-    override suspend fun createConnection(userId: UserId): NetworkResponse<ConnectionDTO> = wrapRequest {
-        httpClient.post("$PATH_CONNECTIONS_ENDPOINTS/${userId.domain}/${userId.value}")
-    }
-
-    override suspend fun updateConnection(userId: UserId, connectionStatus: ConnectionStateDTO): NetworkResponse<ConnectionDTO> =
-        wrapRequest {
-            httpClient.put("$PATH_CONNECTIONS_ENDPOINTS/${userId.domain}/${userId.value}") {
-                setBody(UpdateConnectionRequest(connectionStatus))
-            }
-        }
-}
+) : ConnectionApiV3(authenticatedNetworkClient)

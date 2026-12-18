@@ -19,11 +19,11 @@
 package com.wire.kalium.network.api.v0.authenticated
 
 import com.wire.kalium.network.AuthenticatedNetworkClient
-import com.wire.kalium.network.api.base.authenticated.connection.ConnectionApi
 import com.wire.kalium.network.api.authenticated.connection.ConnectionDTO
 import com.wire.kalium.network.api.authenticated.connection.ConnectionResponse
 import com.wire.kalium.network.api.authenticated.connection.ConnectionStateDTO
 import com.wire.kalium.network.api.authenticated.connection.UpdateConnectionRequest
+import com.wire.kalium.network.api.base.authenticated.connection.ConnectionApi
 import com.wire.kalium.network.api.model.PaginationRequest
 import com.wire.kalium.network.api.model.UserId
 import com.wire.kalium.network.utils.NetworkResponse
@@ -45,10 +45,9 @@ internal open class ConnectionApiV0 internal constructor(private val authenticat
             }
         }
 
-    override suspend fun createConnection(userId: UserId): NetworkResponse<ConnectionDTO> =
-        wrapRequest {
-            httpClient.post("$PATH_CONNECTIONS_ENDPOINTS/${userId.domain}/${userId.value}")
-        }
+    override suspend fun createConnection(userId: UserId): NetworkResponse<ConnectionDTO> = wrapRequest {
+        httpClient.post("$PATH_CONNECTIONS_ENDPOINTS/${userId.domain}/${userId.value}")
+    }
 
     override suspend fun updateConnection(userId: UserId, connectionStatus: ConnectionStateDTO): NetworkResponse<ConnectionDTO> =
         wrapRequest {

@@ -28,18 +28,7 @@ import com.wire.kalium.network.api.authenticated.notification.EventResponseToSto
 import com.wire.kalium.network.api.authenticated.notification.NotificationResponse
 import com.wire.kalium.network.api.base.authenticated.notification.NotificationApi
 import com.wire.kalium.network.api.base.authenticated.notification.WebSocketEvent
-import com.wire.kalium.network.api.model.GenericAPIErrorResponse
 import com.wire.kalium.network.api.unbound.configuration.ServerConfigDTO
-import com.wire.kalium.network.api.v0.authenticated.NotificationApiV0.Hardcoded.NOTIFICATIONS_4O4_ERROR
-import com.wire.kalium.network.api.v0.authenticated.NotificationApiV0.V0.CLIENT_QUERY_KEY
-import com.wire.kalium.network.api.v0.authenticated.NotificationApiV0.V0.MINIMUM_QUERY_SIZE
-import com.wire.kalium.network.api.v0.authenticated.NotificationApiV0.V0.MIN_API_VERSION_CONSUMABLE_EVENTS
-import com.wire.kalium.network.api.v0.authenticated.NotificationApiV0.V0.PATH_AWAIT
-import com.wire.kalium.network.api.v0.authenticated.NotificationApiV0.V0.PATH_LAST
-import com.wire.kalium.network.api.v0.authenticated.NotificationApiV0.V0.PATH_NOTIFICATIONS
-import com.wire.kalium.network.api.v0.authenticated.NotificationApiV0.V0.SINCE_QUERY_KEY
-import com.wire.kalium.network.api.v0.authenticated.NotificationApiV0.V0.SIZE_QUERY_KEY
-import com.wire.kalium.network.exceptions.KaliumException
 import com.wire.kalium.network.kaliumLogger
 import com.wire.kalium.network.tools.KtxSerializer
 import com.wire.kalium.network.utils.NetworkResponse
@@ -98,19 +87,11 @@ internal open class NotificationApiV0 internal constructor(
         querySize: Int,
         queryClient: String?,
         querySince: String?
-    ): NetworkResponse<NotificationResponse> {
-        return wrapRequest(customErrorInterceptor = {
-            if (it.status.value != HttpStatusCode.NotFound.value) null
-            else {
-                // In case of 404, we ignore the content completely and fallback to a 404 response to match API V3
-                NetworkResponse.Error(KaliumException.InvalidRequestError(NOTIFICATIONS_4O4_ERROR))
-            }
-        }) {
-            httpClient.get(PATH_NOTIFICATIONS) {
-                parameter(SIZE_QUERY_KEY, querySize)
-                queryClient?.let { parameter(CLIENT_QUERY_KEY, it) }
-                querySince?.let { parameter(SINCE_QUERY_KEY, it) }
-            }
+    ): NetworkResponse<NotificationResponse> = wrapRequest {
+        httpClient.get(PATH_NOTIFICATIONS) {
+            parameter(SIZE_QUERY_KEY, querySize)
+            queryClient?.let { parameter(CLIENT_QUERY_KEY, it) }
+            querySince?.let { parameter(SINCE_QUERY_KEY, it) }
         }
     }
 
@@ -191,7 +172,7 @@ internal open class NotificationApiV0 internal constructor(
             cause is io.ktor.utils.io.CancellationException
     }
 
-    protected object V0 {
+    protected companion object {
         const val PATH_AWAIT = "await"
         const val PATH_EVENTS = "events"
         const val PATH_NOTIFICATIONS = "notifications"
@@ -207,13 +188,5 @@ internal open class NotificationApiV0 internal constructor(
          */
         const val MINIMUM_QUERY_SIZE = 100
         const val MIN_API_VERSION_CONSUMABLE_EVENTS = 9
-    }
-
-    internal object Hardcoded {
-        val NOTIFICATIONS_4O4_ERROR = GenericAPIErrorResponse(
-            code = HttpStatusCode.NotFound.value,
-            message = "Event or client not found",
-            label = "missing_events_or_client_(hardcoded_v0_response)"
-        )
     }
 }
