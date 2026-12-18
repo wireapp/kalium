@@ -18,6 +18,7 @@
 
 package com.wire.kalium.network.networkContainer
 
+import com.wire.kalium.network.WireClientInfo
 import com.wire.kalium.network.api.base.unauthenticated.appVersioning.AppVersioningApi
 import com.wire.kalium.network.api.base.unauthenticated.appVersioning.AppVersioningApiImpl
 import com.wire.kalium.network.api.base.unauthenticated.domainLookup.DomainLookupApi
@@ -48,10 +49,12 @@ internal class UnauthenticatedNetworkContainerImpl(
     engine: HttpClientEngine,
     backendLinks: ServerConfigDTO,
     developmentApiEnabled: Boolean,
+    wireClientInfo: WireClientInfo? = null,
 ) : UnauthenticatedNetworkContainer,
     UnauthenticatedNetworkClientProvider by UnauthenticatedNetworkClientProviderImpl(
         backendLinks,
-        engine
+        engine,
+        wireClientInfo,
     ) {
 
     override val loginApi: LoginApi by lazy { LoginApiV5(unauthenticatedNetworkClient) }

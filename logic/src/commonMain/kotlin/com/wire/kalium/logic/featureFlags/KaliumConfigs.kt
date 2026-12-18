@@ -23,6 +23,7 @@ package com.wire.kalium.logic.featureFlags
 import com.wire.kalium.logic.util.KaliumMockWebsocket
 import com.wire.kalium.network.HttpTrafficObserver
 import com.wire.kalium.network.NetworkStateObserver
+import com.wire.kalium.network.WireClientInfo
 import com.wire.kalium.network.utils.TestRequestHandler
 import com.wire.kalium.util.InternalKaliumApi
 import kotlin.time.Duration
@@ -82,4 +83,6 @@ public data class KaliumConfigs(
     // Opt-in hook to observe real HTTP traffic (including bodies) for debugging purposes.
     // See HttpTrafficObserver's documentation for how this differs from KaliumHttpLogger.
     val httpTrafficObserver: HttpTrafficObserver? = null,
+    // App identity for Wire backends; null sends no Wire-Client headers.
+    val wireClientInfo: WireClientInfo? = null,
 )

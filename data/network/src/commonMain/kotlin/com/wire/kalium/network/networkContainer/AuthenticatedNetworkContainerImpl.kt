@@ -19,6 +19,7 @@
 package com.wire.kalium.network.networkContainer
 
 import com.wire.kalium.logger.KaliumLogger
+import com.wire.kalium.network.WireClientInfo
 import com.wire.kalium.network.api.base.authenticated.AccessTokenApi
 import com.wire.kalium.network.api.base.authenticated.CallApi
 import com.wire.kalium.network.api.base.authenticated.ServerTimeApi
@@ -102,6 +103,7 @@ internal class AuthenticatedNetworkContainerImpl(
     ownsEngine: Boolean,
     mockWebSocketSession: WebSocketSession?,
     kaliumLogger: KaliumLogger,
+    wireClientInfo: WireClientInfo? = null,
 ) : AuthenticatedNetworkContainer,
     AuthenticatedHttpClientProvider by AuthenticatedHttpClientProviderImpl(
         sessionManager = sessionManager,
@@ -109,6 +111,7 @@ internal class AuthenticatedNetworkContainerImpl(
         engine = engine,
         ownsEngine = ownsEngine,
         kaliumLogger = kaliumLogger,
+        wireClientInfo = wireClientInfo,
         webSocketSessionProvider = if (mockWebSocketSession != null) {
             { _, _ -> mockWebSocketSession }
         } else {

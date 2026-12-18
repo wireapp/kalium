@@ -26,6 +26,7 @@ import com.wire.kalium.network.FailableRequests
 import com.wire.kalium.network.HttpTrafficObserver
 import com.wire.kalium.network.SupportedApiVersions
 import com.wire.kalium.network.UnboundNetworkClient
+import com.wire.kalium.network.WireClientInfo
 import com.wire.kalium.network.api.base.authenticated.AccessTokenApi
 import com.wire.kalium.network.api.base.authenticated.CallApi
 import com.wire.kalium.network.api.base.authenticated.GiphyApi
@@ -163,6 +164,7 @@ interface AuthenticatedNetworkContainer {
             mockWebSocketSession: WebSocketSession?,
             kaliumLogger: KaliumLogger,
             httpTrafficObserver: HttpTrafficObserver? = null,
+            wireClientInfo: WireClientInfo? = null,
         ): AuthenticatedNetworkContainer {
             val config = sessionManager.serverConfig()
             val version = config.metaData.commonApiVersion.version
@@ -184,6 +186,7 @@ interface AuthenticatedNetworkContainer {
                 ownsEngine = mockEngine == null,
                 mockWebSocketSession = mockWebSocketSession,
                 kaliumLogger = kaliumLogger,
+                wireClientInfo = wireClientInfo,
             )
         }
     }
@@ -215,6 +218,7 @@ internal class AuthenticatedHttpClientProviderImpl(
     private val ownsEngine: Boolean,
     private val webSocketSessionProvider: ((HttpClient, String) -> WebSocketSession)?,
     private val kaliumLogger: KaliumLogger,
+    private val wireClientInfo: WireClientInfo? = null,
 ) : AuthenticatedHttpClientProvider {
 
     override suspend fun clearCachedToken() {
@@ -254,7 +258,8 @@ internal class AuthenticatedHttpClientProviderImpl(
             engine,
             sessionManager.serverConfig(),
             bearerAuthProvider,
-            kaliumLogger
+            kaliumLogger,
+            wireClientInfo = wireClientInfo,
         ).also { failableRequests.install(it.httpClient) }
     }
     private val websocketClientDelegate = lazy {
@@ -263,7 +268,8 @@ internal class AuthenticatedHttpClientProviderImpl(
             bearerAuthProvider,
             sessionManager.serverConfig(),
             kaliumLogger,
-            webSocketSessionProvider
+            wireClientInfo,
+            webSocketSessionProvider,
         )
     }
     private val networkClientWithoutCompressionDelegate = lazy {
@@ -272,7 +278,8 @@ internal class AuthenticatedHttpClientProviderImpl(
             sessionManager.serverConfig(),
             bearerAuthProvider,
             kaliumLogger,
-            installCompression = false
+            installCompression = false,
+            wireClientInfo = wireClientInfo,
         ).also { failableRequests.install(it.httpClient) }
     }
     private val sftNetworkClientDelegate = lazy { UnboundNetworkClient(engine) }
