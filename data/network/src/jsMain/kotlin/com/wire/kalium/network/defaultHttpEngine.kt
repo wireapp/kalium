@@ -30,6 +30,7 @@ actual fun defaultHttpEngine(
     ignoreSSLCertificates: Boolean,
     certificatePinning: CertificatePinning,
     httpTrafficObserver: HttpTrafficObserver?,
+    engineConfig: HttpEngineConfig,
 ): HttpClientEngine {
     // Not implemented on JS: this hook is currently only wired up on JVM/Android.
     if (serverConfigDTOApiProxy != null || proxyCredentials != null) {

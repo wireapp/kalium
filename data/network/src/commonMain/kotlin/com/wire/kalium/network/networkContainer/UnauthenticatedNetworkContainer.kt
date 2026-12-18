@@ -18,6 +18,7 @@
 
 package com.wire.kalium.network.networkContainer
 
+import com.wire.kalium.network.HttpEngineConfig
 import com.wire.kalium.network.HttpTrafficObserver
 import com.wire.kalium.network.UnauthenticatedNetworkClient
 import com.wire.kalium.network.api.base.unauthenticated.appVersioning.AppVersioningApi
@@ -75,6 +76,7 @@ interface UnauthenticatedNetworkContainer {
             certificatePinning: CertificatePinning,
             mockEngine: HttpClientEngine?,
             httpTrafficObserver: HttpTrafficObserver? = null,
+            httpEngineConfig: HttpEngineConfig = HttpEngineConfig(),
         ): UnauthenticatedNetworkContainer {
 
             KaliumUserAgentProvider.setUserAgent(userAgent)
@@ -87,6 +89,7 @@ interface UnauthenticatedNetworkContainer {
                 proxyCredentials = proxyCredentials,
                 certificatePinning = certificatePinning,
                 httpTrafficObserver = httpTrafficObserver,
+                engineConfig = httpEngineConfig,
             )
 
             return when (serverConfigDTO.metaData.commonApiVersion.version) {
