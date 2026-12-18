@@ -5678,12 +5678,7 @@ public final class com/wire/kalium/logic/feature/keypackage/MLSKeyPackageCountRe
 }
 
 public abstract interface class com/wire/kalium/logic/feature/keypackage/MLSKeyPackageCountUseCase {
-	public abstract fun invoke (ZLkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public static synthetic fun invoke$default (Lcom/wire/kalium/logic/feature/keypackage/MLSKeyPackageCountUseCase;ZLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
-}
-
-public final class com/wire/kalium/logic/feature/keypackage/MLSKeyPackageCountUseCase$DefaultImpls {
-	public static synthetic fun invoke$default (Lcom/wire/kalium/logic/feature/keypackage/MLSKeyPackageCountUseCase;ZLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public abstract fun invoke (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public final class com/wire/kalium/logic/feature/keypackage/ResetMLSKeyPackagesResult$Failure : com/wire/kalium/logic/feature/keypackage/ResetMLSKeyPackagesResult {

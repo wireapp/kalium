@@ -36,8 +36,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlin.time.Duration.Companion.hours
 
-// Other clients claim this client's key packages without the local count changing, so check the backend count at the
-// first live sync an hour after the last check.
+// Other clients can claim packages without changing our local count. Check the backend on the first
+// live sync each hour. Welcomes and MLS migration changes schedule an immediate check.
 internal val KEY_PACKAGE_COUNT_CHECK_DURATION = 1.hours
 
 /**
@@ -53,7 +53,6 @@ internal class KeyPackageManagerImpl(
     private val incrementalSyncRepository: IncrementalSyncRepository,
     private val clientRepository: Lazy<ClientRepository>,
     private val refillKeyPackagesUseCase: Lazy<RefillKeyPackagesUseCase>,
-    private val keyPackageCountUseCase: Lazy<MLSKeyPackageCountUseCase>,
     private val timestampKeyRepository: Lazy<TimestampKeyRepository>,
     kaliumDispatcher: KaliumDispatcher = KaliumDispatcherImpl
 ) : KeyPackageManager {
@@ -69,6 +68,9 @@ internal class KeyPackageManagerImpl(
 
     // Batches commit separately, so without this two refills could read the same count and both top up.
     private val refillMutex = Mutex()
+
+    // A scheduled check can fail while the last successful check is still recent. Guarded by refillMutex.
+    private var retryOnNextLiveSync = false
 
     init {
         refillKeyPackageJob = refillKeyPackagesScope.launch {
@@ -90,9 +92,11 @@ internal class KeyPackageManagerImpl(
     private suspend fun refillKeyPackagesIfNeeded(forceCheck: Boolean) {
         if (!hasRegisteredMLSClient()) return
         refillMutex.withLock {
-            if (forceCheck || isBackendCountCheckDue() || localCountNeedsRefill()) {
+            if (forceCheck || retryOnNextLiveSync || isBackendCountCheckDue()) {
                 kaliumLogger.i("Checking if we need to refill key packages")
-                when (val result = refillKeyPackagesUseCase.value()) {
+                val result = refillKeyPackagesUseCase.value()
+                retryOnNextLiveSync = result is RefillKeyPackagesResult.Failure
+                when (result) {
                     is RefillKeyPackagesResult.Success -> timestampKeyRepository.value.reset(LAST_KEY_PACKAGE_COUNT_CHECK)
                     is RefillKeyPackagesResult.Failure -> kaliumLogger.w("Error while refilling key packages: ${result.failure}")
                 }
@@ -105,11 +109,4 @@ internal class KeyPackageManagerImpl(
 
     private suspend fun hasRegisteredMLSClient(): Boolean =
         featureSupport.isMLSSupported && clientRepository.value.hasRegisteredMLSClient().getOrElse(false)
-
-    private suspend fun localCountNeedsRefill(): Boolean =
-        when (val result = keyPackageCountUseCase.value(fromAPI = false)) {
-            is MLSKeyPackageCountResult.Success -> result.needsRefill
-            // if that fails, during the next sync we will check again! so it doesn't matter to skip one time!
-            else -> false
-        }
 }

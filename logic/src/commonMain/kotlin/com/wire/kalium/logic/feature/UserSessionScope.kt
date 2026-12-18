@@ -1752,7 +1752,6 @@ public class UserSessionScope internal constructor(
         incrementalSyncRepository,
         lazy { clientRepository },
         lazy { client.refillKeyPackages },
-        lazy { client.mlsKeyPackageCountUseCase },
         lazy { users.timestampKeyRepository }
     )
 
