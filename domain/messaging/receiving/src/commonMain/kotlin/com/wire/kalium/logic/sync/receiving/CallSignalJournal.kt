@@ -462,13 +462,12 @@ private fun CallSignalRecord.requestSession(type: String): String? = runCatching
     json["sessid"]?.jsonPrimitive?.takeIf { it.isString }?.content?.takeIf { it.isNotBlank() }
 }.getOrNull()
 
-private const val MILLISECONDS_PER_SECOND = 1000L
 private fun CallSignalJournalState.retiringOlderPresentations(source: CallSignalRecord): List<CallPresentationRecord> {
     if (presentations.any { it.id == source.id && it.endReason != null }) return presentations
     return presentations.map { previous ->
-        if (previous.ringing && previous.conversationValue == source.conversationValue &&
-            previous.conversationDomain == source.conversationDomain && previous.startTimeMillis < source.timeMillis
-        ) {
+        val sameConversation = previous.conversationValue == source.conversationValue &&
+            previous.conversationDomain == source.conversationDomain
+        if (previous.ringing && sameConversation && previous.startTimeMillis < source.timeMillis) {
             previous.copy(ringing = false, endReason = SUPERSEDED_REASON)
         } else {
             previous
@@ -476,6 +475,7 @@ private fun CallSignalJournalState.retiringOlderPresentations(source: CallSignal
     }
 }
 
+private const val MILLISECONDS_PER_SECOND = 1000L
 private const val SUPERSEDED_REASON = 0 // AVS WCALL_REASON_NORMAL
 private const val CANCELLED_REASON = 4 // AVS WCALL_REASON_CANCELED
 
