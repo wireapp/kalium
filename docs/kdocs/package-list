@@ -60,6 +60,7 @@ $dokka.location:com.wire.kalium.logic.feature.call/CallManagerImpl/waitUntilInit
 $dokka.location:com.wire.kalium.logic.feature/UserSessionScopeProviderImpl/create/#com.wire.kalium.logic.data.id.QualifiedID/PointingToDeclaration/logic/com.wire.kalium.logic.feature/-user-session-scope-provider-impl/[jvm]create.html
 $dokka.location:com.wire.kalium.logic.util/CurrentPlatform/type/#/PointingToDeclaration/logic/com.wire.kalium.logic.util/-current-platform/[jvm]type.html
 $dokka.location:com.wire.kalium.logic.util/PlatformView/view/#/PointingToDeclaration/logic/com.wire.kalium.logic.util/-platform-view/[macos]view.html
+$dokka.location:com.wire.kalium.logic/CoreLogic/releaseSessionScope/#com.wire.kalium.logic.data.id.QualifiedID/PointingToDeclaration/logic/com.wire.kalium.logic/-core-logic/[jvm]release-session-scope.html
 $dokka.location:com.wire.kalium.network.api.base.unauthenticated.appVersioning/AppVersionBlackListResponse/blacklisted/#/PointingToDeclaration/network/com.wire.kalium.network.api.base.unauthenticated.appVersioning/-app-version-black-list-response/[android / jvm]blacklisted.html
 $dokka.location:com.wire.kalium.network//buildOkhttpClient/#kotlin.Function1[okhttp3.OkHttpClient.Builder,kotlin.Unit]/PointingToDeclaration/network/com.wire.kalium.network/[jvm]build-okhttp-client.html
 $dokka.location:com.wire.kalium.persistence.db//clearInMemoryDatabase/#com.wire.kalium.persistence.dao.QualifiedIDEntity/PointingToDeclaration/persistence/com.wire.kalium.persistence.db/[jvm]clear-in-memory-database.html
@@ -281,80 +282,23 @@ com.wire.kalium.network.api.base.unauthenticated.verification
 com.wire.kalium.network.api.base.unbound.acme
 com.wire.kalium.network.api.base.unbound.configuration
 com.wire.kalium.network.api.base.unbound.versioning
-com.wire.kalium.network.api.v0.authenticated
-com.wire.kalium.network.api.v0.authenticated.networkContainer
-com.wire.kalium.network.api.v0.unauthenticated
-com.wire.kalium.network.api.v0.unauthenticated.networkContainer
 com.wire.kalium.network.api.v10.authenticated
-com.wire.kalium.network.api.v10.authenticated.networkContainer
 com.wire.kalium.network.api.v10.unauthenticated
-com.wire.kalium.network.api.v10.unauthenticated.networkContainer
 com.wire.kalium.network.api.v11.authenticated
-com.wire.kalium.network.api.v11.authenticated.networkContainer
-com.wire.kalium.network.api.v11.unauthenticated
-com.wire.kalium.network.api.v11.unauthenticated.networkContainer
 com.wire.kalium.network.api.v12.authenticated
-com.wire.kalium.network.api.v12.authenticated.networkContainer
-com.wire.kalium.network.api.v12.unauthenticated
-com.wire.kalium.network.api.v12.unauthenticated.networkContainer
-com.wire.kalium.network.api.v13.authenticated
-com.wire.kalium.network.api.v13.authenticated.networkContainer
-com.wire.kalium.network.api.v13.unauthenticated
-com.wire.kalium.network.api.v13.unauthenticated.networkContainer
-com.wire.kalium.network.api.v14.authenticated
-com.wire.kalium.network.api.v14.authenticated.networkContainer
-com.wire.kalium.network.api.v14.unauthenticated
-com.wire.kalium.network.api.v14.unauthenticated.networkContainer
 com.wire.kalium.network.api.v15.authenticated
-com.wire.kalium.network.api.v15.authenticated.networkContainer
 com.wire.kalium.network.api.v15.unauthenticated
-com.wire.kalium.network.api.v15.unauthenticated.networkContainer
 com.wire.kalium.network.api.v16.authenticated
-com.wire.kalium.network.api.v16.authenticated.networkContainer
-com.wire.kalium.network.api.v16.unauthenticated
-com.wire.kalium.network.api.v16.unauthenticated.networkContainer
 com.wire.kalium.network.api.v17.authenticated
-com.wire.kalium.network.api.v17.authenticated.networkContainer
-com.wire.kalium.network.api.v17.unauthenticated
-com.wire.kalium.network.api.v17.unauthenticated.networkContainer
 com.wire.kalium.network.api.v18.authenticated
-com.wire.kalium.network.api.v18.authenticated.networkContainer
-com.wire.kalium.network.api.v18.unauthenticated
-com.wire.kalium.network.api.v18.unauthenticated.networkContainer
 com.wire.kalium.network.api.v19.authenticated
-com.wire.kalium.network.api.v19.authenticated.networkContainer
-com.wire.kalium.network.api.v2.authenticated
-com.wire.kalium.network.api.v2.authenticated.networkContainer
-com.wire.kalium.network.api.v2.unauthenticated
-com.wire.kalium.network.api.v2.unauthenticated.networkContainer
-com.wire.kalium.network.api.v3.authenticated
-com.wire.kalium.network.api.v3.authenticated.networkContainer
-com.wire.kalium.network.api.v3.unauthenticated
-com.wire.kalium.network.api.v3.unauthenticated.networkContainer
-com.wire.kalium.network.api.v4.authenticated
-com.wire.kalium.network.api.v4.authenticated.networkContainer
-com.wire.kalium.network.api.v4.unauthenticated
-com.wire.kalium.network.api.v4.unauthenticated.networkContainer
 com.wire.kalium.network.api.v5.authenticated
-com.wire.kalium.network.api.v5.authenticated.networkContainer
 com.wire.kalium.network.api.v5.unauthenticated
-com.wire.kalium.network.api.v5.unauthenticated.networkContainer
 com.wire.kalium.network.api.v6.authenticated
-com.wire.kalium.network.api.v6.authenticated.networkContainer
-com.wire.kalium.network.api.v6.unauthenticated
-com.wire.kalium.network.api.v6.unauthenticated.networkContainer
 com.wire.kalium.network.api.v7.authenticated
-com.wire.kalium.network.api.v7.authenticated.networkContainer
-com.wire.kalium.network.api.v7.unauthenticated
-com.wire.kalium.network.api.v7.unauthenticated.networkContainer
 com.wire.kalium.network.api.v8.authenticated
-com.wire.kalium.network.api.v8.authenticated.networkContainer
 com.wire.kalium.network.api.v8.unauthenticated
-com.wire.kalium.network.api.v8.unauthenticated.networkContainer
 com.wire.kalium.network.api.v9.authenticated
-com.wire.kalium.network.api.v9.authenticated.networkContainer
-com.wire.kalium.network.api.v9.unauthenticated
-com.wire.kalium.network.api.v9.unauthenticated.networkContainer
 com.wire.kalium.network.api.vcommon
 com.wire.kalium.network.exceptions
 com.wire.kalium.network.networkContainer
