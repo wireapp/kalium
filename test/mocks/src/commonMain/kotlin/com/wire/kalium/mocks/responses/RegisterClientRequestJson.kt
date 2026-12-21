@@ -34,27 +34,24 @@ object RegisterClientRequestJson {
 
     private val jsonProvider = { serializable: RegisterClientRequest ->
         buildJsonObject {
-            // FIXME: Data is being created without being added to the json object
-            //        Doing "key" to "value" does not add the key to the json object.
-            //        We need to call put("key", "value") instead.
             putJsonArray("prekeys") {
                 serializable.preKeys.forEach {
                     addJsonObject {
-                        "id" to it.id
-                        "key" to it.key
+                        put("id", it.id)
+                        put("key", it.key)
                     }
                 }
             }
             putJsonObject("lastkey") {
-                "id" to serializable.lastKey.id
-                "key" to serializable.lastKey.key
+                put("id", serializable.lastKey.id)
+                put("key", serializable.lastKey.key)
             }
-            "type" to serializable.type
-            serializable.password?.let { "password" to it }
-            serializable.deviceType?.let { "class" to it }
-            serializable.label?.let { "label" to it }
-            serializable.model?.let { "model" to it }
-            serializable.cookieLabel?.let { "cookie" to it }
+            put("type", serializable.type.toString())
+            serializable.password?.let { put("password", it) }
+            serializable.deviceType?.let { put("class", it.toString()) }
+            serializable.label?.let { put("label", it) }
+            serializable.model?.let { put("model", it) }
+            serializable.cookieLabel?.let { put("cookie", it) }
             serializable.capabilities?.let {
                 putJsonArray("capabilities") {
                     it.forEach { clientCapabilityDTO ->

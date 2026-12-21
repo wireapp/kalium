@@ -313,8 +313,8 @@ class EventRepositoryTest {
                         any(),
                         matches {
                             it.type == AcknowledgeType.ACK &&
-                                    it.data?.deliveryTag == deliveryTag
-                            it.data?.multiple == false
+                                    it.data?.deliveryTag == deliveryTag &&
+                                    it.data?.multiple == false
                         }
                     )
                 }
@@ -443,8 +443,8 @@ class EventRepositoryTest {
                         any(),
                         matches {
                             it.type == AcknowledgeType.ACK &&
-                                    it.data?.deliveryTag == deliveryTag
-                            it.data?.multiple == false
+                                    it.data?.deliveryTag == deliveryTag &&
+                                    it.data?.multiple == false
                         }
                     )
                 }

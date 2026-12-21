@@ -152,22 +152,14 @@ private fun String.obfuscateQueryValue(): String = when {
 }
 
 fun deleteSensitiveItemsFromJson(text: String): String {
-    var logMessage = ""
     try {
         val obj = (Json.decodeFromString(text) as JsonElement)
-        obj.jsonObject.entries.toMutableSet().map { entry ->
-            if (notSensitiveJsonArray.contains(entry.key.lowercase())) {
-                if (entry.value.jsonArray.isNotEmpty()) {
-                    entry.value.jsonArray[0].jsonObject.entries.toMutableSet().map { inner ->
-                        if (notSensitiveJsonKeys.contains(inner.key.lowercase())) {
-                            logMessage += " ${inner.key} : ${inner.value}"
-                        }
-                    }
-                }
-            }
-        }
-        return logMessage
-
+        return obj.jsonObject.entries
+            .filter { notSensitiveJsonArray.contains(it.key.lowercase()) }
+            .mapNotNull { it.value.jsonArray.firstOrNull()?.jsonObject }
+            .flatMap { it.entries }
+            .filter { notSensitiveJsonKeys.contains(it.key.lowercase()) }
+            .joinToString(separator = "") { " ${it.key} : ${it.value}" }
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {

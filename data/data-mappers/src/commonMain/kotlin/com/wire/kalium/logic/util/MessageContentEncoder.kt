@@ -135,7 +135,11 @@ class MessageContentEncoder {
             add(encodeMessageTimeStampInMillis(messageTimeStampInMillis))
         }
         val byteArray = ByteArray(parts.sumOf { it.size })
-        parts.fold(0) { offset, part -> part.copyInto(byteArray, offset).let { offset + part.size } }
+        var offset = 0
+        parts.forEach { part ->
+            part.copyInto(byteArray, offset)
+            offset += part.size
+        }
         return EncodedMessageContent(byteArray)
     }
 

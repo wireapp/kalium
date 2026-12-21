@@ -1657,7 +1657,7 @@ class CallRepositoryTest {
                 arrangement.cryptoTransactionProvider.mlsTransaction<PendingSubconversationProposal?>(any(), any())
             } calls {
                 val block = it.args[1] as suspend (MlsCoreCryptoContext) -> Either<CoreFailure, PendingSubconversationProposal?>
-                block(arrangement.mlsContext)
+                val _ = block(arrangement.mlsContext)
                 assertTrue(queue.isCurrent(pendingProposal))
                 Either.Left(CoreFailure.Unknown(null))
             }

@@ -142,7 +142,7 @@ class MessageSendFailureHandlerImpl(
         when {
             failure is NetworkFailure.FederatedBackendFailure -> {
                 kaliumLogger.e("Sending message of type $messageType failed due to federation context availability.")
-                updateMessageStatus(MessageEntity.Status.FAILED_REMOTELY, conversationId, messageId)
+                val _ = updateMessageStatus(MessageEntity.Status.FAILED_REMOTELY, conversationId, messageId)
             }
 
             failure is NetworkFailure.NoNetworkConnection && scheduleResendIfNoNetwork -> {
@@ -151,7 +151,7 @@ class MessageSendFailureHandlerImpl(
             }
 
             else -> {
-                updateMessageStatus(MessageEntity.Status.FAILED, conversationId, messageId)
+                val _ = updateMessageStatus(MessageEntity.Status.FAILED, conversationId, messageId)
             }
         }
         if (failure is CoreFailure.Unknown) {

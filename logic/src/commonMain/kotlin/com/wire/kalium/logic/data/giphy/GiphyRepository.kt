@@ -53,7 +53,9 @@ internal class GiphyDataSource(
                 .onSuccess { downloaded = true }
         } finally {
             // Also runs when the preview is abandoned mid-download, so no partial file is left behind.
-            if (!downloaded) runCatching { kaliumFileSystem.delete(path) }
+            if (!downloaded) {
+                val _ = runCatching { kaliumFileSystem.delete(path) }
+            }
         }
     }
 

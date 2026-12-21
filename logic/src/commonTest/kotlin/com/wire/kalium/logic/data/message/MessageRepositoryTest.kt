@@ -581,7 +581,7 @@ class MessageRepositoryTest {
         val result = messageRepository.getNotificationMessage()
 
         // then
-        result.shouldSucceed { it.isEmpty() }
+        result.shouldSucceed { assertTrue(it.isEmpty()) }
         verifySuspend(VerifyMode.exactly(1)) { arrangement.messageDAO.getNotificationMessage() }
 
     }

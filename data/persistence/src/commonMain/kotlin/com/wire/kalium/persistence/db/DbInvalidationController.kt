@@ -22,7 +22,6 @@ package com.wire.kalium.persistence.db
 import com.wire.kalium.persistence.kaliumLogger
 import kotlin.concurrent.atomics.AtomicInt
 import kotlin.concurrent.atomics.AtomicReference
-import kotlin.concurrent.atomics.incrementAndFetch
 import kotlin.concurrent.atomics.decrementAndFetch
 import kotlin.concurrent.atomics.update
 
@@ -119,9 +118,9 @@ class DbInvalidationController(
             return
         }
 
-        notifyCalls.incrementAndFetch()
-        notifyKeysTotal.addAndFetch(queryKeys.size)
-        if (isMuted()) notifyMutedCalls.incrementAndFetch()
+        notifyCalls.add(1)
+        notifyKeysTotal.add(queryKeys.size)
+        if (isMuted()) notifyMutedCalls.add(1)
 
         if (isMuted()) {
             pendingKeys.update { current ->
@@ -135,7 +134,7 @@ class DbInvalidationController(
     }
 
     private fun enter() {
-        muteDepth.incrementAndFetch()
+        muteDepth.add(1)
     }
 
     private fun exitAndFlushIfNeeded() {
@@ -158,5 +157,9 @@ class DbInvalidationController(
         if (keysToFlush.isNotEmpty()) {
             keysToFlush.forEach(notifyKey)
         }
+    }
+
+    private fun AtomicInt.add(delta: Int) {
+        val _ = addAndFetch(delta)
     }
 }

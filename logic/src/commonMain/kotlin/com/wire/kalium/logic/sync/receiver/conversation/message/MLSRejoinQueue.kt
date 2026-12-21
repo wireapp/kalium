@@ -43,7 +43,7 @@ internal class MLSRejoinQueueImpl(
     private val queued = mutableMapOf<ConversationId, Instant>()
 
     override suspend fun request(conversationId: ConversationId, messageInstant: Instant) {
-        queued.getOrPut(conversationId) { messageInstant }
+        if (conversationId !in queued) queued[conversationId] = messageInstant
     }
 
     override suspend fun rejoinQueued() {

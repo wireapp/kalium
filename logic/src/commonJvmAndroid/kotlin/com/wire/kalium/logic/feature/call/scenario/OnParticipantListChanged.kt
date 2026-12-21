@@ -58,7 +58,7 @@ internal class OnParticipantListChanged internal constructor(
             val conversationIdWithDomain =
                 qualifiedIdMapper.fromStringToQualifiedID(remoteConversationId)
 
-            participantsChange.members.map { member ->
+            participantsChange.members.forEach { member ->
                 participants.add(participantMapper.fromCallMemberToParticipantMinimized(member))
             }
 

@@ -147,7 +147,7 @@ class ConsoleCommand : CliktCommand(name = "console") {
     private suspend fun executeStroke(userSession: UserSessionScope, context: ConsoleContext, key: Char) {
         for (stroke in strokes) {
             if (stroke.key == key) {
-                stroke.handler(userSession, context)
+                val _ = stroke.handler(userSession, context)
                 return
             }
         }

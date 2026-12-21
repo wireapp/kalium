@@ -179,7 +179,7 @@ class KaliumKtorCustomLoggingTest {
         }
 
         try {
-            runCatching { client.get("https://api.example.test/assets/file") }
+            val _ = runCatching { client.get("https://api.example.test/assets/file") }
             val failureLog = writer.messages.single { it.startsWith("REQUEST FAILURE:") }
 
             assertFalse(failureLog.contains("staging.example.com"))
@@ -199,7 +199,7 @@ class KaliumKtorCustomLoggingTest {
         }
 
         try {
-            runCatching { client.get("https://api.example.test/assets/file") }
+            val _ = runCatching { client.get("https://api.example.test/assets/file") }
             val failureLog = writer.messages.single { it.startsWith("RESPONSE FAILURE:") }
 
             assertFalse(failureLog.contains("staging.example.com"))

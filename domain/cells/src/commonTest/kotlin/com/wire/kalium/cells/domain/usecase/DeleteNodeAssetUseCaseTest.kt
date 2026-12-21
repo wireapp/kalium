@@ -107,7 +107,7 @@ class DeleteNodeAssetUseCaseTest {
         val (arrangement, useCase) = Arrangement()
             .withSuccessDelete()
             .arrange()
-        arrangement.fileSystem.write("storedLocalPath".toPath()) { "".encodeToByteArray() }
+        arrangement.fileSystem.write("storedLocalPath".toPath()) {}
         everySuspend {
             arrangement.attachmentsRepository.getStandaloneAssetPathsByIds(listOf(assetId))
         }.returns(listOf(CellFileLocalPath(assetId, "storedLocalPath")).right())
@@ -123,7 +123,7 @@ class DeleteNodeAssetUseCaseTest {
         val (arrangement, useCase) = Arrangement()
             .withSuccessDelete()
             .arrange()
-        arrangement.fileSystem.write("fileInFolder".toPath()) { "".encodeToByteArray() }
+        arrangement.fileSystem.write("fileInFolder".toPath()) {}
         everySuspend { arrangement.attachmentsRepository.deleteFolderContents("conversation/folder") }.returns(listOf("fileInFolder").right())
 
         val result = useCase("folderId", localPath = null, folderPath = "conversation/folder")
@@ -161,7 +161,7 @@ class DeleteNodeAssetUseCaseTest {
         }
 
         fun withLocalFileAvailable() = apply {
-            fileSystem.write(localPath.toPath()) { "".encodeToByteArray()}
+            fileSystem.write(localPath.toPath()) {}
         }
 
         suspend fun arrange(): Pair<Arrangement, DeleteCellAssetUseCaseImpl> {

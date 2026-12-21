@@ -119,7 +119,7 @@ class DeleteCellAssetsUseCaseTest {
             .withLocalFileAvailable()
             .withDeleteReturning(Unit.right())
             .arrange()
-        arrangement.fileSystem.write(OTHER_LOCAL_PATH.toPath()) { "".encodeToByteArray() }
+        arrangement.fileSystem.write(OTHER_LOCAL_PATH.toPath()) {}
         // FakeFileSystem refuses to delete an open file, with an IOException.
         arrangement.fileSystem.source(LOCAL_PATH.toPath()).use {
             val result = useCase(listOf(FILE, OTHER_FILE))
@@ -156,7 +156,7 @@ class DeleteCellAssetsUseCaseTest {
         val (arrangement, useCase) = Arrangement()
             .withDeleteReturning(Unit.right())
             .arrange()
-        arrangement.fileSystem.write(FILE_IN_FOLDER_LOCAL_PATH.toPath()) { "".encodeToByteArray() }
+        arrangement.fileSystem.write(FILE_IN_FOLDER_LOCAL_PATH.toPath()) {}
         everySuspend {
             arrangement.attachmentsRepository.deleteFolderContents("conversation/folder")
         } returns listOf(FILE_IN_FOLDER_LOCAL_PATH).right()
@@ -173,7 +173,7 @@ class DeleteCellAssetsUseCaseTest {
         val (arrangement, useCase) = Arrangement()
             .withDeleteReturning(Unit.right())
             .arrange()
-        arrangement.fileSystem.write(STORED_LOCAL_PATH.toPath()) { "".encodeToByteArray() }
+        arrangement.fileSystem.write(STORED_LOCAL_PATH.toPath()) {}
         everySuspend {
             arrangement.attachmentsRepository.getStandaloneAssetPathsByIds(listOf(file.uuid))
         } returns listOf(CellFileLocalPath(file.uuid, STORED_LOCAL_PATH)).right()
@@ -233,7 +233,7 @@ class DeleteCellAssetsUseCaseTest {
         }
 
         fun withLocalFileAvailable() = apply {
-            fileSystem.write(LOCAL_PATH.toPath()) { "".encodeToByteArray() }
+            fileSystem.write(LOCAL_PATH.toPath()) {}
         }
 
         suspend fun arrange(): Pair<Arrangement, DeleteCellAssetsUseCaseImpl> {

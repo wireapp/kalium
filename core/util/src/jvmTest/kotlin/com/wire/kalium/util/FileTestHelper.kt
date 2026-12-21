@@ -29,7 +29,7 @@ actual object FileTestHelper {
     }
 
     actual fun createRandomFileAt(path: String) {
-        createTempFile(directory = Path(path), prefix = "testFile")
+        val _ = createTempFile(directory = Path(path), prefix = "testFile")
     }
 
     actual fun directoryExists(path: String): Boolean {

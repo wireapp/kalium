@@ -439,7 +439,7 @@ internal class CellUploadCoordinatorImpl internal constructor(
 
     private fun deleteLocalFile(item: CellUploadItem) {
         val localPath = item.request?.localPath ?: return
-        runCatching { fileSystem.delete(localPath, mustExist = false) }
+        val _ = runCatching { fileSystem.delete(localPath, mustExist = false) }
     }
 
     private fun updateItem(id: String, block: CellUploadItem.() -> CellUploadItem) {
