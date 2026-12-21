@@ -9,3 +9,6 @@ gradle/libs.versions.toml @wireapp/android
 # GitHub Actions dependency/update config
 .github/dependabot.yml @wireapp/android
 .github/actions/* @wireapp/android
+
+# Codex Security scan config: trusted like CLI options, so changes need owner review
+.codex-security/ @wireapp/android
