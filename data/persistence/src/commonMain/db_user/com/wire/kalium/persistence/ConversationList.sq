@@ -11,12 +11,18 @@ WITH pageKeys AS MATERIALIZED (
     FROM Conversation C
     LEFT JOIN SelfUser S
     LEFT JOIN User U ON U.qualified_id = CASE C.type
-        WHEN 'ONE_ON_ONE' THEN (
-            SELECT M.user FROM Member M JOIN User Other ON Other.qualified_id = M.user
+        -- The other person of a 1:1. Resolve it like the ConversationDetails view.
+        WHEN 'ONE_ON_ONE' THEN coalesce(
+            (SELECT M.user FROM Member M JOIN User Other ON Other.qualified_id = M.user
             WHERE M.conversation = C.qualified_id AND M.user IS NOT S.id
                 AND Other.active_one_on_one_conversation_id = C.qualified_id
-                AND (Other.name IS NOT NULL OR Other.deleted = 1)
-            ORDER BY M.user ASC LIMIT 1
+            ORDER BY M.user ASC LIMIT 1),
+            (SELECT M.user FROM Member M WHERE M.conversation = C.qualified_id AND M.user IS NOT S.id
+            ORDER BY M.user ASC LIMIT 1),
+            (SELECT CASE WHEN min(sender_user_id) = max(sender_user_id) THEN min(sender_user_id) END
+            FROM Message WHERE conversation_id = C.qualified_id AND sender_user_id IS NOT S.id
+                AND creation_date >= coalesce((SELECT creation_date FROM Message WHERE conversation_id = C.qualified_id
+                    ORDER BY creation_date DESC LIMIT 1 OFFSET 99), -9223372036854775808))
         )
         WHEN 'CONNECTION_PENDING' THEN (
             SELECT qualified_to FROM Connection
@@ -32,15 +38,25 @@ WITH pageKeys AS MATERIALIZED (
             WHEN 'ONE_ON_ONE' THEN C.type = 'ONE_ON_ONE'
             ELSE 0
         END
-        AND (C.type IN ('GROUP', 'CHANNEL') OR U.qualified_id IS NOT NULL)
+        AND CASE C.type
+            -- Hide a 1:1 only when its other person's active 1:1 is another conversation, such as the
+            -- Proteus 1:1 replaced by an MLS migration. Otherwise list it when it has message history,
+            -- or when it is the active 1:1 of a named or deleted user.
+            WHEN 'ONE_ON_ONE' THEN
+                (U.active_one_on_one_conversation_id IS NULL OR U.active_one_on_one_conversation_id = C.qualified_id)
+                AND (EXISTS (SELECT 1 FROM LastMessage WHERE conversation_id = C.qualified_id)
+                    OR (U.active_one_on_one_conversation_id = C.qualified_id AND (U.name IS NOT NULL OR U.deleted = 1)))
+            WHEN 'CONNECTION_PENDING' THEN U.qualified_id IS NOT NULL
+            ELSE 1
+        END
         AND (C.protocol IN ('PROTEUS', 'MIXED') OR
             (C.protocol = 'MLS' AND (:strictMls = 0 OR C.mls_group_state IN ('ESTABLISHED', 'PENDING_AFTER_RESET'))))
         AND (:onlyInteractionEnabled = 0 OR CASE
             WHEN C.type IN ('GROUP', 'CHANNEL') THEN EXISTS (
                 SELECT 1 FROM Member WHERE conversation = C.qualified_id AND user = S.id AND role IS NOT NULL
             )
-            WHEN C.type = 'ONE_ON_ONE' THEN
-                U.defederated IS NOT 1 AND U.deleted IS NOT 1 AND U.connection_status IS NOT 'BLOCKED' AND C.legal_hold_status != 'DEGRADED'
+            WHEN C.type = 'ONE_ON_ONE' THEN U.qualified_id IS NOT NULL
+                AND U.defederated IS NOT 1 AND U.deleted IS NOT 1 AND U.connection_status IS NOT 'BLOCKED' AND C.legal_hold_status != 'DEGRADED'
             ELSE 0
         END)
         AND (:searchQuery = '' OR CASE C.type
@@ -122,12 +138,18 @@ WITH pageKeys AS MATERIALIZED (
     FROM Conversation C
     LEFT JOIN SelfUser S
     LEFT JOIN User U ON U.qualified_id = CASE C.type
-        WHEN 'ONE_ON_ONE' THEN (
-            SELECT M.user FROM Member M JOIN User Other ON Other.qualified_id = M.user
+        -- The other person of a 1:1. Resolve it like the ConversationDetails view.
+        WHEN 'ONE_ON_ONE' THEN coalesce(
+            (SELECT M.user FROM Member M JOIN User Other ON Other.qualified_id = M.user
             WHERE M.conversation = C.qualified_id AND M.user IS NOT S.id
                 AND Other.active_one_on_one_conversation_id = C.qualified_id
-                AND (Other.name IS NOT NULL OR Other.deleted = 1)
-            ORDER BY M.user ASC LIMIT 1
+            ORDER BY M.user ASC LIMIT 1),
+            (SELECT M.user FROM Member M WHERE M.conversation = C.qualified_id AND M.user IS NOT S.id
+            ORDER BY M.user ASC LIMIT 1),
+            (SELECT CASE WHEN min(sender_user_id) = max(sender_user_id) THEN min(sender_user_id) END
+            FROM Message WHERE conversation_id = C.qualified_id AND sender_user_id IS NOT S.id
+                AND creation_date >= coalesce((SELECT creation_date FROM Message WHERE conversation_id = C.qualified_id
+                    ORDER BY creation_date DESC LIMIT 1 OFFSET 99), -9223372036854775808))
         )
         WHEN 'CONNECTION_PENDING' THEN (
             SELECT qualified_to FROM Connection
@@ -143,15 +165,25 @@ WITH pageKeys AS MATERIALIZED (
             WHEN 'ONE_ON_ONE' THEN C.type = 'ONE_ON_ONE'
             ELSE 0
         END
-        AND (C.type IN ('GROUP', 'CHANNEL') OR U.qualified_id IS NOT NULL)
+        AND CASE C.type
+            -- Hide a 1:1 only when its other person's active 1:1 is another conversation, such as the
+            -- Proteus 1:1 replaced by an MLS migration. Otherwise list it when it has message history,
+            -- or when it is the active 1:1 of a named or deleted user.
+            WHEN 'ONE_ON_ONE' THEN
+                (U.active_one_on_one_conversation_id IS NULL OR U.active_one_on_one_conversation_id = C.qualified_id)
+                AND (EXISTS (SELECT 1 FROM LastMessage WHERE conversation_id = C.qualified_id)
+                    OR (U.active_one_on_one_conversation_id = C.qualified_id AND (U.name IS NOT NULL OR U.deleted = 1)))
+            WHEN 'CONNECTION_PENDING' THEN U.qualified_id IS NOT NULL
+            ELSE 1
+        END
         AND (C.protocol IN ('PROTEUS', 'MIXED') OR
             (C.protocol = 'MLS' AND (:strictMls = 0 OR C.mls_group_state IN ('ESTABLISHED', 'PENDING_AFTER_RESET'))))
         AND (:onlyInteractionEnabled = 0 OR CASE
             WHEN C.type IN ('GROUP', 'CHANNEL') THEN EXISTS (
                 SELECT 1 FROM Member WHERE conversation = C.qualified_id AND user = S.id AND role IS NOT NULL
             )
-            WHEN C.type = 'ONE_ON_ONE' THEN
-                U.defederated IS NOT 1 AND U.deleted IS NOT 1 AND U.connection_status IS NOT 'BLOCKED' AND C.legal_hold_status != 'DEGRADED'
+            WHEN C.type = 'ONE_ON_ONE' THEN U.qualified_id IS NOT NULL
+                AND U.defederated IS NOT 1 AND U.deleted IS NOT 1 AND U.connection_status IS NOT 'BLOCKED' AND C.legal_hold_status != 'DEGRADED'
             ELSE 0
         END)
         AND (:searchQuery = '' OR CASE C.type

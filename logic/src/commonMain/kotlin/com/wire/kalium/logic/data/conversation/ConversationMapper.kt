@@ -374,7 +374,7 @@ internal class ConversationMapperImpl(
                 muted, legalHold, unread, preview, adminlessGroupDeletionTimestamp,
             )
             ConversationEntity.Type.ONE_ON_ONE ->
-                ConversationListItem.OneOnOne(id, time, requireNotNull(user), muted, legalHold, unread, preview)
+                ConversationListItem.OneOnOne(id, time, user, muted, legalHold, unread, preview)
             ConversationEntity.Type.CONNECTION_PENDING -> ConversationListItem.PendingConnection(id, time, requireNotNull(user))
             else -> error("Unsupported conversation list type: $type")
         }

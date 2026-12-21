@@ -57,10 +57,18 @@ CASE (Conversation.type)
     WHEN 'ONE_ON_ONE' THEN User.active_one_on_one_conversation_id
     WHEN 'CONNECTION_PENDING' THEN connection_user.active_one_on_one_conversation_id
 END AS otherUserActiveConversationId,
+-- A 1:1 is hidden only when its other person's active 1:1 is another conversation, such as the
+-- Proteus 1:1 replaced by an MLS migration. Otherwise it is listed when it has message history,
+-- or when it is the active 1:1 of a named or deleted user. Keep in sync with ConversationList.sq.
 CASE (Conversation.type)
-    WHEN 'ONE_ON_ONE' THEN coalesce(User.active_one_on_one_conversation_id = Conversation.qualified_id, 0)
+    WHEN 'ONE_ON_ONE' THEN
+        (User.active_one_on_one_conversation_id IS NULL
+            OR User.active_one_on_one_conversation_id IS Conversation.qualified_id)
+        AND (EXISTS (SELECT 1 FROM LastMessage WHERE LastMessage.conversation_id = Conversation.qualified_id)
+            OR (User.active_one_on_one_conversation_id IS Conversation.qualified_id
+                AND (User.name IS NOT NULL OR User.deleted IS 1)))
     ELSE 1
-END AS isActive,
+END AS isListed,
 CASE (Conversation.type)
     WHEN 'ONE_ON_ONE' THEN User.accent_id
     ELSE 0
@@ -98,6 +106,7 @@ CASE
         END
     WHEN Conversation.type = 'ONE_ON_ONE' THEN
         CASE
+            WHEN User.qualified_id IS NULL THEN 0
             WHEN User.defederated = 1 THEN 0
             WHEN User.deleted = 1 THEN 0
             WHEN User.connection_status = 'BLOCKED' THEN 0
@@ -115,12 +124,24 @@ Conversation.deleted_locally AS deletedLocally,
 AdminlessGroupDelete.deletion_timestamp AS adminlessGroupDeletionTimestamp
 FROM Conversation
 LEFT JOIN SelfUser
-LEFT JOIN Member ON Conversation.qualified_id = Member.conversation
-    AND Conversation.type IS 'ONE_ON_ONE'
-    AND Member.user IS NOT SelfUser.id
 LEFT JOIN Member AS memberRole ON Conversation.qualified_id = memberRole.conversation
     AND memberRole.user IS SelfUser.id
-LEFT JOIN User ON User.qualified_id = Member.user
+-- The other person of a 1:1 is its non-self member, preferring one whose active 1:1 is this
+-- conversation. Without a member, such as a restored 1:1 whose contact is gone, it is the only
+-- other sender among the latest 100 messages. Otherwise it is unknown and the 1:1 is read-only.
+-- Keep in sync with ConversationList.sq and getUnreadConversationBadgeCount.
+LEFT JOIN User ON User.qualified_id = CASE WHEN Conversation.type IS 'ONE_ON_ONE' THEN coalesce(
+    (SELECT M.user FROM Member M JOIN User Other ON Other.qualified_id = M.user
+    WHERE M.conversation = Conversation.qualified_id AND M.user IS NOT SelfUser.id
+        AND Other.active_one_on_one_conversation_id = Conversation.qualified_id
+    ORDER BY M.user ASC LIMIT 1),
+    (SELECT M.user FROM Member M WHERE M.conversation = Conversation.qualified_id AND M.user IS NOT SelfUser.id
+    ORDER BY M.user ASC LIMIT 1),
+    (SELECT CASE WHEN min(sender_user_id) = max(sender_user_id) THEN min(sender_user_id) END
+    FROM Message WHERE conversation_id = Conversation.qualified_id AND sender_user_id IS NOT SelfUser.id
+        AND creation_date >= coalesce((SELECT creation_date FROM Message WHERE conversation_id = Conversation.qualified_id
+            ORDER BY creation_date DESC LIMIT 1 OFFSET 99), -9223372036854775808))
+) END
 LEFT JOIN Connection ON Connection.qualified_conversation = Conversation.qualified_id
     AND (Connection.status = 'SENT'
          OR Connection.status = 'PENDING'
@@ -145,8 +166,7 @@ WHERE
     type IS NOT 'SELF'
     AND (
     type IN ('GROUP', 'CHANNEL', 'MEETING')
-    OR (type IS 'ONE_ON_ONE' AND (name IS NOT NULL AND otherUserId IS NOT NULL)) -- show 1:1 convos if they have user metadata
-    OR (type IS 'ONE_ON_ONE' AND userDeleted = 1) -- show deleted 1:1 convos to maintain prev, logic
+    OR (type IS 'ONE_ON_ONE' AND isListed)
     OR (type IS 'CONNECTION_PENDING' AND otherUserId IS NOT NULL) -- show connection requests even without metadata
     )
     AND (
@@ -157,7 +177,6 @@ WHERE
         )
     )
     AND archived = :fromArchive
-    AND isActive
     AND deletedLocally = 0
     AND CASE
         -- Meetings are synchronized but not shown in the conversation list.
