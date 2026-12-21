@@ -1,0 +1,65 @@
+name: "Android Instrumented Tests (apksim)"
+
+# Trial: runs every module's androidDeviceTest suite on apksim (https://github.com/aglose/apksim)
+# instead of an emulator, to compare results and wall time with the develop runs of
+# gradle-android-instrumented-tests.yml, which run the same full suite on the same runner type.
+# apksim runs on Android 17 (API 37) with simulated system services; nothing depends on this job.
+
+on:
+  pull_request:
+    types: [ opened, synchronize ]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read # required for actions/checkout
+
+env:
+  # apksim is pre-1.0 and releases often; bump the tag and the digest together.
+  APKSIM_IMAGE: ghcr.io/aglose/apksim:0.101.0@sha256:cab7e95b8b68bb8617203e546cadd7c71fab453a7cb21d937a704342bba5bfec
+
+jobs:
+  apksim-tests:
+    name: Run on apksim
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+        with:
+          persist-credentials: false
+
+      - name: Free Disk Space Before Build
+        run: scripts/ci/free-disk-space.sh
+
+      - name: Setup Java and Gradle
+        uses: ./.github/actions/setup-java-gradle
+
+      # The full suite, as develop's emulator runs, so the two can be compared.
+      - name: Build Android test APKs
+        env:
+          GITHUB_USER: ${{ github.actor }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          ./gradlew packageAndroidDeviceTest
+          ./gradlew --stop
+
+      - name: Pull apksim
+        run: docker pull --quiet "$APKSIM_IMAGE"
+
+      - name: Run device tests on apksim
+        run: scripts/ci/run-android-device-tests-apksim.sh
+
+      - name: Archive apksim results
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: apksim-results
+          path: |
+            build/apksim/suites.txt
+            build/apksim/results/
+          retention-days: 7
+          if-no-files-found: warn
