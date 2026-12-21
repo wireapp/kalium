@@ -31,6 +31,17 @@ WITH pageKeys AS MATERIALIZED (
     END
     WHERE C.deleted_locally = 0 AND C.archived = :fromArchive
         AND (:unreadOnly = 0 OR EXISTS (SELECT 1 FROM UnreadEvent WHERE conversation_id = C.qualified_id))
+        -- Reject search misses before resolving the other person of a 1:1: a group by its own name, a 1:1
+        -- by its members' names. A 1:1 without a member is left to the full search check below.
+        AND (:searchQuery = '' OR CASE C.type
+            WHEN 'ONE_ON_ONE' THEN EXISTS (
+                SELECT 1 FROM Member M JOIN User X ON X.qualified_id = M.user
+                WHERE M.conversation = C.qualified_id AND M.user IS NOT S.id
+                    AND X.name LIKE ('%' || :searchQuery || '%')
+            ) OR NOT EXISTS (SELECT 1 FROM Member M WHERE M.conversation = C.qualified_id AND M.user IS NOT S.id)
+            WHEN 'CONNECTION_PENDING' THEN 1
+            ELSE C.name LIKE ('%' || :searchQuery || '%')
+        END)
         AND CASE :source
             WHEN 'ALL' THEN C.type IN ('GROUP', 'CHANNEL', 'ONE_ON_ONE', 'CONNECTION_PENDING')
             WHEN 'GROUPS' THEN C.type = 'GROUP'
@@ -158,6 +169,17 @@ WITH pageKeys AS MATERIALIZED (
     END
     WHERE C.deleted_locally = 0 AND C.archived = :fromArchive
         AND (:unreadOnly = 0 OR EXISTS (SELECT 1 FROM UnreadEvent WHERE conversation_id = C.qualified_id))
+        -- Reject search misses before resolving the other person of a 1:1: a group by its own name, a 1:1
+        -- by its members' names. A 1:1 without a member is left to the full search check below.
+        AND (:searchQuery = '' OR CASE C.type
+            WHEN 'ONE_ON_ONE' THEN EXISTS (
+                SELECT 1 FROM Member M JOIN User X ON X.qualified_id = M.user
+                WHERE M.conversation = C.qualified_id AND M.user IS NOT S.id
+                    AND X.name LIKE ('%' || :searchQuery || '%')
+            ) OR NOT EXISTS (SELECT 1 FROM Member M WHERE M.conversation = C.qualified_id AND M.user IS NOT S.id)
+            WHEN 'CONNECTION_PENDING' THEN 1
+            ELSE C.name LIKE ('%' || :searchQuery || '%')
+        END)
         AND CASE :source
             WHEN 'ALL' THEN C.type IN ('GROUP', 'CHANNEL', 'ONE_ON_ONE', 'CONNECTION_PENDING')
             WHEN 'GROUPS' THEN C.type = 'GROUP'
