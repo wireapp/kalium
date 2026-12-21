@@ -29,11 +29,11 @@ import com.wire.kalium.cryptography.CryptoTransactionContext
 import com.wire.kalium.logic.data.client.ClientRepository
 import com.wire.kalium.logic.data.client.CryptoTransactionProvider
 import com.wire.kalium.logic.data.conversation.Conversation.ProtocolInfo.MLSCapable.GroupState
+import com.wire.kalium.logic.data.conversation.mls.MLSJoinFailureResolution
 import com.wire.kalium.logic.data.conversation.mls.PendingActionsRepository
+import com.wire.kalium.logic.data.conversation.mls.isThrottleFailure
+import com.wire.kalium.logic.data.conversation.mls.mlsJoinFailureResolution
 import com.wire.kalium.logic.data.id.ConversationId
-import com.wire.kalium.logic.feature.conversation.mls.MLSJoinFailureResolution
-import com.wire.kalium.logic.feature.conversation.mls.isThrottleFailure
-import com.wire.kalium.logic.feature.conversation.mls.mlsJoinFailureResolution
 import com.wire.kalium.logic.data.sync.SlowSyncProgress
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.featureFlags.FeatureSupport
