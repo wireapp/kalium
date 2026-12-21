@@ -95,7 +95,23 @@ public data class BackupConversation(
     val lastModifiedTime: BackupDateTime? = null,
     @SerialName("lastReadTime")
     val lastReadTime: BackupDateTime? = null,
+    /** Null in backups made before this field existed. */
+    @SerialName("type")
+    val type: BackupConversationType? = null,
+    /** The other participant, for a [BackupConversationType.ONE_ON_ONE] conversation. */
+    @SerialName("oneOnOnePeerId")
+    val oneOnOnePeerId: BackupQualifiedId? = null,
 )
+
+@JsExport
+@Serializable
+public enum class BackupConversationType {
+    @SerialName("ONE_ON_ONE")
+    ONE_ON_ONE,
+
+    @SerialName("GROUP")
+    GROUP,
+}
 
 @JsExport
 @Serializable

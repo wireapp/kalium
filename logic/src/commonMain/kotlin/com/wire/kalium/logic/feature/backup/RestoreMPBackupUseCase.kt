@@ -19,6 +19,7 @@ package com.wire.kalium.logic.feature.backup
 
 import com.wire.backup.ingest.ImportResultPager
 import com.wire.kalium.common.error.CoreFailure
+import com.wire.kalium.common.functional.flatMap
 import com.wire.kalium.common.functional.fold
 import com.wire.kalium.common.logger.kaliumLogger
 import com.wire.kalium.logic.data.asset.KaliumFileSystem
@@ -28,6 +29,7 @@ import com.wire.kalium.logic.data.message.reaction.MessageReactionWithUsers
 import com.wire.kalium.logic.data.message.reaction.MessageReactions
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.feature.backup.mapper.toQualifiedIdOrNull
+import com.wire.kalium.logic.feature.backup.mapper.oneOnOnePeerOrNull
 import com.wire.kalium.logic.feature.backup.mapper.toConversation
 import com.wire.kalium.logic.feature.backup.mapper.toMessage
 import com.wire.kalium.logic.feature.backup.mapper.toUser
@@ -224,8 +226,10 @@ internal class RestoreMPBackupUseCaseImpl(
             currentCoroutineContext().ensureActive()
             val page = conversationsPager.nextPage()
             val conversations = page.mapNotNull { it.toConversation() }
+            val oneOnOnePeers = page.mapNotNull { it.oneOnOnePeerOrNull() }.filter { (_, peer) -> peer != selfUserId }.toMap()
             val result = withContext(NonCancellable) {
                 backupRepository.insertConversations(conversations)
+                    .flatMap { backupRepository.insertOneOnOnePeers(oneOnOnePeers) }
             }
             currentCoroutineContext().ensureActive()
             result.fold({ return it }, {})

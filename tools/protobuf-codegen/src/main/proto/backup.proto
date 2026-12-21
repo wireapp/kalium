@@ -53,6 +53,15 @@ message ExportedConversation {
     required string name = 2;
     optional int64 lastModifiedTime = 3;
     optional int64 lastReadTime = 4;
+    // Absent in older backups: readers then infer the type from a blank name.
+    optional ExportedConversationType type = 5;
+    // The other participant of a one-to-one conversation.
+    optional ExportedQualifiedId oneOnOnePeerId = 6;
+}
+
+enum ExportedConversationType {
+    CONVERSATION_ONE_ON_ONE = 0;
+    CONVERSATION_GROUP = 1;
 }
 
 message ExportedMessage {

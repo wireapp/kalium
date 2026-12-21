@@ -93,8 +93,9 @@ internal class CreateMPBackupUseCaseImpl(
                         }
                     }
                     async {
+                        val oneOnOnePeers = getOneOnOnePeers()
                         getConversations().forEach { conversation ->
-                            mpBackupExporter.add(conversation.toBackupConversation())
+                            mpBackupExporter.add(conversation.toBackupConversation(oneOnOnePeers[conversation.id]))
                         }
                     }
                     async {

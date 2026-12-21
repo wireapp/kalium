@@ -4,6 +4,7 @@ import com.wire.kalium.common.functional.Either
 import com.wire.kalium.logic.data.MockConversation
 import com.wire.kalium.logic.framework.TestTeam
 import com.wire.kalium.persistence.dao.QualifiedIDEntity
+import com.wire.kalium.logic.data.conversation.Conversation
 import com.wire.kalium.logic.data.id.QualifiedID
 import com.wire.kalium.logic.data.message.Message
 import com.wire.kalium.logic.data.message.reaction.MessageReactionWithUsers
@@ -13,6 +14,7 @@ import com.wire.kalium.logic.framework.TestMessage
 import com.wire.kalium.logic.framework.TestUser
 import com.wire.kalium.persistence.TestUserDatabase
 import com.wire.kalium.persistence.dao.UserIDEntity
+import com.wire.kalium.persistence.dao.member.MemberEntity
 import com.wire.kalium.util.time.UNIX_FIRST_DATE
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -324,6 +326,53 @@ class BackupDataSourceTest {
         val restored = subject.getReactions().toList().flatMap { it.data }
         assertEquals(listOf(reactions.single { it.messageId == visible.id }), restored)
     }
+
+    @Test
+    fun givenOneOnOnes_whenGettingOneOnOnePeers_thenReturnTheirMemberOrTheUserWhoseActiveOneOnOneItIs() = runTest {
+        val withMember = createTestOneOnOne("with-member")
+        val withActiveLink = createTestOneOnOne("with-active-link")
+        val selfOnly = createTestOneOnOne("self-only")
+        val group = createTestConversation("group")
+        val member = createTestUser("member")
+        val linked = createTestUser("linked")
+        subject.insertUsers(listOf(createTestUser(userId.value), member, linked))
+        subject.insertConversations(listOf(withMember, withActiveLink, selfOnly, group))
+        addMember(userId, withMember.id)
+        addMember(member.id, withMember.id)
+        addMember(userId, selfOnly.id)
+        addMember(member.id, group.id)
+        testDatabase.builder.userDAO.updateActiveOneOnOneConversation(linked.id.toEntity(), withActiveLink.id.toEntity())
+
+        assertEquals(mapOf(withMember.id to member.id, withActiveLink.id to linked.id), subject.getOneOnOnePeers())
+    }
+
+    @Test
+    fun givenRestoredConversations_whenInsertingOneOnOnePeers_thenOnlyOneOnOnesWithoutAnotherParticipantTakeThem() = runTest {
+        val empty = createTestOneOnOne("empty")
+        val synced = createTestOneOnOne("synced")
+        val group = createTestConversation("group")
+        val deletedPeer = UserId("deleted", userId.domain)
+        val otherPeer = createTestUser("other")
+        subject.insertUsers(listOf(otherPeer))
+        subject.insertConversations(listOf(empty, synced, group))
+        addMember(otherPeer.id, synced.id)
+
+        val peers = mapOf(empty.id to deletedPeer, synced.id to deletedPeer, group.id to deletedPeer)
+        repeat(2) { assertIs<Either.Right<Unit>>(subject.insertOneOnOnePeers(peers)) }
+
+        val memberDAO = testDatabase.builder.memberDAO
+        assertEquals(listOf(deletedPeer.toEntity()), memberDAO.getConversationMembers(empty.id.toEntity()))
+        assertEquals(listOf(otherPeer.id.toEntity()), memberDAO.getConversationMembers(synced.id.toEntity()))
+        assertEquals(emptyList(), memberDAO.getConversationMembers(group.id.toEntity()))
+        assertTrue(subject.getUsers().any { it.id == deletedPeer })
+    }
+
+    private fun QualifiedID.toEntity() = QualifiedIDEntity(value, domain)
+
+    private suspend fun addMember(user: UserId, conversation: QualifiedID) =
+        testDatabase.builder.memberDAO.insertMember(MemberEntity(user.toEntity(), MemberEntity.Role.Member), conversation.toEntity())
+
+    private fun createTestOneOnOne(id: String) = createTestConversation(id).copy(name = null, type = Conversation.Type.OneOnOne)
 
     private fun createTestUser(id: String) = TestUser.OTHER.copy(id = UserId(id, userId.domain))
 

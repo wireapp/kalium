@@ -18,6 +18,7 @@
 package com.wire.kalium.logic.feature.backup
 
 import com.wire.backup.data.BackupConversation
+import com.wire.backup.data.BackupConversationType
 import com.wire.backup.data.BackupEmojiReaction
 import com.wire.backup.data.BackupMessage
 import com.wire.backup.data.BackupQualifiedId
@@ -37,6 +38,7 @@ import com.wire.kalium.logic.data.message.Message
 import com.wire.kalium.logic.data.user.ConnectionState
 import com.wire.kalium.logic.data.user.OtherUser
 import com.wire.kalium.logic.data.user.UserAvailabilityStatus
+import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.data.user.type.UserType
 import com.wire.kalium.logic.data.user.type.UserTypeInfo
 import com.wire.kalium.logic.feature.backup.mapper.toBackupConversation
@@ -517,6 +519,43 @@ class RestoreMPBackupUseCaseTest {
     }
 
     @Test
+    fun givenBackupWithSavedOneOnOnePeers_whenRestoring_thenOnlyOneOnOnePeersOtherThanSelfAreSaved() = runTest {
+        val peer = BackupQualifiedId("peer", "domain")
+        val oneOnOne = BackupConversation(
+            id = BackupQualifiedId("one-on-one", "domain"),
+            name = "",
+            type = BackupConversationType.ONE_ON_ONE,
+            oneOnOnePeerId = peer,
+        )
+        val withSelfAsPeer = oneOnOne.copy(
+            id = BackupQualifiedId("self-as-peer", "domain"),
+            oneOnOnePeerId = BackupQualifiedId("participant1", "domain"),
+        )
+        val group = oneOnOne.copy(id = BackupQualifiedId("group", "domain"), type = BackupConversationType.GROUP)
+        val olderBackup = oneOnOne.copy(id = BackupQualifiedId("older", "domain"), type = null)
+        val (arrangement, useCase) = Arrangement(backgroundScope)
+            .withSuccessImport()
+            .withConversationsPage(oneOnOne, withSelfAsPeer, group, olderBackup)
+            .arrange()
+
+        assertEquals(RestoreBackupResult.Success, useCase(arrangement.storedPath, null) {})
+
+        assertEquals(
+            listOf(mapOf(ConversationId("one-on-one", "domain") to UserId("peer", "domain"))),
+            arrangement.insertedOneOnOnePeers,
+        )
+    }
+
+    @Test
+    fun givenOneOnOnePeerWriteFails_whenRestoring_thenStopAndReportFailure() = runTest {
+        val (arrangement, useCase) = Arrangement(backgroundScope).withSuccessImport().arrange()
+        everySuspend { arrangement.backupRepository.insertOneOnOnePeers(any()) } returns StorageFailure.DataNotFound.left()
+
+        assertTrue(useCase(arrangement.storedPath, null) {} is RestoreBackupResult.Failure)
+        verifySuspend(VerifyMode.exactly(0)) { arrangement.backupRepository.insertMessages(any(), any()) }
+    }
+
+    @Test
     fun givenSlowMetadataFetch_whenRestoreCompletes_thenSuccessDoesNotWaitAndSessionCancellationStopsFetch() = runTest {
         val (arrangement, useCase) = Arrangement(backgroundScope).withSuccessImport().arrange()
         var cancelled = false
@@ -641,6 +680,8 @@ class RestoreMPBackupUseCaseTest {
         val importer = mock<BackupImporter>(mode = MockMode.autoUnit)
         val kaliumFileSystem = mock<KaliumFileSystem>(mode = MockMode.autoUnit)
         var usersPages: List<Array<BackupUser>> = listOf(arrayOf(testUser.toBackupUser()))
+        var conversationsPage: Array<BackupConversation> = arrayOf(MockConversation.CONVERSATION.toBackupConversation())
+        val insertedOneOnOnePeers = mutableListOf<Map<ConversationId, UserId>>()
         var usersInsertStubConfigured = false
         var conversationsInsertStubConfigured = false
         var messagesInsertStubConfigured = false
@@ -738,6 +779,10 @@ class RestoreMPBackupUseCaseTest {
             }
         }
 
+        fun withConversationsPage(vararg conversations: BackupConversation) = apply {
+            conversationsPage = arrayOf(*conversations)
+        }
+
         fun withUsersPages(vararg pages: Array<BackupUser>) = apply {
             usersPages = pages.toList()
         }
@@ -810,6 +855,11 @@ class RestoreMPBackupUseCaseTest {
                     Unit.right()
                 }
             }
+            everySuspend { backupRepository.insertOneOnOnePeers(any()) } calls { invocation ->
+                @Suppress("UNCHECKED_CAST")
+                insertedOneOnOnePeers.add(invocation.args[0] as Map<ConversationId, UserId>)
+                Unit.right()
+            }
             everySuspend { backupRepository.insertReactions(any()) } calls {
                 reactionsInsertAction()
                 Unit.right()
@@ -823,7 +873,7 @@ class RestoreMPBackupUseCaseTest {
 
             var conversationsHasMorePagesIndex = 0
             every { conversationsPager.hasMorePages() } calls { conversationsHasMorePagesIndex++ == 0 }
-            every { conversationsPager.nextPage() } returns (arrayOf(MockConversation.CONVERSATION.toBackupConversation()))
+            every { conversationsPager.nextPage() } calls { conversationsPage }
 
             var messagesHasMorePagesIndex = 0
             every { messagesPager.hasMorePages() } calls { messagesHasMorePagesIndex++ < messagePageCount }
