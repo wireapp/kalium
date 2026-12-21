@@ -66,7 +66,10 @@ internal interface BackupRepository {
 
     suspend fun insertReactions(reactions: List<MessageReactions>): Either<CoreFailure, Unit>
 
-    /** Restored 1:1 conversations without a peer link, each with the only other user who sent messages in it. */
+    /**
+     * Restored 1:1 conversations without a peer link, each with its only other member or, without one,
+     * the only other user who sent messages in it.
+     */
     suspend fun getUnlinkedOneOnOnes(): Either<CoreFailure, List<UnlinkedOneOnOne>>
 
     /** Links each peer to its 1:1 so the conversation list can show it. Existing links are kept. */

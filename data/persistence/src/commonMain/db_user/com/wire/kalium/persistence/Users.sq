@@ -363,24 +363,29 @@ setOneOnOneConversationIdIfNotSet:
 -- @NotifyCustomKey User
 UPDATE User SET active_one_on_one_conversation_id = ? WHERE qualified_id = ? AND active_one_on_one_conversation_id IS NULL;
 
--- A restored backup has no membership, so a 1:1 whose peer sync cannot supply (a deleted or
--- blocked account) stays hidden. Its only non-self sender is the peer; skip chats with two or more.
+-- A restored 1:1 whose peer sync cannot supply (a deleted or blocked account) has no peer link and
+-- stays hidden. The peer is its only member other than self, which newer backups save; otherwise
+-- the only other user who sent messages in it. Chats with two or more such users are skipped.
 selectUnlinkedOneOnOnePeers:
-SELECT Sender.conversation_id, Sender.sender_user_id, User.connection_status = 'BLOCKED' AS peer_blocked
+SELECT Candidate.conversation_id, User.qualified_id AS peer_id, User.connection_status = 'BLOCKED' AS peer_blocked
 FROM (
-    SELECT Message.conversation_id, Message.sender_user_id
-    FROM Message
-    JOIN Conversation ON Conversation.qualified_id = Message.conversation_id
+    SELECT Conversation.qualified_id AS conversation_id, coalesce(
+        (SELECT Member.user FROM Member
+            WHERE Member.conversation = Conversation.qualified_id AND Member.user != :selfId),
+        (SELECT Message.sender_user_id FROM Message
+            WHERE Message.conversation_id = Conversation.qualified_id AND Message.sender_user_id != :selfId LIMIT 1)
+    ) AS candidate_id
+    FROM Conversation
     WHERE Conversation.type = 'ONE_ON_ONE' AND Conversation.deleted_locally = 0
-        AND Message.sender_user_id != :selfId
-    GROUP BY Message.conversation_id
-    HAVING COUNT(DISTINCT Message.sender_user_id) = 1
-) AS Sender
-JOIN User ON User.qualified_id = Sender.sender_user_id
+        AND (SELECT COUNT(*) FROM Member
+            WHERE Member.conversation = Conversation.qualified_id AND Member.user != :selfId) <= 1
+) AS Candidate
+JOIN User ON User.qualified_id = Candidate.candidate_id
 WHERE User.active_one_on_one_conversation_id IS NULL
     AND NOT EXISTS (
-        SELECT 1 FROM Member
-        WHERE Member.conversation = Sender.conversation_id AND Member.user NOT IN (:selfId, Sender.sender_user_id)
+        SELECT 1 FROM Message
+        WHERE Message.conversation_id = Candidate.conversation_id
+            AND Message.sender_user_id NOT IN (:selfId, Candidate.candidate_id)
     );
 
 insertOneOnOnePeerMember:

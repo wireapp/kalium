@@ -343,8 +343,8 @@ interface UserDAO {
     suspend fun updateActiveOneOnOneConversationIfNotSet(userId: QualifiedIDEntity, conversationId: QualifiedIDEntity)
 
     /**
-     * 1:1 conversations with no peer link, each with the only user other than [selfId] who sent messages in it.
-     * Conversations with more than one such sender are left out.
+     * 1:1 conversations with no peer link, each with its peer: the only member other than [selfId], or else the
+     * only other user who sent messages in it. Conversations with more than one such user are left out.
      */
     suspend fun getUnlinkedOneOnOnePeers(selfId: UserIDEntity): List<UnlinkedOneOnOneEntity>
 
