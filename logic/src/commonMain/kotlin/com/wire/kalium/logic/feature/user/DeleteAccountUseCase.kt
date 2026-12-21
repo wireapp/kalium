@@ -18,9 +18,10 @@
 package com.wire.kalium.logic.feature.user
 
 import com.wire.kalium.common.error.NetworkFailure
-import com.wire.kalium.logic.data.user.AccountRepository
 import com.wire.kalium.common.functional.fold
+import com.wire.kalium.logic.data.user.AccountRepository
 import com.wire.kalium.network.exceptions.KaliumException
+import io.ktor.http.HttpStatusCode
 
 /**
  * Use case for deleting the user account.
@@ -34,7 +35,7 @@ public class DeleteAccountUseCase internal constructor(
             .fold({ failure ->
                 val error = (failure as? NetworkFailure.ServerMiscommunication)
                     ?.kaliumException as? KaliumException.InvalidRequestError
-                if (error?.errorResponse?.code == 403 && error.errorResponse.label == "pending-delete") {
+                if (error?.errorResponse?.code == HttpStatusCode.Forbidden.value && error.errorResponse.label == "pending-delete") {
                     Result.PendingVerification
                 } else {
                     Result.Failure(failure)
