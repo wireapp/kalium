@@ -261,6 +261,40 @@ class CallManagerStartupTest {
     }
 
     @Test
+    fun incomingPublishesBetweenRetiringOldEntriesAndRecordingTheNewPresentation() = runTest {
+        val fixture = Fixture(StandardTestDispatcher(testScheduler).testKaliumDispatcher())
+        val retiring = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val retired = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val writing = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val journal = mock<CallSignalStore>()
+        everySuspend { journal.retireSupersededIncoming(any()) } calls {
+            retiring.complete(Unit)
+            retired.await()
+        }
+        everySuspend { journal.incoming(any(), any(), any(), any()) } calls {
+            assertEquals(CallStatus.INCOMING, fixture.metadata?.callStatus)
+            writing.complete(Unit)
+            CallPresentationRecord("call-uuid", "call", "example.com", 1000, true, false)
+        }
+        val manager = fixture.manager()
+        manager.attachSignalJournal(journal)
+        try {
+            manager.waitUntilInitialized()
+            fixture.callbacks.onIncomingCall("call@example.com", 1u, "caller@example.com", "client", false, true, 0)
+            runCurrent()
+            assertTrue(retiring.isCompleted)
+            assertTrue(!writing.isCompleted)
+            assertNull(fixture.metadata)
+            retired.complete(Unit)
+            runCurrent()
+            assertTrue(writing.isCompleted)
+            assertEquals(CallStatus.INCOMING, fixture.metadata?.callStatus)
+        } finally {
+            manager.cancelJobs()
+        }
+    }
+
+    @Test
     fun failedMissedWriteDoesNotClearSignalsAndSuccessfulRetryUsesTheSameStart() = runTest {
         val fixture = Fixture(StandardTestDispatcher(testScheduler).testKaliumDispatcher())
         fixture.metadata = TestCall.oneOnOneCallMetadata().copy(callStatus = CallStatus.INCOMING, establishedTime = null)
