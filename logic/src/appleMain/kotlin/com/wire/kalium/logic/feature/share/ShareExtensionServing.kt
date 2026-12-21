@@ -22,6 +22,7 @@ package com.wire.kalium.logic.feature.share
 
 import co.touchlab.stately.collections.ConcurrentMutableMap
 import com.wire.kalium.logic.data.id.ConversationId
+import com.wire.kalium.logic.data.message.mention.MessageMention
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.feature.UserSessionScope
 import com.wire.kalium.cells.CellsScope
@@ -115,6 +116,7 @@ internal class ComposerSending(
         conversationId: ConversationId,
         files: List<ShareOutboxFile>,
         text: String,
+        mentions: List<MessageMention>,
         messageId: String,
     ): String? {
         val conversation = conversations.observeConversationDetailsById(conversationId).first().getOrNull()
@@ -130,7 +132,7 @@ internal class ComposerSending(
                 try {
                     // A cancellation must not lose the ownership transfer after the message was persisted.
                     withContext(NonCancellable) {
-                        stored = messages.value.sendMultipartMessage.storeShared(messageId, conversationId, text, uploaded.value)
+                        stored = messages.value.sendMultipartMessage.storeShared(messageId, conversationId, text, mentions, uploaded.value)
                     }
                     if (stored) null else ShareOutboxSending.FAILED
                 } finally {
@@ -140,6 +142,6 @@ internal class ComposerSending(
         }
     }
 
-    override suspend fun text(conversationId: ConversationId, text: String, messageId: String): String? =
-        if (messages.value.sendTextMessage.store(messageId, conversationId, text)) null else ShareOutboxSending.FAILED
+    override suspend fun text(conversationId: ConversationId, text: String, mentions: List<MessageMention>, messageId: String): String? =
+        if (messages.value.sendTextMessage.store(messageId, conversationId, text, mentions)) null else ShareOutboxSending.FAILED
 }

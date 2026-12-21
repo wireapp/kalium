@@ -25,6 +25,8 @@
 package com.wire.kalium.share
 
 import com.wire.kalium.common.logger.kaliumLogger
+import com.wire.kalium.logic.data.id.ConversationId
+import com.wire.kalium.logic.data.message.mention.MessageMention
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.sync.receiving.appleAccountFileKey
 import com.wire.kalium.util.InternalKaliumApi
@@ -77,6 +79,8 @@ internal class ShareOutbox(rootPath: String, accountId: UserId) {
     private val claimed = directory / "claimed"
     private val conversationsRequest = directory / "conversations-request"
     private val conversations = directory / "conversations.json"
+    private val membersRequest = directory / "members-request"
+    private val members = directory / "members.json"
 
     /** Copies [files] next to [request], publishes the entry and returns its ID. IDs sort oldest first. */
     fun handOff(request: OutboxRequest, files: List<String>): String {
@@ -128,6 +132,45 @@ internal class ShareOutbox(rootPath: String, accountId: UserId) {
         fileSystem.delete(conversationsRequest)
     }
 
+    /** Asks the app for [conversationId]'s members; an earlier answer is dropped. */
+    fun askForMembers(conversationId: ConversationId) {
+        fileSystem.delete(members)
+        create(directory)
+        fileSystem.write(membersRequest) { writeUtf8(json.encodeToString(conversationId)) }
+    }
+
+    /** The app's answer to [askForMembers] for [conversationId], once; an answer for another conversation is dropped. */
+    fun takeMembers(conversationId: ConversationId): ShareMembers? = take(members)?.let {
+        try {
+            json.decodeFromString<ShareMembers>(it).takeIf { answer -> answer.isFor(conversationId) }
+        } catch (_: SerializationException) {
+            null
+        }
+    }
+
+    /** Answers [askForMembers] with [read]'s members. Names are readable only while the device is unlocked. */
+    suspend fun answerMembersIfAsked(read: suspend (ConversationId) -> ShareMembers) {
+        val asked = try {
+            fileSystem.read(membersRequest) { readUtf8() }
+        } catch (_: IOException) {
+            return
+        }
+        val conversationId = try {
+            json.decodeFromString<ConversationId>(asked)
+        } catch (_: SerializationException) {
+            fileSystem.delete(membersRequest)
+            return
+        }
+        writeWhileUnlocked(members, json.encodeToString(read(conversationId)))
+        // The sheet may have asked for another conversation meanwhile.
+        val still = try {
+            fileSystem.read(membersRequest) { readUtf8() }
+        } catch (_: IOException) {
+            null
+        }
+        if (still == asked) fileSystem.delete(membersRequest)
+    }
+
     /** Claims every published entry, and returns every claimed one oldest first, with any an import left unfinished. */
     fun claim(): List<String> {
         fileSystem.listOrNull(ready)?.forEach { entry ->
@@ -170,7 +213,8 @@ internal class ShareOutbox(rootPath: String, accountId: UserId) {
             return modified != null && modified < (now - age).toEpochMilliseconds()
         }
         fileSystem.listOrNull(staging)?.filter { old(it, SWEEP_AFTER) }?.forEach { fileSystem.deleteRecursively(it) }
-        listOf(conversationsRequest, conversations).filter { old(it, LIST_SWEEP_AFTER) }.forEach { fileSystem.delete(it) }
+        listOf(conversationsRequest, conversations, membersRequest, members).filter { old(it, LIST_SWEEP_AFTER) }
+            .forEach { fileSystem.delete(it) }
         // What earlier builds left behind: results for the extension, and draft uploads.
         listOf(directory / "results", directory / "unwatched", oldDrafts).forEach { fileSystem.deleteRecursively(it) }
     }
@@ -250,6 +294,7 @@ internal data class OutboxRequest(
     @SerialName("files") val files: List<OutboxFile>,
     @SerialName("text") val text: String,
     @SerialName("textMessageId") val textMessageId: String,
+    @SerialName("mentions") val mentions: List<MessageMention> = emptyList(),
     /** Set on draft work earlier builds queued. It was never a share to send, so it is dropped. */
     @SerialName("draftAction") val draftAction: String? = null,
 )
