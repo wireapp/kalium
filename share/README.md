@@ -6,8 +6,8 @@
 the [NSE README](../nse/README.md): same App Group root, Keychain settings, account identity and store
 versions. Construct `KaliumShareConfiguration` with the same values as `KaliumNSEConfiguration`.
 
-`assembleKaliumShareDebugXCFramework` and `assembleKaliumShareReleaseXCFramework` build the framework,
-with the same `-Pwire.ios.simulatorOnly=true` and `-Pwire.ios.deviceOnly=true` switches as KaliumNSE.
+`:share` is a Kotlin library, linked like `:nse`: the host exports `com.wire.kalium:kalium-share` from the
+framework its extension links.
 
 ## Choosing a conversation
 
