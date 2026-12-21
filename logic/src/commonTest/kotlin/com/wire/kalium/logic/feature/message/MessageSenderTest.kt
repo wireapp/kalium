@@ -1741,6 +1741,17 @@ class MessageSenderTest {
     }
 
     @Test
+    fun givenASuccess_WhenSendingSignalingMessage_ThenDoNotPromoteIt() {
+        val (arrangement, messageSender) = arrange { withSendProteusMessage(); withPromoteMessageToSentUpdatingServerTime() }
+        arrangement.testScope.runTest {
+            messageSender.sendMessage(Arrangement.TEST_SIGNALING_MESSAGE).shouldSucceed()
+            verifySuspend(VerifyMode.not) {
+                arrangement.messageRepository.promoteMessageToSentUpdatingServerTime(any(), any(), any(), any(), any())
+            }
+        }
+    }
+
+    @Test
     fun givenASuccess_WhenSendingRegularMessage_ThenDoNotUpdateMessageIdButUpdateCreationDateToServerDate() {
         // given
         val (arrangement, messageSender) = arrange {
