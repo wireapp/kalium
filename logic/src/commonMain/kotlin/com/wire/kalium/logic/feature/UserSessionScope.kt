@@ -606,7 +606,6 @@ import com.wire.kalium.logic.util.MessageContentEncoder
 import com.wire.kalium.network.NetworkStateObserver
 import com.wire.kalium.network.networkContainer.AuthenticatedNetworkContainer
 import com.wire.kalium.network.session.SessionManager
-import com.wire.kalium.network.utils.MockUnboundNetworkClient
 import com.wire.kalium.persistence.client.ClientRegistrationStorage
 import com.wire.kalium.persistence.client.ClientRegistrationStorageImpl
 import com.wire.kalium.persistence.dao.message.NotificationMessageKey
@@ -799,11 +798,10 @@ public class UserSessionScope internal constructor(
                     sessionManager = sessionManager,
                     selfUserId = UserIdDTO(userId.value, userId.domain),
                     userAgent = userAgent,
-                    certificatePinning = kaliumConfigs.certPinningConfig,
-                    mockEngine = kaliumConfigs.mockedRequests?.let { MockUnboundNetworkClient.createMockEngine(it) },
+                    httpEngineConfig = globalScope.httpEngineConfig,
                     mockWebSocketSession = kaliumConfigs.mockedWebSocket?.session,
                     kaliumLogger = userScopedLogger,
-                    httpTrafficObserver = kaliumConfigs.httpTrafficObserver,
+                    wireClientInfo = kaliumConfigs.wireClientInfo,
                 )
             )
         }.container

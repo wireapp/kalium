@@ -97,16 +97,14 @@ class BackendMetaDataUtilTest {
 
     @Test
     fun givenServerSupportedVersionIsOutOfRange_whenCalculateApiVersion_thenTheUnknownServerIsReturned() {
-        val appVersion = setOf(1, 2, 3)
-        val developmentVersion = emptySet<Int>()
-        val serverVersion = VersionInfoDTO(listOf(1), "domain.com", false, listOf(0))
+        val serverVersion = VersionInfoDTO(null, "domain.com", false, listOf(0, 1, 2, 3, 4))
         val expected = ServerConfigDTO.MetaData(
             serverVersion.federation,
             ApiVersionDTO.Invalid.Unknown,
             serverVersion.domain
         )
 
-        val actual = serverConfigUtil.calculateApiVersion(serverVersion, appVersion, developmentVersion, false)
+        val actual = serverConfigUtil.calculateApiVersion(serverVersion, developmentApiEnabled = false)
         assertEquals(expected, actual)
     }
 

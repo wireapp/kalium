@@ -66,14 +66,15 @@ internal class AuthenticatedNetworkClient(
     serverConfigDTO: ServerConfigDTO,
     bearerAuthProvider: BearerAuthProvider,
     kaliumLogger: KaliumLogger,
-    installCompression: Boolean = true
+    installCompression: Boolean = true,
+    wireClientInfo: WireClientInfo? = null,
 ) {
     val httpClient: HttpClient = provideBaseHttpClient(
         engine,
         kaliumLogger,
         installCompression
     ) {
-        installWireDefaultRequest(serverConfigDTO)
+        installWireDefaultRequest(serverConfigDTO, wireClientInfo)
         installAuth(bearerAuthProvider)
         install(ContentNegotiation) {
             mls()
@@ -89,10 +90,11 @@ internal class AuthenticatedNetworkClient(
  */
 internal class UnauthenticatedNetworkClient(
     engine: HttpClientEngine,
-    backendLinks: ServerConfigDTO
+    backendLinks: ServerConfigDTO,
+    wireClientInfo: WireClientInfo? = null,
 ) {
     val httpClient: HttpClient = provideBaseHttpClient(engine, kaliumLogger) {
-        installWireDefaultRequest(backendLinks)
+        installWireDefaultRequest(backendLinks, wireClientInfo)
     }
 }
 
@@ -118,7 +120,8 @@ internal class AuthenticatedWebSocketClient(
     private val bearerAuthProvider: BearerAuthProvider,
     private val serverConfigDTO: ServerConfigDTO,
     private val kaliumLogger: KaliumLogger,
-    private val webSocketSessionProvider: ((HttpClient, String) -> WebSocketSession)? = null
+    private val wireClientInfo: WireClientInfo? = null,
+    private val webSocketSessionProvider: ((HttpClient, String) -> WebSocketSession)? = null,
 ) {
     private val clients = MutableStateFlow<Set<DisposableClient>>(emptySet())
     private val closeFailure = MutableStateFlow<Throwable?>(null)
@@ -150,7 +153,7 @@ internal class AuthenticatedWebSocketClient(
      */
     private fun createDisposableHttpClient(): HttpClient =
         provideBaseHttpClient(engine, kaliumLogger) {
-            installWireDefaultRequest(serverConfigDTO)
+            installWireDefaultRequest(serverConfigDTO, wireClientInfo)
             installAuth(bearerAuthProvider)
             install(ContentNegotiation) {
                 mls()
@@ -258,7 +261,5 @@ internal fun provideBaseHttpClient(
     config()
 }
 
-internal fun shouldAddApiVersion(apiVersion: Int): Boolean = apiVersion >= MINIMUM_API_VERSION_TO_ADD
-private const val MINIMUM_API_VERSION_TO_ADD = 1
 internal const val WEBSOCKET_PING_INTERVAL_MILLIS = 20_000L
 internal const val WEBSOCKET_TIMEOUT = 30_000L

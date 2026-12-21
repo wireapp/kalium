@@ -21,7 +21,7 @@ import com.wire.kalium.network.UnauthenticatedNetworkClient
 import com.wire.kalium.network.api.unauthenticated.domainLookup.DomainLookupResponse
 import com.wire.kalium.network.api.unauthenticated.domainregistration.DomainRegistrationDTO
 import com.wire.kalium.network.api.unauthenticated.domainregistration.DomainRegistrationRequest
-import com.wire.kalium.network.api.v7.unauthenticated.GetDomainRegistrationApiV7
+import com.wire.kalium.network.api.v5.unauthenticated.GetDomainRegistrationApiV5
 import com.wire.kalium.network.utils.NetworkResponse
 import com.wire.kalium.network.utils.setUrl
 import com.wire.kalium.network.utils.wrapRequest
@@ -34,7 +34,7 @@ import io.ktor.http.Url
 
 internal open class GetDomainRegistrationApiV8 internal constructor(
     unauthenticatedNetworkClient: UnauthenticatedNetworkClient
-) : GetDomainRegistrationApiV7(unauthenticatedNetworkClient) {
+) : GetDomainRegistrationApiV5(unauthenticatedNetworkClient) {
 
     override suspend fun getDomainRegistration(email: String): NetworkResponse<DomainRegistrationDTO> {
         return wrapRequest {

@@ -19,7 +19,7 @@
 package com.wire.kalium.network
 
 import com.wire.kalium.api.TEST_BACKEND_CONFIG
-import com.wire.kalium.api.TestSessionManagerV0
+import com.wire.kalium.api.TestSessionManager
 import com.wire.kalium.network.api.model.UserId
 import com.wire.kalium.network.api.unbound.configuration.ApiVersionDTO
 import com.wire.kalium.network.networkContainer.AuthenticatedNetworkContainer
@@ -49,15 +49,15 @@ class HttpTrafficObserverMockEngineTest {
         }
         val engine = MockEngine { respond("mock response") }
         try {
-            for (version in 0..17) {
+            for (version in SupportedApiVersions + DevelopmentApiVersions) {
                 val config = TEST_BACKEND_CONFIG.copy(metaData = TEST_BACKEND_CONFIG.metaData.copy(commonApiVersion = ApiVersionDTO.Valid(version)))
-                val manager = object : SessionManager by TestSessionManagerV0() {
+                val manager = object : SessionManager by TestSessionManager() {
                     override fun serverConfig() = config
                 }
                 val authenticated = AuthenticatedNetworkContainer.create(
                     manager, selfUserId = UserId("self", "wire.com"), userAgent = "test",
-                    certificatePinning = emptyMap(), mockEngine = engine, mockWebSocketSession = null,
-                    kaliumLogger = kaliumLogger, httpTrafficObserver = observer,
+                    httpEngineConfig = HttpEngineConfig(emptyMap(), observer, mockEngine = { engine }), mockWebSocketSession = null,
+                    kaliumLogger = kaliumLogger,
                 )
                 try {
                     assertSame(engine, authenticated.cellsHttpClient.engine)
@@ -66,7 +66,9 @@ class HttpTrafficObserverMockEngineTest {
                     authenticated.close()
                 }
                 assertTrue(engine.coroutineContext.job.isActive)
-                val unauthenticated = UnauthenticatedNetworkContainer.create(config, null, "test", false, emptyMap(), engine, observer)
+                val unauthenticated = UnauthenticatedNetworkContainer.create(
+                    config, null, "test", false, HttpEngineConfig(emptyMap(), observer, mockEngine = { engine })
+                )
                 val client = (unauthenticated as UnauthenticatedNetworkClientProvider).unauthenticatedNetworkClient.httpClient
                 try {
                     assertSame(engine, client.engine)
@@ -75,7 +77,9 @@ class HttpTrafficObserverMockEngineTest {
                     client.close()
                 }
             }
-            val unbound = UnboundNetworkContainerCommon("test", false, emptyMap(), engine, false, observer)
+            val unbound = UnboundNetworkContainerCommon(
+                "test", false, HttpEngineConfig(emptyMap(), observer, mockEngine = { engine }), false
+            )
             try {
                 assertSame(engine, unbound.cellsClient.engine)
                 assertEquals("mock response", unbound.cellsClient.get("https://wire.com/test").bodyAsText())

@@ -91,13 +91,22 @@ internal abstract class UserSessionScopeProviderCommon(
         ConcurrentMutableMap()
     }
 
+    private var shuttingDown = false
+
+    /** Stop admitting sessions before taking the snapshot. Never drain work while holding the cache lock. */
+    internal fun beginShutdown(): Map<UserId, UserSessionScope> = userScopeStorage.block { scopes ->
+        shuttingDown = true
+        scopes.toMap()
+    }
+
     override suspend fun open(userId: UserId): UserSessionScope = getOrCreate(userId)
 
     override suspend fun <T> open(userId: UserId, action: UserSessionScope.() -> T): T = open(userId).action()
 
     override fun getOrCreate(userId: UserId): UserSessionScope =
-        userScopeStorage.computeIfAbsent(userId) {
-            create(userId)
+        userScopeStorage.block { scopes ->
+            check(!shuttingDown) { "CoreLogic has been shut down" }
+            scopes.getOrPut(userId) { create(userId) }
         }
 
     override fun <T> getOrCreate(userId: UserId, action: UserSessionScope.() -> T): T = getOrCreate(userId).action()

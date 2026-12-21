@@ -23,7 +23,7 @@ import com.wire.kalium.mocks.responses.EventContentDTOJson
 import com.wire.kalium.network.api.authenticated.conversation.ConversationMemberRemovedResponse
 import com.wire.kalium.network.api.model.ConversationId
 import com.wire.kalium.network.api.model.UserId
-import com.wire.kalium.network.api.v15.authenticated.ConversationApiV15
+import com.wire.kalium.network.api.v10.authenticated.ConversationApiV10
 import com.wire.kalium.network.api.v16.authenticated.ConversationApiV16
 import com.wire.kalium.network.exceptions.AdminlessConversationError
 import com.wire.kalium.network.exceptions.KaliumException
@@ -83,7 +83,7 @@ internal class ConversationApiV16Test : ApiTest() {
             ADMINLESS_CONVERSATION_RESPONSE,
             statusCode = HttpStatusCode.Forbidden
         )
-        val conversationApi = ConversationApiV15(networkClient)
+        val conversationApi = ConversationApiV10(networkClient)
         val response = conversationApi.removeMember(userId, conversationId)
 
         assertIs<NetworkResponse.Error>(response)

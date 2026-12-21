@@ -48,6 +48,8 @@ public data class MessageListItem(
     public val reactions: List<MessageListReaction>,
     public val deliveryFailures: MessageListDeliveryFailures,
     public val cursor: MessageTimelineCursor,
+    /** Client writing time in epoch milliseconds, if supplied. [date] remains the timeline sort time. */
+    public val clientCreatedAtMillis: Long?,
 )
 
 /** Display fields shared by sender, member-event and delivery-failure rendering. */

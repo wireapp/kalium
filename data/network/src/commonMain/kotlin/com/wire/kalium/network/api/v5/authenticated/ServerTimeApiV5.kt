@@ -18,6 +18,15 @@
 package com.wire.kalium.network.api.v5.authenticated
 
 import com.wire.kalium.network.AuthenticatedNetworkClient
-import com.wire.kalium.network.api.v4.authenticated.ServerTimeApiV4
+import com.wire.kalium.network.api.authenticated.time.ServerTimeDTO
+import com.wire.kalium.network.api.base.authenticated.ServerTimeApi
+import com.wire.kalium.network.utils.NetworkResponse
 
-internal open class ServerTimeApiV5(authenticatedNetworkClient: AuthenticatedNetworkClient) : ServerTimeApiV4(authenticatedNetworkClient)
+internal open class ServerTimeApiV5(private val authenticatedNetworkClient: AuthenticatedNetworkClient) : ServerTimeApi {
+
+    protected val httpClient get() = authenticatedNetworkClient.httpClient
+
+    override suspend fun getServerTime(): NetworkResponse<ServerTimeDTO> =
+        getApiNotSupportedError(::getServerTime.name, ServerTimeApi.MIN_API_VERSION)
+
+}

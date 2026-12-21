@@ -38,30 +38,20 @@ Both versions are pinned in `gradle/libs.versions.toml` (`core-crypto` and `avs`
 
 ## Frameworks
 
-Three modules produce frameworks for Swift:
+`:logic` produces the `KaliumLogic` framework for the app, for iOS device, iOS simulator
+and macOS. `:nse` ([guide](../nse/README.md)) and `:share` ([guide](../share/README.md))
+are Kotlin libraries for the Notification Service Extension and the share extension: the
+host exports them from a framework it builds itself and links with
+`-application_extension`.
 
-| Module | Framework | Targets | For |
-| --- | --- | --- | --- |
-| `:logic` | `KaliumLogic` | iOS device, iOS simulator, macOS | The app |
-| `:nse` | `KaliumNSE` | iOS device, iOS simulator | The Notification Service Extension ([guide](../nse/README.md)) |
-| `:share` | `KaliumShare` | iOS device, iOS simulator | The share extension ([guide](../share/README.md)) |
-
-Build an XCFramework with all its slices:
+Build the XCFramework with all its slices:
 
 ```bash
 ./gradlew :logic:assembleKaliumLogicDebugXCFramework
 ./gradlew :logic:assembleKaliumLogicReleaseXCFramework
-
-./gradlew :nse:assembleKaliumNSEReleaseXCFramework
-./gradlew :share:assembleKaliumShareReleaseXCFramework
 ```
 
-Gradle writes each XCFramework to `<module>/build/XCFrameworks/<debug|release>/`.
-
-`KaliumNSE` and `KaliumShare` are linked with `-application_extension`. Pass
-`-Pwire.ios.simulatorOnly=true` or `-Pwire.ios.deviceOnly=true` to put only one slice
-in their XCFrameworks and skip linking the other. The two flags cannot be combined, and
-`:logic` ignores them.
+Gradle writes the XCFramework to `logic/build/XCFrameworks/<debug|release>/`.
 
 To build a single framework instead, use the Kotlin link task for one target:
 
@@ -90,9 +80,8 @@ To build a single framework instead, use the Kotlin link task for one target:
    "$KALIUM_DIR/gradlew" -p "$KALIUM_DIR" :logic:embedAvsForXcode
    ```
 
-   Extensions use the same tasks on their own module, for example
-   `:nse:generateAvsXcodeConfig` and `:nse:embedAvsForXcode`. Copying only the Kalium
-   framework does not include AVS.
+   A host that builds its own extension framework applies the plugin to that module
+   and uses the same tasks there. Copying only the Kalium framework does not include AVS.
 4. Import the module by its framework name:
 
    ```swift

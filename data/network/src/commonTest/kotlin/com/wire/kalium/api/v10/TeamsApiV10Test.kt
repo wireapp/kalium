@@ -21,10 +21,10 @@ import com.wire.kalium.api.ApiTest
 import com.wire.kalium.network.api.authenticated.teams.CollaboratorPermissionDTO
 import com.wire.kalium.network.api.authenticated.teams.TeamCollaboratorDTO
 import com.wire.kalium.network.api.base.authenticated.TeamsApi
-import com.wire.kalium.network.api.v10.authenticated.TeamsApiV10
 import com.wire.kalium.network.utils.NetworkResponse
 import com.wire.kalium.network.exceptions.APINotSupported
-import com.wire.kalium.network.api.v9.authenticated.TeamsApiV9
+import com.wire.kalium.network.api.v10.authenticated.TeamsApiV10
+import com.wire.kalium.network.api.v5.authenticated.TeamsApiV5
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -67,7 +67,7 @@ internal class TeamsApiV10Test : ApiTest() {
     fun givenApiV9_whenGettingCollaborators_thenNoRequestIsSent() = runTest {
         val client = mockAuthenticatedNetworkClient("", HttpStatusCode.OK,
             assertion = { fail("Unsupported collaborators endpoint must not send a request") })
-        val error = assertIs<NetworkResponse.Error>(TeamsApiV9(client).getTeamCollaborators(DUMMY_TEAM_ID))
+        val error = assertIs<NetworkResponse.Error>(TeamsApiV5(client).getTeamCollaborators(DUMMY_TEAM_ID))
         assertContains(assertIs<APINotSupported>(error.kException).errorBody, "API V10")
     }
 

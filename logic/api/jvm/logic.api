@@ -1,10 +1,14 @@
 public final class com/wire/kalium/logic/CoreLogic : com/wire/kalium/logic/CoreLogicCommon {
 	public fun <init> (Ljava/lang/String;Lcom/wire/kalium/logic/featureFlags/KaliumConfigs;Ljava/lang/String;ZLcom/wire/kalium/usernetwork/di/UserAuthenticatedNetworkProvider;)V
 	public synthetic fun <init> (Ljava/lang/String;Lcom/wire/kalium/logic/featureFlags/KaliumConfigs;Ljava/lang/String;ZLcom/wire/kalium/usernetwork/di/UserAuthenticatedNetworkProvider;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/lang/String;Lcom/wire/kalium/logic/featureFlags/KaliumConfigs;Ljava/lang/String;ZLcom/wire/kalium/usernetwork/di/UserAuthenticatedNetworkProvider;Lcom/wire/kalium/logic/KaliumResources;)V
+	public synthetic fun <init> (Ljava/lang/String;Lcom/wire/kalium/logic/featureFlags/KaliumConfigs;Ljava/lang/String;ZLcom/wire/kalium/usernetwork/di/UserAuthenticatedNetworkProvider;Lcom/wire/kalium/logic/KaliumResources;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun getAudioNormalizedLoudnessBuilder ()Lcom/wire/kalium/logic/feature/asset/AudioNormalizedLoudnessBuilder;
 	public synthetic fun getAudioNormalizedLoudnessBuilder$com_wire_kalium_logic ()Lcom/wire/kalium/logic/feature/asset/AudioNormalizedLoudnessBuilder;
 	public fun getNetworkStateObserver ()Lcom/wire/kalium/network/NetworkStateObserver;
 	public fun getSessionScope (Lcom/wire/kalium/logic/data/id/QualifiedID;)Lcom/wire/kalium/logic/feature/UserSessionScope;
+	public final fun releaseSessionScope (Lcom/wire/kalium/logic/data/id/QualifiedID;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun shutdown (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public abstract class com/wire/kalium/logic/CoreLogicCommon {
@@ -55,6 +59,18 @@ public final class com/wire/kalium/logic/GlobalKaliumScope : kotlinx/coroutines/
 	public final fun getValidateSSOCodeUseCase ()Lcom/wire/kalium/logic/feature/auth/sso/ValidateSSOCodeUseCase;
 	public final fun getValidateUserHandleUseCase ()Lcom/wire/kalium/logic/feature/auth/ValidateUserHandleUseCase;
 	public final fun isCrossBackendLoginBlocked ()Lcom/wire/kalium/logic/feature/server/IsCrossBackendLoginBlockedUseCase;
+}
+
+public final class com/wire/kalium/logic/KaliumResources {
+}
+
+public final class com/wire/kalium/logic/KaliumResourcesBuilder {
+	public final fun getHttpCallExecutor ()Ljava/util/concurrent/Executor;
+	public final fun setHttpCallExecutor (Ljava/util/concurrent/Executor;)V
+}
+
+public final class com/wire/kalium/logic/KaliumResourcesKt {
+	public static final fun KaliumResources (Lkotlin/jvm/functions/Function1;)Lcom/wire/kalium/logic/KaliumResources;
 }
 
 public final class com/wire/kalium/logic/data/asset/AssetsStorageFolder {
@@ -887,12 +903,13 @@ public final class com/wire/kalium/logic/data/message/timeline/MessageListDelive
 }
 
 public final class com/wire/kalium/logic/data/message/timeline/MessageListItem {
-	public fun <init> (Ljava/lang/String;Lcom/wire/kalium/logic/data/id/QualifiedID;Lkotlin/time/Instant;Lcom/wire/kalium/logic/data/message/timeline/MessageListUser;Ljava/lang/String;Lcom/wire/kalium/logic/data/message/Message$Status;Lkotlin/time/Instant;Lcom/wire/kalium/logic/data/message/Message$ExpirationData;ZLcom/wire/kalium/logic/data/message/timeline/MessageListContent;Ljava/util/List;Lcom/wire/kalium/logic/data/message/timeline/MessageListDeliveryFailures;Lcom/wire/kalium/logic/data/message/timeline/MessageTimelineCursor;)V
+	public fun <init> (Ljava/lang/String;Lcom/wire/kalium/logic/data/id/QualifiedID;Lkotlin/time/Instant;Lcom/wire/kalium/logic/data/message/timeline/MessageListUser;Ljava/lang/String;Lcom/wire/kalium/logic/data/message/Message$Status;Lkotlin/time/Instant;Lcom/wire/kalium/logic/data/message/Message$ExpirationData;ZLcom/wire/kalium/logic/data/message/timeline/MessageListContent;Ljava/util/List;Lcom/wire/kalium/logic/data/message/timeline/MessageListDeliveryFailures;Lcom/wire/kalium/logic/data/message/timeline/MessageTimelineCursor;Ljava/lang/Long;)V
 	public final fun component1 ()Ljava/lang/String;
 	public final fun component10 ()Lcom/wire/kalium/logic/data/message/timeline/MessageListContent;
 	public final fun component11 ()Ljava/util/List;
 	public final fun component12 ()Lcom/wire/kalium/logic/data/message/timeline/MessageListDeliveryFailures;
 	public final fun component13 ()Lcom/wire/kalium/logic/data/message/timeline/MessageTimelineCursor;
+	public final fun component14 ()Ljava/lang/Long;
 	public final fun component2 ()Lcom/wire/kalium/logic/data/id/QualifiedID;
 	public final fun component3 ()Lkotlin/time/Instant;
 	public final fun component4 ()Lcom/wire/kalium/logic/data/message/timeline/MessageListUser;
@@ -901,9 +918,10 @@ public final class com/wire/kalium/logic/data/message/timeline/MessageListItem {
 	public final fun component7 ()Lkotlin/time/Instant;
 	public final fun component8 ()Lcom/wire/kalium/logic/data/message/Message$ExpirationData;
 	public final fun component9 ()Z
-	public final fun copy (Ljava/lang/String;Lcom/wire/kalium/logic/data/id/QualifiedID;Lkotlin/time/Instant;Lcom/wire/kalium/logic/data/message/timeline/MessageListUser;Ljava/lang/String;Lcom/wire/kalium/logic/data/message/Message$Status;Lkotlin/time/Instant;Lcom/wire/kalium/logic/data/message/Message$ExpirationData;ZLcom/wire/kalium/logic/data/message/timeline/MessageListContent;Ljava/util/List;Lcom/wire/kalium/logic/data/message/timeline/MessageListDeliveryFailures;Lcom/wire/kalium/logic/data/message/timeline/MessageTimelineCursor;)Lcom/wire/kalium/logic/data/message/timeline/MessageListItem;
-	public static synthetic fun copy$default (Lcom/wire/kalium/logic/data/message/timeline/MessageListItem;Ljava/lang/String;Lcom/wire/kalium/logic/data/id/QualifiedID;Lkotlin/time/Instant;Lcom/wire/kalium/logic/data/message/timeline/MessageListUser;Ljava/lang/String;Lcom/wire/kalium/logic/data/message/Message$Status;Lkotlin/time/Instant;Lcom/wire/kalium/logic/data/message/Message$ExpirationData;ZLcom/wire/kalium/logic/data/message/timeline/MessageListContent;Ljava/util/List;Lcom/wire/kalium/logic/data/message/timeline/MessageListDeliveryFailures;Lcom/wire/kalium/logic/data/message/timeline/MessageTimelineCursor;ILjava/lang/Object;)Lcom/wire/kalium/logic/data/message/timeline/MessageListItem;
+	public final fun copy (Ljava/lang/String;Lcom/wire/kalium/logic/data/id/QualifiedID;Lkotlin/time/Instant;Lcom/wire/kalium/logic/data/message/timeline/MessageListUser;Ljava/lang/String;Lcom/wire/kalium/logic/data/message/Message$Status;Lkotlin/time/Instant;Lcom/wire/kalium/logic/data/message/Message$ExpirationData;ZLcom/wire/kalium/logic/data/message/timeline/MessageListContent;Ljava/util/List;Lcom/wire/kalium/logic/data/message/timeline/MessageListDeliveryFailures;Lcom/wire/kalium/logic/data/message/timeline/MessageTimelineCursor;Ljava/lang/Long;)Lcom/wire/kalium/logic/data/message/timeline/MessageListItem;
+	public static synthetic fun copy$default (Lcom/wire/kalium/logic/data/message/timeline/MessageListItem;Ljava/lang/String;Lcom/wire/kalium/logic/data/id/QualifiedID;Lkotlin/time/Instant;Lcom/wire/kalium/logic/data/message/timeline/MessageListUser;Ljava/lang/String;Lcom/wire/kalium/logic/data/message/Message$Status;Lkotlin/time/Instant;Lcom/wire/kalium/logic/data/message/Message$ExpirationData;ZLcom/wire/kalium/logic/data/message/timeline/MessageListContent;Ljava/util/List;Lcom/wire/kalium/logic/data/message/timeline/MessageListDeliveryFailures;Lcom/wire/kalium/logic/data/message/timeline/MessageTimelineCursor;Ljava/lang/Long;ILjava/lang/Object;)Lcom/wire/kalium/logic/data/message/timeline/MessageListItem;
 	public fun equals (Ljava/lang/Object;)Z
+	public final fun getClientCreatedAtMillis ()Ljava/lang/Long;
 	public final fun getContent ()Lcom/wire/kalium/logic/data/message/timeline/MessageListContent;
 	public final fun getConversationId ()Lcom/wire/kalium/logic/data/id/QualifiedID;
 	public final fun getCursor ()Lcom/wire/kalium/logic/data/message/timeline/MessageTimelineCursor;
@@ -4027,6 +4045,7 @@ public final class com/wire/kalium/logic/feature/conversation/ConversationScope 
 	public final fun getDeleteConversationLocallyUseCase ()Lcom/wire/kalium/logic/feature/conversation/delete/DeleteConversationLocallyUseCase;
 	public final fun getDeleteTeamConversation ()Lcom/wire/kalium/logic/feature/team/DeleteTeamConversationUseCase;
 	public final fun getGenerateGuestRoomLink ()Lcom/wire/kalium/logic/feature/conversation/guestroomlink/GenerateGuestRoomLinkUseCase;
+	public final fun getGetConversationMemberCount ()Lcom/wire/kalium/logic/feature/conversation/GetConversationMemberCountUseCase;
 	public final fun getGetConversationProtocolInfo ()Lcom/wire/kalium/logic/feature/conversation/GetConversationProtocolInfoUseCase;
 	public final fun getGetConversationUnreadEventsCountUseCase ()Lcom/wire/kalium/logic/feature/conversation/GetConversationUnreadEventsCountUseCase;
 	public final fun getGetConversations ()Lcom/wire/kalium/logic/feature/conversation/GetConversationsUseCase;
@@ -4154,6 +4173,10 @@ public final class com/wire/kalium/logic/feature/conversation/CreateConversation
 
 public final class com/wire/kalium/logic/feature/conversation/GetAllContactsNotInConversationUseCase {
 	public final fun invoke (Lcom/wire/kalium/logic/data/id/QualifiedID;)Lkotlinx/coroutines/flow/Flow;
+}
+
+public abstract interface class com/wire/kalium/logic/feature/conversation/GetConversationMemberCountUseCase {
+	public abstract fun invoke (Lcom/wire/kalium/logic/data/id/QualifiedID;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public abstract interface class com/wire/kalium/logic/feature/conversation/GetConversationProtocolInfoUseCase {
@@ -8516,8 +8539,8 @@ public abstract interface class com/wire/kalium/logic/feature/user/webSocketStat
 
 public final class com/wire/kalium/logic/featureFlags/KaliumConfigs {
 	public fun <init> ()V
-	public synthetic fun <init> (ZLkotlin/Lazy;Lkotlin/jvm/functions/Function0;ZZZZZZZZZLjava/util/Map;Ljava/util/List;Lcom/wire/kalium/network/NetworkStateObserver;Lcom/wire/kalium/logic/util/KaliumMockWebsocket;JLjava/lang/Integer;IZZZZZZLjava/util/Map;ZZLkotlin/jvm/functions/Function1;ZZLcom/wire/kalium/network/HttpTrafficObserver;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public synthetic fun <init> (ZLkotlin/Lazy;Lkotlin/jvm/functions/Function0;ZZZZZZZZZLjava/util/Map;Ljava/util/List;Lcom/wire/kalium/network/NetworkStateObserver;Lcom/wire/kalium/logic/util/KaliumMockWebsocket;JLjava/lang/Integer;IZZZZZZLjava/util/Map;ZZLkotlin/jvm/functions/Function1;ZZLcom/wire/kalium/network/HttpTrafficObserver;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (ZLkotlin/Lazy;Lkotlin/jvm/functions/Function0;ZZZZZZZZZLjava/util/Map;Ljava/util/List;Lcom/wire/kalium/network/NetworkStateObserver;Lcom/wire/kalium/logic/util/KaliumMockWebsocket;JLjava/lang/Integer;IZZZZZZLjava/util/Map;ZZLkotlin/jvm/functions/Function1;ZZLcom/wire/kalium/network/HttpTrafficObserver;Lcom/wire/kalium/network/WireClientInfo;IILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (ZLkotlin/Lazy;Lkotlin/jvm/functions/Function0;ZZZZZZZZZLjava/util/Map;Ljava/util/List;Lcom/wire/kalium/network/NetworkStateObserver;Lcom/wire/kalium/logic/util/KaliumMockWebsocket;JLjava/lang/Integer;IZZZZZZLjava/util/Map;ZZLkotlin/jvm/functions/Function1;ZZLcom/wire/kalium/network/HttpTrafficObserver;Lcom/wire/kalium/network/WireClientInfo;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Z
 	public final fun component10 ()Z
 	public final fun component11 ()Z
@@ -8544,14 +8567,15 @@ public final class com/wire/kalium/logic/featureFlags/KaliumConfigs {
 	public final fun component30 ()Z
 	public final fun component31 ()Z
 	public final fun component32 ()Lcom/wire/kalium/network/HttpTrafficObserver;
+	public final fun component33 ()Lcom/wire/kalium/network/WireClientInfo;
 	public final fun component4 ()Z
 	public final fun component5 ()Z
 	public final fun component6 ()Z
 	public final fun component7 ()Z
 	public final fun component8 ()Z
 	public final fun component9 ()Z
-	public final fun copy-XTMmhTg (ZLkotlin/Lazy;Lkotlin/jvm/functions/Function0;ZZZZZZZZZLjava/util/Map;Ljava/util/List;Lcom/wire/kalium/network/NetworkStateObserver;Lcom/wire/kalium/logic/util/KaliumMockWebsocket;JLjava/lang/Integer;IZZZZZZLjava/util/Map;ZZLkotlin/jvm/functions/Function1;ZZLcom/wire/kalium/network/HttpTrafficObserver;)Lcom/wire/kalium/logic/featureFlags/KaliumConfigs;
-	public static synthetic fun copy-XTMmhTg$default (Lcom/wire/kalium/logic/featureFlags/KaliumConfigs;ZLkotlin/Lazy;Lkotlin/jvm/functions/Function0;ZZZZZZZZZLjava/util/Map;Ljava/util/List;Lcom/wire/kalium/network/NetworkStateObserver;Lcom/wire/kalium/logic/util/KaliumMockWebsocket;JLjava/lang/Integer;IZZZZZZLjava/util/Map;ZZLkotlin/jvm/functions/Function1;ZZLcom/wire/kalium/network/HttpTrafficObserver;ILjava/lang/Object;)Lcom/wire/kalium/logic/featureFlags/KaliumConfigs;
+	public final fun copy-ndcfkGA (ZLkotlin/Lazy;Lkotlin/jvm/functions/Function0;ZZZZZZZZZLjava/util/Map;Ljava/util/List;Lcom/wire/kalium/network/NetworkStateObserver;Lcom/wire/kalium/logic/util/KaliumMockWebsocket;JLjava/lang/Integer;IZZZZZZLjava/util/Map;ZZLkotlin/jvm/functions/Function1;ZZLcom/wire/kalium/network/HttpTrafficObserver;Lcom/wire/kalium/network/WireClientInfo;)Lcom/wire/kalium/logic/featureFlags/KaliumConfigs;
+	public static synthetic fun copy-ndcfkGA$default (Lcom/wire/kalium/logic/featureFlags/KaliumConfigs;ZLkotlin/Lazy;Lkotlin/jvm/functions/Function0;ZZZZZZZZZLjava/util/Map;Ljava/util/List;Lcom/wire/kalium/network/NetworkStateObserver;Lcom/wire/kalium/logic/util/KaliumMockWebsocket;JLjava/lang/Integer;IZZZZZZLjava/util/Map;ZZLkotlin/jvm/functions/Function1;ZZLcom/wire/kalium/network/HttpTrafficObserver;Lcom/wire/kalium/network/WireClientInfo;IILjava/lang/Object;)Lcom/wire/kalium/logic/featureFlags/KaliumConfigs;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getBlockCrossBackendLogin ()Z
 	public final fun getCallConfigTransformer ()Lkotlin/jvm/functions/Function1;
@@ -8583,6 +8607,7 @@ public final class com/wire/kalium/logic/featureFlags/KaliumConfigs {
 	public final fun getWipeOnCookieInvalid ()Z
 	public final fun getWipeOnDeviceRemoval ()Z
 	public final fun getWipeOnRootedDevice ()Z
+	public final fun getWireClientInfo ()Lcom/wire/kalium/network/WireClientInfo;
 	public fun hashCode ()I
 	public final fun isDebug ()Z
 	public final fun isMlsResetEnabled ()Z
