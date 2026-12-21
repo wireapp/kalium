@@ -56,6 +56,7 @@ public class MultiPlatformBackupScope internal constructor(
             userSessionScope = userSessionScope,
             waitUntilSyncLive = waitUntilSyncLive,
             backupRepository = backupRepository,
+            userRepository = userRepository,
             kaliumFileSystem = kaliumFileSystem,
         )
 
@@ -71,6 +72,7 @@ public class MultiPlatformBackupScope internal constructor(
             userSessionScope = userSessionScope,
             waitUntilSyncLive = waitUntilSyncLive,
             backupRepository = backupRepository,
+            userRepository = userRepository,
             kaliumFileSystem = kaliumFileSystem,
             progressDispatcher = progressDispatcher,
         )

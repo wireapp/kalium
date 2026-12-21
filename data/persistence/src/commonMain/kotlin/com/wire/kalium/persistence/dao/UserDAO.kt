@@ -336,6 +336,15 @@ interface UserDAO {
      */
     suspend fun updateActiveOneOnOneConversationIfNotSet(userId: QualifiedIDEntity, conversationId: QualifiedIDEntity)
 
+    /**
+     * 1:1 conversations with no peer link, mapped to the only user other than [selfId] who sent messages in them.
+     * Conversations with more than one such sender are left out.
+     */
+    suspend fun getUnlinkedOneOnOnePeers(selfId: UserIDEntity): Map<ConversationIDEntity, UserIDEntity>
+
+    /** Adds each peer as a member of its 1:1 and makes it their active 1:1, unless they already have one. */
+    suspend fun linkOneOnOnePeers(peers: Map<ConversationIDEntity, UserIDEntity>)
+
     suspend fun upsertConnectionStatuses(userStatuses: Map<QualifiedIDEntity, ConnectionEntity.State>)
     suspend fun isAtLeastOneUserATeamMember(userId: List<UserIDEntity>, teamId: String): Boolean
     suspend fun getOneOnOnConversationId(userId: UserIDEntity): QualifiedIDEntity?

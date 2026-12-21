@@ -1,0 +1,1 @@
+Backup restore now shows one-to-one history with deleted contacts. Once sync is live, each such conversation is linked to its only other sender if the backend reports that account as deleted. Conversations with more than one other sender, or only outgoing messages, stay hidden. No API or schema changes.

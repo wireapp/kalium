@@ -154,6 +154,19 @@ class UserRepositoryTest {
     }
 
     @Test
+    fun givenOneFetchedProfileIsDeleted_whenFetchingDeletedUsers_thenReturnOnlyThatUser() = runTest {
+        val live = TestUser.USER_PROFILE_DTO
+        val deleted = live.copy(id = live.id.copy(value = "deleted"), deleted = true)
+        val (_, userRepository) = Arrangement()
+            .withSuccessfulGetMultipleUsersApiRequest(ListUsersDTO(usersFailed = emptyList(), listOf(live, deleted)))
+            .arrange()
+
+        userRepository.fetchDeletedUsers(setOf(live.id.toModel(), deleted.id.toModel())).shouldSucceed {
+            assertEquals(setOf(deleted.id.toModel()), it)
+        }
+    }
+
+    @Test
     fun givenAUserEvent_whenPersistingTheUser_thenShouldSucceed() = runTest {
         val (arrangement, userRepository) = Arrangement()
             .withUpdateUserReturning()

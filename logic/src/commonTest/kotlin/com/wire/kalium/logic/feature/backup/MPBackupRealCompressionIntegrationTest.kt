@@ -33,6 +33,7 @@ import com.wire.kalium.logic.data.message.mention.MessageMention
 import com.wire.kalium.logic.data.message.reaction.MessageReactionWithUsers
 import com.wire.kalium.logic.data.message.reaction.MessageReactions
 import com.wire.kalium.logic.data.user.OtherUser
+import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.data.user.UserRepository
 import com.wire.kalium.logic.feature.backup.provider.MPBackupExporterProviderImpl
 import com.wire.kalium.logic.feature.backup.provider.MPBackupImporterProviderImpl
@@ -216,6 +217,7 @@ class MPBackupRealCompressionIntegrationTest {
         waitUntilSyncLive = {},
         refreshConversationsWithoutMetadata = mock<RefreshConversationsWithoutMetadataUseCase>(mode = MockMode.autoUnit),
         backupRepository = backupRepository,
+        userRepository = mock<UserRepository>(),
         kaliumFileSystem = kaliumFileSystem,
         backupImporterProvider = MPBackupImporterProviderImpl(fileSystem),
         dispatchers = dispatchers,
@@ -259,6 +261,9 @@ class MPBackupRealCompressionIntegrationTest {
             insertedMessages += messages
             return Unit.right()
         }
+
+        override suspend fun getUnlinkedOneOnOnePeers(): Either<CoreFailure, Map<ConversationId, UserId>> = emptyMap<ConversationId, UserId>().right()
+        override suspend fun linkOneOnOnePeers(peers: Map<ConversationId, UserId>): Either<CoreFailure, Unit> = Unit.right()
 
         override suspend fun insertReactions(reactions: List<MessageReactions>): Either<CoreFailure, Unit> {
             insertedReactions += reactions

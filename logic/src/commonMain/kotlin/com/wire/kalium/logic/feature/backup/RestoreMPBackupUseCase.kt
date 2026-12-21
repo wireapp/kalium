@@ -19,7 +19,10 @@ package com.wire.kalium.logic.feature.backup
 
 import com.wire.backup.ingest.ImportResultPager
 import com.wire.kalium.common.error.CoreFailure
+import com.wire.kalium.common.functional.flatMap
 import com.wire.kalium.common.functional.fold
+import com.wire.kalium.common.functional.onFailure
+import com.wire.kalium.common.functional.right
 import com.wire.kalium.common.logger.kaliumLogger
 import com.wire.kalium.logic.data.asset.KaliumFileSystem
 import com.wire.kalium.logic.data.backup.BackupRepository
@@ -27,6 +30,7 @@ import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.message.reaction.MessageReactionWithUsers
 import com.wire.kalium.logic.data.message.reaction.MessageReactions
 import com.wire.kalium.logic.data.user.UserId
+import com.wire.kalium.logic.data.user.UserRepository
 import com.wire.kalium.logic.feature.backup.mapper.toQualifiedIdOrNull
 import com.wire.kalium.logic.feature.backup.mapper.toConversation
 import com.wire.kalium.logic.feature.backup.mapper.toMessage
@@ -69,6 +73,7 @@ public interface RestoreMPBackupUseCase {
 internal class RestoreMPBackupUseCaseImpl(
     private val selfUserId: UserId,
     private val backupRepository: BackupRepository,
+    private val userRepository: UserRepository,
     private val kaliumFileSystem: KaliumFileSystem,
     private val refreshConversationsWithoutMetadata: RefreshConversationsWithoutMetadataUseCase,
     private val userSessionScope: CoroutineScope,
@@ -136,19 +141,34 @@ internal class RestoreMPBackupUseCaseImpl(
         }
     }
 
-    private fun refreshRestoredConversationMetadata() {
+    private fun completeRestoreWhenOnline() {
         // The session owns this work: dismissing the restore screen must not cancel it,
         // while logout must. Network work never delays or changes the restore result.
         userSessionScope.launch(dispatchers.io) {
             try {
                 waitUntilSyncLive()
                 refreshConversationsWithoutMetadata()
+                linkOneOnOnesOfDeletedUsers()
             } catch (exception: CancellationException) {
                 throw exception
             } catch (_: Exception) {
-                kaliumLogger.w("Failed to refresh restored conversation metadata; metadata remains retryable")
+                kaliumLogger.w("Failed to complete restore online; metadata remains retryable")
             }
         }
+    }
+
+    /**
+     * A backup has no 1:1 membership and sync cannot supply it for a deleted account, so those chats stay hidden.
+     * Link them only for peers the backend confirms are deleted: sync owns every other user's 1:1.
+     */
+    private suspend fun linkOneOnOnesOfDeletedUsers() {
+        backupRepository.getUnlinkedOneOnOnePeers()
+            .flatMap { peers ->
+                if (peers.isEmpty()) return@flatMap Unit.right()
+                userRepository.fetchDeletedUsers(peers.values.toSet())
+                    .flatMap { deleted -> backupRepository.linkOneOnOnePeers(peers.filterValues { it in deleted }) }
+            }
+            .onFailure { kaliumLogger.w("Failed to link restored 1:1 conversations of deleted users: $it") }
     }
 
     private suspend fun restoreImportedData(
@@ -168,7 +188,7 @@ internal class RestoreMPBackupUseCaseImpl(
             )
         }
         currentCoroutineContext().ensureActive()
-        refreshRestoredConversationMetadata()
+        completeRestoreWhenOnline()
         return RestoreBackupResult.Success
     }
 

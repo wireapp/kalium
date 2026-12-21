@@ -37,6 +37,8 @@ import com.wire.kalium.logic.data.message.Message
 import com.wire.kalium.logic.data.user.ConnectionState
 import com.wire.kalium.logic.data.user.OtherUser
 import com.wire.kalium.logic.data.user.UserAvailabilityStatus
+import com.wire.kalium.logic.data.user.UserRepository
+import com.wire.kalium.common.error.NetworkFailure
 import com.wire.kalium.logic.data.user.type.UserType
 import com.wire.kalium.logic.data.user.type.UserTypeInfo
 import com.wire.kalium.logic.feature.backup.mapper.toBackupConversation
@@ -563,6 +565,43 @@ class RestoreMPBackupUseCaseTest {
     }
 
     @Test
+    fun givenUnlinkedOneOnOnes_whenSyncIsLive_thenLinkOnlyPeersTheBackendReportsDeleted() = runTest {
+        val (arrangement, useCase) = Arrangement(backgroundScope).withSuccessImport().arrange()
+        val deletedChat = QualifiedID("deleted-chat", "domain")
+        val liveChat = QualifiedID("live-chat", "domain")
+        val deletedPeer = QualifiedID("deleted-peer", "domain")
+        val livePeer = QualifiedID("live-peer", "domain")
+        val peers = mapOf(deletedChat to deletedPeer, liveChat to livePeer)
+        everySuspend { arrangement.backupRepository.getUnlinkedOneOnOnePeers() } returns peers.right()
+        everySuspend { arrangement.userRepository.fetchDeletedUsers(setOf(deletedPeer, livePeer)) } returns setOf(deletedPeer).right()
+        val online = CompletableDeferred<Unit>()
+        arrangement.waitForSync = { online.await() }
+
+        assertEquals(RestoreBackupResult.Success, useCase(arrangement.storedPath, null) {})
+        runCurrent()
+        verifySuspend(VerifyMode.exactly(0)) { arrangement.backupRepository.linkOneOnOnePeers(any()) }
+
+        online.complete(Unit)
+        runCurrent()
+        verifySuspend(VerifyMode.exactly(1)) { arrangement.backupRepository.linkOneOnOnePeers(mapOf(deletedChat to deletedPeer)) }
+    }
+
+    @Test
+    fun givenPeerFetchFails_whenSyncIsLive_thenLinkNothing() = runTest {
+        val (arrangement, useCase) = Arrangement(backgroundScope).withSuccessImport().arrange()
+        val peer = QualifiedID("peer", "domain")
+        everySuspend { arrangement.backupRepository.getUnlinkedOneOnOnePeers() } returns
+            mapOf(QualifiedID("chat", "domain") to peer).right()
+        everySuspend { arrangement.userRepository.fetchDeletedUsers(any()) } returns NetworkFailure.NoNetworkConnection(null).left()
+
+        assertEquals(RestoreBackupResult.Success, useCase(arrangement.storedPath, null) {})
+        runCurrent()
+
+        verifySuspend(VerifyMode.exactly(1)) { arrangement.userRepository.fetchDeletedUsers(setOf(peer)) }
+        verifySuspend(VerifyMode.exactly(0)) { arrangement.backupRepository.linkOneOnOnePeers(any()) }
+    }
+
+    @Test
     fun givenReactionPageWriteFails_whenRestoring_thenReportFailureWithoutRefreshingMetadata() = runTest {
         val (arrangement, useCase) = Arrangement(backgroundScope)
             .withSuccessImport()
@@ -632,6 +671,7 @@ class RestoreMPBackupUseCaseTest {
 
 
         val backupRepository = mock<BackupRepository>(mode = MockMode.autoUnit)
+        val userRepository = mock<UserRepository>(mode = MockMode.autoUnit)
         val importerProvider = mock<MPBackupImporterProvider>(mode = MockMode.autoUnit)
         val resultPager = mock<ImportResultPagerForMocking>(mode = MockMode.autoUnit)
         val usersPager = mock<ImportDataPagerForMocking<BackupUser>>(mode = MockMode.autoUnit)
@@ -814,6 +854,8 @@ class RestoreMPBackupUseCaseTest {
                 reactionsInsertAction()
                 Unit.right()
             }
+            everySuspend { backupRepository.getUnlinkedOneOnOnePeers() } returns emptyMap<ConversationId, QualifiedID>().right()
+            everySuspend { backupRepository.linkOneOnOnePeers(any()) } returns Unit.right()
 
             val usersHasMorePagesValues = MutableList(usersPages.size) { true } + false
             var usersHasMorePagesIndex = 0
@@ -850,6 +892,7 @@ class RestoreMPBackupUseCaseTest {
                     }
                 },
                 backupRepository = backupRepository,
+                userRepository = userRepository,
                 kaliumFileSystem = kaliumFileSystem,
                 backupImporterProvider = importerProvider,
                 dispatchers = kaliumDispatchers,

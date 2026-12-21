@@ -363,6 +363,31 @@ setOneOnOneConversationIdIfNotSet:
 -- @NotifyCustomKey User
 UPDATE User SET active_one_on_one_conversation_id = ? WHERE qualified_id = ? AND active_one_on_one_conversation_id IS NULL;
 
+-- A restored backup has no membership, so a 1:1 whose peer sync cannot supply (a deleted
+-- account) stays hidden. Its only non-self sender is the peer; skip chats with two or more.
+selectUnlinkedOneOnOnePeers:
+SELECT Sender.conversation_id, Sender.sender_user_id
+FROM (
+    SELECT Message.conversation_id, Message.sender_user_id
+    FROM Message
+    JOIN Conversation ON Conversation.qualified_id = Message.conversation_id
+    WHERE Conversation.type = 'ONE_ON_ONE' AND Conversation.deleted_locally = 0
+        AND Message.sender_user_id != :selfId
+    GROUP BY Message.conversation_id
+    HAVING COUNT(DISTINCT Message.sender_user_id) = 1
+) AS Sender
+JOIN User ON User.qualified_id = Sender.sender_user_id
+WHERE User.active_one_on_one_conversation_id IS NULL
+    AND NOT EXISTS (
+        SELECT 1 FROM Member
+        WHERE Member.conversation = Sender.conversation_id AND Member.user NOT IN (:selfId, Sender.sender_user_id)
+    );
+
+insertOneOnOnePeerMember:
+-- @NotifyCustomKey conversation_list_membership
+-- @NotifyCustomKey Member
+INSERT OR IGNORE INTO Member(user, conversation, role) VALUES (?, ?, 'wire_member');
+
 isOneUserATeamMember:
 SELECT EXISTS (
     SELECT 1 FROM User

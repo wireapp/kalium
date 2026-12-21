@@ -51,6 +51,7 @@ import com.wire.kalium.logic.data.user.ConnectionState
 import com.wire.kalium.logic.data.user.OtherUser
 import com.wire.kalium.logic.data.user.SelfUser
 import com.wire.kalium.logic.data.user.UserAvailabilityStatus
+import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.data.user.UserRepository
 import com.wire.kalium.logic.data.user.type.UserType
 import com.wire.kalium.logic.data.user.type.UserTypeInfo
@@ -327,6 +328,9 @@ class LogoutWipesUserFilesTest {
             messages: List<Message.Standalone>,
             conversationsWithReadDate: Set<ConversationId>,
         ): Either<CoreFailure, Unit> = Unit.right()
+        override suspend fun getUnlinkedOneOnOnePeers(): Either<CoreFailure, Map<ConversationId, UserId>> = emptyMap<ConversationId, UserId>().right()
+        override suspend fun linkOneOnOnePeers(peers: Map<ConversationId, UserId>): Either<CoreFailure, Unit> = Unit.right()
+
         override suspend fun insertReactions(reactions: List<MessageReactions>): Either<CoreFailure, Unit> = Unit.right()
     }
 

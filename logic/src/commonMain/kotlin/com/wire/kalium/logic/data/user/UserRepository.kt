@@ -84,6 +84,10 @@ internal interface UserRepository : SelfUserObservationProvider {
      */
     suspend fun fetchAllOtherUsers(): Either<CoreFailure, Unit>
     suspend fun fetchUsersByIds(qualifiedUserIdList: Set<UserId>): Either<CoreFailure, Boolean>
+
+    /** Fetches and stores [userIds], and returns the ones the backend reports as deleted. */
+    suspend fun fetchDeletedUsers(userIds: Set<UserId>): Either<CoreFailure, Set<UserId>>
+
     suspend fun fetchUsersIfUnknownByIds(ids: Set<UserId>): Either<CoreFailure, Unit>
     suspend fun observeSelfUserWithTeam(): Flow<Pair<SelfUser, Team?>>
     suspend fun updateSelfUser(newName: String? = null, newAccent: Int? = null, newAssetId: String? = null): Either<CoreFailure, Unit>
@@ -256,6 +260,11 @@ internal class UserDataSource internal constructor(
 
     override suspend fun fetchUsersByIds(qualifiedUserIdList: Set<UserId>): Either<CoreFailure, Boolean> =
         fetchUsersByIdsReturningListUsersDTO(qualifiedUserIdList).map { it.usersFound.isNotEmpty() }
+
+    override suspend fun fetchDeletedUsers(userIds: Set<UserId>): Either<CoreFailure, Set<UserId>> =
+        fetchUsersByIdsReturningListUsersDTO(userIds).map { result ->
+            result.usersFound.filter { it.deleted == true }.mapTo(mutableSetOf()) { it.id.toModel() }
+        }
 
     private suspend fun fetchTeamMembersByIds(userProfileList: List<UserProfileDTO>): Either<CoreFailure, List<TeamMemberDTO>> =
         fetchProfileTeamMembers(userProfileList, selfUserId, selfTeamIdProvider().getOrNull()?.value, teamsApi)

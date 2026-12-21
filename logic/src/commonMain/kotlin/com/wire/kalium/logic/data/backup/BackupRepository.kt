@@ -66,6 +66,12 @@ internal interface BackupRepository {
 
     suspend fun insertReactions(reactions: List<MessageReactions>): Either<CoreFailure, Unit>
 
+    /** Restored 1:1 conversations without a peer link, mapped to the only other user who sent messages in them. */
+    suspend fun getUnlinkedOneOnOnePeers(): Either<CoreFailure, Map<ConversationId, UserId>>
+
+    /** Links each peer to its 1:1 so the conversation list can show it. Existing links are kept. */
+    suspend fun linkOneOnOnePeers(peers: Map<ConversationId, UserId>): Either<CoreFailure, Unit>
+
     private companion object {
         const val DEFAULT_PAGE_SIZE = 1000
     }
@@ -184,6 +190,15 @@ internal class BackupDataSource(
             newestDates.filterKeys { it !in conversationsWithReadDate }.mapKeys { it.key.toDao() }
         )
         Unit
+    }
+
+    override suspend fun getUnlinkedOneOnOnePeers() = wrapStorageRequest {
+        userDAO.getUnlinkedOneOnOnePeers(selfUserId.toDao())
+            .entries.associate { (conversationId, peerId) -> conversationId.toModel() to peerId.toModel() }
+    }
+
+    override suspend fun linkOneOnOnePeers(peers: Map<ConversationId, UserId>) = wrapStorageRequest {
+        userDAO.linkOneOnOnePeers(peers.entries.associate { (conversationId, peerId) -> conversationId.toDao() to peerId.toDao() })
     }
 
     override suspend fun insertReactions(reactions: List<MessageReactions>) = wrapStorageRequest {
