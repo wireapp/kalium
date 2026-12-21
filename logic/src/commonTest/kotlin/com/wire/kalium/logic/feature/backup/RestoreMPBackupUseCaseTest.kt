@@ -30,6 +30,7 @@ import com.wire.kalium.logic.data.MockConversation
 import com.wire.kalium.logic.data.asset.FakeKaliumFileSystem
 import com.wire.kalium.logic.data.asset.KaliumFileSystem
 import com.wire.kalium.logic.data.backup.BackupRepository
+import com.wire.kalium.logic.data.backup.UnlinkedOneOnOne
 import com.wire.kalium.logic.data.conversation.Conversation
 import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.id.QualifiedID
@@ -565,15 +566,14 @@ class RestoreMPBackupUseCaseTest {
     }
 
     @Test
-    fun givenUnlinkedOneOnOnes_whenSyncIsLive_thenLinkOnlyPeersTheBackendReportsDeleted() = runTest {
+    fun givenUnlinkedOneOnOnes_whenSyncIsLive_thenLinkBlockedPeersAndPeersTheBackendReportsDeleted() = runTest {
         val (arrangement, useCase) = Arrangement(backgroundScope).withSuccessImport().arrange()
-        val deletedChat = QualifiedID("deleted-chat", "domain")
-        val liveChat = QualifiedID("live-chat", "domain")
-        val deletedPeer = QualifiedID("deleted-peer", "domain")
-        val livePeer = QualifiedID("live-peer", "domain")
-        val peers = mapOf(deletedChat to deletedPeer, liveChat to livePeer)
-        everySuspend { arrangement.backupRepository.getUnlinkedOneOnOnePeers() } returns peers.right()
-        everySuspend { arrangement.userRepository.fetchDeletedUsers(setOf(deletedPeer, livePeer)) } returns setOf(deletedPeer).right()
+        val deleted = unlinkedOneOnOne("deleted")
+        val live = unlinkedOneOnOne("live")
+        val blocked = unlinkedOneOnOne("blocked", isPeerBlocked = true)
+        everySuspend { arrangement.backupRepository.getUnlinkedOneOnOnes() } returns listOf(deleted, live, blocked).right()
+        everySuspend { arrangement.userRepository.fetchDeletedUsers(setOf(deleted.peerId, live.peerId)) } returns
+            setOf(deleted.peerId).right()
         val online = CompletableDeferred<Unit>()
         arrangement.waitForSync = { online.await() }
 
@@ -583,23 +583,50 @@ class RestoreMPBackupUseCaseTest {
 
         online.complete(Unit)
         runCurrent()
-        verifySuspend(VerifyMode.exactly(1)) { arrangement.backupRepository.linkOneOnOnePeers(mapOf(deletedChat to deletedPeer)) }
+        verifySuspend(VerifyMode.exactly(1)) {
+            arrangement.backupRepository.linkOneOnOnePeers(
+                mapOf(blocked.conversationId to blocked.peerId, deleted.conversationId to deleted.peerId)
+            )
+        }
     }
 
     @Test
-    fun givenPeerFetchFails_whenSyncIsLive_thenLinkNothing() = runTest {
+    fun givenPeerFetchFails_whenSyncIsLive_thenLinkOnlyBlockedPeers() = runTest {
         val (arrangement, useCase) = Arrangement(backgroundScope).withSuccessImport().arrange()
-        val peer = QualifiedID("peer", "domain")
-        everySuspend { arrangement.backupRepository.getUnlinkedOneOnOnePeers() } returns
-            mapOf(QualifiedID("chat", "domain") to peer).right()
+        val unknown = unlinkedOneOnOne("unknown")
+        val blocked = unlinkedOneOnOne("blocked", isPeerBlocked = true)
+        everySuspend { arrangement.backupRepository.getUnlinkedOneOnOnes() } returns listOf(unknown, blocked).right()
         everySuspend { arrangement.userRepository.fetchDeletedUsers(any()) } returns NetworkFailure.NoNetworkConnection(null).left()
 
         assertEquals(RestoreBackupResult.Success, useCase(arrangement.storedPath, null) {})
         runCurrent()
 
-        verifySuspend(VerifyMode.exactly(1)) { arrangement.userRepository.fetchDeletedUsers(setOf(peer)) }
-        verifySuspend(VerifyMode.exactly(0)) { arrangement.backupRepository.linkOneOnOnePeers(any()) }
+        verifySuspend(VerifyMode.exactly(1)) { arrangement.userRepository.fetchDeletedUsers(setOf(unknown.peerId)) }
+        verifySuspend(VerifyMode.exactly(1)) {
+            arrangement.backupRepository.linkOneOnOnePeers(mapOf(blocked.conversationId to blocked.peerId))
+        }
     }
+
+    @Test
+    fun givenOnlyBlockedPeers_whenSyncIsLive_thenLinkThemWithoutFetchingUsers() = runTest {
+        val (arrangement, useCase) = Arrangement(backgroundScope).withSuccessImport().arrange()
+        val blocked = unlinkedOneOnOne("blocked", isPeerBlocked = true)
+        everySuspend { arrangement.backupRepository.getUnlinkedOneOnOnes() } returns listOf(blocked).right()
+
+        assertEquals(RestoreBackupResult.Success, useCase(arrangement.storedPath, null) {})
+        runCurrent()
+
+        verifySuspend(VerifyMode.exactly(0)) { arrangement.userRepository.fetchDeletedUsers(any()) }
+        verifySuspend(VerifyMode.exactly(1)) {
+            arrangement.backupRepository.linkOneOnOnePeers(mapOf(blocked.conversationId to blocked.peerId))
+        }
+    }
+
+    private fun unlinkedOneOnOne(name: String, isPeerBlocked: Boolean = false) = UnlinkedOneOnOne(
+        conversationId = QualifiedID("$name-chat", "domain"),
+        peerId = QualifiedID("$name-peer", "domain"),
+        isPeerBlocked = isPeerBlocked,
+    )
 
     @Test
     fun givenReactionPageWriteFails_whenRestoring_thenReportFailureWithoutRefreshingMetadata() = runTest {
@@ -854,7 +881,7 @@ class RestoreMPBackupUseCaseTest {
                 reactionsInsertAction()
                 Unit.right()
             }
-            everySuspend { backupRepository.getUnlinkedOneOnOnePeers() } returns emptyMap<ConversationId, QualifiedID>().right()
+            everySuspend { backupRepository.getUnlinkedOneOnOnes() } returns emptyList<UnlinkedOneOnOne>().right()
             everySuspend { backupRepository.linkOneOnOnePeers(any()) } returns Unit.right()
 
             val usersHasMorePagesValues = MutableList(usersPages.size) { true } + false

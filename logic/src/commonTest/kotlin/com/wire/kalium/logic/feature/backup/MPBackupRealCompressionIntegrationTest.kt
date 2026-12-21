@@ -24,6 +24,7 @@ import com.wire.kalium.common.functional.right
 import com.wire.kalium.logic.data.MockConversation
 import com.wire.kalium.logic.data.asset.KaliumFileSystem
 import com.wire.kalium.logic.data.backup.BackupRepository
+import com.wire.kalium.logic.data.backup.UnlinkedOneOnOne
 import com.wire.kalium.logic.data.backup.PagedData
 import com.wire.kalium.logic.data.conversation.Conversation
 import com.wire.kalium.logic.data.id.ConversationId
@@ -262,7 +263,7 @@ class MPBackupRealCompressionIntegrationTest {
             return Unit.right()
         }
 
-        override suspend fun getUnlinkedOneOnOnePeers(): Either<CoreFailure, Map<ConversationId, UserId>> = emptyMap<ConversationId, UserId>().right()
+        override suspend fun getUnlinkedOneOnOnes(): Either<CoreFailure, List<UnlinkedOneOnOne>> = emptyList<UnlinkedOneOnOne>().right()
         override suspend fun linkOneOnOnePeers(peers: Map<ConversationId, UserId>): Either<CoreFailure, Unit> = Unit.right()
 
         override suspend fun insertReactions(reactions: List<MessageReactions>): Either<CoreFailure, Unit> {

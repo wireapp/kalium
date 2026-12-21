@@ -363,10 +363,10 @@ setOneOnOneConversationIdIfNotSet:
 -- @NotifyCustomKey User
 UPDATE User SET active_one_on_one_conversation_id = ? WHERE qualified_id = ? AND active_one_on_one_conversation_id IS NULL;
 
--- A restored backup has no membership, so a 1:1 whose peer sync cannot supply (a deleted
--- account) stays hidden. Its only non-self sender is the peer; skip chats with two or more.
+-- A restored backup has no membership, so a 1:1 whose peer sync cannot supply (a deleted or
+-- blocked account) stays hidden. Its only non-self sender is the peer; skip chats with two or more.
 selectUnlinkedOneOnOnePeers:
-SELECT Sender.conversation_id, Sender.sender_user_id
+SELECT Sender.conversation_id, Sender.sender_user_id, User.connection_status = 'BLOCKED' AS peer_blocked
 FROM (
     SELECT Message.conversation_id, Message.sender_user_id
     FROM Message

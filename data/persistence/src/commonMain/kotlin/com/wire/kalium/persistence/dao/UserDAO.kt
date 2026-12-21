@@ -49,6 +49,12 @@ data class QualifiedIDEntity(
 typealias UserIDEntity = QualifiedIDEntity
 typealias ConversationIDEntity = QualifiedIDEntity
 
+data class UnlinkedOneOnOneEntity(
+    val conversationId: ConversationIDEntity,
+    val peerId: UserIDEntity,
+    val isPeerBlocked: Boolean,
+)
+
 @Serializable
 enum class SupportedProtocolEntity {
     @SerialName("PROTEUS")
@@ -337,10 +343,10 @@ interface UserDAO {
     suspend fun updateActiveOneOnOneConversationIfNotSet(userId: QualifiedIDEntity, conversationId: QualifiedIDEntity)
 
     /**
-     * 1:1 conversations with no peer link, mapped to the only user other than [selfId] who sent messages in them.
+     * 1:1 conversations with no peer link, each with the only user other than [selfId] who sent messages in it.
      * Conversations with more than one such sender are left out.
      */
-    suspend fun getUnlinkedOneOnOnePeers(selfId: UserIDEntity): Map<ConversationIDEntity, UserIDEntity>
+    suspend fun getUnlinkedOneOnOnePeers(selfId: UserIDEntity): List<UnlinkedOneOnOneEntity>
 
     /** Adds each peer as a member of its 1:1 and makes it their active 1:1, unless they already have one. */
     suspend fun linkOneOnOnePeers(peers: Map<ConversationIDEntity, UserIDEntity>)

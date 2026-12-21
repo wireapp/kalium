@@ -19,10 +19,9 @@ package com.wire.kalium.logic.feature.backup
 
 import com.wire.backup.ingest.ImportResultPager
 import com.wire.kalium.common.error.CoreFailure
-import com.wire.kalium.common.functional.flatMap
 import com.wire.kalium.common.functional.fold
+import com.wire.kalium.common.functional.getOrElse
 import com.wire.kalium.common.functional.onFailure
-import com.wire.kalium.common.functional.right
 import com.wire.kalium.common.logger.kaliumLogger
 import com.wire.kalium.logic.data.asset.KaliumFileSystem
 import com.wire.kalium.logic.data.backup.BackupRepository
@@ -148,7 +147,7 @@ internal class RestoreMPBackupUseCaseImpl(
             try {
                 waitUntilSyncLive()
                 refreshConversationsWithoutMetadata()
-                linkOneOnOnesOfDeletedUsers()
+                linkOneOnOnesOfUnavailablePeers()
             } catch (exception: CancellationException) {
                 throw exception
             } catch (_: Exception) {
@@ -158,17 +157,26 @@ internal class RestoreMPBackupUseCaseImpl(
     }
 
     /**
-     * A backup has no 1:1 membership and sync cannot supply it for a deleted account, so those chats stay hidden.
-     * Link them only for peers the backend confirms are deleted: sync owns every other user's 1:1.
+     * A backup has no 1:1 membership, and sync cannot supply it for a deleted or blocked peer, so those chats stay
+     * hidden. Link them only for peers that are confirmed: blocked by the synced connection, deleted by the backend.
+     * Sync owns every other user's 1:1.
      */
-    private suspend fun linkOneOnOnesOfDeletedUsers() {
-        backupRepository.getUnlinkedOneOnOnePeers()
-            .flatMap { peers ->
-                if (peers.isEmpty()) return@flatMap Unit.right()
-                userRepository.fetchDeletedUsers(peers.values.toSet())
-                    .flatMap { deleted -> backupRepository.linkOneOnOnePeers(peers.filterValues { it in deleted }) }
+    private suspend fun linkOneOnOnesOfUnavailablePeers() {
+        val unlinked = backupRepository.getUnlinkedOneOnOnes().getOrElse {
+            kaliumLogger.w("Failed to read restored 1:1 conversations without a peer: $it")
+            return
+        }
+        val (blocked, others) = unlinked.partition { it.isPeerBlocked }
+        val deleted = if (others.isEmpty()) emptySet() else {
+            userRepository.fetchDeletedUsers(others.mapTo(mutableSetOf()) { it.peerId }).getOrElse {
+                kaliumLogger.w("Failed to check whether restored 1:1 peers are deleted: $it")
+                emptySet()
             }
-            .onFailure { kaliumLogger.w("Failed to link restored 1:1 conversations of deleted users: $it") }
+        }
+        val linked = blocked + others.filter { it.peerId in deleted }
+        if (linked.isEmpty()) return
+        backupRepository.linkOneOnOnePeers(linked.associate { it.conversationId to it.peerId })
+            .onFailure { kaliumLogger.w("Failed to link restored 1:1 conversations: $it") }
     }
 
     private suspend fun restoreImportedData(
