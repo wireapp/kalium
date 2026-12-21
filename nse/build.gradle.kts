@@ -15,49 +15,18 @@
  * You should have received a copy of the GNU General Public License
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
-import org.jetbrains.kotlin.gradle.plugin.mpp.apple.XCFramework
-
 plugins {
     id("org.jetbrains.kotlin.multiplatform")
-    alias(libs.plugins.skie)
     id("com.wire.kalium.apple-avs-runtime")
 }
 
 group = KaliumBuild.GROUP
 
-skie { build { produceDistributableFramework() } }
-
 kotlin {
     explicitApi()
     compilerOptions.optIn.add("com.wire.kalium.util.InternalKaliumApi")
-    val framework = XCFramework("KaliumNSE")
-    val simulatorOnlyXcFramework = providers
-        .gradleProperty("wire.ios.simulatorOnly")
-        .map(String::toBooleanStrict)
-        .getOrElse(false)
-    val deviceOnlyXcFramework = providers
-        .gradleProperty("wire.ios.deviceOnly")
-        .map(String::toBooleanStrict)
-        .getOrElse(false)
-    require(!(simulatorOnlyXcFramework && deviceOnlyXcFramework)) {
-        "Select either simulator-only or device-only XCFrameworks"
-    }
-
-    listOf(iosArm64(), iosSimulatorArm64()).forEach { target ->
-        val includeInXcFramework = when {
-            simulatorOnlyXcFramework -> target.name == "iosSimulatorArm64"
-            deviceOnlyXcFramework -> target.name == "iosArm64"
-            else -> true
-        }
-        target.binaries.framework {
-            baseName = "KaliumNSE"
-            freeCompilerArgs += "-Xbinary=bundleId=com.wire.kalium.nse"
-            linkerOpts("-lsqlite3", "-framework", "Security", "-application_extension")
-            if (includeInXcFramework) {
-                framework.add(this)
-            }
-        }
-    }
+    iosArm64()
+    iosSimulatorArm64()
     sourceSets {
         commonMain.dependencies {
             implementation(projects.domain.messaging.receiving)

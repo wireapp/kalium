@@ -5,13 +5,11 @@ library receives supported Proteus/MLS events, persists shared app state and
 returns a notification decision. Ownership, readiness and replay decisions are
 recorded in [ADR 11](../docs/adr/0011-nse-account-runtime-ownership.md).
 
-## Building the XCFramework
+## Linking the library
 
-`assembleKaliumNSEDebugXCFramework` and `assembleKaliumNSEReleaseXCFramework`
-include device ARM64 and simulator ARM64 by default. Pass
-`-Pwire.ios.simulatorOnly=true` or `-Pwire.ios.deviceOnly=true` to assemble only
-that platform and avoid linking the other slice. Both flags together are invalid.
-The targets remain available for other Gradle tasks.
+`:nse` is a Kotlin library for iOS device ARM64 and simulator ARM64. The host exports
+`com.wire.kalium:kalium-nse` from the framework its extension links, and links that
+framework with `-application_extension`.
 
 ## Integrating with an iOS host
 
@@ -40,8 +38,7 @@ the app, the NSE first catches up over the WebSocket: it opens it, stores the RE
 fetched once it is open and closes it at live, then processes the stored queue to its
 end. Without a live socket nothing is fetched, and a push whose event was not processed
 sets `presentGenericAlert`
-([ADR 11](../docs/adr/0011-nse-account-runtime-ownership.md#bounded-incremental-sync)). The
-[Swift fixture](src/swiftTest/Receive.swift) shows the concrete constructor and call.
+([ADR 11](../docs/adr/0011-nse-account-runtime-ownership.md#bounded-incremental-sync)).
 Swift cancellation reaches the owned attempt.
 
 The host owns iOS's single completion callback and its generic failure fallback.
@@ -224,13 +221,13 @@ Committed signals are kept in the account's call signal journal
 at most 4096 signals. The full app engine resolves AVS callbacks to the same `handoffId`,
 so repeated callbacks and new engine generations reuse one identity.
 
-The host must also link and embed AVS. The NSE module applies the
-[Apple AVS runtime plugin](../plugins/apple-avs-runtime/README.md): generate its
-configuration with `:nse:generateAvsXcodeConfig`, include
-`nse/build/kalium-apple-avs-runtime/xcode/KaliumAvsRuntime.xcconfig` in the NSE
-target's configuration, and run `:nse:embedAvsForXcode` from that target's Xcode
-build phase to embed/sign the matching runtime. Copying only `KaliumNSE.framework`
-does not include its dynamic AVS dependency.
+The host must also link and embed AVS. Apply the
+[Apple AVS runtime plugin](../plugins/apple-avs-runtime/README.md) to the module that
+builds the extension's framework: generate its configuration with
+`generateAvsXcodeConfig`, include the generated `KaliumAvsRuntime.xcconfig` in the NSE
+target's configuration, and run `embedAvsForXcode` from that target's Xcode build
+phase to embed/sign the matching runtime. The framework alone does not include its
+dynamic AVS dependency.
 
 The host retains ownership of its completion handler and extension-expiry policy;
 the Kotlin budget bounds receiving, so leave time for CallKit reporting as well.
@@ -242,28 +239,6 @@ notification. There is no exactly-once CallKit guarantee. MLS subconversations r
 outside this path.
 
 ## Verification
-
-From the repository root:
-
-```sh
-python3 nse/scripts/verify-swift-receiving.py
-python3 nse/scripts/verify-swift-receiving.py --help
-```
-
-The runner links the simulator framework and test-only fixture executables,
-creates an isolated iOS simulator, prepares real accounts and serves
-notifications over authenticated loopback HTTPS. Swift constructs the production
-receiver. The native fixture checks stored effects, processed markers, delivery
-work and subsequent ciphertext; the real app then reopens each account and reads
-through its existing consumers. The runner removes its simulator and TLS server.
-Reports are written under `nse/build/reports/swift-receiving/`.
-
-Choose one scenario, such as `--ordinary-events`, `--typing-events`,
-`--calling-events`, `--access-changes-events`, `--member-role-events`,
-`--accepted-connection-events`, `--preview-events` or `--creation-events`.
-`--help` lists every supported scenario. `--skip-build` uses already linked
-artifacts and should only be used when those artifacts match the source being
-checked.
 
 [Native receiving tests](../domain/messaging/receiving/src/appleTest/kotlin/com/wire/kalium/logic/sync/receiving/NotificationProcessorNativeTest.kt)
 cover SQL/native/marker gaps, ownership, cancellation, failed writes and ordered
