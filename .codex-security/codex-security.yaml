@@ -11,5 +11,3 @@ scan:
     - dokka
     - kotlin-js-store
     - changelog.d
-limits:
-  max_cost_usd_per_scan: 25

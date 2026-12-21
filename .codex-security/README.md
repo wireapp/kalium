@@ -6,7 +6,7 @@ Files for scanning Kalium with the [Codex Security CLI](https://learn.chatgpt.co
 | File | Purpose |
 |---|---|
 | `components.json` | Splits the repo into components that are scanned separately and merged into one report. |
-| `codex-security.yaml` | Scan settings: excluded paths and a per-component cost limit. |
+| `codex-security.yaml` | Scan settings: excluded paths. |
 
 | Component | Paths | Covers |
 |---|---|---|
@@ -29,6 +29,8 @@ codex-security scan-components . \
   --max-total-cost 100 --show-cost
 ```
 
+- Choose your own budget: `--max-total-cost` splits one budget across all components, `--max-cost` caps each
+  component. A scan that hits its limit stops early and can save a partial result with no findings.
 - `--output-dir` must be outside the repository. **Never commit scan results**: they describe unfixed issues.
 - Git-ignored files, such as `build/` output, are skipped automatically.
 - When scanning Kalium as the `wire-prism` submodule, check which commit is checked out first.
