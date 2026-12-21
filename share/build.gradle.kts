@@ -26,7 +26,11 @@ plugins {
 
 group = KaliumBuild.GROUP
 
-skie { build { produceDistributableFramework() } }
+// A build that includes Kalium links its own Apple frameworks and runs SKIE there.
+skie {
+    isEnabled.set(gradle.parent == null)
+    build { produceDistributableFramework() }
+}
 
 kotlin {
     explicitApi()
