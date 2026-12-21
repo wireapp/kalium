@@ -82,6 +82,7 @@ internal fun BackupConversation.toConversation(): Conversation? = id.toQualified
         type = when (type) {
             BackupConversationType.ONE_ON_ONE -> Conversation.Type.OneOnOne
             BackupConversationType.GROUP -> Conversation.Type.Group.Regular
+            BackupConversationType.CHANNEL -> Conversation.Type.Group.Channel
             // Older backups don't say. Guess from the name, which misreads an unnamed group as a 1:1.
             null -> if (name.isBlank()) Conversation.Type.OneOnOne else Conversation.Type.Group.Regular
         },

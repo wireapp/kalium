@@ -71,9 +71,11 @@ WHERE
 	messageId = ?
 	AND conversationId = ?;
 
+-- Backups leave out meetings.
 countReactionsForBackup:
 SELECT COUNT(DISTINCT message_id)
-FROM Reaction;
+FROM Reaction
+WHERE NOT EXISTS (SELECT 1 FROM Conversation WHERE Conversation.qualified_id = Reaction.conversation_id AND Conversation.type = 'MEETING');
 
 selectReactionsByMessagePaged:
 SELECT
@@ -81,6 +83,7 @@ SELECT
     conversation_id,
     GROUP_CONCAT(emoji || ':' || sender_id, '|') AS aggregated_reactions
 FROM Reaction
+WHERE NOT EXISTS (SELECT 1 FROM Conversation WHERE Conversation.qualified_id = Reaction.conversation_id AND Conversation.type = 'MEETING')
 GROUP BY message_id, conversation_id
 ORDER BY message_id
 LIMIT :limit OFFSET :offset;

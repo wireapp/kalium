@@ -62,6 +62,7 @@ message ExportedConversation {
 enum ExportedConversationType {
     CONVERSATION_ONE_ON_ONE = 0;
     CONVERSATION_GROUP = 1;
+    CONVERSATION_CHANNEL = 2;
 }
 
 message ExportedMessage {

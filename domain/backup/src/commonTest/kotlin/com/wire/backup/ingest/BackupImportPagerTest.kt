@@ -63,15 +63,18 @@ class BackupImportPagerTest {
             oneOnOnePeerId = fakeId(7),
         )
         val unnamedGroup = fakeConversation(1).copy(name = "", type = BackupConversationType.GROUP)
+        val channel = fakeConversation(2).copy(type = BackupConversationType.CHANNEL)
         val pager = BackupImportPager(
             listOf(
                 fakeBackupPage(BackupPage.CONVERSATIONS_PREFIX + "0", oneOnOne),
                 fakeBackupPage(BackupPage.CONVERSATIONS_PREFIX + "1", unnamedGroup),
+                fakeBackupPage(BackupPage.CONVERSATIONS_PREFIX + "2", channel),
             )
         )
 
         assertEquals(oneOnOne, pager.conversationsPager.nextPage().first())
         assertEquals(unnamedGroup, pager.conversationsPager.nextPage().first())
+        assertEquals(channel, pager.conversationsPager.nextPage().first())
     }
 
     @Test

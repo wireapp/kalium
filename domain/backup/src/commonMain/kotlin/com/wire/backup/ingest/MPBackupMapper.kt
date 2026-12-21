@@ -157,6 +157,7 @@ internal class MPBackupMapper {
         type = when (it.type) {
             BackupConversationType.ONE_ON_ONE -> ExportedConversationType.CONVERSATION_ONE_ON_ONE
             BackupConversationType.GROUP -> ExportedConversationType.CONVERSATION_GROUP
+            BackupConversationType.CHANNEL -> ExportedConversationType.CONVERSATION_CHANNEL
             null -> null
         },
         oneOnOnePeerId = it.oneOnOnePeerId?.toProtoModel(),
@@ -305,6 +306,7 @@ internal class MPBackupMapper {
             type = when (conversation.type) {
                 ExportedConversationType.CONVERSATION_ONE_ON_ONE -> BackupConversationType.ONE_ON_ONE
                 ExportedConversationType.CONVERSATION_GROUP -> BackupConversationType.GROUP
+                ExportedConversationType.CONVERSATION_CHANNEL -> BackupConversationType.CHANNEL
                 else -> null
             },
             oneOnOnePeerId = conversation.oneOnOnePeerId?.toModel(),

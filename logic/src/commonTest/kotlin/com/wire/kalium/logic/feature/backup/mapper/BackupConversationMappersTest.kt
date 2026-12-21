@@ -37,8 +37,10 @@ class BackupConversationMappersTest {
         val oneOnOne = MockConversation.oneOnOne().toBackupConversation(peer)
         val group = MockConversation.group().toBackupConversation(peer)
         val self = MockConversation.self().toBackupConversation()
+        val channel = MockConversation.group().copy(type = Conversation.Type.Group.Channel).toBackupConversation()
 
         assertEquals(BackupConversationType.ONE_ON_ONE, oneOnOne.type)
+        assertEquals(BackupConversationType.CHANNEL, channel.type)
         assertEquals(BackupQualifiedId("peer", "domain"), oneOnOne.oneOnOnePeerId)
         assertEquals(BackupConversationType.GROUP, group.type)
         assertNull(group.oneOnOnePeerId)
@@ -50,6 +52,13 @@ class BackupConversationMappersTest {
         val restored = backupConversation(name = "", type = BackupConversationType.GROUP).toConversation()
 
         assertEquals(Conversation.Type.Group.Regular, restored?.type)
+    }
+
+    @Test
+    fun givenChannelWithSavedType_whenRestoring_thenItStaysAChannel() {
+        val restored = backupConversation(name = "Announcements", type = BackupConversationType.CHANNEL).toConversation()
+
+        assertEquals(Conversation.Type.Group.Channel, restored?.type)
     }
 
     @Test

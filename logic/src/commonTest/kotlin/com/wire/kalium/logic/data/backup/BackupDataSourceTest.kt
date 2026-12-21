@@ -328,6 +328,29 @@ class BackupDataSourceTest {
     }
 
     @Test
+    fun givenMeeting_whenExporting_thenItsConversationMessagesAndReactionsAreLeftOut() = runTest {
+        val group = createTestConversation("group")
+        val channel = createTestConversation("channel").copy(type = Conversation.Type.Group.Channel)
+        val meeting = createTestConversation("meeting").copy(type = Conversation.Type.Group.Meeting)
+        subject.insertUsers(listOf(createTestUser(userId.value)))
+        subject.insertConversations(listOf(group, channel, meeting))
+        val messages = listOf(group, channel, meeting).map { createTestMessage(it.id, "in-${it.id.value}", userId) }
+        subject.insertMessages(messages)
+        subject.insertReactions(messages.map {
+            MessageReactions(it.id, it.conversationId, listOf(MessageReactionWithUsers("reaction", listOf(userId))))
+        })
+
+        assertEquals(
+            mapOf(group.id to Conversation.Type.Group.Regular, channel.id to Conversation.Type.Group.Channel),
+            subject.getConversations().associate { it.id to it.type },
+        )
+        val exportedMessages = subject.getMessages().toList().flatMap { it.data }
+        assertEquals(setOf("in-group", "in-channel"), exportedMessages.map { it.id }.toSet())
+        assertEquals(setOf("in-group", "in-channel"), subject.getReactions().toList().flatMap { it.data }.map { it.messageId }.toSet())
+        assertEquals(2, subject.getMessages(pageSize = 1).first().totalPages)
+    }
+
+    @Test
     fun givenOneOnOnes_whenGettingOneOnOnePeers_thenReturnTheirMemberOrTheUserWhoseActiveOneOnOneItIs() = runTest {
         val withMember = createTestOneOnOne("with-member")
         val withActiveLink = createTestOneOnOne("with-active-link")

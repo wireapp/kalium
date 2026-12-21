@@ -55,8 +55,10 @@ internal fun Conversation.toBackupConversation(oneOnOnePeer: UserId? = null) = B
     lastReadTime = BackupDateTime(lastReadDate),
     type = when (type) {
         Conversation.Type.OneOnOne -> BackupConversationType.ONE_ON_ONE
-        is Conversation.Type.Group -> BackupConversationType.GROUP
-        Conversation.Type.Self, Conversation.Type.ConnectionPending -> null
+        Conversation.Type.Group.Regular -> BackupConversationType.GROUP
+        Conversation.Type.Group.Channel -> BackupConversationType.CHANNEL
+        // Meetings are left out of backups; the others are never listed as chats.
+        Conversation.Type.Group.Meeting, Conversation.Type.Self, Conversation.Type.ConnectionPending -> null
     },
     oneOnOnePeerId = oneOnOnePeer?.takeIf { type == Conversation.Type.OneOnOne }?.toBackupQualifiedId(),
 )

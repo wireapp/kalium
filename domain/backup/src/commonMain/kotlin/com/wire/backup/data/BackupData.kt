@@ -111,6 +111,9 @@ public enum class BackupConversationType {
 
     @SerialName("GROUP")
     GROUP,
+
+    @SerialName("CHANNEL")
+    CHANNEL,
 }
 
 @JsExport

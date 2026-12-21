@@ -39,6 +39,7 @@ import com.wire.kalium.logic.di.MapperProvider.messageMapper
 import com.wire.kalium.logic.di.MapperProvider.userMapper
 import com.wire.kalium.persistence.dao.UserDAO
 import com.wire.kalium.persistence.dao.conversation.ConversationDAO
+import com.wire.kalium.persistence.dao.conversation.ConversationEntity
 import com.wire.kalium.persistence.dao.message.MessageDAO
 import com.wire.kalium.persistence.dao.message.MessageEntity
 import com.wire.kalium.persistence.dao.reaction.MessageReactionUserEntity
@@ -99,9 +100,12 @@ internal class BackupDataSource(
                 list.map { userMapper.fromUserDetailsEntityToOtherUser(it) }
             }.firstOrNull() ?: emptyList()
 
+    // Meetings are left out, with their messages and reactions: they aren't listed as chats.
     override suspend fun getConversations(): List<Conversation> =
         conversationDAO.getAllConversations()
-            .map { it.map(conversationMapper::fromDaoModel) }
+            .map { entities ->
+                entities.filter { it.type != ConversationEntity.Type.MEETING }.map(conversationMapper::fromDaoModel)
+            }
             .firstOrNull() ?: emptyList()
 
     override suspend fun getOneOnOnePeers(): Map<ConversationId, UserId> =
