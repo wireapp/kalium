@@ -30,8 +30,8 @@ import com.wire.kalium.logic.feature.user.UpdateSelfUserSupportedProtocolsUseCas
 import com.wire.kalium.logic.feature.user.toEither
 
 /**
- * Fetches what changes when self joins a team: the self user with its team and role, team settings, the team and contacts.
- * Runs the same steps as slow sync, in the same order, but skips the ones joining a team doesn't affect.
+ * Fetches the data that depends on the self user's team.
+ * Uses the same use cases as slow sync, so a step added there may be needed here too.
  */
 @Suppress("LongParameterList")
 internal class RefreshSelfTeamMembershipUseCase(

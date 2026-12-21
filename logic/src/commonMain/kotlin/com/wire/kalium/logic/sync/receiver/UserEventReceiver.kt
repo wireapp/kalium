@@ -115,8 +115,8 @@ internal class UserEventReceiverImpl internal constructor(
     }
 
     /**
-     * Joining a team changes the self user, team settings and contacts. Fetching them here would hold up the batch,
-     * so this only marks them as stale; [com.wire.kalium.logic.sync.SelfTeamRefreshManager] fetches them once sync is live.
+     * Fetching here would hold up the event batch, so this only marks the team data as stale;
+     * [com.wire.kalium.logic.sync.SelfTeamRefreshManager] fetches it once sync is live.
      */
     private suspend fun requestRefreshIfSelfJoinedTeam(event: Event.User.Update): Either<CoreFailure, Unit> {
         if (event.userId != selfUserId || event.teamId == null) return Unit.right()

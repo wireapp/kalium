@@ -721,7 +721,7 @@ sealed class Event(open val id: String) {
             val previewAssetId: String?,
             val completeAssetId: String?,
             val supportedProtocols: Set<SupportedProtocol>?,
-            /** Only present when the user joined a team. */
+            /** The user's new team. The backend only sends it when the user's team changes. */
             val teamId: String?
         ) : User(id) {
             override fun toLogMap(): Map<String, Any?> = mapOf(

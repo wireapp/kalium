@@ -1,6 +1,6 @@
 /*
  * Wire
- * Copyright (C) 2024 Wire Swiss GmbH
+ * Copyright (C) 2026 Wire Swiss GmbH
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -23,7 +23,10 @@ import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.functional.onSuccess
 import co.touchlab.stately.concurrency.AtomicReference
 
-/** Only known memberships are stable. Personal accounts can join a team on another client. */
+/**
+ * Caches the self team ID once it's known.
+ * A missing team is read again each time, because a personal account can join a team at any time.
+ */
 internal class CachedSelfTeamIdProvider(
     private val readTeamId: suspend () -> Either<CoreFailure, TeamId?>,
 ) : SelfTeamIdProvider {

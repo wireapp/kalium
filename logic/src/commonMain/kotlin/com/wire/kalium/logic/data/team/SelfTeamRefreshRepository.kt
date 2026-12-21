@@ -25,7 +25,7 @@ import com.wire.kalium.persistence.dao.MetadataDAO
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
-/** Whether self joined a team on another client and the team's data still has to be fetched. */
+/** Whether the self user's team changed and the team's data still has to be fetched. */
 internal interface SelfTeamRefreshRepository {
     fun observeNeedsRefresh(): Flow<Boolean>
     suspend fun setNeedsRefresh(value: Boolean): Either<StorageFailure, Unit>
