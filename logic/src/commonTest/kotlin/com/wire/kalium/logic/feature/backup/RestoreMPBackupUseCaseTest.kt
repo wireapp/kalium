@@ -810,6 +810,7 @@ class RestoreMPBackupUseCaseTest {
                     Unit.right()
                 }
             }
+            everySuspend { backupRepository.restoreDeletedOneOnOnes(any()) } returns Unit.right()
             everySuspend { backupRepository.insertReactions(any()) } calls {
                 reactionsInsertAction()
                 Unit.right()

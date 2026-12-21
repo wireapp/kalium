@@ -59,6 +59,7 @@ internal fun BackupUser.toUser(): OtherUser? = id.toQualifiedIdOrNull("restore.u
         id = qualifiedId,
         name = name,
         handle = handle,
+        activeOneOnOneConversationId = activeOneOnOneConversationId?.toQualifiedIdOrNull("restore.user.activeOneOnOneConversationId"),
         accentId = 0,
         teamId = null,
         previewPicture = null,

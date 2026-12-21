@@ -363,6 +363,22 @@ setOneOnOneConversationIdIfNotSet:
 -- @NotifyCustomKey User
 UPDATE User SET active_one_on_one_conversation_id = ? WHERE qualified_id = ? AND active_one_on_one_conversation_id IS NULL;
 
+-- Only fill missing links. A backup must never replace a synced peer, activate an
+-- older protocol's chat, or make a locally deleted conversation visible again.
+restoreDeletedPeerConversation:
+-- @NotifyCustomKey conversation_list_membership
+-- @NotifyCustomKey User
+UPDATE User SET active_one_on_one_conversation_id = :conversationId
+WHERE qualified_id = :peerId AND deleted = 1 AND qualified_id != :selfId
+    AND (active_one_on_one_conversation_id IS NULL OR active_one_on_one_conversation_id = :conversationId)
+    AND EXISTS (SELECT 1 FROM Conversation WHERE qualified_id = :conversationId AND type = 'ONE_ON_ONE' AND deleted_locally = 0)
+    AND NOT EXISTS (SELECT 1 FROM Member WHERE conversation = :conversationId AND user NOT IN (:selfId, :peerId));
+
+restoreDeletedPeerMember:
+-- @NotifyCustomKey conversation_list_membership
+-- @NotifyCustomKey Member
+INSERT OR IGNORE INTO Member(user, conversation, role) VALUES (:peerId, :conversationId, 'wire_member');
+
 isOneUserATeamMember:
 SELECT EXISTS (
     SELECT 1 FROM User

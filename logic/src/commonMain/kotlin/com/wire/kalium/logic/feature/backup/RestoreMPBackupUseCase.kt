@@ -20,6 +20,7 @@ package com.wire.kalium.logic.feature.backup
 import com.wire.backup.ingest.ImportResultPager
 import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.common.functional.fold
+import com.wire.kalium.common.functional.nullableFold
 import com.wire.kalium.common.logger.kaliumLogger
 import com.wire.kalium.logic.data.asset.KaliumFileSystem
 import com.wire.kalium.logic.data.backup.BackupRepository
@@ -184,9 +185,11 @@ internal class RestoreMPBackupUseCaseImpl(
             }
 
             val conversationsWithReadDate = mutableSetOf<ConversationId>()
-            val failure = pager.persistUsers(onPageProcessed)
-                ?: pager.persistConversations(conversationsWithReadDate, onPageProcessed)
-                ?: pager.persistMessages(conversationsWithReadDate, onPageProcessed)
+            val oneOnOnes = RestoredOneOnOnes(selfUserId)
+            val failure = pager.persistUsers(oneOnOnes, onPageProcessed)
+                ?: pager.persistConversations(conversationsWithReadDate, oneOnOnes, onPageProcessed)
+                ?: pager.persistMessages(conversationsWithReadDate, oneOnOnes, onPageProcessed)
+                ?: restoreDeletedOneOnOnes(oneOnOnes)
                 ?: pager.persistReactions(onPageProcessed)
             if (failure == null) {
                 currentCoroutineContext().ensureActive()
@@ -198,14 +201,24 @@ internal class RestoreMPBackupUseCaseImpl(
         }
     }
 
-    private suspend fun ImportResultPager.persistUsers(onPageProcessed: suspend () -> Unit): CoreFailure? {
+    private suspend fun restoreDeletedOneOnOnes(oneOnOnes: RestoredOneOnOnes): CoreFailure? {
+        currentCoroutineContext().ensureActive()
+        val peers = oneOnOnes.resolvedPeers()
+        if (peers.isEmpty()) return null
+        return withContext(NonCancellable) {
+            backupRepository.restoreDeletedOneOnOnes(peers).nullableFold({ it }, { null })
+        }
+    }
+
+    private suspend fun ImportResultPager.persistUsers(oneOnOnes: RestoredOneOnOnes, onPageProcessed: suspend () -> Unit): CoreFailure? {
         while (true) {
             currentCoroutineContext().ensureActive()
             if (!usersPager.hasMorePages()) break
             currentCoroutineContext().ensureActive()
-            val page = usersPager.nextPage()
+            val users = usersPager.nextPage().mapNotNull { it.toUser() }
+            users.forEach(oneOnOnes::recordUser)
             val result = withContext(NonCancellable) {
-                backupRepository.insertUsers(page.mapNotNull { it.toUser() })
+                backupRepository.insertUsers(users)
             }
             currentCoroutineContext().ensureActive()
             result.fold({ return it }, {})
@@ -216,6 +229,7 @@ internal class RestoreMPBackupUseCaseImpl(
 
     private suspend fun ImportResultPager.persistConversations(
         conversationsWithReadDate: MutableSet<ConversationId>,
+        oneOnOnes: RestoredOneOnOnes,
         onPageProcessed: suspend () -> Unit,
     ): CoreFailure? {
         while (true) {
@@ -224,6 +238,7 @@ internal class RestoreMPBackupUseCaseImpl(
             currentCoroutineContext().ensureActive()
             val page = conversationsPager.nextPage()
             val conversations = page.mapNotNull { it.toConversation() }
+            conversations.forEach(oneOnOnes::recordConversation)
             val result = withContext(NonCancellable) {
                 backupRepository.insertConversations(conversations)
             }
@@ -237,15 +252,17 @@ internal class RestoreMPBackupUseCaseImpl(
 
     private suspend fun ImportResultPager.persistMessages(
         conversationsWithReadDate: Set<ConversationId>,
+        oneOnOnes: RestoredOneOnOnes,
         onPageProcessed: suspend () -> Unit,
     ): CoreFailure? {
         while (true) {
             currentCoroutineContext().ensureActive()
             if (!messagesPager.hasMorePages()) break
             currentCoroutineContext().ensureActive()
-            val page = messagesPager.nextPage()
+            val messages = messagesPager.nextPage().mapNotNull { it.toMessage(selfUserId) }
+            messages.forEach(oneOnOnes::recordMessage)
             val result = withContext(NonCancellable) {
-                backupRepository.insertMessages(page.mapNotNull { it.toMessage(selfUserId) }, conversationsWithReadDate)
+                backupRepository.insertMessages(messages, conversationsWithReadDate)
             }
             currentCoroutineContext().ensureActive()
             result.fold({ return it }, {})

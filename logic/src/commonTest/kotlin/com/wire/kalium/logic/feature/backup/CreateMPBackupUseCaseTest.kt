@@ -39,6 +39,7 @@ import com.wire.kalium.logic.data.message.reaction.MessageReactionWithUsers
 import com.wire.kalium.logic.data.message.reaction.MessageReactions
 import com.wire.kalium.logic.data.user.ConnectionState
 import com.wire.kalium.logic.data.user.OtherUser
+import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.data.user.SelfUser
 import com.wire.kalium.logic.data.user.UserAvailabilityStatus
 import com.wire.kalium.logic.data.user.UserRepository
@@ -302,6 +303,8 @@ class CreateMPBackupUseCaseTest {
                 messages: List<Message.Standalone>,
                 conversationsWithReadDate: Set<ConversationId>,
             ): Either<CoreFailure, Unit> = Unit.right()
+
+            override suspend fun restoreDeletedOneOnOnes(peers: Map<ConversationId, UserId>): Either<CoreFailure, Unit> = Unit.right()
 
             override suspend fun insertReactions(reactions: List<MessageReactions>): Either<CoreFailure, Unit> = Unit.right()
         }

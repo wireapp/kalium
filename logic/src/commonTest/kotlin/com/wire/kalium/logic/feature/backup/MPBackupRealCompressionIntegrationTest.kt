@@ -23,22 +23,28 @@ import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.functional.right
 import com.wire.kalium.logic.data.MockConversation
 import com.wire.kalium.logic.data.asset.KaliumFileSystem
+import com.wire.kalium.logic.data.backup.BackupDataSource
 import com.wire.kalium.logic.data.backup.BackupRepository
 import com.wire.kalium.logic.data.backup.PagedData
 import com.wire.kalium.logic.data.conversation.Conversation
 import com.wire.kalium.logic.data.id.ConversationId
+import com.wire.kalium.logic.data.id.toDao
 import com.wire.kalium.logic.data.message.Message
 import com.wire.kalium.logic.data.message.MessageContent
 import com.wire.kalium.logic.data.message.mention.MessageMention
 import com.wire.kalium.logic.data.message.reaction.MessageReactionWithUsers
 import com.wire.kalium.logic.data.message.reaction.MessageReactions
 import com.wire.kalium.logic.data.user.OtherUser
+import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.data.user.UserRepository
 import com.wire.kalium.logic.feature.backup.provider.MPBackupExporterProviderImpl
 import com.wire.kalium.logic.feature.backup.provider.MPBackupImporterProviderImpl
 import com.wire.kalium.logic.framework.TestMessage
 import com.wire.kalium.logic.framework.TestUser
 import com.wire.kalium.logic.test_util.TestKaliumDispatcher
+import com.wire.kalium.persistence.TestUserDatabase
+import com.wire.kalium.persistence.dao.conversation.ConversationFilterEntity
+import com.wire.kalium.persistence.withTestUserDatabase
 import dev.mokkery.answering.returns
 import dev.mokkery.everySuspend
 import dev.mokkery.MockMode
@@ -49,6 +55,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.asFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -133,6 +140,60 @@ class MPBackupRealCompressionIntegrationTest {
         assertEquals(listOf(TestMessage.TEXT_MESSAGE.id.lowercase()), restoreRepository.insertedMessages.map { it.id.lowercase() })
         assertEquals(listOf(testReaction.messageId.lowercase()), restoreRepository.insertedReactions.map { it.messageId.lowercase() })
     }
+
+    @Test
+    fun givenDeletedContacts_whenRestoringIntoFreshDatabase_thenBothSavedAndInferredChatsAreVisible() = runTest {
+        val self = TestUser.SELF.id
+        val outgoing = MockConversation.CONVERSATION.copy(name = "")
+        val incoming = outgoing.copy(id = ConversationId("older", self.domain))
+        val first = TestUser.OTHER.copy(id = UserId("first", self.domain), deleted = true)
+        val second = first.copy(id = UserId("second", self.domain))
+        val sent = TestMessage.TEXT_MESSAGE.copy(id = "sent", conversationId = outgoing.id, senderUserId = self)
+        val received = sent.copy(id = "received", conversationId = incoming.id, senderUserId = second.id)
+        lateinit var path: Path
+        withTestUserDatabase(self.toDao()) { source ->
+            val repository = source.backupRepository()
+            repository.insertUsers(listOf(first, second))
+            repository.insertConversations(listOf(outgoing, incoming))
+            repository.insertMessages(listOf(sent, received))
+            // The second chat has no saved link, as in backups made before this field existed.
+            source.builder.userDAO.updateActiveOneOnOneConversation(first.id.toDao(), outgoing.id.toDao())
+            val userRepository = mock<UserRepository>()
+            everySuspend { userRepository.getSelfUser() } returns TestUser.SELF.right()
+            val create = CreateMPBackupUseCaseImpl(
+                backupRepository = repository,
+                userRepository = userRepository,
+                kaliumFileSystem = kaliumFileSystem,
+                fileSystem = fileSystem,
+                exporterProvider = MPBackupExporterProviderImpl(fileSystem),
+                dispatchers = dispatchers,
+            )
+            path = assertIs<CreateBackupResult.Success>(create("test_password") {}).backupFilePath
+        }
+
+        withTestUserDatabase(self.toDao()) { target ->
+            val repository = target.backupRepository()
+            val restore = restoreUseCase(repository, backgroundScope)
+            repeat(2) { assertIs<RestoreBackupResult.Success>(restore(path, "test_password") {}) }
+
+            val chats = target.builder.conversationDAO.getAllConversationDetails(false, ConversationFilterEntity.ONE_ON_ONE).first()
+            assertEquals(2, chats.size)
+            assertTrue(chats.all { it.userDeleted == true })
+            assertEquals(
+                mapOf(outgoing.id.toDao() to first.id.toDao(), incoming.id.toDao() to second.id.toDao()),
+                chats.associate { it.id to it.otherUserId }
+            )
+            assertEquals(listOf("received", "sent"), repository.getMessages().first().data.map { it.id }.sorted())
+        }
+    }
+
+    private fun TestUserDatabase.backupRepository() = BackupDataSource(
+        selfUserId = TestUser.SELF.id,
+        userDAO = builder.userDAO,
+        messageDAO = builder.messageDAO,
+        conversationDAO = builder.conversationDAO,
+        reactionDAO = builder.reactionDAO,
+    )
 
     @Test
     fun givenMalformedMentions_whenCreatingAndRestoringEncryptedBackup_thenHistoryIsPreserved() = runTest {
@@ -255,6 +316,8 @@ class MPBackupRealCompressionIntegrationTest {
             insertedMessages += messages
             return Unit.right()
         }
+
+        override suspend fun restoreDeletedOneOnOnes(peers: Map<ConversationId, UserId>): Either<CoreFailure, Unit> = Unit.right()
 
         override suspend fun insertReactions(reactions: List<MessageReactions>): Either<CoreFailure, Unit> {
             insertedReactions += reactions

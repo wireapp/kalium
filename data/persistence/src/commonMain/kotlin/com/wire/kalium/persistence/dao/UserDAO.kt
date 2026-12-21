@@ -336,6 +336,8 @@ interface UserDAO {
      */
     suspend fun updateActiveOneOnOneConversationIfNotSet(userId: QualifiedIDEntity, conversationId: QualifiedIDEntity)
 
+    suspend fun restoreDeletedOneOnOnes(peers: Map<ConversationIDEntity, UserIDEntity>, selfId: UserIDEntity)
+
     suspend fun upsertConnectionStatuses(userStatuses: Map<QualifiedIDEntity, ConnectionEntity.State>)
     suspend fun isAtLeastOneUserATeamMember(userId: List<UserIDEntity>, teamId: String): Boolean
     suspend fun getOneOnOnConversationId(userId: UserIDEntity): QualifiedIDEntity?

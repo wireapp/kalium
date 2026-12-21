@@ -58,6 +58,8 @@ internal interface BackupRepository {
     suspend fun insertUsers(users: List<OtherUser>): Either<CoreFailure, Unit>
     suspend fun insertConversations(conversations: List<Conversation>): Either<CoreFailure, Unit>
 
+    suspend fun restoreDeletedOneOnOnes(peers: Map<ConversationId, UserId>): Either<CoreFailure, Unit>
+
     /** Marks restored history read up to its newest message, except in [conversationsWithReadDate]. */
     suspend fun insertMessages(
         messages: List<Message.Standalone>,
@@ -184,6 +186,10 @@ internal class BackupDataSource(
             newestDates.filterKeys { it !in conversationsWithReadDate }.mapKeys { it.key.toDao() }
         )
         Unit
+    }
+
+    override suspend fun restoreDeletedOneOnOnes(peers: Map<ConversationId, UserId>) = wrapStorageRequest {
+        userDAO.restoreDeletedOneOnOnes(peers.entries.associate { (chat, peer) -> chat.toDao() to peer.toDao() }, selfUserId.toDao())
     }
 
     override suspend fun insertReactions(reactions: List<MessageReactions>) = wrapStorageRequest {
