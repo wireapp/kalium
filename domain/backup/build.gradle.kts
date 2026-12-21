@@ -25,6 +25,9 @@ plugins {
     alias(libs.plugins.skie)
 }
 
+// A build that includes Kalium links its own Apple frameworks and runs SKIE there.
+skie { isEnabled.set(gradle.parent == null) }
+
 version = "0.0.4"
 
 kaliumLibrary {

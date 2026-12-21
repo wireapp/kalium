@@ -227,6 +227,35 @@ class CallSignalJournalTest {
     }
 
     @Test
+    fun newCallRetiresOlderRingingPresentationAndReplayKeepsItEnded() = runTest {
+        withJournal { journal, database ->
+            val old = journal.append(start("old"))
+            journal.incoming(reference(), true, false, "engine")
+            val nextTime = CALL_TIME + 2.seconds
+            val next = journal.append(start("next").copy(time = nextTime))
+            val nextReference = reference().copy(messageTimeSeconds = nextTime.epochSeconds)
+            journal.retireSupersededIncoming(nextReference.copy(messageTimeSeconds = nextTime.epochSeconds + 1))
+            assertTrue(journal.presentations().single().ringing)
+
+            journal.retireSupersededIncoming(nextReference)
+            val reopened = CallSignalJournal(database.builder)
+            val retired = reopened.presentations().single()
+            assertEquals(old.id, retired.id)
+            assertFalse(retired.ringing)
+            assertNotNull(retired.endReason)
+
+            val current = checkNotNull(reopened.incoming(nextReference, true, false, "engine"))
+            assertEquals(next.id, current.id)
+            assertTrue(current.ringing)
+            assertEquals(retired, reopened.incoming(reference(), true, false, "other-engine"))
+
+            // AVS closes the last incoming callback it delivered, including a terminal replay.
+            assertEquals(old.id, reopened.closed(CONVERSATION.value, CONVERSATION.domain, 5))
+            assertEquals(current, reopened.presentations().first { it.id == next.id })
+        }
+    }
+
+    @Test
     fun incomingIgnoresUnreadyStartsUntilTheirNativeCommit() = runTest {
         withJournal { journal, database ->
             CallSignalJournal.append(database.builder.metadataDAO, start("unready"))

@@ -131,6 +131,7 @@ class CallManagerIncomingLifecycleTest {
                             signals[index] = signals[index].copy(submittedGeneration = it.arg(1))
                         }
                         val incomingReferences = Channel<IncomingCallReference>(Channel.UNLIMITED)
+                        everySuspend { journal.retireSupersededIncoming(any()) } returns Unit
                         everySuspend { journal.incoming(any(), any(), any(), any()) } calls {
                             incomingReferences.send(it.arg(0))
                             null

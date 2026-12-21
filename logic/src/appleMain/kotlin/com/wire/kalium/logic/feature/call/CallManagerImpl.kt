@@ -656,21 +656,23 @@ internal class CallManagerImpl internal constructor(
             callEffects.trySend {
                 val target = qualifiedIdMapper.fromStringToQualifiedID(conversationId)
                 val caller = qualifiedIdMapper.fromStringToQualifiedID(userId)
-                callRepository.createCall(
-                    conversationId = qualifiedIdMapper.fromStringToQualifiedID(conversationId),
-                    status = status,
-                    callerId = qualifiedIdMapper.fromStringToQualifiedID(userId),
-                    isMuted = isMuted,
-                    isCameraOn = video,
-                    type = mappedConversationType,
-                    isCbrEnabled = kaliumConfigs.forceConstantBitrateCalls
-                )
-                val presentation = signalJournal?.incoming(
-                    IncomingCallReference(target.toDao(), caller.toDao(), clientId, messageTime.toLong()),
-                    shouldRing,
-                    video,
-                    signalGeneration
-                )
+                val reference = IncomingCallReference(target.toDao(), caller.toDao(), clientId, messageTime.toLong())
+                val journal = signalJournal
+                try {
+                    // A fresh observer of INCOMING must never see the superseded call still ringing.
+                    journal?.retireSupersededIncoming(reference)
+                } finally {
+                    callRepository.createCall(
+                        conversationId = target,
+                        status = status,
+                        callerId = caller,
+                        isMuted = isMuted,
+                        isCameraOn = video,
+                        type = mappedConversationType,
+                        isCbrEnabled = kaliumConfigs.forceConstantBitrateCalls
+                    )
+                }
+                val presentation = journal?.incoming(reference, shouldRing, video, signalGeneration)
                 AppleCallTrace.record(
                     CallTraceEvent.AVS_INCOMING,
                     trace.withSignal(presentation?.id),
