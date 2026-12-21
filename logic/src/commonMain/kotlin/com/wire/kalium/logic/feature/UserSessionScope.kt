@@ -603,6 +603,7 @@ import com.wire.kalium.logic.sync.slow.SlowSyncWorkerImpl
 import com.wire.kalium.logic.sync.slow.migration.SyncMigrationStepsProvider
 import com.wire.kalium.logic.sync.slow.migration.SyncMigrationStepsProviderImpl
 import com.wire.kalium.logic.util.MessageContentEncoder
+import com.wire.kalium.network.NetworkState
 import com.wire.kalium.network.NetworkStateObserver
 import com.wire.kalium.network.networkContainer.AuthenticatedNetworkContainer
 import com.wire.kalium.network.session.SessionManager
@@ -2475,6 +2476,7 @@ public class UserSessionScope internal constructor(
             userId = userId,
             sendPendingAssetMessage = messages.sendPendingAssetMessage,
             messageSendFailureHandler = messages.messageSendFailureHandler,
+            sendPendingAvailability = { users.updateSelfAvailabilityStatus.sendPending() },
         )
     }
 
@@ -2801,6 +2803,8 @@ public class UserSessionScope internal constructor(
             requestPendingOneOnOneResolutions,
             cryptoTransactionProvider,
             this,
+            networkStateObserver.observeNetworkState().map { it is NetworkState.ConnectedWithInternet },
+            { userSessionWorkScheduler.scheduleSendingOfPendingMessages() },
         )
     }
 

@@ -127,6 +127,18 @@ final enum class com.wire.kalium.logic.feature.e2ei/MLSCredentialsType : kotlin/
     final fun values(): kotlin/Array<com.wire.kalium.logic.feature.e2ei/MLSCredentialsType> // com.wire.kalium.logic.feature.e2ei/MLSCredentialsType.values|values#static(){}[0]
 }
 
+final enum class com.wire.kalium.logic.feature.user/AvailabilityStatusSyncState : kotlin/Enum<com.wire.kalium.logic.feature.user/AvailabilityStatusSyncState> { // com.wire.kalium.logic.feature.user/AvailabilityStatusSyncState|null[0]
+    enum entry FAILED // com.wire.kalium.logic.feature.user/AvailabilityStatusSyncState.FAILED|null[0]
+    enum entry IDLE // com.wire.kalium.logic.feature.user/AvailabilityStatusSyncState.IDLE|null[0]
+    enum entry WAITING_FOR_NETWORK // com.wire.kalium.logic.feature.user/AvailabilityStatusSyncState.WAITING_FOR_NETWORK|null[0]
+
+    final val entries // com.wire.kalium.logic.feature.user/AvailabilityStatusSyncState.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<com.wire.kalium.logic.feature.user/AvailabilityStatusSyncState> // com.wire.kalium.logic.feature.user/AvailabilityStatusSyncState.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): com.wire.kalium.logic.feature.user/AvailabilityStatusSyncState // com.wire.kalium.logic.feature.user/AvailabilityStatusSyncState.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<com.wire.kalium.logic.feature.user/AvailabilityStatusSyncState> // com.wire.kalium.logic.feature.user/AvailabilityStatusSyncState.values|values#static(){}[0]
+}
+
 abstract fun interface com.wire.kalium.logic.feature.asset/AudioNormalizedLoudnessBuilder { // com.wire.kalium.logic.feature.asset/AudioNormalizedLoudnessBuilder|null[0]
     abstract suspend fun invoke(kotlin/String): kotlin/ByteArray? // com.wire.kalium.logic.feature.asset/AudioNormalizedLoudnessBuilder.invoke|invoke(kotlin.String){}[0]
 
@@ -6447,6 +6459,10 @@ final class com.wire.kalium.logic.feature.user/UpdateEmailUseCase { // com.wire.
 }
 
 final class com.wire.kalium.logic.feature.user/UpdateSelfAvailabilityStatusUseCase { // com.wire.kalium.logic.feature.user/UpdateSelfAvailabilityStatusUseCase|null[0]
+    final val syncState // com.wire.kalium.logic.feature.user/UpdateSelfAvailabilityStatusUseCase.syncState|{}syncState[0]
+        final fun <get-syncState>(): kotlinx.coroutines.flow/Flow<com.wire.kalium.logic.feature.user/AvailabilityStatusSyncState> // com.wire.kalium.logic.feature.user/UpdateSelfAvailabilityStatusUseCase.syncState.<get-syncState>|<get-syncState>(){}[0]
+
+    final fun retry() // com.wire.kalium.logic.feature.user/UpdateSelfAvailabilityStatusUseCase.retry|retry(){}[0]
     final suspend fun invoke(com.wire.kalium.logic.data.user/UserAvailabilityStatus) // com.wire.kalium.logic.feature.user/UpdateSelfAvailabilityStatusUseCase.invoke|invoke(com.wire.kalium.logic.data.user.UserAvailabilityStatus){}[0]
 }
 

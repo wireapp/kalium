@@ -7693,6 +7693,15 @@ public final class com/wire/kalium/logic/feature/team/TeamScope {
 	public final fun isSelfATeamMember ()Lcom/wire/kalium/logic/feature/user/IsSelfATeamMemberUseCase;
 }
 
+public final class com/wire/kalium/logic/feature/user/AvailabilityStatusSyncState : java/lang/Enum {
+	public static final field FAILED Lcom/wire/kalium/logic/feature/user/AvailabilityStatusSyncState;
+	public static final field IDLE Lcom/wire/kalium/logic/feature/user/AvailabilityStatusSyncState;
+	public static final field WAITING_FOR_NETWORK Lcom/wire/kalium/logic/feature/user/AvailabilityStatusSyncState;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/wire/kalium/logic/feature/user/AvailabilityStatusSyncState;
+	public static fun values ()[Lcom/wire/kalium/logic/feature/user/AvailabilityStatusSyncState;
+}
+
 public final class com/wire/kalium/logic/feature/user/DeleteAccountUseCase {
 	public final fun invoke (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
@@ -8141,7 +8150,9 @@ public final class com/wire/kalium/logic/feature/user/UpdateNextTimeCallFeedback
 }
 
 public final class com/wire/kalium/logic/feature/user/UpdateSelfAvailabilityStatusUseCase {
+	public final fun getSyncState ()Lkotlinx/coroutines/flow/Flow;
 	public final fun invoke (Lcom/wire/kalium/logic/data/user/UserAvailabilityStatus;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun retry ()V
 }
 
 public abstract class com/wire/kalium/logic/feature/user/UpdateSelfUserSupportedProtocolsResult {
