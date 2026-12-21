@@ -50,7 +50,7 @@ real EventProcessor and crypto transaction provider. Its account metadata is
 bootstrapped through CoreLogic's encrypted global database before restoring the
 session. The NSE fixture stores the synthetic batch before running the production `processToLive` scan, with conversation
 isolation and durable MLS recovery enabled. Socket catch-up is exercised separately
-by the Swift receiving integration runner; this stress test focuses on account
+by `NotificationCatchUpTest`; this stress test focuses on account
 ownership and the SQL/crypto commit boundary. It does **not**
 validate an actual WebSocket connection, APNs, extension launch/expiry, signed
 App Group entitlements, force-kill recovery, or the WebSocket acknowledgement
