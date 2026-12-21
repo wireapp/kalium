@@ -64,41 +64,45 @@ WHERE c.archived = 1;
 
 -- Count conversations, including archived ones, without loading message previews or list pages.
 getUnreadConversationBadgeCount:
--- Find conversations with countable unread events first, so only their 1:1 peers are resolved.
+-- Start from the conversations that have unread events (usually few), not from every conversation.
 WITH unread AS MATERIALIZED (
-    SELECT c.qualified_id, c.type FROM Conversation c
+    SELECT c.qualified_id, c.type FROM (SELECT DISTINCT conversation_id FROM UnreadEvent) ue
+    CROSS JOIN Conversation c ON c.qualified_id = ue.conversation_id
     WHERE c.deleted_locally = 0
         AND c.type IN ('GROUP', 'CHANNEL', 'ONE_ON_ONE')
-        AND EXISTS (
-            SELECT 1 FROM UnreadEvent ue WHERE ue.conversation_id = c.qualified_id
-                AND (c.muted_status IN ('ALL_ALLOWED', 'MENTIONS_MUTED')
-                    OR (c.muted_status = 'ONLY_MENTIONS_AND_REPLIES_ALLOWED'
-                        AND ue.type IN ('MENTION', 'REPLY', 'MISSED_CALL')))
-        )
+        AND (c.muted_status IN ('ALL_ALLOWED', 'MENTIONS_MUTED')
+            OR (c.muted_status = 'ONLY_MENTIONS_AND_REPLIES_ALLOWED' AND EXISTS (
+                SELECT 1 FROM UnreadEvent mention WHERE mention.conversation_id = c.qualified_id
+                    AND mention.type IN ('MENTION', 'REPLY', 'MISSED_CALL'))))
 )
 SELECT COUNT(*) FROM unread c
 LEFT JOIN SelfUser s
--- Resolve the other person of a 1:1 like the ConversationDetails view.
-LEFT JOIN User u ON u.qualified_id = CASE WHEN c.type = 'ONE_ON_ONE' THEN coalesce(
-    (SELECT m.user FROM Member m JOIN User other ON other.qualified_id = m.user
-    WHERE m.conversation = c.qualified_id AND m.user IS NOT s.id
-        AND other.active_one_on_one_conversation_id = c.qualified_id
-    ORDER BY m.user ASC LIMIT 1),
-    (SELECT m.user FROM Member m WHERE m.conversation = c.qualified_id AND m.user IS NOT s.id
-    ORDER BY m.user ASC LIMIT 1),
-    (SELECT CASE WHEN min(sender_user_id) = max(sender_user_id) THEN min(sender_user_id) END
-    FROM Message WHERE conversation_id = c.qualified_id AND sender_user_id IS NOT s.id
-        AND creation_date >= coalesce((SELECT creation_date FROM Message WHERE conversation_id = c.qualified_id
-            ORDER BY creation_date DESC LIMIT 1 OFFSET 99), -9223372036854775808))
-) END
 -- Count the one-to-ones the conversation list shows (see ConversationList.sq), except those
--- with a blocked, deleted or unknown other person.
-WHERE c.type != 'ONE_ON_ONE' OR (
-    u.qualified_id IS NOT NULL AND u.connection_status IS NOT 'BLOCKED' AND u.deleted IS NOT 1
-    AND (u.active_one_on_one_conversation_id IS NULL OR u.active_one_on_one_conversation_id = c.qualified_id)
-    AND (EXISTS (SELECT 1 FROM LastMessage WHERE conversation_id = c.qualified_id)
-        OR (u.active_one_on_one_conversation_id = c.qualified_id AND u.name IS NOT NULL))
+-- with a blocked, deleted or unknown other person. The other person is resolved like the
+-- ConversationDetails view: a member whose active 1:1 is this one, else a member, else the
+-- only other sender among the latest 100 messages.
+WHERE c.type != 'ONE_ON_ONE' OR coalesce(
+    (SELECT u.connection_status IS NOT 'BLOCKED' AND u.deleted IS NOT 1
+        AND (u.name IS NOT NULL OR EXISTS (SELECT 1 FROM LastMessage WHERE conversation_id = c.qualified_id))
+    FROM Member m JOIN User u ON u.qualified_id = m.user
+    WHERE m.conversation = c.qualified_id AND m.user IS NOT s.id
+        AND u.active_one_on_one_conversation_id = c.qualified_id
+    ORDER BY m.user ASC LIMIT 1),
+    (SELECT u.connection_status IS NOT 'BLOCKED' AND u.deleted IS NOT 1
+        AND (u.active_one_on_one_conversation_id IS NULL OR u.active_one_on_one_conversation_id = c.qualified_id)
+        AND (EXISTS (SELECT 1 FROM LastMessage WHERE conversation_id = c.qualified_id)
+            OR (u.active_one_on_one_conversation_id = c.qualified_id AND u.name IS NOT NULL))
+    FROM User u WHERE u.qualified_id = coalesce(
+        (SELECT m.user FROM Member m WHERE m.conversation = c.qualified_id AND m.user IS NOT s.id
+        ORDER BY m.user ASC LIMIT 1),
+        (SELECT CASE WHEN min(sender_user_id) = max(sender_user_id) THEN min(sender_user_id) END
+        FROM Message WHERE conversation_id = c.qualified_id AND sender_user_id IS NOT s.id
+            AND creation_date >= coalesce((SELECT creation_date FROM Message WHERE conversation_id = c.qualified_id
+                ORDER BY creation_date DESC LIMIT 1 OFFSET 99), -9223372036854775808))
+    )),
+    0
 );
+
 
 
 CREATE VIEW IF NOT EXISTS UnreadEventCountsGrouped AS

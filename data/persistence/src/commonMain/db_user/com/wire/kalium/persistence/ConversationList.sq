@@ -44,8 +44,8 @@ WITH pageKeys AS MATERIALIZED (
             -- or when it is the active 1:1 of a named or deleted user.
             WHEN 'ONE_ON_ONE' THEN
                 (U.active_one_on_one_conversation_id IS NULL OR U.active_one_on_one_conversation_id = C.qualified_id)
-                AND (EXISTS (SELECT 1 FROM LastMessage WHERE conversation_id = C.qualified_id)
-                    OR (U.active_one_on_one_conversation_id = C.qualified_id AND (U.name IS NOT NULL OR U.deleted = 1)))
+                AND ((U.active_one_on_one_conversation_id = C.qualified_id AND (U.name IS NOT NULL OR U.deleted = 1))
+                    OR EXISTS (SELECT 1 FROM LastMessage WHERE conversation_id = C.qualified_id))
             WHEN 'CONNECTION_PENDING' THEN U.qualified_id IS NOT NULL
             ELSE 1
         END
@@ -171,8 +171,8 @@ WITH pageKeys AS MATERIALIZED (
             -- or when it is the active 1:1 of a named or deleted user.
             WHEN 'ONE_ON_ONE' THEN
                 (U.active_one_on_one_conversation_id IS NULL OR U.active_one_on_one_conversation_id = C.qualified_id)
-                AND (EXISTS (SELECT 1 FROM LastMessage WHERE conversation_id = C.qualified_id)
-                    OR (U.active_one_on_one_conversation_id = C.qualified_id AND (U.name IS NOT NULL OR U.deleted = 1)))
+                AND ((U.active_one_on_one_conversation_id = C.qualified_id AND (U.name IS NOT NULL OR U.deleted = 1))
+                    OR EXISTS (SELECT 1 FROM LastMessage WHERE conversation_id = C.qualified_id))
             WHEN 'CONNECTION_PENDING' THEN U.qualified_id IS NOT NULL
             ELSE 1
         END
