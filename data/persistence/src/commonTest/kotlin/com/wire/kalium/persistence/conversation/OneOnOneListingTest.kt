@@ -126,6 +126,11 @@ class OneOnOneListingTest : BaseDatabaseTest() {
         assertEquals(listOf(id("restored-deleted")), v2(ConversationListQueryEntity(searchQuery = "user f")).ids().toList())
         assertEquals(listOf(id("restored-deleted")), legacy(ConversationExtensions.QueryConfig(searchQuery = "user f"))
             .map { it.conversationViewEntity.id })
+        // Search finds a 1:1 by its member's name, and never by a sender who is not the only other one.
+        assertEquals(setOf(id("member-no-link")), v2(ConversationListQueryEntity(searchQuery = "user g")).ids())
+        assertEquals(emptySet(), v2(ConversationListQueryEntity(searchQuery = "user l")).ids())
+        assertEquals(setOf(id("migrated-mls")), v2(ConversationListQueryEntity(searchQuery = "user a")).ids())
+        assertEquals(setOf(id("link-no-member")), v2(ConversationListQueryEntity(searchQuery = "user h")).ids())
     }
 
     @Test
