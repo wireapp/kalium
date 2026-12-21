@@ -14,6 +14,12 @@ mkdir -p "$work/results"
 while IFS= read -r -d '' apk; do
   module="${apk#./}"
   module="${module%%/build/outputs/*}"
+  # Device tests come from commonTest and androidDeviceTest. Gradle skips a module with neither,
+  # but apksim counts an APK without tests as a failed suite.
+  if [[ -z "$(find "$module/src/commonTest" "$module/src/androidDeviceTest" -type f 2>/dev/null | head -n 1)" ]]; then
+    echo "Skipping $module: no device test sources"
+    continue
+  fi
   name="${module//\//-}"
   cp "$apk" "$work/$name.apk"
   # The two largest suites get two processes each; the rest share the run's process budget.
@@ -31,7 +37,10 @@ fi
 cat "$work/suites.txt"
 
 cd "$work"
+# After "--", options for apksim itself. core-crypto's uniffi Cleaner calls apksim's
+# android.system.SystemCleaner, which reads a JDK-internal package that is not exported by default.
 docker run --rm --init -v "$PWD:/work" --entrypoint instrument.py "$APKSIM_IMAGE" \
   --suites suites.txt -j auto \
   --xml results/junit.xml \
-  --bundles results/bundles
+  --bundles results/bundles \
+  -- --jvm --add-exports=java.base/jdk.internal.ref=ALL-UNNAMED
