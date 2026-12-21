@@ -69,19 +69,18 @@ internal fun GetLoginFlowForDomainUseCase(
                     ?.let { SSOCodeLoginFlowResult.Success(it) }
                     ?: SSOCodeLoginFlowResult.FallbackToDomainRegistration
 
-            is Either.Left -> if (ssoCodeResult.value.shouldFallbackToDomainRegistration()) {
+            is Either.Left if ssoCodeResult.value.shouldFallbackToDomainRegistration() ->
                 SSOCodeLoginFlowResult.FallbackToDomainRegistration
-            } else {
-                SSOCodeLoginFlowResult.Success(
-                    ssoCodeResult.value.mapFailure().also { failure ->
-                        logger.logStructuredJson(
-                            level = KaliumLogLevel.ERROR,
-                            leadingMessage = "Get SSO code by email",
-                            jsonStringKeyValues = mapOf("error" to failure.toLogString())
-                        )
-                    }
-                )
-            }
+
+            is Either.Left -> SSOCodeLoginFlowResult.Success(
+                ssoCodeResult.value.mapFailure().also { failure ->
+                    logger.logStructuredJson(
+                        level = KaliumLogLevel.ERROR,
+                        leadingMessage = "Get SSO code by email",
+                        jsonStringKeyValues = mapOf("error" to failure.toLogString())
+                    )
+                }
+            )
         }
 
     private suspend fun getDomainRegistrationLoginFlow(email: String): EnterpriseLoginResult {

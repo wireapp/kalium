@@ -909,11 +909,11 @@ class ApplicationMessageHandlerTest {
                 is Either.Right -> everySuspend {
                     messageDAO.getMessageById(any(), any())
                 } returns MapperProvider.messageMapper(TestUser.SELF.id).fromMessageToEntity(result.value as Message.Standalone)
-                is Either.Left -> if (result.value == StorageFailure.DataNotFound) {
+                is Either.Left if result.value == StorageFailure.DataNotFound ->
                     everySuspend { messageDAO.getMessageById(any(), any()) } returns null
-                } else {
+
+                is Either.Left ->
                     everySuspend { messageDAO.getMessageById(any(), any()) } throws IllegalStateException("Quote storage unavailable")
-                }
             }
         }
 

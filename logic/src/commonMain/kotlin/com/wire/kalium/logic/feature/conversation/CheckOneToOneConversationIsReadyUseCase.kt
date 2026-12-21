@@ -52,11 +52,8 @@ internal class CheckOneToOneConversationIsReadyUseCaseImpl(
 
     override suspend fun invoke(otherUserId: UserId): CheckOneToOneConversationIsReadyUseCase.Result =
         when (val result = conversationRepository.observeOneToOneConversationWithOtherUser(otherUserId).first()) {
-            is Either.Left -> if (result.value is StorageFailure.DataNotFound) {
-                CheckOneToOneConversationIsReadyUseCase.Result.NotReady
-            } else {
-                CheckOneToOneConversationIsReadyUseCase.Result.Failure(result.value)
-            }
+            is Either.Left if result.value is StorageFailure.DataNotFound -> CheckOneToOneConversationIsReadyUseCase.Result.NotReady
+            is Either.Left -> CheckOneToOneConversationIsReadyUseCase.Result.Failure(result.value)
             is Either.Right -> checkConversationReadiness(result.value)
         }
 

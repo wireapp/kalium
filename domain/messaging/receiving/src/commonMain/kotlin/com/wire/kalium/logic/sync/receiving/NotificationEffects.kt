@@ -434,9 +434,9 @@ internal class NotificationEffects(
                 is ReceivedPayload.MLSEstablished -> listOf(effect.conversationId.toDao())
                 is ReceivedPayload.Creation -> listOf(effect.creation.conversation.id)
                 is ReceivedPayload.MeetingUpsert -> listOf(effect.meeting.conversationId)
-                is ReceivedPayload.Connection -> if (effect.connection.status ==
-                    com.wire.kalium.persistence.dao.ConnectionEntity.State.ACCEPTED
-                ) listOf(effect.connection.qualifiedConversationId) else emptyList()
+                is ReceivedPayload.Connection if effect.connection.status ==
+                    com.wire.kalium.persistence.dao.ConnectionEntity.State.ACCEPTED ->
+                    listOf(effect.connection.qualifiedConversationId)
                 is ReceivedPayload.OneOnOne -> effect.resolution.sources + listOfNotNull(effect.resolution.target)
                 is ReceivedPayload.Configuration -> effect.resolutions.flatMap { it.sources + listOfNotNull(it.target) }
                 else -> emptyList()
