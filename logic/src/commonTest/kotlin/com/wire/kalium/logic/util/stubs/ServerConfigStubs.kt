@@ -38,13 +38,13 @@ internal fun newTestServer(id: Int) = ServerConfig(
         null
     ),
     metaData = ServerConfig.MetaData(
-        commonApiVersion = CommonApiVersionType.Valid(id),
+        commonApiVersion = CommonApiVersionType.Valid(5),
         domain = "domain$id.com",
         federation = false
     )
 )
 
-internal fun newServerConfig(id: Int, federationEnabled: Boolean = false) = ServerConfig(
+internal fun newServerConfig(id: Int, federationEnabled: Boolean = false, apiVersion: Int = 5) = ServerConfig(
     id = "config-$id",
     links = ServerConfig.Links(
         api = "https://server$id-apiBaseUrl.de",
@@ -58,7 +58,7 @@ internal fun newServerConfig(id: Int, federationEnabled: Boolean = false) = Serv
         null
     ),
     metaData = ServerConfig.MetaData(
-        commonApiVersion = CommonApiVersionType.Valid(id),
+        commonApiVersion = CommonApiVersionType.Valid(apiVersion),
         domain = "domain$id.com",
         federation = federationEnabled
     )
@@ -78,7 +78,7 @@ internal fun newServerConfigEntity(id: Int) = ServerConfigEntity(
         null
     ),
     metaData = ServerConfigEntity.MetaData(
-        apiVersion = id,
+        apiVersion = 5,
         domain = "domain$id.com",
         federation = false
     )
@@ -99,7 +99,7 @@ internal fun newServerConfigDTO(id: Int) = ServerConfigDTO(
     ),
     ServerConfigDTO.MetaData(
         false,
-        ApiVersionDTO.fromInt(id),
+        ApiVersionDTO.Valid(5),
         domain = "domain$id.com",
     )
 )

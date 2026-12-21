@@ -43,6 +43,7 @@ import com.wire.kalium.logic.sync.receiving.UnnotifiedMessageAlerts
 import com.wire.kalium.logic.sync.receiving.notificationPreview
 import com.wire.kalium.logic.sync.receiving.notificationProcessor
 import com.wire.kalium.logic.sync.receiving.upcomingMeetingReminders
+import com.wire.kalium.network.WireClientInfo
 import com.wire.kalium.persistence.dao.QualifiedIDEntity
 import com.wire.kalium.persistence.dao.message.MessageEntity
 import com.wire.kalium.persistence.dao.message.MessageEntityContent
@@ -74,6 +75,7 @@ public data class KaliumNSEConfiguration(
     public val drivePermissionsEnabled: Boolean = false,
     /** Null allows all file types; a list must match the app's BuildFileRestrictionState.AllowSome. */
     public val allowedFileExtensions: List<String>? = null,
+    public val wireClientInfo: WireClientInfo? = null,
 )
 
 public enum class KaliumNSEKeychainAccessibility {
@@ -136,6 +138,8 @@ public data class KaliumNSEResult(
      * else presents, a busy, unprepared or unreadable account.
      */
     public val presentGenericAlert: Boolean = false,
+    /** Caught up live, processed the whole queue and posted every unnotified alert, so a generic alert is stale. */
+    public val handledEverything: Boolean = false,
     /** Diagnostic code only: why receiving stopped, or `CATCH_UP_*` when the catch-up did not reach live. */
     public val stoppedReason: String? = null,
     public val messageKind: NotificationMessageKind? = null,
@@ -305,6 +309,7 @@ public class KaliumNSEReceiver(private val configuration: KaliumNSEConfiguration
                 mayLeaveUnseenEvents(caughtUp, received) {
                     runtime.database.eventDAO.getEventById(request.notificationId)?.isProcessed == true
                 },
+            handledEverything = !handledEarlier && caughtUpAccounts.handledEverything(caughtUp, received, presented),
         ).also {
             if (!handledEarlier) caughtUpAccounts.record(configuration.rootPath, userId, catchUpStarted, caughtUp, received, presented)
         }
@@ -537,14 +542,15 @@ public class KaliumNSEReceiver(private val configuration: KaliumNSEConfiguration
             received: ReceivedNotificationResult,
             presented: Boolean,
         ) {
-            // Unnotified alerts restore only messages: a dropped connection request or deletion was not presented.
-            if (presented && !received.droppedAlert && processedEverything(caughtUp, received)) {
+            if (handledEverything(caughtUp, received, presented)) {
                 since.update { it + ((rootPath to userId) to catchUpStarted) }
             }
         }
 
-        private fun processedEverything(caughtUp: CatchUpOutcome, received: ReceivedNotificationResult) =
-            caughtUp == CatchUpOutcome.LIVE && received.stoppedReason == QUEUE_END && received.prefixComplete
+        // Unnotified alerts restore only messages: a dropped connection request or deletion was not presented.
+        fun handledEverything(caughtUp: CatchUpOutcome, received: ReceivedNotificationResult, presented: Boolean) =
+            presented && !received.droppedAlert && caughtUp == CatchUpOutcome.LIVE &&
+                received.stoppedReason == QUEUE_END && received.prefixComplete
 
         /** An attempt of this process handled the push that arrived at [arrived]. */
         fun handled(rootPath: String, userId: UserId, arrived: ComparableTimeMark): Boolean =
@@ -593,6 +599,7 @@ private suspend fun <T> KaliumNSEConfiguration.useAccount(
     ),
     userAgent,
     certificatePins,
+    wireClientInfo = wireClientInfo,
     diagnostics = diagnostics,
     busyRetry = busyRetry,
     block = block,

@@ -18,16 +18,15 @@
 
 package com.wire.kalium.network.networkContainer
 
-import com.wire.kalium.network.HttpTrafficObserver
+import com.wire.kalium.network.HttpEngineConfig
 import com.wire.kalium.network.UnboundNetworkClient
+import com.wire.kalium.network.WireClientInfo
 import com.wire.kalium.network.api.base.unbound.acme.ACMEApi
 import com.wire.kalium.network.api.base.unbound.acme.ACMEApiImpl
 import com.wire.kalium.network.api.base.unbound.configuration.ServerConfigApi
 import com.wire.kalium.network.api.base.unbound.configuration.ServerConfigApiImpl
 import com.wire.kalium.network.api.base.unbound.versioning.VersionApi
 import com.wire.kalium.network.api.base.unbound.versioning.VersionApiImpl
-import com.wire.kalium.network.defaultHttpEngine
-import com.wire.kalium.network.session.CertificatePinning
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngine
 
@@ -56,27 +55,21 @@ internal class UnboundNetworkClientProviderImpl(
     }
 }
 
+@Suppress("LongParameterList")
 class UnboundNetworkContainerCommon(
     userAgent: String,
     ignoreSSLCertificates: Boolean,
-    certificatePinning: CertificatePinning,
-    mockEngine: HttpClientEngine?,
+    httpEngineConfig: HttpEngineConfig,
     val developmentApiEnabled: Boolean,
-    httpTrafficObserver: HttpTrafficObserver? = null,
+    private val wireClientInfo: WireClientInfo? = null,
 ) : UnboundNetworkContainer,
     UnboundNetworkClientProvider by UnboundNetworkClientProviderImpl(
         userAgent,
-        engine = mockEngine ?: defaultHttpEngine(
-            certificatePinning = certificatePinning,
-            proxyCredentials = null,
-            serverConfigDTOApiProxy = null,
-            ignoreSSLCertificates = ignoreSSLCertificates,
-            httpTrafficObserver = httpTrafficObserver,
-        )
+        engine = httpEngineConfig.newEngine(apiProxy = null, proxyCredentials = null, ignoreSSLCertificates)
     ) {
     override val serverConfigApi: ServerConfigApi get() = ServerConfigApiImpl(unboundNetworkClient)
 
-    override val versionApi: VersionApi get() = VersionApiImpl(unboundNetworkClient, developmentApiEnabled)
+    override val versionApi: VersionApi get() = VersionApiImpl(unboundNetworkClient, developmentApiEnabled, wireClientInfo)
 
     override val acmeApi: ACMEApi get() = ACMEApiImpl(unboundNetworkClient)
 

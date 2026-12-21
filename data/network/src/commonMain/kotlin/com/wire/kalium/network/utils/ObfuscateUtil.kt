@@ -68,10 +68,8 @@ fun obfuscatedJsonElement(element: JsonElement): JsonElement =
 
                     /**
                      * NOTE:
-                     * IDs are allowed to be logged in clear according to the agreed policy,
-                     * so we do NOT obfuscate them here anymore.
-                     *
-                     * If you ever need to change this policy, do it centrally (redactor),
+                     * The log data policy is docs/adr/0020-log-data-policy.md.
+                     * If you ever need to change it, change the ADR and do it centrally (redactor),
                      * not by sprinkling obfuscation across models.
                      */
 
@@ -199,6 +197,27 @@ val sensitiveLogKeys by lazy {
         "access_token",
         "refresh_token",
         "token"
+    )
+}
+
+/**
+ * Lowercase names of the HTTP headers whose values are safe to log.
+ * Any other header is logged by name only, so a new credential header can't leak by default.
+ */
+val loggableHttpHeaders by lazy {
+    setOf(
+        "accept",
+        "accept-encoding",
+        "accept-language",
+        "cache-control",
+        "connection",
+        "content-encoding",
+        "content-length",
+        "content-type",
+        "date",
+        "etag",
+        "user-agent",
+        "x-request-id"
     )
 }
 

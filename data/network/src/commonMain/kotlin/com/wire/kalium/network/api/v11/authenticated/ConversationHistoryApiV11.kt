@@ -31,7 +31,7 @@ import io.ktor.client.request.put
 import io.ktor.client.request.setBody
 import io.ktor.http.appendPathSegments
 
-internal open class ConversationHistoryApiV11 internal constructor(private val networkClient: AuthenticatedNetworkClient) :
+internal class ConversationHistoryApiV11 internal constructor(private val networkClient: AuthenticatedNetworkClient) :
     ConversationHistoryApi {
 
     private val httpClient get() = networkClient.httpClient
@@ -62,7 +62,7 @@ internal open class ConversationHistoryApiV11 internal constructor(private val n
         }
     }
 
-    protected companion object {
+    private companion object {
         const val CONVERSATIONS_PATH = "conversations"
         const val HISTORY_PATH = "history"
     }

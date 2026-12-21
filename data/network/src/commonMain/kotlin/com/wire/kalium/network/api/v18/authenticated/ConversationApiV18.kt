@@ -22,7 +22,7 @@ import com.wire.kalium.network.AuthenticatedNetworkClient
 import com.wire.kalium.network.api.authenticated.conversation.AddConversationMembersRequest
 import com.wire.kalium.network.api.model.AdminlessConversationErrorResponse
 import com.wire.kalium.network.api.model.ConversationId
-import com.wire.kalium.network.api.v17.authenticated.ConversationApiV17
+import com.wire.kalium.network.api.v16.authenticated.ConversationApiV16
 import com.wire.kalium.network.exceptions.AdminlessConversationError
 import com.wire.kalium.network.utils.NetworkResponse
 import com.wire.kalium.network.utils.wrapRequest
@@ -30,9 +30,9 @@ import io.ktor.client.request.put
 import io.ktor.client.request.setBody
 import io.ktor.http.HttpStatusCode
 
-internal open class ConversationApiV18 internal constructor(
+internal class ConversationApiV18 internal constructor(
     authenticatedNetworkClient: AuthenticatedNetworkClient
-) : ConversationApiV17(authenticatedNetworkClient) {
+) : ConversationApiV16(authenticatedNetworkClient) {
 
     override suspend fun replaceMembers(
         conversationId: ConversationId,

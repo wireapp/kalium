@@ -23,10 +23,6 @@ import app.cash.sqldelight.db.SqlDriver
 import app.cash.sqldelight.db.SqlSchema
 import com.wire.kalium.persistence.HistoryClientQueries
 import com.wire.kalium.persistence.UserDatabase
-import com.wire.kalium.persistence.backup.DatabaseExporter
-import com.wire.kalium.persistence.backup.DatabaseExporterImpl
-import com.wire.kalium.persistence.backup.DatabaseImporter
-import com.wire.kalium.persistence.backup.DatabaseImporterImpl
 import com.wire.kalium.persistence.backup.ObfuscatedCopyExporter
 import com.wire.kalium.persistence.config.UserConfigStorage
 import com.wire.kalium.persistence.dao.AppDAO
@@ -109,6 +105,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlin.concurrent.Volatile
 import kotlin.coroutines.AbstractCoroutineContextElement
 import kotlin.coroutines.CoroutineContext
 
@@ -164,11 +161,11 @@ internal expect fun userDatabaseDriverByPath(
 
 @Suppress("LongParameterList")
 class UserDatabaseBuilder internal constructor(
-    private val userId: UserIDEntity,
+    internal val userId: UserIDEntity,
     internal val sqlDriver: SqlDriver,
     dispatcher: CoroutineDispatcher,
-    private val platformDatabaseData: PlatformDatabaseData,
-    private val isEncrypted: Boolean,
+    internal val platformDatabaseData: PlatformDatabaseData,
+    internal val isEncrypted: Boolean,
     val dbInvalidationController: DbInvalidationController,
     initializeSelfUser: Boolean = true,
 ) {
@@ -179,7 +176,16 @@ class UserDatabaseBuilder internal constructor(
     }
 
     private var closeFailure: Throwable? = null
-    private var closed = false
+
+    @Volatile
+    var isClosed: Boolean = false
+        private set
+
+    // Installed only for JVM file databases, which may have multiple cache owners.
+    internal var wipeLock: Mutex? = null
+
+    /** Includes the interval after the driver closes and before the file has been deleted. */
+    val isWiping: Boolean get() = wipeLock?.isLocked == true
 
     internal val database: UserDatabase = UserDatabase(
         driver = sqlDriver,
@@ -337,17 +343,6 @@ class UserDatabaseBuilder internal constructor(
 
     val pendingActionDAO: PendingActionDAO
         get() = PendingActionDAOImpl(database.pendingActionsQueries, readDispatcher, writeDispatcher)
-
-    val databaseImporter: DatabaseImporter
-        get() = DatabaseImporterImpl(
-            this,
-            database.importContentQueries,
-            isEncrypted,
-            platformDatabaseData
-        )
-
-    val databaseExporter: DatabaseExporter
-        get() = DatabaseExporterImpl(userId, platformDatabaseData, this)
 
     val obfuscatedCopyExporter: ObfuscatedCopyExporter
         get() = ObfuscatedCopyExporter(userId, platformDatabaseData, this)
@@ -530,6 +525,20 @@ class UserDatabaseBuilder internal constructor(
      * drops DB connection and delete the DB file
      */
     fun nuke(): Boolean {
+        val lock = wipeLock
+        return when {
+            lock == null -> closeAndDelete()
+            !lock.tryLock() -> false
+            else -> try {
+                // A stale owner must not unlink a replacement database opened at the same path.
+                if (isClosed) false else closeAndDelete()
+            } finally {
+                lock.unlock()
+            }
+        }
+    }
+
+    private fun closeAndDelete(): Boolean {
         close()
         return nuke(userId, platformDatabaseData)
     }
@@ -538,10 +547,10 @@ class UserDatabaseBuilder internal constructor(
     @Suppress("TooGenericExceptionCaught")
     fun close() {
         closeFailure?.let { throw it }
-        if (closed) return
+        if (isClosed) return
         try {
             sqlDriver.close()
-            closed = true
+            isClosed = true
         } catch (failure: Throwable) {
             closeFailure = failure
             throw failure

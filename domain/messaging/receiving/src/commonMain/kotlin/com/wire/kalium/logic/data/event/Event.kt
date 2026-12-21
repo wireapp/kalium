@@ -348,6 +348,7 @@ sealed class Event(open val id: String) {
             override val conversationId: ConversationId,
             val receiptMode: ReceiptMode,
             val senderUserId: UserId,
+            val dateTime: Instant?,
             val systemMessageId: String = id,
         ) : Conversation(id, conversationId) {
 
@@ -357,6 +358,7 @@ sealed class Event(open val id: String) {
                 conversationIdKey to conversationId.toLogString(),
                 "receiptMode" to receiptMode.name,
                 senderUserIdKey to senderUserId.toLogString(),
+                timestampIsoKey to dateTime,
             )
         }
 

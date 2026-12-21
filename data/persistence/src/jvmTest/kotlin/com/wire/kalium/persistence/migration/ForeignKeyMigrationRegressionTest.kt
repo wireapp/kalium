@@ -76,7 +76,7 @@ class ForeignKeyMigrationRegressionTest {
             assertEquals("proxy.example.com", driver.singleString("SELECT apiProxyHost FROM ServerConfiguration"))
             assertEquals(1L, driver.singleLong("SELECT apiProxyNeedsAuthentication FROM ServerConfiguration"))
             assertEquals(8080L, driver.singleLong("SELECT apiProxyPort FROM ServerConfiguration"))
-            assertEquals(2L, driver.singleLong("SELECT commonApiVersion FROM ServerConfiguration"))
+            assertEquals(5L, driver.singleLong("SELECT commonApiVersion FROM ServerConfiguration"))
             assertEquals("user@example.com", driver.singleString("SELECT user_id FROM CurrentAccount"))
             assertEquals(0L, driver.singleLong("SELECT isPersistentWebSocketEnabled FROM Accounts"))
             assertEquals(1L, driver.singleLong("PRAGMA foreign_keys"))

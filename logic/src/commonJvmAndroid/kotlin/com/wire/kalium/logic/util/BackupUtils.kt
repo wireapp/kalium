@@ -23,12 +23,7 @@ import com.wire.kalium.common.error.StorageFailure
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.logger.kaliumLogger
 import com.wire.kalium.logic.data.asset.KaliumFileSystem
-import com.wire.kalium.logic.data.web.KtxWebSerializer
-import kotlinx.serialization.ExperimentalSerializationApi
-import kotlinx.serialization.json.DecodeSequenceMode
-import kotlinx.serialization.json.decodeToSequence
 import okio.Buffer
-import okio.BufferedSource
 import okio.Path
 import okio.Path.Companion.toPath
 import okio.Sink
@@ -109,37 +104,6 @@ private fun readAndExtractIfMatch(
     }
 }
 
-@Suppress("TooGenericExceptionCaught", "NestedBlockDepth")
-internal actual fun checkIfCompressedFileContainsFileTypes(
-    compressedFilePath: Path,
-    fileSystem: KaliumFileSystem,
-    expectedFileExtensions: List<String>
-): Either<CoreFailure, Map<String, Boolean>> =
-    try {
-        val resultMap = expectedFileExtensions.associateWith { false }.toMutableMap()
-        val inputSource = fileSystem.source(compressedFilePath)
-        ZipInputStream(inputSource.buffer().inputStream()).use { zipInputStream ->
-            var entry: ZipEntry? = zipInputStream.nextEntry
-            while (entry != null) {
-                val entryExtension = entry.name.substringAfterLast('.', "")
-                if (resultMap.containsKey(entryExtension))
-                    resultMap[entryExtension] = true
-                entry = zipInputStream.nextEntry
-            }
-        }
-        Either.Right(resultMap)
-    } catch (e: Exception) {
-        Either.Left(StorageFailure.Generic(RuntimeException("There was an error trying to validate the provided compressed file", e)))
-    }
-
-@OptIn(ExperimentalSerializationApi::class)
-internal actual inline fun <reified T> decodeBufferSequence(bufferedSource: BufferedSource): Sequence<T> {
-    return KtxWebSerializer.json.decodeToSequence(
-        bufferedSource.inputStream(),
-        DecodeSequenceMode.ARRAY_WRAPPED
-    )
-}
-
 @Suppress("TooGenericExceptionThrown")
 private fun readCompressedEntry(
     zipInputStream: ZipInputStream,
@@ -148,12 +112,29 @@ private fun readCompressedEntry(
     entry: ZipEntry
 ): Long {
     var totalExtractedFilesSize = 0L
-    val entryPathName = "$outputRootPath/${entry.name}"
-    val outputSink = fileSystem.sink(entryPathName.toPath().normalized())
+    val outputPath = resolveEntryOutputPath(outputRootPath, entry.name)
+    val outputSink = fileSystem.sink(outputPath)
     outputSink.buffer().outputStream().use { output ->
         totalExtractedFilesSize = zipInputStream.copyTo(output, BUFFER_SIZE.toInt())
     }
     return totalExtractedFilesSize
 }
+
+/**
+ * Resolves where a zip entry should be written, rejecting entry names that would
+ * place the file outside [outputRootPath] (zip slip), e.g. `../evil` or `/etc/evil`.
+ */
+private fun resolveEntryOutputPath(outputRootPath: Path, entryName: String): Path {
+    require(!isInvalidEntryPathDestination(entryName)) { "Archive contains invalid entry path" }
+    val normalizedRoot = outputRootPath.normalized()
+    val outputPath = "$normalizedRoot/$entryName".toPath().normalized()
+    require(outputPath != normalizedRoot && outputPath.isDescendantOf(normalizedRoot)) {
+        "Archive contains invalid entry path"
+    }
+    return outputPath
+}
+
+private fun Path.isDescendantOf(ancestor: Path): Boolean =
+    generateSequence(parent) { it.parent }.any { it == ancestor }
 
 private const val BUFFER_SIZE = 8192L

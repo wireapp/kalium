@@ -54,7 +54,7 @@ ORDER BY creation_date ASC, id ASC LIMIT 1;
 -- Only scalar display data for the retained IDs. Collections are loaded below in batches.
 timelineRows:
 SELECT
-    m.id, m.conversation_id, m.creation_date, m.content_type, m.sender_user_id, m.sender_client_id,
+    m.id, m.conversation_id, m.creation_date, m.client_created_at_millis, m.content_type, m.sender_user_id, m.sender_client_id,
     m.status, m.last_edit_date, m.visibility, m.expects_read_confirmation, m.expire_after_millis, m.self_deletion_end_date,
     t.text_body, t.quoted_message_id, t.is_quote_verified, t.is_quoting_self,
     a.preview_asset_id, a.preview_asset_domain,

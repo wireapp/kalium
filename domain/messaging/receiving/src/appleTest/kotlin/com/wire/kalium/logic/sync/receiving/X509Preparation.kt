@@ -15,6 +15,7 @@ import com.wire.kalium.cryptography.PkiHttpResponse
 import com.wire.kalium.cryptography.X509CredentialAcquisitionConfig
 import com.wire.kalium.logic.data.id.toCrypto
 import com.wire.kalium.logic.data.user.UserId
+import com.wire.kalium.network.HttpEngineConfig
 import com.wire.kalium.network.networkContainer.UnboundNetworkContainerCommon
 import io.ktor.client.request.headers
 import io.ktor.client.request.request
@@ -26,7 +27,7 @@ import kotlin.time.Duration.Companion.hours
 
 /** Fake ACME authentication is used only while preparing real native credentials for tests. */
 internal class X509Preparation : PkiEnvironmentHooks {
-    private val http = UnboundNetworkContainerCommon("x509-fixture", false, emptyMap(), null, false).cellsClient
+    private val http = UnboundNetworkContainerCommon("x509-fixture", false, HttpEngineConfig(emptyMap()), false).cellsClient
 
     suspend fun control(query: String) {
         http.request("$BASE/control?$query")

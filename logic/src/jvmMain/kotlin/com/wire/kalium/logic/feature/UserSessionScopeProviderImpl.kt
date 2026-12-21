@@ -39,6 +39,9 @@ import com.wire.kalium.usernetwork.di.UserAuthenticatedNetworkProvider
 import com.wire.kalium.userstorage.di.DatabaseStorageType
 import com.wire.kalium.userstorage.di.PlatformUserStorageProperties
 import com.wire.kalium.userstorage.di.UserStorageProvider
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import java.io.File
 
 @Suppress("LongParameterList")
@@ -61,9 +64,33 @@ internal actual open class UserSessionScopeProviderImpl(
     globalCallManager,
     userStorageProvider,
     { userId -> userAuthenticatedNetworkProvider.remove(userId.toApi()) },
-    userAgent
+    userAgent,
+    onStorageRemoved = { if (!useInMemoryDatabase) it.database.close() }
 ),
     UserSessionScopeProvider {
+
+    actual override fun getOrCreate(userId: UserId): UserSessionScope {
+        if (!useInMemoryDatabase) discardInvalidatedSession(userId)
+        return super<UserSessionScopeProviderCommon>.getOrCreate(userId)
+    }
+
+    actual override fun get(userId: UserId): UserSessionScope? {
+        if (!useInMemoryDatabase) discardInvalidatedSession(userId)
+        return super<UserSessionScopeProviderCommon>.get(userId)
+    }
+
+    private fun discardInvalidatedSession(userId: UserId) {
+        // Both local caches reference the wiped database. Detach them together before a new scope can open.
+        val (stale, calls) = userScopeStorage.block { scopes ->
+            val scope = scopes[userId] ?: return@block null
+            val database = scope.userStorage.database
+            if (!database.isClosed && !database.isWiping) return@block null
+            scopes.remove(userId)
+            scope to globalCallManager.detachCallManager(userId)
+        } ?: return
+        stale.cancel()
+        if (calls != null) globalScope.launch(start = CoroutineStart.UNDISPATCHED) { calls.cancelJobs() }
+    }
 
     override fun create(userId: UserId): UserSessionScope {
         val rootAccountPath = rootPathsProvider.rootAccountPath(userId)

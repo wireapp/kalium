@@ -19,6 +19,8 @@
 package com.wire.kalium.logic.sync.slow
 
 import com.wire.kalium.common.error.CoreFailure
+import com.wire.kalium.common.error.NetworkFailure
+import com.wire.kalium.logic.test_util.TestNetworkException
 import com.wire.kalium.logic.data.logout.LogoutReason
 import com.wire.kalium.logic.failure.SelfUserDeleted
 import com.wire.kalium.logic.feature.auth.LogoutUseCase
@@ -71,6 +73,15 @@ class SlowSyncRecoveryHandlerTest {
                 onSlowSyncRetryCallback.retry()
             }
         }
+    }
+
+    @Test
+    fun givenNotFound_whenRecovering_thenRetryWithoutLogout() = runTest {
+        val arrangement = Arrangement()
+        arrangement.recoverWithFailure(NetworkFailure.ServerMiscommunication(TestNetworkException.notFound))
+
+        verifySuspend(VerifyMode.not) { arrangement.logoutUseCase.invoke(any(), any()) }
+        verifySuspend(VerifyMode.exactly(1)) { arrangement.onSlowSyncRetryCallback.retry() }
     }
 
     private class Arrangement {

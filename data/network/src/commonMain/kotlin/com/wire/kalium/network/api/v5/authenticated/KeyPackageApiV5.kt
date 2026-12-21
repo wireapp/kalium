@@ -21,10 +21,9 @@ package com.wire.kalium.network.api.v5.authenticated
 import com.wire.kalium.network.AuthenticatedNetworkClient
 import com.wire.kalium.network.api.authenticated.keypackage.ClaimedKeyPackageList
 import com.wire.kalium.network.api.authenticated.keypackage.KeyPackage
-import com.wire.kalium.network.api.base.authenticated.keypackage.KeyPackageApi
 import com.wire.kalium.network.api.authenticated.keypackage.KeyPackageCountDTO
 import com.wire.kalium.network.api.authenticated.keypackage.KeyPackageList
-import com.wire.kalium.network.api.v4.authenticated.KeyPackageApiV4
+import com.wire.kalium.network.api.base.authenticated.keypackage.KeyPackageApi
 import com.wire.kalium.network.kaliumLogger
 import com.wire.kalium.network.utils.NetworkResponse
 import com.wire.kalium.network.utils.wrapRequest
@@ -35,9 +34,9 @@ import io.ktor.client.request.post
 import io.ktor.client.request.put
 import io.ktor.client.request.setBody
 
-internal open class KeyPackageApiV5 internal constructor(
+internal class KeyPackageApiV5 internal constructor(
     private val authenticatedNetworkClient: AuthenticatedNetworkClient
-) : KeyPackageApiV4() {
+) : KeyPackageApi {
     private val httpClient get() = authenticatedNetworkClient.httpClient
 
     override suspend fun claimKeyPackages(

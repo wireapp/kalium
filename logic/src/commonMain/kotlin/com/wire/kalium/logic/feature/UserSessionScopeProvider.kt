@@ -35,6 +35,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.retryWhen
 import kotlin.time.Duration.Companion.seconds
 import com.wire.kalium.logic.data.user.UserId
+import com.wire.kalium.userstorage.di.UserStorage
 import com.wire.kalium.userstorage.di.UserStorageProvider
 import com.wire.kalium.logic.feature.call.GlobalCallManager
 
@@ -78,15 +79,24 @@ internal abstract class UserSessionScopeProviderCommon(
     private val globalCallManager: GlobalCallManager,
     private val userStorageProvider: UserStorageProvider,
     private val removeAuthenticatedNetworkForUser: suspend (UserId) -> Unit,
-    protected val userAgent: String
+    protected val userAgent: String,
+    private val onStorageRemoved: (UserStorage) -> Unit = {}
 ) : UserSessionScopeProvider {
 
     override suspend fun invalidateReceiving(userId: UserId, originatingScope: CoroutineScope) = Unit
 
     override suspend fun prepareReceiving(userId: UserId, originatingScope: CoroutineScope): Either<CoreFailure, Unit> = Either.Right(Unit)
 
-    private val userScopeStorage: ConcurrentMutableMap<UserId, UserSessionScope> by lazy {
+    protected val userScopeStorage: ConcurrentMutableMap<UserId, UserSessionScope> by lazy {
         ConcurrentMutableMap()
+    }
+
+    private var shuttingDown = false
+
+    /** Stop admitting sessions before taking the snapshot. Never drain work while holding the cache lock. */
+    internal fun beginShutdown(): Map<UserId, UserSessionScope> = userScopeStorage.block { scopes ->
+        shuttingDown = true
+        scopes.toMap()
     }
 
     override suspend fun open(userId: UserId): UserSessionScope = getOrCreate(userId)
@@ -94,8 +104,9 @@ internal abstract class UserSessionScopeProviderCommon(
     override suspend fun <T> open(userId: UserId, action: UserSessionScope.() -> T): T = open(userId).action()
 
     override fun getOrCreate(userId: UserId): UserSessionScope =
-        userScopeStorage.computeIfAbsent(userId) {
-            create(userId)
+        userScopeStorage.block { scopes ->
+            check(!shuttingDown) { "CoreLogic has been shut down" }
+            scopes.getOrPut(userId) { create(userId) }
         }
 
     override fun <T> getOrCreate(userId: UserId, action: UserSessionScope.() -> T): T = getOrCreate(userId).action()
@@ -131,9 +142,16 @@ internal abstract class UserSessionScopeProviderCommon(
 
     override suspend fun delete(userId: UserId) {
         globalCallManager.removeInMemoryCallingManagerForUser(userId)
-        userScopeStorage.remove(userId)
-        userStorageProvider.remove(userId)
-        removeAuthenticatedNetworkForUser(userId)
+        val removed = userScopeStorage.block { scopes ->
+            scopes.remove(userId)
+            userStorageProvider.remove(userId)
+        }
+        try {
+            // Closing a JVM pool can block, so do it outside the cache locks.
+            if (removed != null) onStorageRemoved(removed)
+        } finally {
+            removeAuthenticatedNetworkForUser(userId)
+        }
     }
 
     internal abstract fun create(userId: UserId): UserSessionScope
