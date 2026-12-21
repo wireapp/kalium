@@ -23,10 +23,7 @@ import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.functional.onSuccess
 import co.touchlab.stately.concurrency.AtomicReference
 
-/**
- * Caches the self team ID once it's known.
- * A missing team is read again each time, because a personal account can join a team at any time.
- */
+/** Caches the self team ID once it's known. */
 internal class CachedSelfTeamIdProvider(
     private val readTeamId: suspend () -> Either<CoreFailure, TeamId?>,
 ) : SelfTeamIdProvider {
