@@ -16,6 +16,7 @@ jobs:
     name: Publish Swift
     if: github.repository == 'wireapp/kalium'
     runs-on: macos-latest
+    timeout-minutes: 40
     permissions:
       contents: write # required to upload backup XCFrameworks to GitHub releases
     steps:

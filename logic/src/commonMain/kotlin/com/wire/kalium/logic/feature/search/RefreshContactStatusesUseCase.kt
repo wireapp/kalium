@@ -28,8 +28,7 @@ public interface RefreshContactStatusesUseCase {
 
 internal class RefreshContactStatusesUseCaseImpl(
     private val repository: SearchUserRepository,
-    private val pendingConnectionsEnabled: Boolean = false,
 ) : RefreshContactStatusesUseCase {
     override suspend fun invoke(userIds: Set<UserId>): Map<UserId, ContactStatus?> =
-        if (pendingConnectionsEnabled) repository.fetchContactStatuses(userIds) else emptyMap()
+        repository.fetchContactStatuses(userIds)
 }

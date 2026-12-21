@@ -22,7 +22,6 @@ package com.wire.kalium.persistence.db
 
 import app.cash.sqldelight.async.coroutines.synchronous
 import app.cash.sqldelight.db.SqlDriver
-import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import com.wire.kalium.persistence.UserDatabase
 import com.wire.kalium.persistence.dao.UserIDEntity
 import kotlinx.coroutines.CoroutineDispatcher
@@ -71,14 +70,16 @@ actual fun userDatabaseBuilder(
         invalidationController = invalidationController
     )
 
-    return UserDatabaseBuilder(
-        userId = userId,
-        sqlDriver = driver,
-        dispatcher = dispatcher,
-        platformDatabaseData = platformDatabaseData,
-        isEncrypted = !passphrase.isNullOrBlank(),
-        dbInvalidationController = invalidationController
-    )
+    return driver.closeOnFailure {
+        UserDatabaseBuilder(
+            userId = userId,
+            sqlDriver = it,
+            dispatcher = dispatcher,
+            platformDatabaseData = platformDatabaseData,
+            isEncrypted = !passphrase.isNullOrBlank(),
+            dbInvalidationController = invalidationController
+        )
+    }
 }
 
 actual fun userDatabaseDriverByPath(
@@ -120,7 +121,7 @@ fun inMemoryDatabase(
     userId: UserIDEntity,
     dispatcher: CoroutineDispatcher
 ): UserDatabaseBuilder = InMemoryDatabaseCache.getOrCreate(userId) {
-    val rawDriver = databaseDriver(uri = JdbcSqliteDriver.IN_MEMORY, schema = UserDatabase.Schema.synchronous()) {
+    val rawDriver = databaseDriver(uri = IN_MEMORY_DATABASE_URL, schema = UserDatabase.Schema.synchronous()) {
         isWALEnabled = false
         areForeignKeyConstraintsEnforced = true
     }

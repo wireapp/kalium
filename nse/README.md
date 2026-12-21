@@ -99,7 +99,11 @@ Supported, with the app's authorization, mapping and replay rules:
 - Feature configuration, E2EI and MLS settings, MLS migration settings and
   noninteractive X.509 credential checks.
 - MLS proposals, buffered future messages, and rejoining by external commit a group
-  CoreCrypto lacks or whose remote epoch is ahead.
+  CoreCrypto lacks, whose remote epoch is ahead, or whose commit cannot be processed.
+  A notice stands for the messages sent before the join, which no client can decrypt.
+- MLS messages that cannot be decrypted, stored as failed decryptions as in the app,
+  and Welcomes that cannot be processed, replaced by an external-commit join. When
+  that join cannot be done, the conversation stays pending and the app joins it later.
 - Federation domain deletion and connection removal, meeting create/update/delete,
   and calling signals (see below).
 
@@ -121,10 +125,12 @@ the app's incremental sync:
 - `MLS_SUBCONVERSATION` for MLS subconversation (call) messages.
 - `MLS_GROUP_MISMATCH` when CoreCrypto lacks the stored group and the message belongs
   to another group, which a Welcome established before the conversation names it.
+- `MLS_INVALID_SIGNATURE` for an MLS message whose signature does not verify, which the
+  app may repair as a proposal from the hosting backend.
 - `ACCOUNT_INVALIDATION` when any stored pending row removes this client or deletes
   the account. Later NSE opens are `NOT_PREPARED`.
 
-The first three stop every later attempt at the same event until the app runs, so a
+The first four stop every later attempt at the same event until the app runs, so a
 push whose event waits behind them sets `presentGenericAlert`.
 
 Not supported; the attempt fails and the notification stays pending:
@@ -137,8 +143,7 @@ Not supported; the attempt fails and the notification stays pending:
 - Work that needs a backend response the NSE cannot replay: establishment commits
   other than rejoining a group, legacy teammate one-to-one creation, a changed self MLS advertisement that needs a
   missing target, and receive-triggered remote MLS reset.
-- Native limits: invalid group IDs, unmerged external groups, and malformed MLS input
-  that CoreCrypto reports as `Other`.
+- Native limits: invalid group IDs and unmerged external groups.
 - Different E2EI required flags or discovery URLs in one notification, and a changed
   default credential without a matching installed credential.
 - Undecodable payloads of known event types.

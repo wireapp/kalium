@@ -19,19 +19,19 @@ package com.wire.kalium.api.v17
 
 import com.wire.kalium.api.ApiTest
 import com.wire.kalium.api.TEST_BACKEND_CONFIG
-import com.wire.kalium.api.TestSessionManagerV0
+import com.wire.kalium.api.TestSessionManager
 import com.wire.kalium.mocks.responses.ListUsersResponseJson
 import com.wire.kalium.network.DevelopmentApiVersions
+import com.wire.kalium.network.HttpEngineConfig
 import com.wire.kalium.network.SupportedApiVersions
 import com.wire.kalium.network.api.authenticated.userDetails.ListUserRequest
 import com.wire.kalium.network.api.authenticated.userDetails.qualifiedIds
 import com.wire.kalium.network.api.model.ContactStatusDTO
 import com.wire.kalium.network.api.model.UserProfileDTO
 import com.wire.kalium.network.api.unbound.configuration.ApiVersionDTO
-import com.wire.kalium.network.api.v16.authenticated.UserDetailsApiV16
-import com.wire.kalium.network.api.v17.authenticated.TeamsApiV17
+import com.wire.kalium.network.api.v15.authenticated.TeamsApiV15
 import com.wire.kalium.network.api.v17.authenticated.UserDetailsApiV17
-import com.wire.kalium.network.api.v18.authenticated.UserDetailsApiV18
+import com.wire.kalium.network.api.v5.authenticated.UserDetailsApiV5
 import com.wire.kalium.network.kaliumLogger
 import com.wire.kalium.network.networkContainer.AuthenticatedNetworkContainer
 import com.wire.kalium.network.session.SessionManager
@@ -59,27 +59,27 @@ internal class ContactStatusApiTest : ApiTest() {
     private val profile = ListUsersResponseJson.v4.serializableData.usersFound.first()
 
     @Test
-    fun factoryPropagatesFlagOnlyToBulkUserRequestsForEverySupportedVersionFromV17() = runTest {
+    fun factoryRequestsContactStatusOnlyForBulkUsersFromV17() = runTest {
         // Include the pre-feature boundary and automatically cover future production/development versions.
         val versions = (setOf(16, 17, 18, 19) + SupportedApiVersions + DevelopmentApiVersions).filter { it >= 16 }.sorted()
-        for ((version, enabled) in versions.flatMap { version -> listOf(false, true).map { version to it } }) {
+        for (version in versions) {
             val config = TEST_BACKEND_CONFIG.copy(
                 metaData = TEST_BACKEND_CONFIG.metaData.copy(commonApiVersion = ApiVersionDTO.Valid(version))
             )
-            val manager = object : SessionManager by TestSessionManagerV0() {
+            val manager = object : SessionManager by TestSessionManager() {
                 override fun serverConfig() = config
                 override fun proxyCredentials() = null
             }
             val engine = MockEngine { request ->
-                val expected = if (request.method == HttpMethod.Post && enabled && version >= 17) "true" else null
-                assertEquals(expected, request.url.parameters["include-contact-status"], "API v$version, enabled=$enabled")
+                val expected = if (request.method == HttpMethod.Post && version >= 17) "true" else null
+                assertEquals(expected, request.url.parameters["include-contact-status"], "API v$version")
                 val body = if (request.method == HttpMethod.Get) KtxSerializer.json.encodeToString(profile) else ListUsersResponseJson.v4.rawJson
                 respond(body, headers = headersOf(HttpHeaders.ContentType, "application/json"))
             }
             val container = AuthenticatedNetworkContainer.create(
-                sessionManager = manager, selfUserId = profile.id, userAgent = "test", certificatePinning = emptyMap(),
-                mockEngine = engine, mockWebSocketSession = null, kaliumLogger = kaliumLogger,
-                pendingConnectionsEnabled = enabled,
+                sessionManager = manager, selfUserId = profile.id, userAgent = "test",
+                httpEngineConfig = HttpEngineConfig(emptyMap(), mockEngine = { engine }),
+                mockWebSocketSession = null, kaliumLogger = kaliumLogger,
             )
             try {
                 assertTrue(container.userDetailsApi.getUserInfo(profile.id).isSuccessful())
@@ -94,7 +94,7 @@ internal class ContactStatusApiTest : ApiTest() {
 
     @Test
     fun bulkProfilesRequestContactStatusOnlyFromV17() = runTest {
-        for ((version, enabled) in listOf(16, 17, 18).flatMap { version -> listOf(false, true).map { version to it } }) {
+        for (version in listOf(16, 17)) {
             val params = ListUserRequest.qualifiedIds(listOf(profile.id))
             val client = mockAuthenticatedNetworkClient(
                 ListUsersResponseJson.v4.rawJson,
@@ -103,21 +103,17 @@ internal class ContactStatusApiTest : ApiTest() {
                     assertPost()
                     assertPathEqual("/list-users")
                     assertJsonBodyContent(KtxSerializer.json.encodeToString(params))
-                    if (version >= 17 && enabled) assertQueryParameter("include-contact-status", "true") else assertNoQueryParams()
+                    if (version >= 17) assertQueryParameter("include-contact-status", "true") else assertNoQueryParams()
                 }
             )
-            val api = when (version) {
-                16 -> UserDetailsApiV16(client)
-                17 -> UserDetailsApiV17(client, enabled)
-                else -> UserDetailsApiV18(client, enabled)
-            }
+            val api = if (version >= 17) UserDetailsApiV17(client) else UserDetailsApiV5(client)
             assertTrue(api.getMultipleUsers(params).isSuccessful())
         }
     }
 
     @Test
     fun singleProfilesNeverRequestContactStatus() = runTest {
-        for ((version, enabled) in listOf(16, 17, 18).flatMap { version -> listOf(false, true).map { version to it } }) {
+        for (version in listOf(16, 17)) {
             val client = mockAuthenticatedNetworkClient(
                 KtxSerializer.json.encodeToString(profile),
                 HttpStatusCode.OK,
@@ -127,11 +123,7 @@ internal class ContactStatusApiTest : ApiTest() {
                     assertNoQueryParams()
                 }
             )
-            val api = when (version) {
-                16 -> UserDetailsApiV16(client)
-                17 -> UserDetailsApiV17(client, enabled)
-                else -> UserDetailsApiV18(client, enabled)
-            }
+            val api = if (version >= 17) UserDetailsApiV17(client) else UserDetailsApiV5(client)
             assertTrue(api.getUserInfo(profile.id).isSuccessful())
         }
     }
@@ -157,7 +149,7 @@ internal class ContactStatusApiTest : ApiTest() {
         assertTrue(user.isSuccessful())
         assertEquals(pending.contactStatus, user.value.contactStatus)
         val appsClient = mockAuthenticatedNetworkClient(KtxSerializer.json.encodeToString(listOf(pending)), HttpStatusCode.OK)
-        val apps = TeamsApiV17(appsClient).getTeamApps("team")
+        val apps = TeamsApiV15(appsClient).getTeamApps("team")
         assertTrue(apps.isSuccessful())
         assertEquals(pending.contactStatus, apps.value.single().contactStatus)
     }

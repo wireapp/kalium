@@ -6,7 +6,7 @@
 package com.wire.kalium.network
 
 import com.wire.kalium.api.ApiTest
-import com.wire.kalium.network.api.v0.authenticated.AccessTokenApiV0
+import com.wire.kalium.network.api.v5.authenticated.AccessTokenApiV5
 import com.wire.kalium.network.networkContainer.AuthenticatedHttpClientProviderImpl
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.engine.mock.MockEngine
@@ -133,7 +133,7 @@ internal class FailableRequestsTest : ApiTest() {
 
     private fun provider(engine: HttpClientEngine) = AuthenticatedHttpClientProviderImpl(
         sessionManager = TEST_SESSION_MANAGER,
-        accessTokenApi = { AccessTokenApiV0(it) },
+        accessTokenApi = { AccessTokenApiV5(it) },
         engine = engine,
         ownsEngine = true,
         webSocketSessionProvider = null,

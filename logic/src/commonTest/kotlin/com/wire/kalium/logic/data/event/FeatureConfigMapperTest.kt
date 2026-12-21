@@ -142,6 +142,19 @@ class FeatureConfigMapperTest {
         assertEquals(Status.ENABLED, model.status)
     }
 
+    @Test
+    fun givenPremiumFlagEnabledDisabledOrAbsent_whenMapping_thenMapPremiumIndependently() {
+        val (arrangement, mapper) = Arrangement().arrange()
+        for (status in listOf(FeatureFlagStatusDTO.ENABLED, FeatureFlagStatusDTO.DISABLED, null)) {
+            val response = arrangement.featureConfigResponse.copy(
+                meetingsPremium = status?.let { FeatureConfigData.MeetingsPremium(it) }
+            )
+            val model = mapper.fromDTO(response)
+            assertEquals(status?.let { mapper.fromDTO(it) }, model.meetingsPremiumConfigModel?.status)
+            assertEquals(Status.ENABLED, model.meetingsConfigModel?.status)
+        }
+    }
+
     private class Arrangement {
         val featureConfigResponse = FeatureConfigResponse(
             FeatureConfigData.AppLock(

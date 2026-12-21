@@ -21,9 +21,12 @@ package com.wire.kalium.network.networkContainer
 import com.wire.kalium.logger.KaliumLogger
 import com.wire.kalium.network.AuthenticatedNetworkClient
 import com.wire.kalium.network.AuthenticatedWebSocketClient
+import com.wire.kalium.network.DevelopmentApiVersions
 import com.wire.kalium.network.FailableRequests
-import com.wire.kalium.network.HttpTrafficObserver
+import com.wire.kalium.network.HttpEngineConfig
+import com.wire.kalium.network.SupportedApiVersions
 import com.wire.kalium.network.UnboundNetworkClient
+import com.wire.kalium.network.WireClientInfo
 import com.wire.kalium.network.api.base.authenticated.AccessTokenApi
 import com.wire.kalium.network.api.base.authenticated.CallApi
 import com.wire.kalium.network.api.base.authenticated.GiphyApi
@@ -53,28 +56,8 @@ import com.wire.kalium.network.api.base.authenticated.serverpublickey.MLSPublicK
 import com.wire.kalium.network.api.base.authenticated.userDetails.UserDetailsApi
 import com.wire.kalium.network.api.model.UserId
 import com.wire.kalium.network.api.unbound.configuration.ServerConfigDTO
-import com.wire.kalium.network.api.v0.authenticated.networkContainer.AuthenticatedNetworkContainerV0
-import com.wire.kalium.network.api.v10.authenticated.networkContainer.AuthenticatedNetworkContainerV10
-import com.wire.kalium.network.api.v11.authenticated.networkContainer.AuthenticatedNetworkContainerV11
-import com.wire.kalium.network.api.v12.authenticated.networkContainer.AuthenticatedNetworkContainerV12
-import com.wire.kalium.network.api.v13.authenticated.networkContainer.AuthenticatedNetworkContainerV13
-import com.wire.kalium.network.api.v14.authenticated.networkContainer.AuthenticatedNetworkContainerV14
-import com.wire.kalium.network.api.v15.authenticated.networkContainer.AuthenticatedNetworkContainerV15
-import com.wire.kalium.network.api.v16.authenticated.networkContainer.AuthenticatedNetworkContainerV16
-import com.wire.kalium.network.api.v17.authenticated.networkContainer.AuthenticatedNetworkContainerV17
-import com.wire.kalium.network.api.v18.authenticated.networkContainer.AuthenticatedNetworkContainerV18
-import com.wire.kalium.network.api.v19.authenticated.networkContainer.AuthenticatedNetworkContainerV19
-import com.wire.kalium.network.api.v2.authenticated.networkContainer.AuthenticatedNetworkContainerV2
-import com.wire.kalium.network.api.v4.authenticated.networkContainer.AuthenticatedNetworkContainerV4
-import com.wire.kalium.network.api.v5.authenticated.networkContainer.AuthenticatedNetworkContainerV5
-import com.wire.kalium.network.api.v6.authenticated.networkContainer.AuthenticatedNetworkContainerV6
-import com.wire.kalium.network.api.v7.authenticated.networkContainer.AuthenticatedNetworkContainerV7
-import com.wire.kalium.network.api.v8.authenticated.networkContainer.AuthenticatedNetworkContainerV8
-import com.wire.kalium.network.api.v9.authenticated.networkContainer.AuthenticatedNetworkContainerV9
 import com.wire.kalium.network.api.vcommon.GiphyApiImpl
 import com.wire.kalium.network.api.vcommon.SFTApiImpl
-import com.wire.kalium.network.defaultHttpEngine
-import com.wire.kalium.network.session.CertificatePinning
 import com.wire.kalium.network.session.SessionManager
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngine
@@ -88,7 +71,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
-@Suppress("MagicNumber")
 interface AuthenticatedNetworkContainer {
 
     /**
@@ -170,240 +152,33 @@ interface AuthenticatedNetworkContainer {
 
     companion object {
 
-        @Suppress("LongParameterList", "LongMethod", "CyclomaticComplexMethod")
+        @Suppress("LongParameterList")
         fun create(
             sessionManager: SessionManager,
             selfUserId: UserId,
             userAgent: String,
-            certificatePinning: CertificatePinning,
-            mockEngine: HttpClientEngine?,
+            httpEngineConfig: HttpEngineConfig,
             mockWebSocketSession: WebSocketSession?,
             kaliumLogger: KaliumLogger,
-            httpTrafficObserver: HttpTrafficObserver? = null,
-            pendingConnectionsEnabled: Boolean = false,
+            wireClientInfo: WireClientInfo? = null,
         ): AuthenticatedNetworkContainer {
+            val config = sessionManager.serverConfig()
+            val version = config.metaData.commonApiVersion.version
+            if (version !in SupportedApiVersions && version !in DevelopmentApiVersions) error("Unsupported version: $version")
 
             KaliumUserAgentProvider.setUserAgent(userAgent)
+            val engine = httpEngineConfig.newEngine(config.links.apiProxy, sessionManager.proxyCredentials())
 
-            // Precomputed once here (rather than left to each version's own default) so that
-            // [httpTrafficObserver], when provided, is installed regardless of API version -
-            // without needing to touch every per-version container class below.
-            val engine = mockEngine ?: defaultHttpEngine(
-                serverConfigDTOApiProxy = sessionManager.serverConfig().links.apiProxy,
-                proxyCredentials = sessionManager.proxyCredentials(),
-                certificatePinning = certificatePinning,
-                httpTrafficObserver = httpTrafficObserver,
+            return AuthenticatedNetworkContainerImpl(
+                version = version,
+                engine = engine,
+                sessionManager = sessionManager,
+                selfUserId = selfUserId,
+                ownsEngine = httpEngineConfig.mockEngine == null,
+                mockWebSocketSession = mockWebSocketSession,
+                kaliumLogger = kaliumLogger,
+                wireClientInfo = wireClientInfo,
             )
-
-            return when (val version = sessionManager.serverConfig().metaData.commonApiVersion.version) {
-                0 -> AuthenticatedNetworkContainerV0(
-                    sessionManager,
-                    certificatePinning,
-                    mockEngine,
-                    mockWebSocketSession,
-                    kaliumLogger,
-                    engine = engine,
-                )
-
-                1 -> AuthenticatedNetworkContainerV0(
-                    sessionManager,
-                    certificatePinning,
-                    mockEngine,
-                    mockWebSocketSession,
-                    kaliumLogger,
-                    engine = engine,
-                )
-
-                2 -> AuthenticatedNetworkContainerV2(
-                    sessionManager,
-                    selfUserId,
-                    certificatePinning,
-                    mockEngine,
-                    mockWebSocketSession,
-                    kaliumLogger,
-                    engine = engine,
-                )
-
-                // this is intentional since we should drop support for api v3
-                // and we default back to v2
-                3 -> AuthenticatedNetworkContainerV2(
-                    sessionManager,
-                    selfUserId,
-                    certificatePinning,
-                    mockEngine,
-                    mockWebSocketSession,
-                    kaliumLogger,
-                    engine = engine,
-                )
-
-                4 -> AuthenticatedNetworkContainerV4(
-                    sessionManager,
-                    selfUserId,
-                    certificatePinning,
-                    mockEngine,
-                    mockWebSocketSession,
-                    kaliumLogger,
-                    engine = engine,
-                )
-
-                5 -> AuthenticatedNetworkContainerV5(
-                    sessionManager,
-                    selfUserId,
-                    certificatePinning,
-                    mockEngine,
-                    mockWebSocketSession,
-                    kaliumLogger,
-                    engine = engine,
-                )
-
-                6 -> AuthenticatedNetworkContainerV6(
-                    sessionManager,
-                    selfUserId,
-                    certificatePinning,
-                    mockEngine,
-                    mockWebSocketSession,
-                    kaliumLogger,
-                    engine = engine,
-                )
-
-                7 -> AuthenticatedNetworkContainerV7(
-                    sessionManager,
-                    selfUserId,
-                    certificatePinning,
-                    mockEngine,
-                    mockWebSocketSession,
-                    kaliumLogger,
-                    engine = engine,
-                )
-
-                8 -> AuthenticatedNetworkContainerV8(
-                    sessionManager,
-                    selfUserId,
-                    certificatePinning,
-                    mockEngine,
-                    mockWebSocketSession,
-                    kaliumLogger,
-                    engine = engine,
-                )
-
-                9 -> AuthenticatedNetworkContainerV9(
-                    sessionManager,
-                    selfUserId,
-                    certificatePinning,
-                    mockEngine,
-                    mockWebSocketSession,
-                    kaliumLogger,
-                    engine = engine,
-                )
-
-                10 -> AuthenticatedNetworkContainerV10(
-                    sessionManager,
-                    selfUserId,
-                    certificatePinning,
-                    mockEngine,
-                    mockWebSocketSession,
-                    kaliumLogger,
-                    engine = engine,
-                )
-
-                11 -> AuthenticatedNetworkContainerV11(
-                    sessionManager,
-                    selfUserId,
-                    certificatePinning,
-                    mockEngine,
-                    mockWebSocketSession,
-                    kaliumLogger,
-                    engine = engine,
-                )
-
-                12 -> AuthenticatedNetworkContainerV12(
-                    sessionManager,
-                    selfUserId,
-                    certificatePinning,
-                    mockEngine,
-                    mockWebSocketSession,
-                    kaliumLogger,
-                    engine = engine,
-                )
-
-                13 -> AuthenticatedNetworkContainerV13(
-                    sessionManager,
-                    selfUserId,
-                    certificatePinning,
-                    mockEngine,
-                    mockWebSocketSession,
-                    kaliumLogger,
-                    engine = engine,
-                )
-
-                14 -> AuthenticatedNetworkContainerV14(
-                    sessionManager,
-                    selfUserId,
-                    certificatePinning,
-                    mockEngine,
-                    mockWebSocketSession,
-                    kaliumLogger,
-                    engine = engine,
-                )
-
-                15 -> AuthenticatedNetworkContainerV15(
-                    sessionManager,
-                    selfUserId,
-                    certificatePinning,
-                    mockEngine,
-                    mockWebSocketSession,
-                    kaliumLogger,
-                    engine = engine,
-                )
-
-                16 -> AuthenticatedNetworkContainerV16(
-                    sessionManager,
-                    selfUserId,
-                    certificatePinning,
-                    mockEngine,
-                    mockWebSocketSession,
-                    kaliumLogger,
-                    engine = engine,
-                )
-
-                // All containers from v17 onward must forward the contact-status feature flag.
-                17 -> AuthenticatedNetworkContainerV17(
-                    sessionManager,
-                    selfUserId,
-                    certificatePinning,
-                    mockEngine,
-                    mockWebSocketSession,
-                    kaliumLogger,
-                    engine = engine,
-                    pendingConnectionsEnabled = pendingConnectionsEnabled,
-                )
-
-                18 -> AuthenticatedNetworkContainerV18(
-                    sessionManager,
-                    selfUserId,
-                    certificatePinning,
-                    mockEngine,
-                    mockWebSocketSession,
-                    kaliumLogger,
-                    engine = engine,
-                    pendingConnectionsEnabled = pendingConnectionsEnabled,
-                )
-
-                19 -> AuthenticatedNetworkContainerV19(
-                    sessionManager,
-                    selfUserId,
-                    certificatePinning,
-                    mockEngine,
-                    mockWebSocketSession,
-                    kaliumLogger,
-                    engine = engine,
-                    pendingConnectionsEnabled = pendingConnectionsEnabled,
-                )
-
-                // You can use scripts/generate_new_api_version.sh or gradle task network:generateNewApiVersion to
-                // bump API version and generate all needed classes
-                else -> error("Unsupported version: $version")
-            }
         }
     }
 }
@@ -434,6 +209,7 @@ internal class AuthenticatedHttpClientProviderImpl(
     private val ownsEngine: Boolean,
     private val webSocketSessionProvider: ((HttpClient, String) -> WebSocketSession)?,
     private val kaliumLogger: KaliumLogger,
+    private val wireClientInfo: WireClientInfo? = null,
 ) : AuthenticatedHttpClientProvider {
 
     override suspend fun clearCachedToken() {
@@ -473,7 +249,8 @@ internal class AuthenticatedHttpClientProviderImpl(
             engine,
             sessionManager.serverConfig(),
             bearerAuthProvider,
-            kaliumLogger
+            kaliumLogger,
+            wireClientInfo = wireClientInfo,
         ).also { failableRequests.install(it.httpClient) }
     }
     private val websocketClientDelegate = lazy {
@@ -482,7 +259,8 @@ internal class AuthenticatedHttpClientProviderImpl(
             bearerAuthProvider,
             sessionManager.serverConfig(),
             kaliumLogger,
-            webSocketSessionProvider
+            wireClientInfo,
+            webSocketSessionProvider,
         )
     }
     private val networkClientWithoutCompressionDelegate = lazy {
@@ -491,7 +269,8 @@ internal class AuthenticatedHttpClientProviderImpl(
             sessionManager.serverConfig(),
             bearerAuthProvider,
             kaliumLogger,
-            installCompression = false
+            installCompression = false,
+            wireClientInfo = wireClientInfo,
         ).also { failableRequests.install(it.httpClient) }
     }
     private val sftNetworkClientDelegate = lazy { UnboundNetworkClient(engine) }
@@ -500,8 +279,8 @@ internal class AuthenticatedHttpClientProviderImpl(
     override val websocketClient by websocketClientDelegate
     override val networkClientWithoutCompression by networkClientWithoutCompressionDelegate
     override val sftNetworkClient by sftNetworkClientDelegate
-    override val sftApi: SFTApi get() = SFTApiImpl(sftNetworkClient)
-    override val giphyApi: GiphyApi get() = GiphyApiImpl(networkClient, sftNetworkClient)
+    override val sftApi: SFTApi by lazy { SFTApiImpl(sftNetworkClient) }
+    override val giphyApi: GiphyApi by lazy { GiphyApiImpl(networkClient, sftNetworkClient) }
     private val closeMutex = Mutex()
     private var closeFailure: Throwable? = null
     private var closed = false

@@ -25,7 +25,7 @@ internal suspend fun ByteWriteChannel.writeUploadBytes(bytes: ByteArray) {
     try {
         writeFully(bytes)
     } catch (cause: IOException) {
-        throw RetryableTransportException(cause.message.orEmpty())
+        throw RetryableTransportException(cause.message.orEmpty(), cause)
     }
 }
 
@@ -33,8 +33,8 @@ internal suspend fun ByteWriteChannel.flushUpload() {
     try {
         flush()
     } catch (cause: IOException) {
-        throw RetryableTransportException(cause.message.orEmpty())
+        throw RetryableTransportException(cause.message.orEmpty(), cause)
     }
 }
 
-internal class RetryableTransportException(message: String) : Exception(message)
+internal class RetryableTransportException(message: String, cause: Throwable) : Exception(message, cause)

@@ -163,6 +163,8 @@ public class ConversationScope internal constructor(
     public val getConversations: GetConversationsUseCase
         get() = GetConversationsUseCase(conversationRepository)
 
+    @Deprecated("Unused; to be deleted.")
+    @Suppress("DEPRECATION")
     internal val getConversationDetails: GetConversationUseCase
         get() = GetConversationUseCase(conversationRepository)
 
@@ -182,6 +184,9 @@ public class ConversationScope internal constructor(
 
     public val observeConversationMembers: ObserveConversationMembersUseCase
         get() = ObserveConversationMembersUseCaseImpl(conversationRepository, userRepository)
+
+    public val getConversationMemberCount: GetConversationMemberCountUseCase
+        get() = GetConversationMemberCountUseCaseImpl(conversationRepository)
 
     public val getMembersToMention: MembersToMentionUseCase
         get() = MembersToMentionUseCase(observeConversationMembers = observeConversationMembers, selfUserId = selfUserId)

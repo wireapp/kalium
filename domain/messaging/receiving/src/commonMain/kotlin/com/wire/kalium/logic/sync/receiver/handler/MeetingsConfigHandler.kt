@@ -39,4 +39,7 @@ class MeetingsConfigHandler(
                 }
             }
     }
+
+    suspend fun handlePremium(model: MeetingsConfigModel?): Either<CoreFailure, Unit> =
+        userConfigRepository.setMeetingsPremiumEnabled(model?.status == Status.ENABLED)
 }

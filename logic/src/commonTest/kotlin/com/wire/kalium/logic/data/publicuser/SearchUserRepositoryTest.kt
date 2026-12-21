@@ -115,23 +115,6 @@ class SearchUserRepositoryTest {
     }
 
     @Test
-    fun disabledFeatureIgnoresUnsolicitedStatusAndSkipsStatusBatches() = runTest {
-        val profile = USER_PROFILE_DTO.copy(contactStatus = ContactStatusDTO("non-contactable"))
-        val (arrangement, repository) = Arrangement().arrange {
-            pendingConnectionsEnabled = false
-            withTeamId(Either.Right(TestUser.SELF.teamId))
-            withSearchResult(Either.Right(CONTACT_SEARCH_RESPONSE))
-            withGetMultipleUsersResult(NetworkResponse.Success(ListUsersDTO(emptyList(), listOf(profile)), mapOf(), 200))
-            withGetUsersDetailsByQualifiedIdListResult(listOf(TestUser.DETAILS_ENTITY))
-        }
-        repository.searchUserRemoteDirectory(TEST_QUERY, TEST_DOMAIN, null, SearchUsersOptions.Default).shouldSucceed {
-            assertEquals(null, it.result.single().contactStatus)
-        }
-        assertEquals(emptyMap(), repository.fetchContactStatuses(setOf(profile.id.toModel())))
-        verifySuspend(VerifyMode.exactly(1)) { arrangement.userDetailsApi.getMultipleUsers(any()) }
-    }
-
-    @Test
     fun contactStatusBatchesKeepSuccessesAfterFailureAndDoNotWriteUsers() = runTest {
         val (arrangement, repository) = Arrangement().arrange()
         val profile = USER_PROFILE_DTO.copy(contactStatus = ContactStatusDTO("non-contactable"))
@@ -821,8 +804,6 @@ class SearchUserRepositoryTest {
         internal val userSearchApiWrapper: UserSearchApiWrapper = mock<UserSearchApiWrapper>(mode = MockMode.autoUnit)
         internal val userDAO: UserDAO = mock<UserDAO>(mode = MockMode.autoUnit)
 
-        var pendingConnectionsEnabled = true
-
         private val searchUserRepository: SearchUserRepository by lazy {
             SearchUserRepositoryImpl(
                 userDAO,
@@ -832,7 +813,6 @@ class SearchUserRepositoryTest {
                 userSearchApiWrapper,
                 selfUserId = TestUser.SELF.id,
                 selfTeamIdProvider,
-                pendingConnectionsEnabled = pendingConnectionsEnabled,
             )
         }
 

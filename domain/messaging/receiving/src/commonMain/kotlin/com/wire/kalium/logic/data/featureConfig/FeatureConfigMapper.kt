@@ -52,6 +52,7 @@ interface FeatureConfigMapper {
     fun fromDTO(data: FeatureConfigData.AssetAuditLog): AssetAuditLogConfigModel
     fun fromDTO(data: FeatureConfigData.PreventAdminlessGroups): PreventAdminlessGroupsConfigModel
     fun fromDTO(data: FeatureConfigData.Meetings): MeetingsConfigModel
+    fun fromDTO(data: FeatureConfigData.MeetingsPremium): MeetingsConfigModel
 }
 
 fun FeatureFlagStatusDTO.toModel(): Status =
@@ -65,6 +66,7 @@ fun FeatureConfigData.AssetAuditLog.toModel() = AssetAuditLogConfigModel(status.
 fun FeatureConfigData.PreventAdminlessGroups.toModel() = PreventAdminlessGroupsConfigModel(status.toModel())
 
 fun FeatureConfigData.Meetings.toModel() = MeetingsConfigModel(status.toModel())
+fun FeatureConfigData.MeetingsPremium.toModel() = MeetingsConfigModel(status.toModel())
 
 @Suppress("TooManyFunctions")
 class FeatureConfigMapperImpl : FeatureConfigMapper {
@@ -106,6 +108,9 @@ class FeatureConfigMapperImpl : FeatureConfigMapper {
                 },
                 meetingsConfigModel = meetings?.let {
                     fromDTO(it)
+                },
+                meetingsPremiumConfigModel = meetingsPremium?.let {
+                    MeetingsConfigModel(fromDTO(it.status))
                 }
             )
         }
@@ -242,6 +247,10 @@ class FeatureConfigMapperImpl : FeatureConfigMapper {
     )
 
     override fun fromDTO(data: FeatureConfigData.Meetings) = MeetingsConfigModel(
+        status = fromDTO(data.status)
+    )
+
+    override fun fromDTO(data: FeatureConfigData.MeetingsPremium) = MeetingsConfigModel(
         status = fromDTO(data.status)
     )
 

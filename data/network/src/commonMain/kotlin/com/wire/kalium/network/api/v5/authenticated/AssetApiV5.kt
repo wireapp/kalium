@@ -19,10 +19,187 @@
 package com.wire.kalium.network.api.v5.authenticated
 
 import com.wire.kalium.network.AuthenticatedNetworkClient
+import com.wire.kalium.network.api.authenticated.asset.AssetMetadataRequest
+import com.wire.kalium.network.api.authenticated.asset.AssetResponse
+import com.wire.kalium.network.api.base.authenticated.asset.AssetApi
 import com.wire.kalium.network.api.model.UserId
-import com.wire.kalium.network.api.v4.authenticated.AssetApiV4
+import com.wire.kalium.network.exceptions.KaliumException
+import com.wire.kalium.network.kaliumLogger
+import com.wire.kalium.network.utils.NetworkResponse
+import com.wire.kalium.network.utils.interceptUnsuccessfulResponse
+import com.wire.kalium.network.utils.wrapRequest
+import io.ktor.client.call.body
+import io.ktor.client.request.delete
+import io.ktor.client.request.header
+import io.ktor.client.request.post
+import io.ktor.client.request.prepareGet
+import io.ktor.client.request.setBody
+import io.ktor.client.statement.HttpResponse
+import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.content.OutgoingContent
+import io.ktor.http.contentType
+import io.ktor.http.isSuccess
+import io.ktor.utils.io.ByteReadChannel
+import io.ktor.utils.io.ByteWriteChannel
+import io.ktor.utils.io.close
+import io.ktor.utils.io.readAvailable
+import io.ktor.utils.io.writeFully
+import io.ktor.utils.io.writeStringUtf8
+import kotlin.coroutines.cancellation.CancellationException
+import okio.Buffer
+import okio.Sink
+import okio.Source
+import okio.buffer
+import okio.use
 
 internal open class AssetApiV5 internal constructor(
-    authenticatedNetworkClient: AuthenticatedNetworkClient,
-    selfUserId: UserId
-) : AssetApiV4(authenticatedNetworkClient, selfUserId)
+    private val authenticatedNetworkClient: AuthenticatedNetworkClient,
+    private val selfUserId: UserId
+) : AssetApi {
+
+    private val httpClient get() = authenticatedNetworkClient.httpClient
+
+    override suspend fun downloadAsset(
+        assetId: String,
+        assetDomain: String?,
+        assetToken: String?,
+        tempFileSink: Sink
+    ): NetworkResponse<Unit> = runCatching {
+        httpClient.prepareGet(buildAssetsPath(assetId, assetDomain)) {
+            assetToken?.let { header(HEADER_ASSET_TOKEN, it) }
+        }.execute { httpResponse ->
+            if (httpResponse.status.isSuccess()) {
+                handleAssetContentDownload(httpResponse, tempFileSink)
+            } else {
+                interceptUnsuccessfulResponse(httpResponse).also {
+                    if (it.kException is KaliumException.InvalidRequestError &&
+                        it.kException.errorResponse.code == HttpStatusCode.Unauthorized.value
+                    ) {
+                        kaliumLogger.d("""ASSETS 401: "WWWAuthenticate header": "${httpResponse.headers[HttpHeaders.WWWAuthenticate]}"""")
+                    }
+                }
+            }
+        }
+    }.getOrElse { unhandledException ->
+        if (unhandledException is CancellationException) {
+            throw unhandledException
+        }
+        // since we are handling manually our network exceptions for this endpoint, handle ie: no host exception
+        NetworkResponse.Error(KaliumException.GenericError(unhandledException))
+    }
+
+    @Suppress("TooGenericExceptionCaught", "NestedBlockDepth")
+    private suspend fun handleAssetContentDownload(httpResponse: HttpResponse, tempFileSink: Sink) = try {
+        val channel = httpResponse.body<ByteReadChannel>()
+        tempFileSink.buffer().use { bufferedSink ->
+            val array = ByteArray(BUFFER_SIZE.toInt())
+            while (!channel.isClosedForRead) {
+                val read = channel.readAvailable(array, 0, array.size)
+                if (read <= 0) break
+                bufferedSink.write(array, 0, read)
+            }
+        }
+        NetworkResponse.Success(Unit, httpResponse)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        NetworkResponse.Error(KaliumException.GenericError(e))
+    }
+
+    private fun buildAssetsPath(assetId: String, assetDomain: String?): String {
+        val domain = if (assetDomain.isNullOrBlank()) {
+            selfUserId.domain
+        } else {
+            assetDomain
+        }
+        return "$PATH_ASSETS/$domain/$assetId"
+    }
+
+    protected open fun buildUploadMetaData(metadata: AssetMetadataRequest) = "{" +
+            "\"public\": ${metadata.public}, " +
+            "\"retention\": \"${metadata.retentionType.name.lowercase()}\"" +
+    "}"
+
+    override suspend fun uploadAsset(
+        metadata: AssetMetadataRequest,
+        encryptedDataSource: () -> Source,
+        encryptedDataSize: Long
+    ): NetworkResponse<AssetResponse> =
+        wrapRequest {
+            httpClient.post(PATH_ASSETS) {
+                contentType(ContentType.MultiPart.Mixed)
+                setBody(
+                    StreamAssetContent(
+                        metadata = buildUploadMetaData(metadata),
+                        encryptedDataSize = encryptedDataSize,
+                        fileContentStream = encryptedDataSource
+                    )
+                )
+            }
+        }
+
+    override suspend fun deleteAsset(assetId: String, assetDomain: String?, assetToken: String?): NetworkResponse<Unit> =
+        wrapRequest {
+            httpClient.delete(buildAssetsPath(assetId, assetDomain)) {
+                assetToken?.let { header(HEADER_ASSET_TOKEN, it) }
+            }
+        }
+
+    private companion object {
+        const val PATH_ASSETS = "assets"
+        const val HEADER_ASSET_TOKEN = "Asset-Token"
+    }
+}
+
+internal class StreamAssetContent internal constructor(
+    private val metadata: String,
+    private val encryptedDataSize: Long,
+    private val fileContentStream: () -> Source,
+) : OutgoingContent.WriteChannelContent() {
+    // Content-Length must be the UTF-8 byte count, not the character count, as non-ASCII
+    // filenames would otherwise make the backend read truncated metadata JSON.
+    private val metadataBytes: ByteArray by lazy { metadata.encodeToByteArray() }
+
+    private val metadataPartHeader: String by lazy {
+        buildString {
+            // Part 1: Metadata
+            append("--frontier\r\n")
+            append("Content-Type: application/json;charset=utf-8\r\n")
+            append("Content-Length: ${metadataBytes.size}\r\n\r\n")
+        }
+    }
+
+    private val contentPartHeader: String by lazy {
+        buildString {
+            append("\r\n")
+
+            // Part 2: Asset content
+            append("--frontier\r\n")
+            append("Content-Type: application/octet-stream\r\n")
+            append("Content-Length: $encryptedDataSize\r\n")
+            append("\r\n")
+        }
+    }
+
+    private val closingArray = "\r\n--frontier--\r\n"
+
+    override suspend fun writeTo(channel: ByteWriteChannel) {
+        channel.writeStringUtf8(metadataPartHeader)
+        channel.writeFully(metadataBytes)
+        channel.writeStringUtf8(contentPartHeader)
+        fileContentStream().use { source ->
+            val buffer = Buffer()
+            while (source.read(buffer, BUFFER_SIZE) != -1L) {
+                val byteArray = buffer.readByteArray()
+                channel.writeFully(byteArray)
+            }
+        }
+        channel.writeStringUtf8(closingArray)
+        channel.flush()
+        channel.close()
+    }
+}
+
+private const val BUFFER_SIZE = 1024 * 8L

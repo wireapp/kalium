@@ -17,7 +17,4 @@
  */
 package com.wire.kalium.util
 
-import org.apache.tika.mime.MimeTypes
-
-actual fun getExtensionFromMimeType(mimeType: String?): String? =
-    mimeType?.let { MimeTypes.getDefaultMimeTypes().forName(it).extension.removePrefix(".") }
+actual fun getExtensionFromMimeType(mimeType: String?): String? = knownExtensionForMimeType(mimeType)

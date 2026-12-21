@@ -27,6 +27,7 @@ jobs:
       checks: write # required to publish unit test check runs
       pull-requests: write # required to publish pull request comments
     runs-on: ubuntu-latest
+    timeout-minutes: 40
     strategy:
       matrix:
         api-level: [ 31 ]
@@ -154,6 +155,7 @@ jobs:
   upload-test-results-datadadog:
     name: Upload Android Instrumented Test Results to Datadog
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     needs: gradle-run-tests
     if: ${{ always() && needs.gradle-run-tests.outputs.skip-tests != 'true' }}
 

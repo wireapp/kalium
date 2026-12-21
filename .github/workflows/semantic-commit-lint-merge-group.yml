@@ -15,6 +15,7 @@ jobs:
   semantic-commit-pr-title-lint-merge:
     name: Semantic Commit Pr Title Lint
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Skip semantic PR title check on merge queue
         run: echo "Skipping semantic PR title check on merge queue"

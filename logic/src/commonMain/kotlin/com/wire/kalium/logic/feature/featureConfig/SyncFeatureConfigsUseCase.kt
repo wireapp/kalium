@@ -134,6 +134,7 @@ internal class SyncFeatureConfigsUseCaseImpl(
             applyConfiguration { assetAuditLogConfigHandler.handle(config.assetAuditLogConfigModel) }
             applyConfiguration { preventAdminlessGroupsConfigHandler.handle(config.preventAdminlessGroupsModel) }
             applyConfiguration { meetingsConfigHandler.handle(config.meetingsConfigModel) }
+            applyConfiguration { meetingsConfigHandler.handlePremium(config.meetingsPremiumConfigModel) }
             firstFailure?.let { Either.Left(it) } ?: Either.Right(Unit)
         }.onFailure { networkFailure ->
             if (

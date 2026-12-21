@@ -208,10 +208,10 @@ class UploadAssetUseCaseTest {
     }
 
     @Test
-    fun givenUploadFailsAndPendingMessagesDisabled_whenUploadingAsset_thenDoesNotScheduleResend() = runTest(testDispatcher.default) {
+    fun givenUploadFailsForTrackedUpload_whenUploadingAsset_thenDoesNotScheduleResend() = runTest(testDispatcher.default) {
         val (arrangement, uploadAsset) = Arrangement().arrange {
             withUploadFailure()
-            withPendingMessagesDisabled()
+            withoutAutomaticResend()
         }
 
         uploadAsset(assetMessage(), uploadMetadata)
@@ -520,10 +520,10 @@ class UploadAssetUseCaseTest {
         var sendMessageResult: Either<CoreFailure, Unit> = Unit.right()
         var messageSendGate: CompletableDeferred<Unit>? = null
         var updateAudioNormalizedLoudness: UpdateAudioMessageNormalizedLoudnessUseCase = mock(mode = MockMode.autoUnit)
-        private var pendingMessages = true
+        private var scheduleResendOnNetworkLoss = true
 
-        fun withPendingMessagesDisabled() = apply {
-            pendingMessages = false
+        fun withoutAutomaticResend() = apply {
+            scheduleResendOnNetworkLoss = false
         }
 
         suspend fun arrange(block: suspend Arrangement.() -> Unit): Pair<Arrangement, UploadAssetUseCaseImpl> {
@@ -561,7 +561,7 @@ class UploadAssetUseCaseTest {
                 updateAudioNormalizedLoudness = updateAudioNormalizedLoudness,
                 persistMessage = persistMessage,
                 audioNormalizedLoudnessBuilder = audioNormalizedLoudnessBuilder,
-                pendingMessagesEnabled = pendingMessages,
+                scheduleResendOnNetworkLoss = scheduleResendOnNetworkLoss,
                 dispatcher = testDispatcher,
             )
 

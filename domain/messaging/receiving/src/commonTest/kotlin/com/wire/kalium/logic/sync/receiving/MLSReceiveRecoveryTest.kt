@@ -70,15 +70,6 @@ class MLSReceiveRecoveryTest {
     }
 
     @Test
-    fun currentGroupDoesNotRejoinAgain() = runTest {
-        val f = Fixture()
-        f.native.epoch = 10uL
-        assertNull(f.recovery.recover(f.native, EVENT, GROUP_ID))
-        assertEquals(0, f.joins)
-        assertEquals(0, f.api.groupInfoReads)
-    }
-
-    @Test
     fun invalidCanonicalMetadataCannotJoin() = runTest {
         val invalid = listOf(
             RESPONSE.copy(id = QualifiedID("other", "example.com")),
@@ -112,6 +103,7 @@ class MLSReceiveRecoveryTest {
         val f = Fixture()
         f.native.epoch = 12uL
         assertNull(f.recovery.recover(f.native, EVENT, GROUP_ID))
+        assertEquals(0, f.api.groupInfoReads)
         f.native.exists = false
         assertNotNull(f.recovery.recover(f.native, EVENT, GROUP_ID))
         assertEquals(1, f.joins)

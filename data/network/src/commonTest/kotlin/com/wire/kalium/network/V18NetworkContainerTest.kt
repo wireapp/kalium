@@ -19,7 +19,7 @@
 package com.wire.kalium.network
 
 import com.wire.kalium.api.TEST_BACKEND_CONFIG
-import com.wire.kalium.api.TestSessionManagerV0
+import com.wire.kalium.api.TestSessionManager
 import com.wire.kalium.network.api.authenticated.conversation.AddConversationMembersRequest
 import com.wire.kalium.network.api.model.ConversationId
 import com.wire.kalium.network.api.model.UserId
@@ -70,7 +70,7 @@ class V18NetworkContainerTest {
         val engine = MockEngine { request ->
             assertEquals(HttpMethod.Put, request.method)
             assertEquals("/v18/conversations/wire.com/conversation/members", request.url.encodedPath)
-            assertEquals("Bearer ${TestSessionManagerV0.SESSION.accessToken}", request.headers[HttpHeaders.Authorization])
+            assertEquals("Bearer ${TestSessionManager.SESSION.accessToken}", request.headers[HttpHeaders.Authorization])
             val expected = Json.parseToJsonElement(
                 """{"qualified_users":[{"id":"member","domain":"wire.com"}],"conversation_role":"wire_member"}"""
             )
@@ -114,7 +114,7 @@ class V18NetworkContainerTest {
 
     @Test
     fun olderApisRejectReplaceMembersWithoutSendingARequest() = runTest {
-        for (version in 0..17) {
+        for (version in 5..17) {
             val engine = MockEngine { error("API $version must reject replaceMembers locally") }
             withAuthenticated(engine, version) { container ->
                 val response = assertIs<NetworkResponse.Error>(container.conversationApi.replaceMembers(conversationId, replaceRequest))
@@ -162,7 +162,9 @@ class V18NetworkContainerTest {
                 headers = jsonHeaders
             )
         }
-        val container = UnauthenticatedNetworkContainer.create(config, null, "test", false, emptyMap(), engine)
+        val container = UnauthenticatedNetworkContainer.create(
+            config, null, "test", false, HttpEngineConfig(emptyMap(), mockEngine = { engine })
+        )
         val client = (container as UnauthenticatedNetworkClientProvider).unauthenticatedNetworkClient.httpClient
         try {
             val response = container.domainLookupApi.lookup("wire.com")
@@ -222,7 +224,7 @@ class V18NetworkContainerTest {
         version: Int = config.metaData.commonApiVersion.version,
         block: suspend (AuthenticatedNetworkContainer) -> Unit,
     ) {
-        val manager = object : SessionManager by TestSessionManagerV0() {
+        val manager = object : SessionManager by TestSessionManager() {
             override fun serverConfig() = config.copy(metaData = config.metaData.copy(commonApiVersion = ApiVersionDTO.Valid(version)))
             override fun proxyCredentials() = null
         }
@@ -230,8 +232,7 @@ class V18NetworkContainerTest {
             manager,
             selfUserId = UserId("self", "wire.com"),
             userAgent = "test",
-            certificatePinning = emptyMap(),
-            mockEngine = engine,
+            httpEngineConfig = HttpEngineConfig(emptyMap(), mockEngine = engine?.let { { it } }),
             mockWebSocketSession = null,
             kaliumLogger = kaliumLogger,
         )

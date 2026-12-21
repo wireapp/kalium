@@ -15,6 +15,7 @@ jobs:
   add-jira-description-merge:
     name: Add Jira Description / add-jira-description
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Skip Jira check on merge queue
         run: echo "Skipping Jira check on merge queue"

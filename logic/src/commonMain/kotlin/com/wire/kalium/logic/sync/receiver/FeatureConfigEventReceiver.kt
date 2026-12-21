@@ -120,5 +120,6 @@ internal class FeatureConfigEventReceiverImpl internal constructor(
             is Event.FeatureConfig.PreventAdminlessGroupsConfigUpdated ->
                 preventAdminlessGroupsConfigHandler.handle(event.model)
             is Event.FeatureConfig.MeetingsConfigUpdated -> meetingsConfigHandler.handle(event.model)
+            is Event.FeatureConfig.MeetingsPremiumConfigUpdated -> meetingsConfigHandler.handlePremium(event.model)
         }
 }

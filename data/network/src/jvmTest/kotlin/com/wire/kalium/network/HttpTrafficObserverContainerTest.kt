@@ -19,7 +19,7 @@
 package com.wire.kalium.network
 
 import com.wire.kalium.api.TEST_BACKEND_CONFIG
-import com.wire.kalium.api.TestSessionManagerV0
+import com.wire.kalium.api.TestSessionManager
 import com.wire.kalium.network.api.model.UserId
 import com.wire.kalium.network.api.unbound.configuration.ApiVersionDTO
 import com.wire.kalium.network.networkContainer.AuthenticatedNetworkContainer
@@ -38,25 +38,27 @@ class HttpTrafficObserverContainerTest {
     @Test
     fun allVersionsInstallObserverOnlyWhenEnabled() = runTest {
         for (observer in listOf(null, RecordingTrafficObserver())) {
-            for (version in 0..18) {
+            for (version in SupportedApiVersions + DevelopmentApiVersions) {
                 val config = TEST_BACKEND_CONFIG.copy(metaData = TEST_BACKEND_CONFIG.metaData.copy(commonApiVersion = ApiVersionDTO.Valid(version)))
-                val manager = object : SessionManager by TestSessionManagerV0() {
+                val manager = object : SessionManager by TestSessionManager() {
                     override fun serverConfig() = config
                 }
                 val authenticated = AuthenticatedNetworkContainer.create(
                     manager, selfUserId = UserId("self", "wire.com"), userAgent = "test",
-                    certificatePinning = emptyMap(), mockEngine = null, mockWebSocketSession = null,
-                    kaliumLogger = kaliumLogger, httpTrafficObserver = observer,
+                    httpEngineConfig = HttpEngineConfig(emptyMap(), observer), mockWebSocketSession = null,
+                    kaliumLogger = kaliumLogger,
                 )
                 try {
                     assertInterceptorCount(authenticated.cellsHttpClient, observer)
                 } finally {
                     authenticated.close()
                 }
-                val unauthenticated = UnauthenticatedNetworkContainer.create(config, null, "test", false, emptyMap(), null, observer)
+                val unauthenticated = UnauthenticatedNetworkContainer.create(
+                    config, null, "test", false, HttpEngineConfig(emptyMap(), observer)
+                )
                 closeAfterAssertion((unauthenticated as UnauthenticatedNetworkClientProvider).unauthenticatedNetworkClient.httpClient, observer)
             }
-            val unbound = UnboundNetworkContainerCommon("test", false, emptyMap(), null, false, observer)
+            val unbound = UnboundNetworkContainerCommon("test", false, HttpEngineConfig(emptyMap(), observer), false)
             closeAfterAssertion(unbound.cellsClient, observer)
         }
     }

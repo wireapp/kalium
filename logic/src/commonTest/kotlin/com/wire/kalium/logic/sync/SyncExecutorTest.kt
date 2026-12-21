@@ -223,6 +223,19 @@ class SyncExecutorTest {
     }
 
     @Test
+    fun givenWaitingUntilNextLive_whenCurrentStateIsLive_thenShouldProceedImmediately() = runTest(TestKaliumDispatcher.default) {
+        val (arrangement, syncExecutor) = Arrangement(backgroundScope).arrange()
+        syncExecutor.startAndStopSyncAsNeeded()
+        arrangement.syncStateObserver.mutableSyncState.value = SyncState.Live
+
+        val result = backgroundScope.async { syncExecutor.request { waitUntilNextLiveOrFailure() } }
+        runCurrent()
+
+        assertTrue(result.isCompleted)
+        assertEquals(SyncRequestResult.Success, result.await())
+    }
+
+    @Test
     fun givenWaitingUntilNextLive_whenCurrentStateIsFailedAndLiveStateHappens_thenShouldProceed() =
         runTest(TestKaliumDispatcher.default) {
             val syncScope = CoroutineScope(coroutineContext + SupervisorJob())

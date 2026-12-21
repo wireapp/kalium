@@ -5,7 +5,7 @@ on:
     branches: [ 'develop' ]
   pull_request:
     types: [ opened, synchronize ]
-    paths: [ 'docs/adr/**' ]
+    paths: [ 'docs/adr/**', '.github/workflows/deploy-adr-docs.yml' ]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -21,6 +21,7 @@ jobs:
   publish:
     name: Publish
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: write # required to publish ADR docs to gh-pages
       pull-requests: write # required to comment generated ADR content on PRs
@@ -55,6 +56,16 @@ jobs:
         env:
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
-          echo "# New ADR(s) in this PR 📚:" > /tmp/new-adr
+          title="# New ADR(s) in this PR 📚:"
+          echo "$title" > /tmp/new-adr
           gh pr diff "$PR_NUMBER" --name-only | grep docs/adr | xargs cat >> /tmp/new-adr
-          gh pr comment "$PR_NUMBER" -F /tmp/new-adr --edit-last || gh pr comment "$PR_NUMBER" -F /tmp/new-adr
+          # Edit the oldest ADR comment, so the PR keeps one copy. --edit-last would pick
+          # whichever comment this bot posted last, such as a test result comment.
+          comment_ids=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" \
+            --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"$title\"))) | .id")
+          comment_id=${comment_ids%%$'\n'*}
+          if [ -n "$comment_id" ]; then
+            gh api --method PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$comment_id" -F body=@/tmp/new-adr > /dev/null
+          else
+            gh pr comment "$PR_NUMBER" -F /tmp/new-adr
+          fi

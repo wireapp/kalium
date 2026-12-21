@@ -24,6 +24,7 @@ import com.wire.kalium.common.logger.kaliumLogger
 import com.wire.kalium.logic.data.auth.AccountTokens
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.util.stubs.newServerConfigDTO
+import com.wire.kalium.network.HttpEngineConfig
 import com.wire.kalium.network.api.unbound.configuration.ApiVersionDTO
 import com.wire.kalium.network.networkContainer.TransientAuthenticatedNetworkContainer
 import io.ktor.client.engine.mock.MockEngine
@@ -161,8 +162,7 @@ class PendingLoginSystemSettingsRepositoryTest {
                 serverConfigDTO = config,
                 proxyCredentials = null,
                 userAgent = "test/useragent",
-                certificatePinning = emptyMap(),
-                mockEngine = engine,
+                httpEngineConfig = HttpEngineConfig(emptyMap(), mockEngine = { engine }),
                 kaliumLogger = kaliumLogger,
             )
         }

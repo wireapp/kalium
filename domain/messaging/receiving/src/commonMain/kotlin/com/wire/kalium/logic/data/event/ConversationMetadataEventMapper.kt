@@ -51,6 +51,7 @@ fun conversationReceiptModeUpdate(
     conversationId = eventContentDTO.qualifiedConversation.toModel(),
     receiptMode = ReceiptModeMapperImpl().fromApiToModel(eventContentDTO.data.receiptMode),
     senderUserId = eventContentDTO.qualifiedFrom.toModel(),
+    dateTime = eventContentDTO.time,
     systemMessageId = metadataSystemMessageId(id, payloadIndex),
 )
 

@@ -53,10 +53,5 @@ kotlin {
                 implementation(npm("@js-joda/timezone", libs.versions.jsJodaTimezone.get()))
             }
         }
-        val jvmMain by getting {
-            dependencies {
-                implementation(libs.apacheTika)
-            }
-        }
     }
 }

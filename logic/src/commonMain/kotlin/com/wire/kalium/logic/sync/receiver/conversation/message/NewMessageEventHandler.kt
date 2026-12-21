@@ -214,8 +214,6 @@ internal class NewMessageEventHandlerImpl(
         return Either.Right(Unit)
     }
 
-    private fun CoreFailure.isInvalidSignature() = this is MLSFailure.Other && message.startsWith(INVALID_SIGNATURE)
-
     private suspend fun queueRejoin(
         event: Event.Conversation.NewMLSMessage,
         failure: CoreFailure,
@@ -338,8 +336,3 @@ internal class NewMessageEventHandlerImpl(
         applicationMessageHandler.flushPendingSideEffects()
     }
 }
-
-// openmls' message for a message whose signature doesn't verify against its sender's key.
-// TODO(WPB-30385): match a typed core-crypto error once available. If this text changes, we fall back to the
-//  FailedDecryption row without repair.
-private const val INVALID_SIGNATURE = "The message's signature is invalid"
