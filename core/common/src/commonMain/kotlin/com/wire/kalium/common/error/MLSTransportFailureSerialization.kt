@@ -64,11 +64,8 @@ object MLSTransportFailureSerialization {
             }
 
             is NetworkFailure.NoNetworkConnection, is NetworkFailure.FederatedBackendFailure -> MLSTransportFailure.Unavailable
-            is NetworkFailure.ServerMiscommunication -> if (failure.kaliumException.isRetryableServerResponse()) {
+            is NetworkFailure.ServerMiscommunication if failure.kaliumException.isRetryableServerResponse() ->
                 MLSTransportFailure.Unavailable
-            } else {
-                MLSTransportFailure.Other(failure.toString())
-            }
 
             else -> MLSTransportFailure.Other(failure.toString())
         }

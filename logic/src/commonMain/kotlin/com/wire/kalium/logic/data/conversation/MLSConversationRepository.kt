@@ -292,9 +292,10 @@ private fun CoreFailure.getStrategy(
             NetworkFailure.MlsMessageRejectedFailure.InvalidLeafNodeIndex,
             NetworkFailure.MlsMessageRejectedFailure.InvalidLeafNodeSignature -> CommitStrategy.Abort
 
-            is NetworkFailure.MlsMessageRejectedFailure.GroupOutOfSync -> if (retryOnGroupOutOfSync) {
+            is NetworkFailure.MlsMessageRejectedFailure.GroupOutOfSync if retryOnGroupOutOfSync ->
                 CommitStrategy.AddMissingUsers(cause.missingUsers)
-            } else { CommitStrategy.Abort }
+
+            is NetworkFailure.MlsMessageRejectedFailure.GroupOutOfSync -> CommitStrategy.Abort
             NetworkFailure.MlsMessageRejectedFailure.MissingGroupInfo,
             is NetworkFailure.MlsMessageRejectedFailure.Other -> CommitStrategy.Abort
         }

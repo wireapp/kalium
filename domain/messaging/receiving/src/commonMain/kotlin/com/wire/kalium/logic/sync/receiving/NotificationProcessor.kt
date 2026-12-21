@@ -433,11 +433,10 @@ class NotificationProcessor(
                 val result = unpacker.unpackProteusMessage(checkNotNull(proteusContext), event) { it }
                 when (result) {
                     is Either.Right -> listOf(ReceivedPayload.Application(result.value))
-                    is Either.Left -> if (
-                        ProteusMessageFailureHandler.handleFailure(result.value) == ProteusMessageFailureResolution.Ignore
-                    ) {
-                        emptyList()
-                    } else listOf(receivedProteusDecryptionFailure(event, result.value, selfUserId))
+                    is Either.Left if ProteusMessageFailureHandler.handleFailure(result.value) ==
+                        ProteusMessageFailureResolution.Ignore -> emptyList()
+
+                    is Either.Left -> listOf(receivedProteusDecryptionFailure(event, result.value, selfUserId))
                 }
             }
             is EventContentDTO.Conversation.NewMLSMessageDTO,

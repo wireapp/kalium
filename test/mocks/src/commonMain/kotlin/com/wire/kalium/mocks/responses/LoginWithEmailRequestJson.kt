@@ -20,15 +20,16 @@ package com.wire.kalium.mocks.responses
 
 import com.wire.kalium.network.api.unauthenticated.login.LoginParam
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 object LoginWithEmailRequestJson {
     private val jsonProvider = { serializable: LoginParam ->
         buildJsonObject {
-            "password" to serializable.password
-            "label" to serializable.label
+            put("password", serializable.password)
+            put("label", serializable.label)
             when (serializable) {
-                is LoginParam.LoginWithEmail -> "email" to serializable.email
-                is LoginParam.LoginWithHandle -> "handle" to serializable.handle
+                is LoginParam.LoginWithEmail -> put("email", serializable.email)
+                is LoginParam.LoginWithHandle -> put("handle", serializable.handle)
             }
         }.toString()
     }

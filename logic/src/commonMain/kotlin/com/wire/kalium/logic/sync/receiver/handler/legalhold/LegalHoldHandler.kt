@@ -104,11 +104,8 @@ internal class LegalHoldHandlerImpl internal constructor(
         transitions.pending().forEach { record ->
             when (val conversation = conversationRepository.getConversationById(record.subject)) {
                 is Either.Right -> applyConversationTransition(record)
-                is Either.Left -> if (conversation.value == StorageFailure.DataNotFound) {
-                    transitions.acknowledge(record)
-                } else {
-                    throw KaliumSyncException("Legal hold recovery conversation read failed", conversation.value)
-                }
+                is Either.Left if conversation.value == StorageFailure.DataNotFound -> transitions.acknowledge(record)
+                is Either.Left -> throw KaliumSyncException("Legal hold recovery conversation read failed", conversation.value)
             }
         }
     }
@@ -214,9 +211,8 @@ internal class LegalHoldHandlerImpl internal constructor(
     private suspend fun conversationExists(id: ConversationId): Boolean =
         when (val result = conversationRepository.getConversationById(id)) {
             is Either.Right -> true
-            is Either.Left -> if (result.value == StorageFailure.DataNotFound) false else {
-                throw KaliumSyncException("Legal hold user conversation read failed", result.value)
-            }
+            is Either.Left if result.value == StorageFailure.DataNotFound -> false
+            is Either.Left -> throw KaliumSyncException("Legal hold user conversation read failed", result.value)
         }
 
     override suspend fun handleNewConnection(event: Event.User.NewConnection): Either<CoreFailure, Unit> {

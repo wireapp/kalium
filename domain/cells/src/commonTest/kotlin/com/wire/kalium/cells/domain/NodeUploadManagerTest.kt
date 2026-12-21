@@ -411,7 +411,7 @@ class NodeUploadManagerTest {
         }
 
         fun withFileExists(path: Path) = apply {
-            fileSystem.write(path) { "".encodeToByteArray() }
+            fileSystem.write(path) {}
         }
 
         fun withFileMissing(path: Path) = apply {

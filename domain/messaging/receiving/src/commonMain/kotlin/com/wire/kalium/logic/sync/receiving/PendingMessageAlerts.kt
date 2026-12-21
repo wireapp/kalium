@@ -83,7 +83,8 @@ class PendingMessageAlerts internal constructor(
                     alert.conversationDomain,
                     now.toEpochMilliseconds(),
                 )
-                pending.getOrPut(record.key()) { record }
+                val key = record.key()
+                if (key !in pending) pending[key] = record
             }
             write(metadata, pending.values.toList())
         }

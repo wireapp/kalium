@@ -628,7 +628,7 @@ class RefreshNodeAssetStateUseCaseTest {
         }
 
         fun withLocalFileAvailable() = apply {
-            fileSystem.write(localPath.toPath()) { "".encodeToByteArray()}
+            fileSystem.write(localPath.toPath()) {}
         }
 
         fun withLocalFileMissing() = apply {

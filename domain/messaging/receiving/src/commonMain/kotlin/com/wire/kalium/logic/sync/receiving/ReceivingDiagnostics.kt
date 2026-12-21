@@ -94,7 +94,7 @@ public class ReceivingDiagnostics {
         val level = if (failed) KaliumLogLevel.ERROR else KaliumLogLevel.INFO
         if (logger.logLevel.ordinal > level.ordinal) return
         // A failing host writer must not change the receiving result.
-        runCatching {
+        val _ = runCatching {
             logger.withFeatureId(KaliumLogger.Companion.ApplicationFlow.EVENT_RECEIVER).logStructuredJson(
                 level,
                 if (failed) "Failure handling NSE receiving" else "Success handling NSE receiving",

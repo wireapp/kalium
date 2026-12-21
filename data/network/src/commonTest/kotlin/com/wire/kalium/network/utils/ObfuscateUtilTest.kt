@@ -36,4 +36,24 @@ class ObfuscateUtilTest {
         assertEquals("***", fields["Location"]?.jsonPrimitive?.content)
         assertEquals("safe", fields["message"]?.jsonPrimitive?.content)
     }
+
+    @Test
+    fun sensitiveItemsLogKeepsOnlyTypeAndTimeOfTheFirstPayloadEntry() {
+        val result = deleteSensitiveItemsFromJson(
+            """{"id":"event-id","payload":[{"type":"conversation.create","data":{"secret":1},"time":"2024-01-01"},""" +
+                """{"type":"second"}],"other":[{"type":"ignored"}]}"""
+        )
+
+        assertEquals(""" type : "conversation.create" time : "2024-01-01"""", result)
+    }
+
+    @Test
+    fun sensitiveItemsLogIsEmptyWhenPayloadIsEmpty() {
+        assertEquals("", deleteSensitiveItemsFromJson("""{"payload":[]}"""))
+    }
+
+    @Test
+    fun sensitiveItemsLogReportsAnErrorForInvalidJson() {
+        assertEquals("error while logging ", deleteSensitiveItemsFromJson("not json"))
+    }
 }

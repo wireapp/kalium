@@ -119,7 +119,6 @@ class ProtoContentReactionMapperTest {
         val blankReactions = setOf(" ", Char(0x00a0), "")
         val emojiString = (validReactions + blankReactions).joinToString(separator = ",")
 
-        emojiString.isBlank()
         val encodedProtobuf = GenericMessage(
             TEST_MESSAGE_UUID,
             content = GenericMessage.Content.Reaction(Reaction(emojiString, "OtherMessageId"))
@@ -140,7 +139,6 @@ class ProtoContentReactionMapperTest {
         val expectedReactions = setOf("🤠", "🤌🏼", "🫡", "🫥")
         val emojiString = inputReactions.joinToString(separator = ",")
 
-        emojiString.isBlank()
         val encodedProtobuf = GenericMessage(
             TEST_MESSAGE_UUID,
             content = GenericMessage.Content.Reaction(Reaction(emojiString, "OtherMessageId"))

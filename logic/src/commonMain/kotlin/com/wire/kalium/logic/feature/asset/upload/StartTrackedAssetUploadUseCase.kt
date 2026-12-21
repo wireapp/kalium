@@ -133,10 +133,12 @@ internal class TrackedAssetUploadImpl(
         // This is outside the catch boundary: cancellation cannot finalize this attempt a second time.
         withContext(NonCancellable) {
             if (!sendReceipt.succeeded && !sendReceipt.skipped) {
-                when (result) {
-                    AssetUploadCompletion.Cancelled -> runCatching { onCancelled() }
-                    is AssetUploadCompletion.Failure -> runCatching { onFailed(result.coreFailure) }
-                    AssetUploadCompletion.Success -> Unit
+                val _ = runCatching {
+                    when (result) {
+                        AssetUploadCompletion.Cancelled -> onCancelled()
+                        is AssetUploadCompletion.Failure -> onFailed(result.coreFailure)
+                        AssetUploadCompletion.Success -> Unit
+                    }
                 }
             }
         }

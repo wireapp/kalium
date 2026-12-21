@@ -61,7 +61,7 @@ internal class UpdateKeyingMaterialsUseCaseImpl(
                 val failedGroup: MutableList<GroupID> = mutableListOf()
                 // TODO: this should run in parallel
                 transactionProvider.mlsTransaction("UpdateKeyingMaterials") { mlsContext ->
-                    groups.map { group ->
+                    groups.forEach { group ->
                         mlsConversationRepository.updateKeyingMaterial(mlsContext, group)
                             .onFailure {
                                 if (it is NetworkFailure.NoNetworkConnection) {

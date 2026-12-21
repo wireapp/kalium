@@ -49,11 +49,8 @@ internal class MessageTimelinePagingSource(
             is LoadParams.Prepend -> MessageTimelineRequest.Newer(params.key)
         }
         return when (val result = timeline.load(request, params.loadSize)) {
-            is MessageTimelineResult.Success -> if (invalid) {
-                LoadResult.Invalid()
-            } else {
-                LoadResult.Page(result.page.items, result.page.newerCursor, result.page.olderCursor)
-            }
+            is MessageTimelineResult.Success if invalid -> LoadResult.Invalid()
+            is MessageTimelineResult.Success -> LoadResult.Page(result.page.items, result.page.newerCursor, result.page.olderCursor)
             MessageTimelineResult.Invalidated -> LoadResult.Invalid()
             MessageTimelineResult.AnchorNotFound -> LoadResult.Error(IllegalArgumentException("The message anchor is no longer available"))
             MessageTimelineResult.InvalidCursor ->

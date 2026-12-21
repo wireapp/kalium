@@ -2274,7 +2274,7 @@ class MessageSenderTest {
             everySuspend { legalHoldHandler.handleMessageSendFailure(any(), any(), any()) } calls { callArgs ->
                     @Suppress("UNCHECKED_CAST")
                     val handleFailure = callArgs.args[2] as (suspend () -> Either<CoreFailure, Unit>)
-                    handleFailure() // simulate the handler calling the handleFailure function
+                    val _ = handleFailure() // simulate the handler calling the handleFailure function
                     result
                 }
         }

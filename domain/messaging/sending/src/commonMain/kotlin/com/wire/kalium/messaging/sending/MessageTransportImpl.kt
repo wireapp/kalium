@@ -98,11 +98,10 @@ class MessageTransportImpl(
     private fun MessageTarget.toOption() = when (this) {
         is MessageTarget.Client -> QualifiedMessageOption.IgnoreAll
 
-        is MessageTarget.Conversation -> if (this.usersToIgnore.isNotEmpty()) {
+        is MessageTarget.Conversation if this.usersToIgnore.isNotEmpty() ->
             QualifiedMessageOption.IgnoreSome(this.usersToIgnore.map { it.toApi() })
-        } else {
-            QualifiedMessageOption.ReportAll
-        }
+
+        is MessageTarget.Conversation -> QualifiedMessageOption.ReportAll
 
         is MessageTarget.Users -> QualifiedMessageOption.ReportSome(this.userId.map { it.toApi() })
     }
