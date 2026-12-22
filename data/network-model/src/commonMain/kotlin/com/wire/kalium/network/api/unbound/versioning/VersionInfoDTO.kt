@@ -25,10 +25,6 @@ import kotlinx.serialization.Serializable
 data class VersionInfoDTO(
     @SerialName("development") val developmentSupported: List<Int>?,
     @SerialName("domain") val domain: String?,
-    /**
-     * Optional in the `api-version` response. A backend that omits it (or sends `null`)
-     * is assumed to be federated.
-     */
     @SerialName("federation") val federation: Boolean = true,
     @SerialName("supported") val supported: List<Int>
 ) {

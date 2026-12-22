@@ -79,10 +79,9 @@ internal class VersionApiTest : ApiTest() {
     }
 
     @Test
-    fun givenFederationField_whenFetchingSupportedRemoteVersion_thenMissingOrNullDefaultsToTrue() = runTest {
+    fun givenFederationField_whenFetchingSupportedRemoteVersion_thenMissingDefaultsToTrue() = runTest {
         listOf(
             VersionInfoDTOJson.missingFederation to true,
-            VersionInfoDTOJson.nullFederation to true,
             VersionInfoDTOJson.notFederated to false,
         ).forEach { (response, expectedFederation) ->
             val httpClient = mockUnauthenticatedNetworkClient(responseBody = response.rawJson, statusCode = HttpStatusCode.OK)

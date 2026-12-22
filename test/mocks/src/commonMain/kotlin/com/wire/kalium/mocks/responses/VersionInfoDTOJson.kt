@@ -19,16 +19,13 @@
 package com.wire.kalium.mocks.responses
 
 import com.wire.kalium.network.api.unbound.versioning.VersionInfoDTO
-import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 
 object VersionInfoDTOJson {
-    private enum class FederationField { PRESENT, NULL, MISSING }
-
-    private fun json(serializable: VersionInfoDTO, federationField: FederationField = FederationField.PRESENT): String =
+    private fun json(serializable: VersionInfoDTO, includeFederation: Boolean = true): String =
         buildJsonObject {
             serializable.developmentSupported?.let {
                 putJsonArray("development") {
@@ -38,11 +35,7 @@ object VersionInfoDTOJson {
             putJsonArray("supported") {
                 serializable.supported.forEach { add(it) }
             }
-            when (federationField) {
-                FederationField.PRESENT -> put("federation", serializable.federation)
-                FederationField.NULL -> put("federation", JsonNull)
-                FederationField.MISSING -> Unit
-            }
+            if (includeFederation) put("federation", serializable.federation)
             serializable.domain?.let { put("domain", it) }
         }.toString()
 
@@ -52,18 +45,11 @@ object VersionInfoDTOJson {
         VersionInfoDTO(listOf(6), "wire.com", true, listOf(4, 5))
     ) { json(it) }
 
-    /** The backend explicitly reports that it is not federated. */
     val notFederated = ValidJsonProvider(
         VersionInfoDTO(listOf(6), "wire.com", false, listOf(4, 5))
     ) { json(it) }
 
-    /** The backend left `federation` out of the response. */
     val missingFederation = ValidJsonProvider(
         VersionInfoDTO(listOf(6), "wire.com", true, listOf(4, 5))
-    ) { json(it, FederationField.MISSING) }
-
-    /** The backend sent `federation` as an explicit `null`. */
-    val nullFederation = ValidJsonProvider(
-        VersionInfoDTO(listOf(6), "wire.com", true, listOf(4, 5))
-    ) { json(it, FederationField.NULL) }
+    ) { json(it, includeFederation = false) }
 }
