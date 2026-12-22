@@ -77,6 +77,9 @@ import kotlinx.coroutines.flow.map
 @Suppress("TooManyFunctions")
 internal interface UserRepository : SelfUserObservationProvider {
     suspend fun fetchSelfUser(): Either<CoreFailure, Unit>
+
+    /** Reads the self user's team from the backend without storing anything. */
+    suspend fun getRemoteSelfTeamId(): Either<CoreFailure, TeamId?>
     suspend fun insertSelfIncompleteUserWithOnlyEmail(email: String): Either<CoreFailure, Unit>
 
     /**
@@ -173,6 +176,9 @@ internal class UserDataSource internal constructor(
     private val userTypeEntityMapper: UserEntityTypeMapper = MapperProvider.userTypeEntityMapper(),
     private val memberMapper: MemberMapper = MapperProvider.memberMapper(),
 ) : UserRepository {
+
+    override suspend fun getRemoteSelfTeamId(): Either<CoreFailure, TeamId?> = wrapApiRequest { selfApi.getSelfInfo() }
+        .map { selfUserDTO -> selfUserDTO.teamId?.takeUnless { it.isEmpty() }?.let { TeamId(it) } }
 
     override suspend fun fetchSelfUser(): Either<CoreFailure, Unit> = wrapApiRequest { selfApi.getSelfInfo() }
         .flatMap { selfUserDTO ->

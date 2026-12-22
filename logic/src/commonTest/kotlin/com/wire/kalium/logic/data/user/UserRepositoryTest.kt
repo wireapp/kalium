@@ -58,6 +58,7 @@ import com.wire.kalium.network.api.base.authenticated.userDetails.UserDetailsApi
 import com.wire.kalium.network.api.model.AppDTO
 import com.wire.kalium.network.api.model.GenericAPIErrorResponse
 import com.wire.kalium.network.api.model.LegalHoldStatusDTO
+import com.wire.kalium.network.api.model.SelfUserDTO
 import com.wire.kalium.network.api.model.UserProfileDTO
 import com.wire.kalium.network.api.model.UserTypeDTO
 import com.wire.kalium.network.exceptions.KaliumException
@@ -83,6 +84,7 @@ import dev.mokkery.matcher.matches
 import dev.mokkery.mock
 import dev.mokkery.verify
 import dev.mokkery.verify.VerifyMode
+import dev.mokkery.verifyNoMoreCalls
 import dev.mokkery.verifySuspend
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.flow.flowOf
@@ -284,6 +286,29 @@ class UserRepositoryTest {
             verifySuspend(VerifyMode.exactly(1)) {
                 arrangement.selfApi.getSelfInfo()
             }
+        }
+    }
+
+    @Test
+    fun givenRemoteSelfUserIsInATeam_whenGettingRemoteSelfTeamId_thenReturnsTeamWithoutStoringIt() = runTest {
+        val (arrangement, userRepository) = Arrangement()
+            .withRemoteGetSelfReturning(TestUser.SELF_USER_DTO.copy(teamId = "remoteTeamId"))
+            .arrange()
+
+        val result = userRepository.getRemoteSelfTeamId()
+
+        assertEquals(Either.Right(TeamId("remoteTeamId")), result)
+        verifyNoMoreCalls(arrangement.userDAO)
+    }
+
+    @Test
+    fun givenRemoteSelfUserHasNoTeam_whenGettingRemoteSelfTeamId_thenReturnsNull() = runTest {
+        for (teamId in listOf(null, "")) {
+            val (_, userRepository) = Arrangement()
+                .withRemoteGetSelfReturning(TestUser.SELF_USER_DTO.copy(teamId = teamId))
+                .arrange()
+
+            assertEquals(Either.Right(null), userRepository.getRemoteSelfTeamId())
         }
     }
 
@@ -951,6 +976,12 @@ class UserRepositoryTest {
             everySuspend {
                 userDAO.getUsersDetailsWithoutMetadata()
             }.returns(userEntity)
+        }
+
+        suspend fun withRemoteGetSelfReturning(selfUserDTO: SelfUserDTO): Arrangement = apply {
+            everySuspend {
+                selfApi.getSelfInfo()
+            }.returns(NetworkResponse.Success(selfUserDTO, mapOf(), 200))
         }
 
         suspend fun withRemoteGetSelfReturningDeletedUser(): Arrangement = apply {

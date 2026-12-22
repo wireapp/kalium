@@ -1,0 +1,1 @@
+When the app comes to the foreground, refresh the team data of a personal account that the backend lists in a team. This repairs accounts that joined a team on another client while the team change was ignored.
