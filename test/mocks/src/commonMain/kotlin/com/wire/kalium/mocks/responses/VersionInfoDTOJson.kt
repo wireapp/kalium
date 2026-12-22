@@ -19,13 +19,16 @@
 package com.wire.kalium.mocks.responses
 
 import com.wire.kalium.network.api.unbound.versioning.VersionInfoDTO
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 
 object VersionInfoDTOJson {
-    private val defaultParametersJson = { serializable: VersionInfoDTO ->
+    private enum class FederationField { PRESENT, NULL, MISSING }
+
+    private fun json(serializable: VersionInfoDTO, federationField: FederationField = FederationField.PRESENT): String =
         buildJsonObject {
             serializable.developmentSupported?.let {
                 putJsonArray("development") {
@@ -35,15 +38,32 @@ object VersionInfoDTOJson {
             putJsonArray("supported") {
                 serializable.supported.forEach { add(it) }
             }
-            put("federation", serializable.federation)
+            when (federationField) {
+                FederationField.PRESENT -> put("federation", serializable.federation)
+                FederationField.NULL -> put("federation", JsonNull)
+                FederationField.MISSING -> Unit
+            }
             serializable.domain?.let { put("domain", it) }
         }.toString()
-    }
 
     val valid404Result = VersionInfoDTO(null, null, false, listOf(0))
 
     val valid = ValidJsonProvider(
-        VersionInfoDTO(listOf(6), "wire.com", true, listOf(4, 5)),
-        defaultParametersJson
-    )
+        VersionInfoDTO(listOf(6), "wire.com", true, listOf(4, 5))
+    ) { json(it) }
+
+    /** The backend explicitly reports that it is not federated. */
+    val notFederated = ValidJsonProvider(
+        VersionInfoDTO(listOf(6), "wire.com", false, listOf(4, 5))
+    ) { json(it) }
+
+    /** The backend left `federation` out of the response. */
+    val missingFederation = ValidJsonProvider(
+        VersionInfoDTO(listOf(6), "wire.com", true, listOf(4, 5))
+    ) { json(it, FederationField.MISSING) }
+
+    /** The backend sent `federation` as an explicit `null`. */
+    val nullFederation = ValidJsonProvider(
+        VersionInfoDTO(listOf(6), "wire.com", true, listOf(4, 5))
+    ) { json(it, FederationField.NULL) }
 }
