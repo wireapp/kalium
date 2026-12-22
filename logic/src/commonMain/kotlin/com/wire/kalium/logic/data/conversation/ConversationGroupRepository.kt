@@ -662,10 +662,7 @@ internal class ConversationGroupRepositoryImpl(
             transactionContext.wrapInMLSContext { mlsContext ->
                 if (userId == selfUserId) {
                     deleteMemberFromCloudAndStorage(userId, conversationId).flatMap {
-                        mlsConversationRepository.leaveGroup(mlsContext, GroupID(protocol.groupId)).flatMapLeft { failure ->
-                            // Self may leave before this device ever joined the MLS group, so there is nothing to wipe.
-                            if (failure is MLSFailure.ConversationNotFound) Either.Right(Unit) else Either.Left(failure)
-                        }
+                        mlsConversationRepository.leaveGroup(mlsContext, GroupID(protocol.groupId))
 
                     }
                 } else {

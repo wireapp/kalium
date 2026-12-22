@@ -688,6 +688,9 @@ internal class MLSConversationDataSource(
     override suspend fun leaveGroup(mlsContext: MlsCoreCryptoContext, groupID: GroupID): Either<CoreFailure, Unit> =
         wrapMLSRequest {
             mlsContext.wipeConversation(idMapper.toCryptoModel(groupID))
+        }.flatMapLeft { failure ->
+            // This device may never have joined the MLS group, so there is nothing to wipe.
+            if (failure is MLSFailure.ConversationNotFound) Right(Unit) else Left(failure)
         }.onSuccess {
             clearProposalTimer(groupID)
         }

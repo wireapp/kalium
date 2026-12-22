@@ -1019,21 +1019,6 @@ class ConversationGroupRepositoryTest {
     }
 
     @Test
-    fun givenMLSGroupWasNeverJoinedLocally_whenLeavingConversation_thenShouldSucceed() = runTest {
-        val (arrangement, conversationGroupRepository) = Arrangement()
-            .withProtocolInfoById(MLS_PROTOCOL_INFO)
-            .withDeleteMemberAPISucceedChanged()
-            .withEmitLocalEvent()
-            .arrange()
-        everySuspend { arrangement.mlsConversationRepository.leaveGroup(any(), GROUP_ID) } returns
-            Either.Left(MLSFailure.ConversationNotFound)
-
-        conversationGroupRepository.deleteMember(TestUser.SELF.id, MockConversation.ID).shouldSucceed()
-
-        verifySuspend(VerifyMode.exactly(1)) { arrangement.localEventRepository.emitLocalEvent(any()) }
-    }
-
-    @Test
     fun givenMLSConversation_whenRemoveMemberFromConversation_thenShouldSucceed() = runTest {
         val (arrangement, conversationGroupRepository) = Arrangement()
             .withConversationDetailsById(MockConversation.MLS_CONVERSATION)
