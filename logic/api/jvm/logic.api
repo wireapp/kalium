@@ -7943,6 +7943,11 @@ public abstract interface class com/wire/kalium/logic/feature/user/ObserveValidA
 	public abstract fun invoke (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
+public final class com/wire/kalium/logic/feature/user/SelfAvailabilityStatusSync {
+	public final fun getSyncState ()Lkotlinx/coroutines/flow/Flow;
+	public final fun retry ()V
+}
+
 public abstract interface class com/wire/kalium/logic/feature/user/SelfServerConfigUseCase {
 	public abstract fun invoke (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
@@ -8150,9 +8155,7 @@ public final class com/wire/kalium/logic/feature/user/UpdateNextTimeCallFeedback
 }
 
 public final class com/wire/kalium/logic/feature/user/UpdateSelfAvailabilityStatusUseCase {
-	public final fun getSyncState ()Lkotlinx/coroutines/flow/Flow;
 	public final fun invoke (Lcom/wire/kalium/logic/data/user/UserAvailabilityStatus;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public final fun retry ()V
 }
 
 public abstract class com/wire/kalium/logic/feature/user/UpdateSelfUserSupportedProtocolsResult {
@@ -8205,6 +8208,7 @@ public abstract interface class com/wire/kalium/logic/feature/user/UploadUserAva
 }
 
 public final class com/wire/kalium/logic/feature/user/UserScope {
+	public final fun getAvailabilityStatusSync ()Lcom/wire/kalium/logic/feature/user/SelfAvailabilityStatusSync;
 	public final fun getDeleteAccount ()Lcom/wire/kalium/logic/feature/user/DeleteAccountUseCase;
 	public final fun getDeleteAsset ()Lcom/wire/kalium/logic/feature/asset/DeleteAssetUseCase;
 	public final fun getEnrollE2EI ()Lcom/wire/kalium/logic/feature/e2ei/usecase/EnrollE2EIUseCase;

@@ -96,7 +96,10 @@ internal class AccountRepositoryImpl(
 
     override suspend fun updateSelfAvailabilityAndQueue(status: UserAvailabilityStatus, key: String, pending: String) = wrapStorageRequest {
         userDAO.updateSelfAvailabilityAndQueue(
-            selfUserId.toDao(), availabilityStatusMapper.fromModelAvailabilityStatusToDao(status), key, pending
+            selfUserId.toDao(),
+            availabilityStatusMapper.fromModelAvailabilityStatusToDao(status),
+            key,
+            pending
         )
     }
 }

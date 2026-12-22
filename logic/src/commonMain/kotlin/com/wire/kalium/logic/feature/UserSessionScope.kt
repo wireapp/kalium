@@ -2476,7 +2476,7 @@ public class UserSessionScope internal constructor(
             userId = userId,
             sendPendingAssetMessage = messages.sendPendingAssetMessage,
             messageSendFailureHandler = messages.messageSendFailureHandler,
-            sendPendingAvailability = { users.updateSelfAvailabilityStatus.sendPending() },
+            sendPendingAvailability = { users.availabilityStatusSync.sendPending() },
         )
     }
 

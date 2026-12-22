@@ -6403,6 +6403,13 @@ final class com.wire.kalium.logic.feature.user/ObserveSelfUserWithTeamUseCaseImp
     final suspend fun invoke(): kotlinx.coroutines.flow/Flow<kotlin/Pair<com.wire.kalium.logic.data.user/SelfUser, com.wire.kalium.logic.data.team/Team?>> // com.wire.kalium.logic.feature.user/ObserveSelfUserWithTeamUseCaseImpl.invoke|invoke(){}[0]
 }
 
+final class com.wire.kalium.logic.feature.user/SelfAvailabilityStatusSync { // com.wire.kalium.logic.feature.user/SelfAvailabilityStatusSync|null[0]
+    final val syncState // com.wire.kalium.logic.feature.user/SelfAvailabilityStatusSync.syncState|{}syncState[0]
+        final fun <get-syncState>(): kotlinx.coroutines.flow/Flow<com.wire.kalium.logic.feature.user/AvailabilityStatusSyncState> // com.wire.kalium.logic.feature.user/SelfAvailabilityStatusSync.syncState.<get-syncState>|<get-syncState>(){}[0]
+
+    final fun retry() // com.wire.kalium.logic.feature.user/SelfAvailabilityStatusSync.retry|retry(){}[0]
+}
+
 final class com.wire.kalium.logic.feature.user/SetMessageContentPreferenceUseCase { // com.wire.kalium.logic.feature.user/SetMessageContentPreferenceUseCase|null[0]
     final suspend fun invoke(kotlin/Boolean): com.wire.kalium.common.functional/Either<com.wire.kalium.common.error/StorageFailure, kotlin/Unit> // com.wire.kalium.logic.feature.user/SetMessageContentPreferenceUseCase.invoke|invoke(kotlin.Boolean){}[0]
 }
@@ -6459,14 +6466,12 @@ final class com.wire.kalium.logic.feature.user/UpdateEmailUseCase { // com.wire.
 }
 
 final class com.wire.kalium.logic.feature.user/UpdateSelfAvailabilityStatusUseCase { // com.wire.kalium.logic.feature.user/UpdateSelfAvailabilityStatusUseCase|null[0]
-    final val syncState // com.wire.kalium.logic.feature.user/UpdateSelfAvailabilityStatusUseCase.syncState|{}syncState[0]
-        final fun <get-syncState>(): kotlinx.coroutines.flow/Flow<com.wire.kalium.logic.feature.user/AvailabilityStatusSyncState> // com.wire.kalium.logic.feature.user/UpdateSelfAvailabilityStatusUseCase.syncState.<get-syncState>|<get-syncState>(){}[0]
-
-    final fun retry() // com.wire.kalium.logic.feature.user/UpdateSelfAvailabilityStatusUseCase.retry|retry(){}[0]
     final suspend fun invoke(com.wire.kalium.logic.data.user/UserAvailabilityStatus) // com.wire.kalium.logic.feature.user/UpdateSelfAvailabilityStatusUseCase.invoke|invoke(com.wire.kalium.logic.data.user.UserAvailabilityStatus){}[0]
 }
 
 final class com.wire.kalium.logic.feature.user/UserScope { // com.wire.kalium.logic.feature.user/UserScope|null[0]
+    final val availabilityStatusSync // com.wire.kalium.logic.feature.user/UserScope.availabilityStatusSync|{}availabilityStatusSync[0]
+        final fun <get-availabilityStatusSync>(): com.wire.kalium.logic.feature.user/SelfAvailabilityStatusSync // com.wire.kalium.logic.feature.user/UserScope.availabilityStatusSync.<get-availabilityStatusSync>|<get-availabilityStatusSync>(){}[0]
     final val deleteAccount // com.wire.kalium.logic.feature.user/UserScope.deleteAccount|{}deleteAccount[0]
         final fun <get-deleteAccount>(): com.wire.kalium.logic.feature.user/DeleteAccountUseCase // com.wire.kalium.logic.feature.user/UserScope.deleteAccount.<get-deleteAccount>|<get-deleteAccount>(){}[0]
     final val deleteAsset // com.wire.kalium.logic.feature.user/UserScope.deleteAsset|{}deleteAsset[0]

@@ -13,6 +13,7 @@ import com.wire.kalium.logic.data.id.CurrentClientIdProvider
 import com.wire.kalium.logic.data.id.QualifiedID
 import com.wire.kalium.logic.data.message.MessageContent
 import com.wire.kalium.logic.data.user.AccountRepository
+import com.wire.kalium.logic.data.user.PendingAvailabilityStatusRepository
 import com.wire.kalium.logic.data.user.UserAvailabilityStatus
 import com.wire.kalium.messaging.sending.BroadcastMessage
 import com.wire.kalium.messaging.sending.MessageSender
@@ -40,13 +41,13 @@ class UpdateSelfAvailabilityStatusUseCaseTest {
         val fixture = Fixture(backgroundScope)
         fixture.online.value = false
         everySuspend { fixture.sender.broadcastMessage(any(), any(), any()) } returns Either.Left(NetworkFailure.NoNetworkConnection(null))
-        val firstSession = fixture.useCase(isSyncLive = MutableStateFlow(false))
+        val (firstSession, firstSync) = fixture.useCase(isSyncLive = MutableStateFlow(false))
         firstSession(UserAvailabilityStatus.BUSY)
         runCurrent()
         firstSession(UserAvailabilityStatus.AWAY)
         runCurrent()
 
-        assertEquals(AvailabilityStatusSyncState.WAITING_FOR_NETWORK, firstSession.syncState.first())
+        assertEquals(AvailabilityStatusSyncState.WAITING_FOR_NETWORK, firstSync.syncState.first())
         assertEquals(2, fixture.scheduled)
 
         fixture.online.value = true
@@ -81,7 +82,7 @@ class UpdateSelfAvailabilityStatusUseCaseTest {
                 Either.Right(Unit)
             }
         }
-        val update = fixture.useCase()
+        val (update) = fixture.useCase()
         update(UserAvailabilityStatus.BUSY)
         runCurrent()
         update(UserAvailabilityStatus.AWAY)
@@ -101,18 +102,18 @@ class UpdateSelfAvailabilityStatusUseCaseTest {
         val fixture = Fixture(backgroundScope)
         everySuspend { fixture.sender.broadcastMessage(any(), any(), any()) } returns
             Either.Left(com.wire.kalium.common.error.CoreFailure.MissingClientRegistration)
-        val update = fixture.useCase()
+        val (update, sync) = fixture.useCase()
         update(UserAvailabilityStatus.AWAY)
         runCurrent()
-        assertEquals(AvailabilityStatusSyncState.FAILED, update.syncState.first())
+        assertEquals(AvailabilityStatusSyncState.FAILED, sync.syncState.first())
 
         everySuspend { fixture.sender.broadcastMessage(any(), any(), any()) } returns Either.Right(Unit)
-        update.sendPending()
-        assertEquals(AvailabilityStatusSyncState.FAILED, update.syncState.first())
-        update.retry()
+        sync.sendPending()
+        assertEquals(AvailabilityStatusSyncState.FAILED, sync.syncState.first())
+        sync.retry()
         runCurrent()
         assertNull(fixture.pending.value)
-        assertEquals(AvailabilityStatusSyncState.IDLE, update.syncState.first())
+        assertEquals(AvailabilityStatusSyncState.IDLE, sync.syncState.first())
     }
 
     private class Fixture(private val scope: CoroutineScope) {
@@ -137,10 +138,14 @@ class UpdateSelfAvailabilityStatusUseCaseTest {
             }
         }
 
-        fun useCase(isSyncLive: MutableStateFlow<Boolean> = syncLive) = UpdateSelfAvailabilityStatusUseCase(
-            account, sender, CurrentClientIdProvider { Either.Right(ClientId("client")) },
-            QualifiedID("user", "wire.com"), metadata, scope, online, isSyncLive, scheduleResend = { scheduled++ }
-        )
+        fun useCase(isSyncLive: MutableStateFlow<Boolean> = syncLive): Pair<UpdateSelfAvailabilityStatusUseCase, SelfAvailabilityStatusSync> {
+            val sync = SelfAvailabilityStatusSync(
+                PendingAvailabilityStatusRepository(account, metadata),
+                sender, CurrentClientIdProvider { Either.Right(ClientId("client")) },
+                QualifiedID("user", "wire.com"), scope, online, isSyncLive, scheduleResend = { scheduled++ }
+            )
+            return UpdateSelfAvailabilityStatusUseCase(sync) to sync
+        }
     }
 
     private val BroadcastMessage.availability get() = (content as MessageContent.Availability).status
