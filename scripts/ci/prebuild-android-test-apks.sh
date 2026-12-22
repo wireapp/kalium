@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Wire, Copyright (C) 2026 Wire Swiss GmbH, SPDX-License-Identifier: GPL-3.0-or-later
 # Called by gradle-android-instrumented-tests.yml step "Prebuild Android test APKs".
-# Reads: GITHUB_EVENT_NAME.
+# Reads: GITHUB_EVENT_NAME, RUN_ALL_DEVICE_TESTS.
 set -e
 
 # Build/dex/package test APKs before starting the emulator, so QEMU does not compete with the heaviest Android build work.
-if [[ "$GITHUB_EVENT_NAME" == "push" ]]; then
-  # Develop runs the complete suite, so it needs every APK.
+if [[ "$GITHUB_EVENT_NAME" == "push" || "${RUN_ALL_DEVICE_TESTS:-}" == "true" ]]; then
+  # Develop (or a run forced to the complete suite) needs every APK.
   ./gradlew packageAndroidDeviceTest
 else
   # Same selection as the emulator step below, so only the APKs that will run are built.

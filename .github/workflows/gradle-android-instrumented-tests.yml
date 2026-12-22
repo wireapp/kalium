@@ -15,6 +15,10 @@ concurrency:
 permissions:
   contents: read # required for actions/checkout and repository metadata reads
 
+env:
+  # Trial only: run the complete suite on PRs too, for a like-for-like timing comparison with the apksim job.
+  RUN_ALL_DEVICE_TESTS: "true"
+
 jobs:
   gradle-run-tests:
     name: Gradle Run Tests
@@ -116,7 +120,7 @@ jobs:
           disable-animations: true
           # Develop runs the complete suite to populate task outputs for future PRs.
           # PR and merge-queue runs keep using affected-module detection.
-          script: ./gradlew ${{ github.event_name == 'push' && 'connectedAndroidDeviceTest' || 'connectedAndroidOnlyAffectedTest' }}
+          script: ./gradlew ${{ (github.event_name == 'push' || env.RUN_ALL_DEVICE_TESTS == 'true') && 'connectedAndroidDeviceTest' || 'connectedAndroidOnlyAffectedTest' }}
 
       - name: Archive Test Reports
         if: ${{ always() && steps.tested-merge.outputs.skip-tests != 'true' }}
