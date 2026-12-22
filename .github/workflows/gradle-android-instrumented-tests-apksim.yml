@@ -19,7 +19,7 @@ permissions:
 
 env:
   # apksim is pre-1.0 and releases often; bump the tag and the digest together.
-  APKSIM_IMAGE: ghcr.io/aglose/apksim:0.101.0@sha256:cab7e95b8b68bb8617203e546cadd7c71fab453a7cb21d937a704342bba5bfec
+  APKSIM_IMAGE: ghcr.io/aglose/apksim:0.102.0@sha256:a12b9b6a8155bc959c6f81f837a824ead7a6d883e3690b526c753173a847a307
 
 jobs:
   apksim-tests:

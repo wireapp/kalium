@@ -37,10 +37,7 @@ fi
 cat "$work/suites.txt"
 
 cd "$work"
-# After "--", options for apksim itself. core-crypto's uniffi Cleaner calls apksim's
-# android.system.SystemCleaner, which reads a JDK-internal package that is not exported by default.
 docker run --rm --init -v "$PWD:/work" --entrypoint instrument.py "$APKSIM_IMAGE" \
   --suites suites.txt -j auto \
   --xml results/junit.xml \
-  --bundles results/bundles \
-  -- --jvm --add-exports=java.base/jdk.internal.ref=ALL-UNNAMED
+  --bundles results/bundles
