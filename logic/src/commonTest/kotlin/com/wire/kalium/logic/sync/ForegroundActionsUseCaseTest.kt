@@ -25,6 +25,7 @@ import com.wire.kalium.logic.feature.e2ei.SyncCertificateRevocationListUseCase
 import com.wire.kalium.logic.feature.e2ei.usecase.ObserveCertificateRevocationForSelfClientUseCase
 import com.wire.kalium.logic.feature.mlsmigration.MLSMigrationManager
 import com.wire.kalium.logic.feature.server.UpdateApiVersionsUseCase
+import com.wire.kalium.logic.feature.team.CheckSelfTeamMembershipUseCase
 import com.wire.kalium.logic.sync.periodic.UserConfigSyncWorker
 import com.wire.kalium.logic.test_util.TestKaliumDispatcher
 import dev.mokkery.answering.returns
@@ -69,6 +70,7 @@ internal class ForegroundActionsUseCaseTest {
             keyingMaterialsManager()
             recoverPendingMLSGroupJoinsUseCase()
             recoverPendingOneOnOneResolutionsUseCase()
+            checkSelfTeamMembership()
         }
     }
 
@@ -82,6 +84,7 @@ internal class ForegroundActionsUseCaseTest {
         val keyingMaterialsManager = mock<KeyingMaterialsManager>()
         val recoverPendingMLSGroupJoinsUseCase = mock<RecoverPendingMLSGroupJoinsUseCase>()
         val recoverPendingOneOnOneResolutionsUseCase = mock<RecoverPendingOneOnOneResolutionsUseCase>()
+        val checkSelfTeamMembership = mock<CheckSelfTeamMembershipUseCase>()
 
         suspend fun arrange(): Pair<Arrangement, ForegroundActionsUseCase> = run {
             withActionResults(ActionResults())
@@ -96,6 +99,7 @@ internal class ForegroundActionsUseCaseTest {
                 keyingMaterialsManager = keyingMaterialsManager,
                 recoverPendingMLSGroupJoinsUseCase = recoverPendingMLSGroupJoinsUseCase,
                 recoverPendingOneOnOneResolutionsUseCase = recoverPendingOneOnOneResolutionsUseCase,
+                checkSelfTeamMembership = checkSelfTeamMembership,
                 dispatchers = dispatchers,
             )
         }
@@ -110,6 +114,7 @@ internal class ForegroundActionsUseCaseTest {
             everySuspend { keyingMaterialsManager() } returns Unit
             everySuspend { recoverPendingMLSGroupJoinsUseCase() } returns Unit
             everySuspend { recoverPendingOneOnOneResolutionsUseCase() } returns Unit
+            everySuspend { checkSelfTeamMembership() } returns Unit
         }
     }
 

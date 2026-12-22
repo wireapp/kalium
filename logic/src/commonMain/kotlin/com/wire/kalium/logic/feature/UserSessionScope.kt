@@ -394,6 +394,8 @@ import com.wire.kalium.logic.feature.session.token.AccessTokenRefresher
 import com.wire.kalium.logic.feature.session.token.AccessTokenRefresherFactory
 import com.wire.kalium.logic.feature.session.token.AccessTokenRefresherFactoryImpl
 import com.wire.kalium.logic.feature.session.token.AccessTokenRefresherImpl
+import com.wire.kalium.logic.feature.team.CheckSelfTeamMembershipUseCase
+import com.wire.kalium.logic.feature.team.CheckSelfTeamMembershipUseCaseImpl
 import com.wire.kalium.logic.feature.team.RefreshSelfTeamMembershipUseCase
 import com.wire.kalium.logic.feature.team.SyncSelfTeamUseCase
 import com.wire.kalium.logic.feature.team.SyncSelfTeamUseCaseImpl
@@ -2338,6 +2340,15 @@ public class UserSessionScope internal constructor(
             syncContacts = syncContacts,
         )
 
+    private val checkSelfTeamMembership: CheckSelfTeamMembershipUseCase
+        get() = CheckSelfTeamMembershipUseCaseImpl(
+            syncStateObserver = syncStateObserver.value,
+            selfTeamIdProvider = selfTeamId,
+            userRepository = userRepository,
+            selfTeamRefreshRepository = selfTeamRefreshRepository,
+            logger = userScopedLogger,
+        )
+
     private val selfTeamRefreshManager: SelfTeamRefreshManager
         get() = SelfTeamRefreshManager(
             incrementalSyncRepository,
@@ -2821,6 +2832,7 @@ public class UserSessionScope internal constructor(
             keyingMaterialsManager,
             recoverPendingMLSGroupJoinsUseCase,
             requestPendingOneOnOneResolutions,
+            checkSelfTeamMembership,
             cryptoTransactionProvider,
             this,
         )

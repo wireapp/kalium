@@ -91,6 +91,7 @@ import com.wire.kalium.logic.feature.publicuser.GetKnownUserUseCaseImpl
 import com.wire.kalium.logic.feature.publicuser.RefreshUsersWithoutMetadataUseCase
 import com.wire.kalium.logic.feature.server.GetTeamUrlUseCase
 import com.wire.kalium.logic.feature.server.UpdateApiVersionsUseCase
+import com.wire.kalium.logic.feature.team.CheckSelfTeamMembershipUseCase
 import com.wire.kalium.logic.feature.user.linkPreviews.ObserveLinkPreviewsEnabledUseCase
 import com.wire.kalium.logic.feature.user.linkPreviews.ObserveLinkPreviewsEnabledUseCaseImpl
 import com.wire.kalium.logic.feature.user.linkPreviews.PersistLinkPreviewsStatusConfigUseCase
@@ -150,6 +151,7 @@ public class UserScope internal constructor(
     private val keyingMaterialsManager: KeyingMaterialsManager,
     private val recoverPendingMLSGroupJoinsUseCase: RecoverPendingMLSGroupJoinsUseCase,
     private val recoverPendingOneOnOneResolutionsUseCase: RecoverPendingOneOnOneResolutionsUseCase,
+    private val checkSelfTeamMembership: CheckSelfTeamMembershipUseCase,
     private val transactionProvider: CryptoTransactionProvider,
     private val userCoroutineScope: CoroutineScope,
 ) {
@@ -309,6 +311,7 @@ public class UserScope internal constructor(
             keyingMaterialsManager = keyingMaterialsManager,
             recoverPendingMLSGroupJoinsUseCase = recoverPendingMLSGroupJoinsUseCase,
             recoverPendingOneOnOneResolutionsUseCase = recoverPendingOneOnOneResolutionsUseCase,
+            checkSelfTeamMembership = checkSelfTeamMembership,
         )
 
     public val isWireCellsEnabled: IsWireCellsEnabledUseCase

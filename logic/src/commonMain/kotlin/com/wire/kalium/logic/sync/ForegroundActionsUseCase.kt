@@ -24,6 +24,7 @@ import com.wire.kalium.logic.feature.conversation.mls.RecoverPendingOneOnOneReso
 import com.wire.kalium.logic.feature.e2ei.SyncCertificateRevocationListUseCase
 import com.wire.kalium.logic.feature.e2ei.usecase.ObserveCertificateRevocationForSelfClientUseCase
 import com.wire.kalium.logic.feature.mlsmigration.MLSMigrationManager
+import com.wire.kalium.logic.feature.team.CheckSelfTeamMembershipUseCase
 import com.wire.kalium.logic.feature.server.UpdateApiVersionsUseCase
 import com.wire.kalium.logic.sync.periodic.UserConfigSyncWorker
 import com.wire.kalium.util.KaliumDispatcher
@@ -51,6 +52,7 @@ internal class ForegroundActionsUseCaseImpl(
     private val keyingMaterialsManager: KeyingMaterialsManager,
     private val recoverPendingMLSGroupJoinsUseCase: RecoverPendingMLSGroupJoinsUseCase,
     private val recoverPendingOneOnOneResolutionsUseCase: RecoverPendingOneOnOneResolutionsUseCase,
+    private val checkSelfTeamMembership: CheckSelfTeamMembershipUseCase,
     private val dispatchers: KaliumDispatcher = KaliumDispatcherImpl,
 ) : ForegroundActionsUseCase {
 
@@ -64,6 +66,7 @@ internal class ForegroundActionsUseCaseImpl(
         { keyingMaterialsManager() },
         { recoverPendingMLSGroupJoinsUseCase() },
         { recoverPendingOneOnOneResolutionsUseCase() },
+        { checkSelfTeamMembership() },
     )
 
     override suspend operator fun invoke() = withContext(dispatchers.io) {
