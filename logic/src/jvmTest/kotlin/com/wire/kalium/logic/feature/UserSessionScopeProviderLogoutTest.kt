@@ -54,6 +54,11 @@ class UserSessionScopeProviderLogoutTest {
 
     @Test
     fun anotherProvidersWipeInvalidatesTheCachedSession() = runTest {
+        // Session release drains with withTimeout; run on a real dispatcher so it is not measured in virtual time.
+        withContext(Dispatchers.Default) { assertWipeInvalidatesOtherProvidersCachedSession() }
+    }
+
+    private suspend fun assertWipeInvalidatesOtherProvidersCachedSession() {
         val root = Files.createTempDirectory("shared-wipe").toFile()
         val userId = UserId("shared-wipe", "example.com")
         storeAccount(root, userId)
@@ -65,7 +70,7 @@ class UserSessionScopeProviderLogoutTest {
             val cached = second.getSessionScope(userId)
             val database = owner.userStorage.database
             // Only GLOBAL shares the builder. LOCAL providers have independent connections.
-            if (database !== cached.userStorage.database) return@runTest
+            if (database !== cached.userStorage.database) return
             database.metadataDAO.insertValue("old", "test")
             assertTrue(database.nuke())
             assertNull(second.userSessionScopeProvider.value.get(userId))
