@@ -28,6 +28,7 @@ import com.wire.kalium.network.utils.NetworkResponse
 import kotlinx.io.IOException
 import kotlin.test.Test
 import kotlin.test.assertContains
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertSame
@@ -36,7 +37,7 @@ class NetworkFailureLogTest {
 
     @Test
     fun givenRequestFailsWithUrlInItsMessage_whenWrapping_thenLogsHideTheUrlSecretsAndTheFailureKeepsItsCause() {
-        val url = "https://api.example.com/v19/meeting/example.com/sample-Key/sample-Code/join?password=sample-pass"
+        val url = "https://api.example.com/v19/push/tokens/sample-token?access_token=sample-value"
         val cause = IOException("Request failed: {NSErrorFailingURLStringKey=$url, NSErrorFailingURLKey=$url, timeout [url=$url]}")
         val exception = KaliumException.GenericError(cause)
         val logs = mutableListOf(exception.toString())
@@ -54,10 +55,11 @@ class NetworkFailureLogTest {
             kaliumLogger = previousLogger
         }
 
+        assertEquals(2, logs.size)
         logs.forEach { log ->
             assertFalse("sample-" in log, log)
             assertContains(log, "IOException: Request failed")
-            assertContains(log, "api.example.com/v19/meeting/example.com/{}/{}/join?***")
+            assertContains(log, "api.example.com/v19/push/tokens/{}?***")
         }
         val failure = assertIs<NetworkFailure.NoNetworkConnection>(assertIs<Either.Left<*>>(result).value)
         assertSame(cause, failure.cause?.cause)

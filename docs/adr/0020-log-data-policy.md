@@ -23,7 +23,7 @@ A log line follows the rule for each kind of data it carries.
 | Credentials: tokens, push tokens, guest link `code` and `key`, signatures, passwords, `access_token` | Never. Fully masked (`***` or `{}`), no hint. |
 | IDs: user, conversation, client, team | The first 7 characters, then `***` (`9a1d6c0***`). In a qualified ID (`uuid@domain`) only the UUID is hinted. |
 | Backend hosts and domains, Wire-owned or customer, also inside paths and qualified IDs | In clear. They name a server, not a person. |
-| URL paths | In clear. An ID-shaped segment (UUID, client ID) gets the ID hint. A credential segment, such as the push token in `push/tokens/{token}` or the key and code of a link, is fully masked. |
+| URL paths | In clear. An ID-shaped segment (UUID, client ID) gets the ID hint. A credential segment, such as the push token in `push/tokens/{token}`, is fully masked. |
 | Query values | In clear by default, such as `size`, `page` and `cursor`. Credential keys (tokens, signatures, `access_token`, guest link `code` and `key`, push tokens) are fully masked, with no hint. ID keys and ID-shaped values (`client`, `since` holding a notification ID) get the ID hint. Content (emails, phone numbers, handles) is masked. |
 | Exception messages | HTTP failure logs show the exception class only. Logs of a failed API call keep the message and stack trace, with each URL in them reduced to its host and path under the rules above and its whole query masked. Other exception logs keep the full message for now. |
 | Content: message text, file names, file paths, emails, phone numbers, handles | Never, not even a hint. Log a type, size or count instead. |

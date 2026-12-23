@@ -441,7 +441,7 @@ internal class CellsS3Client(
                 )
             }
         } catch (cause: Exception) {
-            kaliumLogger.w("Abort multipart upload failed after an upload failure: $cause")
+            kaliumLogger.w("Abort multipart upload failed after an upload failure: ${cause.diagnosticChain()}")
         }
     }
 

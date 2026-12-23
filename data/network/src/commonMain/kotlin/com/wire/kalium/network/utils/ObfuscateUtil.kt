@@ -96,9 +96,9 @@ private const val MASKED_SEGMENT = "{}"
 /** The segment after `push/tokens` is the device push token, a credential, so it is fully masked. */
 private val PUSH_TOKENS_PATH = listOf("push", "tokens")
 
-/** `meeting/{domain}/{key}/{code}`: the link key and code are credentials, so both are fully masked. */
-private const val LINK_PATH = "meeting"
-private const val LINK_CODE_POSITION = 3
+/** `meeting/{domain}/{}/{}`: the two segments after the domain are fully masked. */
+private const val MASKED_PAIR_PATH = "meeting"
+private const val MASKED_PAIR_END = 3
 
 /** Query keys whose value is content, or a credential not covered by [sensitiveLogKeys] or a `token` key. Masked in full. */
 private val maskedQueryKeys = setOf("code", "key", "sig", "signature", "q", "email", "phone", "handle")
@@ -110,8 +110,8 @@ private val idQueryKeys = setOf("client", "client_id", "since", "sync_marker")
  * Returns the URL in a form that is safe to log in every build: `host/path?query`.
  * The host, the domains and the path words are not secret, so they stay in clear. What a rule covers is masked:
  * - A path segment shaped like an ID (UUID, client ID, asset key) keeps its first 7 characters, then `***`.
- *   In a `uuid@domain` segment the domain stays in clear. The push token in `push/tokens/{token}` and the key and code in
- *   `meeting/{domain}/{key}/{code}` are fully masked.
+ *   In a `uuid@domain` segment the domain stays in clear. Credential segments, such as the push token in
+ *   `push/tokens/{token}`, are fully masked.
  * - A query value is masked when its key is a credential (`code`, `key`, `password`, `access_token`, ...) or content
  *   (`q`, `email`, ...) or contains `token`. It gets the ID hint when its key is an ID (`client`, `since`, ...) or the value is a UUID.
  *   Every other value, such as `size`, `page` or `cursor`, stays in clear.
@@ -154,7 +154,7 @@ fun obfuscateUrls(text: String): String = urlInText.replace(text) { match ->
 
 private fun String.obfuscatePathSegment(previous: List<String>): String = when {
     previous.takeLast(PUSH_TOKENS_PATH.size) == PUSH_TOKENS_PATH -> MASKED_SEGMENT
-    LINK_PATH in previous.takeLast(LINK_CODE_POSITION).dropLast(1) -> MASKED_SEGMENT
+    MASKED_PAIR_PATH in previous.takeLast(MASKED_PAIR_END).dropLast(1) -> MASKED_SEGMENT
     '@' in this -> substringBefore('@').obfuscatePathSegment(previous) + "@" + substringAfter('@').encodeURLParameter()
     isIdShaped() -> idHint(MASKED_SEGMENT)
     else -> encodeURLParameter()
