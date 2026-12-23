@@ -43,15 +43,7 @@ class KaliumKtorCustomLoggingTest {
     @Test
     fun requestHeadersHideAuthenticationAndCookies() = runTest {
         val writer = RecordingLogWriter()
-        val client = HttpClient(MockEngine { respond(content = "", status = HttpStatusCode.OK) }) {
-            install(KaliumKtorCustomLogging) {
-                level = LogLevel.HEADERS
-                kaliumLogger = KaliumLogger(
-                    config = KaliumLogger.Config(KaliumLogLevel.VERBOSE, listOf(writer)),
-                    tag = "NetworkTest"
-                )
-            }
-        }
+        val client = loggingClient(writer)
 
         try {
             client.get("https://api.example.test/assets/file") {
@@ -80,7 +72,7 @@ class KaliumKtorCustomLoggingTest {
     @Test
     fun responseHeadersHideSignedRedirectAndSensitiveValues() = runTest {
         val writer = RecordingLogWriter()
-        val client = HttpClient(MockEngine {
+        val client = loggingClient(writer) {
             respond(
                 content = "",
                 status = HttpStatusCode.Found,
@@ -91,15 +83,6 @@ class KaliumKtorCustomLoggingTest {
                     "X-Request-Id" to listOf("safe-id")
                 )
             )
-        }) {
-            followRedirects = false
-            install(KaliumKtorCustomLogging) {
-                level = LogLevel.HEADERS
-                kaliumLogger = KaliumLogger(
-                    config = KaliumLogger.Config(KaliumLogLevel.VERBOSE, listOf(writer)),
-                    tag = "NetworkTest"
-                )
-            }
         }
 
         try {
@@ -112,6 +95,30 @@ class KaliumKtorCustomLoggingTest {
             assertEquals("***", headers["Authentication-Info"]?.jsonPrimitive?.content)
             assertEquals("safe-id", headers["X-Request-Id"]?.jsonPrimitive?.content)
             assertFalse(responseLog.contains("secret-"))
+        } finally {
+            client.close()
+        }
+    }
+
+    @Test
+    fun givenFederatedRequest_whenLogging_thenEndpointKeepsHostAndDomainAndHintsIds() = runTest {
+        val writer = RecordingLogWriter()
+        val domain = "acme-corp.com"
+        val userId = "9a1d6c0e-3b5f-4c5e-8f2a-1e0f7b6d4c3a"
+        val client = loggingClient(writer)
+
+        try {
+            client.get("https://nginz-https.$domain/v9/users/$domain/$userId?client=5f2b9e7c4d1a")
+            val logs = listOf(
+                writer.messages.single { it.startsWith("REQUEST: ") }.removePrefix("REQUEST: "),
+                writer.messages.single { it.startsWith("RESPONSE: ") }.removePrefix("RESPONSE: ")
+            )
+
+            logs.forEach { log ->
+                assertEquals("nginz-https.$domain/v9/users/$domain/9a1d6c0***?client=5f2b9e7***", Json.parseToJsonElement(log).jsonObject["endpoint"]?.jsonPrimitive?.content)
+                assertFalse(log.contains(userId))
+                assertFalse(log.contains("5f2b9e7c4d1a"))
+            }
         } finally {
             client.close()
         }
@@ -210,7 +217,11 @@ class KaliumKtorCustomLoggingTest {
         }
     }
 
-    private fun loggingClient(writer: RecordingLogWriter, handler: MockRequestHandler) = HttpClient(MockEngine(handler)) {
+    private fun loggingClient(
+        writer: LogWriter,
+        handler: MockRequestHandler = { respond(content = "", status = HttpStatusCode.OK) }
+    ) = HttpClient(MockEngine(handler)) {
+        followRedirects = false
         install(KaliumKtorCustomLogging) {
             level = LogLevel.HEADERS
             kaliumLogger = KaliumLogger(

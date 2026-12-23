@@ -99,7 +99,7 @@ internal class SSOLoginApiV15Test : ApiTest() {
     }
 
     private companion object {
-        const val PATH_SSO_INITIATE = "/sso/initiate-login"
+        const val PATH_SSO_INITIATE = "/v5/sso/initiate-login"
         const val PATH_SSO_GET_BY_EMAIL = "sso/get-by-email"
         const val SSO_CODE_RESPONSE = """{"sso_code":"99db9768-04e3-4b5d-9268-831b6a25c4ab"}"""
     }

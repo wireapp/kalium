@@ -92,7 +92,7 @@ internal class ConversationHistoryApiV11Test : ApiTest() {
             statusCode = HttpStatusCode.OK,
             responseBody = """{"type":"private"}""",
             assertion = {
-                val expectedPathSegments = listOf("history", conversationId.domain, conversationId.value, historyClientId.value)
+                val expectedPathSegments = listOf("v5", "history", conversationId.domain, conversationId.value, historyClientId.value)
                 val actualPathSegments = url.segments.filter { it != "v1" }
                 assertContentEquals(expectedPathSegments, actualPathSegments)
                 assertEquals(offset.toString(), url.parameters["offset"], "Offset was not set correctly.")

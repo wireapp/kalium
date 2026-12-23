@@ -73,6 +73,18 @@ class SessionManagerTest {
     }
 
     @Test
+    fun givenNotFoundOnRefresh_whenRefreshingToken_thenFailWithoutLogout() = runTest {
+        val (arrangement, sessionManager) = arrange {
+            withTokenRefresherResult(Either.Left(NetworkFailure.ServerMiscommunication(TestNetworkException.notFound)))
+        }
+
+        assertFailsWith<FailureToRefreshTokenException> {
+            sessionManager.updateToken(arrangement.accessTokenApi, "refresh-token")
+        }
+        assertEquals(emptyList(), arrangement.logoutReasons)
+    }
+
+    @Test
     fun givenInvalidCredentialsOnRefresh_whenRefreshingToken_thenShouldExpireSessionWithoutRetryableFailure() = runTest {
         val failure = NetworkFailure.ServerMiscommunication(TestNetworkException.invalidCredentials)
         val (arrangement, sessionManager) = arrange {

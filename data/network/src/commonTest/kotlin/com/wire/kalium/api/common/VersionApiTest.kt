@@ -38,13 +38,13 @@ internal class VersionApiTest : ApiTest() {
 
     @Test
     fun givenSuccessResponse_whenFetchingSupportedRemoteVersion_thenRequestIsConfigureCorrectly() = runTest {
-        val expected = ServerConfigDTO.MetaData(true, ApiVersionDTO.Valid(1), "wire.com")
+        val expected = ServerConfigDTO.MetaData(true, ApiVersionDTO.Valid(5), "wire.com")
         val httpClient = mockUnauthenticatedNetworkClient(
             responseBody = VersionInfoDTOJson.valid.rawJson,
             statusCode = HttpStatusCode.OK,
             assertion = {
                 assertJson()
-                assertPathEqual("/api-version")
+                assertEquals("/api-version", url.encodedPath)
                 assertGet()
                 assertNoQueryParams()
             }
@@ -58,14 +58,14 @@ internal class VersionApiTest : ApiTest() {
     }
 
     @Test
-    fun givenDevelopmentApiEnabled_whenFetchingSupportedRemoteVersion_thenResultIsApiVersion2() = runTest {
-        val expected = ServerConfigDTO.MetaData(true, ApiVersionDTO.Valid(2), "wire.com")
+    fun givenDevelopmentApiEnabled_whenFetchingSupportedRemoteVersion_thenResultIsApiVersion6() = runTest {
+        val expected = ServerConfigDTO.MetaData(true, ApiVersionDTO.Valid(6), "wire.com")
         val httpClient = mockUnauthenticatedNetworkClient(
             responseBody = VersionInfoDTOJson.valid.rawJson,
             statusCode = HttpStatusCode.OK,
             assertion = {
                 assertJson()
-                assertPathEqual("/api-version")
+                assertEquals("/api-version", url.encodedPath)
                 assertGet()
                 assertNoQueryParams()
             }
@@ -79,8 +79,8 @@ internal class VersionApiTest : ApiTest() {
     }
 
     @Test
-    fun given404Response_whenFetchingSupportedRemoteVersion_thenResultIsApiVersion0AndFederationFalse() = runTest {
-        val expected = ServerConfigDTO.MetaData(false, ApiVersionDTO.Valid(0), null)
+    fun given404Response_whenFetchingSupportedRemoteVersion_thenResultIsUnknownAndFederationFalse() = runTest {
+        val expected = ServerConfigDTO.MetaData(false, ApiVersionDTO.Invalid.Unknown, null)
         val httpClient = mockUnauthenticatedNetworkClient(
             responseBody = "",
             statusCode = HttpStatusCode.NotFound

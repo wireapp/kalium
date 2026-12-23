@@ -43,13 +43,15 @@ import kotlin.concurrent.withLock
 internal class PooledJdbcSqliteDriver(
     private val openConnection: () -> Connection,
     maxReaders: Int,
+    private val openExisting: (() -> Connection)? = null,
 ) : JdbcDriver() {
 
-    private val writer: Connection = openConnection()
+    // Access only under writerLock. A retired writer is replaced on the next borrow, never by retrying a transaction.
+    private var writer: Connection? = openConnection()
     private val writerLock = ReentrantLock()
     private val readers: ReaderPool? = if (maxReaders > 0) {
         ReaderPool(maxReaders) {
-            openConnection().closeOnFailure { reader ->
+            (openExisting ?: openConnection)().closeOnFailure { reader ->
                 reader.runStatement("PRAGMA query_only = 1")
                 reader
             }
@@ -66,11 +68,13 @@ internal class PooledJdbcSqliteDriver(
     override fun getConnection(): Connection {
         check(!isClosed) { "The database driver is closed" }
         acquireWriter()
-        if (isClosed) {
+        try {
+            check(!isClosed) { "The database driver is closed" }
+            return writer ?: checkNotNull(openExisting).invoke().also { writer = it }
+        } catch (@Suppress("TooGenericExceptionCaught") failure: Throwable) {
             writerLock.unlock()
-            error("The database driver is closed")
+            throw failure
         }
-        return writer
     }
 
     override fun closeConnection(connection: Connection) {
@@ -112,9 +116,12 @@ internal class PooledJdbcSqliteDriver(
         try {
             rollbackIfActive()
         } catch (@Suppress("TooGenericExceptionCaught") failure: Throwable) {
-            // The writer may still be inside the failed transaction, so it can't be reused.
-            this@PooledJdbcSqliteDriver.isClosed = true
-            runCatching { this.close() }.onFailure(failure::addSuppressed)
+            // A new connection cannot restore attachments. A failed close may leave the old transaction active.
+            val closed = runCatching { this.close() }.onFailure(failure::addSuppressed).isSuccess
+            if (closed) writer = null
+            if (!closed || openExisting == null || attachedDatabases.get() != 0) {
+                this@PooledJdbcSqliteDriver.isClosed = true
+            }
             throw failure
         }
     }
@@ -183,7 +190,7 @@ internal class PooledJdbcSqliteDriver(
             isClosed = true
             // A reader callback can need the writer, so drain readers before taking it.
             val idleReaders = readers?.drain().orEmpty()
-            writerLock.withLock { closeAll(idleReaders + writer) }
+            writerLock.withLock { closeAll(idleReaders + listOfNotNull(writer)) }
         }
     }
 

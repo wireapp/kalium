@@ -43,7 +43,10 @@ kotlin {
                 implementation(libs.okio.core)
                 implementation(libs.sqldelight.androidxPaging)
                 api(libs.paging.common)
-                implementation(libs.wire.cells.sdk)
+                implementation(libs.wire.cells.sdk.get().let { "${it.module}:${it.versionConstraint.requiredVersion}" }) {
+                    // Unused by the SDK, and it would let an engine-less HttpClient pick CIO (wireapp/cells-sdk-kmp#6).
+                    exclude(group = "io.ktor", module = "ktor-client-cio-jvm")
+                }
             }
         }
         val commonTest by getting {

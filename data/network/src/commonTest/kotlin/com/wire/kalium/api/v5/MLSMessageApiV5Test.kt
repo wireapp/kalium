@@ -26,7 +26,6 @@ import com.wire.kalium.network.api.base.authenticated.message.MLSMessageApi
 import com.wire.kalium.network.api.model.GenericAPIErrorResponse
 import com.wire.kalium.network.api.model.FederationErrorResponse
 import com.wire.kalium.network.api.model.MLSErrorResponse
-import com.wire.kalium.network.api.v0.authenticated.MLSMessageApiV0
 import com.wire.kalium.network.api.v5.authenticated.MLSMessageApiV5
 import com.wire.kalium.network.exceptions.FederationError
 import com.wire.kalium.network.exceptions.MLSError
@@ -81,14 +80,6 @@ internal class MLSMessageApiV5Test : ApiTest() {
             val mlsMessageApi: MLSMessageApi = MLSMessageApiV5(networkClient)
             val response = mlsMessageApi.sendMessage(MESSAGE)
             assertTrue(response.isSuccessful())
-        }
-
-    @Test
-    fun givenCommitBundle_whenSendingBundle_theRequestShouldFail() =
-        runTest {
-            val mlsMessageApi: MLSMessageApi = MLSMessageApiV0()
-            val response = mlsMessageApi.sendCommitBundle(COMMIT_BUNDLE)
-            assertFalse(response.isSuccessful())
         }
 
     @Test

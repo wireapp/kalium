@@ -21,7 +21,7 @@ package com.wire.kalium.network.api.v5.authenticated
 import com.wire.kalium.network.AuthenticatedNetworkClient
 import com.wire.kalium.network.api.authenticated.message.SendMLSMessageResponse
 import com.wire.kalium.network.api.base.authenticated.message.MLSMessageApi
-import com.wire.kalium.network.api.v4.authenticated.MLSMessageApiV4
+import com.wire.kalium.network.exceptions.APINotSupported
 import com.wire.kalium.network.serialization.Mls
 import com.wire.kalium.network.utils.NetworkResponse
 import com.wire.kalium.network.utils.wrapRequest
@@ -32,7 +32,7 @@ import io.ktor.http.contentType
 
 internal open class MLSMessageApiV5 internal constructor(
     private val authenticatedNetworkClient: AuthenticatedNetworkClient
-) : MLSMessageApiV4() {
+) : MLSMessageApi {
     private val httpClient get() = authenticatedNetworkClient.httpClient
 
     override suspend fun sendMessage(message: ByteArray): NetworkResponse<SendMLSMessageResponse> =
@@ -50,6 +50,23 @@ internal open class MLSMessageApiV5 internal constructor(
                 contentType(ContentType.Message.Mls)
             }
         }
+
+    override suspend fun sendTargetedMessage(batch: MLSMessageApi.TargetedMessageBatch): NetworkResponse<SendMLSMessageResponse> =
+        NetworkResponse.Error(
+            APINotSupported("MLS: sendTargetedMessage api is only available on API V19")
+        )
+
+    override suspend fun sendTransientMessage(message: MLSMessageApi.TransientMessage): NetworkResponse<SendMLSMessageResponse> =
+        NetworkResponse.Error(
+            APINotSupported("MLS: sendTransientMessage api is only available on API V19")
+        )
+
+    override suspend fun sendTransientTargetedMessage(
+        batch: MLSMessageApi.TargetedMessageBatch
+    ): NetworkResponse<SendMLSMessageResponse> =
+        NetworkResponse.Error(
+            APINotSupported("MLS: sendTransientTargetedMessage api is only available on API V19")
+        )
 
     private companion object {
         const val PATH_COMMIT_BUNDLES = "mls/commit-bundles"

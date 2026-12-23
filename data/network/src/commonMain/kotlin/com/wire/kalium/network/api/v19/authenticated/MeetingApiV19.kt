@@ -12,7 +12,7 @@ import com.wire.kalium.network.api.authenticated.meeting.CreateMeetingRequest
 import com.wire.kalium.network.api.authenticated.meeting.UpdateMeetingRequest
 import com.wire.kalium.network.api.authenticated.meeting.UpsertMeetingResponse
 import com.wire.kalium.network.api.model.MeetingId
-import com.wire.kalium.network.api.v18.authenticated.MeetingApiV18
+import com.wire.kalium.network.api.v17.authenticated.MeetingApiV17
 import com.wire.kalium.network.utils.NetworkResponse
 import com.wire.kalium.network.utils.wrapRequest
 import io.ktor.client.request.parameter
@@ -24,7 +24,7 @@ import io.ktor.http.appendPathSegments
 
 internal class MeetingApiV19 internal constructor(
     authenticatedNetworkClient: AuthenticatedNetworkClient
-) : MeetingApiV18(authenticatedNetworkClient) {
+) : MeetingApiV17(authenticatedNetworkClient) {
     override suspend fun createNewMeeting(request: CreateMeetingRequest): NetworkResponse<UpsertMeetingResponse> = wrapRequest {
         httpClient.post(PATH_MEETINGS) { setBody(request) }
     }

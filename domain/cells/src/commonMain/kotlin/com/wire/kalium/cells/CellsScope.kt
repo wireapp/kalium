@@ -206,7 +206,7 @@ public class CellsScope(
     /**
      * A dedicated minimalist HttpClient for downloads
      */
-    public val downloadHttpClient: HttpClient = HttpClient {
+    public val downloadHttpClient: HttpClient = HttpClient(cellsClient.engine) {
         followRedirects = true
         install(HttpRedirect) {
             checkHttpMethod = false
@@ -221,7 +221,7 @@ public class CellsScope(
     }
 
     private val cellAwsClient: CellsAwsClient by lazy {
-        cellsAwsClient(cellsCredentialsProvider, sessionManager, accessTokenApi)
+        cellsAwsClient(cellsClient.engine, cellsCredentialsProvider, sessionManager, accessTokenApi)
     }
 
     private val nodeServiceApiMutex = Mutex()

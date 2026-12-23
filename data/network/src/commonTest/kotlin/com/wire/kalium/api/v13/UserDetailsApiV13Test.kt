@@ -22,8 +22,7 @@ import com.wire.kalium.api.json.model.QualifiedIDSamples
 import com.wire.kalium.mocks.responses.ListUsersResponseJson
 import com.wire.kalium.network.api.base.authenticated.userDetails.UserDetailsApi
 import com.wire.kalium.network.api.model.UserTypeDTO
-import com.wire.kalium.network.api.v12.authenticated.UserDetailsApiV12
-import com.wire.kalium.network.api.v13.authenticated.UserDetailsApiV13
+import com.wire.kalium.network.api.v5.authenticated.UserDetailsApiV5
 import com.wire.kalium.network.utils.isSuccessful
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -47,7 +46,7 @@ internal class UserDetailsApiV13Test : ApiTest() {
                 assertPathEqual("${PATH_USERS}/${QualifiedIDSamples.one.domain}/${QualifiedIDSamples.one.value}")
             }
         )
-        val userDetailsApi: UserDetailsApi = UserDetailsApiV13(httpClient)
+        val userDetailsApi: UserDetailsApi = UserDetailsApiV5(httpClient)
         val result = userDetailsApi.getUserInfo(QualifiedIDSamples.one)
         assertTrue(result.isSuccessful())
         assertNotNull(result.value.type)
@@ -65,7 +64,7 @@ internal class UserDetailsApiV13Test : ApiTest() {
                 assertPathEqual("${PATH_USERS}/${QualifiedIDSamples.one.domain}/${QualifiedIDSamples.one.value}")
             }
         )
-        val userDetailsApi: UserDetailsApi = UserDetailsApiV12(httpClient)
+        val userDetailsApi: UserDetailsApi = UserDetailsApiV5(httpClient)
         val result = userDetailsApi.getUserInfo(QualifiedIDSamples.one)
         assertTrue(result.isSuccessful())
         assertNotNull(result.value.type)
@@ -83,7 +82,7 @@ internal class UserDetailsApiV13Test : ApiTest() {
                 assertPathEqual("${PATH_USERS}/${QualifiedIDSamples.one.domain}/${QualifiedIDSamples.one.value}")
             }
         )
-        val userDetailsApi: UserDetailsApi = UserDetailsApiV12(httpClient)
+        val userDetailsApi: UserDetailsApi = UserDetailsApiV5(httpClient)
         val result = userDetailsApi.getUserInfo(QualifiedIDSamples.one)
         assertTrue(result.isSuccessful())
         assertNotNull(result.value.type)
@@ -101,7 +100,7 @@ internal class UserDetailsApiV13Test : ApiTest() {
                 assertPathEqual("${PATH_USERS}/${QualifiedIDSamples.one.domain}/${QualifiedIDSamples.one.value}")
             }
         )
-        val userDetailsApi: UserDetailsApi = UserDetailsApiV12(httpClient)
+        val userDetailsApi: UserDetailsApi = UserDetailsApiV5(httpClient)
         val result = userDetailsApi.getUserInfo(QualifiedIDSamples.one)
         assertTrue(result.isSuccessful())
     }

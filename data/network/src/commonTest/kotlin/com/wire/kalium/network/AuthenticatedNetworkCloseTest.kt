@@ -20,7 +20,7 @@ package com.wire.kalium.network
 
 import com.wire.kalium.api.ApiTest
 import com.wire.kalium.api.TEST_BACKEND_CONFIG
-import com.wire.kalium.network.api.v0.authenticated.AccessTokenApiV0
+import com.wire.kalium.network.api.v5.authenticated.AccessTokenApiV5
 import com.wire.kalium.network.networkContainer.AuthenticatedHttpClientProviderImpl
 import com.wire.kalium.network.utils.MockWebSocketSession
 import io.ktor.client.HttpClient
@@ -202,7 +202,7 @@ internal class AuthenticatedNetworkCloseTest : ApiTest() {
 
     private fun provider(engine: HttpClientEngine, ownsEngine: Boolean = true) = AuthenticatedHttpClientProviderImpl(
         sessionManager = TEST_SESSION_MANAGER,
-        accessTokenApi = { AccessTokenApiV0(it) },
+        accessTokenApi = { AccessTokenApiV5(it) },
         engine = engine,
         ownsEngine = ownsEngine,
         webSocketSessionProvider = null,

@@ -100,6 +100,9 @@ interface CallSignalStore {
     /** [atMillis] is taken before native enqueue, so a close callback raised by that enqueue covers the signal. */
     suspend fun submitted(id: String, generation: String, atMillis: Long = Clock.System.now().toEpochMilliseconds())
 
+    /** Retire older ringing entries only when the callback matches a newer start. */
+    suspend fun retireSupersededIncoming(reference: IncomingCallReference) = Unit
+
     suspend fun incoming(
         reference: IncomingCallReference,
         ring: Boolean,
@@ -272,6 +275,15 @@ class CallSignalJournal(private val database: UserDatabaseBuilder) : CallSignalS
             )
         )
         true
+    }
+
+    override suspend fun retireSupersededIncoming(reference: IncomingCallReference) {
+        database.writeMessageEffects {
+            val state = read(metadata)
+            val source = state.signals.incomingCallSource(reference) ?: return@writeMessageEffects
+            val presentations = state.retiringOlderPresentations(source)
+            if (presentations != state.presentations) write(metadata, state.copy(presentations = presentations))
+        }
     }
 
     @Suppress("CyclomaticComplexMethod") // Keep presentation selection in one database transaction.
@@ -450,7 +462,21 @@ private fun CallSignalRecord.requestSession(type: String): String? = runCatching
     json["sessid"]?.jsonPrimitive?.takeIf { it.isString }?.content?.takeIf { it.isNotBlank() }
 }.getOrNull()
 
+private fun CallSignalJournalState.retiringOlderPresentations(source: CallSignalRecord): List<CallPresentationRecord> {
+    if (presentations.any { it.id == source.id && it.endReason != null }) return presentations
+    return presentations.map { previous ->
+        val sameConversation = previous.conversationValue == source.conversationValue &&
+            previous.conversationDomain == source.conversationDomain
+        if (previous.ringing && sameConversation && previous.startTimeMillis < source.timeMillis) {
+            previous.copy(ringing = false, endReason = SUPERSEDED_REASON)
+        } else {
+            previous
+        }
+    }
+}
+
 private const val MILLISECONDS_PER_SECOND = 1000L
+private const val SUPERSEDED_REASON = 0 // AVS WCALL_REASON_NORMAL
 private const val CANCELLED_REASON = 4 // AVS WCALL_REASON_CANCELED
 
 /** Session identity is used only to associate a terminal notification with its stored start. */

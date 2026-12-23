@@ -36,6 +36,7 @@ public abstract class UserStorageProvider {
         private val owners = if (trackOwners) mutableSetOf<Any>() else null
 
         val wasClosed: Boolean get() = owners != null && storage.database.isClosed
+        val isWiping: Boolean get() = owners != null && storage.database.isWiping
 
         fun acquire(owner: Any) {
             owners?.add(owner)
@@ -59,7 +60,8 @@ public abstract class UserStorageProvider {
             ProviderCacheScope.LOCAL -> ConcurrentMutableMap()
         }
 
-    public fun get(userId: UserId): UserStorage? = providerUserStorageCache[userId]?.takeUnless { it.wasClosed }?.storage
+    public fun get(userId: UserId): UserStorage? =
+        providerUserStorageCache[userId]?.takeUnless { it.wasClosed || it.isWiping }?.storage
 
     public fun getOrCreate(
         userId: UserId,
@@ -67,7 +69,11 @@ public abstract class UserStorageProvider {
         shouldEncryptData: Boolean = true,
         dbInvalidationControlEnabled: Boolean,
     ): UserStorage = providerUserStorageCache.block { cache ->
-        val entry = cache[userId]?.takeUnless { it.wasClosed } ?: Entry(
+        val cached = cache[userId]
+        val live = cached?.takeUnless { it.wasClosed }
+        // Check after observing closure. Never replace the cache entry while nuke is still deleting the file.
+        check(cached?.isWiping != true && live?.wasClosed != true) { "The user database is being wiped" }
+        val entry = live ?: Entry(
             create(userId, shouldEncryptData, platformUserStorageProperties, dbInvalidationControlEnabled),
             trackOwners(platformUserStorageProperties)
         ).also { cache[userId] = it }
@@ -87,7 +93,7 @@ public abstract class UserStorageProvider {
     // A shared database stays open until its last owner releases it.
     public fun remove(userId: UserId): UserStorage? = providerUserStorageCache.block { cache ->
         val entry = cache[userId] ?: return@block null
-        if (entry.canEvictAfterRelease(owner)) cache.remove(userId)?.storage else null
+        if (entry.canEvictAfterRelease(owner) && !entry.isWiping) cache.remove(userId)?.storage else null
     }
 }
 

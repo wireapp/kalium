@@ -24,7 +24,7 @@ import com.wire.kalium.network.api.authenticated.notification.EventContentDTO
 import com.wire.kalium.network.api.model.AdminlessConversationErrorResponse
 import com.wire.kalium.network.api.model.ConversationId
 import com.wire.kalium.network.api.model.UserId
-import com.wire.kalium.network.api.v15.authenticated.ConversationApiV15
+import com.wire.kalium.network.api.v10.authenticated.ConversationApiV10
 import com.wire.kalium.network.exceptions.AdminlessConversationError
 import com.wire.kalium.network.utils.NetworkResponse
 import com.wire.kalium.network.utils.mapSuccess
@@ -34,7 +34,7 @@ import io.ktor.http.HttpStatusCode
 
 internal open class ConversationApiV16 internal constructor(
     authenticatedNetworkClient: AuthenticatedNetworkClient
-) : ConversationApiV15(authenticatedNetworkClient) {
+) : ConversationApiV10(authenticatedNetworkClient) {
 
     override suspend fun removeMember(
         userId: UserId,
