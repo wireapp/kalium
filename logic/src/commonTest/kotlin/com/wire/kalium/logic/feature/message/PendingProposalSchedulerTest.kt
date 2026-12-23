@@ -405,6 +405,19 @@ class PendingProposalSchedulerTest {
         assertEquals(listOf(0L, 5_000L), attempts.map { it - start })
     }
 
+    @Test
+    fun givenSubconversationCommitWouldRemoveSelf_whenCommitting_thenTheProposalIsDroppedWithoutRetrying() = runTest {
+        val (arrangement, attempts) = arrangeFailingSubconversationCommit { Either.Left(MLSFailure.CommitRemovesSelf) }
+
+        arrangement.incrementalSyncRepository.updateIncrementalSyncState(IncrementalSyncStatus.Live)
+        advanceTimeBy(20.minutes)
+
+        assertEquals(1, attempts.size)
+        verifySuspend(VerifyMode.exactly(1)) {
+            arrangement.subgroupProposals.acknowledge(Arrangement.leaveRequestedProposal().copy(leaveRequested = false))
+        }
+    }
+
     private suspend fun TestScope.arrangeFailingSubconversationCommit(
         failure: () -> Either<CoreFailure, Unit>
     ): Pair<Arrangement, MutableList<Long>> {

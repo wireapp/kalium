@@ -220,4 +220,6 @@ private fun Throwable?.isConversationNotFoundError() =
 private fun CoreFailure.isUnrecoverableProposalFailure() =
     this is MLSFailure.ConversationNotFound ||
         this is MLSFailure.StaleProposal ||
+        // Only the remaining members can commit the removal of this client.
+        this is MLSFailure.CommitRemovesSelf ||
         this is NetworkFailure.ServerMiscommunication && kaliumException.isConversationNotFoundError()

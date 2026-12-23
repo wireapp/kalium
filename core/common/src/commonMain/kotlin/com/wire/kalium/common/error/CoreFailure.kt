@@ -243,6 +243,9 @@ sealed interface MLSFailure : CoreFailure {
     data object ConversationDoesNotSupportMLS : MLSFailure
     data object StaleProposal : MLSFailure
     data object StaleCommit : MLSFailure
+
+    /** The pending proposals include the removal of this client, which MLS doesn't allow it to commit. */
+    data object CommitRemovesSelf : MLSFailure
     data object InternalErrors : MLSFailure
     data object Disabled : MLSFailure
     data object CommitForMissingProposal : MLSFailure
