@@ -9,6 +9,10 @@ CREATE TABLE Events (
     is_live INTEGER NOT NULL DEFAULT 0
 );
 
+-- Processed events stay in this table until the next WebSocket connection. Without this index, every new event
+-- scans all of them, so the cost per event keeps growing for as long as the connection stays open.
+CREATE INDEX events_unprocessed_index ON Events(id) WHERE is_processed = 0;
+
 insertOrIgnoreEvent:
 INSERT OR IGNORE INTO Events(event_id, is_processed, payload, is_live, transient)
 VALUES (:event_id, :is_processed, :payload, :is_live, :transient);
