@@ -1,6 +1,6 @@
 # 20. Log data policy
 
-Date: 2026-11-25. Revised 2026-12-16: hosts, domains and URL paths are logged in clear.
+Date: 2026-11-25. Revised 2026-12-16: hosts, domains and URL paths are logged in clear. Revised 2026-12-23: URLs in the messages of failed API calls are masked.
 
 ## Status
 
@@ -23,9 +23,9 @@ A log line follows the rule for each kind of data it carries.
 | Credentials: tokens, push tokens, guest link `code` and `key`, signatures, passwords, `access_token` | Never. Fully masked (`***` or `{}`), no hint. |
 | IDs: user, conversation, client, team | The first 7 characters, then `***` (`9a1d6c0***`). In a qualified ID (`uuid@domain`) only the UUID is hinted. |
 | Backend hosts and domains, Wire-owned or customer, also inside paths and qualified IDs | In clear. They name a server, not a person. |
-| URL paths | In clear. An ID-shaped segment (UUID, client ID) gets the ID hint. A credential segment, such as the push token in `push/tokens/{token}`, is fully masked. |
+| URL paths | In clear. An ID-shaped segment (UUID, client ID) gets the ID hint. A credential segment, such as the push token in `push/tokens/{token}` or the key and code of a link, is fully masked. |
 | Query values | In clear by default, such as `size`, `page` and `cursor`. Credential keys (tokens, signatures, `access_token`, guest link `code` and `key`, push tokens) are fully masked, with no hint. ID keys and ID-shaped values (`client`, `since` holding a notification ID) get the ID hint. Content (emails, phone numbers, handles) is masked. |
-| Exception messages | HTTP failure logs show the exception class only. Other exception logs keep the full message for now. |
+| Exception messages | HTTP failure logs show the exception class only. Logs of a failed API call keep the message and stack trace, with each URL in them reduced to its host and path under the rules above and its whole query masked. Other exception logs keep the full message for now. |
 | Content: message text, file names, file paths, emails, phone numbers, handles | Never, not even a hint. Log a type, size or count instead. |
 | Event names, error codes, counts, durations | Allowed. |
 
@@ -36,7 +36,7 @@ after:  nginz-https.acme-corp.com/v9/users/acme-corp.com/9a1d6c0***?client=5f2b9
 
 Rules that apply to every row:
 
-- The table applies to every level, sink, tag, structured attribute and exception. One exception for now: exception messages outside HTTP failure logs are logged in full, and they can hold file paths or other content. A later change brings them under the content row and revises this ADR.
+- The table applies to every level, sink, tag, structured attribute and exception. One exception for now: exception messages outside HTTP failure logs and failed API calls are logged in full, and they can hold file paths or other content. A later change brings them under the content row and revises this ADR.
 - Every build follows the table, including `alpha` and `beta`. They are internal builds on the production backend, and they may log and send to DataDog, but their log content follows the same rules. Kalium does not know the build type. A rule that lets one build type log more needs a revision of this ADR, and credentials stay masked.
 - Hints are prefixes of the real value, so they are stable across installs and log lines.
 - A value no longer than its hint is fully masked, because the hint would show all of it.

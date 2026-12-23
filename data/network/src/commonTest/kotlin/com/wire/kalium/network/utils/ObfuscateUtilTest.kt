@@ -92,6 +92,12 @@ class ObfuscateUtilTest {
     )
 
     @Test
+    fun givenLinkCredentialsInPath_whenObfuscatingPath_thenTheyAreFullyMasked() = assertLoggedPaths(
+        "v19/meeting/acme-corp.com/sample-Key/sample-Code/join" to "v19/meeting/acme-corp.com/{}/{}/join",
+        "v19/meetings/acme-corp.com/$UUID/invitations/delete" to "v19/meetings/acme-corp.com/9a1d6c0***/invitations/delete",
+    )
+
+    @Test
     fun givenTokensSegmentOutsidePush_whenObfuscatingPath_thenTheNextSegmentStaysInClear() = assertLoggedPaths(
         "v9/oauth/tokens/some-word" to "v9/oauth/tokens/some-word",
         "v9/tokens/some-word" to "v9/tokens/some-word",
