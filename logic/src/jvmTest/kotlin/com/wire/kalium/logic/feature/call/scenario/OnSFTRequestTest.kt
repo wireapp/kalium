@@ -190,8 +190,9 @@ class OnSFTRequestTest {
         val (_, onSFTRequest) = Arrangement(testScope)
             .withConnectToSFTResult("result".toByteArray().right())
             .arrange()
-        val content = """{"sample-secret-sdp":"x"}"""
-        val memory = Memory((content.length + 1).toLong())
+        val content = """{"sample-secret-sdp":"é"}"""
+        val byteCount = content.encodeToByteArray().size
+        val memory = Memory((byteCount + 1).toLong())
         memory.setString(0, content, CallManagerImpl.UTF8_ENCODING)
 
         val logs = captureCallingLogs {
@@ -199,7 +200,7 @@ class OnSFTRequestTest {
             advanceTimeBy(1.seconds)
         }
 
-        assertContains(logs, "[OnSFTRequest] -> Connecting to SFT Server with data size=${content.length} bytes")
+        assertContains(logs, "[OnSFTRequest] -> Connecting to SFT Server with data size=$byteCount bytes")
         assertContains(logs, "[OnSFTRequest] -> Connected to SFT Server: url")
         assertFalse(logs.any { "sample-secret-sdp" in it })
     }
