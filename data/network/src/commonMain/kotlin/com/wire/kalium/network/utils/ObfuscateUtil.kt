@@ -139,17 +139,47 @@ fun obfuscatePath(url: Url): String {
     return "$hostAndPath?$query"
 }
 
-private val urlInText = Regex("""(?:https?|wss?)://[^\s"<>`]+""", RegexOption.IGNORE_CASE)
+private const val SCHEME_SEPARATOR = "://"
+private val urlSchemes = listOf("https", "http", "wss", "ws")
+private val urlEndChars = charArrayOf(' ', '\t', '\n', '\u000B', '\u000C', '\r', '"', '<', '>', '`')
 
 /**
  * Returns [text], such as an exception message or a stack trace, with each URL in its [obfuscatePath] form.
  * The whole query is masked, because the text can hold a URL that no rule was written for, such as a redirect target.
+ *
+ * It searches for `://` instead of using a regex, because a regex scan of a stack trace takes milliseconds on Kotlin/Native.
  */
-fun obfuscateUrls(text: String): String = urlInText.replace(text) { match ->
-    val url = match.value.trimEnd('.', ',', ';', ':', '\'', ')', ']', '}')
+fun obfuscateUrls(text: String): String {
+    var separator = text.indexOf(SCHEME_SEPARATOR)
+    if (separator < 0) return text
+
+    val result = StringBuilder(text.length)
+    var copiedUntil = 0
+    while (separator >= 0) {
+        val hostStart = separator + SCHEME_SEPARATOR.length
+        val scheme = urlSchemes.firstOrNull { text.startsWith(it, startIndex = separator - it.length, ignoreCase = true) }
+        val urlEnd = if (scheme == null) hostStart else text.indexOfAnyOrEnd(urlEndChars, hostStart)
+        if (scheme != null && urlEnd > hostStart) {
+            val urlStart = separator - scheme.length
+            result.appendRange(text, copiedUntil, urlStart).append(obfuscateFoundUrl(text.substring(urlStart, urlEnd)))
+            copiedUntil = urlEnd
+        }
+        separator = text.indexOf(SCHEME_SEPARATOR, startIndex = urlEnd)
+    }
+    return result.appendRange(text, copiedUntil, text.length).toString()
+}
+
+private fun String.indexOfAnyOrEnd(chars: CharArray, startIndex: Int): Int {
+    val index = indexOfAny(chars, startIndex)
+    return if (index < 0) length else index
+}
+
+/** Masks [found], a URL cut out of a text. Punctuation at its end belongs to the text, so it is kept. */
+private fun obfuscateFoundUrl(found: String): String {
+    val url = found.trimEnd('.', ',', ';', ':', '\'', ')', ']', '}')
     val hostAndPath = runCatching { obfuscatePath(Url(url.substringBefore('?'))) }.getOrDefault(MASKED_VALUE)
     val query = if ('?' in url) "?$MASKED_VALUE" else ""
-    hostAndPath + query + match.value.substring(url.length)
+    return hostAndPath + query + found.substring(url.length)
 }
 
 private fun String.obfuscatePathSegment(previous: List<String>): String = when {
