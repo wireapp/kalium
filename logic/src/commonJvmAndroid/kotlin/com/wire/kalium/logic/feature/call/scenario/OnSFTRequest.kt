@@ -67,7 +67,8 @@ internal class OnSFTRequest(
             }
 
             callingLogger.i("[OnSFTRequest] -> Connecting to SFT Server: $url")
-            callingLogger.i("[OnSFTRequest] -> Connecting to SFT Server with data: $dataString")
+            val dataDescription = dataString?.let { "size=${it.encodeToByteArray().size} bytes" } ?: "null"
+            callingLogger.i("[OnSFTRequest] -> Connecting to SFT Server with data $dataDescription")
 
             dataString?.let {
                 val responseData = callRepository.connectToSFT(
