@@ -1,0 +1,1 @@
+Stopped logging the `WWW-Authenticate` header value when an asset download returns 401, and the SFT request body. The logs now say whether the header was present and how many bytes the request data has. The asset 401 log line now appears on a real HTTP 401.
