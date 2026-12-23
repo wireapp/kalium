@@ -37,12 +37,14 @@ import com.wire.kalium.logic.data.message.PendingSubconversationProposal
 import com.wire.kalium.logic.data.message.PendingSubconversationProposals
 import com.wire.kalium.logic.data.sync.IncrementalSyncRepository
 import com.wire.kalium.logic.data.sync.IncrementalSyncStatus
+import com.wire.kalium.logic.util.ExponentialDurationHelper
 import com.wire.kalium.network.exceptions.KaliumException
 import com.wire.kalium.network.exceptions.isConversationNotFound
 import com.wire.kalium.util.DateTimeUtil
 import com.wire.kalium.util.KaliumDispatcher
 import com.wire.kalium.util.KaliumDispatcherImpl
 import kotlin.coroutines.CoroutineContext
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 import kotlinx.coroutines.CoroutineScope
@@ -119,6 +121,9 @@ internal class PendingProposalSchedulerImpl(
     // Keep retry, native commit and conditional ACK in one cancellation-aware loop.
     private suspend fun consumeScheduled(scheduled: ScheduledProposal) {
         val record = scheduled.subgroup
+        // The record outlives most failures, so one that never clears must not retry at full speed forever.
+        // The delay starts over when sync goes live again or a newer proposal replaces the record.
+        val retryDelay = ExponentialDurationHelper(INITIAL_RETRY_DELAY, MAX_RETRY_DELAY)
         while (true) {
             kotlinx.coroutines.currentCoroutineContext().ensureActive()
             try {
@@ -156,13 +161,13 @@ internal class PendingProposalSchedulerImpl(
                 }
                 if (record == null) break // Preserve the parent conversation scheduler policy.
                 kaliumLogger.w("MLS_SUBGROUP_PROPOSAL stage=retry")
-                delay(5.seconds)
+                delay(retryDelay.next())
             } catch (failure: Exception) {
                 kotlinx.coroutines.currentCoroutineContext().ensureActive()
                 if (record == null) throw failure
                 // SQL/transport exceptions retain the record and do not kill its consumer.
                 kaliumLogger.w("MLS_SUBGROUP_PROPOSAL stage=retry")
-                delay(5.seconds)
+                delay(retryDelay.next())
             }
         }
     }
@@ -203,6 +208,10 @@ internal class PendingProposalSchedulerImpl(
         }
     }
 
+    private companion object {
+        val INITIAL_RETRY_DELAY = 5.seconds
+        val MAX_RETRY_DELAY = 5.minutes
+    }
 }
 
 private fun Throwable?.isConversationNotFoundError() =

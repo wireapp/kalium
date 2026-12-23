@@ -49,6 +49,8 @@ import dev.mokkery.verify.VerifyMode
 import dev.mokkery.verifySuspend
 import kotlin.coroutines.CoroutineContext
 import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 import kotlinx.coroutines.CompletableDeferred
@@ -60,6 +62,7 @@ import kotlinx.coroutines.flow.consumeAsFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -363,6 +366,58 @@ class PendingProposalSchedulerTest {
                 arrangement.subgroupProposals.acknowledge(record)
             }
         }
+
+    @Test
+    fun givenSubconversationCommitKeepsFailing_whenRetrying_thenTheDelayGrowsUpToTheLimit() = runTest {
+        val failures = listOf<() -> Either<CoreFailure, Unit>>(
+            { Either.Left(MLSFailure.ConversationNotFound) },
+            { Either.Left(CoreFailure.Unknown(null)) },
+            { throw IllegalStateException("Storage failed") },
+        )
+        failures.forEach { failure ->
+            val (arrangement, attempts) = arrangeFailingSubconversationCommit(failure)
+            val start = testScheduler.currentTime
+
+            arrangement.incrementalSyncRepository.updateIncrementalSyncState(IncrementalSyncStatus.Live)
+            advanceTimeBy(20.minutes)
+
+            assertEquals(
+                listOf(0, 5, 15, 35, 75, 155, 315, 615, 915).map { it.seconds.inWholeMilliseconds },
+                attempts.map { it - start }
+            )
+            verifySuspend(VerifyMode.not) { arrangement.subgroupProposals.acknowledge(any()) }
+        }
+    }
+
+    @Test
+    fun givenSubconversationCommitIsBackingOff_whenSyncGoesLiveAgain_thenItRetriesRightAwayWithTheShortDelay() = runTest {
+        val (arrangement, attempts) = arrangeFailingSubconversationCommit { Either.Left(CoreFailure.Unknown(null)) }
+        arrangement.incrementalSyncRepository.updateIncrementalSyncState(IncrementalSyncStatus.Live)
+        advanceTimeBy(20.minutes)
+        attempts.clear()
+
+        arrangement.incrementalSyncRepository.updateIncrementalSyncState(IncrementalSyncStatus.Pending)
+        runCurrent()
+        val start = testScheduler.currentTime
+        arrangement.incrementalSyncRepository.updateIncrementalSyncState(IncrementalSyncStatus.Live)
+        advanceTimeBy(10.seconds)
+
+        assertEquals(listOf(0L, 5_000L), attempts.map { it - start })
+    }
+
+    private suspend fun TestScope.arrangeFailingSubconversationCommit(
+        failure: () -> Either<CoreFailure, Unit>
+    ): Pair<Arrangement, MutableList<Long>> {
+        val attempts = mutableListOf<Long>()
+        val (arrangement, _) = Arrangement()
+            .withPendingSubconversationProposal(Arrangement.leaveRequestedProposal().copy(leaveRequested = false))
+            .arrange(testDispatcher(), backgroundScope.coroutineContext)
+        everySuspend { arrangement.mlsConversationRepository.commitPendingProposals(any(), any()) } calls {
+            attempts += testScheduler.currentTime
+            failure()
+        }
+        return arrangement to attempts
+    }
 
     private class Arrangement: CryptoTransactionProviderArrangement by CryptoTransactionProviderArrangementImpl() {
 
