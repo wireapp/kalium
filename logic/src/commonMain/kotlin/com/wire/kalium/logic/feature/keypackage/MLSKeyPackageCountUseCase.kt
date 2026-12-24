@@ -32,10 +32,10 @@ import com.wire.kalium.logic.data.keypackage.KeyPackageLimitsProvider
 import com.wire.kalium.logic.data.keypackage.KeyPackageRepository
 
 /**
- * This use case will return the current number of key packages.
+ * Returns the number of this client's key packages available on the backend.
  */
 public interface MLSKeyPackageCountUseCase {
-    public suspend operator fun invoke(fromAPI: Boolean = true): MLSKeyPackageCountResult
+    public suspend operator fun invoke(): MLSKeyPackageCountResult
 }
 
 internal class MLSKeyPackageCountUseCaseImpl(
@@ -45,14 +45,8 @@ internal class MLSKeyPackageCountUseCaseImpl(
     private val userConfigRepository: UserConfigRepository,
     private val transactionProvider: CryptoTransactionProvider,
 ) : MLSKeyPackageCountUseCase {
-    override suspend operator fun invoke(fromAPI: Boolean): MLSKeyPackageCountResult =
-        when (fromAPI) {
-            true -> validKeyPackagesCountFromAPI()
-            false -> validKeyPackagesCountFromMLSClient()
-        }
-
     @Suppress("ReturnCount")
-    private suspend fun validKeyPackagesCountFromAPI(): MLSKeyPackageCountResult {
+    override suspend operator fun invoke(): MLSKeyPackageCountResult {
         val selfClientId = currentClientIdProvider().getOrElse {
             return MLSKeyPackageCountResult.Failure.FetchClientIdFailure(it)
         }
@@ -71,20 +65,6 @@ internal class MLSKeyPackageCountUseCaseImpl(
             { successResult(selfClientId, it.count) }
         )
     }
-
-    private suspend fun validKeyPackagesCountFromMLSClient() =
-        currentClientIdProvider().fold({
-            MLSKeyPackageCountResult.Failure.FetchClientIdFailure(it)
-        }, { selfClient ->
-            transactionProvider.mlsTransaction("MLSKeyPackageCount") {
-                keyPackageRepository.validKeyPackageCount(it, selfClient)
-            }.fold(
-                {
-                    MLSKeyPackageCountResult.Failure.Generic(it)
-                },
-                { successResult(selfClient, it) }
-            )
-        })
 
     private suspend fun successResult(clientId: ClientId, count: Int) =
         MLSKeyPackageCountResult.Success(clientId, count, keyPackageLimitsProvider.keyPackagePool().needsRefill(count))
