@@ -36,6 +36,9 @@ import dev.mokkery.mock
 import dev.mokkery.verify.VerifyMode
 import dev.mokkery.verifySuspend
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.yield
@@ -96,6 +99,25 @@ class KeyPackageManagerTests {
             verifySuspend(VerifyMode.exactly(1)) {
                 arrangement.timestampKeyRepository.reset(any())
             }
+        }
+
+    @Test
+    fun givenSessionEnded_whenSyncBecomesLiveOrRefillIsScheduled_thenSkipKeyPackageWork() =
+        runTest(TestKaliumDispatcher.default) {
+            val (arrangement, keyPackageManager) = Arrangement()
+                .withIsMLSSupported(true)
+                .withHasRegisteredMLSClient(true)
+                .withLastKeyPackageCountCheck(true)
+                .withRefillKeyPackagesUseCaseSuccessful()
+                .withUpdateLastKeyPackageCountCheckSuccessful()
+                .arrange()
+
+            arrangement.sessionScope.cancel()
+            arrangement.incrementalSyncRepository.updateIncrementalSyncState(IncrementalSyncStatus.Live)
+            keyPackageManager.scheduleRefill()
+            advanceUntilIdle()
+
+            verifySuspend(VerifyMode.not) { arrangement.refillKeyPackagesUseCase.invoke() }
         }
 
     @Test
@@ -225,6 +247,7 @@ class KeyPackageManagerTests {
         val featureSupport: FeatureSupport = mock()
         val timestampKeyRepository: TimestampKeyRepository = mock()
         val refillKeyPackagesUseCase: RefillKeyPackagesUseCase = mock()
+        val sessionScope = CoroutineScope(SupervisorJob())
 
         suspend fun withLastKeyPackageCountCheck(hasPassed: Boolean) = apply {
             everySuspend {
@@ -262,6 +285,7 @@ class KeyPackageManagerTests {
             lazy { clientRepository },
             lazy { refillKeyPackagesUseCase },
             lazy { timestampKeyRepository },
+            sessionScope,
             TestKaliumDispatcher
         )
     }
