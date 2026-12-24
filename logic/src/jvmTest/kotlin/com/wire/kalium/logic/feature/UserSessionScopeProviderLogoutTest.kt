@@ -44,6 +44,7 @@ import java.io.File
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFails
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
@@ -167,6 +168,32 @@ class UserSessionScopeProviderLogoutTest {
             val reopened = provider.getOrCreate(userId)
             assertEquals("kept", reopened.userStorage.database.metadataDAO.valueByKey("test"))
             assertTrue(provider.logout(userId, reopened, prepare = {}, clearLocalData = { reopened.userStorage.database.nuke() }))
+        } finally {
+            provider.delete(userId)
+            logic.getGlobalScope().coroutineContext.job.cancel()
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun logoutClosesTheCryptoClient() = runTest {
+        val root = Files.createTempDirectory("logout-crypto").toFile()
+        val userId = UserId("user", "example.com")
+        storeAccount(root, userId)
+        val logic = CoreLogic(
+            rootPath = root.absolutePath,
+            kaliumConfigs = KaliumConfigs(enableCalling = false, mockedRequests = emptyList()),
+            userAgent = "kalium-logout-test"
+        )
+        val provider = logic.userSessionScopeProvider.value
+        try {
+            withContext(Dispatchers.Default) {
+                val scope = provider.getOrCreate(userId)
+                val proteus = scope.proteusClientProvider.getOrCreate()
+                proteus.transaction("fingerprint") { it.getLocalFingerprint() }
+                assertTrue(provider.logout(userId, scope, prepare = {}, clearLocalData = {}))
+                assertFails { proteus.transaction("fingerprint") { it.getLocalFingerprint() } }
+            }
         } finally {
             provider.delete(userId)
             logic.getGlobalScope().coroutineContext.job.cancel()

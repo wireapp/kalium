@@ -58,8 +58,10 @@ import dev.mokkery.matcher.any
 import dev.mokkery.mock
 import dev.mokkery.verify.VerifyMode
 import dev.mokkery.verifySuspend
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -1076,6 +1078,7 @@ class LegalHoldHandlerTest {
                     }
                 },
                 observeSyncState = observeSyncState,
+                sessionScope = CoroutineScope(SupervisorJob()),
                 kaliumDispatcher = testDispatchers,
             )
         }

@@ -86,6 +86,7 @@ internal class LegalHoldHandlerImpl internal constructor(
     private val userTransitions: LegalHoldUserTransitionJournal,
     private val legalHoldClients: LegalHoldClients,
     observeSyncState: ObserveSyncStateUseCase,
+    sessionScope: CoroutineScope,
     kaliumDispatcher: KaliumDispatcher = KaliumDispatcherImpl,
 ) : LegalHoldHandler {
     private val transitionMutex = Mutex()
@@ -113,7 +114,7 @@ internal class LegalHoldHandlerImpl internal constructor(
         }
     }
 
-    private val scope = CoroutineScope(kaliumDispatcher.default)
+    private val scope = CoroutineScope(sessionScope.coroutineContext + kaliumDispatcher.default)
 
     // FIXME: Sync Cyclic Dependency.
     //        Many functions of this Handler can be called DURING sync. It should not observe sync.

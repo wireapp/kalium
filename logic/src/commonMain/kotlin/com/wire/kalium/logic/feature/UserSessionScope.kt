@@ -932,10 +932,18 @@ public class UserSessionScope internal constructor(
 
     internal suspend fun closeAccountResources() {
         stopAccountWork()
-        if (proteusClientProviderDelegate.isInitialized()) proteusClientProviderDelegate.value.close()
-        if (mlsClientProviderDelegate.isInitialized()) mlsClientProviderDelegate.value.close()
+        closeCryptoClients()
         authenticatedNetworkContainer.close()
         userStorage.database.close()
+    }
+
+    /**
+     * CoreCrypto keeps the scope that observes its epochs reachable until it is closed, so a scope that is only
+     * cancelled is never freed. Call after [stopAccountWork].
+     */
+    internal suspend fun closeCryptoClients() {
+        if (proteusClientProviderDelegate.isInitialized()) proteusClientProviderDelegate.value.close()
+        if (mlsClientProviderDelegate.isInitialized()) mlsClientProviderDelegate.value.close()
     }
 
     private val mlsMutex: Mutex = Mutex()
@@ -1090,6 +1098,7 @@ public class UserSessionScope internal constructor(
             ),
             observeSyncState = observeSyncState,
             legalHoldSystemMessagesHandler = legalHoldSystemMessagesHandler,
+            sessionScope = this,
         )
     }
 
@@ -1751,7 +1760,8 @@ public class UserSessionScope internal constructor(
         lazy { clientRepository },
         lazy { client.refillKeyPackages },
         lazy { client.mlsKeyPackageCountUseCase },
-        lazy { users.timestampKeyRepository }
+        lazy { users.timestampKeyRepository },
+        this,
     )
 
     internal val keyingMaterialsManager: KeyingMaterialsManager
