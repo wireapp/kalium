@@ -57,6 +57,7 @@ import com.wire.kalium.network.exceptions.NetworkErrorLabel.TOO_MANY_MEMBERS
 import com.wire.kalium.network.exceptions.NetworkErrorLabel.UNKNOWN_CLIENT
 import com.wire.kalium.network.exceptions.NetworkErrorLabel.USER_CREATION_RESTRICTED
 import com.wire.kalium.network.exceptions.NetworkErrorLabel.WRONG_CONVERSATION_PASSWORD
+import com.wire.kalium.network.utils.obfuscateUrls
 import io.ktor.http.HttpStatusCode
 
 sealed class KaliumException : Exception() {
@@ -87,7 +88,10 @@ sealed class KaliumException : Exception() {
     /**
      * Generic errors e.g. Serialization errors
      */
-    data class GenericError(override val cause: Throwable) : KaliumException()
+    data class GenericError(override val cause: Throwable) : KaliumException() {
+        // The cause of a failed request can hold its full URL.
+        override fun toString(): String = obfuscateUrls("GenericError(cause=$cause)")
+    }
 
     sealed class FeatureError : KaliumException()
 }
