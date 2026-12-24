@@ -21,13 +21,11 @@ package com.wire.kalium.logic.data.keypackage
 import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.common.error.NetworkFailure
 import com.wire.kalium.common.error.wrapApiRequest
-import com.wire.kalium.common.error.wrapMLSRequest
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.functional.flatMap
 import com.wire.kalium.common.functional.fold
 import com.wire.kalium.common.functional.foldToEitherWhileRight
 import com.wire.kalium.common.functional.map
-import com.wire.kalium.cryptography.MlsCoreCryptoContext
 import com.wire.kalium.logic.data.conversation.ClientId
 import com.wire.kalium.logic.data.conversation.mls.KeyPackageClaimResult
 import com.wire.kalium.logic.data.id.CurrentClientIdProvider
@@ -72,11 +70,6 @@ internal interface KeyPackageRepository {
     suspend fun replaceKeyPackages(clientId: ClientId, keyPackages: List<ByteArray>, cipherSuite: CipherSuite): Either<CoreFailure, Unit>
 
     suspend fun getAvailableKeyPackageCount(clientId: ClientId, cipherSuite: CipherSuite): Either<NetworkFailure, KeyPackageCountDTO>
-
-    suspend fun validKeyPackageCount(
-        mlsContext: MlsCoreCryptoContext,
-        clientId: ClientId
-    ): Either<CoreFailure, Int>
 }
 
 internal class KeyPackageDataSource(
@@ -171,14 +164,6 @@ internal class KeyPackageDataSource(
     ): Either<CoreFailure, Unit> =
         wrapApiRequest {
             keyPackageApi.replaceKeyPackages(clientId.value, keyPackages.map { Base64.encode(it) }, cipherSuite.tag)
-        }
-
-    override suspend fun validKeyPackageCount(
-        mlsContext: MlsCoreCryptoContext,
-        clientId: ClientId
-    ): Either<CoreFailure, Int> =
-        wrapMLSRequest {
-            mlsContext.validKeyPackageCount().toInt()
         }
 
     override suspend fun getAvailableKeyPackageCount(

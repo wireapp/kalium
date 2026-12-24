@@ -1,0 +1,1 @@
+Live sync no longer counts local MLS key packages on every transition. Hourly checks and immediate checks after Welcomes and MLS migration changes still use the backend count. A failed check retries on the next live sync in the same session.
