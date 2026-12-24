@@ -80,7 +80,9 @@ internal abstract class UserSessionScopeProviderCommon(
     private val userStorageProvider: UserStorageProvider,
     private val removeAuthenticatedNetworkForUser: suspend (UserId) -> Unit,
     protected val userAgent: String,
-    private val onStorageRemoved: (UserStorage) -> Unit = {}
+    private val onStorageRemoved: (UserStorage) -> Unit = {},
+    /** Releases what a logged out session still holds, once its work has stopped and its local data is cleared. */
+    private val closeLoggedOut: suspend (UserSessionScope) -> Unit = {}
 ) : UserSessionScopeProvider {
 
     override suspend fun invalidateReceiving(userId: UserId, originatingScope: CoroutineScope) = Unit
@@ -129,13 +131,18 @@ internal abstract class UserSessionScopeProviderCommon(
         clearLocalData: suspend () -> Unit,
     ): Boolean {
         prepare()
-        try {
-            get(userId)?.stopAccountWork()
+        val scope = get(userId)
+        val hasStopped = try {
+            scope?.stopAccountWork()
+            true
         } catch (timeout: TimeoutCancellationException) {
             // Don't let a stuck account worker block logout.
             kaliumLogger.w("Account work did not stop within ${LogoutUseCaseImpl.SCOPE_DRAIN_TIMEOUT_MS}ms; logging out anyway", timeout)
+            false
         }
         clearLocalData()
+        // Work that did not stop may still be using the clients.
+        if (scope != null && hasStopped) closeLoggedOut(scope)
         delete(userId)
         return true
     }
