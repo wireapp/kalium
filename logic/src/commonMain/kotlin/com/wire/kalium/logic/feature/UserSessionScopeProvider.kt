@@ -87,7 +87,7 @@ internal abstract class UserSessionScopeProviderCommon(
 
     override suspend fun prepareReceiving(userId: UserId, originatingScope: CoroutineScope): Either<CoreFailure, Unit> = Either.Right(Unit)
 
-    private val userScopeStorage: ConcurrentMutableMap<UserId, UserSessionScope> by lazy {
+    protected val userScopeStorage: ConcurrentMutableMap<UserId, UserSessionScope> by lazy {
         ConcurrentMutableMap()
     }
 

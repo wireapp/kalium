@@ -17,6 +17,8 @@
  */
 package com.wire.kalium.logic.feature.call.scenario
 
+import co.touchlab.kermit.LogWriter
+import co.touchlab.kermit.Severity
 import com.sun.jna.Memory
 import com.wire.kalium.calling.Calling
 import com.wire.kalium.calling.types.Handle
@@ -25,6 +27,9 @@ import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.functional.left
 import com.wire.kalium.common.functional.right
+import com.wire.kalium.common.logger.callingLogger
+import com.wire.kalium.logger.KaliumLogLevel
+import com.wire.kalium.logger.KaliumLogger
 import com.wire.kalium.logic.data.call.CallRepository
 import com.wire.kalium.logic.feature.call.AvsSFTError
 import com.wire.kalium.logic.feature.call.CallManagerImpl
@@ -48,6 +53,8 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
+import kotlin.test.assertContains
+import kotlin.test.assertFalse
 import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -176,6 +183,60 @@ class OnSFTRequestTest {
                 ctx = any()
             )
         }
+    }
+
+    @Test
+    fun givenRequestData_whenCallingOnSFTRequest_thenOnlyTheDataSizeIsLogged() = testScope.runTest {
+        val (_, onSFTRequest) = Arrangement(testScope)
+            .withConnectToSFTResult("result".toByteArray().right())
+            .arrange()
+        val content = """{"sample-secret-sdp":"é"}"""
+        val byteCount = content.encodeToByteArray().size
+        val memory = Memory((byteCount + 1).toLong())
+        memory.setString(0, content, CallManagerImpl.UTF8_ENCODING)
+
+        val logs = captureCallingLogs {
+            onSFTRequest.onSFTRequest(ctx = null, url = "url", data = memory.share(0), length = Size_t(memory.size()), arg = null)
+            advanceTimeBy(1.seconds)
+        }
+
+        assertContains(logs, "[OnSFTRequest] -> Connecting to SFT Server with data size=$byteCount bytes")
+        assertContains(logs, "[OnSFTRequest] -> Connected to SFT Server: url")
+        assertFalse(logs.any { "sample-secret-sdp" in it })
+    }
+
+    @Test
+    fun givenNoRequestData_whenCallingOnSFTRequest_thenTheNullDataIsLogged() = testScope.runTest {
+        val (_, onSFTRequest) = Arrangement(testScope).arrange()
+
+        val logs = captureCallingLogs {
+            onSFTRequest.onSFTRequest(ctx = null, url = "url", data = null, length = Size_t(0), arg = null)
+            advanceTimeBy(1.seconds)
+        }
+
+        assertContains(logs, "[OnSFTRequest] -> Connecting to SFT Server with data null")
+    }
+
+    private fun captureCallingLogs(block: () -> Unit): List<String> {
+        val logs = mutableListOf<String>()
+        val previousLogger = callingLogger
+        callingLogger = KaliumLogger(
+            config = KaliumLogger.Config(
+                KaliumLogLevel.VERBOSE,
+                listOf(object : LogWriter() {
+                    override fun log(severity: Severity, message: String, tag: String, throwable: Throwable?) {
+                        logs += message
+                    }
+                })
+            ),
+            tag = "OnSFTRequestTest"
+        )
+        try {
+            block()
+        } finally {
+            callingLogger = previousLogger
+        }
+        return logs
     }
 
     private class Arrangement(val testScope: TestScope) {

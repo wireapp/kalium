@@ -264,14 +264,17 @@ class MessageSenderImpl(
 
                             else -> false
                         }
-                        messages.promoteMessageToSentUpdatingServerTime(
-                            conversationId = processedMessage.conversationId,
-                            messageUuid = processedMessage.id,
-                            // if it's edit then we don't want to change the original message creation time, it's already a server date
-                            serverDate = if (!isEditMessage) serverDate else null,
-                            millis = millis,
-                            clientCreatedAtMillis = (processedMessage as? Message.Regular)?.clientCreatedAtMillis
-                        )
+                        // Signaling has no stored row, except edits, which were just moved to the new id.
+                        if (processedMessage is Message.Regular || isEditMessage) {
+                            messages.promoteMessageToSentUpdatingServerTime(
+                                conversationId = processedMessage.conversationId,
+                                messageUuid = processedMessage.id,
+                                // if it's edit then we don't want to change the original message creation time, it's already a server date
+                                serverDate = if (!isEditMessage) serverDate else null,
+                                millis = millis,
+                                clientCreatedAtMillis = (processedMessage as? Message.Regular)?.clientCreatedAtMillis
+                            )
+                        }
                         processedMessage
                     }
                 }

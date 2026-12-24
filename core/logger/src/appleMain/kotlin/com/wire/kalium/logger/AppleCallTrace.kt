@@ -40,8 +40,7 @@ public class CallTraceContext(
     public fun withSignal(signal: String?): CallTraceContext = CallTraceContext(attempt, signal, engine, operation)
 
     internal companion object {
-        fun opaqueId(value: String?): String? = value?.takeIf { it.matches(UUID_PATTERN) }?.lowercase()
-        private val UUID_PATTERN = Regex("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
+        fun opaqueId(value: String?): String? = value?.takeIf { it.matches(UUID_REGEX) }?.lowercase()
     }
 }
 

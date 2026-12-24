@@ -71,8 +71,6 @@ import com.wire.kalium.logic.data.id.toCrypto
 import com.wire.kalium.logic.data.id.toDao
 import com.wire.kalium.logic.data.id.toModel
 import com.wire.kalium.logic.data.message.MessageContent
-import com.wire.kalium.logic.data.message.toEntity
-import com.wire.kalium.logic.sync.receiver.conversation.memberPromotedMessage
 import com.wire.kalium.logic.data.message.ProtoContent
 import com.wire.kalium.logic.data.message.ProtoContentMapperImpl
 import com.wire.kalium.logic.data.message.receipt.ReceiptType
@@ -133,7 +131,6 @@ import kotlin.io.encoding.Base64
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
-import com.wire.kalium.persistence.dao.asset.AssetEntity
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
@@ -159,7 +156,6 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -491,7 +487,7 @@ class NotificationProcessorNativeTest {
                     val next = fixture.encrypt("next")
                     fixture.releasePrepared()
                     FileSystem.SYSTEM.write(manifestPath) {
-                        writeUtf8(fixture.manifest(notification, next, next, ids).toString())
+                        writeUtf8(fixture.manifest(notification, next, ids).toString())
                     }
                 } finally {
                     fixture.close(deleteStorage = false)
@@ -10381,573 +10377,6 @@ class NotificationProcessorNativeTest {
         }
     }
 
-    // Invoked by the separate test-only executable, never by ordinary test discovery.
-    fun exportPreparedAccountsForSwift(multiple: Boolean = false, mlsCommit: Boolean = false, ordinary: Boolean = false,
-        synchronization: Boolean = false,
-        membership: Boolean = false,
-        creation: Boolean = false,
-        recovery: Boolean = false,
-        reset: Boolean = false,
-        migration: Boolean = false,
-        oneOnOne: Boolean = false,
-        content: Boolean = false,
-        signals: Boolean = false,
-        assets: Boolean = false,
-        cleanup: Boolean = false,
-        multipart: Boolean = false,
-        previews: Boolean = false,
-        decryption: Boolean = false,
-        buffering: Boolean = false,
-        mlsIgnores: Boolean = false,
-        conversationCleanup: Boolean = false,
-        identity: Boolean = false,
-        meetings: Boolean = false,
-        federation: Boolean = false,
-        meetingConversation: Boolean = false,
-        connections: Boolean = false,
-        sentConnections: Boolean = false,
-        acceptedConnections: Boolean = false,
-        selfConversations: Boolean = false,
-        sessionRefresh: Boolean = false,
-        e2eiSettings: Boolean = false,
-        mlsSettings: Boolean = false,
-        mlsClients: Boolean = false,
-        mlsProtocols: Boolean = false,
-        mlsMigration: Boolean = false,
-        mlsCipher: Boolean = false,
-        x509: Boolean = false,
-        remoteMute: Boolean = false,
-        roomSettings: Boolean = false,
-        accessChanges: Boolean = false,
-        memberRoles: Boolean = false,
-        typing: Boolean = false,
-        calling: Boolean = false,
-    ) = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            val manifests = mutableListOf<JsonObject>()
-            val variants = if (membership || recovery || reset || migration || mlsIgnores || meetingConversation || selfConversations || x509) listOf(
-                    false to false,
-                    true to false,
-                    true to true
-                ) else if (synchronization || creation || signals || conversationCleanup || identity || federation || acceptedConnections || e2eiSettings || mlsSettings || roomSettings || accessChanges || memberRoles) listOf(false to false, true to false, false to true, true to true)
-                else listOf(false to false, true to false)
-            for ((isMLS, readState) in variants) {
-                val pendingProposal = membership && isMLS && readState
-                val path = (if (isMLS) "mls" else "proteus") + if (mlsIgnores && isMLS) if (readState) "-old" else "-own" else if (pendingProposal) "-pending" else if (creation && readState) "-fetched" else if (readState) "-read" else ""
-                val fixture = Fixture(isMLS, "https://localhost:18443/$path/", apiVersion = if (meetings || meetingConversation) 17 else 8,
-                    senderId = if (selfConversations || readState && !membership && !creation && !recovery && !reset && !migration && !mlsIgnores && !conversationCleanup && !identity && !federation && !meetingConversation && !acceptedConnections && !e2eiSettings && !mlsSettings && !x509 && !roomSettings && !accessChanges && !memberRoles) SELF else SENDER, newConversation = creation || oneOnOne || meetingConversation || selfConversations || (migration && isMLS && readState), x509 = x509 && isMLS)
-                try {
-                    fixture.prepare()
-                    val commit = if (isMLS && mlsCommit) fixture.event("commit", fixture.commit()) else null
-                    var prefix = emptyList<EventResponseToStore>()
-                    var bufferNext: ByteArray? = null
-                    var appBufferResponse: NotificationResponse? = null
-                    var event = if (calling) {
-                        prefix = listOf(fixture.callEventForSwift())
-                        fixture.event("notification", fixture.encrypt("first"))
-                    } else if (typing) fixture.typingNoopEvents() else if (memberRoles) {
-                        if (readState) {
-                            fixture.sql("DELETE FROM Conversation WHERE qualified_id = '$CONVERSATION_ID'")
-                            fixture.batch("notification", fixture.memberRoleEvent("wire_admin"), fixture.memberRoleEvent("wire_member"),
-                                fixture.event("first", fixture.encrypt("first")))
-                        } else fixture.memberRoleEvents()
-                    } else if (accessChanges) {
-                        fixture.seedAccess(readState)
-                        fixture.accessEvents(enabled = !readState)
-                    } else if (roomSettings) {
-                        fixture.seedRoomSettings()
-                        fixture.roomSettingsEvents(if (readState) "delete" else "fallback")
-                    } else if (remoteMute) {
-                        fixture.ignoredRemoteMuteEvents()
-                    } else if (x509) {
-                        if (isMLS) {
-                            if (readState) fixture.prepareRevokedX509Credentials()
-                            fixture.x509Events()
-                        } else fixture.batch("notification", fixture.event("prefix", fixture.encrypt("prefix")), fixture.event("first", fixture.encrypt("first")))
-                    } else if (mlsSettings) {
-                        fixture.seedMLSSettings()
-                        if (mlsProtocols) fixture.seedMLSProtocolResolution() else if (mlsClients) fixture.seedMLSClients()
-                        if (mlsCipher) {
-                            fixture.installChangedCipherCredential()
-                            fixture.mlsCipherEvents(enabled = !readState)
-                        } else if (mlsMigration) fixture.mlsMigrationEvents(enabled = !readState)
-                        else fixture.mlsSettingsEvents(enabled = !readState, changeTeamProtocols = mlsClients)
-                    } else if (e2eiSettings) {
-                        // The app identity observer joins the already registered client to its MLS groups.
-                        fixture.sql("INSERT INTO Client(user_id, id, is_mls_capable) VALUES ('${SELF.toDao()}', '$CLIENT', ${if (isMLS) 1 else 0})")
-                        fixture.e2eiEvents(required = !readState)
-                    } else if (sessionRefresh) {
-                        fixture.sessionRefreshEvents()
-                    } else if (selfConversations) {
-                        fixture.seedDeleteForMeTarget()
-                        fixture.selfConversationPage(if (readState) "welcome-first" else "together").single()
-                    } else if (sentConnections) {
-                        prefix = listOf(fixture.pendingConnectionCreation())
-                        fixture.sql("DELETE FROM Member WHERE user = '${SELF.toDao()}'")
-                        fixture.sql("UPDATE Conversation SET proteus_verification_status = 'DEGRADED', verification_status = 'DEGRADED'")
-                        fixture.sentConnectionEvents()
-                    } else if (acceptedConnections) {
-                        fixture.seedAcceptedConnection(readState)
-                        fixture.sql("UPDATE Conversation SET proteus_verification_status = 'DEGRADED', verification_status = 'DEGRADED'")
-                        fixture.acceptedConnectionEvents()
-                    } else if (connections) {
-                        fixture.seedProteusConversation()
-                        fixture.seedConversationCleanupFiles(DELETE_TARGET)
-                        fixture.connectionEvents()
-                    } else if (meetingConversation) {
-                        fixture.meetingConversationEvent(welcomeFirst = readState)
-                    } else if (federation) {
-                        fixture.seedFederationState(deleteRequests = !readState)
-                        fixture.federationEvents(deleted = !readState)
-                    } else if (meetings) {
-                        fixture.meetingEvents()
-                    } else if (identity) {
-                        fixture.seedIdentityState()
-                        fixture.identityEvent(own = readState)
-                    } else if (conversationCleanup) {
-                        if (readState) fixture.seedProteusConversation()
-                        fixture.seedConversationCleanupFiles(if (readState) DELETE_TARGET else CONVERSATION_ID)
-                        fixture.conversationCleanupEvent(if (readState) CleanupMode.BACKEND_DELETE else CleanupMode.CLEAR)
-                    } else if (mlsIgnores && isMLS) {
-                        fixture.batch("notification", fixture.event("ignored", fixture.ignoredMLSCiphertext(readState)),
-                            fixture.event("first", fixture.encrypt("first")))
-                    } else if (buffering && isMLS) {
-                        val missing = fixture.commit()
-                        val future = fixture.encrypt("first")
-                        bufferNext = fixture.encrypt("next")
-                        val appMissing = fixture.commit()
-                        appBufferResponse = NotificationResponse(TIME.toString(), false,
-                            listOf(fixture.event("app-buffer-trigger", appMissing)))
-                        fixture.batch("notification", fixture.event("future", future), fixture.event("missing", missing),
-                            fixture.event("app-future", fixture.encrypt("app-buffered")))
-                    } else if (cleanup) {
-                        fixture.seedMessageFiles()
-                        fixture.seedExpiredMessageFiles()
-                        fixture.sql("INSERT INTO Asset(key, domain, data_path, data_size, downloaded_date) " +
-                            "VALUES('asset', '${SELF.domain}', '${fixture.root}/missing-download.bin', 4, 0)")
-                        fixture.batch("notification", fixture.messageFileDeletionEvent(includeText = false),
-                            fixture.event("reset", fixture.encrypt("session-reset", MessageContent.ClientAction)),
-                            fixture.event("delete-reset", fixture.encrypt("delete-reset", MessageContent.DeleteMessage("session-reset"))),
-                            fixture.assetEvent())
-                    } else if (decryption) fixture.batch("notification",
-                        fixture.event("bad", byteArrayOf(0), protocolMLS = false), fixture.event("first", fixture.encrypt("first")))
-                    else if (previews) fixture.previewEvent() else if (multipart) fixture.multipartEvent(edited = true) else if (assets) fixture.assetEvent() else if (signals) fixture.signalingEvent() else if (content) fixture.batch("notification", fixture.compositeEvent(), fixture.regularContentEvent()) else if (oneOnOne) {
-                        val response = fixture.creationResponse().copy(type = ConversationResponse.Type.ONE_TO_ONE)
-                        if (isMLS) {
-                            fixture.seedProteusConversation()
-                            fixture.seed(storedText("history").copy(conversationId = DELETE_TARGET))
-                            fixture.batch("notification", fixture.event("proteus-first", fixture.encrypt("proteus-first", protocolMLS = false),
-                                protocolMLS = false, conversationId = DELETE_TARGET), fixture.welcomeEvent(),
-                                fixture.event("text", fixture.encrypt("first")))
-                        } else fixture.batch("notification", fixture.creationEvent(response = response),
-                            fixture.event("text", fixture.encrypt("first")))
-                    } else if (migration && isMLS) {
-                        fixture.sql("UPDATE Conversation SET protocol = 'PROTEUS', type = 'GROUP', verification_status = 'DEGRADED'")
-                        fixture.migrationEvent(creation = readState)
-                    } else if (reset && isMLS) {
-                        fixture.prepareResetWelcome()
-                        fixture.sql("UPDATE Conversation SET mls_proposal_timer = '$TIME'")
-                        val before = if (readState) listOf(fixture.welcomeEvent(), fixture.resetEvent())
-                            else listOf(fixture.resetEvent(), fixture.welcomeEvent())
-                        fixture.batch("notification", *(before + fixture.event("text",
-                            fixture.encrypt("first", groupId = RESET_GROUP_ID))).toTypedArray())
-                    } else if (recovery && isMLS) {
-                        val inactive = fixture.event("inactive", fixture.prepareRejoinWelcome())
-                        prefix = if (readState) listOf(inactive, fixture.memberLeave("leave", SELF)) else emptyList()
-                        val before = if (readState) listOf(fixture.memberJoin("self-join", SELF)) else listOf(inactive)
-                        fixture.batch("notification", *(before + listOf(fixture.welcomeEvent(),
-                            fixture.event("text", fixture.encrypt("first")))).toTypedArray())
-                    } else if (creation) {
-                        fixture.sql("UPDATE User SET name = NULL WHERE qualified_id = '${SENDER.toDao()}'")
-                        if (readState) {
-                            prefix = listOf(if (isMLS) fixture.welcomeEvent() else fixture.creationEvent())
-                            fixture.event("notification", fixture.encrypt("first"))
-                        } else fixture.creationPage(true).single()
-                    } else if (membership) {
-                        fixture.membershipEvent(pendingProposal)
-                    } else if (synchronization) {
-                        if (readState) fixture.readStateEvent() else fixture.synchronizationEvent()
-                    } else if (ordinary) {
-                        fixture.ordinaryEvent()
-                    } else if (multiple) {
-                        val first = fixture.encrypt("first")
-                        fixture.sql("UPDATE Conversation SET last_read_date = ${TIME.toEpochMilliseconds() - 1_000}")
-                        val hash = checkNotNull(MessageContentEncoder().encodeMessageContent(TIME, MessageContent.Text("first"))).sha256Digest
-                        val content = MessageContent.Text("quoted", quotedMessageReference = MessageContent.QuoteReference("first", hash, false))
-                        fixture.batch("notification", fixture.event("first", first), fixture.event(
-                            "quoted", fixture.encrypt("quoted", content), Instant.fromEpochMilliseconds(TIME.toEpochMilliseconds() - 2_000)
-                        ))
-                    } else fixture.event("notification", fixture.encrypt("first"))
-                    val mixed = creation && isMLS && !readState
-                    val extraProteus = if (conversationCleanup && !readState) mapOf(
-                        "deliveryIds" to JsonArray(listOf("remove-asset", "prefix", "first").map { JsonPrimitive(it) }),
-                    ) else if (identity) mapOf(
-                        "deliveryIds" to JsonArray(listOf("prefix", "first").map { JsonPrimitive(it) }),
-                    ) else if (decryption) mapOf(
-                        "failureSender" to JsonPrimitive(SENDER.value),
-                        "failureClient" to JsonPrimitive(SENDER_CLIENT),
-                        "deliveryIds" to JsonArray(listOf(JsonPrimitive("first"))),
-                    ) else if (previews) mapOf(
-                        "assetText" to JsonPrimitive(ASSET_TEXT),
-                        "encryptedAsset" to JsonPrimitive(Base64.encode(fixture.encryptedAsset)),
-                        "deliveryIds" to JsonArray(listOf("first", "preview-quoted").map { JsonPrimitive(it) }),
-                    ) else if (multipart) mapOf(
-                        "deliveryIds" to JsonArray(listOf("first", "multipart", "multipart-empty").map { JsonPrimitive(it) }),
-                    ) else if (assets) mapOf(
-                        "deliveryIds" to JsonArray(ASSET_MESSAGE_IDS.map { JsonPrimitive(it) }),
-                        "encryptedAsset" to JsonPrimitive(Base64.encode(fixture.encryptedAsset)),
-                        "assetText" to JsonPrimitive(ASSET_TEXT),
-                    ) else if (content) mapOf(
-                        "deliveryIds" to JsonArray(listOf("composite", "knock", "unknown", "first", "location").map { JsonPrimitive(it) })
-                    ) else if (mixed) {
-                        fixture.seedProteusConversation()
-                        event = fixture.batch("notification", fixture.event(
-                            "proteus-first", fixture.encrypt("proteus-first", protocolMLS = false),
-                            protocolMLS = false, conversationId = DELETE_TARGET
-                        ), event)
-                        mapOf(
-                            "proteusNext" to JsonPrimitive(Base64.encode(fixture.encrypt("proteus-next", protocolMLS = false))),
-                            "proteusAppNext" to JsonPrimitive(Base64.encode(fixture.encrypt("proteus-app-next", protocolMLS = false))),
-                            "deliveryIds" to JsonArray(listOf("proteus-first", "first").map { JsonPrimitive(it) }),
-                        )
-                    } else if ((migration || oneOnOne) && isMLS) mapOf(
-                        "proteusNext" to JsonPrimitive(Base64.encode(fixture.encrypt("proteus-next", protocolMLS = false))),
-                        "proteusAppNext" to JsonPrimitive(Base64.encode(fixture.encrypt("proteus-app-next", protocolMLS = false))),
-                        "proteusConversationId" to JsonPrimitive("conversation"),
-                    ) else emptyMap()
-                    val groupId = if (reset && isMLS) RESET_GROUP_ID else GROUP_ID
-                    val next = bufferNext ?: fixture.encrypt("next", groupId = groupId)
-                    val appNext = fixture.encrypt("app-next", groupId = groupId, protocolMLS = isMLS && !(mlsSettings && readState))
-                    if (pendingProposal) fixture.observeRemovalProposal()
-                    val transientBacklog = if (typing) {
-                        val payload = event.toEventResponse().payload.orEmpty()
-                        val captured = EventResponseToStore("captured", KtxSerializer.json.encodeToString(payload.dropLast(1)), true)
-                        event = event.copy(payload = KtxSerializer.json.encodeToString(payload.takeLast(1)), transient = true)
-                        prefix = listOf(fixture.typingEvent("started", SELF).copy(id = "rest-anchor"))
-                        captured
-                    } else null
-                    fixture.releasePrepared()
-                    if (transientBacklog != null) assertIs<Either.Right<*>>(fixture.open { runtime ->
-                        runtime.database.eventDAO.insertEvents(listOf(com.wire.kalium.persistence.dao.event.NewEventEntity(
-                            transientBacklog.id, transientBacklog.payload, true, true)))
-                    })
-                    val messageIds = when {
-                        conversationCleanup && !readState -> listOf("prefix", "first")
-                        memberRoles -> if (readState) listOf("first") else listOf("prefix", "first")
-                        acceptedConnections && isMLS -> listOf("prefix", "first")
-                        typing || accessChanges || roomSettings || remoteMute || x509 || mlsSettings || e2eiSettings || sessionRefresh || identity || meetings || federation || connections -> listOf("prefix", "first")
-                        decryption -> listOf("notification", "first")
-                        previews -> listOf("first", "preview-quoted")
-                        multipart -> listOf("first", "multipart-edited", "multipart-empty")
-                        assets -> ASSET_MESSAGE_IDS
-                        content -> listOf("buttons-edited", "knock", "unknown", "first", "location")
-                        oneOnOne && isMLS -> listOf("proteus-first", "first")
-                        migration && isMLS -> listOf("proteus-first", "first", "final")
-                        ordinary -> listOf("edited", "ephemeral", "first")
-                        multiple -> listOf("first", "quoted")
-                        else -> listOf("first")
-                    }
-                    manifests += JsonObject(fixture.manifest(event, next, appNext, messageIds, commit, ordinary, synchronization,
-                        selfConversations || readState && !membership && !creation && !recovery && !reset && !migration && !mlsIgnores && !conversationCleanup && !identity && !federation && !meetingConversation && !acceptedConnections && !e2eiSettings && !mlsSettings && !x509 && !roomSettings && !accessChanges && !memberRoles,
-                        path, membership, pendingProposal, creation, creation && isMLS && readState, prefix)
-                        + extraProteus + mapOf("recoveryEvents" to JsonPrimitive(recovery && isMLS),
-                            "resetEvents" to JsonPrimitive(reset && isMLS), "groupId" to JsonPrimitive(groupId),
-                            "oneOnOneEvents" to JsonPrimitive(oneOnOne),
-                            "contentEvents" to JsonPrimitive(content),
-                            "signalEvents" to JsonPrimitive(signals),
-                            "remoteMuteEvents" to JsonPrimitive(remoteMute),
-                            "callingEvents" to JsonPrimitive(calling),
-                            "proposalReturnedEvents" to KtxSerializer.json.encodeToJsonElement(
-                                if (pendingProposal) fixture.memberLeave().toEventResponse().payload.orEmpty() else emptyList<EventContentDTO>()),
-                            "typingEvents" to JsonPrimitive(typing),
-                            "memberRoleEvents" to JsonPrimitive(memberRoles),
-                            "memberRoleFetched" to JsonPrimitive(memberRoles && readState),
-                            "accessChangesEvents" to JsonPrimitive(accessChanges),
-                            "appsEnabled" to JsonPrimitive(!readState),
-                            "roomSettingsEvents" to JsonPrimitive(roomSettings),
-                            "roomLinkDeleted" to JsonPrimitive(roomSettings && readState),
-                            "assetEvents" to JsonPrimitive(assets),
-                            "cleanupEvents" to JsonPrimitive(cleanup),
-                            "meetingConversationEvents" to JsonPrimitive(meetingConversation),
-                            "meetingConversationWelcomeFirst" to JsonPrimitive(meetingConversation && readState),
-                            "connectionEvents" to JsonPrimitive(connections),
-                            "sessionRefreshEvents" to JsonPrimitive(sessionRefresh),
-                            "e2eiSettingsEvents" to JsonPrimitive(e2eiSettings),
-                            "mlsSettingsEvents" to JsonPrimitive(mlsSettings),
-                            "mlsClientEvents" to JsonPrimitive(mlsClients),
-                            "mlsProtocolEvents" to JsonPrimitive(mlsProtocols),
-                            "mlsMigrationEvents" to JsonPrimitive(mlsMigration),
-                            "mlsCipherEvents" to JsonPrimitive(mlsCipher),
-                            "x509Events" to JsonPrimitive(x509 && isMLS),
-                            "x509PeerRevoked" to JsonPrimitive(x509 && isMLS && readState),
-                            "x509SelfRevoked" to JsonPrimitive(x509 && isMLS && readState),
-                            "selfClients" to KtxSerializer.json.encodeToJsonElement(fixture.selfClients()),
-                            "mlsConfiguredEnabled" to JsonPrimitive(!readState),
-                            "e2eiRequired" to JsonPrimitive(!readState),
-                            "selfConversationEvents" to JsonPrimitive(selfConversations),
-                            "selfConversationWelcomeFirst" to JsonPrimitive(selfConversations && readState),
-                            "sentConnectionEvents" to JsonPrimitive(sentConnections),
-                            "acceptedConnectionEvents" to JsonPrimitive(acceptedConnections),
-                            "acceptedConnectionConsent" to JsonPrimitive(acceptedConnections && readState),
-                            "federationEvents" to JsonPrimitive(federation),
-                            "federationDeleted" to JsonPrimitive(federation && !readState),
-                            "meetingEvents" to JsonPrimitive(meetings),
-                            "meetingMetadata" to KtxSerializer.json.encodeToJsonElement(
-                                fixture.meetingDTO(com.wire.kalium.network.api.model.MeetingId("meeting", SELF.domain))),
-                            "identityEvents" to JsonPrimitive(identity),
-                            "identityOwn" to JsonPrimitive(identity && readState),
-                            "conversationCleanup" to JsonPrimitive(if (conversationCleanup) if (readState) "delete" else "clear" else ""),
-                            "multipartEvents" to JsonPrimitive(multipart),
-                            "previewEvents" to JsonPrimitive(previews),
-                            "decryptionEvents" to JsonPrimitive(decryption),
-                            "mlsIgnoreEvents" to JsonPrimitive(mlsIgnores && isMLS),
-                            "bufferEvents" to JsonPrimitive(buffering && isMLS),
-                            "appBufferResponse" to KtxSerializer.json.encodeToJsonElement(appBufferResponse),
-                            "conversationMetadata" to KtxSerializer.json.encodeToJsonElement(
-                                if (selfConversations) fixture.selfConversationResponse()
-                                else if (sentConnections) fixture.sentConnectionResponse()
-                                else if (meetingConversation) fixture.meetingConversationResponse()
-                                else if (oneOnOne) fixture.creationResponse().copy(type = ConversationResponse.Type.ONE_TO_ONE)
-                                else fixture.creationResponse()),
-                            "migrationEvents" to JsonPrimitive(migration && isMLS),
-                            "expectedText" to JsonPrimitive(if (previews) "preview-quoted" else if (migration && isMLS) "final" else "first")))
-                } finally {
-                    fixture.close(deleteStorage = false)
-                }
-            }
-            val path = "${NSTemporaryDirectory()}kalium-nse-swift-fixture.json"
-            FileSystem.SYSTEM.write(path.toPath()) { writeUtf8(JsonArray(manifests).toString()) }
-            println("NSE_SWIFT_MANIFEST=$path")
-        }
-    }
-
-    fun exportAfterAppProposal() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            val path = "${NSTemporaryDirectory()}kalium-nse-swift-fixture.json"
-            val accounts = KtxSerializer.json.parseToJsonElement(FileSystem.SYSTEM.read(path.toPath()) { readUtf8() }).jsonArray
-            for (account in accounts.map { it.jsonObject }.filter { it["pendingProposal"]?.jsonPrimitive?.boolean == true }) {
-                val root = account.getValue("root").jsonPrimitive.content
-                val fixture = Fixture(true, root = root, keychainService = account.getValue("service").jsonPrimitive.content)
-                val sender = coreCryptoCentral("$root/sender-mls", KEY)
-                val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-                try {
-                    val client = sender.mlsClient(
-                        CryptoQualifiedClientId(SENDER_CLIENT, SENDER.toCrypto()),
-                        CIPHER.toCrypto(),
-                        CaptureTransport(),
-                        object : MLSEpochObserver { override suspend fun onEpochChange(groupId: MLSGroupId, epoch: ULong) = Unit },
-                        scope
-                    )
-                    val commit = FileSystem.SYSTEM.read("$root/app-proposal-commit".toPath()) { readByteArray() }
-                    val next = client.transaction {
-                        assertIs<MLSDecryptResult.Success>(it.decryptMessage(GROUP_ID, commit))
-                        val plain = ProtoContentMapperImpl(selfUserId = SENDER).encodeToProtobuf(
-                            ProtoContent.Readable(
-                                "after-app-proposal",
-                                MessageContent.Text("after-app-proposal"),
-                                false,
-                                Conversation.LegalHoldStatus.DISABLED,
-                                null
-                            )
-                        ).data
-                        it.encryptMessage(GROUP_ID, plain)
-                    }
-                    FileSystem.SYSTEM.write("$root/after-app-proposal".toPath()) { write(next) }
-                } finally {
-                    scope.coroutineContext.job.cancelAndJoin()
-                    sender.close()
-                    fixture.close(deleteStorage = false)
-                }
-            }
-        }
-    }
-
-    fun verifyAccountsReceivedFromSwift() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            val path = "${NSTemporaryDirectory()}kalium-nse-swift-fixture.json"
-            val accounts = KtxSerializer.json.parseToJsonElement(FileSystem.SYSTEM.read(path.toPath()) { readUtf8() }).jsonArray
-            for (account in accounts.map { it.jsonObject }) {
-                val fixture = Fixture(
-                    account.getValue("mls").jsonPrimitive.boolean,
-                    senderId = UserId(account.getValue("senderValue").jsonPrimitive.content, SELF.domain),
-                    root = account.getValue("root").jsonPrimitive.content,
-                    keychainService = account.getValue("service").jsonPrimitive.content,
-                    assetData = account["encryptedAsset"]?.jsonPrimitive?.content?.let { Base64.decode(it) },
-                )
-                try {
-                    if (account["creationEvents"]?.jsonPrimitive?.boolean == true) {
-                        assertIs<Either.Right<*>>(fixture.open {
-                            fixture.verifyCreation(it, expectMessages = !account.getValue("fetchedCreation").jsonPrimitive.boolean)
-                        })
-                    }
-                    if (account["assetEvents"]?.jsonPrimitive?.boolean == true) {
-                        assertIs<Either.Right<*>>(fixture.open { fixture.verifyAssets(it) })
-                    }
-                    if (account["previewEvents"]?.jsonPrimitive?.boolean == true) {
-                        assertIs<Either.Right<*>>(fixture.open { fixture.verifyPreviewMetadata(it) })
-                    }
-                    if (account["multipartEvents"]?.jsonPrimitive?.boolean == true) {
-                        assertIs<Either.Right<*>>(fixture.open { fixture.verifyMultipart(it, edited = true) })
-                    }
-                    if (account["sessionRefreshEvents"]?.jsonPrimitive?.boolean == true) assertIs<Either.Right<*>>(fixture.open {
-                        fixture.verifyRefreshedSession(it, 2)
-                    })
-                    if (account["x509Events"]?.jsonPrimitive?.boolean == true) assertIs<Either.Right<*>>(fixture.open {
-                        fixture.verifyX509(it, account.getValue("x509PeerRevoked").jsonPrimitive.boolean)
-                    })
-                    if (account["mlsMigrationEvents"]?.jsonPrimitive?.boolean == true) assertIs<Either.Right<*>>(fixture.open {
-                        fixture.verifyMLSMigration(it)
-                    })
-                    if (account["mlsProtocolEvents"]?.jsonPrimitive?.boolean == true) assertIs<Either.Right<*>>(fixture.open {
-                        fixture.verifyMLSProtocolResolution(it, account.getValue("mlsConfiguredEnabled").jsonPrimitive.boolean)
-                    })
-                    if (account["mlsClientEvents"]?.jsonPrimitive?.boolean == true) assertIs<Either.Right<*>>(fixture.open {
-                        fixture.verifyMLSClients(it, account.getValue("mlsConfiguredEnabled").jsonPrimitive.boolean)
-                    })
-                    if (account["mlsSettingsEvents"]?.jsonPrimitive?.boolean == true) assertIs<Either.Right<*>>(fixture.open {
-                        val enabled = account.getValue("mlsConfiguredEnabled").jsonPrimitive.boolean
-                        if (account["mlsCipherEvents"]?.jsonPrimitive?.boolean == true) fixture.verifyMLSCipher(it, enabled)
-                        else fixture.verifyMLSSettings(it, enabled)
-                    })
-                    if (account["e2eiSettingsEvents"]?.jsonPrimitive?.boolean == true) assertIs<Either.Right<*>>(fixture.open {
-                        fixture.verifyE2EISettings(it, account.getValue("e2eiRequired").jsonPrimitive.boolean)
-                    })
-                    if (account["selfConversationEvents"]?.jsonPrimitive?.boolean == true) assertIs<Either.Right<*>>(fixture.open {
-                        fixture.verifySelfConversation(it)
-                    })
-                    if (account["sentConnectionEvents"]?.jsonPrimitive?.boolean == true) assertIs<Either.Right<*>>(fixture.open {
-                        fixture.verifySentConnection(it); fixture.verifyPendingConnectionCreation(it)
-                    })
-                    if (account["acceptedConnectionEvents"]?.jsonPrimitive?.boolean == true) assertIs<Either.Right<*>>(fixture.open {
-                        fixture.verifyAcceptedConnection(it)
-                    })
-                    if (account["connectionEvents"]?.jsonPrimitive?.boolean == true) assertIs<Either.Right<*>>(fixture.open {
-                        fixture.verifyConnectionState(it)
-                    })
-                    if (account["meetingConversationEvents"]?.jsonPrimitive?.boolean == true) assertIs<Either.Right<*>>(fixture.open {
-                        fixture.verifyCreation(it, expectedType = ConversationEntity.Type.MEETING)
-                        fixture.verifyMeetingState(it)
-                    })
-                    if (account["federationEvents"]?.jsonPrimitive?.boolean == true) assertIs<Either.Right<*>>(fixture.open {
-                        fixture.verifyFederationState(it, account.getValue("federationDeleted").jsonPrimitive.boolean)
-                    })
-                    if (account["meetingEvents"]?.jsonPrimitive?.boolean == true) assertIs<Either.Right<*>>(fixture.open {
-                        fixture.verifyMeetingState(it)
-                    })
-                    if (account["identityEvents"]?.jsonPrimitive?.boolean == true) assertIs<Either.Right<*>>(fixture.open {
-                        fixture.verifyIdentityState(it, own = account["identityOwn"]?.jsonPrimitive?.boolean == true)
-                    })
-                    val conversationCleanup = account["conversationCleanup"]?.jsonPrimitive?.content.orEmpty()
-                    if (conversationCleanup.isNotEmpty()) assertIs<Either.Right<*>>(fixture.open {
-                        if (conversationCleanup == "delete") fixture.verifyConversationCleanup(it, DELETE_TARGET, deleted = true)
-                        else fixture.verifyHistoricalCutoffCleanup(it, CONVERSATION_ID)
-                    })
-                    if (account["cleanupEvents"]?.jsonPrimitive?.boolean == true) {
-                        assertIs<Either.Right<*>>(fixture.open { fixture.verifyMessageFiles(it) })
-                    }
-                    if (account["typingEvents"]?.jsonPrimitive?.boolean == true) assertIs<Either.Right<*>>(fixture.open { runtime ->
-                        assertTrue(runtime.database.userPrefsDAO.isTypingIndicatorEnabled().first())
-                        assertNull(runtime.database.conversationDAO.getConversationById(DELETE_TARGET))
-                        assertEquals("rest-anchor", runtime.database.notificationEventStore.cursor())
-                        for (id in listOf("captured", "notification")) {
-                            val stored = checkNotNull(runtime.database.eventDAO.getEventById(id))
-                            assertTrue(stored.transient)
-                            assertTrue(stored.isProcessed)
-                            assertFalse(stored.isLive)
-                        }
-                    })
-                    if (account["memberRoleEvents"]?.jsonPrimitive?.boolean == true) assertIs<Either.Right<*>>(fixture.open { runtime ->
-                        if (account["memberRoleFetched"]?.jsonPrimitive?.boolean == true) {
-                            assertEquals(com.wire.kalium.persistence.dao.member.MemberEntity.Role.Member,
-                                runtime.database.memberDAO.getMemberRole(SENDER.toDao(), CONVERSATION_ID))
-                        } else fixture.verifyMemberRoles(runtime)
-                    })
-                    if (account["accessChangesEvents"]?.jsonPrimitive?.boolean == true) assertIs<Either.Right<*>>(fixture.open {
-                        fixture.verifyAccess(it, account["appsEnabled"]?.jsonPrimitive?.boolean == true)
-                    })
-                    if (account["roomSettingsEvents"]?.jsonPrimitive?.boolean == true) assertIs<Either.Right<*>>(fixture.open {
-                        fixture.verifyRoomSettings(it, if (account["roomLinkDeleted"]?.jsonPrimitive?.boolean == true) "delete" else "fallback")
-                    })
-                    if (account["remoteMuteEvents"]?.jsonPrimitive?.boolean == true) assertIs<Either.Right<*>>(fixture.open {
-                        fixture.verifyIgnoredRemoteMute(it)
-                    })
-                    if (account["signalEvents"]?.jsonPrimitive?.boolean == true) {
-                        assertIs<Either.Right<*>>(fixture.open { fixture.verifySignals(it) })
-                    }
-                    fixture.verifyStoredAndNext(Base64.decode(account.getValue("next").jsonPrimitive.content),
-                        account["expectedText"]?.jsonPrimitive?.content ?: "first",
-                        account.getValue("deliveryIds").jsonArray.map { it.jsonPrimitive.content },
-                        groupId = account["groupId"]?.jsonPrimitive?.content ?: GROUP_ID)
-                    if (account["resetEvents"]?.jsonPrimitive?.boolean == true) {
-                        assertIs<Either.Right<*>>(fixture.open { runtime ->
-                            val protocol = checkNotNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID)).protocolInfo
-                            assertEquals(RESET_GROUP_ID, (protocol as ConversationEntity.ProtocolInfo.MLS).groupId)
-                            assertEquals(1uL, protocol.epoch)
-                            assertEquals(ConversationEntity.GroupState.ESTABLISHED, protocol.groupState)
-                            assertTrue(runtime.database.conversationDAO.getProposalTimers().first().isEmpty())
-                            assertFalse(checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationExists(GROUP_ID) })
-                        })
-                    }
-                    if (account["recoveryEvents"]?.jsonPrimitive?.boolean == true) {
-                        assertIs<Either.Right<*>>(fixture.open { runtime ->
-                            val protocol = checkNotNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID)).protocolInfo
-                            assertEquals(ConversationEntity.GroupState.ESTABLISHED,
-                                (protocol as ConversationEntity.ProtocolInfo.MLS).groupState)
-                            assertEquals(3uL, protocol.epoch)
-                            assertNotNull(runtime.database.memberDAO.getMemberRole(SELF.toDao(), CONVERSATION_ID))
-                        })
-                    }
-                    account["proteusNext"]?.let { next ->
-                        assertIs<Either.Right<*>>(fixture.open { runtime ->
-                            assertNotNull(runtime.database.messageDAO.getMessageById("proteus-first",
-                                account["proteusConversationId"]?.let { QualifiedIDEntity(it.jsonPrimitive.content, SELF.domain) } ?: DELETE_TARGET))
-                        })
-                        assertIs<Either.Right<*>>(fixture.decryptAndCheck(
-                            Base64.decode(next.jsonPrimitive.content), "proteus-next", protocolMLS = false
-                        ))
-                    }
-                    if (account.getValue("synchronization").jsonPrimitive.boolean) {
-                        assertIs<Either.Right<*>>(
-                            fixture.open { runtime ->
-                            if (account.getValue("readState").jsonPrimitive.boolean) fixture.verifyReadState(runtime)
-                            else fixture.verifySynchronization(runtime)
-                        }
-                        )
-                    }
-                    if (account["membershipEvents"]?.jsonPrimitive?.boolean == true) {
-                        assertIs<Either.Right<*>>(
-                            fixture.open { runtime ->
-                            assertEquals("Third user", runtime.database.userDAO.getUserDetailsByQualifiedID(THIRD.toDao())?.name)
-                            assertEquals(
-                                account.getValue("pendingProposal").jsonPrimitive.boolean,
-                                runtime.database.memberDAO.getMemberRole(THIRD.toDao(), CONVERSATION_ID) != null
-                            )
-                        }
-                        )
-                    }
-                    if (account.getValue("ordinaryEvents").jsonPrimitive.boolean) {
-                        assertIs<Either.Right<*>>(fixture.open { runtime ->
-                            val conversation = checkNotNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID))
-                            assertEquals("Renamed", conversation.name)
-                            assertEquals(ConversationEntity.ReceiptMode.ENABLED, conversation.receiptMode)
-                            assertEquals(45_000, conversation.messageTimer)
-                            assertNull(runtime.database.messageDAO.getMessageById("original", CONVERSATION_ID))
-                            assertEquals(MessageEntity.Visibility.DELETED,
-                                checkNotNull(runtime.database.messageDAO.getMessageById("delete-me", CONVERSATION_ID)).visibility)
-                            assertEquals(setOf("❤️"), runtime.database.reactionDAO.getReaction("edited", CONVERSATION_ID, SENDER.toDao()))
-                            val ephemeral = checkNotNull(runtime.database.messageDAO.getMessageById("ephemeral", CONVERSATION_ID))
-                            assertEquals(60_000L, ephemeral.expireAfterMs)
-                            assertNull(ephemeral.selfDeletionEndDate)
-                            assertEquals(MessageEntity.Visibility.VISIBLE, ephemeral.visibility)
-                        })
-                    }
-                } finally {
-                    fixture.close(deleteStorage = false)
-                }
-            }
-        }
-    }
-
     @Test
     fun invalidApplicationContentIsConsumedForMLSAndProteus() = runTest(timeout = TEST_TIMEOUT) {
         withContext(Dispatchers.Default) {
@@ -11000,13 +10429,10 @@ class NotificationProcessorNativeTest {
     @OptIn(kotlin.experimental.ExperimentalNativeApi::class)
     private class Fixture(
         private val mlsEnabled: Boolean,
-        private val apiEndpoint: String? = null,
         private val senderId: UserId = SENDER,
         private val newConversation: Boolean = false,
         val root: String = "${NSTemporaryDirectory()}receiving-text-${NSUUID.UUID().UUIDString}",
         keychainService: String = "com.wire.kalium.test.${NSUUID.UUID().UUIDString}",
-        assetData: ByteArray? = null,
-        private val apiVersion: Int = 8,
         private val x509: Boolean = false,
         private val basicSelf: Boolean = false,
     ) {
@@ -11484,7 +10910,7 @@ class NotificationProcessorNativeTest {
             )
             try {
                 database.userConfigDAO.setWireCellsConfig(com.wire.kalium.persistence.config.WireCellsConfigEntity(
-                    "${apiEndpoint ?: "https://localhost:18443/"}cells", "", null))
+                    "https://localhost:18443/cells", "", null))
             } finally {
                 database.close()
             }
@@ -11659,29 +11085,6 @@ class NotificationProcessorNativeTest {
                 "data_path, node_path, upload_status) VALUES('draft-ref', 'version', '${conversationId.value}@${conversationId.domain}', " +
                 "'image/png', 'draft.png', 4, '${messageFile("keep-draft")}', 'node', 'NOT_UPLOADED')")
             sql("UPDATE User SET complete_asset_id = 'avatar-asset@${SELF.domain}' WHERE qualified_id = '${SELF.value}@${SELF.domain}'")
-        }
-
-        suspend fun seedExpiredMessageFiles() {
-            val mapper = com.wire.kalium.logic.data.message.RegularMessageMapper(SELF)
-            val expiration = storedText("expired-asset", sender = SELF, expireAfter = 1_000, endDate = TIME).copy(date = TIME - 10.seconds)
-            FileSystem.SYSTEM.createDirectories(messageFile("expired-asset").toPath())
-            FileSystem.SYSTEM.write("${messageFile("expired-asset")}/busy".toPath()) { writeUtf8("prevent deletion") }
-            for (name in listOf("expired-preview", "expired-attachment")) {
-                FileSystem.SYSTEM.write(messageFile(name).toPath()) { writeUtf8(name) }
-            }
-            seed(
-                expiration.copy(content = mapper.toMessageEntityContent(assetContent("expired-asset"))),
-                expiration.copy(id = "expired-preview", content = MessageEntityContent.Text("preview", listOf(
-                    MessageEntity.LinkPreview("https://example.com", 0, "https://example.com", "preview", "summary",
-                        imageLocalPath = messageFile("expired-preview"))))),
-                expiration.copy(id = "expired-multipart", content = MessageEntityContent.Multipart("multipart", attachments = listOf(
-                    com.wire.kalium.persistence.dao.message.attachment.MessageAttachmentEntity(
-                        assetId = "expired-cell", cellAsset = true, mimeType = "image/png", assetPath = "remote/expired-cell", assetSize = 4,
-                        localPath = messageFile("expired-attachment"), assetWidth = 10, assetHeight = 20, assetDuration = null,
-                        assetTransferStatus = "SAVED_INTERNALLY", isEditSupported = false))))
-            )
-            sql("INSERT INTO Asset(key, domain, data_path, data_size, downloaded_date) " +
-                "VALUES('expired-asset', '${SELF.domain}', '${messageFile("expired-asset")}', 4, 0)")
         }
 
         suspend fun messageFileDeletionEvent(includeText: Boolean = true): EventResponseToStore {
@@ -12074,37 +11477,6 @@ class NotificationProcessorNativeTest {
             return checkNotNull(transport.bundle).commit
         }
 
-        suspend fun membershipEvent(pending: Boolean): EventResponseToStore {
-            val events = mutableListOf<EventResponseToStore>()
-            if (mlsEnabled) {
-                val addition = addThird(seedProfile = false)
-                events += memberJoin()
-                events += event("addition", addition)
-                events += event("proposal", Base64.decode(REMOVE_THIRD_PROPOSAL))
-                if (!pending) {
-                    val removal = commitRemovalProposal()
-                    events += memberLeave()
-                    events += event("removal", removal)
-                }
-            } else {
-                val database = userDatabaseBuilder(
-                    PlatformDatabaseData(StorageData.FileBacked("$account/storage")),
-                    SELF.toDao(),
-                    databaseSecret,
-                    Dispatchers.Default
-                )
-                try {
-                    database.conversationDAO.updateConversationType(CONVERSATION_ID, ConversationEntity.Type.GROUP)
-                } finally { database.close() }
-                events += memberJoin()
-                events += memberLeave()
-            }
-            sql("UPDATE Conversation SET legal_hold_status = 'ENABLED'")
-            events += configEvent("legalhold")
-            events += event("text", encrypt("first", legalHold = Conversation.LegalHoldStatus.ENABLED))
-            return batch("notification", *events.toTypedArray())
-        }
-
         suspend fun observeRemovalProposal() {
             checkNotNull(senderMLS).transaction {
                 assertIs<MLSDecryptResult.Success>(it.decryptMessage(GROUP_ID, Base64.decode(REMOVE_THIRD_PROPOSAL)))
@@ -12240,7 +11612,7 @@ class NotificationProcessorNativeTest {
                 }
             }
 
-        val encryptedAsset: ByteArray = assetData ?: com.wire.kalium.cryptography.utils.encryptDataWithAES256(
+        val encryptedAsset: ByteArray = com.wire.kalium.cryptography.utils.encryptDataWithAES256(
             com.wire.kalium.cryptography.utils.PlainData(ASSET_TEXT.encodeToByteArray()),
             com.wire.kalium.cryptography.utils.AES256Key(KEY)).data
         private val assetHash = checkNotNull(com.wire.kalium.cryptography.utils.calcFileSHA256(okio.Buffer().write(encryptedAsset)))
@@ -12386,10 +11758,8 @@ class NotificationProcessorNativeTest {
             ApplePreparedAccountStore(root, SELF).publish(checkNotNull(lease), PreparedAccount(
                 SELF, CLIENT, ServerConfig(
                     "test",
-                    // Ktor's legacy socket uses the WSS default port on the endpoint's host and path.
-                    apiEndpoint?.let { ServerConfig.DUMMY.copy(api = it, webSocket = it.replaceFirst(LOCAL_API, "wss://localhost")) }
-                        ?: ServerConfig.DUMMY,
-                    ServerConfig.MetaData(false, CommonApiVersionType.Valid(apiVersion), SELF.domain)
+                    ServerConfig.DUMMY,
+                    ServerConfig.MetaData(false, CommonApiVersionType.Valid(8), SELF.domain)
                 ),
                 if (mlsEnabled) CIPHER else null,
             ))
@@ -12468,7 +11838,7 @@ class NotificationProcessorNativeTest {
             toLive: () -> Boolean = { false },
         ) = open { runtime ->
             // Catch-up owns network fetching. These native tests start from the stored queue;
-            // NotificationCatchUpTest and the Swift harness exercise the socket/transport boundary.
+            // NotificationCatchUpTest exercises the socket/transport boundary.
             val store = runtime.database.notificationEventStore
             val unseen = page.filter { runtime.database.eventDAO.getEventById(it.id) == null }
             if (unseen.isNotEmpty()) {
@@ -12818,41 +12188,6 @@ class NotificationProcessorNativeTest {
         fun callContent(type: String = "GROUPSTART", session: String = "call"): MessageContent.Calling =
             MessageContent.Calling("""{"type":"$type","version":"3.0","sessid":"$session","resp":false}""")
 
-        suspend fun callEventForSwift(): EventResponseToStore {
-            // A separate real conversation gives the CallKit host its required UUID while the
-            // existing app-reopen fixture continues to verify text in the original conversation.
-            val callId = QualifiedIDEntity("11111111-1111-4111-8111-111111111111", SELF.domain)
-            val callGroup = Base64.encode("swift-calling-group".encodeToByteArray())
-            var protocol: ConversationEntity.ProtocolInfo = ConversationEntity.ProtocolInfo.Proteus
-            if (mlsEnabled) {
-                val receiver = checkNotNull(receiverMLS)
-                val sender = checkNotNull(senderMLS)
-                val keyPackage = receiver.transaction { it.generateKeyPackages(1).single() }
-                sender.transaction {
-                    it.createConversation(callGroup, Base64.decode(PROPOSAL_PUBLIC_KEY))
-                    it.addMember(callGroup, listOf(keyPackage))
-                }
-                receiver.transaction { it.processWelcomeMessage(checkNotNull(transport.bundle?.welcome)) }
-                protocol = ConversationEntity.ProtocolInfo.MLS(
-                    callGroup, ConversationEntity.GroupState.ESTABLISHED, sender.transaction { it.conversationEpoch(callGroup) },
-                    TIME, ConversationEntity.CipherSuite.MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519,
-                )
-            }
-            val database = userDatabaseBuilder(
-                PlatformDatabaseData(StorageData.FileBacked("$account/storage")), SELF.toDao(), databaseSecret, Dispatchers.Default
-            )
-            try {
-                database.conversationDAO.insertConversation(conversation(protocol).copy(id = callId, name = "Calling fixture"))
-                database.memberDAO.insertMembersWithQualifiedId(listOf(SELF, SENDER).map {
-                    com.wire.kalium.persistence.dao.member.MemberEntity(it.toDao(), com.wire.kalium.persistence.dao.member.MemberEntity.Role.Member)
-                }, callId)
-            } finally { database.close() }
-            // Member insertion updates verification via SQL triggers; match prepare()'s initial state.
-            sql("UPDATE Conversation SET proteus_verification_status = 'NOT_VERIFIED' WHERE qualified_id = '$callId'")
-            val now = Clock.System.now()
-            return event("call-prefix", encrypt("call", callContent(), groupId = callGroup), now, conversationId = callId)
-        }
-
         suspend fun ignoredRemoteMuteEvents(): EventResponseToStore {
             val mute = encrypt("mute", remoteMute())
             return batch("notification", event("prefix", encrypt("prefix")), event("mute", mute),
@@ -12865,11 +12200,6 @@ class NotificationProcessorNativeTest {
                 assertNull(runtime.database.messageDAO.getMessageById(id, CONVERSATION_ID))
             }
             assertNull(runtime.database.callDAO.getCallerIdByConversationId(CONVERSATION_ID))
-        }
-
-        suspend fun prepareRevokedX509Credentials() {
-            x509Control("revoke=all")
-            checkNotNull(receiverMLSCentral).checkCredentials()
         }
 
         suspend fun x509Control(query: String) = checkNotNull(x509Preparation).control(query)
@@ -13248,49 +12578,12 @@ class NotificationProcessorNativeTest {
             assertTrue(db.userPrefsDAO.areReadReceiptsEnabled().first())
         }
 
-        suspend fun ordinaryEvent(): EventResponseToStore {
-            seed(storedText("original"), storedText("delete-me"))
-            sql("UPDATE Conversation SET type = 'GROUP'")
-            return batch("notification", *metadataEvents().toTypedArray(),
-                event("edited", encrypt("edited", MessageContent.TextEdited("original", "edited", emptyList()))),
-                event("reaction", encrypt("reaction", MessageContent.Reaction("edited", setOf("❤")))),
-                event("delete", encrypt("delete", MessageContent.DeleteMessage("delete-me"))),
-                event("ephemeral", encrypt("ephemeral", expiresAfterMillis = 60_000)),
-                event("first", encrypt("first"), TIME + 1.seconds),
-            )
-        }
-
-        fun manifest(
-            event: EventResponseToStore,
-            next: ByteArray,
-            appNext: ByteArray,
-            messageIds: List<String>,
-            commit: EventResponseToStore? = null,
-            ordinary: Boolean = false,
-            synchronization: Boolean = false,
-            readState: Boolean = false,
-            route: String = if (mlsEnabled) "mls" else "proteus",
-            membership: Boolean = false,
-            pendingProposal: Boolean = false,
-            creation: Boolean = false,
-            fetchedCreation: Boolean = false,
-            prefix: List<EventResponseToStore> = emptyList(),
-        ): JsonObject = JsonObject(mapOf(
+        fun manifest(event: EventResponseToStore, next: ByteArray, messageIds: List<String>): JsonObject = JsonObject(mapOf(
             "root" to JsonPrimitive(root), "service" to JsonPrimitive(config.serviceName),
-            "userValue" to JsonPrimitive(SELF.value), "userDomain" to JsonPrimitive(SELF.domain), "clientId" to JsonPrimitive(CLIENT),
-            "mls" to JsonPrimitive(mlsEnabled), "next" to JsonPrimitive(Base64.encode(next)),
-            "appNext" to JsonPrimitive(Base64.encode(appNext)),
-            "senderValue" to JsonPrimitive(senderId.value), "route" to JsonPrimitive(route),
-            "synchronization" to JsonPrimitive(synchronization), "readState" to JsonPrimitive(readState),
+            "userValue" to JsonPrimitive(SELF.value), "userDomain" to JsonPrimitive(SELF.domain),
+            "next" to JsonPrimitive(Base64.encode(next)),
             "messageIds" to JsonArray(messageIds.map { JsonPrimitive(it) }),
-            "deliveryIds" to JsonArray((if (readState) emptyList() else if (ordinary) listOf("ephemeral", "first") else messageIds).map { JsonPrimitive(it) }),
-            "ordinaryEvents" to JsonPrimitive(ordinary),
-            "membershipEvents" to JsonPrimitive(membership), "pendingProposal" to JsonPrimitive(pendingProposal),
-            "creationEvents" to JsonPrimitive(creation), "fetchedCreation" to JsonPrimitive(fetchedCreation),
-            "conversationMetadata" to KtxSerializer.json.encodeToJsonElement(creationResponse()),
-            "response" to KtxSerializer.json.encodeToJsonElement(
-                NotificationResponse(TIME.toString(), false, prefix + listOfNotNull(commit, event))
-            ),
+            "response" to KtxSerializer.json.encodeToJsonElement(NotificationResponse(TIME.toString(), false, listOf(event))),
         ))
 
         suspend fun close(deleteStorage: Boolean = true) {
@@ -13406,60 +12699,10 @@ class NotificationProcessorNativeTest {
     }
 }
 
-/** Entry point of the test-only simulator executable used by the Swift integration harness. */
-private const val LOCAL_API = "https://localhost:18443"
-
+/** Entry point of the test-only simulator executable used by the MLS stress script. */
 fun runSwiftReceivingFixture(args: Array<String>) {
-    val fixture = NotificationProcessorNativeTest()
-    when (args.first()) {
-        "stress" -> fixture.runMLSStress(args.drop(1).toTypedArray())
-        "export" -> fixture.exportPreparedAccountsForSwift()
-        "export-multiple" -> fixture.exportPreparedAccountsForSwift(multiple = true)
-        "export-mls-commit" -> fixture.exportPreparedAccountsForSwift(mlsCommit = true)
-        "export-ordinary" -> fixture.exportPreparedAccountsForSwift(ordinary = true)
-        "export-membership" -> fixture.exportPreparedAccountsForSwift(membership = true)
-        "export-creation" -> fixture.exportPreparedAccountsForSwift(creation = true)
-        "export-recovery" -> fixture.exportPreparedAccountsForSwift(recovery = true)
-        "export-reset" -> fixture.exportPreparedAccountsForSwift(reset = true)
-        "export-content" -> fixture.exportPreparedAccountsForSwift(content = true)
-        "export-signals" -> fixture.exportPreparedAccountsForSwift(signals = true)
-        "export-typing" -> fixture.exportPreparedAccountsForSwift(typing = true)
-        "export-calling" -> fixture.exportPreparedAccountsForSwift(calling = true)
-        "export-member-roles" -> fixture.exportPreparedAccountsForSwift(memberRoles = true)
-        "export-access-changes" -> fixture.exportPreparedAccountsForSwift(accessChanges = true)
-        "export-room-settings" -> fixture.exportPreparedAccountsForSwift(roomSettings = true)
-        "export-remote-mute" -> fixture.exportPreparedAccountsForSwift(remoteMute = true)
-        "export-x509" -> fixture.exportPreparedAccountsForSwift(x509 = true)
-        "export-mls-cipher" -> fixture.exportPreparedAccountsForSwift(mlsSettings = true, mlsCipher = true)
-        "export-mls-migration" -> fixture.exportPreparedAccountsForSwift(mlsSettings = true, mlsClients = true, mlsProtocols = true, mlsMigration = true)
-        "export-mls-protocols" -> fixture.exportPreparedAccountsForSwift(mlsSettings = true, mlsClients = true, mlsProtocols = true)
-        "export-mls-clients" -> fixture.exportPreparedAccountsForSwift(mlsSettings = true, mlsClients = true)
-        "export-mls-settings" -> fixture.exportPreparedAccountsForSwift(mlsSettings = true)
-        "export-e2ei-settings" -> fixture.exportPreparedAccountsForSwift(e2eiSettings = true)
-        "export-session-refresh" -> fixture.exportPreparedAccountsForSwift(sessionRefresh = true)
-        "export-self-conversations" -> fixture.exportPreparedAccountsForSwift(selfConversations = true)
-        "export-sent-connections" -> fixture.exportPreparedAccountsForSwift(sentConnections = true)
-        "export-accepted-connections" -> fixture.exportPreparedAccountsForSwift(acceptedConnections = true)
-        "export-connections" -> fixture.exportPreparedAccountsForSwift(connections = true)
-        "export-meeting-conversations" -> fixture.exportPreparedAccountsForSwift(meetingConversation = true)
-        "export-federation" -> fixture.exportPreparedAccountsForSwift(federation = true)
-        "export-meetings" -> fixture.exportPreparedAccountsForSwift(meetings = true)
-        "export-identity" -> fixture.exportPreparedAccountsForSwift(identity = true)
-        "export-conversation-cleanup" -> fixture.exportPreparedAccountsForSwift(conversationCleanup = true)
-        "export-mls-ignores" -> fixture.exportPreparedAccountsForSwift(mlsIgnores = true)
-        "export-buffering" -> fixture.exportPreparedAccountsForSwift(buffering = true)
-        "export-decryption" -> fixture.exportPreparedAccountsForSwift(decryption = true)
-        "export-previews" -> fixture.exportPreparedAccountsForSwift(previews = true)
-        "export-multipart" -> fixture.exportPreparedAccountsForSwift(multipart = true)
-        "export-assets" -> fixture.exportPreparedAccountsForSwift(assets = true)
-        "export-cleanup" -> fixture.exportPreparedAccountsForSwift(assets = true, cleanup = true)
-        "export-one-on-one" -> fixture.exportPreparedAccountsForSwift(oneOnOne = true)
-        "export-migration" -> fixture.exportPreparedAccountsForSwift(migration = true)
-        "after-app-proposal" -> fixture.exportAfterAppProposal()
-        "export-synchronization" -> fixture.exportPreparedAccountsForSwift(synchronization = true)
-        "verify" -> fixture.verifyAccountsReceivedFromSwift()
-        else -> error("Expected export or verify")
-    }
+    check(args.firstOrNull() == "stress") { "Expected stress" }
+    NotificationProcessorNativeTest().runMLSStress(args.drop(1).toTypedArray())
 }
 
 private fun openFixtureFiles(root: String): List<String> = memScoped {
