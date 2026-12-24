@@ -2481,6 +2481,20 @@ class ConversationDAOTest : BaseDatabaseTest() {
     }
 
     @Test
+    fun givenLegalHoldChanges_whenReadingStatus_thenMatchObserverIncludingMissingConversation() = runTest {
+        val id = QualifiedIDEntity("conversationId", "domain")
+        assertEquals(ConversationEntity.LegalHoldStatus.DISABLED, conversationDAO.getLegalHoldStatus(id))
+        assertEquals(conversationDAO.observeLegalHoldStatus(id).first(), conversationDAO.getLegalHoldStatus(id))
+
+        conversationDAO.insertConversation(conversationEntity1.copy(id))
+        for (status in ConversationEntity.LegalHoldStatus.entries) {
+            conversationDAO.updateLegalHoldStatus(id, status)
+            assertEquals(status, conversationDAO.getLegalHoldStatus(id))
+            assertEquals(conversationDAO.observeLegalHoldStatus(id).first(), conversationDAO.getLegalHoldStatus(id))
+        }
+    }
+
+    @Test
     fun givenNewLegalHoldStatus_whenUpdating_thenShouldReturnTrue() = runTest {
         // given
         val conversationId = QualifiedIDEntity("conversationId", "domain")
