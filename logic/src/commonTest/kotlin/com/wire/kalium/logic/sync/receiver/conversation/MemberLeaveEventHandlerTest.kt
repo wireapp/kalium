@@ -24,8 +24,10 @@ import com.wire.kalium.cryptography.CryptoTransactionContext
 import com.wire.kalium.cryptography.MlsCoreCryptoContext
 import com.wire.kalium.logic.data.MockConversation
 import com.wire.kalium.logic.data.conversation.Conversation
+import com.wire.kalium.logic.data.call.CALL_SUBCONVERSATION_ID
 import com.wire.kalium.logic.data.conversation.ConversationRepository
 import com.wire.kalium.logic.data.conversation.MLSConversationRepository
+import com.wire.kalium.logic.data.conversation.WipeSubconversationUseCase
 import com.wire.kalium.logic.data.event.Event
 import com.wire.kalium.logic.data.event.MemberLeaveReason
 import com.wire.kalium.logic.data.id.ConversationId
@@ -425,6 +427,45 @@ internal class MemberLeaveEventHandlerTest {
         memberLeaveEventHandler.handle(arrangement.transactionContext, event)
 
         verifySuspend(VerifyMode.not) { arrangement.mlsConversationRepository.leaveGroup(any(), any()) }
+        verifySuspend(VerifyMode.not) { arrangement.wipeSubconversation.invoke(any(), any(), any()) }
+    }
+
+    @Test
+    fun givenSelfUserRemovedFromMLSConversation_whenHandlingMemberLeave_thenTheConferenceGroupIsWipedToo() = runTest {
+        val event = memberLeaveEvent(reason = MemberLeaveReason.Removed).copy(removedList = listOf(selfUserId))
+        val (arrangement, handler) = arrangeSelfRemoval(event)
+
+        handler.handle(arrangement.transactionContext, event).shouldSucceed()
+
+        verifySuspend(VerifyMode.exactly(1)) {
+            arrangement.wipeSubconversation.invoke(any(), event.conversationId, CALL_SUBCONVERSATION_ID)
+        }
+    }
+
+    @Test
+    fun givenWipingTheConferenceGroupFails_whenSelfUserIsRemoved_thenTheConversationGroupIsStillLeft() = runTest {
+        val event = memberLeaveEvent(reason = MemberLeaveReason.Removed).copy(removedList = listOf(selfUserId))
+        val (arrangement, handler) = arrangeSelfRemoval(event) {
+            everySuspend { wipeSubconversation.invoke(any(), any(), any()) } returns
+                    Either.Left(StorageFailure.Generic(IllegalStateException("wipe failed")))
+        }
+
+        handler.handle(arrangement.transactionContext, event).shouldSucceed()
+
+        verifySuspend(VerifyMode.exactly(1)) { arrangement.mlsConversationRepository.leaveGroup(any(), MLS_GROUP_ID) }
+    }
+
+    private suspend fun arrangeSelfRemoval(
+        event: Event.Conversation.MemberLeave,
+        block: suspend Arrangement.() -> Unit = {},
+    ) = Arrangement().arrange {
+        withDeleteMembersByQualifiedID(event.removedList.size.toLong())
+        withFetchUsersIfUnknownByIdsReturning(Either.Right(Unit))
+        withTeamId(Either.Right(null))
+        withPersistingMessage(Either.Right(Unit))
+        withGetConversationProtocolInfo(Either.Right(MLS_DOMAIN_PROTOCOL_INFO))
+        withSuccessfulLeaveGroup(MLS_GROUP_ID)
+        block()
     }
 
     @Test
@@ -560,6 +601,7 @@ internal class MemberLeaveEventHandlerTest {
         val persistMessageUseCase = mock<PersistMessageUseCase>(mode = MockMode.autoUnit)
         val selfTeamIdProvider = mock<SelfTeamIdProvider>(mode = MockMode.autoUnit)
         val mlsConversationRepository = mock<MLSConversationRepository>(mode = MockMode.autoUnit)
+        val wipeSubconversation = mock<WipeSubconversationUseCase>(mode = MockMode.autoUnit)
         val transactionContext = mock<CryptoTransactionContext>(mode = MockMode.autoUnit)
         private val mlsContext = mock<MlsCoreCryptoContext>(mode = MockMode.autoUnit)
         val updateConversationClientsForCurrentCall = mock<UpdateConversationClientsForCurrentCallUseCase>(mode = MockMode.autoUnit)
@@ -579,6 +621,7 @@ internal class MemberLeaveEventHandlerTest {
             every { transactionContext.mls } returns (mlsContext)
             withGetMeetingsByConversationId(Either.Right(emptyList()))
             everySuspend { meetingRepository.deleteMeetingsByConversationId(any()) } returns Either.Right(Unit)
+            everySuspend { wipeSubconversation.invoke(any(), any(), any()) } returns Either.Right(Unit)
             block()
             memberLeaveEventHandler = MemberLeaveEventHandlerImpl(
                 memberDAO = memberDAO,
@@ -590,6 +633,7 @@ internal class MemberLeaveEventHandlerTest {
                 selfTeamIdProvider = selfTeamIdProvider,
                 selfUserId = selfUserId,
                 mlsConversationRepository = mlsConversationRepository,
+                wipeSubconversation = wipeSubconversation,
                 meetingRepository = meetingRepository,
                 notificationEventsManager = notifications,
             )

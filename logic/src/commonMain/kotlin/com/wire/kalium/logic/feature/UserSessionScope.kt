@@ -127,6 +127,8 @@ import com.wire.kalium.logic.data.conversation.resetMLSConversation.ResetMLSConv
 import com.wire.kalium.logic.data.conversation.SubconversationRepositoryImpl
 import com.wire.kalium.logic.data.conversation.UpdateConversationProtocolUseCase
 import com.wire.kalium.logic.data.conversation.UpdateConversationProtocolUseCaseImpl
+import com.wire.kalium.logic.data.conversation.WipeSubconversationUseCase
+import com.wire.kalium.logic.data.conversation.WipeSubconversationUseCaseImpl
 import com.wire.kalium.logic.data.conversation.folders.ConversationFolderDataSource
 import com.wire.kalium.logic.data.conversation.folders.ConversationFolderRepository
 import com.wire.kalium.logic.data.conversation.mls.PendingActionsRepository
@@ -1458,6 +1460,9 @@ public class UserSessionScope internal constructor(
             pendingSubconversationProposals,
         )
 
+    private val wipeSubconversationUseCase: WipeSubconversationUseCase
+        get() = WipeSubconversationUseCaseImpl(subconversationRepository, pendingSubconversationProposals)
+
     private val mlsOneOnOneConversationResolver: MLSOneOnOneConversationResolver
         get() = MLSOneOnOneConversationResolverImpl(
             conversationRepository,
@@ -2112,6 +2117,7 @@ public class UserSessionScope internal constructor(
             legalHoldHandler = legalHoldHandler,
             selfTeamIdProvider = selfTeamId,
             mlsConversationRepository = mlsConversationRepository,
+            wipeSubconversation = wipeSubconversationUseCase,
             meetingRepository = meetingRepository,
             notificationEventsManager = notificationEventsManager,
             selfUserId = userId
