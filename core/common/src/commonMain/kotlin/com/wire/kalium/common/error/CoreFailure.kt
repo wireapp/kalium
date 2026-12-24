@@ -71,7 +71,9 @@ sealed interface CoreFailure {
      */
     data object DevelopmentAPINotAllowedOnProduction : CoreFailure
 
-    data class Unknown(val rootCause: Throwable?) : CoreFailure
+    data class Unknown(val rootCause: Throwable?) : CoreFailure {
+        override fun toString(): String = "Unknown(rootCause=${rootCause?.toClassChain()})"
+    }
 
     abstract class FeatureFailure : CoreFailure
 
@@ -258,7 +260,9 @@ sealed interface MLSFailure : CoreFailure {
     data object TransportUnavailable : MLSFailure
 
     data class Other(val message: String) : MLSFailure
-    data class Generic(val rootCause: Throwable) : MLSFailure
+    data class Generic(val rootCause: Throwable) : MLSFailure {
+        override fun toString(): String = "Generic(rootCause=${rootCause.toClassChain()})"
+    }
 }
 
 fun CoreFailure.wrapNetworkMlsFailureIfApplicable(): CoreFailure = if (this is NetworkFailure.MlsMessageRejectedFailure) {
@@ -322,7 +326,7 @@ sealed class StorageFailure : CoreFailure {
     data object DataNotFound : StorageFailure()
     data class Generic(val rootCause: Throwable) : StorageFailure() {
         override fun toString(): String {
-            return "Generic(rootCause = ${rootCause.stackTraceToString()})"
+            return "Generic(rootCause = ${rootCause.toLogString()})"
         }
     }
 }
