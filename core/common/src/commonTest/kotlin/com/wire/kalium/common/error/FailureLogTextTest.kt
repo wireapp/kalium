@@ -92,6 +92,25 @@ class FailureLogTextTest {
     }
 
     @Test
+    fun givenKeptMessageWithUrl_whenLoggingProteusFailure_thenTheUrlIsMaskedAndTheRestStays() {
+        val exception = ProteusException("request to $URL failed", ProteusException.Code.UNKNOWN_ERROR, null, null)
+
+        val logs = listOf(
+            recordLog { wrapProteusRequest<Unit> { throw exception } },
+            CoreFailure.Unknown(exception).toString(),
+            StorageFailure.Generic(exception).toString(),
+        )
+
+        logs.forEach { assertContains(it, "request to $MASKED_URL failed") }
+        logs.forEach { log -> listOf("sample-key", "sample-code").forEach { assertFalse(it in log, log) } }
+    }
+
+    @Test
+    fun givenOtherMLSFailureWithUrl_whenConvertingToString_thenTheUrlIsMasked() {
+        assertEquals("Other(message=request to $MASKED_URL failed)", MLSFailure.Other("request to $URL failed").toString())
+    }
+
+    @Test
     fun givenOtherException_whenWrappingProteusRequest_thenLogNamesClassesWithoutPath() {
         val log = recordLog { wrapProteusRequest<Unit> { throw sample() } }
 
@@ -181,6 +200,7 @@ class FailureLogTextTest {
     private companion object {
         const val PATH = "/data/user/0/com.wire/files/backup.zip"
         const val URL = "https://wire.example/conversations/join?key=sample-key&code=sample-code"
+        const val MASKED_URL = "wire.example/conversations/join?***"
         const val OUTER = "IllegalStateException"
         const val INNER = "IllegalArgumentException"
         val SAMPLE_PARTS = listOf("backup.zip", "com.wire/files", "wire.example", "sample-key", "sample-code")

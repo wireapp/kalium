@@ -32,7 +32,9 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import java.sql.DriverManager
+import java.sql.SQLException
 import kotlin.test.assertContains
+import kotlin.test.assertFalse
 import com.wire.crypto.ProteusException as CoreCryptoProteusException
 
 class ThrowableStackFramesJvmTest {
@@ -100,6 +102,29 @@ class ThrowableStackFramesJvmTest {
             InternalException("sample reason") to "sample reason",
         ).forEach { (exception, message) ->
             assertContains(StorageFailure.Generic(exception).toString(), message)
+        }
+    }
+
+    @Test
+    fun givenUrlInCoreCryptoAndDatabaseMessages_whenLoggingThem_thenItIsMasked() {
+        val message = "request to https://acme.example/order?value=sample-value failed"
+        val exceptions = listOf(
+            CoreCryptoException.Other(message),
+            CoreCryptoException.Mls(MlsException.Other(message)),
+            E2eiException.HookFailed(message),
+            SQLException(message),
+        )
+
+        exceptions.forEach { exception ->
+            val logs = listOf(
+                recordLog { wrapStorageRequest<Unit> { throw exception } },
+                recordLog { wrapMLSRequest<Unit> { throw exception } },
+                recordLog { wrapE2EIRequest<Unit> { throw exception } },
+            )
+            logs.forEach {
+                assertContains(it, "acme.example/order?***")
+                assertFalse("sample-value" in it, it)
+            }
         }
     }
 

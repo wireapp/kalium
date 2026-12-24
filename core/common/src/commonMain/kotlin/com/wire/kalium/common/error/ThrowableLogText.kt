@@ -19,10 +19,11 @@ package com.wire.kalium.common.error
 
 import com.wire.kalium.cryptography.exceptions.ProteusException
 import com.wire.kalium.network.exceptions.KaliumException
+import com.wire.kalium.network.utils.obfuscateUrls
 
 private const val MAX_CAUSE_DEPTH = 8
 
-/** The class of each exception in the cause chain, plus messages from [messageForLog]. */
+/** The class of each exception in the cause chain, plus messages from [messageForLog] with their URLs masked. */
 internal fun Throwable.toClassChain(): String = causeChain().joinToString(", caused by ") { it.logHeader() }
 
 /** The class chain with the stack frames of each exception. */
@@ -68,7 +69,7 @@ private fun Throwable.logHeader(): String {
     if (this is KaliumException && this !is KaliumException.GenericError) return toString()
     // Kalium copies CoreCrypto's text into its own ProteusException.
     val keptMessage = if (this is ProteusException) message else messageForLog()
-    return if (keptMessage.isNullOrEmpty()) logName() else "${logName()}: $keptMessage"
+    return if (keptMessage.isNullOrEmpty()) logName() else "${logName()}: ${obfuscateUrls(keptMessage)}"
 }
 
 private val frameIndex = Regex("""^\d+\s+""")

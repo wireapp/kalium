@@ -259,7 +259,11 @@ sealed interface MLSFailure : CoreFailure {
 
     data object TransportUnavailable : MLSFailure
 
-    data class Other(val message: String) : MLSFailure
+    data class Other(val message: String) : MLSFailure {
+        // The message is CoreCrypto's text, which can hold a URL.
+        override fun toString(): String = obfuscateUrls("Other(message=$message)")
+    }
+
     data class Generic(val rootCause: Throwable) : MLSFailure {
         override fun toString(): String = "Generic(rootCause=${rootCause.toClassChain()})"
     }

@@ -35,12 +35,25 @@ import kotlinx.coroutines.test.runTest
 import kotlin.experimental.ExperimentalNativeApi
 import kotlin.test.Test
 import kotlin.test.assertContains
+import kotlin.test.assertFalse
 import com.wire.crypto.ProteusException as CoreCryptoProteusException
 
 @OptIn(ExperimentalNativeApi::class)
 class ThrowableStackFramesAppleTest {
 
     private val thrown: Exception = thrownException()
+
+    @Test
+    fun givenUrlInCoreCryptoMessages_whenLoggingThem_thenItIsMasked() {
+        val message = "request to https://acme.example/order?value=sample-value failed"
+
+        listOf(CoreCryptoException.Mls(MlsException.Other(message)), E2eiException.HookFailed(message)).forEach { exception ->
+            val log = recordLog { wrapMLSRequest<Unit> { throw exception } }
+
+            assertContains(log, "acme.example/order?***")
+            assertFalse("sample-value" in log, log)
+        }
+    }
 
     @Test
     fun givenThrownException_whenWrappingStorageRequests_thenLogHasItsFirstFrame() = runTest {
