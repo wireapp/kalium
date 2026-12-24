@@ -1,0 +1,3 @@
+-- Processed events stay in this table until the next WebSocket connection. Without this index, every new event
+-- scans all of them, so the cost per event keeps growing for as long as the connection stays open.
+CREATE INDEX events_unprocessed_index ON Events(id) WHERE is_processed = 0;
