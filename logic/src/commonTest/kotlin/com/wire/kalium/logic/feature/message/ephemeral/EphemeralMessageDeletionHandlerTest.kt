@@ -17,6 +17,7 @@
  */
 package com.wire.kalium.logic.feature.message.ephemeral
 
+import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.logger.kaliumLogger
 import com.wire.kalium.logic.data.message.Message
@@ -27,6 +28,7 @@ import com.wire.kalium.logic.framework.TestMessage
 import com.wire.kalium.logic.test_util.TestKaliumDispatcher
 import dev.mokkery.MockMode
 import dev.mokkery.answering.returns
+import dev.mokkery.answering.sequentiallyReturns
 import dev.mokkery.everySuspend
 import dev.mokkery.matcher.any
 import dev.mokkery.matcher.matches
@@ -719,6 +721,30 @@ class EphemeralMessageDeletionHandlerTest {
 
         verifySuspend(VerifyMode.exactly(1)) {
             arrangement.messageRepository.getMessageById(oneSecondEphemeralMessage.conversationId, oneSecondEphemeralMessage.id)
+        }
+    }
+
+    @Test
+    fun givenDeletionFailed_whenEnqueueingAgain_thenDeletionIsRetriedUntilItSucceeds() = runTest(testDispatcher.default) {
+        val message = TestMessage.TEXT_MESSAGE.copy(
+            expirationData = Message.ExpirationData(1.seconds, Message.ExpirationData.SelfDeletionStatus.NotStarted),
+            status = Message.Status.Sent,
+        )
+        val (arrangement, handler) = Arrangement(this, testDispatcher)
+            .withMessageRepositoryReturningMessage(message)
+            .withMessageRepositoryMarkingSelfDeletionEndDate()
+            .arrange()
+        everySuspend {
+            arrangement.deleteEphemeralMessageForSelfUserAsReceiver.invoke(any(), any())
+        } sequentiallyReturns listOf(MessageOperationResult.Failure(CoreFailure.Unknown(null)), MessageOperationResult.Success)
+
+        repeat(3) {
+            handler.startSelfDeletion(message.conversationId, message.id)
+            advanceUntilIdle()
+        }
+
+        verifySuspend(VerifyMode.exactly(2)) {
+            arrangement.deleteEphemeralMessageForSelfUserAsReceiver.invoke(message.conversationId, message.id)
         }
     }
 
