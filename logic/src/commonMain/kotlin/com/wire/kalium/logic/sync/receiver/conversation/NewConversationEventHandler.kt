@@ -37,9 +37,11 @@ import com.wire.kalium.logic.data.id.SelfTeamIdProvider
 import com.wire.kalium.logic.data.id.TeamId
 import com.wire.kalium.logic.data.id.toModel
 import com.wire.kalium.logic.data.user.UserRepository
+import com.wire.kalium.logic.feature.conversation.mls.RequestPendingOneOnOneResolutions
 import com.wire.kalium.logic.util.createEventProcessingLogger
 import com.wire.kalium.persistence.dao.conversation.ConversationEntity
 import com.wire.kalium.util.DateTimeUtil
+import kotlin.time.Duration
 
 internal interface NewConversationEventHandler {
     suspend fun handle(transactionContext: CryptoTransactionContext, event: Event.Conversation.NewConversation)
@@ -52,7 +54,7 @@ internal class NewConversationEventHandlerImpl(
     private val selfTeamIdProvider: SelfTeamIdProvider,
     private val newGroupConversationSystemMessagesCreator: NewGroupConversationSystemMessagesCreator,
     private val pendingActionsRepository: PendingActionsRepository,
-    private val resolvePendingOneOnOnes: () -> Unit,
+    private val resolvePendingOneOnOnes: RequestPendingOneOnOneResolutions,
     private val persistConversation: PersistConversationUseCase,
 ) : NewConversationEventHandler {
 
@@ -85,6 +87,6 @@ internal class NewConversationEventHandlerImpl(
         if (event.conversation.toConversationType(selfUserTeamId) != ConversationEntity.Type.ONE_ON_ONE) return
         val otherUserId = event.conversation.members.otherMembers.firstOrNull()?.id?.toModel() ?: return
         pendingActionsRepository.enqueuePendingOneOnOneResolution(otherUserId)
-        resolvePendingOneOnOnes()
+        resolvePendingOneOnOnes(Duration.ZERO)
     }
 }
