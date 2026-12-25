@@ -40,7 +40,7 @@ interface VersionApi {
 }
 
 class VersionApiImpl internal constructor(
-    private val httpClient: HttpClient,
+    private val httpClient: () -> HttpClient,
     private val developmentApiEnabled: Boolean,
     private val wireClientInfo: WireClientInfo? = null,
     private val util: BackendMetaDataUtil = BackendMetaDataUtilImpl
@@ -51,13 +51,13 @@ class VersionApiImpl internal constructor(
         developmentApiEnabled: Boolean,
         wireClientInfo: WireClientInfo?,
     ) : this(
-        httpClient = unboundNetworkClient.httpClient,
+        httpClient = { unboundNetworkClient.httpClient },
         developmentApiEnabled = developmentApiEnabled,
         wireClientInfo = wireClientInfo,
     )
 
     internal constructor(unauthenticatedNetworkClient: UnauthenticatedNetworkClient, developmentApiEnabled: Boolean) : this(
-        unauthenticatedNetworkClient.httpClient,
+        httpClient = { unauthenticatedNetworkClient.httpClient },
         developmentApiEnabled = developmentApiEnabled
     )
 
@@ -68,7 +68,7 @@ class VersionApiImpl internal constructor(
                 NetworkResponse.Success(VersionInfoDTO(), it)
             }
         }) {
-            httpClient.get {
+            httpClient().get {
                 setUrl(baseApiUrl, API_VERSION_PATH)
                 // Version discovery can run on the unbound client, before any backend is configured.
                 wireClientHeaders(wireClientInfo)

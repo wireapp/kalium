@@ -46,14 +46,14 @@ import io.ktor.client.engine.HttpClientEngine
 @Suppress("MagicNumber")
 internal class UnauthenticatedNetworkContainerImpl(
     version: Int,
-    engine: HttpClientEngine,
+    newEngine: () -> HttpClientEngine,
     backendLinks: ServerConfigDTO,
     developmentApiEnabled: Boolean,
     wireClientInfo: WireClientInfo? = null,
 ) : UnauthenticatedNetworkContainer,
     UnauthenticatedNetworkClientProvider by UnauthenticatedNetworkClientProviderImpl(
         backendLinks,
-        engine,
+        newEngine,
         wireClientInfo,
     ) {
 

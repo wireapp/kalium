@@ -191,7 +191,7 @@ internal abstract class ApiTest {
         return UnauthenticatedNetworkContainerImpl(
             version = 5,
             backendLinks = TEST_BACKEND,
-            engine = mockEngine,
+            newEngine = { mockEngine },
             developmentApiEnabled = developmentApiEnabled
         ).unauthenticatedNetworkClient
     }
@@ -228,7 +228,7 @@ internal abstract class ApiTest {
         return UnauthenticatedNetworkContainerImpl(
             version = 5,
             backendLinks = TEST_BACKEND,
-            engine = mockEngine,
+            newEngine = { mockEngine },
             developmentApiEnabled = developmentApiEnabled,
         ).unauthenticatedNetworkClient
     }
