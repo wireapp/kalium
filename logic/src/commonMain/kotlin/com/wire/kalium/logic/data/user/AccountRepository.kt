@@ -26,10 +26,14 @@ import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.functional.flatMap
 import com.wire.kalium.common.error.wrapApiRequest
 import com.wire.kalium.common.error.wrapStorageRequest
+import com.wire.kalium.logic.di.account.AccountScope
+import com.wire.kalium.logic.di.account.SelfUserId
 import com.wire.kalium.network.api.base.authenticated.self.ChangeHandleRequest
 import com.wire.kalium.network.api.base.authenticated.self.SelfApi
 import com.wire.kalium.network.api.authenticated.self.UserUpdateRequest
 import com.wire.kalium.persistence.dao.UserDAO
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 
 internal interface AccountRepository {
     suspend fun deleteAccount(password: String?): Either<NetworkFailure, Unit>
@@ -48,10 +52,12 @@ internal interface AccountRepository {
     suspend fun updateSelfUserAvailabilityStatus(status: UserAvailabilityStatus): Either<StorageFailure, Unit>
 }
 
+@Inject
+@SingleIn(AccountScope::class)
 internal class AccountRepositoryImpl(
     private val selfApi: SelfApi,
     private val userDAO: UserDAO,
-    private val selfUserId: UserId,
+    @SelfUserId private val selfUserId: UserId,
     private val availabilityStatusMapper: AvailabilityStatusMapper = MapperProvider.availabilityStatusMapper()
 ) : AccountRepository {
     override suspend fun deleteAccount(password: String?): Either<NetworkFailure, Unit> = wrapApiRequest {

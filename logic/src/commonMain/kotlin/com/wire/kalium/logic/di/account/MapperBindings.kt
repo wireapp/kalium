@@ -19,6 +19,8 @@
 package com.wire.kalium.logic.di.account
 
 import com.wire.kalium.logic.data.app.AppMapper
+import com.wire.kalium.logic.data.asset.AssetMapper
+import com.wire.kalium.logic.data.call.mapper.CallMapper
 import com.wire.kalium.logic.data.client.ClientMapper
 import com.wire.kalium.logic.data.connection.ConnectionMapper
 import com.wire.kalium.logic.data.connection.ConnectionStatusMapper
@@ -37,12 +39,17 @@ import com.wire.kalium.logic.data.id.IdMapper
 import com.wire.kalium.logic.data.id.QualifiedIdMapper
 import com.wire.kalium.logic.data.meeting.MeetingMapper
 import com.wire.kalium.logic.data.message.MessageMapper
+import com.wire.kalium.logic.data.message.ProtoContentMapper
 import com.wire.kalium.logic.data.message.SendMessageFailureMapper
 import com.wire.kalium.logic.data.message.SendMessagePartialFailureMapper
 import com.wire.kalium.logic.data.message.linkpreview.LinkPreviewMapper
 import com.wire.kalium.logic.data.message.mention.MessageMentionMapper
+import com.wire.kalium.logic.data.message.reaction.ReactionsMapper
+import com.wire.kalium.logic.data.message.receipt.ReceiptsMapper
 import com.wire.kalium.logic.data.mlspublickeys.MLSPublicKeysMapper
 import com.wire.kalium.logic.data.notification.LocalNotificationMessageMapper
+import com.wire.kalium.logic.data.prekey.PreKeyListMapper
+import com.wire.kalium.logic.data.prekey.PreKeyMapper
 import com.wire.kalium.logic.data.service.ServiceMapper
 import com.wire.kalium.logic.data.session.SessionRepository
 import com.wire.kalium.logic.data.team.TeamMapper
@@ -91,6 +98,13 @@ internal object MapperBindings {
         MapperProvider.messageMentionMapper(selfUserId)
     @Provides fun sendMessagePartialFailureMapper(): SendMessagePartialFailureMapper = MapperProvider.sendMessagePartialFailureMapper()
     @Provides fun localNotificationMessageMapper(): LocalNotificationMessageMapper = MapperProvider.localNotificationMessageMapper()
+    @Provides fun preyKeyMapper(): PreKeyMapper = MapperProvider.preyKeyMapper()
+    @Provides fun preKeyListMapper(): PreKeyListMapper = MapperProvider.preKeyListMapper()
+    @Provides fun assetMapper(): AssetMapper = MapperProvider.assetMapper()
+    @Provides fun callMapper(@SelfUserId selfUserId: UserId): CallMapper = MapperProvider.callMapper(selfUserId)
+    @Provides fun protoContentMapper(@SelfUserId selfUserId: UserId): ProtoContentMapper = MapperProvider.protoContentMapper(selfUserId)
+    @Provides fun reactionsMapper(): ReactionsMapper = MapperProvider.reactionsMapper()
+    @Provides fun receiptsMapper(): ReceiptsMapper = MapperProvider.receiptsMapper()
 
     @Provides
     @SingleIn(AccountScope::class)

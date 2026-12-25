@@ -27,6 +27,7 @@ import com.wire.kalium.logic.data.conversation.conversationClear
 import com.wire.kalium.common.functional.getOrFail
 import com.wire.kalium.common.functional.onFailure
 import com.wire.kalium.common.logger.kaliumLogger
+import com.wire.kalium.logic.di.account.SelfUserId
 import com.wire.kalium.logic.sync.KaliumSyncException
 import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.message.IsMessageSentInSelfConversationUseCase
@@ -35,6 +36,7 @@ import com.wire.kalium.logic.data.message.MessageContent
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.feature.conversation.ClearConversationAssetsLocallyUseCase
 import com.wire.kalium.logic.feature.conversation.delete.DeleteConversationUseCase
+import dev.zacsweers.metro.Inject
 
 internal interface ClearConversationContentHandler {
     suspend fun handle(
@@ -44,14 +46,20 @@ internal interface ClearConversationContentHandler {
     )
 }
 
+/** Finishes a clear that the Notification Service Extension started. Returns false when there is none for this message. */
+internal fun interface NSEClearRecovery {
+    suspend operator fun invoke(message: Message.Signaling, content: MessageContent.Cleared): Boolean
+}
+
 @Suppress("LongParameterList") // Existing account-owned cleanup dependencies and recovery callback.
+@Inject
 internal class ClearConversationContentHandlerImpl(
     private val conversationRepository: ConversationRepository,
-    private val selfUserId: UserId,
+    @SelfUserId private val selfUserId: UserId,
     private val isMessageSentInSelfConversation: IsMessageSentInSelfConversationUseCase,
     private val clearLocalConversationAssets: ClearConversationAssetsLocallyUseCase,
     private val deleteConversation: DeleteConversationUseCase,
-    private val recoverNSEClear: suspend (Message.Signaling, MessageContent.Cleared) -> Boolean = { _, _ -> false },
+    private val recoverNSEClear: NSEClearRecovery = NSEClearRecovery { _, _ -> false },
 ) : ClearConversationContentHandler {
 
     @Suppress("ReturnCount") // Keep authorization and target guards before destructive work.

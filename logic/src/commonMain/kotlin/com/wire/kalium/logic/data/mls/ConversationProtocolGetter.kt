@@ -27,11 +27,13 @@ import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.id.toDao
 import com.wire.kalium.logic.di.MapperProvider
 import com.wire.kalium.persistence.dao.conversation.ConversationDAO
+import dev.zacsweers.metro.Inject
 
 internal fun interface ConversationProtocolGetter {
     suspend fun getConversationProtocolInfo(conversationId: ConversationId): Either<CoreFailure, Conversation.ProtocolInfo>
 }
 
+@Inject
 internal class ConversationProtocolGetterImpl(
     private val conversationDAO: ConversationDAO,
     private val protocolInfoMapper: ProtocolInfoMapper = MapperProvider.protocolInfoMapper()

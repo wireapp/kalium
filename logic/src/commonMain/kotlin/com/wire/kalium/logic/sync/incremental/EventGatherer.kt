@@ -31,6 +31,8 @@ import com.wire.kalium.logger.KaliumLogger.Companion.ApplicationFlow.SYNC
 import com.wire.kalium.logic.data.client.IsClientAsyncNotificationsCapableProvider
 import com.wire.kalium.logic.data.event.EventRepository
 import com.wire.kalium.logic.sync.KaliumSyncException
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.OptionalBinding
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -69,10 +71,11 @@ internal interface EventGatherer {
 
 }
 
+@Inject
 internal class EventGathererImpl(
     private val isClientAsyncNotificationsCapableProvider: IsClientAsyncNotificationsCapableProvider,
     private val eventRepository: EventRepository,
-    private val clock: Clock = Clock.System,
+    @OptionalBinding private val clock: Clock = Clock.System,
     logger: KaliumLogger = kaliumLogger,
 ) : EventGatherer {
 

@@ -19,6 +19,8 @@
 package com.wire.kalium.logic.feature.conversation.keyingmaterials
 
 import com.wire.kalium.logic.data.client.ClientRepository
+import com.wire.kalium.logic.di.account.AccountCoroutineScope
+import com.wire.kalium.logic.di.account.AccountScope
 import com.wire.kalium.logic.feature.TimestampKeyRepository
 import com.wire.kalium.logic.feature.TimestampKeys.LAST_KEYING_MATERIAL_UPDATE_CHECK
 import com.wire.kalium.logic.featureFlags.FeatureSupport
@@ -29,6 +31,8 @@ import com.wire.kalium.common.functional.onFailure
 import com.wire.kalium.common.functional.onSuccess
 import com.wire.kalium.common.logger.kaliumLogger
 import com.wire.kalium.logic.sync.SyncStateObserver
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.hours
@@ -42,13 +46,15 @@ internal interface KeyingMaterialsManager {
     suspend operator fun invoke()
 }
 
+@Inject
+@SingleIn(AccountScope::class)
 internal class KeyingMaterialsManagerImpl internal constructor(
     private val featureSupport: FeatureSupport,
     private val syncStateObserver: SyncStateObserver,
     private val clientRepository: Lazy<ClientRepository>,
     private val updateKeyingMaterialsUseCase: Lazy<UpdateKeyingMaterialsUseCase>,
     private val timestampKeyRepository: Lazy<TimestampKeyRepository>,
-    private val userCoroutineScope: CoroutineScope,
+    @AccountCoroutineScope private val userCoroutineScope: CoroutineScope,
 ) : KeyingMaterialsManager {
 
     override suspend operator fun invoke() {

@@ -2,8 +2,11 @@
 package com.wire.kalium.logic.data.message
 
 import com.wire.kalium.logic.data.id.GroupID
+import com.wire.kalium.logic.di.account.AccountScope
 import com.wire.kalium.persistence.dao.conversation.PendingSubconversationProposalDAO
 import com.wire.kalium.persistence.dao.conversation.PendingSubconversationProposalEntity
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlin.time.Instant
@@ -26,6 +29,8 @@ internal interface PendingSubconversationProposals {
 }
 
 /** Durable proposal work outlives the subgroup mapping removed by leave. */
+@Inject
+@SingleIn(AccountScope::class)
 internal class PendingSubconversationProposalsImpl(
     private val proposals: PendingSubconversationProposalDAO,
 ) : PendingSubconversationProposals {

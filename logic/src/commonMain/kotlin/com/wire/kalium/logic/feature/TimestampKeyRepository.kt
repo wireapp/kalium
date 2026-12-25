@@ -23,9 +23,12 @@ import com.wire.kalium.common.error.StorageFailure
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.functional.map
 import com.wire.kalium.common.error.wrapStorageRequest
+import com.wire.kalium.logic.di.account.AccountScope
 import com.wire.kalium.persistence.dao.MetadataDAO
 import com.wire.kalium.util.DateTimeUtil
 import com.wire.kalium.util.DateTimeUtil.toIsoDateTimeString
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.firstOrNull
 import kotlin.time.Instant
 import kotlin.time.Duration
@@ -36,6 +39,8 @@ internal interface TimestampKeyRepository {
     suspend fun update(key: TimestampKeys, timestamp: Instant): Either<StorageFailure, Unit>
 }
 
+@Inject
+@SingleIn(AccountScope::class)
 internal class TimestampKeyRepositoryImpl(
     private val metadataDAO: MetadataDAO
 ) : TimestampKeyRepository {

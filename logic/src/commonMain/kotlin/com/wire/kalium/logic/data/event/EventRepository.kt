@@ -35,6 +35,8 @@ import com.wire.kalium.logger.KaliumLogger
 import com.wire.kalium.logic.data.id.CurrentClientIdProvider
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.di.MapperProvider
+import com.wire.kalium.logic.di.account.AccountScope
+import com.wire.kalium.logic.di.account.SelfUserId
 import com.wire.kalium.logic.sync.incremental.IncrementalSyncPhase
 import com.wire.kalium.logic.sync.receiving.EventIngestion
 import com.wire.kalium.logic.sync.receiving.IngestionPhase
@@ -49,6 +51,8 @@ import com.wire.kalium.network.tools.KtxSerializer
 import com.wire.kalium.persistence.client.ClientRegistrationStorage
 import com.wire.kalium.persistence.dao.MetadataDAO
 import com.wire.kalium.persistence.dao.event.EventDAO
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
@@ -138,12 +142,14 @@ internal interface EventRepository {
 }
 
 @Suppress("TooManyFunctions", "LongParameterList")
+@Inject
+@SingleIn(AccountScope::class)
 internal class EventDataSource(
     private val notificationApi: NotificationApi,
     private val metadataDAO: MetadataDAO,
     private val eventDAO: EventDAO,
     private val currentClientId: CurrentClientIdProvider,
-    private val selfUserId: UserId,
+    @SelfUserId private val selfUserId: UserId,
     private val clientRegistrationStorage: ClientRegistrationStorage,
     private val restartSlowSyncProcessForRecovery: RestartSlowSyncProcessForRecoveryUseCase,
     private val eventMapper: EventMapper = MapperProvider.eventMapper(selfUserId),

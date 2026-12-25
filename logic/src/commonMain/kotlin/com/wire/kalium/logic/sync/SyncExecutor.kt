@@ -24,8 +24,12 @@ import com.wire.kalium.logger.KaliumLogger.Companion.ApplicationFlow.SYNC
 import com.wire.kalium.logic.data.sync.SlowSyncStatus
 import com.wire.kalium.logic.data.sync.SyncState
 import com.wire.kalium.logic.data.sync.SyncRetryStatus
+import com.wire.kalium.logic.di.account.AccountCoroutineScope
+import com.wire.kalium.logic.di.account.AccountScope
 import com.wire.kalium.logic.sync.incremental.IncrementalSyncManager
 import com.wire.kalium.logic.sync.slow.SlowSyncManager
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -153,11 +157,13 @@ internal fun interface SyncSuspension {
 }
 
 @Suppress("LongParameterList")
+@Inject
+@SingleIn(AccountScope::class)
 internal class SyncExecutorImpl(
     private val syncStateObserver: SyncStateObserver,
     private val slowSyncManager: SlowSyncManager,
     private val incrementalSyncManager: IncrementalSyncManager,
-    private val scope: CoroutineScope,
+    @AccountCoroutineScope private val scope: CoroutineScope,
     private val shutdownCoordinator: SyncShutdownCoordinator = SyncShutdownCoordinator(),
     userScopedLogger: KaliumLogger = kaliumLogger,
     private val retryController: SyncRetryController = SyncRetryController(),

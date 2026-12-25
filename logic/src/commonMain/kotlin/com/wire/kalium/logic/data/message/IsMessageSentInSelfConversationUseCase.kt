@@ -20,11 +20,13 @@ package com.wire.kalium.logic.data.message
 
 import com.wire.kalium.logic.cache.SelfConversationIdProvider
 import com.wire.kalium.common.functional.getOrElse
+import dev.zacsweers.metro.Inject
 
 internal interface IsMessageSentInSelfConversationUseCase {
     suspend operator fun invoke(message: Message): Boolean
 }
 
+@Inject
 internal class IsMessageSentInSelfConversationUseCaseImpl internal constructor(
     private val selfConversationIdProvider: SelfConversationIdProvider
 ) : IsMessageSentInSelfConversationUseCase {

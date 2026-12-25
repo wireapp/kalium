@@ -37,11 +37,14 @@ import com.wire.kalium.common.error.wrapApiRequest
 import com.wire.kalium.common.error.wrapProteusRequest
 import com.wire.kalium.common.error.wrapStorageRequest
 import com.wire.kalium.cryptography.ProteusCoreCryptoContext
+import com.wire.kalium.logic.di.account.AccountScope
 import com.wire.kalium.network.api.base.authenticated.prekey.ListPrekeysResponse
 import com.wire.kalium.network.api.base.authenticated.prekey.PreKeyApi
 import com.wire.kalium.persistence.dao.MetadataDAO
 import com.wire.kalium.persistence.dao.PrekeyDAO
 import com.wire.kalium.persistence.dao.client.ClientDAO
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlin.time.Instant
@@ -126,6 +129,8 @@ internal interface PreKeyRepository {
 }
 
 @Suppress("LongParameterList", "TooManyFunctions")
+@Inject
+@SingleIn(AccountScope::class)
 internal class PreKeyDataSource(
     private val preKeyApi: PreKeyApi,
     private val proteusClientProvider: ProteusClientProvider,

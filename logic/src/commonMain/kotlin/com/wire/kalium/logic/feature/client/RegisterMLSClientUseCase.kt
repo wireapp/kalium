@@ -35,6 +35,7 @@ import com.wire.kalium.logic.data.client.toModel
 import com.wire.kalium.logic.data.conversation.ClientId
 import com.wire.kalium.logic.data.keypackage.KeyPackageLimitsProvider
 import com.wire.kalium.logic.data.keypackage.KeyPackageRepository
+import dev.zacsweers.metro.Inject
 
 internal sealed class RegisterMLSClientResult {
     internal data object Success : RegisterMLSClientResult()
@@ -50,6 +51,7 @@ internal interface RegisterMLSClientUseCase {
 }
 
 @Suppress("LongParameterList")
+@Inject
 internal class RegisterMLSClientUseCaseImpl(
     private val mlsClientProvider: MLSClientProvider,
     private val clientRepository: ClientRepository,

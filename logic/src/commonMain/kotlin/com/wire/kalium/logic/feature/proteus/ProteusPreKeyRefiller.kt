@@ -23,6 +23,8 @@ import com.wire.kalium.logic.feature.proteus.ProteusPreKeyRefiller.Companion.MIN
 import com.wire.kalium.logic.feature.proteus.ProteusPreKeyRefiller.Companion.REMOTE_PREKEYS_TARGET_COUNT
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.functional.flatMap
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.OptionalBinding
 
 internal interface ProteusPreKeyRefiller {
     /**
@@ -43,10 +45,11 @@ internal interface ProteusPreKeyRefiller {
  * @param remotePreKeyTargetCount Number of remaining prekeys in the backend to aim for
  * when generating a new batch if a refill is triggered.
  */
+@Inject
 internal class ProteusPreKeyRefillerImpl(
     private val preKeyRepository: PreKeyRepository,
-    private val lowOnPrekeysTreshold: Int = MINIMUM_PREKEYS_COUNT,
-    private val remotePreKeyTargetCount: Int = REMOTE_PREKEYS_TARGET_COUNT,
+    @OptionalBinding private val lowOnPrekeysTreshold: Int = MINIMUM_PREKEYS_COUNT,
+    @OptionalBinding private val remotePreKeyTargetCount: Int = REMOTE_PREKEYS_TARGET_COUNT,
 ) : ProteusPreKeyRefiller {
     override suspend fun refillIfNeeded(): Either<CoreFailure, Unit> =
         preKeyRepository.fetchRemotelyAvailablePrekeys().flatMap { remotePreKeys ->

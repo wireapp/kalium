@@ -25,7 +25,11 @@ import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.functional.flatMap
 import com.wire.kalium.common.functional.onSuccess
 import com.wire.kalium.common.logger.kaliumLogger
+import com.wire.kalium.logic.di.account.AccountCoroutineScope
+import com.wire.kalium.logic.di.account.AccountScope
 import com.wire.kalium.logic.sync.SyncStateObserver
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
 
@@ -38,6 +42,8 @@ internal interface MLSClientManager {
 }
 
 @Suppress("LongParameterList")
+@Inject
+@SingleIn(AccountScope::class)
 internal class MLSClientManagerImpl internal constructor(
     private val currentClientIdProvider: CurrentClientIdProvider,
     private val isAllowedToRegisterMLSClient: IsAllowedToRegisterMLSClientUseCase,
@@ -45,7 +51,7 @@ internal class MLSClientManagerImpl internal constructor(
     private val slowSyncRepository: Lazy<SlowSyncRepository>,
     private val clientRepository: Lazy<ClientRepository>,
     private val registerMLSClient: Lazy<RegisterMLSClientUseCase>,
-    private val userCoroutineScope: CoroutineScope,
+    @AccountCoroutineScope private val userCoroutineScope: CoroutineScope,
 ) : MLSClientManager {
     /**
      * A dispatcher with limited parallelism of 1.

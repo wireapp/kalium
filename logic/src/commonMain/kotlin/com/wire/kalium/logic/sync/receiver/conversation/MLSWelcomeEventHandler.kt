@@ -49,6 +49,7 @@ import com.wire.kalium.logic.feature.keypackage.KeyPackageManager
 import com.wire.kalium.logic.util.EventLoggingStatus
 import com.wire.kalium.logic.sync.receiving.isConversationUnavailable
 import com.wire.kalium.logic.util.createEventProcessingLogger
+import dev.zacsweers.metro.Inject
 import kotlin.time.Duration
 import kotlinx.coroutines.flow.first
 
@@ -57,6 +58,7 @@ internal interface MLSWelcomeEventHandler {
 }
 
 @Suppress("LongParameterList", "LongMethod")
+@Inject
 internal class MLSWelcomeEventHandlerImpl(
     private val conversationRepository: ConversationRepository,
     private val pendingActionsRepository: PendingActionsRepository,

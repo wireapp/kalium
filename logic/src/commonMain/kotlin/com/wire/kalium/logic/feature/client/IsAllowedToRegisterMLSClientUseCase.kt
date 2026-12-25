@@ -27,6 +27,7 @@ import com.wire.kalium.common.functional.getOrElse
 import com.wire.kalium.common.functional.isRight
 import com.wire.kalium.common.functional.map
 import com.wire.kalium.util.DelicateKaliumApi
+import dev.zacsweers.metro.Inject
 
 /**
  * Answers the question if the self user allowed to register an MLS client
@@ -42,6 +43,7 @@ internal interface IsAllowedToRegisterMLSClientUseCase {
 }
 
 @OptIn(DelicateKaliumApi::class)
+@Inject
 internal class IsAllowedToRegisterMLSClientUseCaseImpl(
     private val featureSupport: FeatureSupport,
     private val mlsPublicKeysRepository: MLSPublicKeysRepository,

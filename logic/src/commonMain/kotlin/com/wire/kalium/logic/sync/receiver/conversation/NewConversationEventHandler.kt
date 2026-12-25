@@ -41,6 +41,7 @@ import com.wire.kalium.logic.feature.conversation.mls.RequestPendingOneOnOneReso
 import com.wire.kalium.logic.util.createEventProcessingLogger
 import com.wire.kalium.persistence.dao.conversation.ConversationEntity
 import com.wire.kalium.util.DateTimeUtil
+import dev.zacsweers.metro.Inject
 import kotlin.time.Duration
 
 internal interface NewConversationEventHandler {
@@ -48,6 +49,7 @@ internal interface NewConversationEventHandler {
 }
 
 @Suppress("LongParameterList")
+@Inject
 internal class NewConversationEventHandlerImpl(
     private val conversationRepository: ConversationRepository,
     private val userRepository: UserRepository,

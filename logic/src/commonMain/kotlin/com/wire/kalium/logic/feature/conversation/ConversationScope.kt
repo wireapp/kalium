@@ -31,12 +31,12 @@ import com.wire.kalium.logic.data.conversation.ConversationRepository
 import com.wire.kalium.logic.data.conversation.JoinExistingMLSConversationUseCase
 import com.wire.kalium.logic.data.conversation.LocalDeletionRepository
 import com.wire.kalium.logic.data.conversation.LocalDeletionRepositoryImpl
+import com.wire.kalium.logic.data.conversation.TypingIndicatorIncomingRepository
 import com.wire.kalium.logic.data.conversation.mls.PendingActionsRepository
 import com.wire.kalium.logic.data.conversation.MLSConversationRepository
 import com.wire.kalium.logic.data.conversation.NewGroupConversationSystemMessagesCreator
 import com.wire.kalium.logic.data.conversation.PersistConversationsUseCase
 import com.wire.kalium.logic.data.conversation.resetMLSConversation.ResetMLSConversationUseCase
-import com.wire.kalium.logic.data.conversation.TypingIndicatorIncomingRepositoryImpl
 import com.wire.kalium.logic.data.conversation.TypingIndicatorOutgoingRepositoryImpl
 import com.wire.kalium.logic.data.conversation.TypingIndicatorSenderHandler
 import com.wire.kalium.logic.data.conversation.TypingIndicatorSenderHandlerImpl
@@ -96,8 +96,6 @@ import com.wire.kalium.logic.feature.conversation.guestroomlink.ObserveGuestRoom
 import com.wire.kalium.logic.feature.conversation.guestroomlink.ObserveGuestRoomLinkUseCaseImpl
 import com.wire.kalium.logic.feature.conversation.guestroomlink.RevokeGuestRoomLinkUseCase
 import com.wire.kalium.logic.feature.conversation.guestroomlink.RevokeGuestRoomLinkUseCaseImpl
-import com.wire.kalium.logic.feature.conversation.keyingmaterials.UpdateKeyingMaterialsUseCase
-import com.wire.kalium.logic.feature.conversation.keyingmaterials.UpdateKeyingMaterialsUseCaseImpl
 import com.wire.kalium.logic.feature.conversation.messagetimer.UpdateMessageTimerUseCase
 import com.wire.kalium.logic.feature.conversation.messagetimer.UpdateMessageTimerUseCaseImpl
 import com.wire.kalium.logic.feature.conversation.mls.OneOnOneResolver
@@ -157,6 +155,7 @@ public class ConversationScope internal constructor(
     private val memberJoinEventHandler: MemberJoinEventHandler,
     private val joinExistingMLSConversation: JoinExistingMLSConversationUseCase,
     private val pendingActionsRepository: PendingActionsRepository,
+    private val typingIndicatorIncomingRepository: TypingIndicatorIncomingRepository,
     internal val dispatcher: KaliumDispatcher,
 ) {
 
@@ -356,9 +355,6 @@ public class ConversationScope internal constructor(
             selfUserId
         )
 
-    internal val updateMLSGroupsKeyingMaterials: UpdateKeyingMaterialsUseCase
-        get() = UpdateKeyingMaterialsUseCaseImpl(mlsConversationRepository, transactionProvider)
-
     internal val clearConversationAssetsLocally: ClearConversationAssetsLocallyUseCase
         get() = ClearConversationAssetsLocallyUseCaseImpl(
             messageRepository,
@@ -457,9 +453,6 @@ public class ConversationScope internal constructor(
 
     private val typingIndicatorSenderHandler: TypingIndicatorSenderHandler =
         TypingIndicatorSenderHandlerImpl(conversationRepository = conversationRepository, userSessionCoroutineScope = scope)
-
-    internal val typingIndicatorIncomingRepository =
-        TypingIndicatorIncomingRepositoryImpl(userPropertyRepository)
 
     internal val typingIndicatorOutgoingRepository =
         TypingIndicatorOutgoingRepositoryImpl(

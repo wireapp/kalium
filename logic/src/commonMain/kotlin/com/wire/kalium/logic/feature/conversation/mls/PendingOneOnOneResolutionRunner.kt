@@ -19,6 +19,10 @@
 package com.wire.kalium.logic.feature.conversation.mls
 
 import com.wire.kalium.logger.KaliumLogger
+import com.wire.kalium.logic.di.account.AccountCoroutineScope
+import com.wire.kalium.logic.di.account.AccountScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
@@ -36,10 +40,12 @@ internal fun interface RequestPendingOneOnOneResolutions {
  * The only reader of the queue, so a burst of requests doesn't resolve the same users several times.
  * A request made during a run causes one more run.
  */
+@Inject
+@SingleIn(AccountScope::class)
 internal class PendingOneOnOneResolutionRunner(
     private val recoverPendingOneOnOneResolutions: RecoverPendingOneOnOneResolutionsUseCase,
     private val logger: KaliumLogger,
-    private val accountScope: CoroutineScope,
+    @AccountCoroutineScope private val accountScope: CoroutineScope,
 ) : RequestPendingOneOnOneResolutions {
     private val requests = Channel<Unit>(Channel.CONFLATED)
 

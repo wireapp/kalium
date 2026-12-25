@@ -25,6 +25,7 @@ import com.wire.kalium.common.error.wrapStorageRequest
 import com.wire.kalium.common.functional.fold
 import com.wire.kalium.persistence.db.DatabaseOptimizer
 import com.wire.kalium.util.DebugKaliumApi
+import dev.zacsweers.metro.Inject
 
 /**
  * Use case responsible for optimizing the local SQLCipher database by invoking `PRAGMA optimize`.
@@ -46,6 +47,7 @@ public sealed class OptimizeDatabaseResult {
     public data class Failure(val error: StorageFailure) : OptimizeDatabaseResult()
 }
 
+@Inject
 internal class OptimizeDatabaseUseCaseImpl(
     private val optimizer: DatabaseOptimizer
 ) : OptimizeDatabaseUseCase {

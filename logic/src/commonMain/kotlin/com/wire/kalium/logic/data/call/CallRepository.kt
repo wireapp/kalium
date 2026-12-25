@@ -65,6 +65,7 @@ import com.wire.kalium.logic.data.message.PendingSubconversationProposals
 import com.wire.kalium.logic.data.team.TeamRepository
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.data.user.UserRepository
+import com.wire.kalium.logic.di.account.AccountScope
 import com.wire.kalium.logic.util.MutexProvider
 import com.wire.kalium.network.api.base.authenticated.CallApi
 import com.wire.kalium.network.api.base.authenticated.SFTApi
@@ -76,6 +77,9 @@ import com.wire.kalium.persistence.dao.conversation.ConversationEntity
 import com.wire.kalium.util.DateTimeUtil
 import com.wire.kalium.util.KaliumDispatcher
 import com.wire.kalium.util.KaliumDispatcherImpl
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.OptionalBinding
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -172,6 +176,8 @@ internal interface CallRepository {
 }
 
 @Suppress("LongParameterList", "TooManyFunctions")
+@Inject
+@SingleIn(AccountScope::class)
 internal class CallDataSource(
     private val callApi: CallApi,
     private val sftApi: SFTApi,
@@ -192,7 +198,7 @@ internal class CallDataSource(
     private val callMapper: CallMapper,
     private val federatedIdMapper: FederatedIdMapper,
     kaliumDispatchers: KaliumDispatcher = KaliumDispatcherImpl,
-    initialCallMetadataProfile: CallMetadataProfile = CallMetadataProfile(), // For testing purposes
+    @OptionalBinding initialCallMetadataProfile: CallMetadataProfile = CallMetadataProfile(), // For testing purposes
 ) : CallRepository {
 
     private var _callMetadataProfile: MutableStateFlow<CallMetadataProfile> = MutableStateFlow(initialCallMetadataProfile)

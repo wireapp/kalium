@@ -29,6 +29,7 @@ import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.functional.flatMap
 import com.wire.kalium.common.logger.kaliumLogger
 import com.wire.kalium.persistence.dao.message.MessageEntity
+import dev.zacsweers.metro.Inject
 
 internal interface MessageMultipartEditHandler {
     suspend fun handle(
@@ -37,6 +38,7 @@ internal interface MessageMultipartEditHandler {
     ): Either<CoreFailure, Unit>
 }
 
+@Inject
 internal class MessageMultipartEditHandlerImpl internal constructor(
     private val messageRepository: MessageRepository,
     private val notificationEventsManager: NotificationEventsManager,

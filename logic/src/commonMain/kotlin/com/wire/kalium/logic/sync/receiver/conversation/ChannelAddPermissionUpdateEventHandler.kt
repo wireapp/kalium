@@ -26,6 +26,7 @@ import com.wire.kalium.logger.KaliumLogger
 import com.wire.kalium.logic.data.conversation.ConversationRepository
 import com.wire.kalium.logic.data.event.Event
 import com.wire.kalium.logic.util.createEventProcessingLogger
+import dev.zacsweers.metro.Inject
 
 /**
  * Handles the [Event.Conversation.ConversationChannelAddPermission] event.
@@ -34,6 +35,7 @@ internal interface ChannelAddPermissionUpdateEventHandler {
     suspend fun handle(event: Event.Conversation.ConversationChannelAddPermission): Either<CoreFailure, Unit>
 }
 
+@Inject
 internal class ChannelAddPermissionUpdateEventHandlerImpl(
     private val conversationRepository: ConversationRepository
 ) : ChannelAddPermissionUpdateEventHandler {

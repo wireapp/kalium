@@ -40,11 +40,13 @@ import com.wire.kalium.logic.sync.SyncStateObserver
 import com.wire.kalium.network.exceptions.KaliumException
 import com.wire.kalium.network.exceptions.isAccessDenied
 import com.wire.kalium.network.exceptions.isNotFound
+import dev.zacsweers.metro.Inject
 
 internal interface RecoverPendingMLSGroupJoinsUseCase {
     suspend operator fun invoke()
 }
 
+@Inject
 internal class RecoverPendingMLSGroupJoinsUseCaseImpl(
     private val pendingActionsRepository: PendingActionsRepository,
     private val syncStateObserver: SyncStateObserver,

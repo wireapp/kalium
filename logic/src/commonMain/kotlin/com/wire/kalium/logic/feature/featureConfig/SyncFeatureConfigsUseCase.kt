@@ -46,6 +46,7 @@ import com.wire.kalium.logic.sync.receiver.handler.MeetingsConfigHandler
 import com.wire.kalium.logic.sync.receiver.handler.PreventAdminlessGroupsConfigHandler
 import com.wire.kalium.network.exceptions.KaliumException
 import com.wire.kalium.network.exceptions.isNoTeam
+import dev.zacsweers.metro.Inject
 
 /** Fetch and apply the team's feature settings. */
 internal interface SyncFeatureConfigsUseCase {
@@ -57,6 +58,7 @@ internal interface SyncFeatureConfigsUseCase {
 }
 
 @Suppress("LongParameterList")
+@Inject
 internal class SyncFeatureConfigsUseCaseImpl(
     private val featureConfigRepository: FeatureConfigRepository,
     private val guestRoomConfigHandler: GuestRoomConfigHandler,

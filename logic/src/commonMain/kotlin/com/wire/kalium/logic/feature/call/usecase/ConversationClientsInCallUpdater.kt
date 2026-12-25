@@ -29,6 +29,7 @@ import com.wire.kalium.common.functional.onFailure
 import com.wire.kalium.common.functional.onSuccess
 import com.wire.kalium.util.KaliumDispatcher
 import com.wire.kalium.util.KaliumDispatcherImpl
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.withContext
 
 /**
@@ -39,6 +40,7 @@ internal interface ConversationClientsInCallUpdater {
     suspend operator fun invoke(conversationId: ConversationId)
 }
 
+@Inject
 internal class ConversationClientsInCallUpdaterImpl(
     private val callManager: Lazy<CallManager>,
     private val conversationRepository: ConversationRepository,

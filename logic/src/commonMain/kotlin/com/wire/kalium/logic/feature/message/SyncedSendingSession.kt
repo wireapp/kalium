@@ -26,11 +26,13 @@ import com.wire.kalium.logic.data.client.CryptoTransactionProvider
 import com.wire.kalium.logic.data.sync.SyncState
 import com.wire.kalium.logic.sync.SyncStateObserver
 import com.wire.kalium.messaging.sending.SendingSession
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration.Companion.seconds
 
 /** The app's session for the sender: live means the app's sync manager reached live. */
+@Inject
 internal class SyncedSendingSession(
     private val syncManager: SyncStateObserver,
     private val transactionProvider: CryptoTransactionProvider,

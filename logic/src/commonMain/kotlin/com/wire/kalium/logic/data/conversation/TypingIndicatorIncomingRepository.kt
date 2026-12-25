@@ -21,6 +21,10 @@ import co.touchlab.stately.collections.ConcurrentMutableMap
 import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.properties.UserPropertyRepository
 import com.wire.kalium.logic.data.user.UserId
+import com.wire.kalium.logic.di.account.AccountScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.OptionalBinding
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -46,9 +50,11 @@ internal interface TypingIndicatorIncomingRepository {
  * next expiry inside the collector's coroutine. Nothing runs for conversations that are not being observed,
  * and the timer is cancelled together with the collector.
  */
+@Inject
+@SingleIn(AccountScope::class)
 internal class TypingIndicatorIncomingRepositoryImpl(
     private val userPropertyRepository: UserPropertyRepository,
-    private val timeSource: TimeSource.WithComparableMarks = TimeSource.Monotonic,
+    @OptionalBinding private val timeSource: TimeSource.WithComparableMarks = TimeSource.Monotonic,
 ) : TypingIndicatorIncomingRepository {
 
     // Flows are never removed, so an active collector keeps receiving updates after a clear.

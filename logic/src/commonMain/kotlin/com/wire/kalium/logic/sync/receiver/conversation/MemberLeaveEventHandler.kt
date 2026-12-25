@@ -47,10 +47,12 @@ import com.wire.kalium.logic.data.notification.NotificationEventsManager
 import com.wire.kalium.logic.data.notification.toLocalNotificationMessageAuthor
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.data.user.UserRepository
+import com.wire.kalium.logic.di.account.SelfUserId
 import com.wire.kalium.logic.feature.call.usecase.UpdateConversationClientsForCurrentCallUseCase
 import com.wire.kalium.logic.sync.receiver.handler.legalhold.LegalHoldHandler
 import com.wire.kalium.logic.util.createEventProcessingLogger
 import com.wire.kalium.persistence.dao.member.MemberDAO
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.flow.firstOrNull
 
 internal interface MemberLeaveEventHandler {
@@ -61,6 +63,7 @@ internal interface MemberLeaveEventHandler {
 }
 
 @Suppress("LongParameterList")
+@Inject
 internal class MemberLeaveEventHandlerImpl(
     private val memberDAO: MemberDAO,
     private val userRepository: UserRepository,
@@ -72,7 +75,7 @@ internal class MemberLeaveEventHandlerImpl(
     private val mlsConversationRepository: MLSConversationRepository,
     private val meetingRepository: MeetingRepository,
     private val notificationEventsManager: NotificationEventsManager,
-    private val selfUserId: UserId,
+    @SelfUserId private val selfUserId: UserId,
 ) : MemberLeaveEventHandler {
 
     @Suppress("ReturnCount")

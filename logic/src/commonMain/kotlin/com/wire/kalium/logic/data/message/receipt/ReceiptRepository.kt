@@ -21,7 +21,10 @@ package com.wire.kalium.logic.data.message.receipt
 import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.id.toDao
 import com.wire.kalium.logic.di.MapperProvider
+import com.wire.kalium.logic.di.account.AccountScope
 import com.wire.kalium.persistence.dao.receipt.ReceiptDAO
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -33,6 +36,8 @@ internal interface ReceiptRepository {
     ): Flow<List<DetailedReceipt>>
 }
 
+@Inject
+@SingleIn(AccountScope::class)
 internal class ReceiptRepositoryImpl(
     private val receiptDAO: ReceiptDAO,
     private val receiptsMapper: ReceiptsMapper = MapperProvider.receiptsMapper()

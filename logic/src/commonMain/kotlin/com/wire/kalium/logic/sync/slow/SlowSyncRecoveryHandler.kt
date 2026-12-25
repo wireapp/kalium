@@ -23,6 +23,7 @@ import com.wire.kalium.logic.data.logout.LogoutReason
 import com.wire.kalium.logic.failure.SelfUserDeleted
 import com.wire.kalium.logic.feature.auth.LogoutUseCase
 import com.wire.kalium.common.logger.kaliumLogger
+import dev.zacsweers.metro.Inject
 
 internal interface SlowSyncRecoveryHandler {
     suspend fun recover(failure: CoreFailure, onSlowSyncRetryCallback: OnSlowSyncRetryCallback)
@@ -32,14 +33,15 @@ internal fun interface OnSlowSyncRetryCallback {
     suspend fun retry()
 }
 
-internal class SlowSyncRecoveryHandlerImpl(private val logoutUseCase: LogoutUseCase) : SlowSyncRecoveryHandler {
+@Inject
+internal class SlowSyncRecoveryHandlerImpl(private val logoutUseCase: Lazy<LogoutUseCase>) : SlowSyncRecoveryHandler {
 
     override suspend fun recover(failure: CoreFailure, onSlowSyncRetryCallback: OnSlowSyncRetryCallback) {
         kaliumLogger.i("$TAG Checking if we can recover from the failure: $failure")
         when (failure) {
             is SelfUserDeleted -> {
                 kaliumLogger.i("$TAG Self user has been deleted, cannot recover, performing logout: $failure")
-                logoutUseCase(LogoutReason.DELETED_ACCOUNT)
+                logoutUseCase.value(LogoutReason.DELETED_ACCOUNT)
             }
 
             else -> {

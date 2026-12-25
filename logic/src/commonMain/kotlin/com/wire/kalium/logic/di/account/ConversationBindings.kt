@@ -46,6 +46,10 @@ import com.wire.kalium.logic.data.conversation.PersistConversationsUseCase
 import com.wire.kalium.logic.data.conversation.PersistConversationsUseCaseImpl
 import com.wire.kalium.logic.data.conversation.SubconversationRepository
 import com.wire.kalium.logic.data.conversation.SubconversationRepositoryImpl
+import com.wire.kalium.logic.data.conversation.TypingIndicatorIncomingRepository
+import com.wire.kalium.logic.data.conversation.TypingIndicatorIncomingRepositoryImpl
+import com.wire.kalium.logic.data.conversation.UpdateConversationProtocolUseCase
+import com.wire.kalium.logic.data.conversation.UpdateConversationProtocolUseCaseImpl
 import com.wire.kalium.logic.data.conversation.folders.ConversationFolderDataSource
 import com.wire.kalium.logic.data.conversation.folders.ConversationFolderRepository
 import com.wire.kalium.logic.data.conversation.mls.PendingActionsRepository
@@ -54,6 +58,8 @@ import com.wire.kalium.logic.data.conversation.resetMLSConversation.ResetMLSConv
 import com.wire.kalium.logic.data.conversation.resetMLSConversation.ResetMLSConversationUseCaseImpl
 import com.wire.kalium.logic.data.id.QualifiedIdMapper
 import com.wire.kalium.logic.data.id.SelfTeamIdProvider
+import com.wire.kalium.logic.data.meeting.MeetingDataSource
+import com.wire.kalium.logic.data.meeting.MeetingRepository
 import com.wire.kalium.logic.data.message.PersistMessageUseCase
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.feature.conversation.delete.DeleteConversationUseCase
@@ -102,6 +108,9 @@ internal interface ConversationBindings {
     @Binds val OneOnOneMigratorImpl.bind: OneOnOneMigrator
     @Binds val OneOnOneResolverImpl.bind: OneOnOneResolver
     @Binds val UpdateSupportedProtocolsAndResolveOneOnOnesUseCaseImpl.bind: UpdateSupportedProtocolsAndResolveOneOnOnesUseCase
+    @Binds val MeetingDataSource.bind: MeetingRepository
+    @Binds val TypingIndicatorIncomingRepositoryImpl.bind: TypingIndicatorIncomingRepository
+    @Binds val UpdateConversationProtocolUseCaseImpl.bind: UpdateConversationProtocolUseCase
 
     companion object {
         @Provides

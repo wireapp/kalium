@@ -1003,15 +1003,8 @@ class NewMessageEventHandlerTest {
             mlsMessageUnpacker,
             applicationMessageHandler,
             legalHoldHandler,
-            { conversationId, messageId ->
-                ephemeralMessageDeletionHandler.startSelfDeletion(
-                    conversationId,
-                    messageId
-                )
-            },
-            { conversationId, messageId ->
-                confirmationDeliveryHandler.enqueueConfirmationDelivery(conversationId, messageId)
-            },
+            ephemeralMessageDeletionHandler,
+            confirmationDeliveryHandler,
             SELF_USER_ID,
             staleEpochVerifier,
             resetMlsConversation,

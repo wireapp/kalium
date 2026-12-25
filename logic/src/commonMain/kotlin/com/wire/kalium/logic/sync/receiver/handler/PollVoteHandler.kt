@@ -20,6 +20,7 @@ package com.wire.kalium.logic.sync.receiver.handler
 import com.wire.kalium.logic.data.message.Message
 import com.wire.kalium.logic.data.message.MessageContent
 import com.wire.kalium.logic.data.message.PollMessageRepository
+import dev.zacsweers.metro.Inject
 
 internal interface PollVoteHandler {
     suspend fun handle(
@@ -28,6 +29,7 @@ internal interface PollVoteHandler {
     )
 }
 
+@Inject
 internal class PollVoteHandlerImpl internal constructor(
     private val pollMessageRepository: PollMessageRepository
 ) : PollVoteHandler {

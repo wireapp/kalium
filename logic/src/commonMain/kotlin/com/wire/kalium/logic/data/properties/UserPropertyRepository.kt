@@ -28,8 +28,12 @@ import com.wire.kalium.logic.configuration.UserConfigRepository
 import com.wire.kalium.logic.data.conversation.FolderWithConversations
 import com.wire.kalium.logic.data.conversation.folders.toFolder
 import com.wire.kalium.logic.data.user.UserId
+import com.wire.kalium.logic.di.account.AccountScope
+import com.wire.kalium.logic.di.account.SelfUserId
 import com.wire.kalium.network.api.authenticated.properties.PropertyKey
 import com.wire.kalium.network.api.base.authenticated.properties.PropertiesApi
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.serialization.json.JsonElement
@@ -79,6 +83,8 @@ internal interface UserPropertyRepository :
     UserPropertiesSyncRepository,
     ConversationFoldersPropertyRepository
 
+@Inject
+@SingleIn(AccountScope::class)
 internal class UserPropertyDataSource(
     readReceipts: ReadReceiptsPropertyRepository,
     typingIndicator: TypingIndicatorPropertyRepository,
@@ -94,6 +100,7 @@ internal class UserPropertyDataSource(
     UserPropertiesSyncRepository by userPropertiesSync,
     ConversationFoldersPropertyRepository by conversationFolders
 
+@Inject
 internal class ReadReceiptsPropertyDataSource(
     private val propertiesApi: PropertiesApi,
     private val userConfigRepository: UserConfigRepository,
@@ -119,6 +126,7 @@ internal class ReadReceiptsPropertyDataSource(
     }
 }
 
+@Inject
 internal class TypingIndicatorPropertyDataSource(
     private val propertiesApi: PropertiesApi,
     private val userConfigRepository: UserConfigRepository,
@@ -145,6 +153,7 @@ internal class TypingIndicatorPropertyDataSource(
     }
 }
 
+@Inject
 internal class LinkPreviewsPropertyDataSource(
     private val propertiesApi: PropertiesApi,
     private val userConfigRepository: UserConfigRepository,
@@ -171,6 +180,7 @@ internal class LinkPreviewsPropertyDataSource(
     }
 }
 
+@Inject
 internal class ScreenshotCensoringPropertyDataSource(
     private val propertiesApi: PropertiesApi,
     private val userConfigRepository: UserConfigRepository,
@@ -189,6 +199,7 @@ internal class ScreenshotCensoringPropertyDataSource(
     }
 }
 
+@Inject
 internal class UserPropertiesSyncDataSource(
     private val propertiesApi: PropertiesApi,
     private val userConfigRepository: UserConfigRepository,
@@ -210,9 +221,10 @@ internal class UserPropertiesSyncDataSource(
         }
 }
 
+@Inject
 internal class ConversationFoldersPropertyDataSource(
     private val propertiesApi: PropertiesApi,
-    private val selfUserId: UserId,
+    @SelfUserId private val selfUserId: UserId,
 ) : ConversationFoldersPropertyRepository {
 
     override suspend fun getConversationFolders(): Either<CoreFailure, List<FolderWithConversations>> = wrapApiRequest {

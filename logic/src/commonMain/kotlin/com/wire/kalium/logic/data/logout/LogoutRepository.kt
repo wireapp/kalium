@@ -22,10 +22,13 @@ import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.error.wrapApiRequest
 import com.wire.kalium.common.error.wrapStorageRequest
+import com.wire.kalium.logic.di.account.AccountScope
 import com.wire.kalium.network.api.base.authenticated.logout.LogoutApi
 import com.wire.kalium.persistence.client.ClientRegistrationStorageImpl
 import com.wire.kalium.persistence.dao.MetadataDAO
 import com.wire.kalium.persistence.dao.conversation.PendingSubconversationProposalDAO
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -56,6 +59,8 @@ internal interface LogoutRepository {
     suspend fun clearClientRelatedLocalMetadata()
 }
 
+@Inject
+@SingleIn(AccountScope::class)
 internal class LogoutDataSource(
     private val logoutApi: LogoutApi,
     private val metadataDAO: MetadataDAO,

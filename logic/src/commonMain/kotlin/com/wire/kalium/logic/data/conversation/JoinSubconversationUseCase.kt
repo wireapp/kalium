@@ -36,6 +36,7 @@ import com.wire.kalium.logic.sync.receiver.conversation.message.MLSMessageFailur
 import com.wire.kalium.logic.sync.receiver.conversation.message.MLSMessageFailureResolution
 import com.wire.kalium.network.api.authenticated.conversation.SubconversationDeleteRequest
 import com.wire.kalium.network.api.base.authenticated.conversation.ConversationApi
+import dev.zacsweers.metro.Inject
 import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlin.time.Duration
@@ -48,6 +49,7 @@ internal interface JoinSubconversationUseCase {
 }
 
 // TODO(refactor): usecase should not access API class directly, use SubconversationRepository instead
+@Inject
 internal class JoinSubconversationUseCaseImpl(
     private val conversationApi: ConversationApi,
     private val mlsConversationRepository: MLSConversationRepository,

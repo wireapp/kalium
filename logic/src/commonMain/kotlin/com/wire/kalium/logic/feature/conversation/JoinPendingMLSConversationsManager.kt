@@ -24,6 +24,7 @@ import com.wire.kalium.logic.configuration.UserConfigRepository
 import com.wire.kalium.logic.data.conversation.JoinExistingMLSConversationsUseCase
 import com.wire.kalium.logic.data.sync.IncrementalSyncRepository
 import com.wire.kalium.logic.data.sync.IncrementalSyncStatus
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
@@ -40,6 +41,7 @@ internal interface JoinPendingMLSConversationsManager {
     suspend operator fun invoke()
 }
 
+@Inject
 internal class JoinPendingMLSConversationsManagerImpl(
     private val incrementalSyncRepository: IncrementalSyncRepository,
     private val userConfigRepository: UserConfigRepository,

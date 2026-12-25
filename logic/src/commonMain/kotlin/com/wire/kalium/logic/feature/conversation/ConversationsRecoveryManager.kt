@@ -23,11 +23,13 @@ import com.wire.kalium.logic.data.sync.IncrementalSyncRepository
 import com.wire.kalium.logic.data.sync.IncrementalSyncStatus
 import com.wire.kalium.logic.data.sync.SlowSyncRepository
 import com.wire.kalium.logic.feature.message.AddSystemMessageToAllConversationsUseCase
+import dev.zacsweers.metro.Inject
 
 internal interface ConversationsRecoveryManager {
     suspend fun invoke()
 }
 
+@Inject
 internal class ConversationsRecoveryManagerImpl(
     private val incrementalSyncRepository: IncrementalSyncRepository,
     private val addSystemMessageToAllConversationsUseCase: AddSystemMessageToAllConversationsUseCase,

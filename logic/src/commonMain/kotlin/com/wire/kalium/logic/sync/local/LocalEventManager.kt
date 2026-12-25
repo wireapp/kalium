@@ -21,9 +21,13 @@ import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.logger.kaliumLogger
 import com.wire.kalium.logic.data.client.CryptoTransactionProvider
 import com.wire.kalium.logic.data.event.EventEnvelope
+import com.wire.kalium.logic.di.account.AccountCoroutineScope
+import com.wire.kalium.logic.di.account.AccountScope
 import com.wire.kalium.logic.sync.incremental.EventProcessor
 import com.wire.kalium.util.KaliumDispatcher
 import com.wire.kalium.util.KaliumDispatcherImpl
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -37,11 +41,13 @@ internal interface LocalEventManager {
     fun startProcessing()
 }
 
+@Inject
+@SingleIn(AccountScope::class)
 internal class LocalEventManagerImpl(
     private val localEventRepository: LocalEventRepository,
     private val eventProcessor: EventProcessor,
     private val transactionProvider: CryptoTransactionProvider,
-    scope: CoroutineScope,
+    @AccountCoroutineScope scope: CoroutineScope,
     dispatchers: KaliumDispatcher = KaliumDispatcherImpl
 ) : LocalEventManager, CoroutineScope {
 

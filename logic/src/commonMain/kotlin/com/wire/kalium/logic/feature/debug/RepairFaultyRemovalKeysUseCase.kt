@@ -34,10 +34,12 @@ import com.wire.kalium.logic.data.conversation.ConversationRepository
 import com.wire.kalium.logic.data.conversation.resetMLSConversation.ResetMLSConversationUseCase
 import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.user.UserId
+import com.wire.kalium.logic.di.account.SelfUserId
 import com.wire.kalium.util.DebugKaliumApi
 import com.wire.kalium.util.KaliumDispatcher
 import com.wire.kalium.util.KaliumDispatcherImpl
 import com.wire.kalium.util.string.toHexString
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.withContext
 
 /**
@@ -49,8 +51,9 @@ public interface RepairFaultyRemovalKeysUseCase {
     public suspend operator fun invoke(param: TargetedRepairParam): RepairResult
 }
 
+@Inject
 internal class RepairFaultyRemovalKeysUseCaseImpl(
-    private val selfUserId: UserId,
+    @SelfUserId private val selfUserId: UserId,
     private val conversationRepository: ConversationRepository,
     private val resetMLSConversation: ResetMLSConversationUseCase,
     private val transactionProvider: CryptoTransactionProvider,

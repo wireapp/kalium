@@ -22,7 +22,6 @@ package com.wire.kalium.logic.feature
 
 import com.wire.kalium.cells.CellsScope
 import com.wire.kalium.common.functional.fold
-import com.wire.kalium.common.functional.getOrNull
 import com.wire.kalium.common.functional.map
 import com.wire.kalium.common.logger.kaliumLogger
 import com.wire.kalium.logic.GlobalKaliumScope
@@ -33,88 +32,32 @@ import com.wire.kalium.logic.data.analytics.AnalyticsDataSource
 import com.wire.kalium.logic.data.analytics.AnalyticsRepository
 import com.wire.kalium.logic.data.app.AppDataSource
 import com.wire.kalium.logic.data.app.AppRepository
-import com.wire.kalium.logic.data.asset.AssetDataSource
-import com.wire.kalium.logic.data.asset.AssetRepository
 import com.wire.kalium.logic.data.asset.DataStoragePaths
 import com.wire.kalium.logic.data.asset.KaliumFileSystem
-import com.wire.kalium.logic.data.asset.KaliumFileSystemImpl
 import com.wire.kalium.logic.data.backup.BackupDataSource
 import com.wire.kalium.logic.data.backup.BackupRepository
-import com.wire.kalium.logic.data.call.CallDataSource
-import com.wire.kalium.logic.data.call.CallModerationActionsDataSource
-import com.wire.kalium.logic.data.call.CallModerationActionsRepository
-import com.wire.kalium.logic.data.call.CallRepository
-import com.wire.kalium.logic.data.call.EndCallOnMLSResetUseCase
-import com.wire.kalium.logic.data.call.InCallReactionsDataSource
-import com.wire.kalium.logic.data.call.InCallReactionsRepository
 import com.wire.kalium.logic.data.call.VideoStateChecker
 import com.wire.kalium.logic.data.call.VideoStateCheckerImpl
 import com.wire.kalium.logic.data.call.mapper.CallMapper
 import com.wire.kalium.logic.data.client.ClientRepository
-import com.wire.kalium.logic.data.client.IsClientAsyncNotificationsCapableProvider
-import com.wire.kalium.logic.data.client.IsClientAsyncNotificationsCapableProviderImpl
 import com.wire.kalium.logic.data.client.MLSClientProvider
 import com.wire.kalium.logic.data.client.ProteusClientProvider
 import com.wire.kalium.logic.data.conversation.FetchConversationUseCase
-import com.wire.kalium.logic.data.conversation.HandleWrongExternalSenderUseCaseImpl
-import com.wire.kalium.logic.data.conversation.JoinExistingMLSConversationsUseCase
-import com.wire.kalium.logic.data.conversation.JoinExistingMLSConversationsUseCaseImpl
-import com.wire.kalium.logic.data.conversation.JoinSubconversationUseCase
-import com.wire.kalium.logic.data.conversation.JoinSubconversationUseCaseImpl
-import com.wire.kalium.logic.data.conversation.LeaveSubconversationUseCase
-import com.wire.kalium.logic.data.conversation.LeaveSubconversationUseCaseImpl
 import com.wire.kalium.logic.data.conversation.resetMLSConversation.ResetMLSConversationUseCase
-import com.wire.kalium.logic.data.conversation.UpdateConversationProtocolUseCase
-import com.wire.kalium.logic.data.conversation.UpdateConversationProtocolUseCaseImpl
 import com.wire.kalium.logic.data.e2ei.CertificateRevocationListRepository
 import com.wire.kalium.logic.data.e2ei.CertificateRevocationListRepositoryDataSource
 import com.wire.kalium.logic.data.e2ei.E2EIRepository
-import com.wire.kalium.logic.data.event.EventDataSource
 import com.wire.kalium.logic.data.event.EventRepository
 import com.wire.kalium.logic.data.giphy.GiphyDataSource
 import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.id.CurrentClientIdProvider
 import com.wire.kalium.logic.data.id.FederatedIdMapper
 import com.wire.kalium.logic.data.id.QualifiedIdMapper
-import com.wire.kalium.logic.data.id.toDao
-import com.wire.kalium.logic.data.logout.LogoutDataSource
-import com.wire.kalium.logic.data.logout.LogoutRepository
-import com.wire.kalium.logic.data.meeting.MeetingDataSource
-import com.wire.kalium.logic.data.meeting.MeetingRepository
-import com.wire.kalium.logic.data.message.CompositeMessageDataSource
-import com.wire.kalium.logic.data.message.CompositeMessageRepository
-import com.wire.kalium.logic.data.message.IsMessageSentInSelfConversationUseCase
-import com.wire.kalium.logic.data.message.IsMessageSentInSelfConversationUseCaseImpl
-import com.wire.kalium.logic.data.message.MessageMetadataRepository
-import com.wire.kalium.logic.data.message.MessageMetadataSource
-import com.wire.kalium.logic.data.message.PendingSubconversationProposals
-import com.wire.kalium.logic.data.message.PendingSubconversationProposalsImpl
-import com.wire.kalium.logic.data.message.PersistReactionUseCase
-import com.wire.kalium.logic.data.message.PersistReactionUseCaseImpl
-import com.wire.kalium.logic.data.message.PollMessageDataSource
-import com.wire.kalium.logic.data.message.PollMessageRepository
-import com.wire.kalium.logic.data.message.ProtoContentMapper
-import com.wire.kalium.logic.data.message.ProtoContentMapperImpl
 import com.wire.kalium.logic.data.message.draft.MessageDraftDataSource
 import com.wire.kalium.logic.data.message.draft.MessageDraftRepository
-import com.wire.kalium.logic.data.message.reaction.ReactionRepositoryImpl
-import com.wire.kalium.logic.data.message.receipt.ReceiptRepositoryImpl
-import com.wire.kalium.logic.data.mls.ConversationProtocolGetterImpl
-import com.wire.kalium.logic.data.mls.MLSMissingUsersMessageRejectionHandler
-import com.wire.kalium.logic.data.mls.MLSMissingUsersMessageRejectionHandlerImpl
 import com.wire.kalium.logic.data.mlspublickeys.MLSPublicKeysRepository
 import com.wire.kalium.logic.data.notification.PushTokenDataSource
 import com.wire.kalium.logic.data.notification.PushTokenRepository
-import com.wire.kalium.logic.data.prekey.PreKeyDataSource
-import com.wire.kalium.logic.data.prekey.PreKeyRepository
-import com.wire.kalium.logic.data.properties.ConversationFoldersPropertyDataSource
-import com.wire.kalium.logic.data.properties.LinkPreviewsPropertyDataSource
-import com.wire.kalium.logic.data.properties.ReadReceiptsPropertyDataSource
-import com.wire.kalium.logic.data.properties.ScreenshotCensoringPropertyDataSource
-import com.wire.kalium.logic.data.properties.TypingIndicatorPropertyDataSource
-import com.wire.kalium.logic.data.properties.UserPropertiesSyncDataSource
-import com.wire.kalium.logic.data.properties.UserPropertyDataSource
-import com.wire.kalium.logic.data.properties.UserPropertyRepository
 import com.wire.kalium.logic.data.publicuser.SearchUserRepository
 import com.wire.kalium.logic.data.publicuser.SearchUserRepositoryImpl
 import com.wire.kalium.logic.data.publicuser.UserSearchApiWrapper
@@ -122,14 +65,9 @@ import com.wire.kalium.logic.data.publicuser.UserSearchApiWrapperImpl
 import com.wire.kalium.logic.data.service.ServiceDataSource
 import com.wire.kalium.logic.data.service.ServiceRepository
 import com.wire.kalium.logic.data.sync.SlowSyncStatus
-import com.wire.kalium.logic.data.sync.SlowSyncStep
-import com.wire.kalium.logic.data.user.AccountRepository
-import com.wire.kalium.logic.data.user.AccountRepositoryImpl
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.data.user.UserRepository
-import com.wire.kalium.logic.di.MapperProvider
 import com.wire.kalium.logic.di.RootPathsProvider
-import com.wire.kalium.logic.di.UserConfigStorageFactory
 import com.wire.kalium.logic.di.account.AccountGraph
 import com.wire.kalium.logic.di.account.AccountInputs
 import com.wire.kalium.logic.di.account.CoreCryptoCentralFactory
@@ -145,8 +83,6 @@ import com.wire.kalium.logic.feature.applock.AppLockTeamFeatureConfigObserver
 import com.wire.kalium.logic.feature.applock.AppLockTeamFeatureConfigObserverImpl
 import com.wire.kalium.logic.feature.applock.MarkTeamAppLockStatusAsNotifiedUseCase
 import com.wire.kalium.logic.feature.applock.MarkTeamAppLockStatusAsNotifiedUseCaseImpl
-import com.wire.kalium.logic.feature.asset.ValidateAssetFileTypeUseCase
-import com.wire.kalium.logic.feature.asset.ValidateAssetFileTypeUseCaseImpl
 import com.wire.kalium.logic.feature.auth.AuthenticationScope
 import com.wire.kalium.logic.feature.auth.AuthenticationScopeProvider
 import com.wire.kalium.logic.feature.auth.ClearUserDataUseCase
@@ -160,37 +96,17 @@ import com.wire.kalium.logic.feature.call.CallBackgroundManagerImpl
 import com.wire.kalium.logic.feature.call.CallManager
 import com.wire.kalium.logic.feature.call.CallsScope
 import com.wire.kalium.logic.feature.call.GlobalCallManager
-import com.wire.kalium.logic.feature.call.usecase.ConversationClientsInCallUpdater
-import com.wire.kalium.logic.feature.call.usecase.ConversationClientsInCallUpdaterImpl
 import com.wire.kalium.logic.feature.call.usecase.CreateAndPersistRecentlyEndedCallMetadataUseCase
 import com.wire.kalium.logic.feature.call.usecase.CreateAndPersistRecentlyEndedCallMetadataUseCaseImpl
-import com.wire.kalium.logic.feature.call.usecase.EndCallOnMLSResetUseCaseImpl
 import com.wire.kalium.logic.feature.call.usecase.EpochInfoUpdater
 import com.wire.kalium.logic.feature.call.usecase.EpochInfoUpdaterImpl
 import com.wire.kalium.logic.feature.call.usecase.GetCallConversationTypeProvider
 import com.wire.kalium.logic.feature.call.usecase.GetCallConversationTypeProviderImpl
 import com.wire.kalium.logic.feature.call.usecase.SetCallHandRaisedUseCase
-import com.wire.kalium.logic.feature.call.usecase.UpdateConversationClientsForCurrentCallUseCase
-import com.wire.kalium.logic.feature.call.usecase.UpdateConversationClientsForCurrentCallUseCaseImpl
 import com.wire.kalium.logic.feature.channels.ChannelsScope
 import com.wire.kalium.logic.feature.client.ClientScope
-import com.wire.kalium.logic.feature.client.IsAllowedToRegisterMLSClientUseCase
-import com.wire.kalium.logic.feature.client.IsAllowedToRegisterMLSClientUseCaseImpl
-import com.wire.kalium.logic.feature.client.MLSClientManager
-import com.wire.kalium.logic.feature.client.MLSClientManagerImpl
-import com.wire.kalium.logic.feature.client.RegisterMLSClientUseCase
-import com.wire.kalium.logic.feature.client.RegisterMLSClientUseCaseImpl
 import com.wire.kalium.logic.feature.connection.ConnectionScope
-import com.wire.kalium.logic.feature.connection.SyncConnectionsUseCase
-import com.wire.kalium.logic.feature.connection.SyncConnectionsUseCaseImpl
 import com.wire.kalium.logic.feature.conversation.ConversationScope
-import com.wire.kalium.logic.feature.conversation.ConversationsRecoveryManager
-import com.wire.kalium.logic.feature.conversation.ConversationsRecoveryManagerImpl
-import com.wire.kalium.logic.feature.conversation.JoinPendingMLSConversationsManager
-import com.wire.kalium.logic.feature.conversation.JoinPendingMLSConversationsManagerImpl
-import com.wire.kalium.logic.feature.conversation.MLSConversationsRecoveryManager
-import com.wire.kalium.logic.feature.conversation.MLSConversationsRecoveryManagerImpl
-import com.wire.kalium.logic.feature.conversation.MLSFaultyKeysConversationsRepairUseCaseImpl
 import com.wire.kalium.logic.feature.conversation.MigrateConversationToMLSUseCase
 import com.wire.kalium.logic.feature.conversation.MigrateConversationToMLSUseCaseImpl
 import com.wire.kalium.logic.feature.conversation.ObserveOtherUserSecurityClassificationLabelUseCase
@@ -199,24 +115,10 @@ import com.wire.kalium.logic.feature.conversation.ObserveSecurityClassificationL
 import com.wire.kalium.logic.feature.conversation.ObserveSecurityClassificationLabelUseCaseImpl
 import com.wire.kalium.logic.feature.conversation.RecoverMLSConversationsForUserUseCase
 import com.wire.kalium.logic.feature.conversation.RecoverMLSConversationsForUserResult
-import com.wire.kalium.logic.feature.conversation.mls.PendingOneOnOneResolutionRunner
 import com.wire.kalium.logic.feature.keypackage.ResetMLSKeyPackagesUseCaseImpl
 import com.wire.kalium.logic.feature.conversation.RecoverMLSConversationsForUserUseCaseImpl
-import com.wire.kalium.logic.feature.conversation.RecoverMLSConversationsUseCase
-import com.wire.kalium.logic.feature.conversation.RecoverMLSConversationsUseCaseImpl
-import com.wire.kalium.logic.feature.conversation.SyncConversationsUseCase
-import com.wire.kalium.logic.feature.conversation.SyncConversationsUseCaseImpl
-import com.wire.kalium.logic.feature.conversation.TypingIndicatorSyncManager
-import com.wire.kalium.logic.feature.conversation.keyingmaterials.KeyingMaterialsManager
-import com.wire.kalium.logic.feature.conversation.keyingmaterials.KeyingMaterialsManagerImpl
-import com.wire.kalium.logic.feature.conversation.mls.RecoverPendingMLSGroupJoinsUseCase
-import com.wire.kalium.logic.feature.conversation.mls.RecoverPendingMLSGroupJoinsUseCaseImpl
 import com.wire.kalium.logic.feature.conversation.mls.RecoverPendingOneOnOneResolutionsUseCase
-import com.wire.kalium.logic.feature.conversation.mls.RecoverPendingOneOnOneResolutionsUseCaseImpl
 import com.wire.kalium.logic.feature.debug.DebugScope
-import com.wire.kalium.logic.feature.debug.OptimizeDatabaseUseCaseImpl
-import com.wire.kalium.logic.feature.e2ei.ACMECertificatesSyncUseCase
-import com.wire.kalium.logic.feature.e2ei.ACMECertificatesSyncUseCaseImpl
 import com.wire.kalium.logic.feature.e2ei.CheckCrlRevocationListUseCase
 import com.wire.kalium.logic.feature.e2ei.usecase.FetchConversationMLSVerificationStatusUseCase
 import com.wire.kalium.logic.feature.e2ei.usecase.FetchConversationMLSVerificationStatusUseCaseImpl
@@ -224,27 +126,9 @@ import com.wire.kalium.logic.feature.e2ei.usecase.FetchMLSVerificationStatusUseC
 import com.wire.kalium.logic.feature.e2ei.usecase.FetchMLSVerificationStatusUseCaseImpl
 import com.wire.kalium.logic.feature.e2ei.usecase.ObserveE2EIConversationsVerificationStatusesUseCase
 import com.wire.kalium.logic.feature.e2ei.usecase.ObserveE2EIConversationsVerificationStatusesUseCaseImpl
-import com.wire.kalium.logic.feature.featureConfig.SyncFeatureConfigsUseCase
-import com.wire.kalium.logic.feature.featureConfig.SyncFeatureConfigsUseCaseImpl
-import com.wire.kalium.logic.feature.featureConfig.handler.AppLockConfigHandler
-import com.wire.kalium.logic.feature.featureConfig.handler.AppsFeatureHandler
-import com.wire.kalium.logic.feature.featureConfig.handler.ClassifiedDomainsConfigHandler
-import com.wire.kalium.logic.feature.featureConfig.handler.ConferenceCallingConfigHandler
-import com.wire.kalium.logic.feature.featureConfig.handler.ConsumableNotificationsConfigHandler
-import com.wire.kalium.logic.feature.featureConfig.handler.E2EIConfigHandler
-import com.wire.kalium.logic.feature.featureConfig.handler.FileSharingConfigHandler
-import com.wire.kalium.logic.feature.featureConfig.handler.GuestRoomConfigHandler
-import com.wire.kalium.logic.feature.featureConfig.handler.MLSConfigHandler
-import com.wire.kalium.logic.feature.featureConfig.handler.MLSMigrationConfigHandler
-import com.wire.kalium.logic.feature.featureConfig.handler.SecondFactorPasswordChallengeConfigHandler
-import com.wire.kalium.logic.feature.featureConfig.handler.SelfDeletingMessagesConfigHandler
 import com.wire.kalium.logic.feature.giphy.GiphyScope
-import com.wire.kalium.logic.feature.keypackage.KeyPackageManager
-import com.wire.kalium.logic.feature.keypackage.KeyPackageManagerImpl
 import com.wire.kalium.logic.feature.legalhold.ApproveLegalHoldRequestUseCase
 import com.wire.kalium.logic.feature.legalhold.ApproveLegalHoldRequestUseCaseImpl
-import com.wire.kalium.logic.feature.legalhold.FetchLegalHoldForSelfUserFromRemoteUseCase
-import com.wire.kalium.logic.feature.legalhold.FetchLegalHoldForSelfUserFromRemoteUseCaseImpl
 import com.wire.kalium.logic.feature.legalhold.MarkLegalHoldChangeAsNotifiedForSelfUseCase
 import com.wire.kalium.logic.feature.legalhold.MarkLegalHoldChangeAsNotifiedForSelfUseCaseImpl
 import com.wire.kalium.logic.feature.legalhold.ObserveLegalHoldChangeNotifiedForSelfUseCase
@@ -256,28 +140,13 @@ import com.wire.kalium.logic.feature.legalhold.ObserveLegalHoldStateForSelfUserU
 import com.wire.kalium.logic.feature.legalhold.ObserveLegalHoldStateForUserUseCase
 import com.wire.kalium.logic.feature.meeting.MeetingScope
 import com.wire.kalium.logic.feature.meeting.SyncMeetingsUseCase
-import com.wire.kalium.logic.feature.meeting.SyncMeetingsUseCaseImpl
-import com.wire.kalium.logic.feature.message.AddSystemMessageToAllConversationsUseCase
-import com.wire.kalium.logic.feature.message.AddSystemMessageToAllConversationsUseCaseImpl
 import com.wire.kalium.logic.feature.message.MessageScope
 import com.wire.kalium.logic.feature.message.MessageSendingScheduler
-import com.wire.kalium.logic.feature.message.PendingProposalScheduler
-import com.wire.kalium.logic.feature.message.PendingProposalSchedulerImpl
-import com.wire.kalium.logic.feature.message.StaleEpochVerifier
-import com.wire.kalium.logic.feature.message.StaleEpochVerifierImpl
-import com.wire.kalium.logic.feature.mlsmigration.MLSMigrationManager
-import com.wire.kalium.logic.feature.mlsmigration.MLSMigrationManagerImpl
-import com.wire.kalium.logic.feature.mlsmigration.MLSMigrationWorkerImpl
-import com.wire.kalium.logic.feature.mlsmigration.MLSMigrator
-import com.wire.kalium.logic.feature.mlsmigration.MLSMigratorImpl
 import com.wire.kalium.logic.feature.notificationToken.PushTokenUpdater
-import com.wire.kalium.logic.feature.proteus.ProteusPreKeyRefiller
-import com.wire.kalium.logic.feature.proteus.ProteusPreKeyRefillerImpl
 import com.wire.kalium.logic.feature.publicuser.RefreshUsersWithoutMetadataUseCase
 import com.wire.kalium.logic.feature.publicuser.RefreshUsersWithoutMetadataUseCaseImpl
 import com.wire.kalium.logic.feature.search.SearchScope
 import com.wire.kalium.logic.feature.selfDeletingMessages.ObserveSelfDeletionTimerSettingsForConversationUseCase
-import com.wire.kalium.logic.feature.selfDeletingMessages.ObserveSelfDeletionTimerSettingsForConversationUseCaseImpl
 import com.wire.kalium.logic.feature.selfDeletingMessages.ObserveTeamSettingsSelfDeletingStatusUseCase
 import com.wire.kalium.logic.feature.selfDeletingMessages.ObserveTeamSettingsSelfDeletingStatusUseCaseImpl
 import com.wire.kalium.logic.feature.selfDeletingMessages.PersistNewSelfDeletionTimerUseCase
@@ -287,19 +156,14 @@ import com.wire.kalium.logic.feature.service.ServiceScope
 import com.wire.kalium.logic.feature.session.GetProxyCredentialsUseCase
 import com.wire.kalium.logic.feature.session.GetProxyCredentialsUseCaseImpl
 import com.wire.kalium.logic.feature.session.UpgradeCurrentSessionUseCaseImpl
-import com.wire.kalium.logic.feature.team.SyncSelfTeamUseCase
-import com.wire.kalium.logic.feature.team.SyncSelfTeamUseCaseImpl
 import com.wire.kalium.logic.feature.team.TeamScope
 import com.wire.kalium.logic.feature.user.GetDefaultProtocolUseCase
 import com.wire.kalium.logic.feature.user.GetDefaultProtocolUseCaseImpl
 import com.wire.kalium.logic.feature.user.IsE2EIEnabledUseCase
-import com.wire.kalium.logic.feature.user.IsE2EIEnabledUseCaseImpl
 import com.wire.kalium.logic.feature.user.IsFileSharingEnabledUseCase
 import com.wire.kalium.logic.feature.user.IsFileSharingEnabledUseCaseImpl
 import com.wire.kalium.logic.feature.user.IsMLSEnabledUseCase
-import com.wire.kalium.logic.feature.user.IsMLSEnabledUseCaseImpl
 import com.wire.kalium.logic.feature.user.IsMeetingsEnabledUseCase
-import com.wire.kalium.logic.feature.user.IsMeetingsEnabledUseCaseImpl
 import com.wire.kalium.logic.feature.user.IsPreventAdminlessGroupsEnabledUseCase
 import com.wire.kalium.logic.feature.user.IsPreventAdminlessGroupsEnabledUseCaseImpl
 import com.wire.kalium.logic.feature.user.MarkEnablingE2EIAsNotifiedUseCase
@@ -313,12 +177,6 @@ import com.wire.kalium.logic.feature.user.ObserveFileSharingStatusUseCase
 import com.wire.kalium.logic.feature.user.ObserveFileSharingStatusUseCaseImpl
 import com.wire.kalium.logic.feature.user.ObserveIsMeetingsEnabledUseCase
 import com.wire.kalium.logic.feature.user.ObserveIsMeetingsEnabledUseCaseImpl
-import com.wire.kalium.logic.feature.user.SyncContactsUseCase
-import com.wire.kalium.logic.feature.user.SyncContactsUseCaseImpl
-import com.wire.kalium.logic.feature.user.SyncSelfUserUseCase
-import com.wire.kalium.logic.feature.user.SyncSelfUserUseCaseImpl
-import com.wire.kalium.logic.feature.user.SyncUserPropertiesUseCase
-import com.wire.kalium.logic.feature.user.SyncUserPropertiesUseCaseImpl
 import com.wire.kalium.logic.feature.user.UserScope
 import com.wire.kalium.logic.feature.user.e2ei.MarkNotifyForRevokedCertificateAsNotifiedUseCase
 import com.wire.kalium.logic.feature.user.e2ei.MarkNotifyForRevokedCertificateAsNotifiedUseCaseImpl
@@ -347,137 +205,18 @@ import com.wire.kalium.logic.sync.ObserveSyncStateUseCase
 import com.wire.kalium.logic.sync.SendPendingMessagesUseCase
 import com.wire.kalium.logic.sync.SendPendingMessagesUseCaseImpl
 import com.wire.kalium.logic.sync.SyncExecutor
-import com.wire.kalium.logic.sync.SyncExecutorImpl
-import com.wire.kalium.logic.sync.SyncRetryController
 import com.wire.kalium.logic.sync.SyncSuspension
 import com.wire.kalium.logic.sync.SyncShutdownCoordinator
 import com.wire.kalium.logic.sync.SyncStateObserver
 import com.wire.kalium.logic.sync.UserSessionWorkScheduler
-import com.wire.kalium.logic.sync.incremental.EventBatchProcessor
-import com.wire.kalium.logic.sync.incremental.EventGatherer
-import com.wire.kalium.logic.sync.incremental.EventGathererImpl
-import com.wire.kalium.logic.sync.incremental.EventProcessor
-import com.wire.kalium.logic.sync.incremental.EventProcessorImpl
-import com.wire.kalium.logic.sync.incremental.IncrementalSyncManager
-import com.wire.kalium.logic.sync.incremental.IncrementalSyncRecoveryHandlerImpl
-import com.wire.kalium.logic.sync.incremental.IncrementalSyncWorker
-import com.wire.kalium.logic.sync.incremental.IncrementalSyncWorkerImpl
-import com.wire.kalium.logic.sync.incremental.finishPendingConversationCleanup
-import com.wire.kalium.logic.sync.local.LocalEventManagerImpl
 import com.wire.kalium.logic.sync.periodic.MeetingOccurrencesSyncWorker
-import com.wire.kalium.logic.sync.periodic.MeetingOccurrencesSyncWorkerImpl
 import com.wire.kalium.logic.sync.periodic.UserConfigSyncWorker
-import com.wire.kalium.logic.sync.periodic.UserConfigSyncWorkerImpl
-import com.wire.kalium.logic.sync.receiver.ConversationEventReceiver
-import com.wire.kalium.logic.sync.receiver.ConversationEventReceiverImpl
-import com.wire.kalium.logic.sync.receiver.FeatureConfigEventReceiver
-import com.wire.kalium.logic.sync.receiver.FeatureConfigEventReceiverImpl
-import com.wire.kalium.logic.sync.receiver.FederationEventReceiver
-import com.wire.kalium.logic.sync.receiver.FederationEventReceiverImpl
-import com.wire.kalium.logic.sync.receiver.MeetingEventReceiver
-import com.wire.kalium.logic.sync.receiver.MeetingEventReceiverImpl
-import com.wire.kalium.logic.sync.receiver.TeamEventReceiver
-import com.wire.kalium.logic.sync.receiver.TeamEventReceiverImpl
-import com.wire.kalium.logic.sync.receiver.UserEventReceiver
-import com.wire.kalium.logic.sync.receiver.UserEventReceiverImpl
-import com.wire.kalium.logic.sync.receiver.UserPropertiesEventReceiver
-import com.wire.kalium.logic.sync.receiver.UserPropertiesEventReceiverImpl
-import com.wire.kalium.logic.sync.receiver.asset.AssetMessageHandler
-import com.wire.kalium.logic.sync.receiver.asset.AssetMessageHandlerImpl
 import com.wire.kalium.logic.sync.receiver.asset.AudioNormalizedLoudnessScheduler
 import com.wire.kalium.logic.sync.receiver.asset.AudioNormalizedLoudnessWorker
 import com.wire.kalium.logic.sync.receiver.asset.AudioNormalizedLoudnessWorkerImpl
-import com.wire.kalium.logic.sync.receiver.conversation.AccessUpdateEventHandler
-import com.wire.kalium.logic.sync.receiver.conversation.ChannelAddPermissionUpdateEventHandler
-import com.wire.kalium.logic.sync.receiver.conversation.ChannelAddPermissionUpdateEventHandlerImpl
-import com.wire.kalium.logic.sync.receiver.conversation.DeleteConversationReminderEventHandler
-import com.wire.kalium.logic.sync.receiver.conversation.DeleteConversationReminderEventHandlerImpl
-import com.wire.kalium.logic.sync.receiver.conversation.DeletedConversationEventHandler
-import com.wire.kalium.logic.sync.receiver.conversation.DeletedConversationEventHandlerImpl
-import com.wire.kalium.logic.sync.receiver.conversation.MLSResetConversationEventHandler
-import com.wire.kalium.logic.sync.receiver.conversation.MLSResetConversationEventHandlerImpl
-import com.wire.kalium.logic.sync.receiver.conversation.MLSWelcomeEventHandler
-import com.wire.kalium.logic.sync.receiver.conversation.MLSWelcomeEventHandlerImpl
-import com.wire.kalium.logic.sync.receiver.conversation.MemberChangeEventHandler
-import com.wire.kalium.logic.sync.receiver.conversation.MemberChangeEventHandlerImpl
-import com.wire.kalium.logic.sync.receiver.conversation.MemberJoinEventHandler
-import com.wire.kalium.logic.sync.receiver.conversation.MemberJoinEventHandlerImpl
-import com.wire.kalium.logic.sync.receiver.conversation.MemberLeaveEventHandler
-import com.wire.kalium.logic.sync.receiver.conversation.MemberLeaveEventHandlerImpl
-import com.wire.kalium.logic.sync.receiver.conversation.NewConversationEventHandler
-import com.wire.kalium.logic.sync.receiver.conversation.NewConversationEventHandlerImpl
-import com.wire.kalium.logic.sync.receiver.conversation.ProtocolUpdateEventHandler
-import com.wire.kalium.logic.sync.receiver.conversation.ProtocolUpdateEventHandlerImpl
-import com.wire.kalium.logic.sync.receiver.conversation.ReceiptModeUpdateEventHandler
-import com.wire.kalium.logic.sync.receiver.conversation.ReceiptModeUpdateEventHandlerImpl
-import com.wire.kalium.logic.sync.receiver.conversation.RenamedConversationEventHandler
-import com.wire.kalium.logic.sync.receiver.conversation.RenamedConversationEventHandlerImpl
-import com.wire.kalium.logic.sync.receiver.conversation.message.ApplicationMessageHandler
-import com.wire.kalium.logic.sync.receiver.conversation.message.ApplicationMessageHandlerImpl
-import com.wire.kalium.logic.sync.receiver.conversation.message.MLSMessageUnpacker
-import com.wire.kalium.logic.sync.receiver.conversation.message.MLSMessageUnpackerImpl
-import com.wire.kalium.logic.sync.receiver.conversation.message.MLSRejoinQueue
-import com.wire.kalium.logic.sync.receiver.conversation.message.MLSRejoinQueueImpl
-import com.wire.kalium.logic.sync.receiver.conversation.message.NewMessageEventHandler
-import com.wire.kalium.logic.sync.receiver.conversation.message.NewMessageEventHandlerImpl
-import com.wire.kalium.logic.sync.receiver.conversation.message.ProteusMessageUnpacker
-import com.wire.kalium.logic.sync.receiver.conversation.message.ProteusMessageUnpackerImpl
-import com.wire.kalium.logic.sync.receiver.handler.AllowedGlobalOperationsHandler
-import com.wire.kalium.logic.sync.receiver.handler.AssetAuditLogConfigHandler
-import com.wire.kalium.logic.sync.receiver.handler.ButtonActionConfirmationHandler
-import com.wire.kalium.logic.sync.receiver.handler.ButtonActionConfirmationHandlerImpl
-import com.wire.kalium.logic.sync.receiver.handler.ButtonActionHandler
-import com.wire.kalium.logic.sync.receiver.handler.ButtonActionHandlerImpl
-import com.wire.kalium.logic.sync.receiver.handler.CallingMessageHandler
-import com.wire.kalium.logic.sync.receiver.handler.CallingMessageHandlerImpl
-import com.wire.kalium.logic.sync.receiver.handler.CellsConfigHandler
-import com.wire.kalium.logic.sync.receiver.handler.ClearConversationContentHandlerImpl
-import com.wire.kalium.logic.sync.receiver.handler.CodeDeletedHandler
-import com.wire.kalium.logic.sync.receiver.handler.CodeDeletedHandlerImpl
-import com.wire.kalium.logic.sync.receiver.handler.CodeUpdateHandlerImpl
-import com.wire.kalium.logic.sync.receiver.handler.CodeUpdatedHandler
-import com.wire.kalium.logic.sync.receiver.handler.DataTransferEventHandler
-import com.wire.kalium.logic.sync.receiver.handler.DataTransferEventHandlerImpl
-import com.wire.kalium.logic.sync.receiver.handler.DeleteForMeHandlerImpl
-import com.wire.kalium.logic.sync.receiver.handler.DeleteMessageHandlerImpl
-import com.wire.kalium.logic.sync.receiver.handler.EnableUserProfileQRCodeConfigHandler
-import com.wire.kalium.logic.sync.receiver.handler.LastReadContentHandlerImpl
-import com.wire.kalium.logic.sync.receiver.handler.MeetingsConfigHandler
-import com.wire.kalium.logic.sync.receiver.handler.MessageCompositeEditHandlerImpl
-import com.wire.kalium.logic.sync.receiver.handler.MessageMultipartEditHandlerImpl
-import com.wire.kalium.logic.sync.receiver.handler.MessageTextEditHandlerImpl
-import com.wire.kalium.logic.sync.receiver.handler.PollVoteHandlerImpl
-import com.wire.kalium.logic.sync.receiver.handler.PreventAdminlessGroupsConfigHandler
-import com.wire.kalium.logic.sync.receiver.handler.ReceiptMessageHandlerImpl
-import com.wire.kalium.logic.sync.receiver.handler.SessionRefreshSuggestedEventHandler
-import com.wire.kalium.logic.sync.receiver.handler.SessionRefreshSuggestedEventHandlerImpl
-import com.wire.kalium.logic.sync.receiver.handler.TypingIndicatorHandler
-import com.wire.kalium.logic.sync.receiver.handler.TypingIndicatorHandlerImpl
-import com.wire.kalium.logic.sync.receiver.handler.UserPropertiesEventHandler
-import com.wire.kalium.logic.sync.receiver.meeting.MeetingCreateEventHandler
-import com.wire.kalium.logic.sync.receiver.meeting.MeetingCreateEventHandlerImpl
-import com.wire.kalium.logic.sync.receiver.meeting.MeetingDeleteEventHandler
-import com.wire.kalium.logic.sync.receiver.meeting.MeetingDeleteEventHandlerImpl
-import com.wire.kalium.logic.sync.receiver.meeting.MeetingMemberAddEventHandler
-import com.wire.kalium.logic.sync.receiver.meeting.MeetingMemberAddEventHandlerImpl
-import com.wire.kalium.logic.sync.receiver.meeting.MeetingUpdateEventHandler
-import com.wire.kalium.logic.sync.receiver.meeting.MeetingUpdateEventHandlerImpl
 import com.wire.kalium.logic.sync.receiving.CallPresentationRecord
 import com.wire.kalium.logic.sync.receiving.CallSignalJournal
-import com.wire.kalium.logic.sync.receiving.PendingConversationCleanup
 import com.wire.kalium.logic.sync.receiving.UnnotifiedMessageAlerts
-import com.wire.kalium.logic.sync.slow.RestartSlowSyncProcessForRecoveryUseCase
-import com.wire.kalium.logic.sync.slow.RestartSlowSyncProcessForRecoveryUseCaseImpl
-import com.wire.kalium.logic.sync.slow.SlowSlowSyncCriteriaProviderImpl
-import com.wire.kalium.logic.sync.slow.SlowSyncCriteriaProvider
-import com.wire.kalium.logic.sync.slow.SlowSyncManager
-import com.wire.kalium.logic.sync.slow.SlowSyncRecoveryHandler
-import com.wire.kalium.logic.sync.slow.SlowSyncRecoveryHandlerImpl
-import com.wire.kalium.logic.sync.slow.SlowSyncWorker
-import com.wire.kalium.logic.sync.slow.SlowSyncWorkerImpl
-import com.wire.kalium.logic.sync.slow.migration.SyncMigrationStepsProvider
-import com.wire.kalium.logic.sync.slow.migration.SyncMigrationStepsProviderImpl
-import com.wire.kalium.logic.util.MessageContentEncoder
 import com.wire.kalium.network.NetworkStateObserver
 import com.wire.kalium.persistence.dao.message.NotificationMessageKey
 import com.wire.kalium.persistence.db.GlobalDatabaseBuilder
@@ -506,7 +245,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
-import okio.Path.Companion.toPath
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.cancellation.CancellationException
 
@@ -546,56 +284,39 @@ public class UserSessionScope internal constructor(
             clientConfig = clientConfig,
             globalScope = globalScope,
             globalPreferences = globalPreferences,
+            globalDatabase = globalDatabaseBuilder,
+            authenticationScopeProvider = authenticationScopeProvider,
             rootPathsProvider = rootPathsProvider,
+            dataStoragePaths = dataStoragePaths,
             userStorageProvider = userStorageProvider,
             platformUserStorageProperties = platformUserStorageProperties,
             networkProvider = userAuthenticatedNetworkProvider,
+            networkStateObserver = networkStateObserver,
+            syncShutdownCoordinator = syncShutdownCoordinator,
             resourceAccess = resourceAccess,
             coreCryptoCentralFactory = CoreCryptoCentralFactory(coreCryptoCentralFactory),
         ),
         object : UnmigratedAccountParts {
             override val logout get() = this@UserSessionScope.logout
-            override val endCallOnMLSReset get() = this@UserSessionScope.endCallOnMLSReset
+            override val callManager get() = this@UserSessionScope.callManager.value
+            override val workScheduler get() = userSessionWorkScheduler
         },
     )
 
     internal val userStorage: UserStorage = graph.userStorage
 
-    internal val callMapper: CallMapper get() = MapperProvider.callMapper(userId)
+    internal val callMapper: CallMapper get() = graph.callMapper
 
     public val qualifiedIdMapper: QualifiedIdMapper get() = graph.qualifiedIdMapper
 
     public val federatedIdMapper: FederatedIdMapper get() = graph.federatedIdMapper
 
-    private val isClientAsyncNotificationsCapableProvider: IsClientAsyncNotificationsCapableProvider =
-        IsClientAsyncNotificationsCapableProviderImpl(graph.clientRegistrationStorage, this)
-
     internal val cellsClient: HttpClient
         get() = graph.authenticatedNetworkContainer.cellsHttpClient
 
-    public val authenticationScope: AuthenticationScope by lazy {
-        authenticationScopeProvider.provide(
-            serverConfig = graph.sessionManager.getServerConfig(),
-            proxyCredentials = graph.sessionManager.getProxyCredentials(),
-            globalDatabase = globalDatabaseBuilder,
-            kaliumConfigs = kaliumConfigs,
-        )
-    }
+    public val authenticationScope: AuthenticationScope get() = graph.authenticationScope
 
     internal val userConfigRepository: UserConfigRepository get() = graph.userConfigRepository
-
-    private val userPropertyRepository: UserPropertyRepository
-        get() = UserPropertyDataSource(
-            readReceipts = ReadReceiptsPropertyDataSource(graph.authenticatedNetworkContainer.propertiesApi, userConfigRepository),
-            typingIndicator = TypingIndicatorPropertyDataSource(graph.authenticatedNetworkContainer.propertiesApi, userConfigRepository),
-            linkPreviews = LinkPreviewsPropertyDataSource(graph.authenticatedNetworkContainer.propertiesApi, userConfigRepository),
-            screenshotCensoring = ScreenshotCensoringPropertyDataSource(
-                graph.authenticatedNetworkContainer.propertiesApi,
-                userConfigRepository,
-            ),
-            userPropertiesSync = UserPropertiesSyncDataSource(graph.authenticatedNetworkContainer.propertiesApi, userConfigRepository),
-            conversationFolders = ConversationFoldersPropertyDataSource(graph.authenticatedNetworkContainer.propertiesApi, userId),
-        )
 
     internal val proteusClientProvider: ProteusClientProvider get() = graph.proteusClientProvider
 
@@ -627,7 +348,7 @@ public class UserSessionScope internal constructor(
      */
     @Suppress("TooGenericExceptionCaught")
     internal suspend fun suspendSync(): SyncSuspension {
-        val suspension = syncExecutorImpl.suspendExecution()
+        val suspension = graph.syncExecutor.suspendExecution()
         try {
             graph.authenticatedNetworkContainer.closeWebSockets()
         } catch (failure: Throwable) {
@@ -642,7 +363,7 @@ public class UserSessionScope internal constructor(
 
     /** Resume after ownership returns. */
     internal fun resumeSync() {
-        syncExecutorImpl.resumeExecution()
+        graph.syncExecutor.resumeExecution()
     }
 
     internal suspend fun closeAccountResources() {
@@ -663,37 +384,13 @@ public class UserSessionScope internal constructor(
 
     internal val mlsPublicKeysRepository: MLSPublicKeysRepository get() = graph.mlsPublicKeysRepository
 
-    private val mlsMissingUsersRejectionHandlerProvider: () -> MLSMissingUsersMessageRejectionHandler = {
-        MLSMissingUsersMessageRejectionHandlerImpl(
-            graph.mlsConversationRepository,
-            ConversationProtocolGetterImpl(userStorage.database.conversationDAO),
-            graph.logger
-        )
-    }
-
     internal val e2eiRepository: E2EIRepository get() = graph.e2eiRepository
 
     private val notificationTokenRepository get() = NotificationTokenDataSource(globalPreferences.tokenStorage)
 
-    private val messageMetadataRepository: MessageMetadataRepository
-        get() = MessageMetadataSource(messageMetaDataDAO = userStorage.database.messageMetaDataDAO)
-
-    private val compositeMessageRepository: CompositeMessageRepository
-        get() = CompositeMessageDataSource(compositeMessageDAO = userStorage.database.compositeMessageDAO)
-
-    private val pollMessageRepository: PollMessageRepository
-        get() = PollMessageDataSource(pollMessageDAO = userStorage.database.pollMessageDAO)
-
     private val messageDraftRepository: MessageDraftRepository by lazy {
         MessageDraftDataSource(messageDraftDAO = userStorage.database.messageDraftDAO)
     }
-
-    private val accountRepository: AccountRepository
-        get() = AccountRepositoryImpl(
-            userDAO = userStorage.database.userDAO,
-            selfUserId = userId,
-            selfApi = graph.authenticatedNetworkContainer.selfApi
-        )
 
     internal val pushTokenRepository: PushTokenRepository
         get() = PushTokenDataSource(userStorage.database.metadataDAO)
@@ -742,35 +439,6 @@ public class UserSessionScope internal constructor(
             waitUntilSyncLive = syncStateObserver.value::waitUntilLive,
         )
 
-    private val addSystemMessageToAllConversationsUseCase: AddSystemMessageToAllConversationsUseCase
-        get() = AddSystemMessageToAllConversationsUseCaseImpl(graph.messageRepository, userId)
-
-    private val restartSlowSyncProcessForRecoveryUseCase: RestartSlowSyncProcessForRecoveryUseCase
-        get() = RestartSlowSyncProcessForRecoveryUseCaseImpl(graph.slowSyncRepository)
-
-    private val callRepository: CallRepository by lazy {
-        CallDataSource(
-            callApi = graph.authenticatedNetworkContainer.callApi,
-            sftApi = graph.authenticatedNetworkContainer.sftApi,
-            serverTimeApi = graph.authenticatedNetworkContainer.serverTimeApi,
-            qualifiedIdMapper = qualifiedIdMapper,
-            callDAO = userStorage.database.callDAO,
-            conversationRepository = graph.conversationRepository,
-            mlsConversationRepository = graph.mlsConversationRepository,
-            subconversationRepository = graph.subconversationRepository,
-            joinSubconversation = joinSubconversationUseCase,
-            leaveSubconversation = leaveSubconversationUseCase,
-            subgroupProposals = pendingSubconversationProposals,
-            userRepository = graph.userRepository,
-            epochChangesObserver = graph.epochChangesObserver,
-            teamRepository = graph.teamRepository,
-            persistMessage = graph.persistMessage,
-            callMapper = callMapper,
-            federatedIdMapper = federatedIdMapper,
-            transactionProvider = graph.cryptoTransactionProvider
-        )
-    }
-
     internal val clientRepository: ClientRepository get() = graph.clientRepository
     internal val clientIdProvider: CurrentClientIdProvider get() = graph.clientIdProvider
     internal val userRepository: UserRepository get() = graph.userRepository
@@ -781,342 +449,29 @@ public class UserSessionScope internal constructor(
     private val audioNormalizedLoudnessScheduler: AudioNormalizedLoudnessScheduler
         get() = userSessionWorkScheduler
 
-    private val assetRepository: AssetRepository
-        get() = AssetDataSource(
-            assetApi = graph.authenticatedNetworkContainer.assetApi,
-            assetDao = userStorage.database.assetDAO,
-            selfUserId = userId,
-            assetAuditLog = lazy { users.assetAuditLog },
-            kaliumFileSystem = kaliumFileSystem
-        )
-
-    private val eventGatherer: EventGatherer
-        get() = EventGathererImpl(
-            isClientAsyncNotificationsCapableProvider = isClientAsyncNotificationsCapableProvider,
-            eventRepository = eventRepository,
-            logger = graph.logger
-        )
-
-    private val eventProcessor: EventProcessor by lazy {
-        EventProcessorImpl(
-            conversationEventReceiver = conversationEventReceiver,
-            userEventReceiver = userEventReceiver,
-            teamEventReceiver = teamEventReceiver,
-            featureConfigEventReceiver = featureConfigEventReceiver,
-            userPropertiesEventReceiver = userPropertiesEventReceiver,
-            federationEventReceiver = federationEventReceiver,
-            meetingEventReceiver = meetingEventReceiver,
-            processingScope = this@UserSessionScope,
-            logger = graph.logger,
-        )
-    }
-
-    private val slowSyncCriteriaProvider: SlowSyncCriteriaProvider
-        get() = SlowSlowSyncCriteriaProviderImpl(clientRepository, logoutRepository)
-
     @Deprecated("Use syncStateObserver instead", ReplaceWith("syncStateObserver"))
     public val syncManager: SyncStateObserver
         get() = syncStateObserver.value
 
     internal val syncStateObserver: Lazy<SyncStateObserver> get() = graph.syncStateObserver
 
-    private val syncRetryController = SyncRetryController()
-
-    private val syncExecutorImpl: SyncExecutorImpl by lazy {
-        SyncExecutorImpl(
-            syncStateObserver.value,
-            slowSyncManager,
-            incrementalSyncManager,
-            this,
-            userScopedLogger = graph.logger,
-            shutdownCoordinator = syncShutdownCoordinator,
-            retryController = syncRetryController,
-        )
-    }
-
-    public val syncExecutor: SyncExecutor get() = syncExecutorImpl
+    public val syncExecutor: SyncExecutor get() = graph.syncExecutor
 
     public fun setIncrementalSyncUnprocessedEventsBatchLimit(limit: Int?) {
         eventRepository.setUnprocessedEventsBatchLimit(limit)
     }
 
-    private val syncConversations: SyncConversationsUseCase
-        get() = SyncConversationsUseCaseImpl(
-            graph.conversationRepository,
-            graph.systemMessageInserter,
-            graph.fetchConversationsUseCase,
-            graph.cryptoTransactionProvider
-        )
-
-    private val updateConversationProtocolUseCase: UpdateConversationProtocolUseCase
-        get() = UpdateConversationProtocolUseCaseImpl(
-            graph.conversationRepository,
-            graph.persistConversationsUseCase
-        )
-
-    private val syncConnections: SyncConnectionsUseCase
-        get() = SyncConnectionsUseCaseImpl(
-            connectionRepository = graph.connectionRepository,
-            transactionProvider = graph.cryptoTransactionProvider
-        )
-
-    private val syncSelfUser: SyncSelfUserUseCase get() = SyncSelfUserUseCaseImpl(graph.userRepository)
-    private val syncUserProperties: SyncUserPropertiesUseCase get() = SyncUserPropertiesUseCaseImpl(userPropertyRepository)
-    private val syncContacts: SyncContactsUseCase get() = SyncContactsUseCaseImpl(graph.userRepository)
-
-    private val syncSelfTeamUseCase: SyncSelfTeamUseCase
-        get() = SyncSelfTeamUseCaseImpl(
-            userRepository = graph.userRepository,
-            teamRepository = graph.teamRepository,
-            fetchedUsersLimit = kaliumConfigs.limitTeamMembersFetchDuringSlowSync
-        )
-
-    private val registerMLSClientUseCase: RegisterMLSClientUseCase
-        get() = RegisterMLSClientUseCaseImpl(
-            mlsClientProvider,
-            clientRepository,
-            graph.keyPackageRepository,
-            graph.keyPackageLimitsProvider,
-            userConfigRepository,
-        )
-
-    private val recoverMLSConversationsUseCase: RecoverMLSConversationsUseCase
-        get() = RecoverMLSConversationsUseCaseImpl(
-            graph.featureSupport,
-            clientRepository,
-            graph.conversationRepository,
-            graph.mlsConversationRepository,
-            graph.joinExistingMLSConversationUseCase,
-            userId,
-        )
-
-    private val joinExistingMLSConversations: JoinExistingMLSConversationsUseCase
-        get() = JoinExistingMLSConversationsUseCaseImpl(
-            graph.featureSupport,
-            clientRepository,
-            graph.conversationRepository,
-            graph.joinExistingMLSConversationUseCase,
-            graph.cryptoTransactionProvider,
-            graph.pendingActionsRepository,
-            userId,
-        )
-
     public val recoverMLSConversationsForUser: RecoverMLSConversationsForUserUseCase
         get() = RecoverMLSConversationsForUserUseCaseImpl(
-            recoverEstablishedMLSConversations = recoverMLSConversationsUseCase,
-            joinPendingMLSConversations = joinExistingMLSConversations,
+            recoverEstablishedMLSConversations = graph.recoverMLSConversations,
+            joinPendingMLSConversations = graph.joinExistingMLSConversations,
             transactionProvider = graph.cryptoTransactionProvider,
         )
-
-    private val joinSubconversationUseCase: JoinSubconversationUseCase
-        get() = JoinSubconversationUseCaseImpl(
-            graph.authenticatedNetworkContainer.conversationApi,
-            graph.mlsConversationRepository,
-            graph.subconversationRepository,
-            graph.cryptoTransactionProvider
-        )
-
-    private val leaveSubconversationUseCase: LeaveSubconversationUseCase
-        get() = LeaveSubconversationUseCaseImpl(
-            graph.authenticatedNetworkContainer.conversationApi,
-            graph.subconversationRepository,
-            userId,
-            graph.clientIdProvider,
-            pendingSubconversationProposals,
-        )
-
-    private val recoverPendingOneOnOneResolutionsUseCase: RecoverPendingOneOnOneResolutionsUseCase
-        get() = RecoverPendingOneOnOneResolutionsUseCaseImpl(
-            pendingActionsRepository = graph.pendingActionsRepository,
-            syncStateObserver = syncStateObserver.value,
-            transactionProvider = graph.cryptoTransactionProvider,
-            oneOnOneResolver = graph.oneOnOneResolver
-        )
-
-    private val pendingOneOnOneResolutions: PendingOneOnOneResolutionRunner by lazy {
-        PendingOneOnOneResolutionRunner(recoverPendingOneOnOneResolutionsUseCase, graph.logger, this)
-    }
-
-    private val recoverPendingMLSGroupJoinsUseCase: RecoverPendingMLSGroupJoinsUseCase
-        get() = RecoverPendingMLSGroupJoinsUseCaseImpl(
-            pendingActionsRepository = graph.pendingActionsRepository,
-            syncStateObserver = syncStateObserver.value,
-            transactionProvider = graph.cryptoTransactionProvider,
-            joinExistingMLSConversation = graph.joinExistingMLSConversationUseCase,
-            conversationRepository = graph.conversationRepository,
-            mlsConversationRepository = graph.mlsConversationRepository,
-        )
-
-    private val slowSyncWorker: SlowSyncWorker by lazy {
-        SlowSyncWorkerImpl(
-            isClientAsyncNotificationsCapableProvider,
-            eventRepository,
-            syncSelfUser,
-            syncUserProperties,
-            syncFeatureConfigsUseCase,
-            graph.updateSupportedProtocols,
-            syncConversations,
-            syncConnections,
-            syncSelfTeamUseCase,
-            syncContacts,
-            joinExistingMLSConversations,
-            fetchLegalHoldForSelfUserFromRemoteUseCase,
-            graph.oneOnOneResolver,
-            graph.cryptoTransactionProvider,
-            syncMeetings = syncMeetingsUseCase,
-            optimizer = OptimizeDatabaseUseCaseImpl(userStorage.database.databaseOptimizer),
-            onJoinProgress = { progress ->
-                graph.slowSyncRepository.updateSlowSyncStatus(
-                    SlowSyncStatus.Ongoing(SlowSyncStep.JOINING_MLS_CONVERSATIONS, progress)
-                )
-            },
-        )
-    }
-
-    private val slowSyncRecoveryHandler: SlowSyncRecoveryHandler
-        get() = SlowSyncRecoveryHandlerImpl(logout)
-
-    private val syncMigrationStepsProvider: () -> SyncMigrationStepsProvider = {
-        SyncMigrationStepsProviderImpl(
-            accountRepository = lazy { accountRepository },
-            selfTeamIdProvider = graph.selfTeamIdProvider,
-            oldUserConfigStorage = lazy {
-                UserConfigStorageFactory().create(userId, kaliumConfigs.shouldEncryptData(), platformUserStorageProperties)
-            },
-            newUserConfigStorage = lazy { userStorage.database.userPrefsDAO }
-        )
-    }
-
-    private val slowSyncManager: SlowSyncManager by lazy {
-        SlowSyncManager(
-            slowSyncCriteriaProvider = slowSyncCriteriaProvider,
-            slowSyncRepository = graph.slowSyncRepository,
-            slowSyncWorker = slowSyncWorker,
-            slowSyncRecoveryHandler = slowSyncRecoveryHandler,
-            networkStateObserver = networkStateObserver,
-            syncMigrationStepsProvider = syncMigrationStepsProvider,
-            userScopedLogger = graph.logger,
-            apiVersion = graph.sessionManager.serverConfig().metaData.commonApiVersion.version,
-            retryController = syncRetryController,
-        )
-    }
-    private val mlsConversationsRecoveryManager: MLSConversationsRecoveryManager by lazy {
-        MLSConversationsRecoveryManagerImpl(
-            graph.featureSupport,
-            graph.incrementalSyncRepository,
-            clientRepository,
-            recoverMLSConversationsUseCase,
-            graph.slowSyncRepository,
-            graph.cryptoTransactionProvider,
-            graph.logger
-        )
-    }
-
-    private val joinPendingMLSConversationsManager: JoinPendingMLSConversationsManager by lazy {
-        JoinPendingMLSConversationsManagerImpl(
-            graph.incrementalSyncRepository,
-            userConfigRepository,
-            joinExistingMLSConversations,
-            graph.logger
-        )
-    }
-
-    private val mlsFaultyKeysConversationsRepairUseCase: MLSFaultyKeysConversationsRepairUseCaseImpl by lazy {
-        MLSFaultyKeysConversationsRepairUseCaseImpl(
-            selfUserId = userId,
-            syncStateObserver = syncStateObserver.value,
-            kaliumConfigs = kaliumConfigs,
-            userConfigRepository = userConfigRepository,
-            repairFaultyRemovalKeys = debug.repairFaultyRemovalKeysUseCase,
-            kaliumLogger = graph.logger
-        )
-    }
-
-    private val conversationsRecoveryManager: ConversationsRecoveryManager by lazy {
-        ConversationsRecoveryManagerImpl(
-            graph.incrementalSyncRepository,
-            addSystemMessageToAllConversationsUseCase,
-            graph.slowSyncRepository,
-            graph.logger
-        )
-    }
-
-    private val incrementalSyncWorker: IncrementalSyncWorker by lazy { createIncrementalSyncWorker() }
-
-    internal fun createIncrementalSyncWorker(eventGatherer: EventGatherer = this.eventGatherer): IncrementalSyncWorker =
-        IncrementalSyncWorkerImpl(
-            eventGatherer,
-            batchProcessor = EventBatchProcessor.standard(
-                eventProcessor = eventProcessor,
-                transactionProvider = graph.cryptoTransactionProvider,
-                databaseBuilder = userStorage.database,
-                eventRepository = eventRepository,
-                logger = graph.logger,
-            ),
-            logger = graph.logger,
-            consumePendingLegalHoldTransitions = { graph.legalHoldHandler.recoverPendingTransitions() },
-            consumePendingConversationCleanup = {
-                finishPendingConversationCleanup(
-                    userStorage.database,
-                    graph.cryptoTransactionProvider,
-                ) { kaliumFileSystem.delete(it.toPath(), mustExist = false) }
-            },
-            consumePendingAccountInvalidation = {
-                val client = clientRepository.currentClientId().getOrNull()
-                val pending = client?.let {
-                    com.wire.kalium.logic.sync.receiving.pendingAccountInvalidation(userStorage.database, userId, it.value)
-                }
-                if (pending != null) {
-                    logout(
-                        if (pending == com.wire.kalium.logic.sync.receiving.PendingAccountInvalidation.DELETED_ACCOUNT)
-                            com.wire.kalium.logic.data.logout.LogoutReason.DELETED_ACCOUNT
-                        else com.wire.kalium.logic.data.logout.LogoutReason.REMOVED_CLIENT,
-                        waitUntilCompletes = false,
-                    )
-                }
-                pending != null
-            },
-            rejoinQueue = mlsRejoinQueue,
-        )
-
-    private val incrementalSyncRecoveryHandler: IncrementalSyncRecoveryHandlerImpl
-        get() = IncrementalSyncRecoveryHandlerImpl(
-            restartSlowSyncProcessForRecoveryUseCase,
-            eventRepository,
-            graph.logger,
-        )
-
-    private val incrementalSyncManager by lazy {
-        IncrementalSyncManager(
-            incrementalSyncWorker,
-            graph.incrementalSyncRepository,
-            incrementalSyncRecoveryHandler,
-            networkStateObserver,
-            graph.logger,
-            userSessionWorkScheduler,
-            retryController = syncRetryController,
-        )
-    }
-
-    private val localEventManager by lazy {
-        LocalEventManagerImpl(
-            graph.localEventRepository,
-            eventProcessor,
-            graph.cryptoTransactionProvider,
-            this
-        )
-    }
 
     private val upgradeCurrentSessionUseCase
         get() = UpgradeCurrentSessionUseCaseImpl(
             graph.authenticatedNetworkContainer,
             graph.accessTokenRefresher,
-            graph.sessionManager
-        )
-
-    private val sessionRefreshSuggestedEventHandler: SessionRefreshSuggestedEventHandler
-        get() = SessionRefreshSuggestedEventHandlerImpl(
-            graph.authenticatedNetworkContainer,
             graph.sessionManager
         )
 
@@ -1132,132 +487,30 @@ public class UserSessionScope internal constructor(
             apiMigrations
         )
 
-    internal val eventRepository: EventRepository = EventDataSource(
-        notificationApi = graph.authenticatedNetworkContainer.notificationApi,
-        metadataDAO = userStorage.database.metadataDAO,
-        eventDAO = userStorage.database.eventDAO,
-        currentClientId = graph.clientIdProvider,
-        clientRegistrationStorage = graph.clientRegistrationStorage,
-        restartSlowSyncProcessForRecovery = restartSlowSyncProcessForRecoveryUseCase,
-        selfUserId = userId,
-        logger = graph.logger
-    )
-
-    private val mlsMigrator: MLSMigrator
-        get() = MLSMigratorImpl(
-            userId,
-            graph.selfTeamIdProvider,
-            graph.userRepository,
-            graph.conversationRepository,
-            graph.mlsConversationRepository,
-            graph.systemMessageInserter,
-            callRepository,
-            updateConversationProtocolUseCase,
-            graph.cryptoTransactionProvider
-        )
-
-    internal val keyPackageManager: KeyPackageManager = KeyPackageManagerImpl(
-        graph.featureSupport,
-        graph.incrementalSyncRepository,
-        lazy { clientRepository },
-        lazy { client.refillKeyPackages },
-        lazy { client.mlsKeyPackageCountUseCase },
-        lazy { users.timestampKeyRepository },
-        this,
-    )
-
-    internal val keyingMaterialsManager: KeyingMaterialsManager
-        get() = KeyingMaterialsManagerImpl(
-            graph.featureSupport,
-            syncStateObserver.value,
-            lazy { clientRepository },
-            lazy { conversations.updateMLSGroupsKeyingMaterials },
-            lazy { users.timestampKeyRepository },
-            this,
-        )
-
-    internal val mlsClientManager: MLSClientManager
-        get() = MLSClientManagerImpl(
-            graph.clientIdProvider,
-            isAllowedToRegisterMLSClient,
-            syncStateObserver.value,
-            lazy { graph.slowSyncRepository },
-            lazy { clientRepository },
-            lazy {
-                RegisterMLSClientUseCaseImpl(
-                    mlsClientProvider,
-                    clientRepository,
-                    graph.keyPackageRepository,
-                    graph.keyPackageLimitsProvider,
-                    userConfigRepository,
-                )
-            },
-            this,
-        )
-
-    private val mlsMigrationWorker
-        get() = MLSMigrationWorkerImpl(
-            userConfigRepository,
-            graph.featureConfigRepository,
-            mlsConfigHandler,
-            mlsMigrationConfigHandler,
-            mlsMigrator,
-        )
-
-    internal val mlsMigrationManager: MLSMigrationManager
-        get() = MLSMigrationManagerImpl(
-            kaliumConfigs,
-            isMLSEnabled,
-            syncStateObserver.value,
-            lazy { clientRepository },
-            lazy { users.timestampKeyRepository },
-            lazy { mlsMigrationWorker },
-            this,
-        )
+    internal val eventRepository: EventRepository get() = graph.eventRepository
 
     private val videoStateChecker: VideoStateChecker get() = VideoStateCheckerImpl()
-
-    private val pendingSubconversationProposals: PendingSubconversationProposals by lazy {
-        PendingSubconversationProposalsImpl(userStorage.database.pendingSubconversationProposalDAO)
-    }
-
-    private val pendingProposalScheduler: PendingProposalScheduler =
-        PendingProposalSchedulerImpl(
-            graph.incrementalSyncRepository,
-            lazy { graph.mlsConversationRepository },
-            lazy { graph.subconversationRepository },
-            graph.cryptoTransactionProvider,
-            pendingSubconversationProposals,
-            parentContext = coroutineContext,
-        )
 
     private val callManager: Lazy<CallManager> = lazy {
         globalCallManager.getCallManagerForClient(
             userId = userId,
-            callRepository = callRepository,
+            callRepository = graph.callRepository,
             currentClientIdProvider = graph.clientIdProvider,
             conversationRepository = graph.conversationRepository,
             userConfigRepository = userConfigRepository,
             selfConversationIdProvider = graph.selfConversationIdProvider,
-            messageSender = messages.messageSender,
+            messageSender = graph.messageSender,
             federatedIdMapper = federatedIdMapper,
             qualifiedIdMapper = qualifiedIdMapper,
             videoStateChecker = videoStateChecker,
             callMapper = callMapper,
-            conversationClientsInCallUpdater = conversationClientsInCallUpdater,
+            conversationClientsInCallUpdater = graph.conversationClientsInCallUpdater,
             epochInfoUpdater = epochInfoUpdater,
             getCallConversationType = getCallConversationType,
             networkStateObserver = networkStateObserver,
             kaliumConfigs = kaliumConfigs,
             createAndPersistRecentlyEndedCallMetadata = createAndPersistRecentlyEndedCallMetadata
         ).also { it.attachSignalJournal(CallSignalJournal(userStorage.database)) }
-    }
-
-    private val endCallOnMLSReset: EndCallOnMLSResetUseCase by lazy {
-        EndCallOnMLSResetUseCaseImpl(
-            callManager = callManager,
-            callRepository = callRepository,
-        )
     }
 
     internal val callBackgroundManager: CallBackgroundManager = CallBackgroundManagerImpl(
@@ -1275,336 +528,16 @@ public class UserSessionScope internal constructor(
         globalCallManager.getMediaManager()
     }
 
-    private val conversationClientsInCallUpdater: ConversationClientsInCallUpdater
-        get() = ConversationClientsInCallUpdaterImpl(
-            callManager = callManager,
-            conversationRepository = graph.conversationRepository,
-            federatedIdMapper = federatedIdMapper
-        )
-
     private val epochInfoUpdater: EpochInfoUpdater
         get() = EpochInfoUpdaterImpl(
             callManager = callManager,
-            callRepository = callRepository
+            callRepository = graph.callRepository
         )
 
     private val getCallConversationType: GetCallConversationTypeProvider by lazy {
         GetCallConversationTypeProviderImpl(
             userConfigRepository = userConfigRepository,
             conversationMetaDataRepository = graph.conversationMetaDataRepository,
-        )
-    }
-
-    private val updateConversationClientsForCurrentCall: Lazy<UpdateConversationClientsForCurrentCallUseCase>
-        get() = lazy {
-            UpdateConversationClientsForCurrentCallUseCaseImpl(callRepository, conversationClientsInCallUpdater)
-        }
-
-    private val reactionRepository = ReactionRepositoryImpl(userId, userStorage.database.reactionDAO)
-    private val receiptRepository = ReceiptRepositoryImpl(userStorage.database.receiptDAO)
-    private val persistReaction: PersistReactionUseCase
-        get() = PersistReactionUseCaseImpl(
-            reactionRepository = reactionRepository,
-        )
-
-    private val mlsUnpacker: MLSMessageUnpacker
-        get() = MLSMessageUnpackerImpl(
-            conversationRepository = graph.conversationRepository,
-            subconversationRepository = graph.subconversationRepository,
-            mlsConversationRepository = graph.mlsConversationRepository,
-            pendingProposalScheduler = pendingProposalScheduler,
-            selfUserId = userId
-        )
-
-    private val proteusUnpacker: ProteusMessageUnpacker
-        get() = ProteusMessageUnpackerImpl(
-            selfUserId = userId
-        )
-
-    private val messageEncoder get() = MessageContentEncoder()
-
-    private val receiptMessageHandler
-        get() = ReceiptMessageHandlerImpl(
-            selfUserId = this.userId,
-            database = userStorage.database,
-        )
-
-    private val isMessageSentInSelfConversation: IsMessageSentInSelfConversationUseCase
-        get() = IsMessageSentInSelfConversationUseCaseImpl(graph.selfConversationIdProvider)
-
-    private val assetMessageHandler: AssetMessageHandler
-        get() = AssetMessageHandlerImpl(
-            graph.messageRepository,
-            graph.persistMessage,
-            userConfigRepository,
-            validateAssetMimeType
-        )
-
-    private val buttonActionConfirmationHandler: ButtonActionConfirmationHandler
-        get() = ButtonActionConfirmationHandlerImpl(compositeMessageRepository, messageMetadataRepository)
-
-    private val dataTransferEventHandler: DataTransferEventHandler
-        get() = DataTransferEventHandlerImpl(
-            userId,
-            userConfigRepository,
-            graph.logger
-        )
-
-    private val inCallReactionsRepository: InCallReactionsRepository by lazy {
-        InCallReactionsDataSource()
-    }
-
-    private val callModerationActionsRepository: CallModerationActionsRepository by lazy {
-        CallModerationActionsDataSource()
-    }
-
-    private val buttonActionHandler: ButtonActionHandler by lazy {
-        ButtonActionHandlerImpl(userId, compositeMessageRepository, graph.logger)
-    }
-
-    private val callingMessageHandler: CallingMessageHandler by lazy {
-        CallingMessageHandlerImpl(
-            selfUserId = userId,
-            currentClientIdProvider = graph.clientIdProvider,
-            callManager = callManager,
-            conversationRepository = graph.conversationRepository,
-            callModerationActionsRepository = callModerationActionsRepository,
-            muteCall = calls.muteCall,
-        )
-    }
-
-    private val applicationMessageHandler: ApplicationMessageHandler
-        get() = ApplicationMessageHandlerImpl(
-            graph.userRepository,
-            userStorage.database.messageDAO,
-            assetMessageHandler,
-            graph.persistMessage,
-            persistReaction,
-            MessageTextEditHandlerImpl(graph.messageRepository, userStorage.database.messageDAO, graph.notificationEventsManager),
-            MessageMultipartEditHandlerImpl(graph.messageRepository, graph.notificationEventsManager),
-            LastReadContentHandlerImpl(
-                graph.conversationRepository,
-                userId,
-                isMessageSentInSelfConversation,
-                graph.notificationEventsManager
-            ),
-            ClearConversationContentHandlerImpl(
-                graph.conversationRepository,
-                userId,
-                isMessageSentInSelfConversation,
-                conversations.clearConversationAssetsLocally,
-                graph.deleteConversationUseCase,
-                recoverNSEClear = { message, content ->
-                    PendingConversationCleanup(userStorage.database) {
-                        kaliumFileSystem.delete(it.toPath(), mustExist = false)
-                    }.recover(message.conversationId.toDao(), message.id, content.conversationId.toDao())
-                },
-            ),
-            DeleteForMeHandlerImpl(
-                userStorage.database.messageDAO,
-                isMessageSentInSelfConversation,
-            ),
-            DeleteMessageHandlerImpl(
-                graph.messageRepository,
-                userStorage.database.messageDAO,
-                assetRepository,
-                graph.notificationEventsManager,
-                userId,
-            ),
-            messageEncoder,
-            receiptMessageHandler,
-            buttonActionConfirmationHandler,
-            dataTransferEventHandler,
-            inCallReactionsRepository,
-            callRepository,
-            buttonActionHandler,
-            MessageCompositeEditHandlerImpl(graph.messageRepository),
-            callingMessageHandler,
-            PollVoteHandlerImpl(pollMessageRepository),
-            userId
-        )
-
-    private val staleEpochVerifier: StaleEpochVerifier
-        get() = StaleEpochVerifierImpl(
-            systemMessageInserter = graph.systemMessageInserter,
-            fetchConversationUseCase = fetchConversationUseCase,
-            conversationRepository = graph.conversationRepository,
-            mlsConversationRepository = graph.mlsConversationRepository,
-            joinExistingMLSConversation = graph.joinExistingMLSConversationUseCase,
-            subconversationRepository = graph.subconversationRepository
-        )
-
-    private val mlsRejoinQueue: MLSRejoinQueue by lazy {
-        MLSRejoinQueueImpl(graph.cryptoTransactionProvider, staleEpochVerifier)
-    }
-
-    private val newMessageHandler: NewMessageEventHandler
-        get() = NewMessageEventHandlerImpl(
-            proteusUnpacker,
-            mlsUnpacker,
-            applicationMessageHandler,
-            graph.legalHoldHandler,
-            { conversationId, messageId ->
-                messages.ephemeralMessageDeletionHandler.startSelfDeletion(conversationId, messageId)
-            },
-            { conversationId, messageId ->
-                messages.confirmationDeliveryHandler.enqueueConfirmationDelivery(conversationId, messageId)
-            },
-            userId,
-            staleEpochVerifier,
-            resetMlsConversation,
-            HandleWrongExternalSenderUseCaseImpl(
-                selfUserId = userId,
-                userConfig = userConfigRepository,
-                kaliumConfigs = kaliumConfigs,
-                conversationRepository = graph.conversationRepository,
-                mlsConversationRepository = graph.mlsConversationRepository,
-                resetMLSConversation = resetMlsConversation,
-            ),
-            mlsRejoinQueue,
-        )
-
-    private val newConversationHandler: NewConversationEventHandler
-        get() = NewConversationEventHandlerImpl(
-            conversationRepository = graph.conversationRepository,
-            userRepository = graph.userRepository,
-            selfTeamIdProvider = graph.selfTeamIdProvider,
-            newGroupConversationSystemMessagesCreator = graph.newGroupConversationSystemMessagesCreator,
-            pendingActionsRepository = graph.pendingActionsRepository,
-            resolvePendingOneOnOnes = pendingOneOnOneResolutions,
-            persistConversation = graph.persistConversationUseCase
-        )
-    private val deletedConversationHandler: DeletedConversationEventHandler
-        get() = DeletedConversationEventHandlerImpl(
-            selfUserId = userId,
-            userRepository = graph.userRepository,
-            conversationRepository = graph.conversationRepository,
-            meetingRepository = meetingRepository,
-            notificationEventsManager = graph.notificationEventsManager,
-            deleteConversation = graph.deleteConversationUseCase,
-        )
-
-    private val deleteConversationReminderEventHandler: DeleteConversationReminderEventHandler
-        get() = DeleteConversationReminderEventHandlerImpl(
-            conversationDAO = userStorage.database.conversationDAO,
-        )
-
-    private val memberJoinHandler: MemberJoinEventHandler
-        get() = MemberJoinEventHandlerImpl(
-            conversationRepository = graph.conversationRepository,
-            userRepository = graph.userRepository,
-            persistMessage = graph.persistMessage,
-            legalHoldHandler = graph.legalHoldHandler,
-            newGroupConversationSystemMessagesCreator = graph.newGroupConversationSystemMessagesCreator,
-            selfUserId = userId,
-            fetchConversation = fetchConversationUseCase,
-            kaliumConfigs = kaliumConfigs
-        )
-    private val memberLeaveHandler: MemberLeaveEventHandler
-        get() = MemberLeaveEventHandlerImpl(
-            memberDAO = userStorage.database.memberDAO,
-            userRepository = graph.userRepository,
-            conversationRepository = graph.conversationRepository,
-            persistMessage = graph.persistMessage,
-            updateConversationClientsForCurrentCall = updateConversationClientsForCurrentCall,
-            legalHoldHandler = graph.legalHoldHandler,
-            selfTeamIdProvider = graph.selfTeamIdProvider,
-            mlsConversationRepository = graph.mlsConversationRepository,
-            meetingRepository = meetingRepository,
-            notificationEventsManager = graph.notificationEventsManager,
-            selfUserId = userId
-        )
-    private val memberChangeHandler: MemberChangeEventHandler
-        get() = MemberChangeEventHandlerImpl(
-            conversationRepository = graph.conversationRepository,
-            fetchConversationIfUnknown = graph.fetchConversationIfUnknownUseCase,
-            persistMessage = graph.persistMessage,
-            selfUserId = userId,
-        )
-    private val mlsWelcomeHandler: MLSWelcomeEventHandler
-        get() = MLSWelcomeEventHandlerImpl(
-            conversationRepository = graph.conversationRepository,
-            pendingActionsRepository = graph.pendingActionsRepository,
-            resolvePendingOneOnOnes = pendingOneOnOneResolutions,
-            joinExistingMLSConversation = graph.joinExistingMLSConversationUseCase,
-            fetchConversationIfUnknown = graph.fetchConversationIfUnknownUseCase,
-            keyPackageManager = keyPackageManager
-        )
-
-    private val renamedConversationHandler: RenamedConversationEventHandler
-        get() = RenamedConversationEventHandlerImpl(
-            userStorage.database.conversationDAO,
-            userStorage.database.messageDAO,
-            graph.persistMessage
-        )
-
-    private val receiptModeUpdateEventHandler: ReceiptModeUpdateEventHandler
-        get() = ReceiptModeUpdateEventHandlerImpl(
-            conversationDAO = userStorage.database.conversationDAO,
-            messageDAO = userStorage.database.messageDAO,
-            persistMessage = graph.persistMessage
-        )
-
-    private val conversationCodeUpdateHandler: CodeUpdatedHandler
-        get() = CodeUpdateHandlerImpl(
-            conversationDAO = userStorage.database.conversationDAO,
-            graph.sessionManager.getServerConfig().links
-        )
-
-    private val conversationCodeDeletedHandler: CodeDeletedHandler
-        get() = CodeDeletedHandlerImpl(
-            conversationDAO = userStorage.database.conversationDAO
-        )
-
-    private val typingIndicatorHandler: TypingIndicatorHandler
-        get() = TypingIndicatorHandlerImpl(userId, conversations.typingIndicatorIncomingRepository)
-
-    private val protocolUpdateEventHandler: ProtocolUpdateEventHandler
-        get() = ProtocolUpdateEventHandlerImpl(
-            systemMessageInserter = graph.systemMessageInserter,
-            callRepository = callRepository,
-            updateConversationProtocolUseCase
-        )
-
-    private val channelAddPermissionUpdateEventHandler: ChannelAddPermissionUpdateEventHandler
-        get() = ChannelAddPermissionUpdateEventHandlerImpl(
-            conversationRepository = graph.conversationRepository
-        )
-
-    private val conversationAccessUpdateEventHandler: AccessUpdateEventHandler
-        get() = AccessUpdateEventHandler(
-            conversationDAO = userStorage.database.conversationDAO,
-            selfUserId = userId,
-            systemMessageInserter = graph.systemMessageInserter
-        )
-
-    private val mlsResetConversationEventHandler: MLSResetConversationEventHandler
-        get() = MLSResetConversationEventHandlerImpl(
-            mlsConversationRepository = graph.mlsConversationRepository,
-            endCallOnMLSReset = endCallOnMLSReset,
-        )
-
-    private val conversationEventReceiver: ConversationEventReceiver by lazy {
-        ConversationEventReceiverImpl(
-            newMessageHandler,
-            newConversationHandler,
-            deletedConversationHandler,
-            deleteConversationReminderEventHandler,
-            memberJoinHandler,
-            memberLeaveHandler,
-            memberChangeHandler,
-            mlsWelcomeHandler,
-            renamedConversationHandler,
-            receiptModeUpdateEventHandler,
-            graph.conversationMessageTimerEventHandler,
-            conversationCodeUpdateHandler,
-            conversationCodeDeletedHandler,
-            typingIndicatorHandler,
-            protocolUpdateEventHandler,
-            channelAddPermissionUpdateEventHandler,
-            conversationAccessUpdateEventHandler,
-            mlsResetConversationEventHandler,
-            mlsRejoinQueue,
         )
     }
 
@@ -1621,7 +554,7 @@ public class UserSessionScope internal constructor(
 
     public val analyticsIdentifierManager: AnalyticsIdentifierManager
         get() = AnalyticsIdentifierManager(
-            messages.messageSender,
+            graph.messageSender,
             userConfigRepository,
             userId,
             graph.clientIdProvider,
@@ -1653,169 +586,6 @@ public class UserSessionScope internal constructor(
             selfTeamIdProvider = graph.selfTeamIdProvider,
         )
 
-    private val fetchLegalHoldForSelfUserFromRemoteUseCase: FetchLegalHoldForSelfUserFromRemoteUseCase
-        get() = FetchLegalHoldForSelfUserFromRemoteUseCaseImpl(
-            teamRepository = graph.teamRepository,
-            selfTeamIdProvider = graph.selfTeamIdProvider,
-        )
-
-    private val userEventReceiver: UserEventReceiver
-        get() = UserEventReceiverImpl(
-            clientRepository,
-            graph.connectionRepository,
-            graph.userRepository,
-            logout,
-            graph.pendingActionsRepository,
-            resolvePendingOneOnOnes = pendingOneOnOneResolutions,
-            userId,
-            graph.clientIdProvider,
-            graph.legalHoldRequestHandler,
-            graph.legalHoldHandler,
-            sessionRefreshSuggestedEventHandler
-        )
-
-    private val userPropertiesEventReceiver: UserPropertiesEventReceiver
-        get() = UserPropertiesEventReceiverImpl(
-            UserPropertiesEventHandler(
-                userStorage.database.userPrefsDAO,
-                userStorage.database.conversationFolderDAO
-            )
-        )
-
-    private val federationEventReceiver: FederationEventReceiver
-        get() = FederationEventReceiverImpl(
-            graph.conversationRepository,
-            graph.connectionRepository,
-            graph.userRepository,
-            userStorage.database.memberDAO,
-            graph.persistMessage,
-            userId
-        )
-
-    private val teamEventReceiver: TeamEventReceiver
-        get() = TeamEventReceiverImpl(graph.userRepository, graph.persistMessage, userId)
-
-    private val guestRoomConfigHandler
-        get() = GuestRoomConfigHandler(userConfigRepository, kaliumConfigs.guestRoomLink)
-
-    private val fileSharingConfigHandler
-        get() = FileSharingConfigHandler(userConfigRepository)
-
-    private val mlsConfigHandler
-        get() = MLSConfigHandler(userConfigRepository, graph.updateSupportedProtocolsAndResolveOneOnOnes, graph.cryptoTransactionProvider)
-
-    private val mlsMigrationConfigHandler
-        get() = MLSMigrationConfigHandler(
-            userConfigRepository,
-            graph.updateSupportedProtocolsAndResolveOneOnOnes,
-            graph.cryptoTransactionProvider,
-            lazy { keyPackageManager }
-        )
-
-    private val classifiedDomainsConfigHandler
-        get() = ClassifiedDomainsConfigHandler(userConfigRepository)
-
-    private val conferenceCallingConfigHandler
-        get() = ConferenceCallingConfigHandler(userConfigRepository)
-
-    private val consumableNotificationsConfigHandler
-        get() = ConsumableNotificationsConfigHandler(userConfigRepository)
-
-    private val appsFeatureHandler
-        get() = AppsFeatureHandler(userConfigRepository)
-
-    private val secondFactorPasswordChallengeConfigHandler
-        get() = SecondFactorPasswordChallengeConfigHandler(userConfigRepository)
-
-    private val selfDeletingMessagesConfigHandler
-        get() = SelfDeletingMessagesConfigHandler(userConfigRepository, kaliumConfigs.selfDeletingMessages)
-
-    private val e2eiConfigHandler
-        get() = E2EIConfigHandler(userConfigRepository)
-
-    private val appLockConfigHandler
-        get() = AppLockConfigHandler(userConfigRepository)
-
-    private val allowedGlobalOperationsHandler
-        get() = AllowedGlobalOperationsHandler(userConfigRepository)
-
-    private val cellsConfigHandler
-        get() = CellsConfigHandler(userConfigRepository)
-
-    private val enableUserProfileQRCodeConfigHandler
-        get() = EnableUserProfileQRCodeConfigHandler(userConfigRepository)
-
-    private val assetAuditLogConfigHandler
-        get() = AssetAuditLogConfigHandler(userConfigRepository)
-
-    private val preventAdminlessGroupsConfigHandler
-        get() = PreventAdminlessGroupsConfigHandler(userConfigRepository)
-
-    private val meetingsConfigHandler
-        get() = MeetingsConfigHandler(userConfigRepository, graph.slowSyncRepository)
-
-    private val featureConfigEventReceiver: FeatureConfigEventReceiver
-        get() = FeatureConfigEventReceiverImpl(
-            guestRoomConfigHandler,
-            fileSharingConfigHandler,
-            mlsConfigHandler,
-            mlsMigrationConfigHandler,
-            classifiedDomainsConfigHandler,
-            conferenceCallingConfigHandler,
-            selfDeletingMessagesConfigHandler,
-            e2eiConfigHandler,
-            appLockConfigHandler,
-            allowedGlobalOperationsHandler,
-            cellsConfigHandler,
-            enableUserProfileQRCodeConfigHandler,
-            assetAuditLogConfigHandler,
-            preventAdminlessGroupsConfigHandler,
-            meetingsConfigHandler,
-        )
-
-    private val meetingCreateEventHandler: MeetingCreateEventHandler
-        get() = MeetingCreateEventHandlerImpl(
-            meetingRepository = meetingRepository,
-        )
-
-    private val meetingDeleteEventHandler: MeetingDeleteEventHandler
-        get() = MeetingDeleteEventHandlerImpl(
-            meetingRepository = meetingRepository,
-            userRepository = graph.userRepository,
-            notificationEventsManager = graph.notificationEventsManager,
-        )
-
-    private val meetingUpdateEventHandler: MeetingUpdateEventHandler
-        get() = MeetingUpdateEventHandlerImpl(
-            meetingRepository = meetingRepository,
-            userRepository = graph.userRepository,
-            notificationEventsManager = graph.notificationEventsManager,
-        )
-
-    private val meetingMemberAddEventHandler: MeetingMemberAddEventHandler
-        get() = MeetingMemberAddEventHandlerImpl(
-            meetingRepository = meetingRepository,
-            userRepository = graph.userRepository,
-            notificationEventsManager = graph.notificationEventsManager,
-        )
-
-    private val meetingEventReceiver: MeetingEventReceiver
-        get() = MeetingEventReceiverImpl(
-            meetingCreateEventHandler = meetingCreateEventHandler,
-            meetingDeleteEventHandler = meetingDeleteEventHandler,
-            meetingUpdateEventHandler = meetingUpdateEventHandler,
-            meetingMemberAddEventHandler = meetingMemberAddEventHandler,
-        )
-
-    private val preKeyRepository: PreKeyRepository
-        get() = PreKeyDataSource(
-            graph.authenticatedNetworkContainer.preKeyApi,
-            proteusClientProvider,
-            graph.clientIdProvider,
-            userStorage.database.prekeyDAO,
-            userStorage.database.clientDAO,
-            userStorage.database.metadataDAO,
-        )
     private val certificateRevocationListRepository: CertificateRevocationListRepository
         get() = CertificateRevocationListRepositoryDataSource(
             acmeApi = globalScope.unboundNetworkContainer.acmeApi,
@@ -1823,34 +593,19 @@ public class UserSessionScope internal constructor(
             userConfigRepository = userConfigRepository
         )
 
-    private val proteusPreKeyRefiller: ProteusPreKeyRefiller
-        get() = ProteusPreKeyRefillerImpl(preKeyRepository)
-
-    internal val userConfigSyncWorker: UserConfigSyncWorker by lazy {
-        UserConfigSyncWorkerImpl(
-            incrementalSyncRepository = graph.incrementalSyncRepository,
-            syncFeatureConfigsUseCase = syncFeatureConfigsUseCase,
-            proteusPreKeyRefiller = proteusPreKeyRefiller,
-            mlsPublicKeysRepository = mlsPublicKeysRepository,
-            acmeCertificatesSyncUseCase = acmeCertificatesSyncUseCase,
-            kaliumLogger = graph.logger,
-        )
-    }
+    internal val userConfigSyncWorker: UserConfigSyncWorker get() = graph.userConfigSyncWorker
 
     public val sendPendingMessages: SendPendingMessagesUseCase by lazy {
         SendPendingMessagesUseCaseImpl(
             messageRepository = graph.messageRepository,
-            messageSender = messages.messageSender,
+            messageSender = graph.messageSender,
             userId = userId,
             sendPendingAssetMessage = messages.sendPendingAssetMessage,
-            messageSendFailureHandler = messages.messageSendFailureHandler,
+            messageSendFailureHandler = graph.messageSendFailureHandler,
         )
     }
 
-    internal val meetingOccurrencesSyncWorker: MeetingOccurrencesSyncWorker = MeetingOccurrencesSyncWorkerImpl(
-        meetingRepository = meetingRepository,
-        featureSupport = graph.featureSupport
-    )
+    internal val meetingOccurrencesSyncWorker: MeetingOccurrencesSyncWorker get() = graph.meetingOccurrencesSyncWorker
 
     internal fun buildAudioNormalizedLoudnessWorker(
         conversationId: ConversationId,
@@ -1860,12 +615,6 @@ public class UserSessionScope internal constructor(
         messageId = messageId,
         messageScope = messages,
         audioNormalizedLoudnessBuilder = globalScope.audioNormalizedLoudnessBuilder
-    )
-
-    private val logoutRepository: LogoutRepository = LogoutDataSource(
-        graph.authenticatedNetworkContainer.logoutApi,
-        userStorage.database.metadataDAO,
-        userStorage.database.pendingSubconversationProposalDAO,
     )
 
     private val backupRepository: BackupRepository
@@ -1891,17 +640,6 @@ public class UserSessionScope internal constructor(
         )
     }
 
-    private val protoContentMapper: ProtoContentMapper
-        get() = ProtoContentMapperImpl(selfUserId = userId)
-
-    private val acmeCertificatesSyncUseCase: ACMECertificatesSyncUseCase by lazy {
-        ACMECertificatesSyncUseCaseImpl(
-            e2eiRepository = e2eiRepository,
-            kaliumLogger = graph.logger,
-            isE2EIEnabledUseCase = isE2EIEnabled
-        )
-    }
-
     private val refreshUsersWithoutMetadata: RefreshUsersWithoutMetadataUseCase
         get() = RefreshUsersWithoutMetadataUseCaseImpl(
             graph.userRepository
@@ -1912,8 +650,8 @@ public class UserSessionScope internal constructor(
         ClientScope(
             clientRepository,
             pushTokenRepository,
-            logoutRepository,
-            preKeyRepository,
+            graph.logoutRepository,
+            graph.preKeyRepository,
             graph.keyPackageRepository,
             graph.keyPackageLimitsProvider,
             mlsClientProvider,
@@ -1923,15 +661,15 @@ public class UserSessionScope internal constructor(
             globalScope.sessionRepository,
             upgradeCurrentSessionUseCase,
             userId,
-            isAllowedToRegisterMLSClient,
+            graph.isAllowedToRegisterMLSClient,
             graph.clientIdProvider,
             graph.userRepository,
             authenticationScope.secondFactorVerificationRepository,
             graph.slowSyncRepository,
             graph.cachedClientIdClearer,
             graph.updateSupportedProtocolsAndResolveOneOnOnes,
-            registerMLSClientUseCase,
-            syncFeatureConfigsUseCase,
+            graph.registerMLSClient,
+            graph.syncFeatureConfigs,
             userConfigRepository,
             graph.cryptoTransactionProvider,
             this,
@@ -1942,7 +680,7 @@ public class UserSessionScope internal constructor(
     public val conversations: ConversationScope by lazy {
         ConversationScope(
             graph.conversationRepository,
-            callRepository,
+            graph.callRepository,
             graph.conversationGroupRepository,
             graph.connectionRepository,
             graph.userRepository,
@@ -1950,7 +688,7 @@ public class UserSessionScope internal constructor(
             syncStateObserver.value,
             graph.mlsConversationRepository,
             graph.clientIdProvider,
-            messages.messageSender,
+            graph.messageSender,
             graph.teamRepository,
             graph.slowSyncRepository,
             userId,
@@ -1958,27 +696,28 @@ public class UserSessionScope internal constructor(
             graph.persistMessage,
             graph.selfTeamIdProvider,
             messages.sendConfirmation,
-            renamedConversationHandler,
+            graph.renamedConversationEventHandler,
             authenticationScope.serverConfigRepository,
             userStorage,
-            userPropertyRepository,
+            graph.userPropertyRepository,
             messages.deleteEphemeralMessageEndDate,
             graph.oneOnOneResolver,
             this,
             graph.logger,
             refreshUsersWithoutMetadata,
             graph.sessionManager.getServerConfig().links,
-            messages.messageRepository,
-            assetRepository,
+            graph.messageRepository,
+            graph.assetRepository,
             graph.newGroupConversationSystemMessagesCreator,
             graph.deleteConversationUseCase,
             graph.persistConversationsUseCase,
             graph.cryptoTransactionProvider,
             resetMlsConversation,
             graph.systemMessageInserter,
-            memberJoinHandler,
+            graph.memberJoinEventHandler,
             graph.joinExistingMLSConversationUseCase,
             graph.pendingActionsRepository,
+            graph.typingIndicatorIncomingRepository,
             KaliumDispatcherImpl,
         )
     }
@@ -2002,23 +741,23 @@ public class UserSessionScope internal constructor(
             clientRepository,
             graph.clientRemoteRepository,
             graph.clientIdProvider,
-            preKeyRepository,
+            graph.preKeyRepository,
             graph.userRepository,
             graph.featureConfigRepository,
             userId,
-            assetRepository,
+            graph.assetRepository,
             eventRepository,
             syncStateObserver.value,
             graph.slowSyncRepository,
             messageSendingScheduler,
             graph.selfConversationIdProvider,
-            staleEpochVerifier,
-            eventProcessor,
+            graph.staleEpochVerifier,
+            graph.eventProcessor,
             graph.legalHoldHandler,
             notificationTokenRepository,
             this,
             userStorage,
-            mlsMissingUsersRejectionHandlerProvider,
+            { graph.mlsMissingUsersRejectionHandler },
             graph.x509CredentialAcquisitionConfigProvider,
             fetchConversationUseCase,
             resetMlsConversation,
@@ -2038,8 +777,8 @@ public class UserSessionScope internal constructor(
                     { RecoverMLSConversationsForUserResult.Failure(it) },
                     {
                         RecoverMLSConversationsForUserUseCaseImpl(
-                            recoverMLSConversationsUseCase,
-                            joinExistingMLSConversations,
+                            graph.recoverMLSConversations,
+                            graph.joinExistingMLSConversations,
                             graph.cryptoTransactionProvider,
                             includePendingWelcome = true,
                         )()
@@ -2054,6 +793,9 @@ public class UserSessionScope internal constructor(
 
     public val messages: MessageScope by lazy {
         MessageScope(
+            graph.messageSender,
+            graph.messageSendFailureHandler,
+            graph.ephemeralMessageDeletionHandler,
             graph.notificationEventsManager,
             graph.connectionRepository,
             messageDraftRepository,
@@ -2063,42 +805,29 @@ public class UserSessionScope internal constructor(
             graph.messageRepository,
             graph.conversationRepository,
             lazy { cells.messageAttachmentsDraftRepository },
-            graph.mlsConversationRepository,
-            clientRepository,
-            graph.clientRemoteRepository,
-            preKeyRepository,
             graph.userRepository,
-            assetRepository,
-            reactionRepository,
-            receiptRepository,
+            graph.assetRepository,
+            graph.reactionRepository,
+            graph.receiptRepository,
             syncStateObserver.value,
             graph.slowSyncRepository,
-            messageSendingScheduler,
             audioNormalizedLoudnessScheduler,
-            userPropertyRepository,
+            graph.userPropertyRepository,
             graph.incrementalSyncRepository,
             kaliumFileSystem,
-            protoContentMapper,
             observeSelfDeletingMessages,
-            messageMetadataRepository,
-            staleEpochVerifier,
-            graph.legalHoldHandler,
+            graph.messageMetadataRepository,
             observeFileSharingStatus,
             lazy { cells.getMessageAttachmentsUseCase },
             lazy { cells.publishAttachments },
             lazy { cells.removeAttachments },
             lazy { cells.deleteAttachmentsUseCase },
-            fetchConversationUseCase,
             graph.cryptoTransactionProvider,
-            compositeMessageRepository,
-            pollMessageRepository,
-            { graph.joinExistingMLSConversationUseCase },
+            graph.compositeMessageRepository,
+            graph.pollMessageRepository,
             globalScope.audioNormalizedLoudnessBuilder,
-            mlsMissingUsersRejectionHandlerProvider,
             kaliumConfigs.linkPreviewEnabled,
             this,
-            kaliumConfigs,
-            graph.logger,
             KaliumDispatcherImpl,
             userStorage.database.messageTimelineDAO,
             graph.featureSupport,
@@ -2111,7 +840,7 @@ public class UserSessionScope internal constructor(
             sendTextMessage = messages.sendTextMessage,
             sendAssetMessage = messages.sendAssetMessage,
             observeFileSharingStatus = observeFileSharingStatus,
-            validateAssetFileType = validateAssetMimeType,
+            validateAssetFileType = graph.validateAssetFileType,
             scope = this,
         )
     }
@@ -2120,18 +849,18 @@ public class UserSessionScope internal constructor(
         UserScope(
             graph.userRepository,
             userConfigRepository,
-            accountRepository,
+            graph.accountRepository,
             syncStateObserver.value,
-            assetRepository,
+            graph.assetRepository,
             graph.teamRepository,
             globalScope.sessionRepository,
             authenticationScope.serverConfigRepository,
             userId,
             userStorage.database.metadataDAO,
-            userPropertyRepository,
-            messages.messageSender,
+            graph.userPropertyRepository,
+            graph.messageSender,
             graph.clientIdProvider,
-            registerMLSClientUseCase,
+            graph.registerMLSClient,
             e2eiRepository,
             graph.mlsConversationRepository,
             graph.conversationRepository,
@@ -2149,11 +878,11 @@ public class UserSessionScope internal constructor(
             isMLSEnabled,
             globalScope.updateApiVersions,
             userConfigSyncWorker,
-            mlsClientManager,
-            mlsMigrationManager,
-            keyingMaterialsManager,
-            recoverPendingMLSGroupJoinsUseCase,
-            RecoverPendingOneOnOneResolutionsUseCase { pendingOneOnOneResolutions(Duration.ZERO) },
+            graph.mlsClientManager,
+            graph.mlsMigrationManager,
+            graph.keyingMaterialsManager,
+            graph.recoverPendingMLSGroupJoins,
+            RecoverPendingOneOnOneResolutionsUseCase { graph.pendingOneOnOneResolutions(Duration.ZERO) },
             graph.cryptoTransactionProvider,
             this,
         )
@@ -2173,11 +902,9 @@ public class UserSessionScope internal constructor(
 
     private val clearUserData: ClearUserDataUseCase get() = ClearUserDataUseCaseImpl(userStorage, dataStoragePaths, kaliumFileSystem)
 
-    private val validateAssetMimeType: ValidateAssetFileTypeUseCase get() = ValidateAssetFileTypeUseCaseImpl()
-
     public val logout: LogoutUseCase
         get() = LogoutUseCaseImpl(
-            logoutRepository = logoutRepository,
+            logoutRepository = graph.logoutRepository,
             sessionScope = this@UserSessionScope,
             sessionRepository = globalScope.sessionRepository,
             clientRepository = clientRepository,
@@ -2206,8 +933,7 @@ public class UserSessionScope internal constructor(
     public val isPreventAdminlessGroupsEnabled: IsPreventAdminlessGroupsEnabledUseCase
         get() = IsPreventAdminlessGroupsEnabledUseCaseImpl(userConfigRepository)
 
-    public val isMeetingsEnabled: IsMeetingsEnabledUseCase
-        get() = IsMeetingsEnabledUseCaseImpl(userConfigRepository, graph.featureSupport)
+    public val isMeetingsEnabled: IsMeetingsEnabledUseCase get() = graph.isMeetingsEnabled
 
     public val observeIsMeetingsEnabled: ObserveIsMeetingsEnabledUseCase
         get() = ObserveIsMeetingsEnabledUseCaseImpl(userConfigRepository, graph.featureSupport)
@@ -2236,7 +962,7 @@ public class UserSessionScope internal constructor(
         get() = MarkSelfDeletionStatusAsNotifiedUseCaseImpl(userConfigRepository)
 
     public val observeSelfDeletingMessages: ObserveSelfDeletionTimerSettingsForConversationUseCase
-        get() = ObserveSelfDeletionTimerSettingsForConversationUseCaseImpl(userConfigRepository, graph.conversationRepository)
+        get() = graph.observeSelfDeletingMessages
 
     public val observeTeamSettingsSelfDeletionStatus: ObserveTeamSettingsSelfDeletingStatusUseCase
         get() = ObserveTeamSettingsSelfDeletingStatusUseCaseImpl(userConfigRepository)
@@ -2250,12 +976,9 @@ public class UserSessionScope internal constructor(
     public val markFileSharingStatusAsNotified: MarkFileSharingChangeAsNotifiedUseCase
         get() = MarkFileSharingChangeAsNotifiedUseCase(userConfigRepository)
 
-    public val isMLSEnabled: IsMLSEnabledUseCase get() = IsMLSEnabledUseCaseImpl(graph.featureSupport, userConfigRepository)
-    public val isE2EIEnabled: IsE2EIEnabledUseCase
-        get() = IsE2EIEnabledUseCaseImpl(
-            userConfigRepository,
-            isMLSEnabled
-        )
+    public val isMLSEnabled: IsMLSEnabledUseCase get() = graph.isMLSEnabled
+
+    public val isE2EIEnabled: IsE2EIEnabledUseCase get() = graph.isE2EIEnabled
 
     public val getDefaultProtocol: GetDefaultProtocolUseCase
         get() = GetDefaultProtocolUseCaseImpl(
@@ -2271,38 +994,6 @@ public class UserSessionScope internal constructor(
         )
     public val markE2EIRequiredAsNotified: MarkEnablingE2EIAsNotifiedUseCase
         get() = MarkEnablingE2EIAsNotifiedUseCaseImpl(userConfigRepository)
-
-    @OptIn(DelicateKaliumApi::class)
-    private val isAllowedToRegisterMLSClient: IsAllowedToRegisterMLSClientUseCase
-        get() = IsAllowedToRegisterMLSClientUseCaseImpl(
-            graph.featureSupport,
-            mlsPublicKeysRepository,
-            graph.featureConfigRepository
-        )
-
-    private val syncFeatureConfigsUseCase: SyncFeatureConfigsUseCase
-        get() = SyncFeatureConfigsUseCaseImpl(
-            graph.featureConfigRepository,
-            guestRoomConfigHandler,
-            fileSharingConfigHandler,
-            mlsConfigHandler,
-            mlsMigrationConfigHandler,
-            classifiedDomainsConfigHandler,
-            conferenceCallingConfigHandler,
-            secondFactorPasswordChallengeConfigHandler,
-            selfDeletingMessagesConfigHandler,
-            e2eiConfigHandler,
-            appLockConfigHandler,
-            channels.channelsFeatureConfigHandler,
-            consumableNotificationsConfigHandler,
-            allowedGlobalOperationsHandler,
-            cellsConfigHandler,
-            appsFeatureHandler,
-            enableUserProfileQRCodeConfigHandler,
-            assetAuditLogConfigHandler,
-            preventAdminlessGroupsConfigHandler,
-            meetingsConfigHandler,
-        )
 
     public val team: TeamScope
         get() = TeamScope(
@@ -2358,8 +1049,8 @@ public class UserSessionScope internal constructor(
         SetCallHandRaisedUseCase(
             selfUserId = userId,
             provideClientId = graph.clientIdProvider,
-            messageSender = messages.messageSender,
-            calls = callRepository,
+            messageSender = graph.messageSender,
+            calls = graph.callRepository,
             scope = this
         )
     }
@@ -2369,7 +1060,7 @@ public class UserSessionScope internal constructor(
             setHandRaised = setCallHandRaised,
             callManager = callManager,
             callBackgroundManager = callBackgroundManager,
-            callRepository = callRepository,
+            callRepository = graph.callRepository,
             conversationRepository = graph.conversationRepository,
             flowManagerService = flowManagerService,
             mediaManagerService = mediaManagerService,
@@ -2378,10 +1069,10 @@ public class UserSessionScope internal constructor(
             currentClientIdProvider = graph.clientIdProvider,
             userConfigRepository = userConfigRepository,
             getCallConversationType = getCallConversationType,
-            conversationClientsInCallUpdater = conversationClientsInCallUpdater,
+            conversationClientsInCallUpdater = graph.conversationClientsInCallUpdater,
             kaliumConfigs = kaliumConfigs,
-            inCallReactionsRepository = inCallReactionsRepository,
-            callModerationActionsRepository = callModerationActionsRepository,
+            inCallReactionsRepository = graph.inCallReactionsRepository,
+            callModerationActionsRepository = graph.callModerationActionsRepository,
             selfUserId = userId,
             userRepository = graph.userRepository
         )
@@ -2399,7 +1090,7 @@ public class UserSessionScope internal constructor(
         get() = ObserveOtherUserSecurityClassificationLabelUseCaseImpl(userConfigRepository, userId)
 
     public val persistScreenshotCensoringConfig: PersistScreenshotCensoringConfigUseCase
-        get() = PersistScreenshotCensoringConfigUseCaseImpl(userPropertyRepository = userPropertyRepository)
+        get() = PersistScreenshotCensoringConfigUseCaseImpl(userPropertyRepository = graph.userPropertyRepository)
 
     public val observeScreenshotCensoringConfig: ObserveScreenshotCensoringConfigUseCase
         get() = ObserveScreenshotCensoringConfigUseCaseImpl(userConfigRepository = userConfigRepository)
@@ -2410,15 +1101,7 @@ public class UserSessionScope internal constructor(
             fetchMLSVerificationStatusUseCase
         )
 
-    public val kaliumFileSystem: KaliumFileSystem by lazy {
-        // Create the cache and asset storage directories
-        KaliumFileSystemImpl(dataStoragePaths).also {
-            if (!it.exists(dataStoragePaths.cachePath.value.toPath()))
-                it.createDirectories(dataStoragePaths.cachePath.value.toPath())
-            if (!it.exists(dataStoragePaths.assetStoragePath.value.toPath()))
-                it.createDirectories(dataStoragePaths.assetStoragePath.value.toPath())
-        }
-    }
+    public val kaliumFileSystem: KaliumFileSystem get() = graph.kaliumFileSystem
 
     public val checkCrlRevocationList: CheckCrlRevocationListUseCase
         get() = CheckCrlRevocationListUseCase(
@@ -2429,13 +1112,13 @@ public class UserSessionScope internal constructor(
 
     private val createAndPersistRecentlyEndedCallMetadata: CreateAndPersistRecentlyEndedCallMetadataUseCase
         get() = CreateAndPersistRecentlyEndedCallMetadataUseCaseImpl(
-            callRepository = callRepository,
+            callRepository = graph.callRepository,
             conversationRepository = graph.conversationRepository,
             selfTeamIdProvider = graph.selfTeamIdProvider
         )
 
     public val migrateFromPersonalToTeam: MigrateFromPersonalToTeamUseCase
-        get() = MigrateFromPersonalToTeamUseCaseImpl(userId, graph.userRepository, syncContacts, graph.selfTeamIdProvider::clear)
+        get() = MigrateFromPersonalToTeamUseCaseImpl(userId, graph.userRepository, graph.syncContacts, graph.selfTeamIdProvider::clear)
 
     internal val getProxyCredentials: GetProxyCredentialsUseCase
         get() = GetProxyCredentialsUseCaseImpl(graph.sessionManager)
@@ -2467,13 +1150,6 @@ public class UserSessionScope internal constructor(
             kaliumLogger = graph.logger
         )
     }
-
-    private val typingIndicatorSyncManager: TypingIndicatorSyncManager =
-        TypingIndicatorSyncManager(
-            typingIndicatorIncomingRepository = lazy { conversations.typingIndicatorIncomingRepository },
-            observeSyncStateUseCase = observeSyncState,
-            kaliumLogger = graph.logger,
-        )
 
     private val analyticsRepository: AnalyticsRepository
         get() = AnalyticsDataSource(
@@ -2527,7 +1203,7 @@ public class UserSessionScope internal constructor(
 
     public val migrateConversationToMLS: MigrateConversationToMLSUseCase
         get() = MigrateConversationToMLSUseCaseImpl(
-            mlsMigrator = mlsMigrator,
+            mlsMigrator = graph.mlsMigrator,
             conversationRepository = graph.conversationRepository,
             coreCryptoTransactionProvider = graph.cryptoTransactionProvider
         )
@@ -2540,7 +1216,7 @@ public class UserSessionScope internal constructor(
     public val meetings: MeetingScope by lazy {
         MeetingScope(
             dispatcher = KaliumDispatcherImpl,
-            meetingRepository = meetingRepository,
+            meetingRepository = graph.meetingRepository,
             conversationRepository = graph.conversationRepository,
             userRepository = graph.userRepository,
             resetMLSConversation = resetMlsConversation,
@@ -2552,35 +1228,18 @@ public class UserSessionScope internal constructor(
         )
     }
 
-    private val meetingRepository: MeetingRepository
-        get() = MeetingDataSource(
-            selfUserId = userId,
-            meetingDAO = userStorage.database.meetingDao,
-            meetingApi = graph.authenticatedNetworkContainer.meetingApi,
-            mlsConversationRepository = graph.mlsConversationRepository,
-            conversationRepository = graph.conversationRepository,
-            pendingActionsRepository = graph.pendingActionsRepository,
-            userRepository = graph.userRepository,
-            persistConversations = graph.persistConversationsUseCase,
-        )
-
-    public val syncMeetingsUseCase: SyncMeetingsUseCase
-        get() = SyncMeetingsUseCaseImpl(
-            meetingRepository = meetingRepository,
-            isMeetingsEnabledUseCase = isMeetingsEnabled,
-            transactionProvider = graph.cryptoTransactionProvider
-        )
+    public val syncMeetingsUseCase: SyncMeetingsUseCase get() = graph.syncMeetings
 
     /**
      * This will start subscribers of observable work per user session, as long as the user is logged in.
      * When the user logs out, this work will be canceled.
      */
     init {
-        keyPackageManager.start()
-        pendingProposalScheduler.start()
+        graph.keyPackageManager.start()
+        graph.pendingProposalScheduler.start()
         graph.syncStateObserverWork.start()
         graph.legalHoldHandler.start()
-        isClientAsyncNotificationsCapableProvider.start()
+        graph.isClientAsyncNotificationsCapableProvider.start()
 
         launch {
             @Suppress("TooGenericExceptionCaught")
@@ -2592,12 +1251,12 @@ public class UserSessionScope internal constructor(
             } catch (exception: Exception) {
                 graph.logger.e("Unable to run startup migrations and reset tasks", exception)
             } finally {
-                callRepository.setStaleOpenCallsCleanupFinished()
+                graph.callRepository.setStaleOpenCallsCleanupFinished()
             }
         }
 
         launch {
-            pendingOneOnOneResolutions.run()
+            graph.pendingOneOnOneResolutions.run()
         }
 
         launch {
@@ -2606,19 +1265,19 @@ public class UserSessionScope internal constructor(
         }
 
         launch {
-            mlsConversationsRecoveryManager.invoke()
+            graph.mlsConversationsRecoveryManager.invoke()
         }
 
         launch {
-            joinPendingMLSConversationsManager.invoke()
+            graph.joinPendingMLSConversationsManager.invoke()
         }
 
         launch {
-            conversationsRecoveryManager.invoke()
+            graph.conversationsRecoveryManager.invoke()
         }
 
         launch {
-            messages.ephemeralMessageDeletionHandler.enqueuePendingSelfDeletionMessages()
+            graph.ephemeralMessageDeletionHandler.enqueuePendingSelfDeletionMessages()
         }
 
         launch {
@@ -2626,11 +1285,11 @@ public class UserSessionScope internal constructor(
         }
 
         launch {
-            typingIndicatorSyncManager.execute()
+            graph.typingIndicatorSyncManager.execute()
         }
 
         launch {
-            mlsFaultyKeysConversationsRepairUseCase.invoke()
+            graph.repairFaultyKeysConversations.invoke()
         }
 
         launch {
@@ -2639,22 +1298,17 @@ public class UserSessionScope internal constructor(
         }
 
         launch {
-            messages.confirmationDeliveryHandler.sendPendingConfirmations()
+            graph.confirmationDeliveryHandler.sendPendingConfirmations()
         }
 
         launch {
-            com.wire.kalium.logic.sync.deferred.MainAppPendingDeliveryWorker(
-                userStorage.database.pendingDeliveryConfirmationDAO,
-                graph.conversationRepository,
-                messages.sendDeliverSignalUseCase,
-                syncStateObserver.value,
-            ).run()
+            graph.pendingDeliveryWorker.run()
         }
 
         syncExecutor.startAndStopSyncAsNeeded()
 
         launch {
-            localEventManager.startProcessing()
+            graph.localEventManager.startProcessing()
         }
 
         userSessionWorkScheduler.schedulePeriodicUserConfigSync()

@@ -18,6 +18,8 @@
 
 package com.wire.kalium.logic.feature.message
 
+import com.wire.kalium.logic.di.account.SelfUserId
+import dev.zacsweers.metro.Inject
 import kotlin.uuid.Uuid
 import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.message.Message
@@ -25,7 +27,6 @@ import com.wire.kalium.logic.data.message.MessageContent
 import com.wire.kalium.logic.data.message.MessageRepository
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.common.logger.kaliumLogger
-
 import kotlin.time.Clock
 
 /**
@@ -35,9 +36,10 @@ internal interface AddSystemMessageToAllConversationsUseCase {
     suspend operator fun invoke()
 }
 
+@Inject
 internal class AddSystemMessageToAllConversationsUseCaseImpl internal constructor(
     private val messageRepository: MessageRepository,
-    private val selfUserId: UserId
+    @SelfUserId private val selfUserId: UserId
 ) : AddSystemMessageToAllConversationsUseCase {
     override suspend operator fun invoke() {
         kaliumLogger.w("persist HistoryLost system message after recovery for all conversations")

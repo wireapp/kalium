@@ -30,12 +30,14 @@ import com.wire.kalium.common.functional.left
 import com.wire.kalium.common.functional.right
 import com.wire.kalium.common.logger.logStructuredJson
 import com.wire.kalium.logic.data.client.CryptoTransactionProvider
+import dev.zacsweers.metro.Inject
 
 internal interface MLSConversationsRecoveryManager {
     suspend fun invoke()
 }
 
 @Suppress("LongParameterList")
+@Inject
 internal class MLSConversationsRecoveryManagerImpl(
     private val featureSupport: FeatureSupport,
     private val incrementalSyncRepository: IncrementalSyncRepository,

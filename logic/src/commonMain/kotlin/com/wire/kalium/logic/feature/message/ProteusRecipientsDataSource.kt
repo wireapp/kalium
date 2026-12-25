@@ -34,7 +34,9 @@ import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.data.user.UserRepository
 import com.wire.kalium.logic.di.MapperProvider
 import com.wire.kalium.messaging.sending.ProteusRecipients
+import dev.zacsweers.metro.Inject
 
+@Inject
 internal class ProteusRecipientsDataSource(
     private val userRepository: UserRepository,
     private val clientRepository: ClientRepository,

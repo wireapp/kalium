@@ -17,6 +17,7 @@
  */
 package com.wire.kalium.logic.sync.receiver.handler
 
+import com.wire.kalium.logic.di.account.SelfUserId
 import com.wire.kalium.persistence.dao.message.MessageDAO
 import com.wire.kalium.common.functional.onSuccess
 import com.wire.kalium.common.functional.onFailure
@@ -29,6 +30,7 @@ import com.wire.kalium.logic.data.message.MessageRepository
 import com.wire.kalium.logic.data.notification.NotificationEventsManager
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.common.logger.kaliumLogger
+import dev.zacsweers.metro.Inject
 
 internal interface DeleteMessageHandler {
     suspend operator fun invoke(
@@ -38,12 +40,13 @@ internal interface DeleteMessageHandler {
     )
 }
 
+@Inject
 internal class DeleteMessageHandlerImpl internal constructor(
     private val messageRepository: MessageRepository,
     private val messageDAO: MessageDAO,
     private val assetRepository: AssetRepository,
     private val notificationEventsManager: NotificationEventsManager,
-    private val selfUserId: UserId,
+    @SelfUserId private val selfUserId: UserId,
 ) : DeleteMessageHandler {
     override suspend fun invoke(
         content: MessageContent.DeleteMessage,
