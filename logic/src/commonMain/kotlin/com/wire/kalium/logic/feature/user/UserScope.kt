@@ -36,8 +36,10 @@ import com.wire.kalium.logic.data.properties.UserPropertyRepository
 import com.wire.kalium.logic.data.session.SessionRepository
 import com.wire.kalium.logic.data.sync.IncrementalSyncRepository
 import com.wire.kalium.logic.data.sync.SlowSyncRepository
+import com.wire.kalium.logic.data.sync.SyncState
 import com.wire.kalium.logic.data.team.TeamRepository
 import com.wire.kalium.logic.data.user.AccountRepository
+import com.wire.kalium.logic.data.user.PendingAvailabilityStatusRepository
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.data.user.UserRepository
 import com.wire.kalium.logic.feature.TimestampKeyRepositoryImpl
@@ -111,6 +113,8 @@ import com.wire.kalium.messaging.sending.MessageSender
 import com.wire.kalium.network.session.SessionManager
 import com.wire.kalium.persistence.dao.MetadataDAO
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 
 @Suppress("LongParameterList")
 public class UserScope internal constructor(
@@ -152,6 +156,8 @@ public class UserScope internal constructor(
     private val recoverPendingOneOnOneResolutionsUseCase: RecoverPendingOneOnOneResolutionsUseCase,
     private val transactionProvider: CryptoTransactionProvider,
     private val userCoroutineScope: CoroutineScope,
+    private val hasInternet: Flow<Boolean>,
+    private val schedulePendingMessages: () -> Unit,
 ) {
     private val validateUserHandleUseCase: ValidateUserHandleUseCase get() = ValidateUserHandleUseCaseImpl()
     public val getSelfUser: GetSelfUserUseCase get() = GetSelfUserUseCaseImpl(userRepository)
@@ -210,8 +216,20 @@ public class UserScope internal constructor(
     public val getAllKnownUsers: GetAllContactsUseCase get() = GetAllContactsUseCaseImpl(userRepository)
     public val getKnownUser: GetKnownUserUseCase get() = GetKnownUserUseCaseImpl(userRepository)
     public val getUserInfo: GetUserInfoUseCase get() = GetUserInfoUseCaseImpl(userRepository, teamRepository)
+    public val availabilityStatusSync: SelfAvailabilityStatusSync by lazy {
+        SelfAvailabilityStatusSync(
+            PendingAvailabilityStatusRepository(accountRepository, metadataDAO),
+            messageSender,
+            clientIdProvider,
+            selfUserId,
+            userCoroutineScope,
+            hasInternet,
+            syncManager.syncState.map { it == SyncState.Live },
+            schedulePendingMessages,
+        )
+    }
     public val updateSelfAvailabilityStatus: UpdateSelfAvailabilityStatusUseCase
-        get() = UpdateSelfAvailabilityStatusUseCase(accountRepository, messageSender, clientIdProvider, selfUserId)
+        get() = UpdateSelfAvailabilityStatusUseCase(availabilityStatusSync)
     public val getAllContactsNotInConversation: GetAllContactsNotInConversationUseCase
         get() = GetAllContactsNotInConversationUseCase(userRepository)
 

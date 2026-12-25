@@ -115,6 +115,7 @@ internal class ProteusMessageSender(
         message: BroadcastMessage,
         target: BroadcastMessageTarget,
         remainingAttempts: Int,
+        shouldRetry: suspend () -> Boolean = { true },
     ): Either<CoreFailure, Instant> {
         return broadcastRecipients().flatMap { (teamRecipients, otherRecipients) ->
             val (option, recipients) = getBroadcastParams(
@@ -132,7 +133,7 @@ internal class ProteusMessageSender(
                         messageEnvelopeCreator.createOutgoingBroadcastEnvelope(transactionContext.proteus, recipients, message)
                     }
             }.flatMap { envelope ->
-                tryBroadcastProteusEnvelope(envelope, message, option, target, remainingAttempts)
+                tryBroadcastProteusEnvelope(envelope, message, option, target, remainingAttempts, shouldRetry)
             }
         }
     }
@@ -185,25 +186,23 @@ internal class ProteusMessageSender(
         message: BroadcastMessage,
         option: BroadcastMessageOption,
         target: BroadcastMessageTarget,
-        remainingAttempts: Int
+        remainingAttempts: Int,
+        shouldRetry: suspend () -> Boolean,
     ): Either<CoreFailure, Instant> =
         transport
             .broadcastEnvelope(envelope, option)
-            .fold({
+            .fold({ failure ->
                 handleProteusError(
-                    it,
+                    failure,
                     "Broadcast",
                     message.toLogString(),
                     message.id,
                     message.date,
                     null,
-                    remainingAttempts = 1
-                ) {
-                    broadcast(
-                        message,
-                        target,
-                        remainingAttempts
-                    )
+                    remainingAttempts = remainingAttempts
+                ) { retriesLeft ->
+                    if (shouldRetry()) broadcast(message, target, retriesLeft, shouldRetry)
+                    else Either.Left(failure)
                 }
             }, {
                 Either.Right(it)

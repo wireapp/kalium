@@ -189,7 +189,11 @@ class SendEditMultipartMessageUseCaseTest {
                 return sendMessage()
             }
 
-            override suspend fun broadcastMessage(message: BroadcastMessage, target: BroadcastMessageTarget) = Unit.right()
+            override suspend fun broadcastMessage(
+                message: BroadcastMessage,
+                target: BroadcastMessageTarget,
+                shouldRetry: suspend () -> Boolean,
+            ) = Unit.right()
         }
 
         private val sendFailureHandler = object : MessageSendFailureHandler {

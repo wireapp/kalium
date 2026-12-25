@@ -282,6 +282,12 @@ updateUserAvailabilityStatus:
 -- @NotifyCustomKey User
 UPDATE User SET user_availability_status = ? WHERE qualified_id = ?;
 
+queueSelfAvailability:
+-- @NotifyCustomKey metadata_:key
+-- @NotifyCustomKey Metadata
+INSERT INTO Metadata(key, stringValue) VALUES (:key, :pending)
+ON CONFLICT(key) DO UPDATE SET stringValue = excluded.stringValue;
+
 getUsersNotInConversationByNameOrHandleOrEmail:
 SELECT * FROM UserDetails AS user
 WHERE NOT EXISTS (SELECT user FROM Member AS member WHERE member.conversation == :converastion_id AND user.qualified_id == member.user)

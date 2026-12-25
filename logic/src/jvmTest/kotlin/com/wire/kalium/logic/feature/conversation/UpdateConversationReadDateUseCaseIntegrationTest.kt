@@ -214,7 +214,8 @@ class UpdateConversationReadDateUseCaseIntegrationTest {
 
         override suspend fun broadcastMessage(
             message: BroadcastMessage,
-            target: BroadcastMessageTarget
+            target: BroadcastMessageTarget,
+            shouldRetry: suspend () -> Boolean,
         ): Either<CoreFailure, Unit> = Either.Right(Unit)
     }
 }

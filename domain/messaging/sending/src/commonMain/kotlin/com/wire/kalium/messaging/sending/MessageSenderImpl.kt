@@ -296,10 +296,11 @@ class MessageSenderImpl(
 
     override suspend fun broadcastMessage(
         message: BroadcastMessage,
-        target: BroadcastMessageTarget
+        target: BroadcastMessageTarget,
+        shouldRetry: suspend () -> Boolean,
     ): Either<CoreFailure, Unit> =
         withContext(scope.coroutineContext) {
-            proteusMessageSender.broadcast(message, target, remainingAttempts = 2).map { }
+            proteusMessageSender.broadcast(message, target, remainingAttempts = 1, shouldRetry = shouldRetry).map { }
         }
 
     private suspend fun attemptToSend(

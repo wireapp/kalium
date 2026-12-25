@@ -413,6 +413,18 @@ class UserDAOImpl internal constructor(
         }
     }
 
+    override suspend fun updateSelfAvailabilityAndQueue(
+        qualifiedID: QualifiedIDEntity,
+        status: UserAvailabilityStatusEntity,
+        key: String,
+        pending: String
+    ) = withContext(writeDispatcher.value) {
+        userQueries.transaction {
+            userQueries.updateUserAvailabilityStatus(status, qualifiedID)
+            userQueries.queueSelfAvailability(key, pending)
+        }
+    }
+
     override fun observeUsersDetailsNotInConversation(conversationId: QualifiedIDEntity): Flow<List<UserDetailsEntity>> =
         userQueries.getUsersNotPartOfTheConversation(conversationId)
             .asFlow()

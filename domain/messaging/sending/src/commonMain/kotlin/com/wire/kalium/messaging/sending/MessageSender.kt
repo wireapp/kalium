@@ -112,7 +112,8 @@ interface MessageSender {
      */
     suspend fun broadcastMessage(
         message: BroadcastMessage,
-        target: BroadcastMessageTarget
+        target: BroadcastMessageTarget,
+        shouldRetry: suspend () -> Boolean = { true },
     ): Either<CoreFailure, Unit>
 
 }

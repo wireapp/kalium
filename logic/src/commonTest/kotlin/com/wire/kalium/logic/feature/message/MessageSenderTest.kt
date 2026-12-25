@@ -1928,6 +1928,27 @@ class MessageSenderTest {
     }
 
     @Test
+    fun givenBroadcastWasSupersededWhileRecoveringFrom412_thenItIsNotRetried() {
+        val failure = ProteusSendMessageFailure(emptyMap(), emptyMap(), emptyMap(), emptyMap())
+        val (arrangement, messageSender) = arrange {
+            withSendProteusMessage()
+            withAllRecipients(listOf(Arrangement.TEST_RECIPIENT_1) to emptyList())
+            withCreateOutgoingBroadcastEnvelope()
+            withBroadcastEnvelope(Either.Left(failure), Either.Right(TestMessage.TEST_DATE))
+            withHandleClientsHaveChangedFailure()
+            withProteusTransactionReturning(Either.Right(Unit))
+        }
+
+        arrangement.testScope.runTest {
+            messageSender.broadcastMessage(TestMessage.BROADCAST_MESSAGE, BroadcastMessageTarget.AllUsers(100)) { false }
+                .shouldFail { assertEquals(failure, it) }
+            verifySuspend(VerifyMode.exactly(1)) {
+                arrangement.messageRepository.broadcastEnvelope(any(), any())
+            }
+        }
+    }
+
+    @Test
     fun givenProteusSendMessageFailureAndLegalHoldEnabledForConversation_WhenSendingMessage_ThenDoNotRetrySendingAfterHandlingFailure() {
         // given
         val failure = ProteusSendMessageFailure(emptyMap(), emptyMap(), emptyMap(), emptyMap())

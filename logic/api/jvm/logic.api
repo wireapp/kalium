@@ -7709,6 +7709,15 @@ public final class com/wire/kalium/logic/feature/team/TeamScope {
 	public final fun isSelfATeamMember ()Lcom/wire/kalium/logic/feature/user/IsSelfATeamMemberUseCase;
 }
 
+public final class com/wire/kalium/logic/feature/user/AvailabilityStatusSyncState : java/lang/Enum {
+	public static final field FAILED Lcom/wire/kalium/logic/feature/user/AvailabilityStatusSyncState;
+	public static final field IDLE Lcom/wire/kalium/logic/feature/user/AvailabilityStatusSyncState;
+	public static final field WAITING_FOR_NETWORK Lcom/wire/kalium/logic/feature/user/AvailabilityStatusSyncState;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/wire/kalium/logic/feature/user/AvailabilityStatusSyncState;
+	public static fun values ()[Lcom/wire/kalium/logic/feature/user/AvailabilityStatusSyncState;
+}
+
 public final class com/wire/kalium/logic/feature/user/DeleteAccountUseCase {
 	public final fun invoke (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
@@ -7948,6 +7957,11 @@ public abstract interface class com/wire/kalium/logic/feature/user/ObserveUserIn
 
 public abstract interface class com/wire/kalium/logic/feature/user/ObserveValidAccountsUseCase {
 	public abstract fun invoke (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/wire/kalium/logic/feature/user/SelfAvailabilityStatusSync {
+	public final fun getSyncState ()Lkotlinx/coroutines/flow/Flow;
+	public final fun retry ()V
 }
 
 public abstract interface class com/wire/kalium/logic/feature/user/SelfServerConfigUseCase {
@@ -8210,6 +8224,7 @@ public abstract interface class com/wire/kalium/logic/feature/user/UploadUserAva
 }
 
 public final class com/wire/kalium/logic/feature/user/UserScope {
+	public final fun getAvailabilityStatusSync ()Lcom/wire/kalium/logic/feature/user/SelfAvailabilityStatusSync;
 	public final fun getDeleteAccount ()Lcom/wire/kalium/logic/feature/user/DeleteAccountUseCase;
 	public final fun getDeleteAsset ()Lcom/wire/kalium/logic/feature/asset/DeleteAssetUseCase;
 	public final fun getEnrollE2EI ()Lcom/wire/kalium/logic/feature/e2ei/usecase/EnrollE2EIUseCase;
