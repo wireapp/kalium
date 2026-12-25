@@ -208,6 +208,7 @@ kotlin {
             dependencies {
                 implementation(libs.robolectric)
                 implementation(libs.core.ktx)
+                implementation(libs.work.testing)
             }
         }
     }

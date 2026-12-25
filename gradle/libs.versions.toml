@@ -129,6 +129,7 @@ threetenbp = { module = "org.threeten:threetenbp", version.ref = "threetenbp" }
 appCompat = { module = "androidx.appcompat:appcompat", version.ref = "app-compat" }
 activityCompose = { module = "androidx.activity:activity-compose", version.ref = "activity-compose" }
 work = { module = "androidx.work:work-runtime-ktx", version.ref = "android-work" }
+work-testing = { module = "androidx.work:work-testing", version.ref = "android-work" }
 composeMaterial = { module = "androidx.compose.material:material", version.ref = "compose-material" }
 composeMaterial3-common = { module = "androidx.compose.material3:material3-common", version.ref = "compose-material3" }
 composeMaterial3-android = { module = "androidx.compose.material3:material3-common-android", version.ref = "compose-material3" }
