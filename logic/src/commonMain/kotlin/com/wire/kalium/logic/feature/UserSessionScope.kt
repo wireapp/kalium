@@ -2399,7 +2399,7 @@ public class UserSessionScope internal constructor(
             userRepository = graph.userRepository
         )
 
-    public val connection: ConnectionScope get() = graph.connection
+    public val connection: ConnectionScope = ConnectionScope(graph)
 
     public val observeSecurityClassificationLabel: ObserveSecurityClassificationLabelUseCase
         get() = ObserveSecurityClassificationLabelUseCaseImpl(

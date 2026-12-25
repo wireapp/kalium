@@ -18,13 +18,23 @@
 
 package com.wire.kalium.logic.feature.connection
 
-@Suppress("LongParameterList")
-public class ConnectionScope internal constructor(
-    public val sendConnectionRequest: SendConnectionRequestUseCase,
-    public val acceptConnectionRequest: AcceptConnectionRequestUseCase,
-    public val cancelConnectionRequest: CancelConnectionRequestUseCase,
-    public val ignoreConnectionRequest: IgnoreConnectionRequestUseCase,
-    internal val markConnectionRequestAsNotified: MarkConnectionRequestAsNotifiedUseCase,
-    public val blockUser: BlockUserUseCase,
-    public val unblockUser: UnblockUserUseCase,
-)
+public class ConnectionScope internal constructor(private val account: ConnectionAccessors) {
+    public val sendConnectionRequest: SendConnectionRequestUseCase get() = account.sendConnectionRequest
+    public val acceptConnectionRequest: AcceptConnectionRequestUseCase get() = account.acceptConnectionRequest
+    public val cancelConnectionRequest: CancelConnectionRequestUseCase get() = account.cancelConnectionRequest
+    public val ignoreConnectionRequest: IgnoreConnectionRequestUseCase get() = account.ignoreConnectionRequest
+    internal val markConnectionRequestAsNotified: MarkConnectionRequestAsNotifiedUseCase get() = account.markConnectionRequestAsNotified
+    public val blockUser: BlockUserUseCase get() = account.blockUser
+    public val unblockUser: UnblockUserUseCase get() = account.unblockUser
+}
+
+/** What [ConnectionScope] reads from the account graph. Each read creates only the object that is read. */
+internal interface ConnectionAccessors {
+    val sendConnectionRequest: SendConnectionRequestUseCase
+    val acceptConnectionRequest: AcceptConnectionRequestUseCase
+    val cancelConnectionRequest: CancelConnectionRequestUseCase
+    val ignoreConnectionRequest: IgnoreConnectionRequestUseCase
+    val markConnectionRequestAsNotified: MarkConnectionRequestAsNotifiedUseCase
+    val blockUser: BlockUserUseCase
+    val unblockUser: UnblockUserUseCase
+}
