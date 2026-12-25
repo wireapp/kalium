@@ -21,8 +21,10 @@ import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.functional.flatMap
 import com.wire.kalium.cryptography.CryptoTransactionContext
+import com.wire.kalium.logic.di.account.AccountScope
 import com.wire.kalium.logic.feature.conversation.mls.OneOnOneResolver
 import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 
 /**
  * Update self supported protocols, and if the supported protocols
@@ -39,6 +41,7 @@ internal interface UpdateSupportedProtocolsAndResolveOneOnOnesUseCase {
 }
 
 @Inject
+@SingleIn(AccountScope::class)
 internal class UpdateSupportedProtocolsAndResolveOneOnOnesUseCaseImpl(
     private val updateSupportedProtocols: UpdateSelfUserSupportedProtocolsUseCase,
     private val oneOnOneResolver: OneOnOneResolver

@@ -36,8 +36,9 @@ legacy Android backup, belongs in that platform's `PlatformScopes`.
 
 - An internal class in `:logic` gets `@Inject`, and its interface a `@Binds` in the binding container of its area.
   `@Provides` is for public classes, types from other modules and values that need configuration. The graph lists its containers.
-- Repositories and anything holding a mutex, cache, flow or job are `@SingleIn(AccountScope::class)`. Stateless use
-  cases are not scoped.
+- Repositories, mappers and anything holding a mutex, cache, flow or job are `@SingleIn(AccountScope::class)`. So is any
+  object that two others in the graph take: unscoped, each of them would get a copy, with its own copies of everything
+  unscoped below it. Only stateless use cases that nothing else shares are not scoped.
 - A type with several meanings gets a qualifier or its own type. User and conversation IDs are the same Kotlin type,
   so the account's own ID is `@SelfUserId`.
 - Building an object never starts work. An object with background work has a `start()`, or a suspending function that its
@@ -47,7 +48,7 @@ legacy Android backup, belongs in that platform's `PlatformScopes`.
 - Constructor defaults are for tests. The build requires a binding for every parameter; one that should keep its default
   in production is marked `@OptionalBinding`.
 
-`AccountGraphRulesTest` fails when an injected class holds state without being scoped, and `AccountGraphTest` when
+`AccountGraphRulesTest` fails when an object holds state without being scoped, and `AccountGraphTest` when
 creating the graph or the background work starts something.
 
 ### Starting and stopping
@@ -57,8 +58,9 @@ creating the graph or the background work starts something.
 - `stopWork()` cancels the account's job first, then waits a limited time for uploads, workers and calls to end.
 - `close()` stops the work, then closes the crypto clients, the network and the database, in that order. Workers may hold
   a crypto transaction, and a transaction may be sending a request.
-- Stopping and closing never create an object. The graph has one `Lazy` per scoped object, so `isInitialized()` tells
-  whether anyone has used it.
+- Stopping and closing never create an object: they ask the injected `Lazy` whether anyone has used it. Metro shares that
+  `Lazy` for a scoped object, except where it breaks a cycle. `AccountGraphTest` fails if that happens to an object that
+  must be closed.
 
 ### Writing a feature scope
 

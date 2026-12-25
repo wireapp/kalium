@@ -49,6 +49,7 @@ import com.wire.kalium.logic.sync.receiver.asset.AudioNormalizedLoudnessSchedule
 import dev.zacsweers.metro.BindingContainer
 import dev.zacsweers.metro.Binds
 import dev.zacsweers.metro.Provides
+import dev.zacsweers.metro.SingleIn
 
 /** Sending and receiving asset messages. */
 @BindingContainer
@@ -76,6 +77,7 @@ internal interface AssetMessageBindings {
             StartTrackedAssetUploadUseCase(factory.create(scheduleResendOnNetworkLoss = false))
 
         @Provides
+        @SingleIn(AccountScope::class)
         fun audioNormalizedLoudnessBuilder(globalScope: GlobalKaliumScope): AudioNormalizedLoudnessBuilder =
             globalScope.audioNormalizedLoudnessBuilder
 

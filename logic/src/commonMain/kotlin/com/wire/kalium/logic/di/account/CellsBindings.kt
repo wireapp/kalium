@@ -62,6 +62,7 @@ internal object CellsBindings {
     )
 
     @Provides
+    @SingleIn(AccountScope::class)
     fun messageAttachmentDraftRepository(cells: CellsScope): MessageAttachmentDraftRepository = cells.messageAttachmentsDraftRepository
 
     @Provides fun getMessageAttachments(cells: CellsScope): GetMessageAttachmentsUseCase = cells.getMessageAttachmentsUseCase

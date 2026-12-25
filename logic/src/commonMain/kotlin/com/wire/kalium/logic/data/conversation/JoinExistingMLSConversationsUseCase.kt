@@ -35,12 +35,14 @@ import com.wire.kalium.logic.data.conversation.mls.PendingActionsRepository
 import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.sync.SlowSyncProgress
 import com.wire.kalium.logic.data.user.UserId
+import com.wire.kalium.logic.di.account.AccountScope
 import com.wire.kalium.logic.di.account.SelfUserId
 import com.wire.kalium.logic.featureFlags.FeatureSupport
 import com.wire.kalium.network.exceptions.KaliumException
 import com.wire.kalium.network.exceptions.isTooManyRequests
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.OptionalBinding
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -68,6 +70,7 @@ internal interface JoinExistingMLSConversationsUseCase {
 
 @Suppress("LongParameterList")
 @Inject
+@SingleIn(AccountScope::class)
 internal class JoinExistingMLSConversationsUseCaseImpl(
     private val featureSupport: FeatureSupport,
     private val clientRepository: ClientRepository,

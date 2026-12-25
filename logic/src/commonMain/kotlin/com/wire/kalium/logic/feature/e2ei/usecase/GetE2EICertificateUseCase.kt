@@ -21,10 +21,12 @@ import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.common.error.StorageFailure
 import com.wire.kalium.logic.data.conversation.ClientId
 import com.wire.kalium.logic.data.conversation.MLSConversationRepository
+import com.wire.kalium.logic.di.account.AccountScope
 import com.wire.kalium.logic.feature.e2ei.MLSClientIdentity
 import com.wire.kalium.common.functional.fold
 import com.wire.kalium.logic.data.client.CryptoTransactionProvider
 import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 
 /**
  * This use case is used to get the e2ei certificate
@@ -49,6 +51,7 @@ public sealed class GetMLSClientIdentityResult {
 }
 
 @Inject
+@SingleIn(AccountScope::class)
 internal class GetMLSClientIdentityUseCaseImpl internal constructor(
     private val mlsConversationRepository: MLSConversationRepository,
     private val transactionProvider: CryptoTransactionProvider

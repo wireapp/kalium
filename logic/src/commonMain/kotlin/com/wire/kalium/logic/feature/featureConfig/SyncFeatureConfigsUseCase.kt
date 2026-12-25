@@ -25,6 +25,7 @@ import com.wire.kalium.common.functional.flatMap
 import com.wire.kalium.common.functional.onFailure
 import com.wire.kalium.common.logger.kaliumLogger
 import com.wire.kalium.logic.data.featureConfig.FeatureConfigRepository
+import com.wire.kalium.logic.di.account.AccountScope
 import com.wire.kalium.logic.feature.channels.ChannelsFeatureConfigurationHandler
 import com.wire.kalium.logic.feature.featureConfig.handler.AppLockConfigHandler
 import com.wire.kalium.logic.feature.featureConfig.handler.AppsFeatureHandler
@@ -47,6 +48,7 @@ import com.wire.kalium.logic.sync.receiver.handler.PreventAdminlessGroupsConfigH
 import com.wire.kalium.network.exceptions.KaliumException
 import com.wire.kalium.network.exceptions.isNoTeam
 import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 
 /** Fetch and apply the team's feature settings. */
 internal interface SyncFeatureConfigsUseCase {
@@ -59,6 +61,7 @@ internal interface SyncFeatureConfigsUseCase {
 
 @Suppress("LongParameterList")
 @Inject
+@SingleIn(AccountScope::class)
 internal class SyncFeatureConfigsUseCaseImpl(
     private val featureConfigRepository: FeatureConfigRepository,
     private val guestRoomConfigHandler: GuestRoomConfigHandler,

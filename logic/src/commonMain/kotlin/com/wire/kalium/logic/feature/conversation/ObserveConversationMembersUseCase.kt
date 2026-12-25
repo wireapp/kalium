@@ -22,7 +22,9 @@ import com.wire.kalium.logic.data.conversation.ConversationRepository
 import com.wire.kalium.logic.data.conversation.MemberDetails
 import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.user.UserRepository
+import com.wire.kalium.logic.di.account.AccountScope
 import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -43,6 +45,7 @@ public interface ObserveConversationMembersUseCase {
 }
 
 @Inject
+@SingleIn(AccountScope::class)
 internal class ObserveConversationMembersUseCaseImpl internal constructor(
     private val conversationRepository: ConversationRepository,
     private val userRepository: UserRepository

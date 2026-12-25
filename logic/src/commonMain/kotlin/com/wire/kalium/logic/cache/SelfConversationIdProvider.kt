@@ -45,6 +45,7 @@ internal fun interface MLSSelfConversationIdProvider {
 }
 
 @Inject
+@SingleIn(AccountScope::class)
 internal class SelfConversationIdProviderImpl(
     private val clientRepository: ClientRepository,
     private val mlsSelfConversationIdProvider: MLSSelfConversationIdProvider,

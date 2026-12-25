@@ -26,6 +26,7 @@ import com.wire.kalium.logic.data.conversation.Conversation.ProtocolInfo.MLSCapa
 import com.wire.kalium.logic.data.conversation.ConversationRepository
 import com.wire.kalium.logic.data.conversation.JoinExistingMLSConversationUseCase
 import com.wire.kalium.logic.data.conversation.MLSConversationRepository
+import com.wire.kalium.logic.di.account.AccountScope
 import com.wire.kalium.logic.di.account.SelfUserId
 import com.wire.kalium.logic.featureFlags.FeatureSupport
 import com.wire.kalium.common.functional.Either
@@ -39,6 +40,7 @@ import com.wire.kalium.cryptography.CryptoTransactionContext
 import com.wire.kalium.logic.data.client.wrapInMLSContext
 import com.wire.kalium.logic.data.user.UserId
 import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 
 internal sealed class RecoverMLSConversationsResult {
     internal data object Success : RecoverMLSConversationsResult()
@@ -55,6 +57,7 @@ internal interface RecoverMLSConversationsUseCase {
 
 @Suppress("LongParameterList")
 @Inject
+@SingleIn(AccountScope::class)
 internal class RecoverMLSConversationsUseCaseImpl(
     private val featureSupport: FeatureSupport,
     private val clientRepository: ClientRepository,

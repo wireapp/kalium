@@ -23,7 +23,9 @@ import com.wire.kalium.logic.configuration.FileSharingStatus
 import com.wire.kalium.logic.configuration.UserConfigRepository
 import com.wire.kalium.common.functional.fold
 import com.wire.kalium.common.logger.kaliumLogger
+import com.wire.kalium.logic.di.account.AccountScope
 import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -36,6 +38,7 @@ public interface ObserveFileSharingStatusUseCase {
 }
 
 @Inject
+@SingleIn(AccountScope::class)
 internal class ObserveFileSharingStatusUseCaseImpl(private val userConfigRepository: UserConfigRepository) :
     ObserveFileSharingStatusUseCase {
     override operator fun invoke(): Flow<FileSharingStatus> =

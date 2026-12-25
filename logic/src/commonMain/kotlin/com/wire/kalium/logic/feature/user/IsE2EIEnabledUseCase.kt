@@ -20,7 +20,9 @@ package com.wire.kalium.logic.feature.user
 
 import com.wire.kalium.common.functional.fold
 import com.wire.kalium.logic.configuration.UserConfigRepository
+import com.wire.kalium.logic.di.account.AccountScope
 import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 
 /**
  * Checks if the current user's team has enabled E2EI and MLS.
@@ -33,6 +35,7 @@ public interface IsE2EIEnabledUseCase {
 }
 
 @Inject
+@SingleIn(AccountScope::class)
 internal class IsE2EIEnabledUseCaseImpl(
     private val userConfigRepository: UserConfigRepository,
     private val isMLSEnabledUseCase: IsMLSEnabledUseCase

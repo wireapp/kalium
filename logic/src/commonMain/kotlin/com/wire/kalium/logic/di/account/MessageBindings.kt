@@ -87,6 +87,7 @@ import com.wire.kalium.messaging.sending.SendingSession
 import dev.zacsweers.metro.BindingContainer
 import dev.zacsweers.metro.Binds
 import dev.zacsweers.metro.Provides
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
 
@@ -116,10 +117,12 @@ internal interface MessageBindings {
 
     companion object {
         @Provides
+        @SingleIn(AccountScope::class)
         fun sessionEstablisher(preKeyRepository: PreKeyRepository, idMapper: IdMapper): SessionEstablisher =
             SessionEstablisherImpl(preKeyRepository::establishSessions, idMapper)
 
         @Provides
+        @SingleIn(AccountScope::class)
         fun messageSendFailureHandler(
             recipients: ProteusRecipients,
             messageRepository: MessageRepository,
@@ -165,6 +168,7 @@ internal interface MessageBindings {
 
         // Sending can start a self-deletion timer, and the timer's handler sends messages.
         @Provides
+        @SingleIn(AccountScope::class)
         fun messageSender(
             messageRepository: MessageRepository,
             conversationRepository: ConversationRepository,
