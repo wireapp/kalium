@@ -42,13 +42,13 @@ import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.data.user.UserRepository
 import com.wire.kalium.logic.data.user.isUserNotFoundFailure
 import com.wire.kalium.logic.feature.auth.LogoutUseCase
+import com.wire.kalium.logic.feature.conversation.mls.RequestPendingOneOnOneResolutions
 import com.wire.kalium.logic.sync.incremental.EventSource
 import com.wire.kalium.logic.sync.receiver.handler.SessionRefreshSuggestedEventHandler
 import com.wire.kalium.logic.sync.receiver.handler.legalhold.LegalHoldHandler
 import com.wire.kalium.logic.sync.receiver.handler.legalhold.LegalHoldRequestHandler
 import com.wire.kalium.logic.util.EventLoggingStatus
 import com.wire.kalium.logic.util.createEventProcessingLogger
-import kotlin.time.Duration
 import kotlin.time.Duration.Companion.ZERO
 import kotlin.time.Duration.Companion.seconds
 
@@ -61,8 +61,7 @@ internal class UserEventReceiverImpl internal constructor(
     private val userRepository: UserRepository,
     private val logout: LogoutUseCase,
     private val pendingActionsRepository: PendingActionsRepository,
-    /** Starts resolving queued 1:1s after the given delay, once sync is live, outside this batch's transaction. */
-    private val resolvePendingOneOnOnes: (after: Duration) -> Unit,
+    private val resolvePendingOneOnOnes: RequestPendingOneOnOneResolutions,
     private val selfUserId: UserId,
     private val currentClientIdProvider: CurrentClientIdProvider,
     private val legalHoldRequestHandler: LegalHoldRequestHandler,

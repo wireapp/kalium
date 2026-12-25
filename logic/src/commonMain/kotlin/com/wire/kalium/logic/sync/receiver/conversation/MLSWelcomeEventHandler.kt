@@ -44,10 +44,12 @@ import com.wire.kalium.logic.data.event.Event
 import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.id.GroupID
 import com.wire.kalium.logic.data.id.toCrypto
+import com.wire.kalium.logic.feature.conversation.mls.RequestPendingOneOnOneResolutions
 import com.wire.kalium.logic.feature.keypackage.KeyPackageManager
 import com.wire.kalium.logic.util.EventLoggingStatus
 import com.wire.kalium.logic.sync.receiving.isConversationUnavailable
 import com.wire.kalium.logic.util.createEventProcessingLogger
+import kotlin.time.Duration
 import kotlinx.coroutines.flow.first
 
 internal interface MLSWelcomeEventHandler {
@@ -58,8 +60,7 @@ internal interface MLSWelcomeEventHandler {
 internal class MLSWelcomeEventHandlerImpl(
     private val conversationRepository: ConversationRepository,
     private val pendingActionsRepository: PendingActionsRepository,
-    /** Starts resolving queued 1:1s once sync is live, outside this batch's transaction. */
-    private val resolvePendingOneOnOnes: () -> Unit,
+    private val resolvePendingOneOnOnes: RequestPendingOneOnOneResolutions,
     private val joinExistingMLSConversation: JoinExistingMLSConversationUseCase,
     private val fetchConversationIfUnknown: FetchConversationIfUnknownUseCase,
     private val keyPackageManager: KeyPackageManager,
@@ -182,7 +183,7 @@ internal class MLSWelcomeEventHandlerImpl(
                 if (it is ConversationDetails.OneOne) {
                     kaliumLogger.d("$TAG: Queueing one-on-one resolution ${conversationId.toLogString()}")
                     pendingActionsRepository.enqueuePendingOneOnOneResolution(it.otherUser.id)
-                    resolvePendingOneOnOnes()
+                    resolvePendingOneOnOnes(Duration.ZERO)
                 }
             }
 

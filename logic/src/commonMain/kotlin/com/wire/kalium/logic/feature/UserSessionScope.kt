@@ -198,6 +198,7 @@ import com.wire.kalium.logic.feature.conversation.ObserveSecurityClassificationL
 import com.wire.kalium.logic.feature.conversation.ObserveSecurityClassificationLabelUseCaseImpl
 import com.wire.kalium.logic.feature.conversation.RecoverMLSConversationsForUserUseCase
 import com.wire.kalium.logic.feature.conversation.RecoverMLSConversationsForUserResult
+import com.wire.kalium.logic.feature.conversation.mls.PendingOneOnOneResolutionRunner
 import com.wire.kalium.logic.feature.keypackage.ResetMLSKeyPackagesUseCaseImpl
 import com.wire.kalium.logic.feature.conversation.RecoverMLSConversationsForUserUseCaseImpl
 import com.wire.kalium.logic.feature.conversation.RecoverMLSConversationsUseCase
@@ -489,19 +490,17 @@ import com.wire.kalium.util.KaliumDispatcherImpl
 import com.wire.kalium.work.LongWorkScope
 import dev.zacsweers.metro.createGraphFactory
 import io.ktor.client.HttpClient
+import kotlin.time.Duration
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.job
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.channels.consumeEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 import okio.Path.Companion.toPath
@@ -922,17 +921,6 @@ public class UserSessionScope internal constructor(
             pendingSubconversationProposals,
         )
 
-    // MLS welcomes only signal this. One session-owned drain reads the queue, so a burst of welcomes
-    // doesn't make several workers resolve the same users; a signal sent during a run causes one more run.
-    private val pendingOneOnOneResolutionRequests = Channel<Unit>(Channel.CONFLATED)
-
-    // Foreground actions signal the same drain, so it stays the only reader of the queue.
-    private val requestPendingOneOnOneResolutions = object : RecoverPendingOneOnOneResolutionsUseCase {
-        override suspend fun invoke() {
-            pendingOneOnOneResolutionRequests.trySend(Unit)
-        }
-    }
-
     private val recoverPendingOneOnOneResolutionsUseCase: RecoverPendingOneOnOneResolutionsUseCase
         get() = RecoverPendingOneOnOneResolutionsUseCaseImpl(
             pendingActionsRepository = graph.pendingActionsRepository,
@@ -940,6 +928,10 @@ public class UserSessionScope internal constructor(
             transactionProvider = graph.cryptoTransactionProvider,
             oneOnOneResolver = graph.oneOnOneResolver
         )
+
+    private val pendingOneOnOneResolutions: PendingOneOnOneResolutionRunner by lazy {
+        PendingOneOnOneResolutionRunner(recoverPendingOneOnOneResolutionsUseCase, graph.logger, this)
+    }
 
     private val recoverPendingMLSGroupJoinsUseCase: RecoverPendingMLSGroupJoinsUseCase
         get() = RecoverPendingMLSGroupJoinsUseCaseImpl(
@@ -1475,7 +1467,7 @@ public class UserSessionScope internal constructor(
             selfTeamIdProvider = graph.selfTeamIdProvider,
             newGroupConversationSystemMessagesCreator = graph.newGroupConversationSystemMessagesCreator,
             pendingActionsRepository = graph.pendingActionsRepository,
-            resolvePendingOneOnOnes = { pendingOneOnOneResolutionRequests.trySend(Unit) },
+            resolvePendingOneOnOnes = pendingOneOnOneResolutions,
             persistConversation = graph.persistConversationUseCase
         )
     private val deletedConversationHandler: DeletedConversationEventHandler
@@ -1529,7 +1521,7 @@ public class UserSessionScope internal constructor(
         get() = MLSWelcomeEventHandlerImpl(
             conversationRepository = graph.conversationRepository,
             pendingActionsRepository = graph.pendingActionsRepository,
-            resolvePendingOneOnOnes = { pendingOneOnOneResolutionRequests.trySend(Unit) },
+            resolvePendingOneOnOnes = pendingOneOnOneResolutions,
             joinExistingMLSConversation = graph.joinExistingMLSConversationUseCase,
             fetchConversationIfUnknown = graph.fetchConversationIfUnknownUseCase,
             keyPackageManager = keyPackageManager
@@ -1670,12 +1662,7 @@ public class UserSessionScope internal constructor(
             graph.userRepository,
             logout,
             graph.pendingActionsRepository,
-            resolvePendingOneOnOnes = { after ->
-                launch {
-                    delay(after)
-                    pendingOneOnOneResolutionRequests.trySend(Unit)
-                }
-            },
+            resolvePendingOneOnOnes = pendingOneOnOneResolutions,
             userId,
             graph.clientIdProvider,
             graph.legalHoldRequestHandler,
@@ -2161,7 +2148,7 @@ public class UserSessionScope internal constructor(
             mlsMigrationManager,
             keyingMaterialsManager,
             recoverPendingMLSGroupJoinsUseCase,
-            requestPendingOneOnOneResolutions,
+            RecoverPendingOneOnOneResolutionsUseCase { pendingOneOnOneResolutions(Duration.ZERO) },
             graph.cryptoTransactionProvider,
             this,
         )
@@ -2603,16 +2590,7 @@ public class UserSessionScope internal constructor(
         }
 
         launch {
-            pendingOneOnOneResolutionRequests.consumeEach {
-                @Suppress("TooGenericExceptionCaught")
-                try {
-                    recoverPendingOneOnOneResolutionsUseCase()
-                } catch (exception: CancellationException) {
-                    throw exception
-                } catch (exception: Exception) {
-                    graph.logger.w("Unable to resolve pending one-on-one conversations", exception)
-                }
-            }
+            pendingOneOnOneResolutions.run()
         }
 
         launch {

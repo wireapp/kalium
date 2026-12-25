@@ -28,7 +28,7 @@ import com.wire.kalium.logic.data.conversation.mls.PendingActionsRepository
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.sync.SyncStateObserver
 
-internal interface RecoverPendingOneOnOneResolutionsUseCase {
+internal fun interface RecoverPendingOneOnOneResolutionsUseCase {
     suspend operator fun invoke()
 }
 
