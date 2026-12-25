@@ -25,6 +25,8 @@ import com.wire.kalium.logic.data.client.CryptoTransactionProvider
 import com.wire.kalium.logic.data.id.CurrentClientIdProvider
 import com.wire.kalium.logic.data.session.SessionRepository
 import com.wire.kalium.logic.data.user.UserId
+import com.wire.kalium.logic.di.account.SelfUserId
+import dev.zacsweers.metro.Inject
 
 /**
  * This use case will return true if the current user needs to register a client.
@@ -33,11 +35,12 @@ public interface NeedsToRegisterClientUseCase {
     public suspend operator fun invoke(): Boolean
 }
 
+@Inject
 internal class NeedsToRegisterClientUseCaseImpl(
     private val currentClientIdProvider: CurrentClientIdProvider,
     private val sessionRepository: SessionRepository,
     private val transactionProvider: CryptoTransactionProvider,
-    private val selfUserId: UserId
+    @SelfUserId private val selfUserId: UserId
 ) : NeedsToRegisterClientUseCase {
     override suspend fun invoke(): Boolean =
         sessionRepository.userAccountInfo(selfUserId).fold(

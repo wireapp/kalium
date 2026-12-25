@@ -23,6 +23,7 @@ import com.wire.kalium.cells.domain.model.AttachmentUploadStatus
 import com.wire.kalium.common.functional.fold
 import com.wire.kalium.logic.data.asset.AssetTransferStatus
 import com.wire.kalium.logic.data.message.MessageRepository
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -35,6 +36,7 @@ public interface ObserveAssetUploadStateUseCase {
     public suspend operator fun invoke(): Flow<Boolean>
 }
 
+@Inject
 internal class ObserveAssetUploadStateUseCaseImpl(
     private val messageRepository: MessageRepository,
     private val attachmentDraftRepository: MessageAttachmentDraftRepository,

@@ -21,6 +21,7 @@ package com.wire.kalium.logic.feature.publicuser
 import com.wire.kalium.logic.data.user.OtherUser
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.data.user.UserRepository
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -34,6 +35,7 @@ public interface GetKnownUserUseCase {
     public suspend operator fun invoke(userId: UserId): Flow<OtherUser?>
 }
 
+@Inject
 internal class GetKnownUserUseCaseImpl internal constructor(
     private val userRepository: UserRepository
 ) : GetKnownUserUseCase {

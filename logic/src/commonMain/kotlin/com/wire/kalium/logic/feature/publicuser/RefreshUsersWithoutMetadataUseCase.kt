@@ -22,6 +22,7 @@ import com.wire.kalium.common.functional.fold
 import com.wire.kalium.common.logger.kaliumLogger
 import com.wire.kalium.util.KaliumDispatcher
 import com.wire.kalium.util.KaliumDispatcherImpl
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.withContext
 
 /**
@@ -31,6 +32,7 @@ public interface RefreshUsersWithoutMetadataUseCase {
     public suspend operator fun invoke()
 }
 
+@Inject
 internal class RefreshUsersWithoutMetadataUseCaseImpl(
     private val userRepository: UserRepository,
     private val dispatchers: KaliumDispatcher = KaliumDispatcherImpl

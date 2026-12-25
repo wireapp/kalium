@@ -19,6 +19,7 @@ package com.wire.kalium.logic.feature.e2ei.usecase
 
 import com.wire.kalium.logger.KaliumLogger
 import com.wire.kalium.logic.data.conversation.EpochChangesObserver
+import dev.zacsweers.metro.Inject
 
 /**
  * Observes all the MLS Conversations epoch changes and call to re-check Verification status.
@@ -28,6 +29,7 @@ internal interface ObserveE2EIConversationsVerificationStatusesUseCase {
 }
 
 @Suppress("LongParameterList")
+@Inject
 internal class ObserveE2EIConversationsVerificationStatusesUseCaseImpl(
     private val fetchMLSVerificationStatus: FetchMLSVerificationStatusUseCase,
     private val epochChangesObserver: EpochChangesObserver,

@@ -22,7 +22,10 @@ import com.wire.kalium.common.error.StorageFailure
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.functional.map
 import com.wire.kalium.common.error.wrapStorageRequest
+import com.wire.kalium.logic.di.account.AccountScope
 import com.wire.kalium.persistence.client.TokenStorage
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 
 internal data class NotificationToken(val token: String, val transport: String, val applicationId: String)
 
@@ -32,6 +35,8 @@ internal interface NotificationTokenRepository {
     fun getNotificationToken(): Either<StorageFailure, NotificationToken>
 }
 
+@Inject
+@SingleIn(AccountScope::class)
 internal class NotificationTokenDataSource(
     private val tokenStorage: TokenStorage
 ) : NotificationTokenRepository {

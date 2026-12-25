@@ -23,6 +23,7 @@ import com.wire.kalium.logic.data.app.AppRepository
 import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.id.QualifiedID
 import com.wire.kalium.logic.data.user.UserId
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -39,6 +40,7 @@ public interface ObserveIsAppMemberUseCase {
     ): Flow<ObserveIsAppMemberResult>
 }
 
+@Inject
 internal class ObserveIsAppMemberUseCaseImpl internal constructor(
     private val appRepository: AppRepository
 ) : ObserveIsAppMemberUseCase {

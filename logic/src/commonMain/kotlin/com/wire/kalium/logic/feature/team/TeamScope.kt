@@ -18,27 +18,15 @@
 
 package com.wire.kalium.logic.feature.team
 
-import com.wire.kalium.logic.data.id.SelfTeamIdProvider
-import com.wire.kalium.logic.data.sync.SlowSyncRepository
-import com.wire.kalium.logic.data.team.TeamRepository
 import com.wire.kalium.logic.feature.user.IsSelfATeamMemberUseCase
-import com.wire.kalium.logic.feature.user.IsSelfATeamMemberUseCaseImpl
 
-public class TeamScope internal constructor(
-    private val teamRepository: TeamRepository,
-    private val slowSyncRepository: SlowSyncRepository,
-    private val selfTeamIdProvider: SelfTeamIdProvider
-) {
+public class TeamScope internal constructor(private val account: TeamAccessors) {
+    public val syncSelfTeamInfoUseCase: SyncSelfTeamInfoUseCase get() = account.syncSelfTeamInfoUseCase
+    public val isSelfATeamMember: IsSelfATeamMemberUseCase get() = account.isSelfATeamMember
+}
 
-    public val syncSelfTeamInfoUseCase: SyncSelfTeamInfoUseCase
-        get() = SyncSelfTeamInfoUseCase(
-            selfTeamIdProvider = selfTeamIdProvider,
-            teamRepository = teamRepository,
-        )
-
-    public val isSelfATeamMember: IsSelfATeamMemberUseCase
-        get() = IsSelfATeamMemberUseCaseImpl(
-            selfTeamIdProvider = selfTeamIdProvider,
-            slowSyncRepository = slowSyncRepository
-        )
+/** What [TeamScope] reads from the account graph. */
+internal interface TeamAccessors {
+    val syncSelfTeamInfoUseCase: SyncSelfTeamInfoUseCase
+    val isSelfATeamMember: IsSelfATeamMemberUseCase
 }

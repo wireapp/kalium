@@ -25,6 +25,7 @@ import com.wire.kalium.common.functional.onlyRight
 import com.wire.kalium.logic.configuration.UserConfigRepository
 import com.wire.kalium.logic.data.conversation.ConversationRepository
 import com.wire.kalium.logic.data.id.ConversationId
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.firstOrNull
@@ -41,6 +42,7 @@ public interface ObserveSecurityClassificationLabelUseCase {
     public suspend operator fun invoke(conversationId: ConversationId): Flow<SecurityClassificationType>
 }
 
+@Inject
 internal class ObserveSecurityClassificationLabelUseCaseImpl(
     private val observeConversationMembers: ObserveConversationMembersUseCase,
     private val conversationRepository: ConversationRepository,

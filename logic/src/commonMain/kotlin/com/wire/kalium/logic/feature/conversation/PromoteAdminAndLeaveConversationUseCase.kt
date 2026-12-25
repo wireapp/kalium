@@ -21,6 +21,7 @@ package com.wire.kalium.logic.feature.conversation
 import com.wire.kalium.logic.data.conversation.Conversation
 import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.user.UserId
+import dev.zacsweers.metro.Inject
 
 public interface PromoteAdminAndLeaveConversationUseCase {
     /**
@@ -42,6 +43,7 @@ public interface PromoteAdminAndLeaveConversationUseCase {
     }
 }
 
+@Inject
 internal class PromoteAdminAndLeaveConversationUseCaseImpl(
     private val updateConversationMemberRole: UpdateConversationMemberRoleUseCase,
     private val leaveConversation: LeaveConversationUseCase,

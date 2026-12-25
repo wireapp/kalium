@@ -21,6 +21,8 @@ package com.wire.kalium.logic.feature.conversation
 import com.wire.kalium.logic.data.conversation.ConversationGroupRepository
 import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.user.UserId
+import com.wire.kalium.logic.di.account.SelfUserId
+import dev.zacsweers.metro.Inject
 
 public interface LeaveConversationUseCase {
 
@@ -34,9 +36,10 @@ public interface LeaveConversationUseCase {
     public suspend operator fun invoke(conversationId: ConversationId): RemoveMemberFromConversationUseCase.Result
 }
 
+@Inject
 internal class LeaveConversationUseCaseImpl(
     private val conversationGroupRepository: ConversationGroupRepository,
-    private val selfUserId: UserId,
+    @SelfUserId private val selfUserId: UserId,
 ) : LeaveConversationUseCase {
     override suspend fun invoke(conversationId: ConversationId): RemoveMemberFromConversationUseCase.Result {
         return RemoveMemberFromConversationUseCaseImpl(conversationGroupRepository).invoke(

@@ -17,39 +17,19 @@
  */
 package com.wire.kalium.logic.feature.app
 
-import com.wire.kalium.logic.data.app.AppRepository
-import com.wire.kalium.logic.data.id.SelfTeamIdProvider
+public class AppScope internal constructor(private val account: AppAccessors) {
+    public val syncApps: SyncAppsUseCase get() = account.syncApps
+    public val getAppById: GetAppByIdUseCase get() = account.getAppById
+    public val observeIsAppMember: ObserveIsAppMemberUseCase get() = account.observeIsAppMember
+    public val observeAllApps: ObserveAllAppsUseCase get() = account.observeAllApps
+    public val searchAppsByName: SearchAppsByNameUseCase get() = account.searchAppsByName
+}
 
-public class AppScope internal constructor(
-    private val appRepository: AppRepository,
-    private val selfTeamIdProvider: SelfTeamIdProvider,
-    private val apiVersion: Int
-) {
-
-    public val syncApps: SyncAppsUseCase
-        get() = SyncAppsUseCaseImpl(
-            appRepository = appRepository,
-            selfTeamIdProvider = selfTeamIdProvider,
-            apiVersion = apiVersion
-        )
-
-    public val getAppById: GetAppByIdUseCase
-        get() = GetAppByIdUseCaseImpl(
-            appRepository = appRepository
-        )
-
-    public val observeIsAppMember: ObserveIsAppMemberUseCase
-        get() = ObserveIsAppMemberUseCaseImpl(
-            appRepository = appRepository
-        )
-
-    public val observeAllApps: ObserveAllAppsUseCase
-        get() = ObserveAllAppsUseCaseImpl(
-            appRepository = appRepository
-        )
-
-    public val searchAppsByName: SearchAppsByNameUseCase
-        get() = SearchAppsByNameUseCaseImpl(
-            appRepository = appRepository
-        )
+/** What [AppScope] reads from the account graph. */
+internal interface AppAccessors {
+    val syncApps: SyncAppsUseCase
+    val getAppById: GetAppByIdUseCase
+    val observeIsAppMember: ObserveIsAppMemberUseCase
+    val observeAllApps: ObserveAllAppsUseCase
+    val searchAppsByName: SearchAppsByNameUseCase
 }

@@ -41,6 +41,8 @@ import com.wire.kalium.logic.data.user.fetchUserProfiles
 import com.wire.kalium.logic.data.user.toDao
 import com.wire.kalium.logic.data.user.toModel
 import com.wire.kalium.logic.di.MapperProvider
+import com.wire.kalium.logic.di.account.AccountScope
+import com.wire.kalium.logic.di.account.SelfUserId
 import com.wire.kalium.network.api.authenticated.userDetails.ListUserRequest
 import com.wire.kalium.network.api.authenticated.userDetails.qualifiedIds
 import com.wire.kalium.network.api.base.authenticated.userDetails.UserDetailsApi
@@ -50,6 +52,8 @@ import com.wire.kalium.persistence.dao.AppDAO
 import com.wire.kalium.persistence.dao.PartialUserEntity
 import com.wire.kalium.persistence.dao.SearchDAO
 import com.wire.kalium.persistence.dao.UserDAO
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 
 internal interface SearchUserRepository {
     suspend fun fetchContactStatuses(userIds: Set<UserId>): Map<UserId, ContactStatus?>
@@ -87,13 +91,15 @@ internal data class SearchUsersOptions(
 }
 
 @Suppress("LongParameterList")
+@Inject
+@SingleIn(AccountScope::class)
 internal class SearchUserRepositoryImpl(
     private val userDAO: UserDAO,
     private val searchDAO: SearchDAO,
     private val appDAO: AppDAO,
     private val userDetailsApi: UserDetailsApi,
     private val userSearchAPiWrapper: UserSearchApiWrapper,
-    private val selfUserId: UserId,
+    @SelfUserId private val selfUserId: UserId,
     private val selfTeamIdProvider: SelfTeamIdProvider,
     private val userMapper: UserMapper = MapperProvider.userMapper(),
     private val appMapper: AppMapper = MapperProvider.appMapper(),

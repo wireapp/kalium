@@ -18,6 +18,8 @@
 
 package com.wire.kalium.logic.feature.auth
 
+import dev.zacsweers.metro.Inject
+
 /**
  * Validates a user handle
  */
@@ -30,6 +32,7 @@ public interface ValidateUserHandleUseCase {
     public operator fun invoke(handle: String): ValidateUserHandleResult
 }
 
+@Inject
 internal class ValidateUserHandleUseCaseImpl : ValidateUserHandleUseCase {
     override operator fun invoke(handle: String): ValidateUserHandleResult {
         val forbiddenCharactersRegex = Regex(HANDLE_FORBIDDEN_CHARACTERS_REGEX)

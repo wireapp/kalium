@@ -25,6 +25,7 @@ import com.wire.kalium.common.functional.map
 import com.wire.kalium.logic.data.client.CryptoTransactionProvider
 import com.wire.kalium.logic.sync.incremental.EventProcessor
 import com.wire.kalium.util.DebugKaliumApi
+import dev.zacsweers.metro.Inject
 
 @DebugKaliumApi("Debug-only API for consuming externally supplied event data.")
 public fun interface SynchronizeExternalDataUseCase {
@@ -50,6 +51,7 @@ public sealed class SynchronizeExternalDataResult {
     public data class Failure(val coreFailure: CoreFailure) : SynchronizeExternalDataResult()
 }
 
+@Inject
 internal class SynchronizeExternalDataUseCaseImpl(
     val eventRepository: EventRepository,
     val eventProcessor: EventProcessor,

@@ -25,6 +25,7 @@ import com.wire.kalium.logic.data.connection.AcceptedConnectionEventPersistence
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.featureFlags.KaliumConfigs
 import com.wire.kalium.logic.sync.receiving.persistAcceptedConnection
+import com.wire.kalium.persistence.backup.ObfuscatedCopyExporter
 import com.wire.kalium.persistence.client.ClientRegistrationStorage
 import com.wire.kalium.persistence.client.ClientRegistrationStorageImpl
 import com.wire.kalium.persistence.config.UserConfigStorage
@@ -32,6 +33,7 @@ import com.wire.kalium.persistence.dao.AppDAO
 import com.wire.kalium.persistence.dao.ConnectionDAO
 import com.wire.kalium.persistence.dao.MetadataDAO
 import com.wire.kalium.persistence.dao.PrekeyDAO
+import com.wire.kalium.persistence.dao.SearchDAO
 import com.wire.kalium.persistence.dao.ServiceDAO
 import com.wire.kalium.persistence.dao.TeamDAO
 import com.wire.kalium.persistence.dao.UserConfigDAO
@@ -50,6 +52,7 @@ import com.wire.kalium.persistence.dao.member.MemberDAO
 import com.wire.kalium.persistence.dao.message.CompositeMessageDAO
 import com.wire.kalium.persistence.dao.message.MessageDAO
 import com.wire.kalium.persistence.dao.message.MessageMetadataDAO
+import com.wire.kalium.persistence.dao.message.MessageTimelineDAO
 import com.wire.kalium.persistence.dao.message.PendingDeliveryConfirmationDAO
 import com.wire.kalium.persistence.dao.message.PollMessageDAO
 import com.wire.kalium.persistence.dao.message.draft.MessageDraftDAO
@@ -118,6 +121,9 @@ internal object StorageBindings {
     @Provides fun pendingDeliveryConfirmationDAO(storage: UserStorage): PendingDeliveryConfirmationDAO =
         storage.database.pendingDeliveryConfirmationDAO
     @Provides fun databaseOptimizer(storage: UserStorage): DatabaseOptimizer = storage.database.databaseOptimizer
+    @Provides fun searchDAO(storage: UserStorage): SearchDAO = storage.database.searchDAO
+    @Provides fun messageTimelineDAO(storage: UserStorage): MessageTimelineDAO = storage.database.messageTimelineDAO
+    @Provides fun obfuscatedCopyExporter(storage: UserStorage): ObfuscatedCopyExporter = storage.database.obfuscatedCopyExporter
 
     @Provides
     @SingleIn(AccountScope::class)

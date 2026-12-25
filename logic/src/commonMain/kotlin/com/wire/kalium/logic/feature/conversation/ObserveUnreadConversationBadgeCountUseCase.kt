@@ -18,6 +18,7 @@
 package com.wire.kalium.logic.feature.conversation
 
 import com.wire.kalium.logic.data.conversation.ConversationRepository
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -28,6 +29,7 @@ public interface ObserveUnreadConversationBadgeCountUseCase {
     public operator fun invoke(): Flow<Long>
 }
 
+@Inject
 internal class ObserveUnreadConversationBadgeCountUseCaseImpl(
     private val conversationRepository: ConversationRepository
 ) : ObserveUnreadConversationBadgeCountUseCase {

@@ -16,9 +16,12 @@ import com.wire.kalium.common.functional.map
 import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.id.toDao
 import com.wire.kalium.logic.data.id.toModel
+import com.wire.kalium.logic.di.account.AccountScope
 import com.wire.kalium.persistence.dao.conversation.ConversationDAO
 import com.wire.kalium.persistence.dao.pendingaction.PendingActionDAO
 import com.wire.kalium.persistence.dao.pendingaction.PendingActionType
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlin.time.Clock
 
 internal interface LocalDeletionRepository {
@@ -27,6 +30,8 @@ internal interface LocalDeletionRepository {
     suspend fun acknowledge(conversationId: ConversationId): Either<CoreFailure, Unit>
 }
 
+@Inject
+@SingleIn(AccountScope::class)
 internal class LocalDeletionRepositoryImpl(
     private val conversationDAO: ConversationDAO,
     private val pendingActionDAO: PendingActionDAO,

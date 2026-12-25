@@ -21,6 +21,7 @@ import com.wire.kalium.logic.data.conversation.Conversation
 import com.wire.kalium.logic.data.conversation.ConversationRepository
 import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.common.functional.onSuccess
+import dev.zacsweers.metro.Inject
 
 /**
  * Trigger the checking and updating MLS Conversations Verification status.
@@ -29,6 +30,7 @@ public interface FetchConversationMLSVerificationStatusUseCase {
     public suspend operator fun invoke(conversationId: ConversationId)
 }
 
+@Inject
 internal class FetchConversationMLSVerificationStatusUseCaseImpl(
     private val conversationRepository: ConversationRepository,
     private val fetchMLSVerificationStatusUseCase: FetchMLSVerificationStatusUseCase

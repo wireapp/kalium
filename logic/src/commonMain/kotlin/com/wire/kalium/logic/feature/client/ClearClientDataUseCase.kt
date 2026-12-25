@@ -30,6 +30,7 @@ import com.wire.kalium.common.error.wrapProteusRequest
 import com.wire.kalium.common.error.wrapMLSRequest
 import com.wire.kalium.util.KaliumDispatcher
 import com.wire.kalium.util.KaliumDispatcherImpl
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.withContext
 
 /**
@@ -40,6 +41,7 @@ internal interface ClearClientDataUseCase {
     suspend operator fun invoke()
 }
 
+@Inject
 internal class ClearClientDataUseCaseImpl internal constructor(
     private val mlsClientProvider: MLSClientProvider,
     private val proteusClientProvider: ProteusClientProvider,

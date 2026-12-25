@@ -27,6 +27,7 @@ import com.wire.kalium.logic.data.message.draft.MessageDraft
 import com.wire.kalium.logic.data.message.draft.MessageDraftRepository
 import com.wire.kalium.util.KaliumDispatcher
 import com.wire.kalium.util.KaliumDispatcherImpl
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.withContext
 
 /**
@@ -41,6 +42,7 @@ public interface GetMessageDraftUseCase {
     public suspend fun plainTextRevision(conversationId: ConversationId, text: String): Long?
 }
 
+@Inject
 internal class GetMessageDraftUseCaseImpl internal constructor(
     private val messageRepository: MessageRepository,
     private val messageDraftRepository: MessageDraftRepository,

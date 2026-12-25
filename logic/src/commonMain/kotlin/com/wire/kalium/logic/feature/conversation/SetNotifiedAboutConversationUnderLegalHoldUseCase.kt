@@ -19,6 +19,7 @@ package com.wire.kalium.logic.feature.conversation
 
 import com.wire.kalium.logic.data.conversation.ConversationRepository
 import com.wire.kalium.logic.data.id.ConversationId
+import dev.zacsweers.metro.Inject
 
 /**
  * UseCase for setting legal_hold_change_notified flag to true,
@@ -28,6 +29,7 @@ public interface SetNotifiedAboutConversationUnderLegalHoldUseCase {
     public suspend operator fun invoke(conversationId: ConversationId)
 }
 
+@Inject
 internal class SetNotifiedAboutConversationUnderLegalHoldUseCaseImpl internal constructor(
     private val conversationRepository: ConversationRepository
 ) : SetNotifiedAboutConversationUnderLegalHoldUseCase {

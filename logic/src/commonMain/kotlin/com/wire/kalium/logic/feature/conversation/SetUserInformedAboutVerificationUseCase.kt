@@ -19,6 +19,7 @@ package com.wire.kalium.logic.feature.conversation
 
 import com.wire.kalium.logic.data.conversation.ConversationRepository
 import com.wire.kalium.logic.data.id.ConversationId
+import dev.zacsweers.metro.Inject
 
 /**
  * UseCase for setting DegradedConversationNotified flag to true,
@@ -28,6 +29,7 @@ public interface SetUserInformedAboutVerificationUseCase {
     public suspend operator fun invoke(conversationId: ConversationId)
 }
 
+@Inject
 internal class SetUserInformedAboutVerificationUseCaseImpl internal constructor(
     private val conversationRepository: ConversationRepository
 ) : SetUserInformedAboutVerificationUseCase {

@@ -29,9 +29,12 @@ import com.wire.kalium.logic.data.client.ClientRepository
 import com.wire.kalium.logic.data.conversation.ClientId
 import com.wire.kalium.logic.data.logout.LogoutRepository
 import com.wire.kalium.logic.data.notification.PushTokenRepository
+import com.wire.kalium.logic.di.account.AccountCoroutineScope
+import com.wire.kalium.logic.di.account.SelfUserId
 import com.wire.kalium.logic.feature.CachedClientIdClearer
 import com.wire.kalium.logic.feature.UserSessionScopeProvider
 import com.wire.kalium.logic.data.user.UserId
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.CoroutineScope
 import com.wire.kalium.logic.feature.featureConfig.SyncFeatureConfigsUseCase
 import com.wire.kalium.logic.feature.session.UpgradeCurrentSessionUseCase
@@ -47,6 +50,7 @@ public interface GetOrRegisterClientUseCase {
 }
 
 @Suppress("LongParameterList")
+@Inject
 internal class GetOrRegisterClientUseCaseImpl(
     private val clientRepository: ClientRepository,
     private val pushTokenRepository: PushTokenRepository,
@@ -57,8 +61,8 @@ internal class GetOrRegisterClientUseCaseImpl(
     private val upgradeCurrentSessionUseCase: UpgradeCurrentSessionUseCase,
     private val cachedClientIdClearer: CachedClientIdClearer,
     private val syncFeatureConfigsUseCase: SyncFeatureConfigsUseCase,
-    private val userId: UserId,
-    private val originatingScope: CoroutineScope,
+    @SelfUserId private val userId: UserId,
+    @AccountCoroutineScope private val originatingScope: CoroutineScope,
     private val userSessionScopeProvider: UserSessionScopeProvider,
 ) : GetOrRegisterClientUseCase {
 

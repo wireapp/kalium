@@ -26,9 +26,11 @@ import com.wire.kalium.logic.clientPlatform
 import com.wire.kalium.logic.data.asset.KaliumFileSystem
 import com.wire.kalium.logic.data.id.CurrentClientIdProvider
 import com.wire.kalium.logic.data.user.UserId
+import com.wire.kalium.logic.di.account.SelfUserId
 import com.wire.kalium.logic.feature.backup.CreateBackupResult
 import com.wire.kalium.logic.util.createCompressedFile
 import com.wire.kalium.util.DateTimeUtil
+import dev.zacsweers.metro.Inject
 import kotlinx.serialization.json.Json
 import okio.FileNotFoundException
 import okio.Path
@@ -38,8 +40,9 @@ import okio.use
 /**
  * Packs a plain database file into an unencrypted [LegacyBackupArchive].
  */
+@Inject
 internal class LegacyBackupArchiveWriter(
-    private val userId: UserId,
+    @SelfUserId private val userId: UserId,
     private val clientIdProvider: CurrentClientIdProvider,
     private val kaliumFileSystem: KaliumFileSystem,
 ) {

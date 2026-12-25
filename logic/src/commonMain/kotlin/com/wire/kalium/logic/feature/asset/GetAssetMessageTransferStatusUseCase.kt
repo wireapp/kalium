@@ -24,6 +24,7 @@ import com.wire.kalium.logic.data.message.MessageRepository
 import com.wire.kalium.common.functional.fold
 import com.wire.kalium.util.KaliumDispatcher
 import com.wire.kalium.util.KaliumDispatcherImpl
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.withContext
 
 internal interface GetAssetMessageTransferStatusUseCase {
@@ -39,6 +40,7 @@ internal interface GetAssetMessageTransferStatusUseCase {
     ): AssetTransferStatus
 }
 
+@Inject
 internal class GetAssetMessageTransferStatusUseCaseImpl(
     private val messageRepository: MessageRepository,
     private val dispatcher: KaliumDispatcher = KaliumDispatcherImpl

@@ -22,6 +22,7 @@ import com.wire.kalium.logic.data.conversation.ConversationRepository
 import com.wire.kalium.logic.data.conversation.MemberDetails
 import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.user.UserRepository
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -41,6 +42,7 @@ public interface ObserveConversationMembersUseCase {
     public suspend operator fun invoke(conversationId: ConversationId): Flow<List<MemberDetails>>
 }
 
+@Inject
 internal class ObserveConversationMembersUseCaseImpl internal constructor(
     private val conversationRepository: ConversationRepository,
     private val userRepository: UserRepository

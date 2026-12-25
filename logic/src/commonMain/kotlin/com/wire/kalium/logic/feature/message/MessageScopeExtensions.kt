@@ -23,17 +23,17 @@ import com.wire.kalium.logic.feature.asset.ObservePaginatedMediaMessages
 import com.wire.kalium.logic.feature.asset.ObservePaginatedAssetImageMessages
 
 public val MessageScope.getPaginatedFlowOfMessagesByConversation: GetPaginatedFlowOfMessagesByConversationUseCase
-    get() = GetPaginatedFlowOfMessagesByConversationUseCase(dispatcher, messageRepository)
+    get() = account.getPaginatedFlowOfMessagesByConversation
 
 public val MessageScope.getPaginatedFlowOfMessagesBySearchQueryAndConversation:
         GetPaginatedFlowOfMessagesBySearchQueryAndConversationIdUseCase
-    get() = GetPaginatedFlowOfMessagesBySearchQueryAndConversationIdUseCase(dispatcher, messageRepository)
+    get() = account.getPaginatedFlowOfMessagesBySearchQueryAndConversation
 
 public val MessageScope.getPaginatedFlowOfAssetMessageByConversationId: GetPaginatedFlowOfAssetMessageByConversationIdUseCase
-    get() = GetPaginatedFlowOfAssetMessageByConversationIdUseCase(dispatcher, messageRepository)
+    get() = account.getPaginatedFlowOfAssetMessageByConversationId
 
 public val MessageScope.observePaginatedImageAssetMessageByConversationId: ObservePaginatedAssetImageMessages
-    get() = ObservePaginatedAssetImageMessages(dispatcher, messageRepository)
+    get() = account.observePaginatedImageAssetMessageByConversationId
 
 public val MessageScope.observePaginatedMediaMessages: ObservePaginatedMediaMessages
-    get() = ObservePaginatedMediaMessages(dispatcher, messageRepository)
+    get() = account.observePaginatedMediaMessages

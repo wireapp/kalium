@@ -19,6 +19,8 @@
 @file:Suppress("MaximumLineLength")
 package com.wire.kalium.logic.feature.debug
 
+import com.wire.kalium.logic.di.account.SelfUserId
+import dev.zacsweers.metro.Inject
 import kotlin.uuid.Uuid
 import com.wire.kalium.cryptography.utils.AES256Key
 import com.wire.kalium.cryptography.utils.SHA256Key
@@ -82,10 +84,11 @@ public fun interface SendBrokenAssetMessageUseCase {
 
 @OptIn(InternalKaliumApi::class)
 @Suppress("LongParameterList", "MaxLineLength")
+@Inject
 internal class SendBrokenAssetMessageUseCaseImpl(
     private val currentClientIdProvider: CurrentClientIdProvider,
     private val assetDataSource: AssetRepository,
-    private val userId: UserId,
+    @SelfUserId private val userId: UserId,
     private val slowSyncRepository: SlowSyncRepository,
     private val messageSender: MessageSender,
     private val messageRepository: MessageRepository

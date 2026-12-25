@@ -25,6 +25,7 @@ import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.common.functional.fold
 import com.wire.kalium.network.exceptions.AdminlessConversationError
+import dev.zacsweers.metro.Inject
 
 public interface RemoveMemberFromConversationUseCase {
 
@@ -43,6 +44,7 @@ public interface RemoveMemberFromConversationUseCase {
     }
 }
 
+@Inject
 internal class RemoveMemberFromConversationUseCaseImpl(
     private val conversationGroupRepository: ConversationGroupRepository
 ) : RemoveMemberFromConversationUseCase {

@@ -23,6 +23,7 @@ import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.message.MessageRepository
 import com.wire.kalium.util.KaliumDispatcher
 import com.wire.kalium.util.KaliumDispatcherImpl
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.withContext
 
 public sealed class UpdateAudioMessageNormalizedLoudnessResult {
@@ -45,6 +46,7 @@ public interface UpdateAudioMessageNormalizedLoudnessUseCase {
     ): UpdateAudioMessageNormalizedLoudnessResult
 }
 
+@Inject
 internal class UpdateAudioMessageNormalizedLoudnessUseCaseImpl(
     private val messageRepository: MessageRepository,
     private val dispatcher: KaliumDispatcher = KaliumDispatcherImpl

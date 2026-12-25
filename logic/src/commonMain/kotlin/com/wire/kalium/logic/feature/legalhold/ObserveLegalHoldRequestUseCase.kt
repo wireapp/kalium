@@ -25,6 +25,7 @@ import com.wire.kalium.common.logger.kaliumLogger
 import com.wire.kalium.cryptography.PreKeyCrypto
 import com.wire.kalium.logic.configuration.UserConfigRepository
 import com.wire.kalium.logic.data.client.CryptoTransactionProvider
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -43,6 +44,7 @@ public interface ObserveLegalHoldRequestUseCase {
 
 }
 
+@Inject
 internal class ObserveLegalHoldRequestUseCaseImpl internal constructor(
     val userConfigRepository: UserConfigRepository,
     val transactionProvider: CryptoTransactionProvider,

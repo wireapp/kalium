@@ -53,12 +53,15 @@ import com.wire.kalium.network.api.base.authenticated.message.MessageApi
 import com.wire.kalium.network.api.base.authenticated.notification.NotificationApi
 import com.wire.kalium.network.api.base.authenticated.prekey.PreKeyApi
 import com.wire.kalium.network.api.base.authenticated.properties.PropertiesApi
+import com.wire.kalium.network.api.base.authenticated.search.UserSearchApi
 import com.wire.kalium.network.api.base.authenticated.self.SelfApi
 import com.wire.kalium.network.api.base.authenticated.serverpublickey.MLSPublicKeyApi
 import com.wire.kalium.network.api.base.authenticated.userDetails.UserDetailsApi
+import com.wire.kalium.network.api.base.unbound.acme.ACMEApi
 import com.wire.kalium.network.networkContainer.AuthenticatedNetworkContainer
 import com.wire.kalium.network.session.SessionManager
 import com.wire.kalium.persistence.client.AuthTokenStorage
+import com.wire.kalium.persistence.client.TokenStorage
 import com.wire.kalium.persistence.kmmSettings.GlobalPrefProvider
 import com.wire.kalium.usernetwork.di.UserAuthenticatedNetworkApis
 import com.wire.kalium.usernetwork.di.UserAuthenticatedNetworkProvider
@@ -71,6 +74,8 @@ import dev.zacsweers.metro.SingleIn
 internal object NetworkBindings {
     @Provides fun sessionRepository(globalScope: GlobalKaliumScope): SessionRepository = globalScope.sessionRepository
     @Provides fun authTokenStorage(globalPreferences: GlobalPrefProvider): AuthTokenStorage = globalPreferences.authTokenStorage
+    @Provides fun pushTokenStorage(globalPreferences: GlobalPrefProvider): TokenStorage = globalPreferences.tokenStorage
+    @Provides fun acmeApi(globalScope: GlobalKaliumScope): ACMEApi = globalScope.unboundNetworkContainer.acmeApi
 
     @Provides
     @SingleIn(AccountScope::class)
@@ -153,4 +158,5 @@ internal object NetworkBindings {
     @Provides fun upgradePersonalToTeamApi(container: AuthenticatedNetworkContainer): UpgradePersonalToTeamApi =
         container.upgradePersonalToTeamApi
     @Provides fun userDetailsApi(container: AuthenticatedNetworkContainer): UserDetailsApi = container.userDetailsApi
+    @Provides fun userSearchApi(container: AuthenticatedNetworkContainer): UserSearchApi = container.userSearchApi
 }

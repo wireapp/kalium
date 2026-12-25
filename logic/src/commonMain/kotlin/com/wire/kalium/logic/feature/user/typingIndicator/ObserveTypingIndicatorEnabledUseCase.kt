@@ -20,6 +20,7 @@ package com.wire.kalium.logic.feature.user.typingIndicator
 
 import com.wire.kalium.logic.data.properties.UserPropertyRepository
 import com.wire.kalium.common.functional.fold
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -30,6 +31,7 @@ public interface ObserveTypingIndicatorEnabledUseCase {
     public suspend operator fun invoke(): Flow<Boolean>
 }
 
+@Inject
 internal class ObserveTypingIndicatorEnabledUseCaseImpl(
     val userPropertyRepository: UserPropertyRepository,
 ) : ObserveTypingIndicatorEnabledUseCase {

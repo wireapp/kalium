@@ -22,6 +22,7 @@ import com.wire.kalium.logic.data.conversation.TypingIndicatorOutgoingRepository
 import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.util.KaliumDispatcher
 import com.wire.kalium.util.KaliumDispatcherImpl
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.withContext
 
 /**
@@ -38,6 +39,7 @@ public interface SendTypingEventUseCase {
     )
 }
 
+@Inject
 internal class SendTypingEventUseCaseImpl(
     private val typingIndicatorRepository: TypingIndicatorOutgoingRepository,
     private val dispatcher: KaliumDispatcher = KaliumDispatcherImpl

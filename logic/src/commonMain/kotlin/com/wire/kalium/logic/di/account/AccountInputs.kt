@@ -18,14 +18,16 @@
 
 package com.wire.kalium.logic.di.account
 
+import com.wire.kalium.cells.CellsScope
 import com.wire.kalium.cryptography.CoreCryptoCentral
 import com.wire.kalium.logic.GlobalKaliumScope
 import com.wire.kalium.logic.configuration.ClientConfig
 import com.wire.kalium.logic.data.asset.DataStoragePaths
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.di.RootPathsProvider
+import com.wire.kalium.logic.feature.UserSessionScopeProvider
 import com.wire.kalium.logic.feature.auth.AuthenticationScopeProvider
-import com.wire.kalium.logic.feature.auth.LogoutUseCase
+import com.wire.kalium.logic.feature.auth.LogoutCallback
 import com.wire.kalium.logic.feature.call.CallManager
 import com.wire.kalium.logic.featureFlags.KaliumConfigs
 import com.wire.kalium.logic.sync.SyncShutdownCoordinator
@@ -58,6 +60,8 @@ internal class AccountInputs(
     val networkProvider: UserAuthenticatedNetworkProvider,
     val networkStateObserver: NetworkStateObserver,
     val syncShutdownCoordinator: SyncShutdownCoordinator,
+    val userSessionScopeProvider: UserSessionScopeProvider,
+    val logoutCallback: LogoutCallback,
     val resourceAccess: AccountResourceAccess?,
     val coreCryptoCentralFactory: CoreCryptoCentralFactory,
 )
@@ -73,7 +77,7 @@ internal fun interface CoreCryptoCentralFactory {
  * Inject them as [Lazy]: the session may still be under construction, and reading one can call back into the graph.
  */
 internal interface UnmigratedAccountParts {
-    val logout: LogoutUseCase
     val callManager: CallManager
     val workScheduler: UserSessionWorkScheduler
+    val cells: CellsScope
 }

@@ -18,6 +18,8 @@
 
 package com.wire.kalium.logic.feature.message
 
+import com.wire.kalium.logic.di.account.SelfUserId
+import dev.zacsweers.metro.Inject
 import kotlin.uuid.Uuid
 import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.logic.data.conversation.ClientId
@@ -44,9 +46,10 @@ internal interface SessionResetSender {
     suspend operator fun invoke(conversationId: ConversationId, userId: UserId, clientId: ClientId): Either<CoreFailure, Unit>
 }
 
+@Inject
 internal class SessionResetSenderImpl internal constructor(
     private val slowSyncRepository: SlowSyncRepository,
-    private val selfUserId: QualifiedID,
+    @SelfUserId private val selfUserId: QualifiedID,
     private val provideClientId: CurrentClientIdProvider,
     private val messageSender: MessageSender,
     private val dispatchers: KaliumDispatcher = KaliumDispatcherImpl

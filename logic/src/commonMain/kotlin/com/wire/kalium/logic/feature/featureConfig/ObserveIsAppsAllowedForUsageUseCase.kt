@@ -22,6 +22,7 @@ import com.wire.kalium.common.functional.mapToRightOr
 import com.wire.kalium.logic.configuration.UserConfigRepository
 import com.wire.kalium.logic.data.id.SelfTeamIdProvider
 import com.wire.kalium.logic.data.user.SupportedProtocol
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -36,6 +37,7 @@ public interface ObserveIsAppsAllowedForUsageUseCase {
     public operator fun invoke(): Flow<AppsAllowedResult>
 }
 
+@Inject
 internal class ObserveIsAppsAllowedForUsageUseCaseImpl(
     private val userConfigRepository: UserConfigRepository,
     private val selfTeamIdProvider: SelfTeamIdProvider

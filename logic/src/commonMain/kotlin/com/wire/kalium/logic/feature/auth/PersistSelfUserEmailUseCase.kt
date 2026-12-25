@@ -20,6 +20,7 @@ package com.wire.kalium.logic.feature.auth
 import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.logic.data.user.UserRepository
+import dev.zacsweers.metro.Inject
 
 public sealed class PersistSelfUserEmailResult {
     public data object Success : PersistSelfUserEmailResult()
@@ -34,6 +35,7 @@ public interface PersistSelfUserEmailUseCase {
     public suspend operator fun invoke(email: String): PersistSelfUserEmailResult
 }
 
+@Inject
 internal class PersistSelfUserEmailUseCaseImpl(
     private val userRepository: UserRepository,
 ) : PersistSelfUserEmailUseCase {

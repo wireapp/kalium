@@ -22,8 +22,10 @@ import com.wire.kalium.logic.data.session.SessionRepository
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.common.functional.fold
 import com.wire.kalium.common.logger.kaliumLogger
+import com.wire.kalium.logic.di.account.SelfUserId
 import com.wire.kalium.util.KaliumDispatcher
 import com.wire.kalium.util.KaliumDispatcherImpl
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.withContext
 
 /**
@@ -33,8 +35,9 @@ public interface IsReadOnlyAccountUseCase {
     public suspend operator fun invoke(): Boolean
 }
 
+@Inject
 internal class IsReadOnlyAccountUseCaseImpl(
-    private val selfUserId: UserId,
+    @SelfUserId private val selfUserId: UserId,
     private val sessionRepository: SessionRepository,
     private val dispatchers: KaliumDispatcher = KaliumDispatcherImpl
 ) : IsReadOnlyAccountUseCase {

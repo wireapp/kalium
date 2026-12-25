@@ -23,6 +23,7 @@ import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.common.functional.flatMapRightWithEither
 import com.wire.kalium.common.functional.mapRight
 import com.wire.kalium.common.functional.mapToRightOr
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 
@@ -33,6 +34,7 @@ public interface ObserveConversationUnderLegalHoldNotifiedUseCase {
     public operator fun invoke(conversationId: ConversationId): Flow<Boolean>
 }
 
+@Inject
 internal class ObserveConversationUnderLegalHoldNotifiedUseCaseImpl internal constructor(
     private val conversationRepository: ConversationRepository
 ) : ObserveConversationUnderLegalHoldNotifiedUseCase {

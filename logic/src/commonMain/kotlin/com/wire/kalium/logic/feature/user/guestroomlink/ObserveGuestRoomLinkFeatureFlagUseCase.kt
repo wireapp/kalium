@@ -23,6 +23,7 @@ import com.wire.kalium.logic.configuration.GuestRoomLinkStatus
 import com.wire.kalium.logic.configuration.UserConfigRepository
 import com.wire.kalium.common.functional.fold
 import com.wire.kalium.common.logger.kaliumLogger
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -33,6 +34,7 @@ public interface ObserveGuestRoomLinkFeatureFlagUseCase {
     public suspend operator fun invoke(): Flow<GuestRoomLinkStatus>
 }
 
+@Inject
 internal class ObserveGuestRoomLinkFeatureFlagUseCaseImpl internal constructor(
     private val userConfigRepository: UserConfigRepository
 ) : ObserveGuestRoomLinkFeatureFlagUseCase {

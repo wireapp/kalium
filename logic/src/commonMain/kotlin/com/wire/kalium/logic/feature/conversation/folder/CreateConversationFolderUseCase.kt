@@ -18,6 +18,7 @@
 
 package com.wire.kalium.logic.feature.conversation.folder
 
+import dev.zacsweers.metro.Inject
 import kotlin.uuid.Uuid
 import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.logic.data.conversation.ConversationFolder
@@ -45,6 +46,7 @@ public interface CreateConversationFolderUseCase {
     }
 }
 
+@Inject
 internal class CreateConversationFolderUseCaseImpl(
     private val conversationFolderRepository: ConversationFolderRepository,
     private val dispatchers: KaliumDispatcher = KaliumDispatcherImpl

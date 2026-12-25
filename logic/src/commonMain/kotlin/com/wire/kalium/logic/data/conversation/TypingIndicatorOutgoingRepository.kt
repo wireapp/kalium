@@ -21,6 +21,9 @@ import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.properties.UserPropertyRepository
 import com.wire.kalium.common.functional.Either
+import com.wire.kalium.logic.di.account.AccountScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 
 internal interface TypingIndicatorOutgoingRepository {
     suspend fun sendTypingIndicatorStatus(
@@ -30,6 +33,8 @@ internal interface TypingIndicatorOutgoingRepository {
 
 }
 
+@Inject
+@SingleIn(AccountScope::class)
 internal class TypingIndicatorOutgoingRepositoryImpl(
     private val typingIndicatorSenderHandler: TypingIndicatorSenderHandler,
     private val userPropertyRepository: UserPropertyRepository

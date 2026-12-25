@@ -21,6 +21,7 @@ import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.logic.data.conversation.ConversationGroupRepository
 import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.common.functional.fold
+import dev.zacsweers.metro.Inject
 
 /**
  * A use case used to revoke a guest room link
@@ -29,6 +30,7 @@ public interface RevokeGuestRoomLinkUseCase {
     public suspend operator fun invoke(conversationId: ConversationId): RevokeGuestRoomLinkResult
 }
 
+@Inject
 internal class RevokeGuestRoomLinkUseCaseImpl internal constructor(
     private val conversationGroupRepository: ConversationGroupRepository
 ) : RevokeGuestRoomLinkUseCase {

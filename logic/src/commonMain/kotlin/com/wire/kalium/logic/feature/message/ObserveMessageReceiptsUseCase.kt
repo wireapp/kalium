@@ -23,6 +23,7 @@ import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.message.receipt.DetailedReceipt
 import com.wire.kalium.logic.data.message.receipt.ReceiptRepository
 import com.wire.kalium.logic.data.message.receipt.ReceiptType
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -41,6 +42,7 @@ public interface ObserveMessageReceiptsUseCase {
     ): Flow<List<DetailedReceipt>>
 }
 
+@Inject
 internal class ObserveMessageReceiptsUseCaseImpl(
     private val receiptRepository: ReceiptRepository
 ) : ObserveMessageReceiptsUseCase {

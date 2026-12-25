@@ -19,6 +19,7 @@ package com.wire.kalium.logic.feature.user.e2ei
 
 import com.wire.kalium.logic.configuration.UserConfigRepository
 import com.wire.kalium.common.functional.fold
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flatMapLatest
@@ -31,6 +32,7 @@ public interface ObserveShouldNotifyForRevokedCertificateUseCase {
     public suspend operator fun invoke(): Flow<Boolean>
 }
 
+@Inject
 internal class ObserveShouldNotifyForRevokedCertificateUseCaseImpl(
     private val userConfigRepository: UserConfigRepository
 ) : ObserveShouldNotifyForRevokedCertificateUseCase {
