@@ -568,8 +568,8 @@ public class UserSessionScope internal constructor(
 
     public val federatedIdMapper: FederatedIdMapper get() = graph.federatedIdMapper
 
-    private val isClientAsyncNotificationsCapableProvider: IsClientAsyncNotificationsCapableProvider
-        get() = IsClientAsyncNotificationsCapableProviderImpl(graph.clientRegistrationStorage, this)
+    private val isClientAsyncNotificationsCapableProvider: IsClientAsyncNotificationsCapableProvider =
+        IsClientAsyncNotificationsCapableProviderImpl(graph.clientRegistrationStorage, this)
 
     internal val cellsClient: HttpClient
         get() = graph.authenticatedNetworkContainer.cellsHttpClient
@@ -2589,6 +2589,12 @@ public class UserSessionScope internal constructor(
      * When the user logs out, this work will be canceled.
      */
     init {
+        keyPackageManager.start()
+        pendingProposalScheduler.start()
+        graph.syncStateObserverWork.start()
+        graph.legalHoldHandler.start()
+        isClientAsyncNotificationsCapableProvider.start()
+
         launch {
             @Suppress("TooGenericExceptionCaught")
             try {

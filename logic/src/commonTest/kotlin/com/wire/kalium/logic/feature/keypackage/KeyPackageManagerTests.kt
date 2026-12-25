@@ -304,6 +304,6 @@ class KeyPackageManagerTests {
             lazy { timestampKeyRepository },
             sessionScope,
             TestKaliumDispatcher
-        )
+        ).also { it.start() }
     }
 }

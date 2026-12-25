@@ -29,7 +29,6 @@ import com.wire.kalium.logic.featureFlags.FeatureSupport
 import com.wire.kalium.util.KaliumDispatcher
 import com.wire.kalium.util.KaliumDispatcherImpl
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -44,6 +43,7 @@ internal val KEY_PACKAGE_COUNT_CHECK_DURATION = 1.hours
  * Observes the MLS key package count and uploads new key packages when necessary.
  */
 internal interface KeyPackageManager {
+    fun start()
     fun scheduleRefill()
 }
 
@@ -66,13 +66,11 @@ internal class KeyPackageManagerImpl(
 
     private val refillKeyPackagesScope = CoroutineScope(sessionScope.coroutineContext + dispatcher)
 
-    private var refillKeyPackageJob: Job? = null
-
     // Batches commit separately, so without this two refills could read the same count and both top up.
     private val refillMutex = Mutex()
 
-    init {
-        refillKeyPackageJob = refillKeyPackagesScope.launch {
+    override fun start() {
+        refillKeyPackagesScope.launch {
             incrementalSyncRepository.incrementalSyncState.collect { syncState ->
                 ensureActive()
                 if (syncState is IncrementalSyncStatus.Live) {

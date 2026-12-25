@@ -32,14 +32,14 @@ import kotlinx.coroutines.launch
  */
 internal class IsClientAsyncNotificationsCapableProviderImpl(
     private val clientRegistrationStorage: ClientRegistrationStorage,
-    coroutineScope: CoroutineScope
+    private val coroutineScope: CoroutineScope,
 ) : IsClientAsyncNotificationsCapableProvider {
 
     private val _lastValue = MutableStateFlow(false)
     override val isClientAsyncNotificationsCapableFlow: Flow<Boolean> = _lastValue.asStateFlow()
     override fun isClientAsyncNotificationsCapable(): Boolean = _lastValue.value
 
-    init {
+    override fun start() {
         coroutineScope.launch {
             clientRegistrationStorage.observeHasConsumableNotifications().collect {
                 _lastValue.value = it
@@ -51,4 +51,7 @@ internal class IsClientAsyncNotificationsCapableProviderImpl(
 internal interface IsClientAsyncNotificationsCapableProvider {
     val isClientAsyncNotificationsCapableFlow: Flow<Boolean>
     fun isClientAsyncNotificationsCapable(): Boolean
+
+    /** Starts following the stored capability. Until then the client counts as not capable. */
+    fun start()
 }

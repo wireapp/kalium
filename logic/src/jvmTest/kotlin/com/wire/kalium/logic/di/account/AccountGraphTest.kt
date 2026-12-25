@@ -93,6 +93,16 @@ class AccountGraphTest {
     }
 
     @Test
+    fun givenObjectsWithBackgroundWork_whenReadingThem_thenTheyWaitToBeStarted() = runTest {
+        storeAccount()
+        val graph = createGraph()
+
+        listOf<AccountGraph.() -> Any>({ syncStateObserverWork }, { legalHoldHandler }).forEach { read -> graph.read() }
+
+        assertEquals(0, accountScope.coroutineContext.job.children.count())
+    }
+
+    @Test
     fun givenAFeatureScope_whenReadingOneUseCase_thenOnlyWhatItNeedsIsCreated() = runTest {
         storeAccount()
         val cryptoPaths = mutableListOf<String>()

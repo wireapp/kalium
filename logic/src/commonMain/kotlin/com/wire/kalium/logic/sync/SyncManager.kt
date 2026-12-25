@@ -97,7 +97,7 @@ internal typealias SyncManagerImpl = SyncStateObserverImpl
 internal class SyncStateObserverImpl(
     private val slowSyncRepository: SlowSyncRepository,
     private val incrementalSyncRepository: IncrementalSyncRepository,
-    @AccountCoroutineScope syncScope: CoroutineScope,
+    @AccountCoroutineScope private val syncScope: CoroutineScope,
     logger: KaliumLogger,
 ) : SyncStateObserver {
 
@@ -105,7 +105,8 @@ internal class SyncStateObserverImpl(
     override val syncState = mutableSyncState.asStateFlow()
     private val logger by lazy { logger.withFeatureId(SYNC) }
 
-    init {
+    /** Starts publishing the sync state. Until then it stays [SyncState.Waiting]. */
+    fun start() {
         syncScope.launch { emitSyncStatus() }
     }
 

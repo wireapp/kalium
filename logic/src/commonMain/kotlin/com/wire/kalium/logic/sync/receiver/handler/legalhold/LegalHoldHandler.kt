@@ -63,6 +63,8 @@ import kotlin.time.Instant
 import kotlin.time.Duration.Companion.milliseconds
 
 internal interface LegalHoldHandler {
+    /** Starts handling, once sync is live, the conversations that messages changed during sync. */
+    fun start()
     suspend fun recoverPendingTransitions()
     suspend fun handleEnable(legalHoldEnabled: Event.User.LegalHoldEnabled): Either<CoreFailure, Unit>
     suspend fun handleDisable(legalHoldDisabled: Event.User.LegalHoldDisabled): Either<CoreFailure, Unit>
@@ -128,9 +130,9 @@ internal class LegalHoldHandlerImpl internal constructor(
     //        If this is intentional, the `scope.launch` and `bufferedUpdatedConversationIds` should live
     //        In a different class, so we have an entity responsible for scheduling work, and another for performing it.
     private val bufferedUpdatedConversationIds =
-        TriggerBuffer<ConversationId>(observeSyncState().distinctUntilChanged().map { it == SyncState.Live }, scope)
+        TriggerBuffer<ConversationId>(observeSyncState().distinctUntilChanged().map { it == SyncState.Live })
 
-    init {
+    override fun start() {
         scope.launch {
             bufferedUpdatedConversationIds.observe()
                 .collect { handleUpdatedConversations(it) }

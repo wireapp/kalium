@@ -160,7 +160,7 @@ class LegalHoldUserRecoveryTest {
         return LegalHoldHandlerImpl(OWNER, mock<FetchUsersClientsFromRemoteUseCase>(), mock<ObserveLegalHoldStateForUserUseCase>(),
             members, config, conversations, notices, LegalHoldTransitionJournal(db.metadataDAO),
             LegalHoldUserTransitionJournal(db.metadataDAO), clients,
-            object : ObserveSyncStateUseCase { override fun invoke() = flowOf(SyncState.GatheringPendingEvents) }, CoroutineScope(SupervisorJob()))
+            object : ObserveSyncStateUseCase { override fun invoke() = flowOf(SyncState.GatheringPendingEvents) }, CoroutineScope(SupervisorJob())).also { it.start() }
     }
 
     private fun clients(user: QualifiedID, enabled: Boolean) = listOf(InsertClientParam(user.toDao(), "phone",

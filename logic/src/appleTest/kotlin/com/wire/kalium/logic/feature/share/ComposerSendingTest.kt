@@ -87,7 +87,7 @@ class ComposerSendingTest {
         val incremental = InMemoryIncrementalSyncRepository(kaliumLogger)
         val sending = ComposerSending(
             messages = lazy { error("Waiting for sync must not initialize the composer") },
-            syncStateObserver = SyncStateObserverImpl(slowSync, incremental, scope, kaliumLogger),
+            syncStateObserver = SyncStateObserverImpl(slowSync, incremental, scope, kaliumLogger).also { it.start() },
             cells = lazy { error("Waiting for sync must not initialize Cells") },
             conversations = mock<com.wire.kalium.logic.data.conversation.ConversationRepository>(),
         )

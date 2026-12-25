@@ -1080,7 +1080,7 @@ class LegalHoldHandlerTest {
                 observeSyncState = observeSyncState,
                 sessionScope = CoroutineScope(SupervisorJob()),
                 kaliumDispatcher = testDispatchers,
-            )
+            ).also { it.start() }
         }
 
         suspend fun withDeleteLegalHoldSuccess() = apply {

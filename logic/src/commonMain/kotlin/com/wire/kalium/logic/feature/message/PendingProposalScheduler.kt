@@ -76,6 +76,8 @@ internal interface PendingProposalScheduler {
      */
     suspend fun scheduleCommit(groupID: GroupID, date: Instant)
 
+    /** Starts committing the scheduled proposals that are due, whenever sync is live. */
+    fun start()
 }
 
 @Suppress("LongParameterList") // Reuses the account owner and its durable proposal store.
@@ -96,7 +98,7 @@ internal class PendingProposalSchedulerImpl(
     private val dispatcher = kaliumDispatcher.default.limitedParallelism(1)
     private val commitPendingProposalsScope = CoroutineScope(parentContext + dispatcher)
 
-    init {
+    override fun start() {
         commitPendingProposalsScope.launch {
             incrementalSyncRepository.incrementalSyncState.collectLatest { syncState ->
                 ensureActive()
