@@ -18,8 +18,11 @@
 package com.wire.kalium.logic.feature.auth
 
 import co.touchlab.stately.collections.ConcurrentMutableList
+import com.wire.kalium.common.logger.kaliumLogger
 import com.wire.kalium.logic.data.logout.LogoutReason
 import com.wire.kalium.logic.data.user.UserId
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 
 /**
  * This manager is used to register callbacks that will be called when a user session is being logged out.
@@ -37,7 +40,19 @@ internal class LogoutCallbackManagerImpl : LogoutCallbackManager, LogoutCallback
     private val callbacks = ConcurrentMutableList<LogoutCallback>()
     override fun register(callback: LogoutCallback) { callbacks.add(callback) }
     override fun unregister(callback: LogoutCallback) { callbacks.remove(callback) }
-    override suspend fun invoke(userId: UserId, reason: LogoutReason) { callbacks.forEach { it(userId, reason) } }
+
+    /** Every callback runs: the account is logged out already, so one that fails must not keep the others from cleaning up. */
+    @Suppress("TooGenericExceptionCaught")
+    override suspend fun invoke(userId: UserId, reason: LogoutReason) {
+        callbacks.block { it.toList() }.forEach { callback ->
+            try {
+                callback(userId, reason)
+            } catch (failure: Exception) {
+                currentCoroutineContext().ensureActive()
+                kaliumLogger.e("A logout callback failed", failure)
+            }
+        }
+    }
 }
 
 public interface LogoutCallback {
