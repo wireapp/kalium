@@ -89,12 +89,14 @@ internal class AuthenticatedNetworkClient(
  * Serialization, and Content Negotiation.
  */
 internal class UnauthenticatedNetworkClient(
-    engine: HttpClientEngine,
+    newEngine: () -> HttpClientEngine,
     backendLinks: ServerConfigDTO,
     wireClientInfo: WireClientInfo? = null,
 ) {
-    val httpClient: HttpClient = provideBaseHttpClient(engine, kaliumLogger) {
-        installWireDefaultRequest(backendLinks, wireClientInfo)
+    val httpClient: HttpClient by lazy {
+        provideBaseHttpClient(newEngine(), kaliumLogger) {
+            installWireDefaultRequest(backendLinks, wireClientInfo)
+        }
     }
 }
 

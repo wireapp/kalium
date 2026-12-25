@@ -41,15 +41,15 @@ interface ServerConfigApi {
 }
 
 class ServerConfigApiImpl internal constructor(
-    private val httpClient: HttpClient
+    private val httpClient: () -> HttpClient
 ) : ServerConfigApi {
 
     internal constructor(unauthenticatedNetworkClient: UnauthenticatedNetworkClient) : this(
-        httpClient = unauthenticatedNetworkClient.httpClient
+        httpClient = { unauthenticatedNetworkClient.httpClient }
     )
 
     internal constructor(unboundNetworkClient: UnboundNetworkClient) : this(
-        httpClient = unboundNetworkClient.httpClient
+        httpClient = { unboundNetworkClient.httpClient }
     )
 
     /**
@@ -58,7 +58,7 @@ class ServerConfigApiImpl internal constructor(
      */
     override suspend fun fetchServerConfig(serverConfigUrl: String): NetworkResponse<ServerConfigDTO.Links> =
         wrapRequest<String> {
-            httpClient.get {
+            httpClient().get {
                 accept(ContentType.Text.Plain)
                 setUrl(Url(serverConfigUrl))
             }

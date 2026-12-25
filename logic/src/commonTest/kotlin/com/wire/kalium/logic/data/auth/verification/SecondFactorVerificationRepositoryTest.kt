@@ -161,6 +161,15 @@ class SecondFactorVerificationRepositoryTest {
         }
     }
 
+    @Test
+    fun givenAnotherBackend_whenGettingVerificationCode_thenShouldReturnNull() = runTest {
+        val codes = VerificationCodeStorage()
+        val api = mock<VerificationCodeApi>()
+        SecondFactorVerificationRepositoryImpl(api, "one", codes).storeVerificationCode(EMAIL, "111")
+
+        assertNull(SecondFactorVerificationRepositoryImpl(api, "two", codes).getStoredVerificationCode(EMAIL))
+    }
+
     private class Arrangement {
         val verificationCodeApi = mock<VerificationCodeApi>(mode = MockMode.autoUnit)
 
@@ -183,7 +192,7 @@ class SecondFactorVerificationRepositoryTest {
         }
 
         fun arrange(): Pair<Arrangement, SecondFactorVerificationRepository> =
-            this to SecondFactorVerificationRepositoryImpl(verificationCodeApi)
+            this to SecondFactorVerificationRepositoryImpl(verificationCodeApi, "server", VerificationCodeStorage())
 
     }
 

@@ -17,7 +17,6 @@
  */
 package com.wire.kalium.logic.data.auth.verification
 
-import co.touchlab.stately.collections.ConcurrentMutableMap
 import com.wire.kalium.common.error.NetworkFailure
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.error.wrapApiRequest
@@ -56,13 +55,11 @@ internal interface SecondFactorVerificationRepository {
     )
 }
 
-private typealias Email = String
-
 internal class SecondFactorVerificationRepositoryImpl(
-    private val verificationCodeApi: VerificationCodeApi
+    private val verificationCodeApi: VerificationCodeApi,
+    private val serverConfigId: String,
+    private val verificationCodes: VerificationCodeStorage,
 ) : SecondFactorVerificationRepository {
-
-    private val verificationCodeStorage = ConcurrentMutableMap<Email, String>()
 
     override suspend fun requestVerificationCode(
         email: String,
@@ -77,14 +74,12 @@ internal class SecondFactorVerificationRepositoryImpl(
     }
 
     override fun storeVerificationCode(email: String, verificationCode: String) {
-        verificationCodeStorage[email.lowercase()] = verificationCode
+        verificationCodes.store(serverConfigId, email, verificationCode)
     }
 
-    override fun getStoredVerificationCode(email: String): String? {
-        return verificationCodeStorage[email.lowercase()]
-    }
+    override fun getStoredVerificationCode(email: String): String? = verificationCodes.get(serverConfigId, email)
 
     override suspend fun clearStoredVerificationCode(email: String) {
-        verificationCodeStorage.remove(email.lowercase())
+        verificationCodes.clear(serverConfigId, email)
     }
 }
