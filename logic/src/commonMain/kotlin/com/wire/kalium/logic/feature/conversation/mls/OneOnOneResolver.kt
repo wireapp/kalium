@@ -45,6 +45,7 @@ import com.wire.kalium.logic.feature.protocol.OneOnOneProtocolSelector
 import com.wire.kalium.network.exceptions.KaliumException
 import com.wire.kalium.network.exceptions.isTooManyRequests
 import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.OptionalBinding
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -109,9 +110,9 @@ internal class OneOnOneResolverImpl(
     private val pendingActionsRepository: PendingActionsRepository,
     private val conversationRepository: ConversationRepository,
     private val mlsConversationRepository: MLSConversationRepository,
-    private val maxConcurrentResolutions: Int = DEFAULT_MAX_CONCURRENT_RESOLUTIONS,
-    private val maxThrottleRetries: Int = DEFAULT_MAX_THROTTLE_RETRIES,
-    private val throttleRetryDelayMs: Long = DEFAULT_THROTTLE_RETRY_DELAY_MS,
+    @OptionalBinding private val maxConcurrentResolutions: Int = DEFAULT_MAX_CONCURRENT_RESOLUTIONS,
+    @OptionalBinding private val maxThrottleRetries: Int = DEFAULT_MAX_THROTTLE_RETRIES,
+    @OptionalBinding private val throttleRetryDelayMs: Long = DEFAULT_THROTTLE_RETRY_DELAY_MS,
 ) : OneOnOneResolver {
 
     override suspend fun resolveAllOneOnOneConversations(

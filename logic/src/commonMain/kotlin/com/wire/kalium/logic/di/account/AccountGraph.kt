@@ -90,6 +90,7 @@ import dev.zacsweers.metro.Includes
     AccountScope::class,
     bindingContainers = [
         IdentityBindings::class,
+        MapperBindings::class,
         StorageBindings::class,
         NetworkBindings::class,
         CryptoBindings::class,
