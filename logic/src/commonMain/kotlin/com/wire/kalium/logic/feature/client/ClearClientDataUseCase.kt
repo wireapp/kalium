@@ -28,9 +28,11 @@ import com.wire.kalium.common.functional.onSuccess
 import com.wire.kalium.common.logger.kaliumLogger
 import com.wire.kalium.common.error.wrapProteusRequest
 import com.wire.kalium.common.error.wrapMLSRequest
+import com.wire.kalium.logic.di.account.AccountScope
 import com.wire.kalium.util.KaliumDispatcher
 import com.wire.kalium.util.KaliumDispatcherImpl
 import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.withContext
 
 /**
@@ -42,6 +44,7 @@ internal interface ClearClientDataUseCase {
 }
 
 @Inject
+@SingleIn(AccountScope::class)
 internal class ClearClientDataUseCaseImpl internal constructor(
     private val mlsClientProvider: MLSClientProvider,
     private val proteusClientProvider: ProteusClientProvider,

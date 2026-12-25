@@ -106,7 +106,7 @@ internal interface IncomingMessageBindings {
             idMapper: IdMapper,
         ): ProteusMessageUnpacker = ProteusMessageUnpackerImpl(selfUserId, protoContentMapper, idMapper)
 
-        @Provides fun messageContentEncoder(): MessageContentEncoder = MessageContentEncoder()
+        @Provides @SingleIn(AccountScope::class) fun messageContentEncoder(): MessageContentEncoder = MessageContentEncoder()
         @Provides @SingleIn(AccountScope::class) fun validateAssetFileType(): ValidateAssetFileTypeUseCase =
             ValidateAssetFileTypeUseCaseImpl()
 

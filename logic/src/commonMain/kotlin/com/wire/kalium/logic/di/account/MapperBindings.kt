@@ -54,10 +54,8 @@ import com.wire.kalium.logic.data.service.ServiceMapper
 import com.wire.kalium.logic.data.session.SessionRepository
 import com.wire.kalium.logic.data.team.TeamMapper
 import com.wire.kalium.logic.data.user.AvailabilityStatusMapper
-import com.wire.kalium.logic.data.user.ConnectionStateMapper
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.data.user.UserMapper
-import com.wire.kalium.logic.data.user.type.DomainUserTypeMapper
 import com.wire.kalium.logic.data.user.type.UserEntityTypeMapper
 import com.wire.kalium.logic.di.MapperProvider
 import dev.zacsweers.metro.BindingContainer
@@ -69,9 +67,7 @@ internal object MapperBindings {
     @Provides @SingleIn(AccountScope::class) fun idMapper(): IdMapper = MapperProvider.idMapper()
     @Provides @SingleIn(AccountScope::class) fun availabilityStatusMapper(): AvailabilityStatusMapper =
         MapperProvider.availabilityStatusMapper()
-    @Provides @SingleIn(AccountScope::class) fun connectionStateMapper(): ConnectionStateMapper = MapperProvider.connectionStateMapper()
     @Provides @SingleIn(AccountScope::class) fun userMapper(): UserMapper = MapperProvider.userMapper()
-    @Provides @SingleIn(AccountScope::class) fun userTypeMapper(): DomainUserTypeMapper = MapperProvider.userTypeMapper()
     @Provides @SingleIn(AccountScope::class) fun teamMapper(): TeamMapper = MapperProvider.teamMapper()
     @Provides @SingleIn(AccountScope::class) fun messageMapper(@SelfUserId selfUserId: UserId): MessageMapper =
         MapperProvider.messageMapper(selfUserId)

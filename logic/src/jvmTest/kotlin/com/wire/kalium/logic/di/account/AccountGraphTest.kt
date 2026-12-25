@@ -31,6 +31,7 @@ import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.di.RootPathsProvider
 import com.wire.kalium.logic.feature.connection.ConnectionScope
 import com.wire.kalium.logic.featureFlags.KaliumConfigs
+import com.wire.kalium.logic.runtime.AccountResources
 import com.wire.kalium.logic.util.stubs.newServerConfig
 import com.wire.kalium.network.api.model.UserId as UserIdDTO
 import com.wire.kalium.persistence.db.PlatformDatabaseData
@@ -112,13 +113,17 @@ class AccountGraphTest {
         graph.callManager
         graph.sendMultipartMessage
 
-        assertEquals(emptyList(), (runtime.unusedLazies() + runtime.resources.unusedLazies()))
+        val runtimeObjects = runtime.lazies()
+        val resources = runtime.javaClass.declaredFields.single { it.type == AccountResources::class.java }
+            .also { it.isAccessible = true }.get(runtime).lazies()
+        assertEquals(setOf("backgroundWork", "syncExecutor", "cells", "callManager"), runtimeObjects.keys)
+        assertEquals(setOf("proteusClientProvider", "mlsClientProvider", "network", "storage"), resources.keys)
+        assertEquals(emptySet(), (runtimeObjects + resources).filterValues { !it.isInitialized() }.keys)
     }
 
-    private fun Any.unusedLazies(): List<String> = javaClass.declaredFields
+    private fun Any.lazies(): Map<String, Lazy<*>> = javaClass.declaredFields
         .filter { it.type == Lazy::class.java }
-        .filterNot { field -> field.isAccessible = true; (field.get(this) as Lazy<*>).isInitialized() }
-        .map { it.name }
+        .associate { field -> field.name to field.also { it.isAccessible = true }.get(this) as Lazy<*> }
 
     @Test
     fun givenTheBackgroundWork_whenCreatingIt_thenItWaitsToBeStarted() = runTest {

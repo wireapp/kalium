@@ -116,9 +116,7 @@ internal object StorageBindings {
     @Provides fun callDAO(storage: UserStorage): CallDAO = storage.database.callDAO
     @Provides fun receiptDAO(storage: UserStorage): ReceiptDAO = storage.database.receiptDAO
     @Provides fun reactionDAO(storage: UserStorage): ReactionDAO = storage.database.reactionDAO
-    @Provides
-    @SingleIn(AccountScope::class)
-    fun pendingSubconversationProposalDAO(storage: UserStorage): PendingSubconversationProposalDAO =
+    @Provides fun pendingSubconversationProposalDAO(storage: UserStorage): PendingSubconversationProposalDAO =
         storage.database.pendingSubconversationProposalDAO
     @Provides fun pendingDeliveryConfirmationDAO(storage: UserStorage): PendingDeliveryConfirmationDAO =
         storage.database.pendingDeliveryConfirmationDAO

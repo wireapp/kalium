@@ -47,7 +47,6 @@ internal interface SearchBindings {
     @Binds val RefreshContactStatusesUseCaseImpl.bind: RefreshContactStatusesUseCase
 
     companion object {
-        // Not scoped: it caches whether the backend federates, and nothing refreshes that.
         @Provides
         fun federatedSearchParser(sessionRepository: SessionRepository, @SelfUserId selfUserId: UserId): FederatedSearchParser =
             FederatedSearchParser(sessionRepository, selfUserId)

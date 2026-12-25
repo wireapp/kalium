@@ -36,9 +36,10 @@ legacy Android backup, belongs in that platform's `PlatformScopes`.
 
 - An internal class in `:logic` gets `@Inject`, and its interface a `@Binds` in the binding container of its area.
   `@Provides` is for public classes, types from other modules and values that need configuration. The graph lists its containers.
+- A use case goes in its area's `*UseCaseBindings` if there is one. Everything else goes in the area's other container.
 - Repositories, mappers and anything holding a mutex, cache, flow or job are `@SingleIn(AccountScope::class)`. So is any
   object that two others in the graph take: unscoped, each of them would get a copy, with its own copies of everything
-  unscoped below it. Only stateless use cases that nothing else shares are not scoped.
+  unscoped below it. What a DAO, API or global scope already keeps is passed on without a scope.
 - A type with several meanings gets a qualifier or its own type. User and conversation IDs are the same Kotlin type,
   so the account's own ID is `@SelfUserId`.
 - Building an object never starts work. An object with background work has a `start()`, or a suspending function that its
@@ -48,13 +49,14 @@ legacy Android backup, belongs in that platform's `PlatformScopes`.
 - Constructor defaults are for tests. The build requires a binding for every parameter; one that should keep its default
   in production is marked `@OptionalBinding`.
 
-`AccountGraphRulesTest` fails when an object holds state without being scoped, and `AccountGraphTest` when
-creating the graph or the background work starts something.
+`AccountGraphRulesTest` enforces the scoping rules. It reads source text, so it does not see state behind a factory call
+or a shared object that a `@Provides` function returns. `AccountGraphTest` fails when creating the graph or the background
+work starts something.
 
 ### Starting and stopping
 
 - `AccountRuntime.start()` starts the `*BackgroundWork` classes, one per area. To add a job, inject it into the class of
-  its area and start it there. Jobs run independently, and sync starts last.
+  its area, or of `AccountUpkeep` for the account itself, and start it there. Jobs run independently, and sync starts last.
 - `stopWork()` cancels the account's job first, then waits a limited time for uploads, workers and calls to end.
 - `close()` stops the work, then closes the crypto clients, the network and the database, in that order. Workers may hold
   a crypto transaction, and a transaction may be sending a request.
@@ -73,6 +75,8 @@ creating the graph or the background work starts something.
 
 Creating the scope creates nothing else, and reading a property creates only that use case and what it needs. A use case
 that holds state is `@SingleIn(AccountScope::class)`.
+
+A use case that belongs to no area is a property of `AccountGraph`, read by a `get()` on `UserSessionScope`.
 
 All accessors share the graph's namespace. If two scopes use one name for different types, the build fails; give one
 internal accessor a more specific name and keep the public one.

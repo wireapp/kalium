@@ -18,32 +18,61 @@
 package com.wire.kalium.logic.architecture
 
 import com.lemonappdev.konsist.api.Konsist
+import com.lemonappdev.konsist.api.declaration.KoClassDeclaration
 import com.lemonappdev.konsist.api.verify.assertTrue
 import kotlin.test.Test
 
-/** Without a scope, everyone who asks for the object gets their own copy of its lock, cache or job. */
+/** Without a scope, everyone who asks for the object gets their own copy of it, of its state, and of what it takes. */
 class AccountGraphRulesTest {
     private val production = Konsist.scopeFromProduction()
-    private val statefulClasses = production.classes()
-        .filter { clazz -> clazz.properties(includeNested = false).any { STATE.containsMatchIn(it.text) } }
+    private val injectedClasses = production.classes().filter { it.hasAnnotationWithName("Inject") }
+    private val providers = production.functions().filter { it.hasAnnotationWithName("Provides") }
+
+    private val classesWithOwnState = production.classes().filter { clazz -> clazz.anyPropertyText { STATE.containsMatchIn(it) } }.toSet()
+    private val statefulClasses = classesWithOwnState +
+        production.classes().filter { clazz -> clazz.anyPropertyText { it.constructsAnyOf(classesWithOwnState) } }
 
     @Test
     fun injectedClassesThatHoldStateExistOncePerAccount() {
-        statefulClasses
-            .filter { it.hasAnnotationWithName("Inject") }
-            .assertTrue { it.hasAnnotationWithName("SingleIn") }
+        injectedClasses.filter { it in statefulClasses }.assertOncePerAccount()
     }
 
     @Test
     fun providedObjectsThatHoldStateExistOncePerAccount() {
-        val statefulNames = statefulClasses.map { it.name }.toSet()
-        production.functions()
-            .filter { it.hasAnnotationWithName("Provides") }
-            .filter { function -> CONSTRUCTOR_CALL.findAll(function.text).any { it.groupValues[1] in statefulNames } }
-            .assertTrue { it.hasAnnotationWithName("SingleIn") }
+        providers.filter { it.text.constructsAnyOf(statefulClasses) }.assertTrue { it.hasAnnotationWithName("SingleIn") }
+    }
+
+    @Test
+    fun repositoriesExistOncePerAccount() {
+        injectedClasses.filter { REPOSITORY.containsMatchIn(it.name) }.assertOncePerAccount()
+    }
+
+    @Test
+    fun injectedClassesThatOthersShareExistOncePerAccount() {
+        val boundTypes = production.properties()
+            .filter { it.hasAnnotationWithName("Binds") }
+            .groupBy({ it.receiverType?.name }, { it.text.substringAfterLast(": ") })
+        val consumers = (injectedClasses.flatMap { it.primaryConstructor?.parameters.orEmpty() } + providers.flatMap { it.parameters })
+            .groupingBy { it.type.name.removePrefix("Lazy<").trimEnd('>', '?') }
+            .eachCount()
+
+        injectedClasses
+            .filter { clazz -> (boundTypes[clazz.name].orEmpty() + clazz.name).sumOf { consumers[it] ?: 0 } > 1 }
+            .assertOncePerAccount()
+    }
+
+    private fun List<KoClassDeclaration>.assertOncePerAccount() = assertTrue { it.hasAnnotationWithName("SingleIn") }
+
+    private fun KoClassDeclaration.anyPropertyText(predicate: (String) -> Boolean) =
+        properties(includeNested = false).any { predicate(it.text) }
+
+    private fun String.constructsAnyOf(classes: Collection<KoClassDeclaration>): Boolean {
+        val names = classes.map { it.name }
+        return CONSTRUCTOR_CALL.findAll(this).any { it.groupValues[1] in names }
     }
 
     private companion object {
+        val REPOSITORY = Regex("(Repository|RepositoryImpl|DataSource)$")
         val CONSTRUCTOR_CALL = Regex("""\b([A-Z]\w+)\(""")
         val STATE = Regex(
             """\bvar\b|\b(Mutex|Semaphore|Atomic\w+|CompletableDeferred)\b.*\(|\bMutable(State|Shared)Flow\b|""" +
