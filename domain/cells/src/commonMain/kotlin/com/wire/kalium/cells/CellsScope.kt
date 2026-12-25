@@ -173,12 +173,14 @@ import com.wire.kalium.persistence.dao.messageattachment.MessageAttachmentDraftD
 import com.wire.kalium.persistence.dao.publiclink.PublicLinkDao
 import com.wire.kalium.persistence.dao.UserConfigDAO
 import com.wire.kalium.persistence.dao.member.MemberDAO
+import com.wire.kalium.util.InternalKaliumApi
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpRedirect
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.cancel
 import okio.FileSystem
 import okio.SYSTEM
 import kotlin.coroutines.CoroutineContext
@@ -287,13 +289,24 @@ public class CellsScope(
         )
     }
 
-    public val uploadCoordinator: CellUploadCoordinator by lazy {
+    private val uploadCoordinatorLazy = lazy {
         CellUploadCoordinatorImpl(
             uploadManager = uploadManager,
             cellsRepository = cellsRepository,
             scope = this,
             networkStateObserver = networkStateObserver,
         )
+    }
+    public val uploadCoordinator: CellUploadCoordinator by uploadCoordinatorLazy
+
+    /** Cancels everything that runs in this scope, and the uploads if there ever were any. */
+    @InternalKaliumApi
+    public fun stop() {
+        if (uploadCoordinatorLazy.isInitialized()) {
+            uploadCoordinator.cancelAll()
+            uploadCoordinator.dismissAll()
+        }
+        cancel()
     }
 
     private val draftUploads: CellAttachmentDraftUploadsImpl by lazy { CellAttachmentDraftUploadsImpl(this) }

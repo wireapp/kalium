@@ -123,11 +123,11 @@ internal interface MessageBindings {
         fun messageSendFailureHandler(
             recipients: ProteusRecipients,
             messageRepository: MessageRepository,
-            workScheduler: Lazy<UserSessionWorkScheduler>,
+            workScheduler: UserSessionWorkScheduler,
         ): MessageSendFailureHandler = MessageSendFailureHandlerImpl(
             recipients = recipients,
             updateMessageStatus = messageRepository::updateMessageStatus,
-            scheduleResend = { workScheduler.value.scheduleSendingOfPendingMessages() },
+            scheduleResend = workScheduler::scheduleSendingOfPendingMessages,
         )
 
         @Provides

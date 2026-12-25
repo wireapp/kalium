@@ -18,12 +18,6 @@
 
 package com.wire.kalium.logic.di.account
 
-import com.wire.kalium.cells.CellsScope
-import com.wire.kalium.cells.domain.MessageAttachmentDraftRepository
-import com.wire.kalium.cells.domain.usecase.DeleteMessageAttachmentsUseCase
-import com.wire.kalium.cells.domain.usecase.GetMessageAttachmentsUseCase
-import com.wire.kalium.cells.domain.usecase.PublishAttachmentsUseCase
-import com.wire.kalium.cells.domain.usecase.RemoveAttachmentDraftsUseCase
 import com.wire.kalium.logic.GlobalKaliumScope
 import com.wire.kalium.logic.feature.asset.AudioNormalizedLoudnessBuilder
 import com.wire.kalium.logic.feature.asset.GetAssetMessageTransferStatusUseCase
@@ -86,23 +80,6 @@ internal interface AssetMessageBindings {
             globalScope.audioNormalizedLoudnessBuilder
 
         @Provides
-        fun audioNormalizedLoudnessScheduler(workScheduler: Lazy<UserSessionWorkScheduler>): AudioNormalizedLoudnessScheduler =
-            workScheduler.value
-
-        @Provides
-        fun messageAttachmentDraftRepository(cells: Lazy<CellsScope>): MessageAttachmentDraftRepository =
-            cells.value.messageAttachmentsDraftRepository
-
-        @Provides
-        fun getMessageAttachments(cells: Lazy<CellsScope>): GetMessageAttachmentsUseCase = cells.value.getMessageAttachmentsUseCase
-
-        @Provides
-        fun publishAttachments(cells: Lazy<CellsScope>): PublishAttachmentsUseCase = cells.value.publishAttachments
-
-        @Provides
-        fun removeAttachmentDrafts(cells: Lazy<CellsScope>): RemoveAttachmentDraftsUseCase = cells.value.removeAttachments
-
-        @Provides
-        fun deleteMessageAttachments(cells: Lazy<CellsScope>): DeleteMessageAttachmentsUseCase = cells.value.deleteAttachmentsUseCase
+        fun audioNormalizedLoudnessScheduler(workScheduler: UserSessionWorkScheduler): AudioNormalizedLoudnessScheduler = workScheduler
     }
 }

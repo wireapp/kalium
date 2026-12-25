@@ -200,7 +200,7 @@ public class WrapperWorkerFactory(
         if (conversationId == null || messageId == null) {
             throw IllegalArgumentException("Missing parameters for ${AudioNormalizedLoudnessWorker.NAME}")
         } else {
-            sessionScope.buildAudioNormalizedLoudnessWorker(conversationId, messageId)
+            sessionScope.audioNormalizedLoudnessWorkerFactory.create(conversationId, messageId)
         }
     }
 

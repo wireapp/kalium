@@ -18,7 +18,6 @@
 
 package com.wire.kalium.logic.di.account
 
-import com.wire.kalium.cells.CellsScope
 import com.wire.kalium.common.functional.getOrFail
 import com.wire.kalium.logic.CoreLogic
 import com.wire.kalium.logic.configuration.ClientConfigImpl
@@ -32,7 +31,6 @@ import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.di.RootPathsProvider
 import com.wire.kalium.logic.feature.connection.ConnectionScope
 import com.wire.kalium.logic.featureFlags.KaliumConfigs
-import com.wire.kalium.logic.sync.UserSessionWorkScheduler
 import com.wire.kalium.logic.util.stubs.newServerConfig
 import com.wire.kalium.network.api.model.UserId as UserIdDTO
 import com.wire.kalium.persistence.db.PlatformDatabaseData
@@ -159,10 +157,6 @@ class AccountGraphTest {
             resourceAccess = null,
             coreCryptoCentralFactory = { _, _ -> error("Not expected to open CoreCrypto") },
         ),
-        object : UnmigratedAccountParts {
-            override val workScheduler: UserSessionWorkScheduler get() = error("Not expected to schedule work")
-            override val cells: CellsScope get() = error("Not expected to open cells")
-        },
     )
 
     private suspend fun storeAccount() {

@@ -18,6 +18,7 @@
 
 package com.wire.kalium.logic.di.account
 
+import com.wire.kalium.logic.GlobalKaliumScope
 import com.wire.kalium.logic.data.id.SelfTeamIdProvider
 import com.wire.kalium.common.functional.getOrNull
 import com.wire.kalium.logger.KaliumLogger
@@ -113,10 +114,13 @@ import com.wire.kalium.persistence.db.UserDatabaseBuilder
 import com.wire.kalium.userstorage.di.PlatformUserStorageProperties
 import com.wire.kalium.util.DebugKaliumApi
 import com.wire.kalium.util.DelicateKaliumApi
+import com.wire.kalium.work.LongWorkScope
 import dev.zacsweers.metro.BindingContainer
 import dev.zacsweers.metro.Binds
 import dev.zacsweers.metro.Provides
 import dev.zacsweers.metro.SingleIn
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.map
 import okio.Path.Companion.toPath
 
 @OptIn(DelicateKaliumApi::class, DebugKaliumApi::class)
@@ -254,13 +258,30 @@ internal interface SyncBindings {
 
         @Provides
         @SingleIn(AccountScope::class)
+        fun workScheduler(
+            @SelfUserId selfUserId: UserId,
+            @AccountCoroutineScope scope: CoroutineScope,
+            userConfigSyncWorker: Lazy<UserConfigSyncWorker>,
+            globalScope: GlobalKaliumScope,
+        ): UserSessionWorkScheduler =
+            globalScope.workSchedulerProvider.userSessionWorkScheduler(selfUserId, scope, userConfigSyncWorker)
+
+        @Provides
+        @SingleIn(AccountScope::class)
+        fun longWork(@AccountCoroutineScope scope: CoroutineScope, slowSyncRepository: SlowSyncRepository): LongWorkScope = LongWorkScope(
+            userScopeProvider = { scope },
+            isSlowSyncOngoingFlowProvider = { slowSyncRepository.slowSyncStatus.map { it is SlowSyncStatus.Ongoing } },
+        )
+
+        @Provides
+        @SingleIn(AccountScope::class)
         fun incrementalSyncManager(
             worker: IncrementalSyncWorker,
             incrementalSyncRepository: IncrementalSyncRepository,
             recoveryHandler: IncrementalSyncRecoveryHandler,
             networkStateObserver: NetworkStateObserver,
             logger: KaliumLogger,
-            workScheduler: Lazy<UserSessionWorkScheduler>,
+            workScheduler: UserSessionWorkScheduler,
             retryController: SyncRetryController,
         ): IncrementalSyncManager = IncrementalSyncManager(
             incrementalSyncWorker = worker,

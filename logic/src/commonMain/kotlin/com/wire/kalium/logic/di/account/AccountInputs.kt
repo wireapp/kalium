@@ -18,7 +18,6 @@
 
 package com.wire.kalium.logic.di.account
 
-import com.wire.kalium.cells.CellsScope
 import com.wire.kalium.cryptography.CoreCryptoCentral
 import com.wire.kalium.logic.GlobalKaliumScope
 import com.wire.kalium.logic.configuration.ClientConfig
@@ -31,7 +30,6 @@ import com.wire.kalium.logic.feature.auth.LogoutCallback
 import com.wire.kalium.logic.feature.call.GlobalCallManager
 import com.wire.kalium.logic.featureFlags.KaliumConfigs
 import com.wire.kalium.logic.sync.SyncShutdownCoordinator
-import com.wire.kalium.logic.sync.UserSessionWorkScheduler
 import com.wire.kalium.network.NetworkStateObserver
 import com.wire.kalium.persistence.db.GlobalDatabaseBuilder
 import com.wire.kalium.persistence.kmmSettings.GlobalPrefProvider
@@ -71,13 +69,4 @@ internal class UserAgent(val value: String)
 
 internal fun interface CoreCryptoCentralFactory {
     suspend fun open(rootDir: String, passphrase: ByteArray): CoreCryptoCentral
-}
-
-/**
- * Parts that `UserSessionScope` still builds itself. Each one leaves this interface when its area moves into the graph.
- * Inject them as [Lazy]: the session may still be under construction, and reading one can call back into the graph.
- */
-internal interface UnmigratedAccountParts {
-    val workScheduler: UserSessionWorkScheduler
-    val cells: CellsScope
 }

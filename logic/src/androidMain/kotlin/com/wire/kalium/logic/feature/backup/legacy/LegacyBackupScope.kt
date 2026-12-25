@@ -27,7 +27,6 @@ import com.wire.kalium.logic.feature.UserSessionScope
 import com.wire.kalium.logic.feature.backup.VerifyBackupUseCase
 import com.wire.kalium.logic.feature.backup.VerifyBackupUseCaseImpl
 import com.wire.kalium.logic.util.SecurityHelper
-import com.wire.kalium.logic.util.SecurityHelperImpl
 import com.wire.kalium.persistence.backup.legacy.legacyDatabaseExporter
 import com.wire.kalium.persistence.backup.legacy.legacyDatabaseImporter
 import com.wire.kalium.userstorage.di.UserStorage
@@ -39,14 +38,7 @@ import com.wire.kalium.userstorage.di.UserStorage
  * while the cross-platform backup is not enabled. Use `UserSessionScope.multiPlatformBackup` for anything new.
  */
 public val UserSessionScope.legacyBackup: LegacyBackupScope
-    get() = LegacyBackupScope(
-        userId = userId,
-        clientIdProvider = clientIdProvider,
-        userRepository = userRepository,
-        kaliumFileSystem = kaliumFileSystem,
-        userStorage = userStorage,
-        securityHelper = SecurityHelperImpl(globalPreferences.passphraseStorage),
-    )
+    get() = platformScopes.legacyBackup
 
 @Suppress("LongParameterList")
 public class LegacyBackupScope internal constructor(

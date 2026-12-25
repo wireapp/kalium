@@ -19,17 +19,20 @@ package com.wire.kalium.work
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
+import com.wire.kalium.util.InternalKaliumApi
 
 public class LongWorkScope(
-    userScopeProvider: () -> CoroutineScope,
-    isSlowSyncOngoingFlowProvider: () -> Flow<Boolean>
+    private val userScopeProvider: () -> CoroutineScope,
+    private val isSlowSyncOngoingFlowProvider: () -> Flow<Boolean>
 ) {
     private val repository = InMemoryWorkRepository()
 
     public val observeWorkStatus: ObserveWorkStatusUseCase = ObserveWorkStatusUseCase(repository)
     public val observeNewWorks: ObserveNewWorkUseCase = ObserveNewWorkUseCase(repository)
 
-    init {
+    /** Starts tracking long work. Call it once, when the account starts. */
+    @InternalKaliumApi
+    public fun startMonitoring() {
         InitialSyncWorkMonitor(userScopeProvider(), isSlowSyncOngoingFlowProvider(), repository).startMonitoring()
     }
 }

@@ -31,7 +31,6 @@ import androidx.work.WorkManager
 import com.wire.kalium.logic.GlobalKaliumScope
 import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.user.UserId
-import com.wire.kalium.logic.feature.UserSessionScope
 import com.wire.kalium.logic.sync.periodic.MeetingOccurrencesSyncWorker
 import com.wire.kalium.logic.sync.periodic.UpdateApiVersionsWorker
 import com.wire.kalium.logic.sync.periodic.UserConfigSyncWorker
@@ -41,6 +40,7 @@ import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.DateTimeUnit
+import kotlinx.coroutines.CoroutineScope
 import kotlin.time.Instant
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
@@ -58,8 +58,11 @@ internal actual class WorkSchedulerProviderImpl(private val appContext: Context)
     actual override fun globalWorkScheduler(scope: GlobalKaliumScope): GlobalWorkScheduler =
         GlobalWorkSchedulerImpl(appContext, scope)
 
-    actual override fun userSessionWorkScheduler(scope: UserSessionScope): UserSessionWorkScheduler =
-        UserSessionWorkSchedulerImpl(appContext, scope)
+    actual override fun userSessionWorkScheduler(
+        userId: UserId,
+        scope: CoroutineScope,
+        userConfigSyncWorker: Lazy<UserConfigSyncWorker>,
+    ): UserSessionWorkScheduler = UserSessionWorkSchedulerImpl(appContext, userId, scope)
 }
 
 internal actual class GlobalWorkSchedulerImpl(
@@ -84,9 +87,9 @@ internal actual class GlobalWorkSchedulerImpl(
 
 internal actual open class UserSessionWorkSchedulerImpl(
     private val appContext: Context,
-    actual override val scope: UserSessionScope,
+    private val userId: UserId,
+    private val scope: CoroutineScope,
 ) : UserSessionWorkScheduler {
-    val userId: UserId get() = scope.userId
 
     actual override fun scheduleSendingOfPendingMessages() {
         notifyPendingMessagesForegroundSync(PendingMessagesForegroundSync.ACTION_SENDING_OF_PENDING_MESSAGES_SCHEDULED)

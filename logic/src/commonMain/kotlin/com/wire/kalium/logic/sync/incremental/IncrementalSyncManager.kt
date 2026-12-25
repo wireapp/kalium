@@ -108,7 +108,7 @@ internal fun IncrementalSyncManager(
     incrementalSyncRecoveryHandler: IncrementalSyncRecoveryHandler,
     networkStateObserver: NetworkStateObserver,
     userScopedLogger: KaliumLogger,
-    userSessionWorkScheduler: Lazy<UserSessionWorkScheduler>,
+    userSessionWorkScheduler: UserSessionWorkScheduler,
     retryController: SyncRetryController = SyncRetryController(),
     exponentialDurationHelper: ExponentialDurationHelper = ExponentialDurationHelper(
         IncrementalSyncManager.MIN_RETRY_DELAY,
@@ -221,7 +221,7 @@ internal fun IncrementalSyncManager(
                             level = KaliumLogLevel.DEBUG,
                             data = mapOf("reason" to "SYNC_LIVE")
                         )
-                        userSessionWorkScheduler.value.resetBackoffForPeriodicUserConfigSync()
+                        userSessionWorkScheduler.resetBackoffForPeriodicUserConfigSync()
                         IncrementalSyncStatus.Live
                     }
                 }

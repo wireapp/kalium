@@ -36,6 +36,7 @@ kotlin {
         }
         val commonMain by getting {
             dependencies {
+                implementation(projects.core.util)
                 implementation(libs.coroutines.core)
             }
         }

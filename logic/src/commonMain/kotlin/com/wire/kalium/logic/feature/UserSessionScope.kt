@@ -20,7 +20,6 @@
 package com.wire.kalium.logic.feature
 
 import com.wire.kalium.cells.CellsScope
-import com.wire.kalium.common.functional.map
 import com.wire.kalium.logic.GlobalKaliumScope
 import com.wire.kalium.logic.configuration.ClientConfig
 import com.wire.kalium.logic.configuration.UserConfigRepository
@@ -33,7 +32,6 @@ import com.wire.kalium.logic.data.conversation.FetchConversationUseCase
 import com.wire.kalium.logic.data.conversation.resetMLSConversation.ResetMLSConversationUseCase
 import com.wire.kalium.logic.data.e2ei.E2EIRepository
 import com.wire.kalium.logic.data.event.EventRepository
-import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.id.CurrentClientIdProvider
 import com.wire.kalium.logic.data.id.FederatedIdMapper
 import com.wire.kalium.logic.data.id.QualifiedIdMapper
@@ -46,7 +44,6 @@ import com.wire.kalium.logic.di.RootPathsProvider
 import com.wire.kalium.logic.di.account.AccountGraph
 import com.wire.kalium.logic.di.account.AccountInputs
 import com.wire.kalium.logic.di.account.CoreCryptoCentralFactory
-import com.wire.kalium.logic.di.account.UnmigratedAccountParts
 import com.wire.kalium.logic.di.account.UserAgent
 import com.wire.kalium.logic.feature.analytics.AnalyticsIdentifierManager
 import com.wire.kalium.logic.feature.analytics.GetAnalyticsContactsDataUseCase
@@ -122,10 +119,8 @@ import com.wire.kalium.logic.sync.SyncExecutor
 import com.wire.kalium.logic.sync.SyncSuspension
 import com.wire.kalium.logic.sync.SyncShutdownCoordinator
 import com.wire.kalium.logic.sync.SyncStateObserver
-import com.wire.kalium.logic.sync.UserSessionWorkScheduler
 import com.wire.kalium.logic.sync.periodic.MeetingOccurrencesSyncWorker
 import com.wire.kalium.logic.sync.periodic.UserConfigSyncWorker
-import com.wire.kalium.logic.sync.receiver.asset.AudioNormalizedLoudnessWorker
 import com.wire.kalium.logic.sync.receiver.asset.AudioNormalizedLoudnessWorkerImpl
 import com.wire.kalium.logic.sync.receiving.CallPresentationRecord
 import com.wire.kalium.logic.sync.receiving.UnnotifiedMessageAlerts
@@ -138,6 +133,7 @@ import com.wire.kalium.userstorage.di.PlatformUserStorageProperties
 import com.wire.kalium.userstorage.di.UserStorage
 import com.wire.kalium.userstorage.di.UserStorageProvider
 import com.wire.kalium.util.DebugKaliumApi
+import com.wire.kalium.util.InternalKaliumApi
 import com.wire.kalium.work.LongWorkScope
 import dev.zacsweers.metro.createGraphFactory
 import io.ktor.client.HttpClient
@@ -149,13 +145,13 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.cancellation.CancellationException
 
+@OptIn(InternalKaliumApi::class)
 @Suppress("LongParameterList", "LargeClass", "TooManyFunctions")
 public class UserSessionScope internal constructor(
     userAgent: String,
@@ -207,10 +203,6 @@ public class UserSessionScope internal constructor(
             resourceAccess = resourceAccess,
             coreCryptoCentralFactory = CoreCryptoCentralFactory(coreCryptoCentralFactory),
         ),
-        object : UnmigratedAccountParts {
-            override val workScheduler get() = userSessionWorkScheduler
-            override val cells get() = this@UserSessionScope.cells
-        },
     )
 
     internal val userStorage: UserStorage = graph.userStorage
@@ -236,10 +228,7 @@ public class UserSessionScope internal constructor(
         this@UserSessionScope.coroutineContext.job.cancel()
         withTimeout(LogoutUseCaseImpl.SCOPE_DRAIN_TIMEOUT_MS) {
             if (isCellsInitialized) {
-                val uploadCoordinator = cells.uploadCoordinator
-                uploadCoordinator.cancelAll()
-                uploadCoordinator.dismissAll()
-                cells.cancel()
+                cells.stop()
             }
             this@UserSessionScope.coroutineContext.job.cancelAndJoin()
             if (isCellsInitialized) cells.coroutineContext.job.join()
@@ -352,15 +341,10 @@ public class UserSessionScope internal constructor(
 
     internal val meetingOccurrencesSyncWorker: MeetingOccurrencesSyncWorker get() = graph.meetingOccurrencesSyncWorker
 
-    internal fun buildAudioNormalizedLoudnessWorker(
-        conversationId: ConversationId,
-        messageId: String
-    ): AudioNormalizedLoudnessWorker = AudioNormalizedLoudnessWorkerImpl(
-        conversationId = conversationId,
-        messageId = messageId,
-        messageScope = messages,
-        audioNormalizedLoudnessBuilder = globalScope.audioNormalizedLoudnessBuilder
-    )
+    internal val audioNormalizedLoudnessWorkerFactory: AudioNormalizedLoudnessWorkerImpl.Factory
+        get() = graph.audioNormalizedLoudnessWorkerFactory
+
+    internal val platformScopes: PlatformScopes get() = graph.platformScopes
 
     /** Read-only progress of the current slow-sync attempt. */
     public val slowSyncStatus: StateFlow<SlowSyncStatus>
@@ -495,41 +479,15 @@ public class UserSessionScope internal constructor(
 
     public val getAnalyticsContactsData: GetAnalyticsContactsDataUseCase get() = graph.getAnalyticsContactsData
 
-    private val cellsLazy = lazy {
-        CellsScope(
-            cellsClient = cellsClient,
-            dao = with(userStorage.database) {
-                CellsScope.CellScopeDao(
-                    attachmentDraftDao = messageAttachmentDraftDao,
-                    conversationsDao = conversationDAO,
-                    attachmentsDao = messageAttachments,
-                    cellFileDao = cellFileDao,
-                    userDao = userDAO,
-                    memberDao = memberDAO,
-                    publicLinkDao = publicLinks,
-                    userConfigDAO = userConfigDAO,
-                )
-            },
-            sessionManager = graph.sessionManager,
-            accessTokenApi = graph.authenticatedNetworkContainer.accessTokenApi,
-            userId = userId,
-            networkStateObserver = networkStateObserver,
-        )
-    }
-    public val cells: CellsScope by cellsLazy
+    public val cells: CellsScope get() = graph.cells.value
 
-    public val isCellsInitialized: Boolean get() = cellsLazy.isInitialized()
-
-    internal val userSessionWorkScheduler: UserSessionWorkScheduler = globalScope.workSchedulerProvider.userSessionWorkScheduler(this)
+    public val isCellsInitialized: Boolean get() = graph.cells.isInitialized()
 
     public val resetMlsConversation: ResetMLSConversationUseCase get() = graph.resetMlsConversation
 
     public val migrateConversationToMLS: MigrateConversationToMLSUseCase get() = graph.migrateConversationToMLS
 
-    public val longWork: LongWorkScope = LongWorkScope(
-        { this },
-        { graph.slowSyncRepository.slowSyncStatus.map { it is SlowSyncStatus.Ongoing } }
-    )
+    public val longWork: LongWorkScope get() = graph.longWork
 
     public val meetings: MeetingScope = MeetingScope(graph)
 
@@ -543,6 +501,7 @@ public class UserSessionScope internal constructor(
         graph.keyPackageManager.start()
         graph.pendingProposalScheduler.start()
         graph.syncStateObserverWork.start()
+        graph.longWork.startMonitoring()
         graph.legalHoldHandler.start()
         graph.isClientAsyncNotificationsCapableProvider.start()
 
@@ -615,8 +574,8 @@ public class UserSessionScope internal constructor(
             graph.localEventManager.startProcessing()
         }
 
-        userSessionWorkScheduler.schedulePeriodicUserConfigSync()
-        userSessionWorkScheduler.schedulePeriodicMeetingOccurrencesSync()
+        graph.workScheduler.schedulePeriodicUserConfigSync()
+        graph.workScheduler.schedulePeriodicMeetingOccurrencesSync()
 
         launch {
             clientRepository.observeCurrentClientId().filterNotNull().first()
