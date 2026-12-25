@@ -23,14 +23,20 @@ import com.wire.kalium.common.logger.kaliumLogger
 import com.wire.kalium.logger.KaliumLogger.Companion.ApplicationFlow.SYNC
 import com.wire.kalium.logic.GlobalKaliumScope
 import com.wire.kalium.logic.data.id.ConversationId
-import com.wire.kalium.logic.feature.UserSessionScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import com.wire.kalium.logic.data.user.UserId
+import kotlinx.coroutines.CoroutineScope
+import com.wire.kalium.logic.sync.periodic.UserConfigSyncWorker
 import kotlin.time.Duration.Companion.days
 
 internal actual class WorkSchedulerProviderImpl : WorkSchedulerProvider {
     actual override fun globalWorkScheduler(scope: GlobalKaliumScope): GlobalWorkScheduler = GlobalWorkSchedulerImpl(scope)
-    actual override fun userSessionWorkScheduler(scope: UserSessionScope): UserSessionWorkScheduler = UserSessionWorkSchedulerImpl(scope)
+    actual override fun userSessionWorkScheduler(
+        userId: UserId,
+        scope: CoroutineScope,
+        userConfigSyncWorker: Lazy<UserConfigSyncWorker>,
+    ): UserSessionWorkScheduler = UserSessionWorkSchedulerImpl(scope, userConfigSyncWorker)
 }
 
 internal actual class GlobalWorkSchedulerImpl(
@@ -53,7 +59,8 @@ internal actual class GlobalWorkSchedulerImpl(
 }
 
 internal actual open class UserSessionWorkSchedulerImpl(
-    actual override val scope: UserSessionScope
+    private val scope: CoroutineScope,
+    private val userConfigSyncWorker: Lazy<UserConfigSyncWorker>,
 ) : UserSessionWorkScheduler {
 
     actual override fun scheduleSendingOfPendingMessages() {
@@ -71,7 +78,7 @@ internal actual open class UserSessionWorkSchedulerImpl(
     actual override fun schedulePeriodicUserConfigSync() {
         scope.launch {
             intervalFlow(1.days.inWholeMilliseconds).collect {
-                scope.userConfigSyncWorker.doWork()
+                userConfigSyncWorker.value.doWork()
             }
         }
     }

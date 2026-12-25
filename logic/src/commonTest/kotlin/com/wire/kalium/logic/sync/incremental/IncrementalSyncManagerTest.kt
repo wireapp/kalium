@@ -546,7 +546,7 @@ class IncrementalSyncManagerTest {
             networkStateObserver = networkStateObserver,
             exponentialDurationHelper = exponentialDurationHelper,
             userScopedLogger = kaliumLogger,
-            userSessionWorkScheduler = lazyOf(userSessionWorkScheduler),
+            userSessionWorkScheduler = userSessionWorkScheduler,
         )
     }
 

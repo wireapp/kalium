@@ -18,6 +18,7 @@
 
 package com.wire.kalium.logic.di.account
 
+import com.wire.kalium.cells.CellsScope
 import com.wire.kalium.logger.KaliumLogger
 import com.wire.kalium.logic.cache.CachedSelfTeamIdProvider
 import com.wire.kalium.logic.cache.SelfConversationIdProvider
@@ -51,6 +52,7 @@ import com.wire.kalium.logic.data.notification.PushTokenRepository
 import com.wire.kalium.logic.data.sync.IncrementalSyncRepository
 import com.wire.kalium.logic.data.sync.SlowSyncRepository
 import com.wire.kalium.logic.data.user.UserRepository
+import com.wire.kalium.logic.feature.PlatformScopes
 import com.wire.kalium.logic.feature.analytics.AnalyticsIdentifierManager
 import com.wire.kalium.logic.feature.analytics.GetAnalyticsContactsDataUseCase
 import com.wire.kalium.logic.feature.analytics.GetCurrentAnalyticsTrackingIdentifierUseCase
@@ -137,11 +139,13 @@ import com.wire.kalium.logic.sync.SendPendingMessagesUseCase
 import com.wire.kalium.logic.sync.SyncExecutorImpl
 import com.wire.kalium.logic.sync.SyncStateObserver
 import com.wire.kalium.logic.sync.SyncStateObserverImpl
+import com.wire.kalium.logic.sync.UserSessionWorkScheduler
 import com.wire.kalium.logic.sync.deferred.MainAppPendingDeliveryWorker
 import com.wire.kalium.logic.sync.incremental.EventProcessor
 import com.wire.kalium.logic.sync.local.LocalEventManager
 import com.wire.kalium.logic.sync.periodic.MeetingOccurrencesSyncWorker
 import com.wire.kalium.logic.sync.periodic.UserConfigSyncWorker
+import com.wire.kalium.logic.sync.receiver.asset.AudioNormalizedLoudnessWorkerImpl
 import com.wire.kalium.logic.sync.receiver.handler.legalhold.LegalHoldHandler
 import com.wire.kalium.logic.sync.receiving.CallSignalJournal
 import com.wire.kalium.logic.sync.receiving.UnnotifiedMessageAlerts
@@ -151,6 +155,7 @@ import com.wire.kalium.network.session.SessionManager
 import com.wire.kalium.userstorage.di.UserStorage
 import com.wire.kalium.util.DelicateKaliumApi
 import com.wire.kalium.util.InternalKaliumApi
+import com.wire.kalium.work.LongWorkScope
 import dev.zacsweers.metro.DependencyGraph
 import dev.zacsweers.metro.Includes
 
@@ -180,6 +185,7 @@ import dev.zacsweers.metro.Includes
         MeetingBindings::class,
         GiphyBindings::class,
         BackupBindings::class,
+        CellsBindings::class,
         ConnectionBindings::class,
         ConversationUseCaseBindings::class,
         ConversationFolderBindings::class,
@@ -284,6 +290,12 @@ internal interface AccountGraph :
     val userConfigSyncWorker: UserConfigSyncWorker
     val meetingOccurrencesSyncWorker: MeetingOccurrencesSyncWorker
 
+    val workScheduler: UserSessionWorkScheduler
+    val longWork: LongWorkScope
+    val cells: Lazy<CellsScope>
+    val audioNormalizedLoudnessWorkerFactory: AudioNormalizedLoudnessWorkerImpl.Factory
+    val platformScopes: PlatformScopes
+
     val callRepository: CallRepository
     val callManager: Lazy<CallManager>
     val callSignalJournal: CallSignalJournal
@@ -340,6 +352,6 @@ internal interface AccountGraph :
 
     @DependencyGraph.Factory
     fun interface Factory {
-        fun create(@Includes inputs: AccountInputs, @Includes unmigratedParts: UnmigratedAccountParts): AccountGraph
+        fun create(@Includes inputs: AccountInputs): AccountGraph
     }
 }
