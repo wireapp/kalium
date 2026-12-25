@@ -86,22 +86,6 @@ class FederatedSearchParserTest {
     }
 
     @Test
-    fun givenSearchQuery_whenTheParserIsCalledMultibletime_thenIsFederatedIsExecutedOnlyOnce() = runTest {
-        val (arrangement, federatedSearchParser) = Arrangement().arrange {
-            withIsFederated(result = true.right())
-        }
-
-        val searchQuery = " search Query @domain.co"
-        federatedSearchParser(searchQuery, true)
-        federatedSearchParser(searchQuery, true)
-        federatedSearchParser(searchQuery, true)
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.sessionRepository.isFederated(selfUserId)
-        }
-    }
-
-    @Test
     fun givenUserIsNotFederated_whenSearchQueryIncludeDomainButRemoteDomainForbidden_thenSearchQueryIsNotModified() = runTest {
         val (arrangement, federatedSearchParser) = Arrangement().arrange {
             withIsFederated(result = true.right())

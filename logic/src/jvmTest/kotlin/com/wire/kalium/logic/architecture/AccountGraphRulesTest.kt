@@ -21,19 +21,33 @@ import com.lemonappdev.konsist.api.Konsist
 import com.lemonappdev.konsist.api.verify.assertTrue
 import kotlin.test.Test
 
+/** Without a scope, everyone who asks for the object gets their own copy of its lock, cache or job. */
 class AccountGraphRulesTest {
+    private val production = Konsist.scopeFromProduction()
+    private val statefulClasses = production.classes()
+        .filter { clazz -> clazz.properties(includeNested = false).any { STATE.containsMatchIn(it.text) } }
 
-    /** Without a scope, everyone who asks for the object gets their own copy of its lock, cache or job. */
     @Test
     fun injectedClassesThatHoldStateExistOncePerAccount() {
-        Konsist.scopeFromProduction()
-            .classes()
-            .filter { clazz -> clazz.hasAnnotationWithName("Inject") }
-            .filter { clazz -> clazz.properties(includeNested = false).any { STATE.containsMatchIn(it.text) } }
+        statefulClasses
+            .filter { it.hasAnnotationWithName("Inject") }
+            .assertTrue { it.hasAnnotationWithName("SingleIn") }
+    }
+
+    @Test
+    fun providedObjectsThatHoldStateExistOncePerAccount() {
+        val statefulNames = statefulClasses.map { it.name }.toSet()
+        production.functions()
+            .filter { it.hasAnnotationWithName("Provides") }
+            .filter { function -> CONSTRUCTOR_CALL.findAll(function.text).any { it.groupValues[1] in statefulNames } }
             .assertTrue { it.hasAnnotationWithName("SingleIn") }
     }
 
     private companion object {
-        val STATE = Regex("""(?<!lateinit )\bvar\b|\bMutex\(|\bMutable(State|Shared)Flow\b|\b[mM]utable(Map|List|Set)|\bConcurrentMutableMap\b|\bJob\b|\bChannel<""")
+        val CONSTRUCTOR_CALL = Regex("""\b([A-Z]\w+)\(""")
+        val STATE = Regex(
+            """\bvar\b|\b(Mutex|Semaphore|Atomic\w+|CompletableDeferred)\b.*\(|\bMutable(State|Shared)Flow\b|""" +
+                """\b[mM]utable(Map|List|Set)|\bConcurrentMutableMap\b|\bJob\b|\bChannel<"""
+        )
     }
 }
