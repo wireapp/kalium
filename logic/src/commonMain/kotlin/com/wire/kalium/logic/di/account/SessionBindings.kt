@@ -24,8 +24,6 @@ import com.wire.kalium.logic.feature.auth.ClearUserDataUseCaseImpl
 import com.wire.kalium.logic.feature.auth.LogoutUseCase
 import com.wire.kalium.logic.feature.auth.LogoutUseCaseImpl
 import com.wire.kalium.logic.feature.server.UpdateApiVersionsUseCase
-import com.wire.kalium.logic.feature.session.GetProxyCredentialsUseCase
-import com.wire.kalium.logic.feature.session.GetProxyCredentialsUseCaseImpl
 import com.wire.kalium.logic.feature.session.UpgradeCurrentSessionUseCase
 import com.wire.kalium.logic.feature.session.UpgradeCurrentSessionUseCaseImpl
 import com.wire.kalium.logic.feature.user.webSocketStatus.GetPersistentWebSocketStatus
@@ -52,7 +50,6 @@ internal interface SessionBindings {
     @Binds val ForegroundActionsUseCaseImpl.bind: ForegroundActionsUseCase
     @Binds val UpgradeCurrentSessionUseCaseImpl.bind: UpgradeCurrentSessionUseCase
     @Binds val ClearUserDataUseCaseImpl.bind: ClearUserDataUseCase
-    @Binds val GetProxyCredentialsUseCaseImpl.bind: GetProxyCredentialsUseCase
     @Binds val LogoutUseCaseImpl.bind: LogoutUseCase
     @Binds val PersistPersistentWebSocketConnectionStatusUseCaseImpl.bind: PersistPersistentWebSocketConnectionStatusUseCase
     @Binds val GetPersistentWebSocketStatusImpl.bind: GetPersistentWebSocketStatus

@@ -33,6 +33,7 @@ import com.wire.kalium.logic.data.id.QualifiedIdMapper
 import com.wire.kalium.logic.data.mlspublickeys.MLSPublicKeysRepository
 import com.wire.kalium.logic.data.notification.PushTokenRepository
 import com.wire.kalium.logic.data.sync.SlowSyncRepository
+import com.wire.kalium.logic.di.RootPathsProvider
 import com.wire.kalium.logic.feature.analytics.AnalyticsIdentifierManager
 import com.wire.kalium.logic.feature.analytics.GetAnalyticsContactsDataUseCase
 import com.wire.kalium.logic.feature.analytics.GetCurrentAnalyticsTrackingIdentifierUseCase
@@ -46,6 +47,7 @@ import com.wire.kalium.logic.feature.auth.LogoutUseCase
 import com.wire.kalium.logic.feature.backup.MultiPlatformBackupAccessors
 import com.wire.kalium.logic.feature.call.CallManager
 import com.wire.kalium.logic.feature.call.CallsAccessors
+import com.wire.kalium.logic.feature.call.GlobalCallManager
 import com.wire.kalium.logic.feature.channels.ChannelsAccessors
 import com.wire.kalium.logic.feature.client.ClientAccessors
 import com.wire.kalium.logic.feature.connection.ConnectionAccessors
@@ -73,7 +75,6 @@ import com.wire.kalium.logic.feature.selfDeletingMessages.ObserveTeamSettingsSel
 import com.wire.kalium.logic.feature.selfDeletingMessages.PersistNewSelfDeletionTimerUseCase
 import com.wire.kalium.logic.feature.server.GetTeamUrlUseCase
 import com.wire.kalium.logic.feature.service.ServiceAccessors
-import com.wire.kalium.logic.feature.session.GetProxyCredentialsUseCase
 import com.wire.kalium.logic.feature.team.TeamAccessors
 import com.wire.kalium.logic.feature.user.GetDefaultProtocolUseCase
 import com.wire.kalium.logic.feature.user.IsE2EIEnabledUseCase
@@ -97,6 +98,7 @@ import com.wire.kalium.logic.feature.user.screenshotCensoring.ObserveScreenshotC
 import com.wire.kalium.logic.feature.user.screenshotCensoring.PersistScreenshotCensoringConfigUseCase
 import com.wire.kalium.logic.feature.user.webSocketStatus.GetPersistentWebSocketStatus
 import com.wire.kalium.logic.feature.user.webSocketStatus.PersistPersistentWebSocketConnectionStatusUseCase
+import com.wire.kalium.logic.featureFlags.KaliumConfigs
 import com.wire.kalium.logic.runtime.AccountRuntime
 import com.wire.kalium.logic.sync.ObserveSyncStateUseCase
 import com.wire.kalium.logic.sync.SendPendingMessagesUseCase
@@ -108,14 +110,15 @@ import com.wire.kalium.logic.sync.receiver.asset.AudioNormalizedLoudnessWorkerIm
 import com.wire.kalium.logic.sync.receiving.CallSignalJournal
 import com.wire.kalium.logic.sync.receiving.UnnotifiedMessageAlerts
 import com.wire.kalium.network.networkContainer.AuthenticatedNetworkContainer
+import com.wire.kalium.network.session.SessionManager
 import com.wire.kalium.userstorage.di.UserStorage
 import com.wire.kalium.util.DelicateKaliumApi
 import com.wire.kalium.util.InternalKaliumApi
 import com.wire.kalium.work.LongWorkScope
 import dev.zacsweers.metro.DependencyGraph
 import dev.zacsweers.metro.Includes
-import kotlinx.coroutines.CoroutineScope
 import dev.zacsweers.metro.Provides
+import kotlinx.coroutines.CoroutineScope
 
 /**
  * Builds the objects of one account. Objects are created on first use, so creating the graph starts nothing.
@@ -179,9 +182,14 @@ internal interface AccountGraph :
     DebugAccessors {
     val runtime: AccountRuntime
 
+    val kaliumConfigs: KaliumConfigs
+    val rootPathsProvider: RootPathsProvider
+    val globalCallManager: GlobalCallManager
+
     val userStorage: UserStorage
     val authenticatedNetworkContainer: AuthenticatedNetworkContainer
     val authenticationScope: AuthenticationScope
+    val sessionManager: SessionManager
     val kaliumFileSystem: KaliumFileSystem
 
     val qualifiedIdMapper: QualifiedIdMapper
@@ -260,7 +268,6 @@ internal interface AccountGraph :
     val fetchConversationMLSVerificationStatus: FetchConversationMLSVerificationStatusUseCase
     val checkCrlRevocationList: CheckCrlRevocationListUseCase
     val migrateFromPersonalToTeam: MigrateFromPersonalToTeamUseCase
-    val getProxyCredentials: GetProxyCredentialsUseCase
     val getTeamUrlUseCase: GetTeamUrlUseCase
     val getAnalyticsContactsData: GetAnalyticsContactsDataUseCase
     val notificationAlerts: UnnotifiedMessageAlerts

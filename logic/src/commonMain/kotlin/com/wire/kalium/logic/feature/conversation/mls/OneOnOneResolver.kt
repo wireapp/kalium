@@ -113,7 +113,6 @@ internal class OneOnOneResolverImpl(
     private val pendingActionsRepository: PendingActionsRepository,
     private val conversationRepository: ConversationRepository,
     private val mlsConversationRepository: MLSConversationRepository,
-    @OptionalBinding private val maxConcurrentResolutions: Int = DEFAULT_MAX_CONCURRENT_RESOLUTIONS,
     @OptionalBinding private val maxThrottleRetries: Int = DEFAULT_MAX_THROTTLE_RETRIES,
     @OptionalBinding private val throttleRetryDelayMs: Long = DEFAULT_THROTTLE_RETRY_DELAY_MS,
 ) : OneOnOneResolver {

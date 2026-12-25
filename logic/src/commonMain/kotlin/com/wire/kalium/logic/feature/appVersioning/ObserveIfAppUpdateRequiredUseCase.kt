@@ -28,6 +28,7 @@ import com.wire.kalium.logic.data.auth.login.ProxyCredentials
 import com.wire.kalium.logic.feature.UserSessionScopeProvider
 import com.wire.kalium.logic.feature.appVersioning.ObserveIfAppUpdateRequiredUseCaseImpl.Companion.CHECK_APP_VERSION_FREQUENCY_MS
 import com.wire.kalium.logic.feature.auth.AuthenticationScopeProvider
+import com.wire.kalium.logic.feature.getProxyCredentials
 import com.wire.kalium.logic.featureFlags.KaliumConfigs
 import com.wire.kalium.persistence.db.GlobalDatabaseBuilder
 import com.wire.kalium.util.DateTimeUtil
@@ -83,7 +84,9 @@ internal class ObserveIfAppUpdateRequiredUseCaseImpl internal constructor(
                             ?.needsAuthentication
                             ?.let {
                                 if (it) {
-                                    val credentials = userSessionScopeProvider.get(userId)?.proxyCredentials()
+                                    val credentials = userSessionScopeProvider.get(userId)
+                                        ?.graph?.sessionManager
+                                        ?.getProxyCredentials()
                                     if (credentials == null) {
                                         kaliumLogger.e("$TAG proxy credentials required, but it's null")
                                     }

@@ -192,7 +192,7 @@ class AppleAccountSessionTest {
             val (root, logic) = fixture(prepared = true)
             val first = logic.openSessionScope(userId)
             logic.getGlobalScope().coroutineContext.job.cancelAndJoin()
-            val metadata = first.userStorage.database.metadataDAO
+            val metadata = first.graph.userStorage.database.metadataDAO
             metadata.insertValue("before", "handoff-test")
             try {
                 logic.enterBackground()
@@ -447,15 +447,15 @@ class AppleAccountSessionTest {
             val clientId = ClientId("abc123")
             val cipher = CipherSuite.MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519
             assertIs<Either.Right<*>>(logic.getGlobalScope().sessionRepository.storeSession(session()))
-            assertIs<Either.Right<*>>(first.clientRepository.persistClientId(clientId))
-            val proteus = first.proteusClientProvider.getOrCreate()
+            assertIs<Either.Right<*>>(first.graph.clientRepository.persistClientId(clientId))
+            val proteus = first.graph.proteusClientProvider.getOrCreate()
             val fingerprint = proteus.transaction("app-fingerprint") { it.getLocalFingerprint() }
-            assertIs<Either.Right<*>>(first.userConfigRepository.setMLSEnabled(true))
-            assertIs<Either.Right<*>>(first.userConfigRepository.setSupportedCipherSuite(SupportedCipherSuite(listOf(cipher), cipher)))
-            val mls = assertIs<Either.Right<com.wire.kalium.cryptography.MLSClient>>(first.mlsClientProvider.getMLSClient(clientId)).value
+            assertIs<Either.Right<*>>(first.graph.userConfigRepository.setMLSEnabled(true))
+            assertIs<Either.Right<*>>(first.graph.userConfigRepository.setSupportedCipherSuite(SupportedCipherSuite(listOf(cipher), cipher)))
+            val mls = assertIs<Either.Right<com.wire.kalium.cryptography.MLSClient>>(first.graph.mlsClientProvider.getMLSClient(clientId)).value
             mls.initializeBasicCredential()
             val publicKey = mls.getPublicKey().first.toList()
-            assertIs<Either.Right<*>>(first.clientRepository.setHasRegisteredMLSClient())
+            assertIs<Either.Right<*>>(first.graph.clientRepository.setHasRegisteredMLSClient())
             assertIs<Either.Right<*>>(logic.userSessionScopeProvider.value.prepareReceiving(userId, first))
             logic.getGlobalScope().coroutineContext.job.cancelAndJoin()
             logic.releaseSessionScope(userId)
@@ -489,10 +489,10 @@ class AppleAccountSessionTest {
             logic.enterBackground()
             kotlin.test.assertSame(second, logic.reopen(userId))
             assertTrue(FileSystem.SYSTEM.exists(ready))
-            assertEquals(fingerprint, second.proteusClientProvider.getOrCreate().transaction("reopened-fingerprint") {
+            assertEquals(fingerprint, second.graph.proteusClientProvider.getOrCreate().transaction("reopened-fingerprint") {
                 it.getLocalFingerprint()
             })
-            val reopenedMLS = assertIs<Either.Right<com.wire.kalium.cryptography.MLSClient>>(second.mlsClientProvider.getMLSClient()).value
+            val reopenedMLS = assertIs<Either.Right<com.wire.kalium.cryptography.MLSClient>>(second.graph.mlsClientProvider.getMLSClient()).value
             assertEquals(publicKey, reopenedMLS.getPublicKey().first.toList())
             assertIs<Either.Right<*>>(logic.userSessionScopeProvider.value.storeSession(session(), logic.getGlobalScope().sessionRepository))
             val third = logic.openSessionScope(userId)
@@ -521,8 +521,8 @@ class AppleAccountSessionTest {
             val (root, logic) = fixture(prepared = true)
             val scope = logic.openSessionScope(userId)
             assertIs<Either.Right<*>>(logic.getGlobalScope().sessionRepository.storeSession(session()))
-            assertIs<Either.Right<*>>(scope.clientRepository.persistClientId(ClientId("abc123")))
-            val proteus = scope.proteusClientProvider.getOrCreate()
+            assertIs<Either.Right<*>>(scope.graph.clientRepository.persistClientId(ClientId("abc123")))
+            val proteus = scope.graph.proteusClientProvider.getOrCreate()
             assertIs<Either.Right<*>>(logic.userSessionScopeProvider.value.prepareReceiving(userId, scope))
             logic.getGlobalScope().coroutineContext.job.cancelAndJoin()
             val entered = CompletableDeferred<Unit>()
@@ -531,7 +531,7 @@ class AppleAccountSessionTest {
                 proteus.transaction("handoff-callback") {
                     entered.complete(Unit)
                     finish.await()
-                    scope.userStorage.database.metadataDAO.insertValue(value = "committed", key = "crypto-callback")
+                    scope.graph.userStorage.database.metadataDAO.insertValue(value = "committed", key = "crypto-callback")
                 }
             }
             entered.await()
@@ -545,7 +545,7 @@ class AppleAccountSessionTest {
                     as com.wire.kalium.logic.sync.receiving.AccountRuntimeLease
                 lease.release()
                 kotlin.test.assertSame(scope, logic.reopen(userId))
-                assertEquals("committed", scope.userStorage.database.metadataDAO.valueByKey("crypto-callback"))
+                assertEquals("committed", scope.graph.userStorage.database.metadataDAO.valueByKey("crypto-callback"))
                 // The retained client must lazily open a new native generation after the handoff.
                 assertTrue(proteus.newPreKeysAuto(1).isNotEmpty())
             } finally {
@@ -564,19 +564,19 @@ class AppleAccountSessionTest {
             val (root, logic) = fixture(prepared = true)
             val scope = logic.openSessionScope(userId)
             assertIs<Either.Right<*>>(logic.getGlobalScope().sessionRepository.storeSession(session()))
-            assertIs<Either.Right<*>>(scope.clientRepository.persistClientId(ClientId("abc123")))
-            val proteus = scope.proteusClientProvider.getOrCreate()
+            assertIs<Either.Right<*>>(scope.graph.clientRepository.persistClientId(ClientId("abc123")))
+            val proteus = scope.graph.proteusClientProvider.getOrCreate()
             assertIs<Either.Right<*>>(logic.userSessionScopeProvider.value.prepareReceiving(userId, scope))
             logic.getGlobalScope().coroutineContext.job.cancelAndJoin()
             val entered = CompletableDeferred<Unit>()
             // A read receipt can wait for HTTP from inside a non-cancellable native crypto callback.
-            scope.cellsClient.sendPipeline.intercept(HttpSendPipeline.Before) {
+            scope.graph.authenticatedNetworkContainer.cellsHttpClient.sendPipeline.intercept(HttpSendPipeline.Before) {
                 entered.complete(Unit)
                 awaitCancellation()
             }
             val worker = async {
                 runCatching {
-                    proteus.transaction("background-request") { scope.cellsClient.get("handoff-test") }
+                    proteus.transaction("background-request") { scope.graph.authenticatedNetworkContainer.cellsHttpClient.get("handoff-test") }
                 }
             }
             try {
@@ -607,8 +607,8 @@ class AppleAccountSessionTest {
             val (root, logic) = fixture(prepared = true)
             val scope = logic.openSessionScope(userId)
             assertIs<Either.Right<*>>(logic.getGlobalScope().sessionRepository.storeSession(session()))
-            assertIs<Either.Right<*>>(scope.clientRepository.persistClientId(ClientId("abc123")))
-            val proteus = scope.proteusClientProvider.getOrCreate()
+            assertIs<Either.Right<*>>(scope.graph.clientRepository.persistClientId(ClientId("abc123")))
+            val proteus = scope.graph.proteusClientProvider.getOrCreate()
             assertIs<Either.Right<*>>(logic.userSessionScopeProvider.value.prepareReceiving(userId, scope))
             logic.getGlobalScope().coroutineContext.job.cancelAndJoin()
             val entered = CompletableDeferred<Unit>()

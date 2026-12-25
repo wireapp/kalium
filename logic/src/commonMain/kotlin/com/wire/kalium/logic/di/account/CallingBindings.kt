@@ -29,7 +29,6 @@ import com.wire.kalium.logic.data.call.InCallReactionsRepository
 import com.wire.kalium.logic.data.call.VideoStateChecker
 import com.wire.kalium.logic.data.call.VideoStateCheckerImpl
 import com.wire.kalium.logic.data.call.mapper.CallMapper
-import com.wire.kalium.logic.data.conversation.ConversationRepository
 import com.wire.kalium.logic.data.id.CurrentClientIdProvider
 import com.wire.kalium.logic.data.id.FederatedIdMapper
 import com.wire.kalium.logic.data.id.QualifiedIdMapper
@@ -89,7 +88,6 @@ internal interface CallingBindings {
             globalCallManager: GlobalCallManager,
             callRepository: CallRepository,
             currentClientIdProvider: CurrentClientIdProvider,
-            conversationRepository: ConversationRepository,
             userConfigRepository: UserConfigRepository,
             selfConversationIdProvider: SelfConversationIdProvider,
             messageSender: MessageSender,
@@ -108,7 +106,6 @@ internal interface CallingBindings {
             userId = selfUserId,
             callRepository = callRepository,
             currentClientIdProvider = currentClientIdProvider,
-            conversationRepository = conversationRepository,
             userConfigRepository = userConfigRepository,
             selfConversationIdProvider = selfConversationIdProvider,
             messageSender = messageSender,

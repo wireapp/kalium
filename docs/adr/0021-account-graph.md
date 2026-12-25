@@ -92,6 +92,10 @@ bindings. Two included scopes may expose the same type, and the build fails only
 `@Provides` for it does not help, because it is one more duplicate. Metro also treats a public function without parameters
 as a binding, so such a function on a scope must not have side effects.
 
+Metro does not respect `internal` across modules: it hands an application the internal members of a scope too. So
+`UserSessionScope` keeps its internals behind `graph`, whose type an application cannot name. `AppScopesRulesTest` checks
+that no internal member has a public type, and that no type is offered twice unless the two behave differently.
+
 ## Consequences
 
 - `UserSessionScope` contains no wiring. `CellsScope` still builds its own objects, because `:domain:cells` does not

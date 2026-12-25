@@ -59,15 +59,15 @@ public suspend fun UserSessionScope.serveShareExtension(
     doorbell: Flow<Unit>,
     refused: suspend (conversationId: ConversationId, conversationName: String?, reason: String) -> Unit,
 ) {
-    turns.computeIfAbsent(userId) { Mutex() }.withLock {
+    turns.computeIfAbsent(graph.selfUserId) { Mutex() }.withLock {
         ShareOutboxServer(
-            rootPath = rootPathsProvider.rootPath,
-            selfUserId = userId,
-            database = userStorage.database,
-            restriction = kaliumConfigs.fileRestrictionState.value,
+            rootPath = graph.rootPathsProvider.rootPath,
+            selfUserId = graph.selfUserId,
+            database = graph.userStorage.database,
+            restriction = graph.kaliumConfigs.fileRestrictionState.value,
             sending = ComposerSending(
                 messages = lazy { messages },
-                syncStateObserver = syncStateObserver,
+                syncStateObserver = graph.syncStateObserver,
                 cells = lazy { cells },
                 conversations = conversations.conversationRepository,
             ),

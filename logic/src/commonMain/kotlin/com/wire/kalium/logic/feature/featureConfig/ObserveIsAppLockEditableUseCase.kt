@@ -47,7 +47,7 @@ internal class ObserveIsAppLockEditableUseCaseImpl internal constructor(
             .flatMapRight { accounts ->
                 combine(
                     accounts.map { session ->
-                        userSessionScopeProvider.open(session.userId) { userConfigRepository }
+                        userSessionScopeProvider.open(session.userId) { graph.userConfigRepository }
                             .observeAppLockConfig()
                             .map { appLockConfig ->
                                 appLockConfig.fold({ false }, { config -> config.isEnforced })

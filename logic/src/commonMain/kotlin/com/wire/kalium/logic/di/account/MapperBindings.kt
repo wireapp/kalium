@@ -27,7 +27,6 @@ import com.wire.kalium.logic.data.connection.ConnectionStatusMapper
 import com.wire.kalium.logic.data.conversation.ConversationMapper
 import com.wire.kalium.logic.data.conversation.ConversationRoleMapper
 import com.wire.kalium.logic.data.conversation.ConversationStatusMapper
-import com.wire.kalium.logic.data.conversation.LegalHoldStatusMapper
 import com.wire.kalium.logic.data.conversation.MLSCommitBundleMapper
 import com.wire.kalium.logic.data.conversation.MemberMapper
 import com.wire.kalium.logic.data.conversation.ProtocolInfoMapper
@@ -48,7 +47,6 @@ import com.wire.kalium.logic.data.message.reaction.ReactionsMapper
 import com.wire.kalium.logic.data.message.receipt.ReceiptsMapper
 import com.wire.kalium.logic.data.mlspublickeys.MLSPublicKeysMapper
 import com.wire.kalium.logic.data.notification.LocalNotificationMessageMapper
-import com.wire.kalium.logic.data.prekey.PreKeyListMapper
 import com.wire.kalium.logic.data.prekey.PreKeyMapper
 import com.wire.kalium.logic.data.service.ServiceMapper
 import com.wire.kalium.logic.data.session.SessionRepository
@@ -92,7 +90,6 @@ internal object MapperBindings {
     @Provides @SingleIn(AccountScope::class) fun protocolInfoMapper(): ProtocolInfoMapper = MapperProvider.protocolInfoMapper()
     @Provides @SingleIn(AccountScope::class) fun receiptModeMapper(): ReceiptModeMapper = MapperProvider.receiptModeMapper()
     @Provides @SingleIn(AccountScope::class) fun serviceMapper(): ServiceMapper = MapperProvider.serviceMapper()
-    @Provides @SingleIn(AccountScope::class) fun legalHoldStatusMapper(): LegalHoldStatusMapper = MapperProvider.legalHoldStatusMapper()
     @Provides @SingleIn(AccountScope::class) fun meetingMapper(): MeetingMapper = MapperProvider.meetingMapper()
     @Provides @SingleIn(AccountScope::class) fun sendMessageFailureMapper(): SendMessageFailureMapper =
         MapperProvider.sendMessageFailureMapper()
@@ -104,7 +101,6 @@ internal object MapperBindings {
     @Provides @SingleIn(AccountScope::class) fun localNotificationMessageMapper(): LocalNotificationMessageMapper =
         MapperProvider.localNotificationMessageMapper()
     @Provides @SingleIn(AccountScope::class) fun preyKeyMapper(): PreKeyMapper = MapperProvider.preyKeyMapper()
-    @Provides @SingleIn(AccountScope::class) fun preKeyListMapper(): PreKeyListMapper = MapperProvider.preKeyListMapper()
     @Provides @SingleIn(AccountScope::class) fun assetMapper(): AssetMapper = MapperProvider.assetMapper()
     @Provides @SingleIn(AccountScope::class) fun callMapper(@SelfUserId selfUserId: UserId): CallMapper =
         MapperProvider.callMapper(selfUserId)

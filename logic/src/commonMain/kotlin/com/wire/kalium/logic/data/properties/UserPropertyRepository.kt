@@ -25,7 +25,6 @@ import com.wire.kalium.common.functional.flatMap
 import com.wire.kalium.common.functional.fold
 import com.wire.kalium.logic.configuration.UserConfigRepository
 import com.wire.kalium.logic.di.account.AccountScope
-import com.wire.kalium.logic.di.account.SelfUserId
 import com.wire.kalium.network.api.authenticated.properties.PropertyKey
 import com.wire.kalium.network.api.base.authenticated.properties.PropertiesApi
 import dev.zacsweers.metro.Inject
@@ -214,11 +213,6 @@ internal class UserPropertiesSyncDataSource(
                 .flatMap { userConfigRepository.setScreenshotCensoringConfig(screenshotCensoringEnabled) }
         }
 }
-
-@Inject
-@SingleIn(AccountScope::class)
-    @SelfUserId private val selfUserId: UserId,
-
 
 private fun JsonObject.findIntValue(propertyKey: PropertyKey): Int? = this[propertyKey.key].toIntOrNull()
 

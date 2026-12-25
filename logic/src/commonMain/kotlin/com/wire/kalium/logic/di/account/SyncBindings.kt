@@ -75,6 +75,7 @@ import com.wire.kalium.logic.sync.SyncStateObserver
 import com.wire.kalium.logic.sync.SyncStateObserverImpl
 import com.wire.kalium.logic.sync.UserSessionWorkScheduler
 import com.wire.kalium.logic.sync.incremental.EventBatchProcessor
+import com.wire.kalium.logic.sync.incremental.EventBatchProcessorImpl
 import com.wire.kalium.logic.sync.incremental.EventGatherer
 import com.wire.kalium.logic.sync.incremental.EventGathererImpl
 import com.wire.kalium.logic.sync.incremental.EventProcessor
@@ -218,7 +219,7 @@ internal interface SyncBindings {
             database: UserDatabaseBuilder,
             eventRepository: EventRepository,
             logger: KaliumLogger,
-        ): EventBatchProcessor = EventBatchProcessor.standard(eventProcessor, transactionProvider, database, eventRepository, logger)
+        ): EventBatchProcessor = EventBatchProcessorImpl(eventProcessor, transactionProvider, database, eventRepository, logger)
 
         @Provides
         @SingleIn(AccountScope::class)

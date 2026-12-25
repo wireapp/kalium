@@ -28,8 +28,6 @@ import com.wire.kalium.logic.data.featureConfig.FeatureConfigDataSource
 import com.wire.kalium.logic.data.featureConfig.FeatureConfigRepository
 import com.wire.kalium.logic.data.logout.LogoutDataSource
 import com.wire.kalium.logic.data.logout.LogoutRepository
-import com.wire.kalium.logic.data.properties.ConversationFoldersPropertyDataSource
-import com.wire.kalium.logic.data.properties.ConversationFoldersPropertyRepository
 import com.wire.kalium.logic.data.properties.LinkPreviewsPropertyDataSource
 import com.wire.kalium.logic.data.properties.LinkPreviewsPropertyRepository
 import com.wire.kalium.logic.data.properties.ReadReceiptsPropertyDataSource
@@ -85,7 +83,6 @@ internal interface UserBindings {
     @Binds val LinkPreviewsPropertyDataSource.bind: LinkPreviewsPropertyRepository
     @Binds val ScreenshotCensoringPropertyDataSource.bind: ScreenshotCensoringPropertyRepository
     @Binds val UserPropertiesSyncDataSource.bind: UserPropertiesSyncRepository
-    @Binds val ConversationFoldersPropertyDataSource.bind: ConversationFoldersPropertyRepository
 
     companion object {
         @Provides

@@ -33,7 +33,6 @@ internal interface ConnectionAccessors {
     val acceptConnectionRequest: AcceptConnectionRequestUseCase
     val cancelConnectionRequest: CancelConnectionRequestUseCase
     val ignoreConnectionRequest: IgnoreConnectionRequestUseCase
-    val markConnectionRequestAsNotified: MarkConnectionRequestAsNotifiedUseCase
     val blockUser: BlockUserUseCase
     val unblockUser: UnblockUserUseCase
 }
