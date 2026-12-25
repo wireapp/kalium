@@ -61,9 +61,16 @@ The SDK facade consumed by clients. It wires repositories, use cases, scopes, ne
 Rules for `:logic`:
 
 - Expose concrete result types, not `Either`.
-- Keep constructor injection explicit.
+- Use constructor injection. Classes that belong to an account are built by `AccountGraph`.
 - Define use cases as interfaces or functional interfaces in the relevant package.
 - Keep implementation classes close to their public contract unless an existing package pattern says otherwise.
+
+#### Account wiring
+
+`AccountGraph` (`com.wire.kalium.logic.di.account`) builds the objects of one account on first use. Objects that
+hold state exist once per account. It is a compile-time Metro graph: its inputs are in `AccountInputs`, and each area
+lists its bindings in a `*Bindings` container. `UserSessionScope` creates the graph and exposes its objects as the
+public API. To add an object or a feature scope, follow [ADR 21](adr/0021-account-graph.md).
 
 ### Apple extension modules
 
