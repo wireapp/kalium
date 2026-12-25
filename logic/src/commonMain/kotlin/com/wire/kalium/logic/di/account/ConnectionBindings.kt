@@ -26,7 +26,6 @@ import com.wire.kalium.logic.feature.connection.BlockUserUseCase
 import com.wire.kalium.logic.feature.connection.BlockUserUseCaseImpl
 import com.wire.kalium.logic.feature.connection.CancelConnectionRequestUseCase
 import com.wire.kalium.logic.feature.connection.CancelConnectionRequestUseCaseImpl
-import com.wire.kalium.logic.feature.connection.ConnectionScope
 import com.wire.kalium.logic.feature.connection.IgnoreConnectionRequestUseCase
 import com.wire.kalium.logic.feature.connection.IgnoreConnectionRequestUseCaseImpl
 import com.wire.kalium.logic.feature.connection.MarkConnectionRequestAsNotifiedUseCase
@@ -37,8 +36,6 @@ import com.wire.kalium.logic.feature.connection.UnblockUserUseCase
 import com.wire.kalium.logic.feature.connection.UnblockUserUseCaseImpl
 import dev.zacsweers.metro.BindingContainer
 import dev.zacsweers.metro.Binds
-import dev.zacsweers.metro.Provides
-import dev.zacsweers.metro.SingleIn
 
 @BindingContainer
 internal interface ConnectionBindings {
@@ -50,26 +47,4 @@ internal interface ConnectionBindings {
     @Binds val MarkConnectionRequestAsNotifiedUseCaseImpl.bind: MarkConnectionRequestAsNotifiedUseCase
     @Binds val BlockUserUseCaseImpl.bind: BlockUserUseCase
     @Binds val UnblockUserUseCaseImpl.bind: UnblockUserUseCase
-
-    companion object {
-        @Provides
-        @SingleIn(AccountScope::class)
-        fun connectionScope(
-            sendConnectionRequest: SendConnectionRequestUseCase,
-            acceptConnectionRequest: AcceptConnectionRequestUseCase,
-            cancelConnectionRequest: CancelConnectionRequestUseCase,
-            ignoreConnectionRequest: IgnoreConnectionRequestUseCase,
-            markConnectionRequestAsNotified: MarkConnectionRequestAsNotifiedUseCase,
-            blockUser: BlockUserUseCase,
-            unblockUser: UnblockUserUseCase,
-        ): ConnectionScope = ConnectionScope(
-            sendConnectionRequest = sendConnectionRequest,
-            acceptConnectionRequest = acceptConnectionRequest,
-            cancelConnectionRequest = cancelConnectionRequest,
-            ignoreConnectionRequest = ignoreConnectionRequest,
-            markConnectionRequestAsNotified = markConnectionRequestAsNotified,
-            blockUser = blockUser,
-            unblockUser = unblockUser,
-        )
-    }
 }

@@ -25,7 +25,9 @@ import com.wire.kalium.logic.data.auth.AccountTokens
 import com.wire.kalium.logic.data.call.EndCallOnMLSResetUseCase
 import com.wire.kalium.logic.data.session.StoreSessionParam
 import com.wire.kalium.logic.data.user.UserId
+import com.wire.kalium.logic.di.RootPathsProvider
 import com.wire.kalium.logic.feature.auth.LogoutUseCase
+import com.wire.kalium.logic.feature.connection.ConnectionScope
 import com.wire.kalium.logic.featureFlags.KaliumConfigs
 import com.wire.kalium.logic.util.stubs.newServerConfig
 import com.wire.kalium.network.api.model.UserId as UserIdDTO
@@ -36,6 +38,8 @@ import com.wire.kalium.userstorage.di.PlatformUserStorageProperties
 import com.wire.kalium.userstorage.di.PlatformUserStorageProvider
 import dev.mokkery.mock
 import dev.zacsweers.metro.createGraphFactory
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
@@ -85,11 +89,25 @@ class AccountGraphTest {
             { x509CredentialAcquisitionConfigProvider }, { mlsConversationRepository }, { conversationFolderRepository },
             { conversationRepository }, { userRepository }, { userConfigRepository }, { clientRepository }, { legalHoldHandler },
             { notificationEventsManager }, { slowSyncRepository }, { incrementalSyncRepository }, { syncStateObserver.value },
-            { connection },
         ).forEach { read -> assertSame(graph.read(), graph.read()) }
     }
 
-    private fun createGraph(): AccountGraph = createGraphFactory<AccountGraph.Factory>().create(
+    @Test
+    fun givenAFeatureScope_whenReadingOneUseCase_thenOnlyWhatItNeedsIsCreated() = runTest {
+        storeAccount()
+        val cryptoPaths = mutableListOf<String>()
+        val connection = ConnectionScope(createGraph(RecordingRootPathsProvider(root.absolutePath, cryptoPaths)))
+        assertNull(storageProvider.get(userId))
+
+        connection.markConnectionRequestAsNotified
+        assertNotNull(storageProvider.get(userId))
+        assertTrue(cryptoPaths.isEmpty())
+
+        connection.blockUser
+        assertTrue(cryptoPaths.isNotEmpty())
+    }
+
+    private fun createGraph(rootPathsProvider: RootPathsProvider = logic.rootPathsProvider): AccountGraph = createGraphFactory<AccountGraph.Factory>().create(
         AccountInputs(
             userId = userId,
             coroutineScope = accountScope,
@@ -98,7 +116,7 @@ class AccountGraphTest {
             clientConfig = ClientConfigImpl(),
             globalScope = logic.getGlobalScope(),
             globalPreferences = GlobalPrefProvider(root.absolutePath, shouldEncryptData = false),
-            rootPathsProvider = logic.rootPathsProvider,
+            rootPathsProvider = rootPathsProvider,
             userStorageProvider = storageProvider,
             platformUserStorageProperties = PlatformUserStorageProperties(root.absolutePath, DatabaseStorageType.InMemory),
             networkProvider = networkProvider,
@@ -123,4 +141,11 @@ class AccountGraphTest {
             )
         ).getOrFail { error("$it") }
     }
+}
+
+/** The crypto clients ask for their paths when they are created. */
+private class RecordingRootPathsProvider(rootPath: String, private val cryptoPaths: MutableList<String>) : RootPathsProvider(rootPath) {
+    override fun rootAccountPath(userId: UserId): String = "$rootPath/${userId.value}"
+    override fun rootProteusPath(userId: UserId): String = "${rootAccountPath(userId)}/proteus".also(cryptoPaths::add)
+    override fun rootMLSPath(userId: UserId): String = "${rootAccountPath(userId)}/mls".also(cryptoPaths::add)
 }

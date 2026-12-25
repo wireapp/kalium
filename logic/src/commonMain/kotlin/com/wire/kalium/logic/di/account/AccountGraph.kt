@@ -62,7 +62,7 @@ import com.wire.kalium.logic.data.sync.SlowSyncRepository
 import com.wire.kalium.logic.data.team.TeamRepository
 import com.wire.kalium.logic.data.user.UserRepository
 import com.wire.kalium.logic.feature.CachedClientIdClearer
-import com.wire.kalium.logic.feature.connection.ConnectionScope
+import com.wire.kalium.logic.feature.connection.ConnectionAccessors
 import com.wire.kalium.logic.feature.conversation.delete.DeleteConversationUseCase
 import com.wire.kalium.logic.feature.conversation.mls.OneOnOneResolver
 import com.wire.kalium.logic.feature.legalhold.ObserveLegalHoldStateForUserUseCase
@@ -102,7 +102,7 @@ import dev.zacsweers.metro.Includes
         ConnectionBindings::class,
     ],
 )
-internal interface AccountGraph {
+internal interface AccountGraph : ConnectionAccessors {
     val userStorage: UserStorage
     val sessionManager: SessionManager
     val authenticatedNetworkContainer: AuthenticatedNetworkContainer
@@ -171,7 +171,6 @@ internal interface AccountGraph {
     val observeSyncState: ObserveSyncStateUseCase
 
     val connectionRepository: ConnectionRepository
-    val connection: ConnectionScope
 
     @DependencyGraph.Factory
     fun interface Factory {

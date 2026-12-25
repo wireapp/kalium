@@ -45,10 +45,16 @@ code. Platform-specific inputs are `expect` types or nullable, so no platform ne
 
 `ConnectionScope` is the example:
 
-1. The class has an internal constructor whose parameters are its properties. It contains no wiring.
-2. Its area's container binds the use cases and has one `@Provides @SingleIn(AccountScope::class)` function that
-   calls the constructor. A property whose object starts work when it is created takes `Lazy`.
-3. `AccountGraph` and `UserSessionScope` each get one property for it, so every read returns the same instance.
+1. An internal `ConnectionAccessors` interface next to the scope lists what the scope reads. `AccountGraph` extends it.
+2. The scope takes that interface and has one `public val x: X get() = account.x` per use case. It contains no wiring.
+3. `UserSessionScope` holds the scope in a plain `val`, so every read returns the same instance.
+4. The area's container binds the use cases.
+
+Creating the scope creates nothing else, and reading a property creates only that use case and what it needs. A use case
+that holds state is `@SingleIn(AccountScope::class)`.
+
+All accessors share the graph's namespace. If two scopes use one name for different types, the build fails; give one
+internal accessor a more specific name and keep the public one.
 
 Do not put `@Inject` on a public class. Metro then generates a public `MetroFactory` inside it, which becomes part of
 the JVM, Android and klib ABI. The code generated for internal classes and containers does not appear in the ABI
@@ -74,5 +80,8 @@ as a binding, so such a function on a scope must not have side effects.
 ## Options considered
 
 - **`by lazy` everywhere.** Rejected for the reasons above.
+- **One `@GraphExtension` per feature scope.** It gives each scope its own namespace, but Metro generates the unscoped
+  objects again inside every extension: 15 KB of bytecode for the seven use cases of `ConnectionScope`, against 1 KB for
+  an interface on the graph. The account's scopes have no conflicting names today.
 - **Koin or another runtime container.** A missing binding would show up only at runtime.
 - **Dagger or kotlin-inject.** Dagger does not support Kotlin/Native. kotlin-inject does, but the apps already use Metro.
