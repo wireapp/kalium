@@ -53,7 +53,6 @@ import kotlin.time.Instant
 
 @Suppress("TooManyFunctions")
 internal interface UserMapper {
-    fun fromSelfUserToUserEntity(selfUser: SelfUser): UserEntity
     fun fromOtherToUserEntity(otherUser: OtherUser): UserEntity
     fun fromUserEntityToSelfUser(userEntity: UserEntity): SelfUser
     fun fromUserDetailsEntityToSelfUser(userEntity: UserDetailsEntity): SelfUser
@@ -213,29 +212,6 @@ internal class UserMapperImpl(
             availabilityStatus = availabilityStatusMapper.fromDaoAvailabilityStatusToModel(availabilityStatus),
             connectionStatus = connectionStateMapper.fromDaoConnectionStateToUser(connectionStatus),
             accentId = accentId
-        )
-    }
-
-    override fun fromSelfUserToUserEntity(selfUser: SelfUser): UserEntity = with(selfUser) {
-        UserEntity(
-            id = id.toDao(),
-            name = name,
-            handle = handle,
-            email = email,
-            phone = phone,
-            accentId = accentId,
-            team = teamId?.value,
-            connectionStatus = connectionStateMapper.fromUserConnectionStateToDao(connectionStatus),
-            previewAssetId = previewPicture?.toDao(),
-            completeAssetId = completePicture?.toDao(),
-            availabilityStatus = availabilityStatusMapper.fromModelAvailabilityStatusToDao(availabilityStatus),
-            userType = UserTypeEntity.STANDARD,
-            botService = null,
-            deleted = false,
-            expiresAt = expiresAt,
-            defederated = false,
-            supportedProtocols = supportedProtocols?.toDao() ?: setOf(SupportedProtocolEntity.PROTEUS),
-            activeOneOnOneConversationId = null
         )
     }
 

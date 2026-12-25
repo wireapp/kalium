@@ -117,8 +117,6 @@ internal interface UserRepository : SelfUserObservationProvider {
      */
     suspend fun defederateUser(userId: UserId): Either<CoreFailure, Unit>
 
-    // TODO: move to migration repo
-    suspend fun insertUsersIfUnknown(users: List<User>): Either<StorageFailure, Unit>
     suspend fun fetchUserInfo(userId: UserId): Either<CoreFailure, Unit>
 
     /**
@@ -479,18 +477,6 @@ internal class UserDataSource internal constructor(
             userDAO.markUserAsDefederated(userId.toDao())
         }
     }
-
-    override suspend fun insertUsersIfUnknown(users: List<User>): Either<StorageFailure, Unit> =
-        wrapStorageRequest {
-            userDAO.insertOrIgnoreUsers(
-                users.map { user ->
-                    when (user) {
-                        is OtherUser -> userMapper.fromOtherToUserEntity(user)
-                        is SelfUser -> userMapper.fromSelfUserToUserEntity(user)
-                    }
-                }
-            )
-        }
 
     override suspend fun syncUsersWithoutMetadata(): Either<CoreFailure, Unit> = wrapStorageRequest {
         userDAO.getUsersDetailsWithoutMetadata()
