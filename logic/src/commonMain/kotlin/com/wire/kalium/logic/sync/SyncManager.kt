@@ -21,7 +21,6 @@ package com.wire.kalium.logic.sync
 import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.common.error.NetworkFailure
 import com.wire.kalium.common.functional.Either
-import com.wire.kalium.common.logger.kaliumLogger
 import com.wire.kalium.logger.KaliumLogger
 import com.wire.kalium.logger.KaliumLogger.Companion.ApplicationFlow.SYNC
 import com.wire.kalium.logic.data.sync.IncrementalSyncRepository
@@ -99,7 +98,7 @@ internal class SyncStateObserverImpl(
     private val slowSyncRepository: SlowSyncRepository,
     private val incrementalSyncRepository: IncrementalSyncRepository,
     @AccountCoroutineScope syncScope: CoroutineScope,
-    logger: KaliumLogger = kaliumLogger,
+    logger: KaliumLogger,
 ) : SyncStateObserver {
 
     private val mutableSyncState = MutableStateFlow<SyncState>(SyncState.Waiting)

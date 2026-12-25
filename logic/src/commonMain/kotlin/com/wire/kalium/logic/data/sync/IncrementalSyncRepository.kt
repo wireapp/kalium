@@ -21,7 +21,6 @@ package com.wire.kalium.logic.data.sync
 import com.wire.kalium.logger.KaliumLogger
 import com.wire.kalium.logger.KaliumLogger.Companion.ApplicationFlow.SYNC
 import com.wire.kalium.logic.data.sync.IncrementalSyncRepository.Companion.BUFFER_SIZE
-import com.wire.kalium.common.logger.kaliumLogger
 import com.wire.kalium.logic.di.account.AccountScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
@@ -57,7 +56,7 @@ internal interface IncrementalSyncRepository {
 @Inject
 @SingleIn(AccountScope::class)
 internal class InMemoryIncrementalSyncRepository(
-    logger: KaliumLogger = kaliumLogger,
+    logger: KaliumLogger,
 ) : IncrementalSyncRepository {
 
     private val logger = logger.withFeatureId(SYNC)

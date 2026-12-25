@@ -24,7 +24,8 @@ Split the session into three parts:
   [Metro](https://zacsweers.github.io/metro/) dependency graph, checked at compile time: a missing or duplicate
   binding fails the build. An object is created on first use, so creating the graph starts nothing.
 - **`UserSessionScope` and the feature scopes** stay the public API. They only expose objects from the graph.
-- **`AccountRuntime`** (internal) starts and stops the account's background work, in a fixed order.
+- **`AccountRuntime`** (internal) starts and stops the account's background work, in a fixed order. It arrives later on
+  this branch. Until then `UserSessionScope` starts and stops that work.
 
 `AccountInputs` lists everything the graph needs from outside the account. The graph is declared once, in common
 code. Platform-specific inputs are `expect` types or nullable, so no platform needs its own graph.
