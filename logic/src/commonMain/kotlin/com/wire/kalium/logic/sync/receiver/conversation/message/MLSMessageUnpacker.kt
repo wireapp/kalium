@@ -47,10 +47,12 @@ import com.wire.kalium.logic.data.id.toCrypto
 import com.wire.kalium.logic.data.message.ProtoContentMapper
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.di.MapperProvider
+import com.wire.kalium.logic.di.account.SelfUserId
 import com.wire.kalium.logic.feature.message.PendingProposalScheduler
 import com.wire.kalium.logic.sync.KaliumSyncException
 import com.wire.kalium.network.exceptions.KaliumException
 import com.wire.kalium.network.exceptions.isConversationNotFound
+import dev.zacsweers.metro.Inject
 import kotlin.io.encoding.Base64
 import kotlin.time.Instant
 
@@ -68,12 +70,13 @@ internal interface MLSMessageUnpacker {
 }
 
 @Suppress("LongParameterList")
+@Inject
 internal class MLSMessageUnpackerImpl(
     private val conversationRepository: ConversationRepository,
     private val subconversationRepository: SubconversationRepository,
     private val mlsConversationRepository: MLSConversationRepository,
     private val pendingProposalScheduler: PendingProposalScheduler,
-    private val selfUserId: UserId,
+    @SelfUserId private val selfUserId: UserId,
     private val protoContentMapper: ProtoContentMapper = MapperProvider.protoContentMapper(selfUserId = selfUserId),
 ) : MLSMessageUnpacker {
 

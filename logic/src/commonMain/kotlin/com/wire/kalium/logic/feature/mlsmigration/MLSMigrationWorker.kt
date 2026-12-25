@@ -26,11 +26,13 @@ import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.functional.flatMap
 import com.wire.kalium.common.functional.getOrNull
 import com.wire.kalium.common.logger.kaliumLogger
+import dev.zacsweers.metro.Inject
 
 internal interface MLSMigrationWorker {
     suspend fun runMigration(): Either<CoreFailure, Unit>
 }
 
+@Inject
 internal class MLSMigrationWorkerImpl(
     private val userConfigRepository: UserConfigRepository,
     private val featureConfigRepository: FeatureConfigRepository,

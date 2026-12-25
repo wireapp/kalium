@@ -20,23 +20,50 @@ package com.wire.kalium.logic.di.account
 
 import com.wire.kalium.logic.configuration.UserConfigDataSource
 import com.wire.kalium.logic.configuration.UserConfigRepository
+import com.wire.kalium.logic.configuration.server.ServerConfigRepository
 import com.wire.kalium.logic.data.client.ClientDataSource
 import com.wire.kalium.logic.data.client.ClientRepository
 import com.wire.kalium.logic.data.client.remote.ClientRemoteDataSource
 import com.wire.kalium.logic.data.client.remote.ClientRemoteRepository
 import com.wire.kalium.logic.data.featureConfig.FeatureConfigDataSource
 import com.wire.kalium.logic.data.featureConfig.FeatureConfigRepository
+import com.wire.kalium.logic.data.logout.LogoutDataSource
+import com.wire.kalium.logic.data.logout.LogoutRepository
+import com.wire.kalium.logic.data.properties.ConversationFoldersPropertyDataSource
+import com.wire.kalium.logic.data.properties.ConversationFoldersPropertyRepository
+import com.wire.kalium.logic.data.properties.LinkPreviewsPropertyDataSource
+import com.wire.kalium.logic.data.properties.LinkPreviewsPropertyRepository
+import com.wire.kalium.logic.data.properties.ReadReceiptsPropertyDataSource
+import com.wire.kalium.logic.data.properties.ReadReceiptsPropertyRepository
+import com.wire.kalium.logic.data.properties.ScreenshotCensoringPropertyDataSource
+import com.wire.kalium.logic.data.properties.ScreenshotCensoringPropertyRepository
+import com.wire.kalium.logic.data.properties.TypingIndicatorPropertyDataSource
+import com.wire.kalium.logic.data.properties.TypingIndicatorPropertyRepository
+import com.wire.kalium.logic.data.properties.UserPropertiesSyncDataSource
+import com.wire.kalium.logic.data.properties.UserPropertiesSyncRepository
+import com.wire.kalium.logic.data.properties.UserPropertyDataSource
+import com.wire.kalium.logic.data.properties.UserPropertyRepository
 import com.wire.kalium.logic.data.team.TeamDataSource
 import com.wire.kalium.logic.data.team.TeamRepository
+import com.wire.kalium.logic.data.user.AccountRepository
+import com.wire.kalium.logic.data.user.AccountRepositoryImpl
 import com.wire.kalium.logic.data.user.UserDataSource
 import com.wire.kalium.logic.data.user.UserRepository
+import com.wire.kalium.logic.feature.TimestampKeyRepository
+import com.wire.kalium.logic.feature.TimestampKeyRepositoryImpl
+import com.wire.kalium.logic.feature.auth.AuthenticationScope
+import com.wire.kalium.logic.feature.auth.AuthenticationScopeProvider
 import com.wire.kalium.logic.feature.client.FetchUsersClientsFromRemoteUseCase
 import com.wire.kalium.logic.feature.client.FetchUsersClientsFromRemoteUseCaseImpl
+import com.wire.kalium.logic.feature.getProxyCredentials
+import com.wire.kalium.logic.feature.getServerConfig
 import com.wire.kalium.logic.feature.user.UpdateSelfUserSupportedProtocolsUseCase
 import com.wire.kalium.logic.feature.user.UpdateSelfUserSupportedProtocolsUseCaseImpl
 import com.wire.kalium.logic.featureFlags.KaliumConfigs
+import com.wire.kalium.network.session.SessionManager
 import com.wire.kalium.persistence.config.UserConfigStorage
 import com.wire.kalium.persistence.dao.UserConfigDAO
+import com.wire.kalium.persistence.db.GlobalDatabaseBuilder
 import dev.zacsweers.metro.BindingContainer
 import dev.zacsweers.metro.Binds
 import dev.zacsweers.metro.Provides
@@ -52,6 +79,16 @@ internal interface UserBindings {
     @Binds val FeatureConfigDataSource.bind: FeatureConfigRepository
     @Binds val FetchUsersClientsFromRemoteUseCaseImpl.bind: FetchUsersClientsFromRemoteUseCase
     @Binds val UpdateSelfUserSupportedProtocolsUseCaseImpl.bind: UpdateSelfUserSupportedProtocolsUseCase
+    @Binds val AccountRepositoryImpl.bind: AccountRepository
+    @Binds val LogoutDataSource.bind: LogoutRepository
+    @Binds val TimestampKeyRepositoryImpl.bind: TimestampKeyRepository
+    @Binds val UserPropertyDataSource.bind: UserPropertyRepository
+    @Binds val ReadReceiptsPropertyDataSource.bind: ReadReceiptsPropertyRepository
+    @Binds val TypingIndicatorPropertyDataSource.bind: TypingIndicatorPropertyRepository
+    @Binds val LinkPreviewsPropertyDataSource.bind: LinkPreviewsPropertyRepository
+    @Binds val ScreenshotCensoringPropertyDataSource.bind: ScreenshotCensoringPropertyRepository
+    @Binds val UserPropertiesSyncDataSource.bind: UserPropertiesSyncRepository
+    @Binds val ConversationFoldersPropertyDataSource.bind: ConversationFoldersPropertyRepository
 
     companion object {
         @Provides
@@ -61,5 +98,22 @@ internal interface UserBindings {
             userConfigDAO: UserConfigDAO,
             kaliumConfigs: KaliumConfigs,
         ): UserConfigRepository = UserConfigDataSource(userConfigStorage, userConfigDAO, kaliumConfigs.fileRestrictionState)
+
+        @Provides
+        @SingleIn(AccountScope::class)
+        fun authenticationScope(
+            provider: AuthenticationScopeProvider,
+            sessionManager: SessionManager,
+            globalDatabase: GlobalDatabaseBuilder,
+            kaliumConfigs: KaliumConfigs,
+        ): AuthenticationScope = provider.provide(
+            serverConfig = sessionManager.getServerConfig(),
+            proxyCredentials = sessionManager.getProxyCredentials(),
+            globalDatabase = globalDatabase,
+            kaliumConfigs = kaliumConfigs,
+        )
+
+        @Provides fun serverConfigRepository(authenticationScope: AuthenticationScope): ServerConfigRepository =
+            authenticationScope.serverConfigRepository
     }
 }

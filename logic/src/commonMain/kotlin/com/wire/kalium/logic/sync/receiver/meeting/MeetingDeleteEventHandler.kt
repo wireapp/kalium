@@ -30,12 +30,14 @@ import com.wire.kalium.logic.data.notification.NotificationEventsManager
 import com.wire.kalium.logic.data.notification.toLocalNotificationMessageAuthor
 import com.wire.kalium.logic.data.user.UserRepository
 import com.wire.kalium.logic.util.createEventProcessingLogger
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.flow.firstOrNull
 
 internal interface MeetingDeleteEventHandler {
     suspend fun handle(event: Event.Meeting.Delete): Either<StorageFailure, Unit>
 }
 
+@Inject
 internal class MeetingDeleteEventHandlerImpl(
     private val meetingRepository: MeetingRepository,
     private val userRepository: UserRepository,

@@ -25,7 +25,10 @@ import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.id.MessageId
 import com.wire.kalium.logic.data.id.toDao
 import com.wire.kalium.logic.data.user.UserId
+import com.wire.kalium.logic.di.account.AccountScope
 import com.wire.kalium.persistence.dao.message.PollMessageDAO
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 
 internal interface PollMessageRepository {
     suspend fun getVote(
@@ -54,6 +57,8 @@ internal interface PollMessageRepository {
     ): Either<StorageFailure, Unit>
 }
 
+@Inject
+@SingleIn(AccountScope::class)
 internal class PollMessageDataSource internal constructor(
     private val pollMessageDAO: PollMessageDAO
 ) : PollMessageRepository {

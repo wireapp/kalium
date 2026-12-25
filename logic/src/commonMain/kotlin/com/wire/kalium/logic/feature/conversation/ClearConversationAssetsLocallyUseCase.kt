@@ -23,11 +23,13 @@ import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.functional.flatMap
 import com.wire.kalium.logic.data.message.MessageRepository
+import dev.zacsweers.metro.Inject
 
 internal interface ClearConversationAssetsLocallyUseCase {
     suspend operator fun invoke(conversationId: ConversationId): Either<CoreFailure, Unit>
 }
 
+@Inject
 internal class ClearConversationAssetsLocallyUseCaseImpl(
     private val messageRepository: MessageRepository,
     private val assetRepository: AssetRepository

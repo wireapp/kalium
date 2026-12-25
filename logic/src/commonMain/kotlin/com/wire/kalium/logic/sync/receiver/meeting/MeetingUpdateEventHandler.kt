@@ -28,12 +28,14 @@ import com.wire.kalium.logic.data.notification.NotificationEventsManager
 import com.wire.kalium.logic.data.notification.toLocalNotificationMessageAuthor
 import com.wire.kalium.logic.data.user.UserRepository
 import com.wire.kalium.logic.util.createEventProcessingLogger
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.flow.firstOrNull
 
 internal interface MeetingUpdateEventHandler {
     suspend fun handle(event: Event.Meeting.Update): Either<CoreFailure, Unit>
 }
 
+@Inject
 internal class MeetingUpdateEventHandlerImpl(
     private val meetingRepository: MeetingRepository,
     private val userRepository: UserRepository,

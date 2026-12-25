@@ -29,10 +29,13 @@ import com.wire.kalium.logic.data.message.Message
 import com.wire.kalium.logic.data.message.MessageContent
 import com.wire.kalium.logic.data.message.decodeCallingValue
 import com.wire.kalium.logic.data.user.UserId
+import com.wire.kalium.logic.di.account.SelfUserId
 import com.wire.kalium.logic.feature.call.CallManager
 import com.wire.kalium.logic.feature.call.ShouldRemoteMuteChecker
 import com.wire.kalium.logic.feature.call.ShouldRemoteMuteCheckerImpl
 import com.wire.kalium.logic.feature.call.usecase.MuteCallUseCase
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.OptionalBinding
 import kotlinx.serialization.json.Json
 
 internal interface CallingMessageHandler {
@@ -40,15 +43,16 @@ internal interface CallingMessageHandler {
 }
 
 @Suppress("LongParameterList")
+@Inject
 internal class CallingMessageHandlerImpl internal constructor(
-    private val selfUserId: UserId,
+    @SelfUserId private val selfUserId: UserId,
     private val currentClientIdProvider: CurrentClientIdProvider,
     private val callManager: Lazy<CallManager>,
     private val conversationRepository: ConversationRepository,
     private val callModerationActionsRepository: CallModerationActionsRepository,
     private val muteCall: MuteCallUseCase,
-    private val shouldRemoteMuteChecker: ShouldRemoteMuteChecker = ShouldRemoteMuteCheckerImpl(),
-    private val json: Json = Json { ignoreUnknownKeys = true },
+    @OptionalBinding private val shouldRemoteMuteChecker: ShouldRemoteMuteChecker = ShouldRemoteMuteCheckerImpl(),
+    @OptionalBinding private val json: Json = Json { ignoreUnknownKeys = true },
 ) : CallingMessageHandler {
     private val tagWithUserId = "$TAG(${selfUserId.toLogString()})"
 

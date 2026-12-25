@@ -26,6 +26,7 @@ import com.wire.kalium.logic.data.conversation.Conversation.ProtocolInfo.MLSCapa
 import com.wire.kalium.logic.data.conversation.ConversationRepository
 import com.wire.kalium.logic.data.conversation.JoinExistingMLSConversationUseCase
 import com.wire.kalium.logic.data.conversation.MLSConversationRepository
+import com.wire.kalium.logic.di.account.SelfUserId
 import com.wire.kalium.logic.featureFlags.FeatureSupport
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.functional.flatMap
@@ -37,6 +38,7 @@ import com.wire.kalium.common.logger.kaliumLogger
 import com.wire.kalium.cryptography.CryptoTransactionContext
 import com.wire.kalium.logic.data.client.wrapInMLSContext
 import com.wire.kalium.logic.data.user.UserId
+import dev.zacsweers.metro.Inject
 
 internal sealed class RecoverMLSConversationsResult {
     internal data object Success : RecoverMLSConversationsResult()
@@ -52,13 +54,14 @@ internal interface RecoverMLSConversationsUseCase {
 }
 
 @Suppress("LongParameterList")
+@Inject
 internal class RecoverMLSConversationsUseCaseImpl(
     private val featureSupport: FeatureSupport,
     private val clientRepository: ClientRepository,
     private val conversationRepository: ConversationRepository,
     private val mlsConversationRepository: MLSConversationRepository,
     private val joinExistingMLSConversationUseCase: JoinExistingMLSConversationUseCase,
-    private val selfUserId: UserId,
+    @SelfUserId private val selfUserId: UserId,
 ) : RecoverMLSConversationsUseCase {
     override suspend operator fun invoke(transactionContext: CryptoTransactionContext): RecoverMLSConversationsResult =
         if (!featureSupport.isMLSSupported ||

@@ -21,12 +21,14 @@ import com.wire.kalium.common.functional.onFailure
 import com.wire.kalium.logger.KaliumLogger
 import com.wire.kalium.logic.data.e2ei.E2EIRepository
 import com.wire.kalium.logic.feature.user.IsE2EIEnabledUseCase
+import dev.zacsweers.metro.Inject
 
 /** Refreshes federation certificates and checks installed X.509 credentials. */
 internal interface ACMECertificatesSyncUseCase {
     suspend operator fun invoke()
 }
 
+@Inject
 internal class ACMECertificatesSyncUseCaseImpl(
     private val e2eiRepository: E2EIRepository,
     private val isE2EIEnabledUseCase: IsE2EIEnabledUseCase,

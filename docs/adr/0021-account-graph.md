@@ -73,7 +73,8 @@ as a binding, so such a function on a scope must not have side effects.
 ## Consequences
 
 - The code moves area by area. What has not moved yet is still wired in `UserSessionScope` and reads from the graph.
-  `UnmigratedAccountParts` lists the few objects the graph needs from there, and goes away once they have moved.
+  `UnmigratedAccountParts` lists the few objects the graph needs from there, and goes away once they have moved. They are
+  injected as `Lazy`, because the session may still be under construction.
 - Metro is a compiler plugin and moves with Kotlin. Kotlin 2.5.0 needs Metro 1.6.0 or later. wire-android and
   wire-prism include this build and use Metro themselves, so all three upgrade Kotlin and Metro in step.
 - The Metro runtime becomes a dependency of `:logic`.

@@ -22,8 +22,10 @@ import com.wire.kalium.common.functional.Either
 import com.wire.kalium.logic.data.message.Message
 import com.wire.kalium.logic.data.message.MessageContent
 import com.wire.kalium.logic.data.user.UserId
+import com.wire.kalium.logic.di.account.SelfUserId
 import com.wire.kalium.logic.sync.KaliumSyncException
 import com.wire.kalium.persistence.db.UserDatabaseBuilder
+import dev.zacsweers.metro.Inject
 
 internal interface ReceiptMessageHandler {
     suspend fun handle(
@@ -32,8 +34,9 @@ internal interface ReceiptMessageHandler {
     )
 }
 
+@Inject
 internal class ReceiptMessageHandlerImpl(
-    private val selfUserId: UserId,
+    @SelfUserId private val selfUserId: UserId,
     private val database: UserDatabaseBuilder,
 ) : ReceiptMessageHandler {
 

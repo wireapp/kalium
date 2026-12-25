@@ -18,6 +18,9 @@
 package com.wire.kalium.logic.data.call
 
 import com.wire.kalium.logic.data.id.ConversationId
+import com.wire.kalium.logic.di.account.AccountScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -35,6 +38,8 @@ internal interface CallModerationActionsRepository {
     fun observeActions(conversationId: ConversationId): Flow<CallModerationAction>
 }
 
+@Inject
+@SingleIn(AccountScope::class)
 internal class CallModerationActionsDataSource : CallModerationActionsRepository {
     private val _actionChannels = MutableStateFlow<Map<ActionKey, Channel<CallModerationAction>>>(emptyMap())
 

@@ -22,11 +22,13 @@ import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.logic.data.connection.ConnectionRepository
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.logic.data.client.CryptoTransactionProvider
+import dev.zacsweers.metro.Inject
 
 internal interface SyncConnectionsUseCase {
     suspend operator fun invoke(): Either<CoreFailure, Unit>
 }
 
+@Inject
 internal class SyncConnectionsUseCaseImpl(
     private val connectionRepository: ConnectionRepository,
     private val transactionProvider: CryptoTransactionProvider

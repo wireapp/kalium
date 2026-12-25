@@ -23,6 +23,7 @@ import com.wire.kalium.logic.data.id.SelfTeamIdProvider
 import com.wire.kalium.logic.data.team.TeamRepository
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.functional.flatMap
+import dev.zacsweers.metro.Inject
 
 /**
  * Use case that allows to fetch and persist the legal hold state for the self user.
@@ -31,6 +32,7 @@ internal interface FetchLegalHoldForSelfUserFromRemoteUseCase {
     suspend operator fun invoke(): Either<CoreFailure, LegalHoldStatus>
 }
 
+@Inject
 internal class FetchLegalHoldForSelfUserFromRemoteUseCaseImpl internal constructor(
     private val teamRepository: TeamRepository,
     private val selfTeamIdProvider: SelfTeamIdProvider,

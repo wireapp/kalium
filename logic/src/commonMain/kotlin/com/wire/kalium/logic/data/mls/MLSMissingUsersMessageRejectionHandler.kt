@@ -29,6 +29,7 @@ import com.wire.kalium.logic.data.client.wrapInMLSContext
 import com.wire.kalium.logic.data.conversation.Conversation
 import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.id.GroupID
+import dev.zacsweers.metro.Inject
 
 internal interface MLSMissingUsersMessageRejectionHandler {
     suspend fun handle(
@@ -39,6 +40,7 @@ internal interface MLSMissingUsersMessageRejectionHandler {
     ): Either<CoreFailure, Unit>
 }
 
+@Inject
 internal class MLSMissingUsersMessageRejectionHandlerImpl(
     private val mlsMemberAdder: MLSMemberAdder,
     private val protocolGetter: ConversationProtocolGetter,

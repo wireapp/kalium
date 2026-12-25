@@ -22,7 +22,10 @@ import com.wire.kalium.common.logger.kaliumLogger
 import com.wire.kalium.logger.KaliumLogger
 import com.wire.kalium.logic.data.client.CryptoTransactionProvider
 import com.wire.kalium.logic.data.id.ConversationId
+import com.wire.kalium.logic.di.account.AccountScope
 import com.wire.kalium.logic.feature.message.StaleEpochVerifier
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import kotlin.time.Instant
@@ -34,6 +37,8 @@ internal interface MLSRejoinQueue {
     suspend fun rejoinQueued()
 }
 
+@Inject
+@SingleIn(AccountScope::class)
 internal class MLSRejoinQueueImpl(
     private val transactionProvider: CryptoTransactionProvider,
     private val staleEpochVerifier: StaleEpochVerifier,

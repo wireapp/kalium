@@ -21,26 +21,34 @@ package com.wire.kalium.logic.di.account
 import com.wire.kalium.common.functional.getOrFail
 import com.wire.kalium.logic.CoreLogic
 import com.wire.kalium.logic.configuration.ClientConfigImpl
+import com.wire.kalium.logic.data.asset.AssetsStorageFolder
+import com.wire.kalium.logic.data.asset.CacheFolder
+import com.wire.kalium.logic.data.asset.DBFolder
+import com.wire.kalium.logic.data.asset.DataStoragePaths
 import com.wire.kalium.logic.data.auth.AccountTokens
-import com.wire.kalium.logic.data.call.EndCallOnMLSResetUseCase
 import com.wire.kalium.logic.data.session.StoreSessionParam
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.di.RootPathsProvider
 import com.wire.kalium.logic.feature.auth.LogoutUseCase
+import com.wire.kalium.logic.feature.call.CallManager
 import com.wire.kalium.logic.feature.connection.ConnectionScope
 import com.wire.kalium.logic.featureFlags.KaliumConfigs
+import com.wire.kalium.logic.sync.UserSessionWorkScheduler
 import com.wire.kalium.logic.util.stubs.newServerConfig
 import com.wire.kalium.network.api.model.UserId as UserIdDTO
+import com.wire.kalium.persistence.db.PlatformDatabaseData
+import com.wire.kalium.persistence.db.StorageData
+import com.wire.kalium.persistence.db.globalDatabaseProvider
 import com.wire.kalium.persistence.kmmSettings.GlobalPrefProvider
 import com.wire.kalium.usernetwork.di.PlatformUserAuthenticatedNetworkProvider
 import com.wire.kalium.userstorage.di.DatabaseStorageType
 import com.wire.kalium.userstorage.di.PlatformUserStorageProperties
 import com.wire.kalium.userstorage.di.PlatformUserStorageProvider
-import dev.mokkery.mock
 import dev.zacsweers.metro.createGraphFactory
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.job
@@ -57,6 +65,7 @@ class AccountGraphTest {
     private val root = Files.createTempDirectory("account-graph").toFile()
     private val configs = KaliumConfigs(enableCalling = false, mockedRequests = emptyList())
     private val logic = CoreLogic(root.absolutePath, configs, "account-graph-test", useInMemoryStorage = true)
+    private val globalDatabase = globalDatabaseProvider(PlatformDatabaseData(StorageData.InMemory), Dispatchers.Default, passphrase = null)
     private val storageProvider = PlatformUserStorageProvider()
     private val networkProvider = PlatformUserAuthenticatedNetworkProvider()
     private val accountScope = CoroutineScope(Job())
@@ -64,6 +73,7 @@ class AccountGraphTest {
     @AfterTest
     fun tearDown() = runTest {
         accountScope.coroutineContext.job.cancelAndJoin()
+        globalDatabase.close()
         logic.shutdown()
         root.deleteRecursively()
     }
@@ -85,10 +95,14 @@ class AccountGraphTest {
         listOf<AccountGraph.() -> Any>(
             { userStorage }, { sessionManager }, { authenticatedNetworkContainer }, { logger },
             { clientIdProvider }, { selfTeamIdProvider }, { proteusClientProvider }, { mlsClientProvider },
-            { epochChangesObserver }, { localEventRepository }, { mlsPublicKeysRepository }, { e2eiRepository },
+            { epochChangesObserver }, { mlsPublicKeysRepository }, { e2eiRepository },
             { x509CredentialAcquisitionConfigProvider }, { mlsConversationRepository }, { conversationFolderRepository },
             { conversationRepository }, { userRepository }, { userConfigRepository }, { clientRepository }, { legalHoldHandler },
             { notificationEventsManager }, { slowSyncRepository }, { incrementalSyncRepository }, { syncStateObserver.value },
+            { syncExecutor }, { keyPackageManager }, { pendingProposalScheduler }, { isClientAsyncNotificationsCapableProvider },
+            { pendingOneOnOneResolutions }, { eventRepository }, { eventProcessor }, { localEventManager },
+            { ephemeralMessageDeletionHandler }, { confirmationDeliveryHandler }, { typingIndicatorIncomingRepository },
+            { assetRepository }, { meetingRepository },
         ).forEach { read -> assertSame(graph.read(), graph.read()) }
     }
 
@@ -97,7 +111,11 @@ class AccountGraphTest {
         storeAccount()
         val graph = createGraph()
 
-        listOf<AccountGraph.() -> Any>({ syncStateObserverWork }, { legalHoldHandler }).forEach { read -> graph.read() }
+        listOf<AccountGraph.() -> Any>(
+            { syncStateObserverWork }, { legalHoldHandler }, { keyPackageManager }, { pendingProposalScheduler },
+            { isClientAsyncNotificationsCapableProvider }, { syncExecutor }, { pendingOneOnOneResolutions }, { localEventManager },
+            { eventProcessor }, { ephemeralMessageDeletionHandler }, { confirmationDeliveryHandler }, { pendingDeliveryWorker },
+        ).forEach { read -> graph.read() }
 
         assertEquals(0, accountScope.coroutineContext.job.children.count())
     }
@@ -126,16 +144,22 @@ class AccountGraphTest {
             clientConfig = ClientConfigImpl(),
             globalScope = logic.getGlobalScope(),
             globalPreferences = GlobalPrefProvider(root.absolutePath, shouldEncryptData = false),
+            globalDatabase = globalDatabase,
+            authenticationScopeProvider = logic.authenticationScopeProvider,
             rootPathsProvider = rootPathsProvider,
+            dataStoragePaths = DataStoragePaths(AssetsStorageFolder("$root/assets"), CacheFolder("$root/cache"), DBFolder("$root/db")),
             userStorageProvider = storageProvider,
             platformUserStorageProperties = PlatformUserStorageProperties(root.absolutePath, DatabaseStorageType.InMemory),
             networkProvider = networkProvider,
+            networkStateObserver = logic.networkStateObserver,
+            syncShutdownCoordinator = logic.syncShutdownCoordinator,
             resourceAccess = null,
             coreCryptoCentralFactory = { _, _ -> error("Not expected to open CoreCrypto") },
         ),
         object : UnmigratedAccountParts {
             override val logout: LogoutUseCase get() = error("Not expected to log out")
-            override val endCallOnMLSReset: EndCallOnMLSResetUseCase = mock()
+            override val callManager: CallManager get() = error("Not expected to call")
+            override val workScheduler: UserSessionWorkScheduler get() = error("Not expected to schedule work")
         },
     )
 

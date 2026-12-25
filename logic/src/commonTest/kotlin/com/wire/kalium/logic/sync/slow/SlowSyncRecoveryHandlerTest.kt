@@ -89,7 +89,7 @@ class SlowSyncRecoveryHandlerTest {
         val logoutUseCase = mock<LogoutUseCase>(mode = MockMode.autoUnit)
 
         private val slowSyncRecoveryHandler by lazy {
-            SlowSyncRecoveryHandlerImpl(logoutUseCase)
+            SlowSyncRecoveryHandlerImpl(lazyOf(logoutUseCase))
         }
 
         suspend fun recoverWithFailure(failure: CoreFailure) {

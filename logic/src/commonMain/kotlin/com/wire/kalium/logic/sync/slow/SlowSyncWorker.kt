@@ -37,6 +37,7 @@ import com.wire.kalium.logic.data.conversation.JoinExistingMLSConversationsUseCa
 import com.wire.kalium.logic.data.event.EventRepository
 import com.wire.kalium.logic.data.sync.SlowSyncProgress
 import com.wire.kalium.logic.data.sync.SlowSyncStep
+import com.wire.kalium.logic.di.account.AccountScope
 import com.wire.kalium.logic.feature.connection.SyncConnectionsUseCase
 import com.wire.kalium.logic.feature.conversation.SyncConversationsUseCase
 import com.wire.kalium.logic.feature.conversation.mls.OneOnOneResolver
@@ -54,6 +55,9 @@ import com.wire.kalium.logic.feature.user.UpdateSelfUserSupportedProtocolsUseCas
 import com.wire.kalium.logic.feature.user.toEither
 import com.wire.kalium.logic.sync.KaliumSyncException
 import com.wire.kalium.logic.sync.slow.migration.steps.SyncMigrationStep
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.OptionalBinding
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
@@ -65,6 +69,10 @@ import kotlin.time.Instant
 import kotlin.time.measureTime
 import kotlin.time.measureTimedValue
 
+internal fun interface MLSJoinProgressListener {
+    operator fun invoke(progress: SlowSyncProgress)
+}
+
 internal interface SlowSyncWorker {
 
     /**
@@ -75,6 +83,8 @@ internal interface SlowSyncWorker {
 }
 
 @Suppress("LongParameterList")
+@Inject
+@SingleIn(AccountScope::class)
 internal class SlowSyncWorkerImpl(
     private val isClientAsyncNotificationsCapableProvider: IsClientAsyncNotificationsCapableProvider,
     private val eventRepository: EventRepository,
@@ -92,9 +102,9 @@ internal class SlowSyncWorkerImpl(
     private val transactionProvider: CryptoTransactionProvider,
     private val optimizer: OptimizeDatabaseUseCase,
     private val syncMeetings: SyncMeetingsUseCase,
-    private val clock: Clock = Clock.System,
+    @OptionalBinding private val clock: Clock = Clock.System,
     logger: KaliumLogger = kaliumLogger,
-    private val onJoinProgress: (SlowSyncProgress) -> Unit = {},
+    private val onJoinProgress: MLSJoinProgressListener = MLSJoinProgressListener {},
 ) : SlowSyncWorker {
 
     private val logger = logger.withFeatureId(SYNC)

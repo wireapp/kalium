@@ -30,6 +30,7 @@ import com.wire.kalium.logic.data.message.Message
 import com.wire.kalium.logic.data.message.MessageContent
 import com.wire.kalium.logic.data.message.MessageRepository
 import com.wire.kalium.logic.feature.message.MessageOperationResult
+import dev.zacsweers.metro.Inject
 
 /**
  * When the self user is the sender of the self deletion message, we only mark it as deleted (but we delete asset files locally),
@@ -45,6 +46,7 @@ internal interface DeleteEphemeralMessageForSelfUserAsSenderUseCase {
     suspend operator fun invoke(conversationId: ConversationId, messageId: String): MessageOperationResult
 }
 
+@Inject
 internal class DeleteEphemeralMessageForSelfUserAsSenderUseCaseImpl internal constructor(
     private val messageRepository: MessageRepository,
     private val assetRepository: AssetRepository,

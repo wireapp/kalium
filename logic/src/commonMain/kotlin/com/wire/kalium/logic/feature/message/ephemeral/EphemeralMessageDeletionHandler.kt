@@ -26,11 +26,16 @@ import com.wire.kalium.logic.data.message.Message
 import com.wire.kalium.logic.data.message.MessageRepository
 import com.wire.kalium.logic.data.message.getType
 import com.wire.kalium.logic.data.user.UserId
+import com.wire.kalium.logic.di.account.AccountCoroutineScope
+import com.wire.kalium.logic.di.account.AccountScope
+import com.wire.kalium.logic.di.account.SelfUserId
 import com.wire.kalium.logic.feature.message.MessageOperationResult
 import com.wire.kalium.logic.feature.message.ephemeral.LoggingSelfDeletionEvent.SelfDeletionFailed
 import com.wire.kalium.logic.feature.message.ephemeral.LoggingSelfDeletionEvent.SuccessfullyDeleted
 import com.wire.kalium.util.KaliumDispatcher
 import com.wire.kalium.util.KaliumDispatcherImpl
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -49,14 +54,16 @@ internal interface EphemeralMessageDeletionHandler {
 }
 
 @Suppress("LongParameterList")
+@Inject
+@SingleIn(AccountScope::class)
 internal class EphemeralMessageDeletionHandlerImpl(
     private val messageRepository: MessageRepository,
-    private val selfUserId: UserId,
+    @SelfUserId private val selfUserId: UserId,
     private val kaliumDispatcher: KaliumDispatcher = KaliumDispatcherImpl,
     private val deleteEphemeralMessageForSelfUserAsReceiver: DeleteEphemeralMessageForSelfUserAsReceiverUseCase,
     private val deleteEphemeralMessageForSelfUserAsSender: DeleteEphemeralMessageForSelfUserAsSenderUseCase,
     kaliumLogger: KaliumLogger,
-    userSessionCoroutineScope: CoroutineScope
+    @AccountCoroutineScope userSessionCoroutineScope: CoroutineScope
 ) : EphemeralMessageDeletionHandler, CoroutineScope by userSessionCoroutineScope {
     private val kaliumLogger = kaliumLogger.withTextTag("EphemeralMessageDeletionHandler")
     private val logger = SelfDeletionEventLogger(kaliumLogger)

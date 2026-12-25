@@ -21,6 +21,7 @@ package com.wire.kalium.logic.feature.call.usecase
 import com.wire.kalium.logic.data.call.CallRepository
 import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.feature.call.CallManager
+import dev.zacsweers.metro.Inject
 
 /**
  * This use case is responsible for muting a call.
@@ -32,6 +33,7 @@ public interface MuteCallUseCase {
     )
 }
 
+@Inject
 internal class MuteCallUseCaseImpl internal constructor(
     private val callManager: Lazy<CallManager>,
     private val callRepository: CallRepository

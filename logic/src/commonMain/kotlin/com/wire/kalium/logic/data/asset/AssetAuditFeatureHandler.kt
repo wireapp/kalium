@@ -23,13 +23,16 @@ import com.wire.kalium.logic.configuration.server.ServerConfig
 import com.wire.kalium.logic.configuration.server.ServerConfigRepository
 import com.wire.kalium.logic.configuration.server.isProductionApi
 import com.wire.kalium.logic.data.user.UserId
+import com.wire.kalium.logic.di.account.SelfUserId
+import dev.zacsweers.metro.Inject
 
 internal interface AssetAuditFeatureHandler {
     suspend fun isAssetAuditLogEnabled(): Boolean
 }
 
+@Inject
 internal class AssetAuditFeatureHandlerImpl(
-    private val userId: UserId,
+    @SelfUserId private val userId: UserId,
     private val userConfigRepository: UserConfigRepository,
     private val serverConfigRepository: ServerConfigRepository,
 ) : AssetAuditFeatureHandler {

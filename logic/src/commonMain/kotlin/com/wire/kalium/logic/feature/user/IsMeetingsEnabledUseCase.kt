@@ -20,6 +20,7 @@ package com.wire.kalium.logic.feature.user
 
 import com.wire.kalium.logic.configuration.UserConfigRepository
 import com.wire.kalium.logic.featureFlags.FeatureSupport
+import dev.zacsweers.metro.Inject
 
 /**
  * Use case that reports whether the meetings feature is enabled for the current user and current API version supports it.
@@ -36,6 +37,7 @@ public interface IsMeetingsEnabledUseCase {
     public suspend fun isGuestLinkSharingSupported(): Boolean
 }
 
+@Inject
 internal class IsMeetingsEnabledUseCaseImpl(
     private val userConfigRepository: UserConfigRepository,
     private val featureSupport: FeatureSupport,

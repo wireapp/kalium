@@ -26,12 +26,13 @@ import com.wire.kalium.logic.data.conversation.ClientId
 import com.wire.kalium.logic.data.conversation.Conversation
 import com.wire.kalium.logic.data.event.Event
 import com.wire.kalium.logic.data.event.EventDeliveryInfo
-import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.message.decryptionFailureContent
 import com.wire.kalium.logic.data.message.MessageContent
 import com.wire.kalium.logic.data.message.getType
 import com.wire.kalium.logic.data.message.typeDescription
 import com.wire.kalium.logic.data.user.UserId
+import com.wire.kalium.logic.di.account.AccountScope
+import com.wire.kalium.logic.di.account.SelfUserId
 import com.wire.kalium.logic.feature.message.StaleEpochVerifier
 import com.wire.kalium.common.functional.onFailure
 import com.wire.kalium.common.functional.onSuccess
@@ -40,11 +41,16 @@ import com.wire.kalium.cryptography.CryptoTransactionContext
 import com.wire.kalium.logic.data.client.wrapInMLSContext
 import com.wire.kalium.logic.data.conversation.HandleWrongExternalSenderUseCase
 import com.wire.kalium.logic.data.conversation.resetMLSConversation.ResetMLSConversationUseCase
+import com.wire.kalium.logic.feature.message.confirmation.ConfirmationDeliveryHandler
+import com.wire.kalium.logic.feature.message.ephemeral.EphemeralMessageDeletionHandler
 import com.wire.kalium.logic.sync.incremental.EventSource
 import com.wire.kalium.logic.sync.receiver.handler.legalhold.LegalHoldHandler
 import com.wire.kalium.logic.util.EventProcessingLogger
 import com.wire.kalium.logic.util.createEventProcessingLogger
 import com.wire.kalium.util.serialization.toJsonElement
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.OptionalBinding
+import dev.zacsweers.metro.SingleIn
 
 internal interface NewMessageEventHandler {
     suspend fun handleNewProteusMessage(
@@ -63,19 +69,21 @@ internal interface NewMessageEventHandler {
 }
 
 @Suppress("LongParameterList")
+@Inject
+@SingleIn(AccountScope::class)
 internal class NewMessageEventHandlerImpl(
     private val proteusMessageUnpacker: ProteusMessageUnpacker,
     private val mlsMessageUnpacker: MLSMessageUnpacker,
     private val applicationMessageHandler: ApplicationMessageHandler,
     private val legalHoldHandler: LegalHoldHandler,
-    private val enqueueSelfDeletion: (conversationId: ConversationId, messageId: String) -> Unit,
-    private val enqueueConfirmationDelivery: suspend (conversationId: ConversationId, messageId: String) -> Unit,
-    private val selfUserId: UserId,
+    private val ephemeralMessageDeletionHandler: EphemeralMessageDeletionHandler,
+    private val confirmationDeliveryHandler: ConfirmationDeliveryHandler,
+    @SelfUserId private val selfUserId: UserId,
     private val staleEpochVerifier: StaleEpochVerifier,
     private val resetMLSConversation: ResetMLSConversationUseCase,
     private val handleWrongExternalSender: HandleWrongExternalSenderUseCase,
     private val rejoinQueue: MLSRejoinQueue,
-    private val bufferedMLSMessageRecoveryTracker: BufferedMLSMessageRecoveryTracker = BufferedMLSMessageRecoveryTracker(),
+    @OptionalBinding private val bufferedMLSMessageRecoveryTracker: BufferedMLSMessageRecoveryTracker = BufferedMLSMessageRecoveryTracker(),
 ) : NewMessageEventHandler {
 
     private val logger by lazy { kaliumLogger.withFeatureId(KaliumLogger.Companion.ApplicationFlow.EVENT_RECEIVER) }
@@ -307,11 +315,11 @@ internal class NewMessageEventHandlerImpl(
 
     private suspend fun onMessageInserted(result: MessageUnpackResult.ApplicationMessage) {
         if (result.senderUserId != selfUserId && result.content.messageContent is MessageContent.Regular) {
-            enqueueConfirmationDelivery(result.conversationId, result.content.messageUid)
+            confirmationDeliveryHandler.enqueueConfirmationDelivery(result.conversationId, result.content.messageUid)
         }
 
         if (result.senderUserId == selfUserId && result.content.expiresAfterMillis != null) {
-            enqueueSelfDeletion(
+            ephemeralMessageDeletionHandler.startSelfDeletion(
                 result.conversationId,
                 result.content.messageUid
             )

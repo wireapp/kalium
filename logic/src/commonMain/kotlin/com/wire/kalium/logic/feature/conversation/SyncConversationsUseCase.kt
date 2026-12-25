@@ -28,6 +28,7 @@ import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.functional.flatMap
 import com.wire.kalium.logic.data.client.CryptoTransactionProvider
 import com.wire.kalium.logic.data.conversation.FetchConversationsUseCase
+import dev.zacsweers.metro.Inject
 
 internal interface SyncConversationsUseCase {
     suspend operator fun invoke(): Either<CoreFailure, Unit>
@@ -36,6 +37,7 @@ internal interface SyncConversationsUseCase {
 /**
  * This use case will sync against the backend the conversations of the current user.
  */
+@Inject
 internal class SyncConversationsUseCaseImpl(
     private val conversationRepository: ConversationRepository,
     private val systemMessageInserter: SystemMessageInserter,

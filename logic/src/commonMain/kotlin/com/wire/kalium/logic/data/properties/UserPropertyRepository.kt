@@ -24,8 +24,12 @@ import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.functional.flatMap
 import com.wire.kalium.common.functional.fold
 import com.wire.kalium.logic.configuration.UserConfigRepository
+import com.wire.kalium.logic.di.account.AccountScope
+import com.wire.kalium.logic.di.account.SelfUserId
 import com.wire.kalium.network.api.authenticated.properties.PropertyKey
 import com.wire.kalium.network.api.base.authenticated.properties.PropertiesApi
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.serialization.json.JsonElement
@@ -70,6 +74,8 @@ internal interface UserPropertyRepository :
     ScreenshotCensoringPropertyRepository,
     UserPropertiesSyncRepository
 
+@Inject
+@SingleIn(AccountScope::class)
 internal class UserPropertyDataSource(
     readReceipts: ReadReceiptsPropertyRepository,
     typingIndicator: TypingIndicatorPropertyRepository,
@@ -83,6 +89,7 @@ internal class UserPropertyDataSource(
     ScreenshotCensoringPropertyRepository by screenshotCensoring,
     UserPropertiesSyncRepository by userPropertiesSync
 
+@Inject
 internal class ReadReceiptsPropertyDataSource(
     private val propertiesApi: PropertiesApi,
     private val userConfigRepository: UserConfigRepository,
@@ -108,6 +115,7 @@ internal class ReadReceiptsPropertyDataSource(
     }
 }
 
+@Inject
 internal class TypingIndicatorPropertyDataSource(
     private val propertiesApi: PropertiesApi,
     private val userConfigRepository: UserConfigRepository,
@@ -134,6 +142,7 @@ internal class TypingIndicatorPropertyDataSource(
     }
 }
 
+@Inject
 internal class LinkPreviewsPropertyDataSource(
     private val propertiesApi: PropertiesApi,
     private val userConfigRepository: UserConfigRepository,
@@ -160,6 +169,7 @@ internal class LinkPreviewsPropertyDataSource(
     }
 }
 
+@Inject
 internal class ScreenshotCensoringPropertyDataSource(
     private val propertiesApi: PropertiesApi,
     private val userConfigRepository: UserConfigRepository,
@@ -178,6 +188,7 @@ internal class ScreenshotCensoringPropertyDataSource(
     }
 }
 
+@Inject
 internal class UserPropertiesSyncDataSource(
     private val propertiesApi: PropertiesApi,
     private val userConfigRepository: UserConfigRepository,
@@ -198,6 +209,10 @@ internal class UserPropertiesSyncDataSource(
                 .flatMap { userConfigRepository.setScreenshotCensoringConfig(screenshotCensoringEnabled) }
         }
 }
+
+@Inject
+    @SelfUserId private val selfUserId: UserId,
+
 
 private fun JsonObject.findIntValue(propertyKey: PropertyKey): Int? = this[propertyKey.key].toIntOrNull()
 

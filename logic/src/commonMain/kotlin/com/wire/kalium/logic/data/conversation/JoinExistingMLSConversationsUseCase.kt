@@ -35,9 +35,12 @@ import com.wire.kalium.logic.data.conversation.mls.PendingActionsRepository
 import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.sync.SlowSyncProgress
 import com.wire.kalium.logic.data.user.UserId
+import com.wire.kalium.logic.di.account.SelfUserId
 import com.wire.kalium.logic.featureFlags.FeatureSupport
 import com.wire.kalium.network.exceptions.KaliumException
 import com.wire.kalium.network.exceptions.isTooManyRequests
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.OptionalBinding
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -64,6 +67,7 @@ internal interface JoinExistingMLSConversationsUseCase {
 }
 
 @Suppress("LongParameterList")
+@Inject
 internal class JoinExistingMLSConversationsUseCaseImpl(
     private val featureSupport: FeatureSupport,
     private val clientRepository: ClientRepository,
@@ -71,10 +75,10 @@ internal class JoinExistingMLSConversationsUseCaseImpl(
     private val joinExistingMLSConversationUseCase: JoinExistingMLSConversationUseCase,
     private val transactionProvider: CryptoTransactionProvider,
     private val pendingActionsRepository: PendingActionsRepository,
-    private val selfUserId: UserId,
-    private val maxConcurrentJoins: Int = DEFAULT_MAX_CONCURRENT_JOINS,
-    private val maxThrottleRetries: Int = DEFAULT_MAX_THROTTLE_RETRIES,
-    private val throttleRetryDelayMs: Long = DEFAULT_THROTTLE_RETRY_DELAY_MS,
+    @SelfUserId private val selfUserId: UserId,
+    @OptionalBinding private val maxConcurrentJoins: Int = DEFAULT_MAX_CONCURRENT_JOINS,
+    @OptionalBinding private val maxThrottleRetries: Int = DEFAULT_MAX_THROTTLE_RETRIES,
+    @OptionalBinding private val throttleRetryDelayMs: Long = DEFAULT_THROTTLE_RETRY_DELAY_MS,
 ) : JoinExistingMLSConversationsUseCase {
 
     init {

@@ -35,15 +35,23 @@ import com.wire.kalium.logic.featureFlags.KaliumConfigs
 import com.wire.kalium.logic.network.SessionManagerImpl
 import com.wire.kalium.logic.network.guardedBy
 import com.wire.kalium.network.api.base.authenticated.AccessTokenApi
+import com.wire.kalium.network.api.base.authenticated.CallApi
+import com.wire.kalium.network.api.base.authenticated.SFTApi
+import com.wire.kalium.network.api.base.authenticated.ServerTimeApi
 import com.wire.kalium.network.api.base.authenticated.TeamsApi
 import com.wire.kalium.network.api.base.authenticated.UpgradePersonalToTeamApi
+import com.wire.kalium.network.api.base.authenticated.asset.AssetApi
 import com.wire.kalium.network.api.base.authenticated.client.ClientApi
 import com.wire.kalium.network.api.base.authenticated.connection.ConnectionApi
 import com.wire.kalium.network.api.base.authenticated.conversation.ConversationApi
 import com.wire.kalium.network.api.base.authenticated.featureConfigs.FeatureConfigApi
 import com.wire.kalium.network.api.base.authenticated.keypackage.KeyPackageApi
+import com.wire.kalium.network.api.base.authenticated.logout.LogoutApi
+import com.wire.kalium.network.api.base.authenticated.meeting.MeetingApi
 import com.wire.kalium.network.api.base.authenticated.message.MLSMessageApi
 import com.wire.kalium.network.api.base.authenticated.message.MessageApi
+import com.wire.kalium.network.api.base.authenticated.notification.NotificationApi
+import com.wire.kalium.network.api.base.authenticated.prekey.PreKeyApi
 import com.wire.kalium.network.api.base.authenticated.properties.PropertiesApi
 import com.wire.kalium.network.api.base.authenticated.self.SelfApi
 import com.wire.kalium.network.api.base.authenticated.serverpublickey.MLSPublicKeyApi
@@ -122,6 +130,14 @@ internal object NetworkBindings {
     fun featureSupport(sessionManager: SessionManager, kaliumConfigs: KaliumConfigs): FeatureSupport =
         FeatureSupportImpl(sessionManager.serverConfig().metaData.commonApiVersion.version, kaliumConfigs)
 
+    @Provides fun assetApi(container: AuthenticatedNetworkContainer): AssetApi = container.assetApi
+    @Provides fun callApi(container: AuthenticatedNetworkContainer): CallApi = container.callApi
+    @Provides fun logoutApi(container: AuthenticatedNetworkContainer): LogoutApi = container.logoutApi
+    @Provides fun meetingApi(container: AuthenticatedNetworkContainer): MeetingApi = container.meetingApi
+    @Provides fun notificationApi(container: AuthenticatedNetworkContainer): NotificationApi = container.notificationApi
+    @Provides fun preKeyApi(container: AuthenticatedNetworkContainer): PreKeyApi = container.preKeyApi
+    @Provides fun serverTimeApi(container: AuthenticatedNetworkContainer): ServerTimeApi = container.serverTimeApi
+    @Provides fun sftApi(container: AuthenticatedNetworkContainer): SFTApi = container.sftApi
     @Provides fun accessTokenApi(container: AuthenticatedNetworkContainer): AccessTokenApi = container.accessTokenApi
     @Provides fun clientApi(container: AuthenticatedNetworkContainer): ClientApi = container.clientApi
     @Provides fun connectionApi(container: AuthenticatedNetworkContainer): ConnectionApi = container.connectionApi

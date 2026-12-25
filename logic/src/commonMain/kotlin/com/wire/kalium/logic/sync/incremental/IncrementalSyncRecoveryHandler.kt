@@ -25,6 +25,7 @@ import com.wire.kalium.logic.data.event.EventRepository
 import com.wire.kalium.common.functional.onSuccess
 import com.wire.kalium.common.logger.kaliumLogger
 import com.wire.kalium.logic.sync.slow.RestartSlowSyncProcessForRecoveryUseCase
+import dev.zacsweers.metro.Inject
 
 internal interface IncrementalSyncRecoveryHandler {
     suspend fun recover(failure: CoreFailure, onIncrementalSyncRetryCallback: OnIncrementalSyncRetryCallback)
@@ -34,6 +35,7 @@ internal fun interface OnIncrementalSyncRetryCallback {
     suspend fun retry()
 }
 
+@Inject
 internal class IncrementalSyncRecoveryHandlerImpl(
     private val restartSlowSyncProcessForRecoveryUseCase: RestartSlowSyncProcessForRecoveryUseCase,
     private val eventRepository: EventRepository,

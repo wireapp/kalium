@@ -18,6 +18,9 @@
 
 package com.wire.kalium.logic.di.account
 
+import com.wire.kalium.logic.data.asset.DataStoragePaths
+import com.wire.kalium.logic.data.asset.KaliumFileSystem
+import com.wire.kalium.logic.data.asset.KaliumFileSystemImpl
 import com.wire.kalium.logic.data.connection.AcceptedConnectionEventPersistence
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.featureFlags.KaliumConfigs
@@ -28,26 +31,42 @@ import com.wire.kalium.persistence.config.UserConfigStorage
 import com.wire.kalium.persistence.dao.AppDAO
 import com.wire.kalium.persistence.dao.ConnectionDAO
 import com.wire.kalium.persistence.dao.MetadataDAO
+import com.wire.kalium.persistence.dao.PrekeyDAO
 import com.wire.kalium.persistence.dao.ServiceDAO
 import com.wire.kalium.persistence.dao.TeamDAO
 import com.wire.kalium.persistence.dao.UserConfigDAO
 import com.wire.kalium.persistence.dao.UserDAO
+import com.wire.kalium.persistence.dao.asset.AssetDAO
+import com.wire.kalium.persistence.dao.call.CallDAO
 import com.wire.kalium.persistence.dao.client.ClientDAO
 import com.wire.kalium.persistence.dao.conversation.ConversationDAO
 import com.wire.kalium.persistence.dao.conversation.ConversationMetaDataDAO
+import com.wire.kalium.persistence.dao.conversation.PendingSubconversationProposalDAO
 import com.wire.kalium.persistence.dao.conversation.SubconversationDAO
 import com.wire.kalium.persistence.dao.conversation.folder.ConversationFolderDAO
+import com.wire.kalium.persistence.dao.event.EventDAO
+import com.wire.kalium.persistence.dao.meeting.MeetingDao
 import com.wire.kalium.persistence.dao.member.MemberDAO
+import com.wire.kalium.persistence.dao.message.CompositeMessageDAO
 import com.wire.kalium.persistence.dao.message.MessageDAO
+import com.wire.kalium.persistence.dao.message.MessageMetadataDAO
+import com.wire.kalium.persistence.dao.message.PendingDeliveryConfirmationDAO
+import com.wire.kalium.persistence.dao.message.PollMessageDAO
 import com.wire.kalium.persistence.dao.message.draft.MessageDraftDAO
 import com.wire.kalium.persistence.dao.newclient.NewClientDAO
 import com.wire.kalium.persistence.dao.pendingaction.PendingActionDAO
+import com.wire.kalium.persistence.dao.reaction.ReactionDAO
+import com.wire.kalium.persistence.dao.receipt.ReceiptDAO
+import com.wire.kalium.persistence.db.DatabaseOptimizer
+import com.wire.kalium.persistence.db.UserDatabaseBuilder
 import com.wire.kalium.userstorage.di.PlatformUserStorageProperties
 import com.wire.kalium.userstorage.di.UserStorage
 import com.wire.kalium.userstorage.di.UserStorageProvider
+import com.wire.kalium.util.KaliumDispatcher
 import dev.zacsweers.metro.BindingContainer
 import dev.zacsweers.metro.Provides
 import dev.zacsweers.metro.SingleIn
+import okio.Path.Companion.toPath
 
 @BindingContainer
 internal object StorageBindings {
@@ -83,6 +102,31 @@ internal object StorageBindings {
     @Provides fun appDAO(storage: UserStorage): AppDAO = storage.database.appDAO
     @Provides fun pendingActionDAO(storage: UserStorage): PendingActionDAO = storage.database.pendingActionDAO
     @Provides fun metadataDAO(storage: UserStorage): MetadataDAO = storage.database.metadataDAO
+    @Provides fun database(storage: UserStorage): UserDatabaseBuilder = storage.database
+    @Provides fun eventDAO(storage: UserStorage): EventDAO = storage.database.eventDAO
+    @Provides fun assetDAO(storage: UserStorage): AssetDAO = storage.database.assetDAO
+    @Provides fun pollMessageDAO(storage: UserStorage): PollMessageDAO = storage.database.pollMessageDAO
+    @Provides fun compositeMessageDAO(storage: UserStorage): CompositeMessageDAO = storage.database.compositeMessageDAO
+    @Provides fun messageMetaDataDAO(storage: UserStorage): MessageMetadataDAO = storage.database.messageMetaDataDAO
+    @Provides fun prekeyDAO(storage: UserStorage): PrekeyDAO = storage.database.prekeyDAO
+    @Provides fun meetingDao(storage: UserStorage): MeetingDao = storage.database.meetingDao
+    @Provides fun callDAO(storage: UserStorage): CallDAO = storage.database.callDAO
+    @Provides fun receiptDAO(storage: UserStorage): ReceiptDAO = storage.database.receiptDAO
+    @Provides fun reactionDAO(storage: UserStorage): ReactionDAO = storage.database.reactionDAO
+    @Provides fun pendingSubconversationProposalDAO(storage: UserStorage): PendingSubconversationProposalDAO =
+        storage.database.pendingSubconversationProposalDAO
+    @Provides fun pendingDeliveryConfirmationDAO(storage: UserStorage): PendingDeliveryConfirmationDAO =
+        storage.database.pendingDeliveryConfirmationDAO
+    @Provides fun databaseOptimizer(storage: UserStorage): DatabaseOptimizer = storage.database.databaseOptimizer
+
+    @Provides
+    @SingleIn(AccountScope::class)
+    fun kaliumFileSystem(paths: DataStoragePaths, dispatcher: KaliumDispatcher): KaliumFileSystem =
+        KaliumFileSystemImpl(paths, dispatcher).also { fileSystem ->
+            listOf(paths.cachePath.value.toPath(), paths.assetStoragePath.value.toPath())
+                .filterNot(fileSystem::exists)
+                .forEach(fileSystem::createDirectories)
+        }
 
     @Provides fun clientRegistrationStorage(metadataDAO: MetadataDAO): ClientRegistrationStorage =
         ClientRegistrationStorageImpl(metadataDAO)

@@ -21,12 +21,14 @@ import com.wire.kalium.cryptography.utils.calcSHA256
 import com.wire.kalium.logger.KaliumLogger
 import com.wire.kalium.logic.configuration.UserConfigRepository
 import com.wire.kalium.logic.data.user.UserId
+import com.wire.kalium.logic.di.account.SelfUserId
 import com.wire.kalium.logic.feature.debug.RepairFaultyRemovalKeysUseCase
 import com.wire.kalium.logic.feature.debug.RepairResult
 import com.wire.kalium.logic.feature.debug.TargetedRepairParam
 import com.wire.kalium.logic.featureFlags.KaliumConfigs
 import com.wire.kalium.logic.sync.SyncStateObserver
 import com.wire.kalium.util.string.toHexString
+import dev.zacsweers.metro.Inject
 
 /**
  * Internal use case to repair conversations with faulty MLS keys based on known faulty keys per domain.
@@ -36,8 +38,9 @@ internal interface MLSFaultyKeysConversationsRepairUseCase {
     suspend operator fun invoke()
 }
 
+@Inject
 internal class MLSFaultyKeysConversationsRepairUseCaseImpl(
-    private val selfUserId: UserId,
+    @SelfUserId private val selfUserId: UserId,
     private val syncStateObserver: SyncStateObserver,
     private val kaliumConfigs: KaliumConfigs,
     private val userConfigRepository: UserConfigRepository,

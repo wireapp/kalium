@@ -349,7 +349,7 @@ class UserEventReceiverTest {
             clientRepository,
             connectionRepository,
             userRepository,
-            logoutUseCase,
+            lazyOf(logoutUseCase),
             pendingActionsRepository,
             { resolutionDelays += it },
             SELF_USER_ID,

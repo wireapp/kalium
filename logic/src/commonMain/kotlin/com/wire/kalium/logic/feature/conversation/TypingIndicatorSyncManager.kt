@@ -20,9 +20,11 @@ package com.wire.kalium.logic.feature.conversation
 import com.wire.kalium.logger.KaliumLogger
 import com.wire.kalium.logic.data.conversation.TypingIndicatorIncomingRepository
 import com.wire.kalium.logic.sync.ObserveSyncStateUseCase
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 
+@Inject
 internal class TypingIndicatorSyncManager(
     private val typingIndicatorIncomingRepository: Lazy<TypingIndicatorIncomingRepository>,
     private val observeSyncStateUseCase: ObserveSyncStateUseCase,

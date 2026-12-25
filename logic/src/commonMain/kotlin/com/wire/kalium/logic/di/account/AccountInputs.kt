@@ -21,11 +21,17 @@ package com.wire.kalium.logic.di.account
 import com.wire.kalium.cryptography.CoreCryptoCentral
 import com.wire.kalium.logic.GlobalKaliumScope
 import com.wire.kalium.logic.configuration.ClientConfig
-import com.wire.kalium.logic.data.call.EndCallOnMLSResetUseCase
+import com.wire.kalium.logic.data.asset.DataStoragePaths
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.di.RootPathsProvider
+import com.wire.kalium.logic.feature.auth.AuthenticationScopeProvider
 import com.wire.kalium.logic.feature.auth.LogoutUseCase
+import com.wire.kalium.logic.feature.call.CallManager
 import com.wire.kalium.logic.featureFlags.KaliumConfigs
+import com.wire.kalium.logic.sync.SyncShutdownCoordinator
+import com.wire.kalium.logic.sync.UserSessionWorkScheduler
+import com.wire.kalium.network.NetworkStateObserver
+import com.wire.kalium.persistence.db.GlobalDatabaseBuilder
 import com.wire.kalium.persistence.kmmSettings.GlobalPrefProvider
 import com.wire.kalium.usernetwork.di.UserAuthenticatedNetworkProvider
 import com.wire.kalium.userstorage.di.PlatformUserStorageProperties
@@ -43,10 +49,15 @@ internal class AccountInputs(
     val clientConfig: ClientConfig,
     val globalScope: GlobalKaliumScope,
     val globalPreferences: GlobalPrefProvider,
+    val globalDatabase: GlobalDatabaseBuilder,
+    val authenticationScopeProvider: AuthenticationScopeProvider,
     val rootPathsProvider: RootPathsProvider,
+    val dataStoragePaths: DataStoragePaths,
     val userStorageProvider: UserStorageProvider,
     val platformUserStorageProperties: PlatformUserStorageProperties,
     val networkProvider: UserAuthenticatedNetworkProvider,
+    val networkStateObserver: NetworkStateObserver,
+    val syncShutdownCoordinator: SyncShutdownCoordinator,
     val resourceAccess: AccountResourceAccess?,
     val coreCryptoCentralFactory: CoreCryptoCentralFactory,
 )
@@ -57,8 +68,12 @@ internal fun interface CoreCryptoCentralFactory {
     suspend fun open(rootDir: String, passphrase: ByteArray): CoreCryptoCentral
 }
 
-/** Parts that `UserSessionScope` still builds itself. Each one leaves this interface when its area moves into the graph. */
+/**
+ * Parts that `UserSessionScope` still builds itself. Each one leaves this interface when its area moves into the graph.
+ * Inject them as [Lazy]: the session may still be under construction, and reading one can call back into the graph.
+ */
 internal interface UnmigratedAccountParts {
     val logout: LogoutUseCase
-    val endCallOnMLSReset: EndCallOnMLSResetUseCase
+    val callManager: CallManager
+    val workScheduler: UserSessionWorkScheduler
 }
