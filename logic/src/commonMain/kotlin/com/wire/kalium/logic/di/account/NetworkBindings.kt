@@ -36,6 +36,7 @@ import com.wire.kalium.logic.network.SessionManagerImpl
 import com.wire.kalium.logic.network.guardedBy
 import com.wire.kalium.network.api.base.authenticated.AccessTokenApi
 import com.wire.kalium.network.api.base.authenticated.CallApi
+import com.wire.kalium.network.api.base.authenticated.GiphyApi
 import com.wire.kalium.network.api.base.authenticated.SFTApi
 import com.wire.kalium.network.api.base.authenticated.ServerTimeApi
 import com.wire.kalium.network.api.base.authenticated.TeamsApi
@@ -136,6 +137,7 @@ internal object NetworkBindings {
         FeatureSupportImpl(sessionManager.serverConfig().metaData.commonApiVersion.version, kaliumConfigs)
 
     @Provides fun assetApi(container: AuthenticatedNetworkContainer): AssetApi = container.assetApi
+    @Provides fun giphyApi(container: AuthenticatedNetworkContainer): GiphyApi = container.giphyApi
     @Provides fun callApi(container: AuthenticatedNetworkContainer): CallApi = container.callApi
     @Provides fun logoutApi(container: AuthenticatedNetworkContainer): LogoutApi = container.logoutApi
     @Provides fun meetingApi(container: AuthenticatedNetworkContainer): MeetingApi = container.meetingApi

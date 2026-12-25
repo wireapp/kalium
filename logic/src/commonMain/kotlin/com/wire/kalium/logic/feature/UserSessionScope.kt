@@ -26,8 +26,6 @@ import com.wire.kalium.logic.configuration.ClientConfig
 import com.wire.kalium.logic.configuration.UserConfigRepository
 import com.wire.kalium.logic.data.asset.DataStoragePaths
 import com.wire.kalium.logic.data.asset.KaliumFileSystem
-import com.wire.kalium.logic.data.backup.BackupDataSource
-import com.wire.kalium.logic.data.backup.BackupRepository
 import com.wire.kalium.logic.data.client.ClientRepository
 import com.wire.kalium.logic.data.client.MLSClientProvider
 import com.wire.kalium.logic.data.client.ProteusClientProvider
@@ -35,7 +33,6 @@ import com.wire.kalium.logic.data.conversation.FetchConversationUseCase
 import com.wire.kalium.logic.data.conversation.resetMLSConversation.ResetMLSConversationUseCase
 import com.wire.kalium.logic.data.e2ei.E2EIRepository
 import com.wire.kalium.logic.data.event.EventRepository
-import com.wire.kalium.logic.data.giphy.GiphyDataSource
 import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.id.CurrentClientIdProvider
 import com.wire.kalium.logic.data.id.FederatedIdMapper
@@ -141,7 +138,6 @@ import com.wire.kalium.userstorage.di.PlatformUserStorageProperties
 import com.wire.kalium.userstorage.di.UserStorage
 import com.wire.kalium.userstorage.di.UserStorageProvider
 import com.wire.kalium.util.DebugKaliumApi
-import com.wire.kalium.util.KaliumDispatcherImpl
 import com.wire.kalium.work.LongWorkScope
 import dev.zacsweers.metro.createGraphFactory
 import io.ktor.client.HttpClient
@@ -302,16 +298,7 @@ public class UserSessionScope internal constructor(
 
     public val fetchConversationUseCase: FetchConversationUseCase get() = graph.fetchConversationUseCase
 
-    public val multiPlatformBackup: MultiPlatformBackupScope
-        get() = MultiPlatformBackupScope(
-            selfUserId = userId,
-            backupRepository = backupRepository,
-            userRepository = graph.userRepository,
-            kaliumFileSystem = kaliumFileSystem,
-            refreshConversationsWithoutMetadata = graph.refreshConversationsWithoutMetadata,
-            userSessionScope = this,
-            waitUntilSyncLive = syncStateObserver.value::waitUntilLive,
-        )
+    public val multiPlatformBackup: MultiPlatformBackupScope = MultiPlatformBackupScope(graph)
 
     internal val clientRepository: ClientRepository get() = graph.clientRepository
     internal val clientIdProvider: CurrentClientIdProvider get() = graph.clientIdProvider
@@ -375,15 +362,6 @@ public class UserSessionScope internal constructor(
         audioNormalizedLoudnessBuilder = globalScope.audioNormalizedLoudnessBuilder
     )
 
-    private val backupRepository: BackupRepository
-        get() = BackupDataSource(
-            selfUserId = userId,
-            userDAO = userStorage.database.userDAO,
-            conversationDAO = userStorage.database.conversationDAO,
-            messageDAO = userStorage.database.messageDAO,
-            reactionDAO = userStorage.database.reactionDAO,
-        )
-
     /** Read-only progress of the current slow-sync attempt. */
     public val slowSyncStatus: StateFlow<SlowSyncStatus>
         get() = graph.slowSyncRepository.slowSyncStatus
@@ -401,16 +379,7 @@ public class UserSessionScope internal constructor(
 
     public val messages: MessageScope = MessageScope(graph)
 
-    public val giphy: GiphyScope by lazy {
-        GiphyScope(
-            giphyRepository = GiphyDataSource(graph.authenticatedNetworkContainer.giphyApi, kaliumFileSystem),
-            sendTextMessage = messages.sendTextMessage,
-            sendAssetMessage = messages.sendAssetMessage,
-            observeFileSharingStatus = observeFileSharingStatus,
-            validateAssetFileType = graph.validateAssetFileType,
-            scope = this,
-        )
-    }
+    public val giphy: GiphyScope = GiphyScope(graph)
 
     public val users: UserScope = UserScope(graph)
 
@@ -562,20 +531,7 @@ public class UserSessionScope internal constructor(
         { graph.slowSyncRepository.slowSyncStatus.map { it is SlowSyncStatus.Ongoing } }
     )
 
-    public val meetings: MeetingScope by lazy {
-        MeetingScope(
-            dispatcher = KaliumDispatcherImpl,
-            meetingRepository = graph.meetingRepository,
-            conversationRepository = graph.conversationRepository,
-            userRepository = graph.userRepository,
-            resetMLSConversation = resetMlsConversation,
-            refreshUsersWithoutMetadata = graph.refreshUsersWithoutMetadata,
-            joinExistingMLSConversation = graph.joinExistingMLSConversationUseCase,
-            leaveConversation = graph.leaveConversation,
-            deleteConversation = graph.deleteConversationUseCase,
-            transactionProvider = graph.cryptoTransactionProvider
-        )
-    }
+    public val meetings: MeetingScope = MeetingScope(graph)
 
     public val syncMeetingsUseCase: SyncMeetingsUseCase get() = graph.syncMeetings
 

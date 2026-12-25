@@ -41,6 +41,7 @@ import com.wire.kalium.logic.data.user.UserRepository
 import com.wire.kalium.logic.feature.publicuser.RefreshUsersWithoutMetadataUseCase
 import com.wire.kalium.logic.sync.receiver.conversation.message.MLSMessageFailureHandler
 import com.wire.kalium.logic.sync.receiver.conversation.message.MLSMessageFailureResolution
+import dev.zacsweers.metro.Inject
 
 /**
  * Use case for updating existing meeting.
@@ -59,6 +60,7 @@ public interface UpdateMeetingUseCase {
     }
 }
 
+@Inject
 internal class UpdateMeetingUseCaseImpl(
     private val meetingRepository: MeetingRepository,
     private val userRepository: UserRepository,

@@ -30,6 +30,7 @@ import com.wire.kalium.logic.data.conversation.ConversationRepository
 import com.wire.kalium.logic.data.id.MeetingId
 import com.wire.kalium.logic.data.meeting.MeetingDataSource
 import com.wire.kalium.logic.data.meeting.MeetingRepository
+import dev.zacsweers.metro.Inject
 import io.ktor.http.HttpStatusCode
 import com.wire.kalium.network.exceptions.KaliumException
 import com.wire.kalium.logic.feature.conversation.delete.DeleteConversationUseCase
@@ -50,6 +51,7 @@ public interface DeleteMeetingForEveryoneUseCase {
     }
 }
 
+@Inject
 internal class DeleteMeetingForEveryoneUseCaseImpl(
     private val meetingRepository: MeetingRepository,
     private val conversationRepository: ConversationRepository,

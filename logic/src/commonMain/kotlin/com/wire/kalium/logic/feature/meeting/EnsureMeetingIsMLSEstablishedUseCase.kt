@@ -26,6 +26,7 @@ import com.wire.kalium.logic.data.conversation.Conversation
 import com.wire.kalium.logic.data.conversation.ConversationRepository
 import com.wire.kalium.logic.data.conversation.JoinExistingMLSConversationUseCase
 import com.wire.kalium.logic.data.id.ConversationId
+import dev.zacsweers.metro.Inject
 
 /**
  * Use case for ensuring that the meeting's MLS conversation group is established.
@@ -36,6 +37,7 @@ public interface EnsureMeetingIsMLSEstablishedUseCase {
     public suspend operator fun invoke(conversationId: ConversationId): Boolean
 }
 
+@Inject
 internal class EnsureMeetingIsMLSEstablishedUseCaseImpl(
     private val transactionProvider: CryptoTransactionProvider,
     private val conversationRepository: ConversationRepository,
