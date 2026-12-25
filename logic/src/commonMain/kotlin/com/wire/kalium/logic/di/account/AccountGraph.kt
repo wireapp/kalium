@@ -24,9 +24,7 @@ import com.wire.kalium.logic.cache.SelfConversationIdProvider
 import com.wire.kalium.logic.configuration.UserConfigRepository
 import com.wire.kalium.logic.data.asset.AssetRepository
 import com.wire.kalium.logic.data.asset.KaliumFileSystem
-import com.wire.kalium.logic.data.call.CallModerationActionsRepository
 import com.wire.kalium.logic.data.call.CallRepository
-import com.wire.kalium.logic.data.call.InCallReactionsRepository
 import com.wire.kalium.logic.data.call.mapper.CallMapper
 import com.wire.kalium.logic.data.client.ClientRepository
 import com.wire.kalium.logic.data.client.IsClientAsyncNotificationsCapableProvider
@@ -64,7 +62,9 @@ import com.wire.kalium.logic.feature.applock.MarkTeamAppLockStatusAsNotifiedUseC
 import com.wire.kalium.logic.feature.asset.ValidateAssetFileTypeUseCase
 import com.wire.kalium.logic.feature.auth.AuthenticationScope
 import com.wire.kalium.logic.feature.auth.LogoutUseCase
-import com.wire.kalium.logic.feature.call.usecase.ConversationClientsInCallUpdater
+import com.wire.kalium.logic.feature.call.CallBackgroundManager
+import com.wire.kalium.logic.feature.call.CallManager
+import com.wire.kalium.logic.feature.call.CallsAccessors
 import com.wire.kalium.logic.feature.channels.ChannelsAccessors
 import com.wire.kalium.logic.feature.client.ClientAccessors
 import com.wire.kalium.logic.feature.connection.ConnectionAccessors
@@ -128,6 +128,7 @@ import com.wire.kalium.logic.feature.user.screenshotCensoring.PersistScreenshotC
 import com.wire.kalium.logic.feature.user.webSocketStatus.GetPersistentWebSocketStatus
 import com.wire.kalium.logic.feature.user.webSocketStatus.PersistPersistentWebSocketConnectionStatusUseCase
 import com.wire.kalium.logic.network.ApiMigrationManager
+import com.wire.kalium.logic.sync.AvsSyncStateReporter
 import com.wire.kalium.logic.sync.ObserveSyncStateUseCase
 import com.wire.kalium.logic.sync.SendPendingMessagesUseCase
 import com.wire.kalium.logic.sync.SyncExecutorImpl
@@ -139,6 +140,7 @@ import com.wire.kalium.logic.sync.local.LocalEventManager
 import com.wire.kalium.logic.sync.periodic.MeetingOccurrencesSyncWorker
 import com.wire.kalium.logic.sync.periodic.UserConfigSyncWorker
 import com.wire.kalium.logic.sync.receiver.handler.legalhold.LegalHoldHandler
+import com.wire.kalium.logic.sync.receiving.CallSignalJournal
 import com.wire.kalium.logic.sync.receiving.UnnotifiedMessageAlerts
 import com.wire.kalium.messaging.sending.MessageSender
 import com.wire.kalium.network.networkContainer.AuthenticatedNetworkContainer
@@ -171,6 +173,7 @@ import dev.zacsweers.metro.Includes
         MlsBindings::class,
         SyncBindings::class,
         CallingBindings::class,
+        CallUseCaseBindings::class,
         ConnectionBindings::class,
         ConversationUseCaseBindings::class,
         ConversationFolderBindings::class,
@@ -199,6 +202,7 @@ internal interface AccountGraph :
     ServiceAccessors,
     AppAccessors,
     SearchAccessors,
+    CallsAccessors,
     DebugAccessors {
     val userStorage: UserStorage
     val sessionManager: SessionManager
@@ -272,9 +276,10 @@ internal interface AccountGraph :
     val meetingOccurrencesSyncWorker: MeetingOccurrencesSyncWorker
 
     val callRepository: CallRepository
-    val conversationClientsInCallUpdater: ConversationClientsInCallUpdater
-    val inCallReactionsRepository: InCallReactionsRepository
-    val callModerationActionsRepository: CallModerationActionsRepository
+    val callManager: Lazy<CallManager>
+    val callSignalJournal: CallSignalJournal
+    val callBackgroundManager: CallBackgroundManager
+    val avsSyncStateReporter: AvsSyncStateReporter
 
     val recoverMLSConversationsForUser: RecoverMLSConversationsForUserUseCase
     val observeAnalyticsTrackingIdentifierStatus: ObserveAnalyticsTrackingIdentifierStatusUseCase

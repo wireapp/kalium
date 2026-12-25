@@ -21,6 +21,7 @@ import com.wire.kalium.logic.data.call.CallModerationAction
 import com.wire.kalium.logic.data.call.CallModerationActionsRepository
 import com.wire.kalium.logic.data.id.ConversationId
 import kotlinx.coroutines.flow.Flow
+import dev.zacsweers.metro.Inject
 
 /**
  * Use case to observe the [CallModerationAction]s for a given [ConversationId].
@@ -30,6 +31,7 @@ public interface ObserveCallModerationActionsUseCase {
     public operator fun invoke(conversationId: ConversationId): Flow<CallModerationAction>
 }
 
+@Inject
 internal class ObserveCallModerationActionsUseCaseImpl(
     private val callModerationActionsRepository: CallModerationActionsRepository
 ) : ObserveCallModerationActionsUseCase {

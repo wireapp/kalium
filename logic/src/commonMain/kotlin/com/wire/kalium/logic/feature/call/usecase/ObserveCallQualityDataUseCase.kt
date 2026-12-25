@@ -22,6 +22,7 @@ import com.wire.kalium.logic.data.call.CallQualityData
 import com.wire.kalium.logic.data.call.CallRepository
 import com.wire.kalium.logic.data.id.ConversationId
 import kotlinx.coroutines.flow.Flow
+import dev.zacsweers.metro.Inject
 
 /**
  * Use case to observe the [CallQualityData] for a given [ConversationId] or null if there is no such data.
@@ -30,6 +31,7 @@ public interface ObserveCallQualityDataUseCase {
     public operator fun invoke(conversationId: ConversationId): Flow<CallQualityData>
 }
 
+@Inject
 internal class ObserveCallQualityDataUseCaseImpl internal constructor(
     private val callRepository: CallRepository
 ) : ObserveCallQualityDataUseCase {

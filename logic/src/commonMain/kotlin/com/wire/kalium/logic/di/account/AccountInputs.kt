@@ -28,7 +28,7 @@ import com.wire.kalium.logic.di.RootPathsProvider
 import com.wire.kalium.logic.feature.UserSessionScopeProvider
 import com.wire.kalium.logic.feature.auth.AuthenticationScopeProvider
 import com.wire.kalium.logic.feature.auth.LogoutCallback
-import com.wire.kalium.logic.feature.call.CallManager
+import com.wire.kalium.logic.feature.call.GlobalCallManager
 import com.wire.kalium.logic.featureFlags.KaliumConfigs
 import com.wire.kalium.logic.sync.SyncShutdownCoordinator
 import com.wire.kalium.logic.sync.UserSessionWorkScheduler
@@ -50,6 +50,7 @@ internal class AccountInputs(
     val kaliumConfigs: KaliumConfigs,
     val clientConfig: ClientConfig,
     val globalScope: GlobalKaliumScope,
+    val globalCallManager: GlobalCallManager,
     val globalPreferences: GlobalPrefProvider,
     val globalDatabase: GlobalDatabaseBuilder,
     val authenticationScopeProvider: AuthenticationScopeProvider,
@@ -77,7 +78,6 @@ internal fun interface CoreCryptoCentralFactory {
  * Inject them as [Lazy]: the session may still be under construction, and reading one can call back into the graph.
  */
 internal interface UnmigratedAccountParts {
-    val callManager: CallManager
     val workScheduler: UserSessionWorkScheduler
     val cells: CellsScope
 }

@@ -23,6 +23,7 @@ import com.wire.kalium.logic.data.call.CallRepository
 import com.wire.kalium.logic.data.call.CallingParticipantsOrder
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import dev.zacsweers.metro.Inject
 
 /**
  * Use case to observe the established call with sorted participants according to the [CallingParticipantsOrder]
@@ -31,6 +32,7 @@ public interface ObserveEstablishedCallWithSortedParticipantsUseCase {
     public operator fun invoke(): Flow<Call?>
 }
 
+@Inject
 internal class ObserveEstablishedCallWithSortedParticipantsUseCaseImpl internal constructor(
     private val callRepository: CallRepository,
     private val callingParticipantsOrder: CallingParticipantsOrder

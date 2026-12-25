@@ -25,6 +25,7 @@ import com.wire.kalium.util.KaliumDispatcher
 import com.wire.kalium.util.KaliumDispatcherImpl
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
+import dev.zacsweers.metro.Inject
 
 /**
  * This use case is responsible for answering a call.
@@ -35,6 +36,7 @@ public interface AnswerCallUseCase {
     )
 }
 
+@Inject
 internal class AnswerCallUseCaseImpl(
     private val observeOngoingAndIncomingCalls: ObserveOngoingAndIncomingCallsUseCase,
     private val callManager: Lazy<CallManager>,

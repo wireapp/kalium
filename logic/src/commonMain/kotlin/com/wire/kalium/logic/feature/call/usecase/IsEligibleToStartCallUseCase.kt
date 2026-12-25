@@ -26,6 +26,7 @@ import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.util.KaliumDispatcher
 import com.wire.kalium.util.KaliumDispatcherImpl
 import kotlinx.coroutines.withContext
+import dev.zacsweers.metro.Inject
 
 /**
  * @return the [Boolean] for if the user's team has conference calling enabled in its plan.
@@ -34,6 +35,7 @@ public interface IsEligibleToStartCallUseCase {
     public suspend operator fun invoke(conversationId: ConversationId, conversationType: Conversation.Type): ConferenceCallingResult
 }
 
+@Inject
 internal class IsEligibleToStartCallUseCaseImpl(
     private val userConfigRepository: UserConfigRepository,
     private val callRepository: CallRepository,

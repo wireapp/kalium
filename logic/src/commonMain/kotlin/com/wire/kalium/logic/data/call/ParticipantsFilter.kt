@@ -20,6 +20,7 @@ package com.wire.kalium.logic.data.call
 
 import com.wire.kalium.logic.data.id.QualifiedIdMapper
 import com.wire.kalium.logic.data.user.UserId
+import dev.zacsweers.metro.Inject
 
 internal interface ParticipantsFilter {
     fun otherParticipants(participants: List<Participant>, clientId: String): List<Participant>
@@ -28,6 +29,7 @@ internal interface ParticipantsFilter {
     fun participantsSharingScreen(participants: List<Participant>, isSharingScreen: Boolean): List<Participant>
 }
 
+@Inject
 internal class ParticipantsFilterImpl(val qualifiedIdMapper: QualifiedIdMapper) : ParticipantsFilter {
     override fun otherParticipants(participants: List<Participant>, clientId: String) = participants.filter {
         it.clientId != clientId

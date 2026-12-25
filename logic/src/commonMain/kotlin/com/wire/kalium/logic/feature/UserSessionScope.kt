@@ -21,7 +21,6 @@ package com.wire.kalium.logic.feature
 
 import com.wire.kalium.cells.CellsScope
 import com.wire.kalium.common.functional.map
-import com.wire.kalium.common.logger.kaliumLogger
 import com.wire.kalium.logic.GlobalKaliumScope
 import com.wire.kalium.logic.configuration.ClientConfig
 import com.wire.kalium.logic.configuration.UserConfigRepository
@@ -29,9 +28,6 @@ import com.wire.kalium.logic.data.asset.DataStoragePaths
 import com.wire.kalium.logic.data.asset.KaliumFileSystem
 import com.wire.kalium.logic.data.backup.BackupDataSource
 import com.wire.kalium.logic.data.backup.BackupRepository
-import com.wire.kalium.logic.data.call.VideoStateChecker
-import com.wire.kalium.logic.data.call.VideoStateCheckerImpl
-import com.wire.kalium.logic.data.call.mapper.CallMapper
 import com.wire.kalium.logic.data.client.ClientRepository
 import com.wire.kalium.logic.data.client.MLSClientProvider
 import com.wire.kalium.logic.data.client.ProteusClientProvider
@@ -69,18 +65,8 @@ import com.wire.kalium.logic.feature.auth.LogoutCallback
 import com.wire.kalium.logic.feature.auth.LogoutUseCase
 import com.wire.kalium.logic.feature.auth.LogoutUseCaseImpl
 import com.wire.kalium.logic.feature.backup.MultiPlatformBackupScope
-import com.wire.kalium.logic.feature.call.CallBackgroundManager
-import com.wire.kalium.logic.feature.call.CallBackgroundManagerImpl
-import com.wire.kalium.logic.feature.call.CallManager
 import com.wire.kalium.logic.feature.call.CallsScope
 import com.wire.kalium.logic.feature.call.GlobalCallManager
-import com.wire.kalium.logic.feature.call.usecase.CreateAndPersistRecentlyEndedCallMetadataUseCase
-import com.wire.kalium.logic.feature.call.usecase.CreateAndPersistRecentlyEndedCallMetadataUseCaseImpl
-import com.wire.kalium.logic.feature.call.usecase.EpochInfoUpdater
-import com.wire.kalium.logic.feature.call.usecase.EpochInfoUpdaterImpl
-import com.wire.kalium.logic.feature.call.usecase.GetCallConversationTypeProvider
-import com.wire.kalium.logic.feature.call.usecase.GetCallConversationTypeProviderImpl
-import com.wire.kalium.logic.feature.call.usecase.SetCallHandRaisedUseCase
 import com.wire.kalium.logic.feature.channels.ChannelsScope
 import com.wire.kalium.logic.feature.client.ClientScope
 import com.wire.kalium.logic.feature.connection.ConnectionScope
@@ -133,8 +119,6 @@ import com.wire.kalium.logic.feature.user.screenshotCensoring.PersistScreenshotC
 import com.wire.kalium.logic.feature.user.webSocketStatus.GetPersistentWebSocketStatus
 import com.wire.kalium.logic.feature.user.webSocketStatus.PersistPersistentWebSocketConnectionStatusUseCase
 import com.wire.kalium.logic.featureFlags.KaliumConfigs
-import com.wire.kalium.logic.sync.AvsSyncStateReporter
-import com.wire.kalium.logic.sync.AvsSyncStateReporterImpl
 import com.wire.kalium.logic.sync.ObserveSyncStateUseCase
 import com.wire.kalium.logic.sync.SendPendingMessagesUseCase
 import com.wire.kalium.logic.sync.SyncExecutor
@@ -147,7 +131,6 @@ import com.wire.kalium.logic.sync.periodic.UserConfigSyncWorker
 import com.wire.kalium.logic.sync.receiver.asset.AudioNormalizedLoudnessWorker
 import com.wire.kalium.logic.sync.receiver.asset.AudioNormalizedLoudnessWorkerImpl
 import com.wire.kalium.logic.sync.receiving.CallPresentationRecord
-import com.wire.kalium.logic.sync.receiving.CallSignalJournal
 import com.wire.kalium.logic.sync.receiving.UnnotifiedMessageAlerts
 import com.wire.kalium.network.NetworkStateObserver
 import com.wire.kalium.persistence.dao.message.NotificationMessageKey
@@ -212,6 +195,7 @@ public class UserSessionScope internal constructor(
             kaliumConfigs = kaliumConfigs,
             clientConfig = clientConfig,
             globalScope = globalScope,
+            globalCallManager = globalCallManager,
             globalPreferences = globalPreferences,
             globalDatabase = globalDatabaseBuilder,
             authenticationScopeProvider = authenticationScopeProvider,
@@ -228,15 +212,12 @@ public class UserSessionScope internal constructor(
             coreCryptoCentralFactory = CoreCryptoCentralFactory(coreCryptoCentralFactory),
         ),
         object : UnmigratedAccountParts {
-            override val callManager get() = this@UserSessionScope.callManager.value
             override val workScheduler get() = userSessionWorkScheduler
             override val cells get() = this@UserSessionScope.cells
         },
     )
 
     internal val userStorage: UserStorage = graph.userStorage
-
-    internal val callMapper: CallMapper get() = graph.callMapper
 
     public val qualifiedIdMapper: QualifiedIdMapper get() = graph.qualifiedIdMapper
 
@@ -266,7 +247,7 @@ public class UserSessionScope internal constructor(
             }
             this@UserSessionScope.coroutineContext.job.cancelAndJoin()
             if (isCellsInitialized) cells.coroutineContext.job.join()
-            if (callManager.isInitialized()) callManager.value.cancelJobs()
+            if (graph.callManager.isInitialized()) graph.callManager.value.cancelJobs()
         }
     }
 
@@ -352,58 +333,6 @@ public class UserSessionScope internal constructor(
 
     internal val eventRepository: EventRepository get() = graph.eventRepository
 
-    private val videoStateChecker: VideoStateChecker get() = VideoStateCheckerImpl()
-
-    private val callManager: Lazy<CallManager> = lazy {
-        globalCallManager.getCallManagerForClient(
-            userId = userId,
-            callRepository = graph.callRepository,
-            currentClientIdProvider = graph.clientIdProvider,
-            conversationRepository = graph.conversationRepository,
-            userConfigRepository = userConfigRepository,
-            selfConversationIdProvider = graph.selfConversationIdProvider,
-            messageSender = graph.messageSender,
-            federatedIdMapper = federatedIdMapper,
-            qualifiedIdMapper = qualifiedIdMapper,
-            videoStateChecker = videoStateChecker,
-            callMapper = callMapper,
-            conversationClientsInCallUpdater = graph.conversationClientsInCallUpdater,
-            epochInfoUpdater = epochInfoUpdater,
-            getCallConversationType = getCallConversationType,
-            networkStateObserver = networkStateObserver,
-            kaliumConfigs = kaliumConfigs,
-            createAndPersistRecentlyEndedCallMetadata = createAndPersistRecentlyEndedCallMetadata
-        ).also { it.attachSignalJournal(CallSignalJournal(userStorage.database)) }
-    }
-
-    internal val callBackgroundManager: CallBackgroundManager = CallBackgroundManagerImpl(
-        callManager = callManager,
-        syncStateObserver = syncStateObserver,
-        selfUserId = userId,
-        logger = graph.logger
-    )
-
-    private val flowManagerService by lazy {
-        globalCallManager.getFlowManager()
-    }
-
-    private val mediaManagerService by lazy {
-        globalCallManager.getMediaManager()
-    }
-
-    private val epochInfoUpdater: EpochInfoUpdater
-        get() = EpochInfoUpdaterImpl(
-            callManager = callManager,
-            callRepository = graph.callRepository
-        )
-
-    private val getCallConversationType: GetCallConversationTypeProvider by lazy {
-        GetCallConversationTypeProviderImpl(
-            userConfigRepository = userConfigRepository,
-            conversationMetaDataRepository = graph.conversationMetaDataRepository,
-        )
-    }
-
     public val observeLegalHoldStateForUser: ObserveLegalHoldStateForUserUseCase get() = graph.observeLegalHoldStateForUser
 
     public val observeAnalyticsTrackingIdentifierStatus: ObserveAnalyticsTrackingIdentifierStatusUseCase
@@ -460,14 +389,6 @@ public class UserSessionScope internal constructor(
         get() = graph.slowSyncRepository.slowSyncStatus
 
     public val observeSyncState: ObserveSyncStateUseCase get() = graph.observeSyncState
-
-    private val avsSyncStateReporter: AvsSyncStateReporter by lazy {
-        AvsSyncStateReporterImpl(
-            callManager = callManager,
-            incrementalSyncRepository = graph.incrementalSyncRepository,
-            kaliumLogger = graph.logger
-        )
-    }
 
     public val client: ClientScope = ClientScope(graph)
 
@@ -554,10 +475,10 @@ public class UserSessionScope internal constructor(
     public val apps: AppScope = AppScope(graph)
 
     /** Resume NSE-committed signaling using this session's existing full calling engine. */
-    public suspend fun resumePendingCallSignals(): Unit = callManager.value.replayPendingSignals()
+    public suspend fun resumePendingCallSignals(): Unit = graph.callManager.value.replayPendingSignals()
 
     /** Prioritize the exact delivered Apple call, preserving all signaling in its conversation. */
-    public suspend fun resumeIncomingCallSignals(callId: String): Unit = callManager.value.replayIncomingCallSignals(callId)
+    public suspend fun resumeIncomingCallSignals(callId: String): Unit = graph.callManager.value.replayIncomingCallSignals(callId)
 
     /** Apple alert claims using this session's existing account owner; the host must retain the session. */
     public val notificationAlerts: UnnotifiedMessageAlerts get() = graph.notificationAlerts
@@ -572,44 +493,11 @@ public class UserSessionScope internal constructor(
     ): Flow<List<NotificationMessageKey>> =
         userStorage.database.messageDAO.observeNotificationRemovalCandidates(messageIds)
 
-    public fun observeCallPresentations(): Flow<List<CallPresentationRecord>> = CallSignalJournal(
-        userStorage.database
-    ).observePresentations()
+    public fun observeCallPresentations(): Flow<List<CallPresentationRecord>> = graph.callSignalJournal.observePresentations()
 
-    public suspend fun callPresentations(): List<CallPresentationRecord> =
-        CallSignalJournal(userStorage.database).presentations()
+    public suspend fun callPresentations(): List<CallPresentationRecord> = graph.callSignalJournal.presentations()
 
-    private val setCallHandRaised by lazy {
-        SetCallHandRaisedUseCase(
-            selfUserId = userId,
-            provideClientId = graph.clientIdProvider,
-            messageSender = graph.messageSender,
-            calls = graph.callRepository,
-            scope = this
-        )
-    }
-
-    public val calls: CallsScope
-        get() = CallsScope(
-            setHandRaised = setCallHandRaised,
-            callManager = callManager,
-            callBackgroundManager = callBackgroundManager,
-            callRepository = graph.callRepository,
-            conversationRepository = graph.conversationRepository,
-            flowManagerService = flowManagerService,
-            mediaManagerService = mediaManagerService,
-            syncStateObserver = syncStateObserver,
-            qualifiedIdMapper = qualifiedIdMapper,
-            currentClientIdProvider = graph.clientIdProvider,
-            userConfigRepository = userConfigRepository,
-            getCallConversationType = getCallConversationType,
-            conversationClientsInCallUpdater = graph.conversationClientsInCallUpdater,
-            kaliumConfigs = kaliumConfigs,
-            inCallReactionsRepository = graph.inCallReactionsRepository,
-            callModerationActionsRepository = graph.callModerationActionsRepository,
-            selfUserId = userId,
-            userRepository = graph.userRepository
-        )
+    public val calls: CallsScope = CallsScope(graph)
 
     public val connection: ConnectionScope = ConnectionScope(graph)
 
@@ -629,13 +517,6 @@ public class UserSessionScope internal constructor(
     public val kaliumFileSystem: KaliumFileSystem get() = graph.kaliumFileSystem
 
     public val checkCrlRevocationList: CheckCrlRevocationListUseCase get() = graph.checkCrlRevocationList
-
-    private val createAndPersistRecentlyEndedCallMetadata: CreateAndPersistRecentlyEndedCallMetadataUseCase
-        get() = CreateAndPersistRecentlyEndedCallMetadataUseCaseImpl(
-            callRepository = graph.callRepository,
-            conversationRepository = graph.conversationRepository,
-            selfTeamIdProvider = graph.selfTeamIdProvider
-        )
 
     public val migrateFromPersonalToTeam: MigrateFromPersonalToTeamUseCase get() = graph.migrateFromPersonalToTeam
 
@@ -761,7 +642,7 @@ public class UserSessionScope internal constructor(
 
         launch {
             clientRepository.observeCurrentClientId().filterNotNull().first()
-            avsSyncStateReporter.execute()
+            graph.avsSyncStateReporter.execute()
         }
 
         launch {
@@ -783,7 +664,7 @@ public class UserSessionScope internal constructor(
 
         launch {
             clientRepository.observeCurrentClientId().filterNotNull().first()
-            callBackgroundManager.startProcessing()
+            graph.callBackgroundManager.startProcessing()
         }
     }
 }

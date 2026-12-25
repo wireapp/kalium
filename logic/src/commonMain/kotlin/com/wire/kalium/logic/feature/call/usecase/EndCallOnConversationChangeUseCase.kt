@@ -34,6 +34,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.scan
+import dev.zacsweers.metro.Inject
 
 /**
  * End call when conversation is deleted, user is not a member anymore or user is deleted.
@@ -42,6 +43,7 @@ public interface EndCallOnConversationChangeUseCase {
     public suspend operator fun invoke()
 }
 
+@Inject
 internal class EndCallOnConversationChangeUseCaseImpl(
     private val callRepository: CallRepository,
     private val conversationRepository: ConversationRepository,
