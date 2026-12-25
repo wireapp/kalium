@@ -26,6 +26,7 @@ plugins {
     id(libs.plugins.kalium.mutation.testing.get().pluginId)
     id("com.wire.kalium.apple-avs-runtime")
     alias(libs.plugins.mokkery)
+    alias(libs.plugins.metro)
     alias(libs.plugins.skie)
 }
 
