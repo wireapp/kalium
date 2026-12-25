@@ -3,6 +3,7 @@
 package com.wire.kalium.logic.feature.giphy
 
 import com.wire.kalium.logic.data.giphy.GiphyRepository
+import dev.zacsweers.metro.Inject
 
 /** Gets Giphy's trending GIFs rated pg or milder. */
 public interface GetTrendingGifsUseCase {
@@ -10,6 +11,7 @@ public interface GetTrendingGifsUseCase {
     public suspend operator fun invoke(offset: Int): GetGifsResult
 }
 
+@Inject
 internal class GetTrendingGifsUseCaseImpl(private val giphyRepository: GiphyRepository) : GetTrendingGifsUseCase {
     override suspend fun invoke(offset: Int): GetGifsResult = giphyRepository.trending(offset).toGetGifsResult()
 }

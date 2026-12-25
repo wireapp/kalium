@@ -3,6 +3,7 @@ package com.wire.kalium.logic.feature.meeting
 import com.wire.kalium.logic.data.meeting.MeetingReminder
 import com.wire.kalium.logic.data.meeting.MeetingRepository
 import kotlinx.coroutines.flow.Flow
+import dev.zacsweers.metro.Inject
 import kotlin.time.Instant
 
 /** Reads locally stored meeting occurrences for scheduling reminder notifications. */
@@ -17,6 +18,7 @@ public interface MeetingRemindersUseCase {
     public suspend fun within(startInclusive: Instant, endExclusive: Instant): List<MeetingReminder>
 }
 
+@Inject
 internal class MeetingRemindersUseCaseImpl(
     private val repository: MeetingRepository,
 ) : MeetingRemindersUseCase {

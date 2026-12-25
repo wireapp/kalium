@@ -32,6 +32,7 @@ import com.wire.kalium.logic.data.meeting.MeetingDataSource.SavedMeetingFailure
 import com.wire.kalium.logic.data.meeting.MeetingDataSource.EstablishMLSFailure
 import com.wire.kalium.logic.data.meeting.MeetingRepository
 import com.wire.kalium.logic.feature.publicuser.RefreshUsersWithoutMetadataUseCase
+import dev.zacsweers.metro.Inject
 
 /**
  * Use case for creating a new meeting.
@@ -58,6 +59,7 @@ public interface CreateNewMeetingUseCase {
     }
 }
 
+@Inject
 internal class CreateNewMeetingUseCaseImpl(
     private val meetingRepository: MeetingRepository,
     private val refreshUsersWithoutMetadata: RefreshUsersWithoutMetadataUseCase,

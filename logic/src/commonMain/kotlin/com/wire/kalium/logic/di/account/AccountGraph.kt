@@ -62,6 +62,7 @@ import com.wire.kalium.logic.feature.applock.MarkTeamAppLockStatusAsNotifiedUseC
 import com.wire.kalium.logic.feature.asset.ValidateAssetFileTypeUseCase
 import com.wire.kalium.logic.feature.auth.AuthenticationScope
 import com.wire.kalium.logic.feature.auth.LogoutUseCase
+import com.wire.kalium.logic.feature.backup.MultiPlatformBackupAccessors
 import com.wire.kalium.logic.feature.call.CallBackgroundManager
 import com.wire.kalium.logic.feature.call.CallManager
 import com.wire.kalium.logic.feature.call.CallsAccessors
@@ -84,6 +85,7 @@ import com.wire.kalium.logic.feature.debug.DebugAccessors
 import com.wire.kalium.logic.feature.e2ei.CheckCrlRevocationListUseCase
 import com.wire.kalium.logic.feature.e2ei.usecase.FetchConversationMLSVerificationStatusUseCase
 import com.wire.kalium.logic.feature.e2ei.usecase.ObserveE2EIConversationsVerificationStatusesUseCase
+import com.wire.kalium.logic.feature.giphy.GiphyAccessors
 import com.wire.kalium.logic.feature.keypackage.KeyPackageManager
 import com.wire.kalium.logic.feature.legalhold.ApproveLegalHoldRequestUseCase
 import com.wire.kalium.logic.feature.legalhold.MarkLegalHoldChangeAsNotifiedForSelfUseCase
@@ -91,6 +93,7 @@ import com.wire.kalium.logic.feature.legalhold.ObserveLegalHoldChangeNotifiedFor
 import com.wire.kalium.logic.feature.legalhold.ObserveLegalHoldRequestUseCase
 import com.wire.kalium.logic.feature.legalhold.ObserveLegalHoldStateForSelfUserUseCase
 import com.wire.kalium.logic.feature.legalhold.ObserveLegalHoldStateForUserUseCase
+import com.wire.kalium.logic.feature.meeting.MeetingAccessors
 import com.wire.kalium.logic.feature.meeting.SyncMeetingsUseCase
 import com.wire.kalium.logic.feature.message.MessageAccessors
 import com.wire.kalium.logic.feature.message.PendingProposalScheduler
@@ -174,6 +177,9 @@ import dev.zacsweers.metro.Includes
         SyncBindings::class,
         CallingBindings::class,
         CallUseCaseBindings::class,
+        MeetingBindings::class,
+        GiphyBindings::class,
+        BackupBindings::class,
         ConnectionBindings::class,
         ConversationUseCaseBindings::class,
         ConversationFolderBindings::class,
@@ -203,6 +209,9 @@ internal interface AccountGraph :
     AppAccessors,
     SearchAccessors,
     CallsAccessors,
+    MeetingAccessors,
+    GiphyAccessors,
+    MultiPlatformBackupAccessors,
     DebugAccessors {
     val userStorage: UserStorage
     val sessionManager: SessionManager

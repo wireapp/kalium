@@ -25,6 +25,7 @@ import com.wire.kalium.logic.feature.conversation.LeaveConversationUseCase
 import com.wire.kalium.logic.feature.conversation.RemoveMemberFromConversationUseCase
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
+import dev.zacsweers.metro.Inject
 
 /**
  * Use case for deleting a meeting only for the self user.
@@ -41,6 +42,7 @@ public interface DeleteMeetingForMeUseCase {
     }
 }
 
+@Inject
 internal class DeleteMeetingForMeUseCaseImpl(
     private val meetingRepository: MeetingRepository,
     private val leaveConversation: LeaveConversationUseCase,

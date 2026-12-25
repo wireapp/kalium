@@ -27,6 +27,7 @@ import com.wire.kalium.util.DateTimeUtil.currentInstant
 import com.wire.kalium.util.KaliumDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOn
+import dev.zacsweers.metro.Inject
 import kotlin.time.Instant
 
 /**
@@ -46,6 +47,7 @@ public interface GetPaginatedMeetingOccurrencesUseCase {
     ): Flow<PagingData<MeetingOccurrence>>
 }
 
+@Inject
 internal class GetPaginatedMeetingOccurrencesUseCaseImpl(
     private val dispatcher: KaliumDispatcher,
     private val meetingRepository: MeetingRepository,

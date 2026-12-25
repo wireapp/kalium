@@ -20,8 +20,9 @@ package com.wire.kalium.logic.feature.backup
 import com.wire.kalium.logic.data.asset.KaliumFileSystem
 import com.wire.kalium.logic.data.backup.BackupRepository
 import com.wire.kalium.logic.data.id.QualifiedID
-import com.wire.kalium.logic.data.user.UserRepository
+import com.wire.kalium.logic.di.account.BackupBindings
 import com.wire.kalium.logic.feature.conversation.RefreshConversationsWithoutMetadataUseCase
+import com.wire.kalium.logic.sync.SyncStateObserver
 import dev.mokkery.answering.calls
 import dev.mokkery.answering.returns
 import dev.mokkery.every
@@ -75,13 +76,18 @@ class MultiPlatformBackupScopeTest {
         private val fileSystem = mock<KaliumFileSystem>()
         private val workDirectory = "source-compatibility-restore-workdir".toPath()
         val scope = MultiPlatformBackupScope(
-            selfUserId = QualifiedID("self", "example.com"),
-            kaliumFileSystem = fileSystem,
-            backupRepository = mock<BackupRepository>(),
-            userRepository = mock<UserRepository>(),
-            refreshConversationsWithoutMetadata = mock<RefreshConversationsWithoutMetadataUseCase>(),
-            userSessionScope = userSessionScope,
-            waitUntilSyncLive = {},
+            object : MultiPlatformBackupAccessors {
+                override val createMPBackup get() = error("Not used here")
+                override val verifyMPBackup get() = error("Not used here")
+                override val restoreMPBackup = BackupBindings.restoreBackupFactory(
+                    selfUserId = QualifiedID("self", "example.com"),
+                    backupRepository = mock<BackupRepository>(),
+                    kaliumFileSystem = fileSystem,
+                    refreshConversationsWithoutMetadata = mock<RefreshConversationsWithoutMetadataUseCase>(),
+                    coroutineScope = userSessionScope,
+                    syncStateObserver = mock<SyncStateObserver>(),
+                )
+            }
         )
 
         init {

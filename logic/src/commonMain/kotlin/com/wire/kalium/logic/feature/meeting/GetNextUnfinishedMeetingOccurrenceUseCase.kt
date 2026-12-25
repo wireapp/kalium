@@ -24,6 +24,7 @@ import com.wire.kalium.logic.data.meeting.MeetingRepository
 import com.wire.kalium.util.DateTimeUtil.currentInstant
 import com.wire.kalium.util.KaliumDispatcher
 import kotlinx.coroutines.withContext
+import dev.zacsweers.metro.Inject
 import kotlin.time.Instant
 
 /**
@@ -36,6 +37,7 @@ public interface GetNextUnfinishedMeetingOccurrenceUseCase {
     public suspend operator fun invoke(meetingId: MeetingId, from: Instant = currentInstant()): MeetingOccurrence?
 }
 
+@Inject
 internal class GetNextUnfinishedMeetingOccurrenceUseCaseImpl(
     private val dispatcher: KaliumDispatcher,
     private val meetingRepository: MeetingRepository,
