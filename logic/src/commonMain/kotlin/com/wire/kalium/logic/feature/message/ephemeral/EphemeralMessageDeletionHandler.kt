@@ -17,7 +17,6 @@
  */
 package com.wire.kalium.logic.feature.message.ephemeral
 
-import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.functional.map
 import com.wire.kalium.common.functional.onSuccess
 import com.wire.kalium.logger.KaliumLogger
@@ -115,75 +114,30 @@ internal class EphemeralMessageDeletionHandlerImpl(
                 )
             )
 
-            deleteMessage(message, expirationData)
+            val result = deleteMessage(message, expirationData)
+            // Allow another attempt, for example when the message is shown again.
+            if (result is MessageOperationResult.Failure) removeFromOutgoingDeletion(message)
         }
     }
 
-    private suspend fun deleteMessage(message: Message, expirationData: Message.ExpirationData) {
-        removeFromOutgoingDeletion(message)
+    private suspend fun deleteMessage(message: Message, expirationData: Message.ExpirationData): MessageOperationResult {
+        logger.log(LoggingSelfDeletionEvent.AttemptingToDelete(message, expirationData))
 
-        if (message.senderUserId == selfUserId) {
-            logger.log(
-                LoggingSelfDeletionEvent.AttemptingToDelete(
-                    message,
-                    expirationData,
-                )
-            )
-
-            when (val result = deleteEphemeralMessageForSelfUserAsSender(message.conversationId, message.id)) {
-                is MessageOperationResult.Failure -> {
-                    logger.log(
-                        SelfDeletionFailed(
-                            message,
-                            expirationData,
-                            result.error
-                        )
-                    )
-                }
-
-                is MessageOperationResult.Success -> {
-                    logger.log(
-                        SuccessfullyDeleted(
-                            message,
-                            expirationData,
-                        )
-                    )
-                }
-            }
+        val result = if (message.senderUserId == selfUserId) {
+            deleteEphemeralMessageForSelfUserAsSender(message.conversationId, message.id)
         } else {
-            logger.log(
-                LoggingSelfDeletionEvent.AttemptingToDelete(
-                    message,
-                    expirationData,
-                )
-            )
-
-            when (val result = deleteEphemeralMessageForSelfUserAsReceiver(message.conversationId, message.id).toEither()) {
-                is Either.Left -> {
-                    logger.log(
-                        LoggingSelfDeletionEvent.SelfDeletionFailed(
-                            message,
-                            expirationData,
-                            result.value
-                        )
-                    )
-                }
-
-                is Either.Right -> {
-                    logger.log(
-                        LoggingSelfDeletionEvent.SuccessfullyDeleted(
-                            message,
-                            expirationData
-                        )
-                    )
-                }
-            }
+            deleteEphemeralMessageForSelfUserAsReceiver(message.conversationId, message.id)
         }
+        when (result) {
+            is MessageOperationResult.Failure -> logger.log(SelfDeletionFailed(message, expirationData, result.error))
+            is MessageOperationResult.Success -> logger.log(SuccessfullyDeleted(message, expirationData))
+        }
+        return result
     }
 
     private suspend fun removeFromOutgoingDeletion(message: Message) {
         ongoingSelfDeletionMessagesMutex.withLock {
-            ongoingSelfDeletionMessages - message.conversationId to message.id
+            ongoingSelfDeletionMessages.remove(message.conversationId to message.id)
         }
     }
 
