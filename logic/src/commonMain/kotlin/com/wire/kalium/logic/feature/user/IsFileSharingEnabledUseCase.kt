@@ -21,6 +21,7 @@ package com.wire.kalium.logic.feature.user
 import com.wire.kalium.logic.configuration.FileSharingStatus
 import com.wire.kalium.logic.configuration.UserConfigRepository
 import com.wire.kalium.common.functional.fold
+import dev.zacsweers.metro.Inject
 
 /**
  * This use case is to get the file sharing status of the team settings from the local storage
@@ -31,6 +32,7 @@ public interface IsFileSharingEnabledUseCase {
     public suspend operator fun invoke(): FileSharingStatus
 }
 
+@Inject
 internal class IsFileSharingEnabledUseCaseImpl(
     private val userConfigRepository: UserConfigRepository
 ) : IsFileSharingEnabledUseCase {

@@ -21,6 +21,7 @@ package com.wire.kalium.logic.feature.user
 import com.wire.kalium.logic.data.user.SelfUser
 import com.wire.kalium.logic.data.user.UserRepository
 import com.wire.kalium.common.functional.getOrNull
+import dev.zacsweers.metro.Inject
 
 /**
  * This use case is responsible for retrieving the current user.
@@ -34,6 +35,7 @@ public interface GetSelfUserUseCase {
 
 }
 
+@Inject
 internal class GetSelfUserUseCaseImpl internal constructor(
     private val userRepository: UserRepository,
 ) : GetSelfUserUseCase {

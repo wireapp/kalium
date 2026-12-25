@@ -21,7 +21,10 @@ import com.wire.kalium.logic.data.client.toModel
 import com.wire.kalium.logic.data.id.CurrentClientIdProvider
 import com.wire.kalium.logic.data.keypackage.KeyPackageLimitsProvider
 import com.wire.kalium.logic.data.keypackage.KeyPackageRepository
+import com.wire.kalium.logic.di.account.AccountScope
 import com.wire.kalium.util.DebugKaliumApi
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -38,6 +41,8 @@ public sealed interface ResetMLSKeyPackagesResult {
 }
 
 @OptIn(DebugKaliumApi::class)
+@Inject
+@SingleIn(AccountScope::class)
 internal class ResetMLSKeyPackagesUseCaseImpl(
     private val keyPackageRepository: KeyPackageRepository,
     private val keyPackageLimitsProvider: KeyPackageLimitsProvider,

@@ -20,8 +20,12 @@ package com.wire.kalium.logic.data.conversation
 import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.common.functional.fold
 import com.wire.kalium.common.logger.kaliumLogger
+import com.wire.kalium.logic.di.account.AccountCoroutineScope
+import com.wire.kalium.logic.di.account.AccountScope
 import com.wire.kalium.util.KaliumDispatcher
 import com.wire.kalium.util.KaliumDispatcherImpl
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -43,10 +47,12 @@ internal interface TypingIndicatorSenderHandler {
     fun sendStartedAndEnqueueStoppingEvent(conversationId: ConversationId)
 }
 
+@Inject
+@SingleIn(AccountScope::class)
 internal class TypingIndicatorSenderHandlerImpl(
     private val conversationRepository: ConversationRepository,
     private val kaliumDispatcher: KaliumDispatcher = KaliumDispatcherImpl,
-    userSessionCoroutineScope: CoroutineScope
+    @AccountCoroutineScope userSessionCoroutineScope: CoroutineScope
 ) : TypingIndicatorSenderHandler, CoroutineScope by userSessionCoroutineScope {
     override val coroutineContext: CoroutineContext
         get() = kaliumDispatcher.default

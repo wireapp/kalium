@@ -31,6 +31,7 @@ import com.wire.kalium.common.error.NetworkFailure
 import com.wire.kalium.network.exceptions.KaliumException
 import com.wire.kalium.network.exceptions.isConversationNotFound
 import com.wire.kalium.util.DateTimeUtil
+import dev.zacsweers.metro.Inject
 import kotlin.time.Instant
 
 public interface UpdateConversationArchivedStatusUseCase {
@@ -51,6 +52,7 @@ public interface UpdateConversationArchivedStatusUseCase {
     ): ArchiveStatusUpdateResult
 }
 
+@Inject
 internal class UpdateConversationArchivedStatusUseCaseImpl(
     private val conversationRepository: ConversationRepository
 ) : UpdateConversationArchivedStatusUseCase {

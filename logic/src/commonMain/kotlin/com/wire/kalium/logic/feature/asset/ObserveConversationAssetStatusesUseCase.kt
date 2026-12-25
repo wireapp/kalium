@@ -24,6 +24,7 @@ import com.wire.kalium.logic.data.message.MessageRepository
 import com.wire.kalium.common.functional.fold
 import com.wire.kalium.util.KaliumDispatcher
 import com.wire.kalium.util.KaliumDispatcherImpl
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
@@ -35,6 +36,7 @@ public interface ObserveAssetStatusesUseCase {
     public suspend operator fun invoke(conversationId: ConversationId): Flow<Map<String, MessageAssetStatus>>
 }
 
+@Inject
 internal class ObserveAssetStatusesUseCaseImpl(
     private val messageRepository: MessageRepository,
     private val dispatcher: KaliumDispatcher = KaliumDispatcherImpl

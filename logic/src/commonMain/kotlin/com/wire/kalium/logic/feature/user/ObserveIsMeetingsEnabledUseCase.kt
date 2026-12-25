@@ -20,6 +20,7 @@ package com.wire.kalium.logic.feature.user
 
 import com.wire.kalium.logic.configuration.UserConfigRepository
 import com.wire.kalium.logic.featureFlags.FeatureSupport
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
@@ -33,6 +34,7 @@ public interface ObserveIsMeetingsEnabledUseCase {
     public suspend fun observeGuestLinkSharingEnabled(): Flow<Boolean>
 }
 
+@Inject
 internal class ObserveIsMeetingsEnabledUseCaseImpl(
     private val userConfigRepository: UserConfigRepository,
     private val featureSupport: FeatureSupport,

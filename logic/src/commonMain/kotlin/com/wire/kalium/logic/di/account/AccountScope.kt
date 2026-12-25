@@ -30,3 +30,7 @@ internal annotation class SelfUserId
 /** Lives as long as the account's session and is cancelled when its work stops. */
 @Qualifier
 internal annotation class AccountCoroutineScope
+
+/** Outlives the account, so it can finish work that ends the account's session. */
+@Qualifier
+internal annotation class GlobalCoroutineScope

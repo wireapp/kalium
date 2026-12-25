@@ -29,6 +29,7 @@ import com.wire.kalium.common.functional.Either
 import com.wire.kalium.logic.data.client.CryptoTransactionProvider
 import com.wire.kalium.util.KaliumDispatcher
 import com.wire.kalium.util.KaliumDispatcherImpl
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -49,6 +50,7 @@ public interface NotifyConversationIsOpenUseCase {
 }
 
 @Suppress("LongParameterList")
+@Inject
 internal class NotifyConversationIsOpenUseCaseImpl(
     private val oneOnOneResolver: OneOnOneResolver,
     private val conversationRepository: ConversationRepository,

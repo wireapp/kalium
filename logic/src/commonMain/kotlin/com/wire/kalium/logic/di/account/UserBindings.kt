@@ -21,6 +21,7 @@ package com.wire.kalium.logic.di.account
 import com.wire.kalium.logic.configuration.UserConfigDataSource
 import com.wire.kalium.logic.configuration.UserConfigRepository
 import com.wire.kalium.logic.configuration.server.ServerConfigRepository
+import com.wire.kalium.logic.data.auth.verification.SecondFactorVerificationRepository
 import com.wire.kalium.logic.data.client.ClientDataSource
 import com.wire.kalium.logic.data.client.ClientRepository
 import com.wire.kalium.logic.data.client.remote.ClientRemoteDataSource
@@ -47,6 +48,7 @@ import com.wire.kalium.logic.data.team.TeamDataSource
 import com.wire.kalium.logic.data.team.TeamRepository
 import com.wire.kalium.logic.data.user.AccountRepository
 import com.wire.kalium.logic.data.user.AccountRepositoryImpl
+import com.wire.kalium.logic.data.user.SelfUserObservationProvider
 import com.wire.kalium.logic.data.user.UserDataSource
 import com.wire.kalium.logic.data.user.UserRepository
 import com.wire.kalium.logic.feature.TimestampKeyRepository
@@ -73,6 +75,7 @@ import dev.zacsweers.metro.SingleIn
 @BindingContainer
 internal interface UserBindings {
     @Binds val UserDataSource.bind: UserRepository
+    @Binds val UserRepository.bind: SelfUserObservationProvider
     @Binds val TeamDataSource.bind: TeamRepository
     @Binds val ClientDataSource.bind: ClientRepository
     @Binds val ClientRemoteDataSource.bind: ClientRemoteRepository
@@ -115,5 +118,9 @@ internal interface UserBindings {
 
         @Provides fun serverConfigRepository(authenticationScope: AuthenticationScope): ServerConfigRepository =
             authenticationScope.serverConfigRepository
+
+        @Provides
+        fun secondFactorVerificationRepository(authenticationScope: AuthenticationScope): SecondFactorVerificationRepository =
+            authenticationScope.secondFactorVerificationRepository
     }
 }

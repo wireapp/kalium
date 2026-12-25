@@ -26,6 +26,9 @@ import com.wire.kalium.logic.data.logout.LogoutReason
 import com.wire.kalium.logic.data.logout.LogoutRepository
 import com.wire.kalium.logic.data.notification.PushTokenRepository
 import com.wire.kalium.logic.data.session.SessionRepository
+import com.wire.kalium.logic.di.account.AccountCoroutineScope
+import com.wire.kalium.logic.di.account.GlobalCoroutineScope
+import com.wire.kalium.logic.di.account.SelfUserId
 import com.wire.kalium.logic.feature.UserSessionScopeProvider
 import com.wire.kalium.logic.feature.call.usecase.EndCallUseCase
 import com.wire.kalium.logic.feature.call.usecase.ObserveEstablishedCallsUseCase
@@ -33,6 +36,7 @@ import com.wire.kalium.logic.feature.client.ClearClientDataUseCase
 import com.wire.kalium.logic.feature.session.DeregisterTokenUseCase
 import com.wire.kalium.logic.featureFlags.KaliumConfigs
 import com.wire.kalium.logic.sync.UserSessionWorkScheduler
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.async
@@ -49,19 +53,20 @@ public interface LogoutUseCase {
     public suspend operator fun invoke(reason: LogoutReason, waitUntilCompletes: Boolean = false)
 }
 
+@Inject
 internal class LogoutUseCaseImpl @Suppress("LongParameterList") constructor(
     private val logoutRepository: LogoutRepository,
     private val sessionRepository: SessionRepository,
     private val clientRepository: ClientRepository,
     private val userConfigRepository: UserConfigRepository,
-    private val userId: QualifiedID,
-    private val sessionScope: CoroutineScope,
+    @SelfUserId private val userId: QualifiedID,
+    @AccountCoroutineScope private val sessionScope: CoroutineScope,
     private val deregisterTokenUseCase: DeregisterTokenUseCase,
     private val clearClientDataUseCase: ClearClientDataUseCase,
     private val clearUserDataUseCase: ClearUserDataUseCase,
     private val userSessionScopeProvider: UserSessionScopeProvider,
     private val pushTokenRepository: PushTokenRepository,
-    private val globalCoroutineScope: CoroutineScope,
+    @GlobalCoroutineScope private val globalCoroutineScope: CoroutineScope,
     private val userSessionWorkScheduler: UserSessionWorkScheduler,
     private val getEstablishedCallsUseCase: ObserveEstablishedCallsUseCase,
     private val endCallUseCase: EndCallUseCase,

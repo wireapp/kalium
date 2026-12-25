@@ -20,7 +20,7 @@ package com.wire.kalium.logic.sync
 import com.wire.kalium.logic.feature.client.MLSClientManager
 import com.wire.kalium.logic.feature.conversation.keyingmaterials.KeyingMaterialsManager
 import com.wire.kalium.logic.feature.conversation.mls.RecoverPendingMLSGroupJoinsUseCase
-import com.wire.kalium.logic.feature.conversation.mls.RecoverPendingOneOnOneResolutionsUseCase
+import com.wire.kalium.logic.feature.conversation.mls.RequestPendingOneOnOneResolutions
 import com.wire.kalium.logic.feature.e2ei.SyncCertificateRevocationListUseCase
 import com.wire.kalium.logic.feature.e2ei.usecase.ObserveCertificateRevocationForSelfClientUseCase
 import com.wire.kalium.logic.feature.mlsmigration.MLSMigrationManager
@@ -28,10 +28,12 @@ import com.wire.kalium.logic.feature.server.UpdateApiVersionsUseCase
 import com.wire.kalium.logic.sync.periodic.UserConfigSyncWorker
 import com.wire.kalium.logic.test_util.TestKaliumDispatcher
 import dev.mokkery.answering.returns
+import dev.mokkery.every
 import dev.mokkery.everySuspend
 import dev.mokkery.mock
 import dev.mokkery.verify.VerifyMode
 import dev.mokkery.verifySuspend
+import kotlin.time.Duration
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 
@@ -68,7 +70,7 @@ internal class ForegroundActionsUseCaseTest {
             mlsMigrationManager()
             keyingMaterialsManager()
             recoverPendingMLSGroupJoinsUseCase()
-            recoverPendingOneOnOneResolutionsUseCase()
+            requestPendingOneOnOneResolutions(Duration.ZERO)
         }
     }
 
@@ -81,7 +83,7 @@ internal class ForegroundActionsUseCaseTest {
         val mlsMigrationManager = mock<MLSMigrationManager>()
         val keyingMaterialsManager = mock<KeyingMaterialsManager>()
         val recoverPendingMLSGroupJoinsUseCase = mock<RecoverPendingMLSGroupJoinsUseCase>()
-        val recoverPendingOneOnOneResolutionsUseCase = mock<RecoverPendingOneOnOneResolutionsUseCase>()
+        val requestPendingOneOnOneResolutions = mock<RequestPendingOneOnOneResolutions>()
 
         suspend fun arrange(): Pair<Arrangement, ForegroundActionsUseCase> = run {
             withActionResults(ActionResults())
@@ -95,7 +97,7 @@ internal class ForegroundActionsUseCaseTest {
                 mlsMigrationManager = mlsMigrationManager,
                 keyingMaterialsManager = keyingMaterialsManager,
                 recoverPendingMLSGroupJoinsUseCase = recoverPendingMLSGroupJoinsUseCase,
-                recoverPendingOneOnOneResolutionsUseCase = recoverPendingOneOnOneResolutionsUseCase,
+                requestPendingOneOnOneResolutions = requestPendingOneOnOneResolutions,
                 dispatchers = dispatchers,
             )
         }
@@ -109,7 +111,7 @@ internal class ForegroundActionsUseCaseTest {
             everySuspend { mlsMigrationManager() } returns Unit
             everySuspend { keyingMaterialsManager() } returns Unit
             everySuspend { recoverPendingMLSGroupJoinsUseCase() } returns Unit
-            everySuspend { recoverPendingOneOnOneResolutionsUseCase() } returns Unit
+            every { requestPendingOneOnOneResolutions(Duration.ZERO) } returns Unit
         }
     }
 

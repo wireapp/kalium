@@ -27,7 +27,10 @@ import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.error.wrapFlowStorageRequest
 import com.wire.kalium.common.error.wrapNullableFlowStorageRequest
 import com.wire.kalium.common.error.wrapStorageNullableRequest
+import com.wire.kalium.logic.di.account.AccountScope
 import com.wire.kalium.persistence.dao.ServiceDAO
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -41,6 +44,8 @@ internal interface ServiceRepository {
     ): Flow<Either<StorageFailure, UserId?>>
 }
 
+@Inject
+@SingleIn(AccountScope::class)
 internal class ServiceDataSource internal constructor(
     private val serviceDAO: ServiceDAO,
     private val serviceMapper: ServiceMapper = MapperProvider.serviceMapper()

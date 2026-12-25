@@ -20,6 +20,7 @@ package com.wire.kalium.logic.feature.user.guestroomlink
 
 import com.wire.kalium.logic.configuration.UserConfigRepository
 import com.wire.kalium.common.functional.onSuccess
+import dev.zacsweers.metro.Inject
 
 /**
  * Mark Guest Link Feature Flag state as not changed
@@ -28,6 +29,7 @@ public interface MarkGuestLinkFeatureFlagAsNotChangedUseCase {
     public suspend operator fun invoke()
 }
 
+@Inject
 internal class MarkGuestLinkFeatureFlagAsNotChangedUseCaseImpl internal constructor(
     private val userConfigRepository: UserConfigRepository
 ) : MarkGuestLinkFeatureFlagAsNotChangedUseCase {

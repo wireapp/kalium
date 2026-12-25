@@ -18,6 +18,7 @@
 
 package com.wire.kalium.logic.di.account
 
+import com.wire.kalium.logic.configuration.UserConfigRepository
 import com.wire.kalium.logic.data.call.CallDataSource
 import com.wire.kalium.logic.data.call.CallModerationActionsDataSource
 import com.wire.kalium.logic.data.call.CallModerationActionsRepository
@@ -28,14 +29,22 @@ import com.wire.kalium.logic.data.call.InCallReactionsRepository
 import com.wire.kalium.logic.feature.call.usecase.ConversationClientsInCallUpdater
 import com.wire.kalium.logic.feature.call.usecase.ConversationClientsInCallUpdaterImpl
 import com.wire.kalium.logic.feature.call.usecase.EndCallOnMLSResetUseCaseImpl
+import com.wire.kalium.logic.feature.call.usecase.EndCallResultListener
+import com.wire.kalium.logic.feature.call.usecase.EndCallResultListenerImpl
+import com.wire.kalium.logic.feature.call.usecase.EndCallUseCase
+import com.wire.kalium.logic.feature.call.usecase.EndCallUseCaseImpl
 import com.wire.kalium.logic.feature.call.usecase.MuteCallUseCase
 import com.wire.kalium.logic.feature.call.usecase.MuteCallUseCaseImpl
+import com.wire.kalium.logic.feature.call.usecase.ObserveEstablishedCallsUseCase
+import com.wire.kalium.logic.feature.call.usecase.ObserveEstablishedCallsUseCaseImpl
 import com.wire.kalium.logic.feature.call.usecase.UpdateConversationClientsForCurrentCallUseCase
 import com.wire.kalium.logic.feature.call.usecase.UpdateConversationClientsForCurrentCallUseCaseImpl
+import com.wire.kalium.logic.feature.user.ShouldAskCallFeedbackUseCase
 import dev.zacsweers.metro.BindingContainer
 import dev.zacsweers.metro.Binds
+import dev.zacsweers.metro.Provides
 
-/** The parts of calling that receiving events needs. */
+/** The parts of calling that receiving events and logging out need. */
 @BindingContainer
 internal interface CallingBindings {
     @Binds val CallDataSource.bind: CallRepository
@@ -45,4 +54,14 @@ internal interface CallingBindings {
     @Binds val EndCallOnMLSResetUseCaseImpl.bind: EndCallOnMLSResetUseCase
     @Binds val ConversationClientsInCallUpdaterImpl.bind: ConversationClientsInCallUpdater
     @Binds val UpdateConversationClientsForCurrentCallUseCaseImpl.bind: UpdateConversationClientsForCurrentCallUseCase
+    @Binds val ObserveEstablishedCallsUseCaseImpl.bind: ObserveEstablishedCallsUseCase
+    @Binds val EndCallUseCaseImpl.bind: EndCallUseCase
+
+    companion object {
+        @Provides fun endCallResultListener(): EndCallResultListener = EndCallResultListenerImpl
+
+        @Provides
+        fun shouldAskCallFeedback(userConfigRepository: UserConfigRepository): ShouldAskCallFeedbackUseCase =
+            ShouldAskCallFeedbackUseCase(userConfigRepository)
+    }
 }

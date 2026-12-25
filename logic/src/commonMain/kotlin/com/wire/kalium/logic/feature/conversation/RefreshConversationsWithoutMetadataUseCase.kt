@@ -27,6 +27,7 @@ import com.wire.kalium.logic.data.conversation.ConversationRepository
 import com.wire.kalium.logic.data.conversation.PersistConversationsUseCase
 import com.wire.kalium.util.KaliumDispatcher
 import com.wire.kalium.util.KaliumDispatcherImpl
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.withContext
 
 /**
@@ -36,6 +37,7 @@ public interface RefreshConversationsWithoutMetadataUseCase {
     public suspend operator fun invoke()
 }
 
+@Inject
 internal class RefreshConversationsWithoutMetadataUseCaseImpl(
     private val conversationRepository: ConversationRepository,
     private val persistConversations: PersistConversationsUseCase,

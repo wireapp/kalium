@@ -16,22 +16,15 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
 @file:Suppress("konsist.useCasesShouldNotAccessDaoLayerDirectly", "konsist.useCasesShouldNotAccessNetworkLayerDirectly")
-@file:OptIn(InternalKaliumApi::class)
 
 package com.wire.kalium.logic.feature
 
 import com.wire.kalium.cells.CellsScope
-import com.wire.kalium.common.functional.fold
 import com.wire.kalium.common.functional.map
 import com.wire.kalium.common.logger.kaliumLogger
 import com.wire.kalium.logic.GlobalKaliumScope
 import com.wire.kalium.logic.configuration.ClientConfig
 import com.wire.kalium.logic.configuration.UserConfigRepository
-import com.wire.kalium.logic.configuration.notification.NotificationTokenDataSource
-import com.wire.kalium.logic.data.analytics.AnalyticsDataSource
-import com.wire.kalium.logic.data.analytics.AnalyticsRepository
-import com.wire.kalium.logic.data.app.AppDataSource
-import com.wire.kalium.logic.data.app.AppRepository
 import com.wire.kalium.logic.data.asset.DataStoragePaths
 import com.wire.kalium.logic.data.asset.KaliumFileSystem
 import com.wire.kalium.logic.data.backup.BackupDataSource
@@ -44,8 +37,6 @@ import com.wire.kalium.logic.data.client.MLSClientProvider
 import com.wire.kalium.logic.data.client.ProteusClientProvider
 import com.wire.kalium.logic.data.conversation.FetchConversationUseCase
 import com.wire.kalium.logic.data.conversation.resetMLSConversation.ResetMLSConversationUseCase
-import com.wire.kalium.logic.data.e2ei.CertificateRevocationListRepository
-import com.wire.kalium.logic.data.e2ei.CertificateRevocationListRepositoryDataSource
 import com.wire.kalium.logic.data.e2ei.E2EIRepository
 import com.wire.kalium.logic.data.event.EventRepository
 import com.wire.kalium.logic.data.giphy.GiphyDataSource
@@ -53,17 +44,8 @@ import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.id.CurrentClientIdProvider
 import com.wire.kalium.logic.data.id.FederatedIdMapper
 import com.wire.kalium.logic.data.id.QualifiedIdMapper
-import com.wire.kalium.logic.data.message.draft.MessageDraftDataSource
-import com.wire.kalium.logic.data.message.draft.MessageDraftRepository
 import com.wire.kalium.logic.data.mlspublickeys.MLSPublicKeysRepository
-import com.wire.kalium.logic.data.notification.PushTokenDataSource
 import com.wire.kalium.logic.data.notification.PushTokenRepository
-import com.wire.kalium.logic.data.publicuser.SearchUserRepository
-import com.wire.kalium.logic.data.publicuser.SearchUserRepositoryImpl
-import com.wire.kalium.logic.data.publicuser.UserSearchApiWrapper
-import com.wire.kalium.logic.data.publicuser.UserSearchApiWrapperImpl
-import com.wire.kalium.logic.data.service.ServiceDataSource
-import com.wire.kalium.logic.data.service.ServiceRepository
 import com.wire.kalium.logic.data.sync.SlowSyncStatus
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.data.user.UserRepository
@@ -80,13 +62,9 @@ import com.wire.kalium.logic.feature.analytics.ObserveAnalyticsTrackingIdentifie
 import com.wire.kalium.logic.feature.analytics.SetNewUserTrackingIdentifierUseCase
 import com.wire.kalium.logic.feature.app.AppScope
 import com.wire.kalium.logic.feature.applock.AppLockTeamFeatureConfigObserver
-import com.wire.kalium.logic.feature.applock.AppLockTeamFeatureConfigObserverImpl
 import com.wire.kalium.logic.feature.applock.MarkTeamAppLockStatusAsNotifiedUseCase
-import com.wire.kalium.logic.feature.applock.MarkTeamAppLockStatusAsNotifiedUseCaseImpl
 import com.wire.kalium.logic.feature.auth.AuthenticationScope
 import com.wire.kalium.logic.feature.auth.AuthenticationScopeProvider
-import com.wire.kalium.logic.feature.auth.ClearUserDataUseCase
-import com.wire.kalium.logic.feature.auth.ClearUserDataUseCaseImpl
 import com.wire.kalium.logic.feature.auth.LogoutCallback
 import com.wire.kalium.logic.feature.auth.LogoutUseCase
 import com.wire.kalium.logic.feature.auth.LogoutUseCaseImpl
@@ -108,102 +86,57 @@ import com.wire.kalium.logic.feature.client.ClientScope
 import com.wire.kalium.logic.feature.connection.ConnectionScope
 import com.wire.kalium.logic.feature.conversation.ConversationScope
 import com.wire.kalium.logic.feature.conversation.MigrateConversationToMLSUseCase
-import com.wire.kalium.logic.feature.conversation.MigrateConversationToMLSUseCaseImpl
 import com.wire.kalium.logic.feature.conversation.ObserveOtherUserSecurityClassificationLabelUseCase
-import com.wire.kalium.logic.feature.conversation.ObserveOtherUserSecurityClassificationLabelUseCaseImpl
 import com.wire.kalium.logic.feature.conversation.ObserveSecurityClassificationLabelUseCase
-import com.wire.kalium.logic.feature.conversation.ObserveSecurityClassificationLabelUseCaseImpl
 import com.wire.kalium.logic.feature.conversation.RecoverMLSConversationsForUserUseCase
-import com.wire.kalium.logic.feature.conversation.RecoverMLSConversationsForUserResult
-import com.wire.kalium.logic.feature.keypackage.ResetMLSKeyPackagesUseCaseImpl
-import com.wire.kalium.logic.feature.conversation.RecoverMLSConversationsForUserUseCaseImpl
-import com.wire.kalium.logic.feature.conversation.mls.RecoverPendingOneOnOneResolutionsUseCase
 import com.wire.kalium.logic.feature.debug.DebugScope
 import com.wire.kalium.logic.feature.e2ei.CheckCrlRevocationListUseCase
 import com.wire.kalium.logic.feature.e2ei.usecase.FetchConversationMLSVerificationStatusUseCase
-import com.wire.kalium.logic.feature.e2ei.usecase.FetchConversationMLSVerificationStatusUseCaseImpl
-import com.wire.kalium.logic.feature.e2ei.usecase.FetchMLSVerificationStatusUseCase
-import com.wire.kalium.logic.feature.e2ei.usecase.FetchMLSVerificationStatusUseCaseImpl
-import com.wire.kalium.logic.feature.e2ei.usecase.ObserveE2EIConversationsVerificationStatusesUseCase
-import com.wire.kalium.logic.feature.e2ei.usecase.ObserveE2EIConversationsVerificationStatusesUseCaseImpl
 import com.wire.kalium.logic.feature.giphy.GiphyScope
 import com.wire.kalium.logic.feature.legalhold.ApproveLegalHoldRequestUseCase
-import com.wire.kalium.logic.feature.legalhold.ApproveLegalHoldRequestUseCaseImpl
 import com.wire.kalium.logic.feature.legalhold.MarkLegalHoldChangeAsNotifiedForSelfUseCase
-import com.wire.kalium.logic.feature.legalhold.MarkLegalHoldChangeAsNotifiedForSelfUseCaseImpl
 import com.wire.kalium.logic.feature.legalhold.ObserveLegalHoldChangeNotifiedForSelfUseCase
-import com.wire.kalium.logic.feature.legalhold.ObserveLegalHoldChangeNotifiedForSelfUseCaseImpl
 import com.wire.kalium.logic.feature.legalhold.ObserveLegalHoldRequestUseCase
-import com.wire.kalium.logic.feature.legalhold.ObserveLegalHoldRequestUseCaseImpl
 import com.wire.kalium.logic.feature.legalhold.ObserveLegalHoldStateForSelfUserUseCase
-import com.wire.kalium.logic.feature.legalhold.ObserveLegalHoldStateForSelfUserUseCaseImpl
 import com.wire.kalium.logic.feature.legalhold.ObserveLegalHoldStateForUserUseCase
 import com.wire.kalium.logic.feature.meeting.MeetingScope
 import com.wire.kalium.logic.feature.meeting.SyncMeetingsUseCase
 import com.wire.kalium.logic.feature.message.MessageScope
-import com.wire.kalium.logic.feature.message.MessageSendingScheduler
-import com.wire.kalium.logic.feature.notificationToken.PushTokenUpdater
-import com.wire.kalium.logic.feature.publicuser.RefreshUsersWithoutMetadataUseCase
-import com.wire.kalium.logic.feature.publicuser.RefreshUsersWithoutMetadataUseCaseImpl
 import com.wire.kalium.logic.feature.search.SearchScope
 import com.wire.kalium.logic.feature.selfDeletingMessages.ObserveSelfDeletionTimerSettingsForConversationUseCase
 import com.wire.kalium.logic.feature.selfDeletingMessages.ObserveTeamSettingsSelfDeletingStatusUseCase
-import com.wire.kalium.logic.feature.selfDeletingMessages.ObserveTeamSettingsSelfDeletingStatusUseCaseImpl
 import com.wire.kalium.logic.feature.selfDeletingMessages.PersistNewSelfDeletionTimerUseCase
-import com.wire.kalium.logic.feature.selfDeletingMessages.PersistNewSelfDeletionTimerUseCaseImpl
 import com.wire.kalium.logic.feature.server.GetTeamUrlUseCase
 import com.wire.kalium.logic.feature.service.ServiceScope
 import com.wire.kalium.logic.feature.session.GetProxyCredentialsUseCase
-import com.wire.kalium.logic.feature.session.GetProxyCredentialsUseCaseImpl
-import com.wire.kalium.logic.feature.session.UpgradeCurrentSessionUseCaseImpl
 import com.wire.kalium.logic.feature.team.TeamScope
 import com.wire.kalium.logic.feature.user.GetDefaultProtocolUseCase
-import com.wire.kalium.logic.feature.user.GetDefaultProtocolUseCaseImpl
 import com.wire.kalium.logic.feature.user.IsE2EIEnabledUseCase
 import com.wire.kalium.logic.feature.user.IsFileSharingEnabledUseCase
-import com.wire.kalium.logic.feature.user.IsFileSharingEnabledUseCaseImpl
 import com.wire.kalium.logic.feature.user.IsMLSEnabledUseCase
 import com.wire.kalium.logic.feature.user.IsMeetingsEnabledUseCase
 import com.wire.kalium.logic.feature.user.IsPreventAdminlessGroupsEnabledUseCase
-import com.wire.kalium.logic.feature.user.IsPreventAdminlessGroupsEnabledUseCaseImpl
 import com.wire.kalium.logic.feature.user.MarkEnablingE2EIAsNotifiedUseCase
-import com.wire.kalium.logic.feature.user.MarkEnablingE2EIAsNotifiedUseCaseImpl
 import com.wire.kalium.logic.feature.user.MarkFileSharingChangeAsNotifiedUseCase
 import com.wire.kalium.logic.feature.user.MarkSelfDeletionStatusAsNotifiedUseCase
-import com.wire.kalium.logic.feature.user.MarkSelfDeletionStatusAsNotifiedUseCaseImpl
 import com.wire.kalium.logic.feature.user.ObserveE2EIRequiredUseCase
-import com.wire.kalium.logic.feature.user.ObserveE2EIRequiredUseCaseImpl
 import com.wire.kalium.logic.feature.user.ObserveFileSharingStatusUseCase
-import com.wire.kalium.logic.feature.user.ObserveFileSharingStatusUseCaseImpl
 import com.wire.kalium.logic.feature.user.ObserveIsMeetingsEnabledUseCase
-import com.wire.kalium.logic.feature.user.ObserveIsMeetingsEnabledUseCaseImpl
 import com.wire.kalium.logic.feature.user.UserScope
 import com.wire.kalium.logic.feature.user.e2ei.MarkNotifyForRevokedCertificateAsNotifiedUseCase
-import com.wire.kalium.logic.feature.user.e2ei.MarkNotifyForRevokedCertificateAsNotifiedUseCaseImpl
 import com.wire.kalium.logic.feature.user.e2ei.ObserveShouldNotifyForRevokedCertificateUseCase
-import com.wire.kalium.logic.feature.user.e2ei.ObserveShouldNotifyForRevokedCertificateUseCaseImpl
 import com.wire.kalium.logic.feature.user.guestroomlink.MarkGuestLinkFeatureFlagAsNotChangedUseCase
-import com.wire.kalium.logic.feature.user.guestroomlink.MarkGuestLinkFeatureFlagAsNotChangedUseCaseImpl
 import com.wire.kalium.logic.feature.user.guestroomlink.ObserveGuestRoomLinkFeatureFlagUseCase
-import com.wire.kalium.logic.feature.user.guestroomlink.ObserveGuestRoomLinkFeatureFlagUseCaseImpl
 import com.wire.kalium.logic.feature.user.migration.MigrateFromPersonalToTeamUseCase
-import com.wire.kalium.logic.feature.user.migration.MigrateFromPersonalToTeamUseCaseImpl
 import com.wire.kalium.logic.feature.user.screenshotCensoring.ObserveScreenshotCensoringConfigUseCase
-import com.wire.kalium.logic.feature.user.screenshotCensoring.ObserveScreenshotCensoringConfigUseCaseImpl
 import com.wire.kalium.logic.feature.user.screenshotCensoring.PersistScreenshotCensoringConfigUseCase
-import com.wire.kalium.logic.feature.user.screenshotCensoring.PersistScreenshotCensoringConfigUseCaseImpl
 import com.wire.kalium.logic.feature.user.webSocketStatus.GetPersistentWebSocketStatus
-import com.wire.kalium.logic.feature.user.webSocketStatus.GetPersistentWebSocketStatusImpl
 import com.wire.kalium.logic.feature.user.webSocketStatus.PersistPersistentWebSocketConnectionStatusUseCase
-import com.wire.kalium.logic.feature.user.webSocketStatus.PersistPersistentWebSocketConnectionStatusUseCaseImpl
 import com.wire.kalium.logic.featureFlags.KaliumConfigs
-import com.wire.kalium.logic.network.ApiMigrationManager
-import com.wire.kalium.logic.network.ApiMigrationV3
 import com.wire.kalium.logic.sync.AvsSyncStateReporter
 import com.wire.kalium.logic.sync.AvsSyncStateReporterImpl
 import com.wire.kalium.logic.sync.ObserveSyncStateUseCase
 import com.wire.kalium.logic.sync.SendPendingMessagesUseCase
-import com.wire.kalium.logic.sync.SendPendingMessagesUseCaseImpl
 import com.wire.kalium.logic.sync.SyncExecutor
 import com.wire.kalium.logic.sync.SyncSuspension
 import com.wire.kalium.logic.sync.SyncShutdownCoordinator
@@ -211,7 +144,6 @@ import com.wire.kalium.logic.sync.SyncStateObserver
 import com.wire.kalium.logic.sync.UserSessionWorkScheduler
 import com.wire.kalium.logic.sync.periodic.MeetingOccurrencesSyncWorker
 import com.wire.kalium.logic.sync.periodic.UserConfigSyncWorker
-import com.wire.kalium.logic.sync.receiver.asset.AudioNormalizedLoudnessScheduler
 import com.wire.kalium.logic.sync.receiver.asset.AudioNormalizedLoudnessWorker
 import com.wire.kalium.logic.sync.receiver.asset.AudioNormalizedLoudnessWorkerImpl
 import com.wire.kalium.logic.sync.receiving.CallPresentationRecord
@@ -226,13 +158,10 @@ import com.wire.kalium.userstorage.di.PlatformUserStorageProperties
 import com.wire.kalium.userstorage.di.UserStorage
 import com.wire.kalium.userstorage.di.UserStorageProvider
 import com.wire.kalium.util.DebugKaliumApi
-import com.wire.kalium.util.DelicateKaliumApi
-import com.wire.kalium.util.InternalKaliumApi
 import com.wire.kalium.util.KaliumDispatcherImpl
 import com.wire.kalium.work.LongWorkScope
 import dev.zacsweers.metro.createGraphFactory
 import io.ktor.client.HttpClient
-import kotlin.time.Duration
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -254,20 +183,20 @@ public class UserSessionScope internal constructor(
     internal val userId: UserId,
     private val globalScope: GlobalKaliumScope,
     internal val globalCallManager: GlobalCallManager,
-    private val globalDatabaseBuilder: GlobalDatabaseBuilder,
+    globalDatabaseBuilder: GlobalDatabaseBuilder,
     internal val globalPreferences: GlobalPrefProvider,
     authenticationScopeProvider: AuthenticationScopeProvider,
     internal val rootPathsProvider: RootPathsProvider,
-    private val dataStoragePaths: DataStoragePaths,
+    dataStoragePaths: DataStoragePaths,
     internal val kaliumConfigs: KaliumConfigs,
-    private val userSessionScopeProvider: UserSessionScopeProvider,
+    userSessionScopeProvider: UserSessionScopeProvider,
     userStorageProvider: UserStorageProvider,
     userAuthenticatedNetworkProvider: UserAuthenticatedNetworkProvider,
     clientConfig: ClientConfig,
-    private val platformUserStorageProperties: PlatformUserStorageProperties,
+    platformUserStorageProperties: PlatformUserStorageProperties,
     networkStateObserver: NetworkStateObserver,
-    private val logoutCallback: LogoutCallback,
-    private val syncShutdownCoordinator: SyncShutdownCoordinator,
+    logoutCallback: LogoutCallback,
+    syncShutdownCoordinator: SyncShutdownCoordinator,
     resourceAccess: com.wire.kalium.util.AccountResourceAccess? = null,
     coreCryptoCentralFactory: suspend (String, ByteArray) -> com.wire.kalium.cryptography.CoreCryptoCentral = { root, key ->
         com.wire.kalium.cryptography.coreCryptoCentral(root, key)
@@ -293,13 +222,15 @@ public class UserSessionScope internal constructor(
             networkProvider = userAuthenticatedNetworkProvider,
             networkStateObserver = networkStateObserver,
             syncShutdownCoordinator = syncShutdownCoordinator,
+            userSessionScopeProvider = userSessionScopeProvider,
+            logoutCallback = logoutCallback,
             resourceAccess = resourceAccess,
             coreCryptoCentralFactory = CoreCryptoCentralFactory(coreCryptoCentralFactory),
         ),
         object : UnmigratedAccountParts {
-            override val logout get() = this@UserSessionScope.logout
             override val callManager get() = this@UserSessionScope.callManager.value
             override val workScheduler get() = userSessionWorkScheduler
+            override val cells get() = this@UserSessionScope.cells
         },
     )
 
@@ -386,47 +317,9 @@ public class UserSessionScope internal constructor(
 
     internal val e2eiRepository: E2EIRepository get() = graph.e2eiRepository
 
-    private val notificationTokenRepository get() = NotificationTokenDataSource(globalPreferences.tokenStorage)
-
-    private val messageDraftRepository: MessageDraftRepository by lazy {
-        MessageDraftDataSource(messageDraftDAO = userStorage.database.messageDraftDAO)
-    }
-
-    internal val pushTokenRepository: PushTokenRepository
-        get() = PushTokenDataSource(userStorage.database.metadataDAO)
-
-    private val serviceRepository: ServiceRepository
-        get() = ServiceDataSource(
-            serviceDAO = userStorage.database.serviceDAO,
-        )
-
-    private val appRepository: AppRepository
-        get() = AppDataSource(
-            selfUserId = userId,
-            appDAO = userStorage.database.appDAO,
-            teamDAO = userStorage.database.teamDAO,
-            teamsApi = graph.authenticatedNetworkContainer.teamsApi,
-            userDetailsApi = graph.authenticatedNetworkContainer.userDetailsApi,
-        )
+    internal val pushTokenRepository: PushTokenRepository get() = graph.pushTokenRepository
 
     public val fetchConversationUseCase: FetchConversationUseCase get() = graph.fetchConversationUseCase
-
-    private val userSearchApiWrapper: UserSearchApiWrapper = UserSearchApiWrapperImpl(
-        graph.authenticatedNetworkContainer.userSearchApi,
-        userStorage.database.memberDAO,
-        userId
-    )
-
-    private val searchUserRepository: SearchUserRepository
-        get() = SearchUserRepositoryImpl(
-            userStorage.database.userDAO,
-            userStorage.database.searchDAO,
-            userStorage.database.appDAO,
-            graph.authenticatedNetworkContainer.userDetailsApi,
-            userSearchApiWrapper,
-            userId,
-            graph.selfTeamIdProvider,
-        )
 
     public val multiPlatformBackup: MultiPlatformBackupScope
         get() = MultiPlatformBackupScope(
@@ -434,7 +327,7 @@ public class UserSessionScope internal constructor(
             backupRepository = backupRepository,
             userRepository = graph.userRepository,
             kaliumFileSystem = kaliumFileSystem,
-            refreshConversationsWithoutMetadata = conversations.refreshConversationsWithoutMetadata,
+            refreshConversationsWithoutMetadata = graph.refreshConversationsWithoutMetadata,
             userSessionScope = this,
             waitUntilSyncLive = syncStateObserver.value::waitUntilLive,
         )
@@ -442,12 +335,6 @@ public class UserSessionScope internal constructor(
     internal val clientRepository: ClientRepository get() = graph.clientRepository
     internal val clientIdProvider: CurrentClientIdProvider get() = graph.clientIdProvider
     internal val userRepository: UserRepository get() = graph.userRepository
-
-    private val messageSendingScheduler: MessageSendingScheduler
-        get() = userSessionWorkScheduler
-
-    private val audioNormalizedLoudnessScheduler: AudioNormalizedLoudnessScheduler
-        get() = userSessionWorkScheduler
 
     @Deprecated("Use syncStateObserver instead", ReplaceWith("syncStateObserver"))
     public val syncManager: SyncStateObserver
@@ -461,31 +348,7 @@ public class UserSessionScope internal constructor(
         eventRepository.setUnprocessedEventsBatchLimit(limit)
     }
 
-    public val recoverMLSConversationsForUser: RecoverMLSConversationsForUserUseCase
-        get() = RecoverMLSConversationsForUserUseCaseImpl(
-            recoverEstablishedMLSConversations = graph.recoverMLSConversations,
-            joinPendingMLSConversations = graph.joinExistingMLSConversations,
-            transactionProvider = graph.cryptoTransactionProvider,
-        )
-
-    private val upgradeCurrentSessionUseCase
-        get() = UpgradeCurrentSessionUseCaseImpl(
-            graph.authenticatedNetworkContainer,
-            graph.accessTokenRefresher,
-            graph.sessionManager
-        )
-
-    @Suppress("MagicNumber")
-    private val apiMigrations = listOf(
-        Pair(3, ApiMigrationV3(graph.clientIdProvider, upgradeCurrentSessionUseCase))
-    )
-
-    private val apiMigrationManager
-        get() = ApiMigrationManager(
-            graph.sessionManager.serverConfig().metaData.commonApiVersion.version,
-            userStorage.database.metadataDAO,
-            apiMigrations
-        )
+    public val recoverMLSConversationsForUser: RecoverMLSConversationsForUserUseCase get() = graph.recoverMLSConversationsForUser
 
     internal val eventRepository: EventRepository get() = graph.eventRepository
 
@@ -544,66 +407,32 @@ public class UserSessionScope internal constructor(
     public val observeLegalHoldStateForUser: ObserveLegalHoldStateForUserUseCase get() = graph.observeLegalHoldStateForUser
 
     public val observeAnalyticsTrackingIdentifierStatus: ObserveAnalyticsTrackingIdentifierStatusUseCase
-        get() = ObserveAnalyticsTrackingIdentifierStatusUseCase(userConfigRepository, graph.logger)
+        get() = graph.observeAnalyticsTrackingIdentifierStatus
 
-    public val setNewUserTrackingIdentifier: SetNewUserTrackingIdentifierUseCase
-        get() = SetNewUserTrackingIdentifierUseCase(userConfigRepository)
+    public val setNewUserTrackingIdentifier: SetNewUserTrackingIdentifierUseCase get() = graph.setNewUserTrackingIdentifier
 
     public val getCurrentAnalyticsTrackingIdentifier: GetCurrentAnalyticsTrackingIdentifierUseCase
-        get() = GetCurrentAnalyticsTrackingIdentifierUseCase(userConfigRepository)
+        get() = graph.getCurrentAnalyticsTrackingIdentifier
 
-    public val analyticsIdentifierManager: AnalyticsIdentifierManager
-        get() = AnalyticsIdentifierManager(
-            graph.messageSender,
-            userConfigRepository,
-            userId,
-            graph.clientIdProvider,
-            graph.selfConversationIdProvider,
-            syncStateObserver.value,
-            graph.logger
-        )
+    public val analyticsIdentifierManager: AnalyticsIdentifierManager get() = graph.analyticsIdentifierManager
 
     public suspend fun observeIfE2EIRequiredDuringLogin(): Flow<Boolean?> = clientRepository.observeIsClientRegistrationBlockedByE2EI()
 
-    public val observeLegalHoldForSelfUser: ObserveLegalHoldStateForSelfUserUseCase
-        get() = ObserveLegalHoldStateForSelfUserUseCaseImpl(userId, observeLegalHoldStateForUser, observeLegalHoldRequest)
+    public val observeLegalHoldForSelfUser: ObserveLegalHoldStateForSelfUserUseCase get() = graph.observeLegalHoldForSelfUser
 
     public val observeLegalHoldChangeNotifiedForSelf: ObserveLegalHoldChangeNotifiedForSelfUseCase
-        get() = ObserveLegalHoldChangeNotifiedForSelfUseCaseImpl(userId, userConfigRepository, observeLegalHoldStateForUser)
+        get() = graph.observeLegalHoldChangeNotifiedForSelf
 
     public val markLegalHoldChangeAsNotifiedForSelf: MarkLegalHoldChangeAsNotifiedForSelfUseCase
-        get() = MarkLegalHoldChangeAsNotifiedForSelfUseCaseImpl(userConfigRepository)
+        get() = graph.markLegalHoldChangeAsNotifiedForSelf
 
-    public val observeLegalHoldRequest: ObserveLegalHoldRequestUseCase
-        get() = ObserveLegalHoldRequestUseCaseImpl(
-            userConfigRepository = userConfigRepository,
-            transactionProvider = graph.cryptoTransactionProvider
-        )
+    public val observeLegalHoldRequest: ObserveLegalHoldRequestUseCase get() = graph.observeLegalHoldRequest
 
-    public val approveLegalHoldRequest: ApproveLegalHoldRequestUseCase
-        get() = ApproveLegalHoldRequestUseCaseImpl(
-            teamRepository = graph.teamRepository,
-            selfTeamIdProvider = graph.selfTeamIdProvider,
-        )
-
-    private val certificateRevocationListRepository: CertificateRevocationListRepository
-        get() = CertificateRevocationListRepositoryDataSource(
-            acmeApi = globalScope.unboundNetworkContainer.acmeApi,
-            metadataDAO = userStorage.database.metadataDAO,
-            userConfigRepository = userConfigRepository
-        )
+    public val approveLegalHoldRequest: ApproveLegalHoldRequestUseCase get() = graph.approveLegalHoldRequest
 
     internal val userConfigSyncWorker: UserConfigSyncWorker get() = graph.userConfigSyncWorker
 
-    public val sendPendingMessages: SendPendingMessagesUseCase by lazy {
-        SendPendingMessagesUseCaseImpl(
-            messageRepository = graph.messageRepository,
-            messageSender = graph.messageSender,
-            userId = userId,
-            sendPendingAssetMessage = messages.sendPendingAssetMessage,
-            messageSendFailureHandler = graph.messageSendFailureHandler,
-        )
-    }
+    public val sendPendingMessages: SendPendingMessagesUseCase get() = graph.sendPendingMessages
 
     internal val meetingOccurrencesSyncWorker: MeetingOccurrencesSyncWorker get() = graph.meetingOccurrencesSyncWorker
 
@@ -640,199 +469,16 @@ public class UserSessionScope internal constructor(
         )
     }
 
-    private val refreshUsersWithoutMetadata: RefreshUsersWithoutMetadataUseCase
-        get() = RefreshUsersWithoutMetadataUseCaseImpl(
-            graph.userRepository
-        )
+    public val client: ClientScope = ClientScope(graph)
 
-    @OptIn(DelicateKaliumApi::class)
-    public val client: ClientScope by lazy {
-        ClientScope(
-            clientRepository,
-            pushTokenRepository,
-            graph.logoutRepository,
-            graph.preKeyRepository,
-            graph.keyPackageRepository,
-            graph.keyPackageLimitsProvider,
-            mlsClientProvider,
-            notificationTokenRepository,
-            graph.clientRemoteRepository,
-            proteusClientProvider,
-            globalScope.sessionRepository,
-            upgradeCurrentSessionUseCase,
-            userId,
-            graph.isAllowedToRegisterMLSClient,
-            graph.clientIdProvider,
-            graph.userRepository,
-            authenticationScope.secondFactorVerificationRepository,
-            graph.slowSyncRepository,
-            graph.cachedClientIdClearer,
-            graph.updateSupportedProtocolsAndResolveOneOnOnes,
-            graph.registerMLSClient,
-            graph.syncFeatureConfigs,
-            userConfigRepository,
-            graph.cryptoTransactionProvider,
-            this,
-            userSessionScopeProvider,
-        )
-    }
+    public val conversations: ConversationScope = ConversationScope(graph)
 
-    public val conversations: ConversationScope by lazy {
-        ConversationScope(
-            graph.conversationRepository,
-            graph.callRepository,
-            graph.conversationGroupRepository,
-            graph.connectionRepository,
-            graph.userRepository,
-            graph.conversationFolderRepository,
-            syncStateObserver.value,
-            graph.mlsConversationRepository,
-            graph.clientIdProvider,
-            graph.messageSender,
-            graph.teamRepository,
-            graph.slowSyncRepository,
-            userId,
-            graph.selfConversationIdProvider,
-            graph.persistMessage,
-            graph.selfTeamIdProvider,
-            messages.sendConfirmation,
-            graph.renamedConversationEventHandler,
-            authenticationScope.serverConfigRepository,
-            userStorage,
-            graph.userPropertyRepository,
-            messages.deleteEphemeralMessageEndDate,
-            graph.oneOnOneResolver,
-            this,
-            graph.logger,
-            refreshUsersWithoutMetadata,
-            graph.sessionManager.getServerConfig().links,
-            graph.messageRepository,
-            graph.assetRepository,
-            graph.newGroupConversationSystemMessagesCreator,
-            graph.deleteConversationUseCase,
-            graph.persistConversationsUseCase,
-            graph.cryptoTransactionProvider,
-            resetMlsConversation,
-            graph.systemMessageInserter,
-            graph.memberJoinEventHandler,
-            graph.joinExistingMLSConversationUseCase,
-            graph.pendingActionsRepository,
-            graph.typingIndicatorIncomingRepository,
-            KaliumDispatcherImpl,
-        )
-    }
-
-    public val channels: ChannelsScope by lazy {
-        ChannelsScope(
-            { users.getSelfUser },
-            { graph.conversationRepository },
-            { userStorage.database.metadataDAO },
-            { graph.userRepository }
-        )
-    }
+    public val channels: ChannelsScope = ChannelsScope(graph)
 
     @DebugKaliumApi("Debug-only scope for developer tooling, QA, and profiling APIs.")
-    public val debug: DebugScope by lazy {
-        DebugScope(
-            graph.messageRepository,
-            graph.conversationRepository,
-            graph.mlsConversationRepository,
-            { graph.joinExistingMLSConversationUseCase },
-            clientRepository,
-            graph.clientRemoteRepository,
-            graph.clientIdProvider,
-            graph.preKeyRepository,
-            graph.userRepository,
-            graph.featureConfigRepository,
-            userId,
-            graph.assetRepository,
-            eventRepository,
-            syncStateObserver.value,
-            graph.slowSyncRepository,
-            messageSendingScheduler,
-            graph.selfConversationIdProvider,
-            graph.staleEpochVerifier,
-            graph.eventProcessor,
-            graph.legalHoldHandler,
-            notificationTokenRepository,
-            this,
-            userStorage,
-            { graph.mlsMissingUsersRejectionHandler },
-            graph.x509CredentialAcquisitionConfigProvider,
-            fetchConversationUseCase,
-            resetMlsConversation,
-            graph.cryptoTransactionProvider,
-            client.refillKeyPackages,
-            certificateRevocationListRepository,
-            ResetMLSKeyPackagesUseCaseImpl(
-                graph.keyPackageRepository,
-                graph.keyPackageLimitsProvider,
-                graph.clientIdProvider,
-                userConfigRepository,
-                graph.cryptoTransactionProvider,
-                client.refillKeyPackages,
-            ),
-            RecoverMLSConversationsForUserUseCase {
-                syncStateObserver.value.waitUntilLiveOrFailure().fold(
-                    { RecoverMLSConversationsForUserResult.Failure(it) },
-                    {
-                        RecoverMLSConversationsForUserUseCaseImpl(
-                            graph.recoverMLSConversations,
-                            graph.joinExistingMLSConversations,
-                            graph.cryptoTransactionProvider,
-                            includePendingWelcome = true,
-                        )()
-                    },
-                )
-            },
-            kaliumConfigs.targetedAndTransientMLSMessagesEnabled,
-            { kaliumFileSystem },
-            graph.logger,
-        )
-    }
+    public val debug: DebugScope = DebugScope(graph)
 
-    public val messages: MessageScope by lazy {
-        MessageScope(
-            graph.messageSender,
-            graph.messageSendFailureHandler,
-            graph.ephemeralMessageDeletionHandler,
-            graph.notificationEventsManager,
-            graph.connectionRepository,
-            messageDraftRepository,
-            userId,
-            graph.clientIdProvider,
-            graph.selfConversationIdProvider,
-            graph.messageRepository,
-            graph.conversationRepository,
-            lazy { cells.messageAttachmentsDraftRepository },
-            graph.userRepository,
-            graph.assetRepository,
-            graph.reactionRepository,
-            graph.receiptRepository,
-            syncStateObserver.value,
-            graph.slowSyncRepository,
-            audioNormalizedLoudnessScheduler,
-            graph.userPropertyRepository,
-            graph.incrementalSyncRepository,
-            kaliumFileSystem,
-            observeSelfDeletingMessages,
-            graph.messageMetadataRepository,
-            observeFileSharingStatus,
-            lazy { cells.getMessageAttachmentsUseCase },
-            lazy { cells.publishAttachments },
-            lazy { cells.removeAttachments },
-            lazy { cells.deleteAttachmentsUseCase },
-            graph.cryptoTransactionProvider,
-            graph.compositeMessageRepository,
-            graph.pollMessageRepository,
-            globalScope.audioNormalizedLoudnessBuilder,
-            kaliumConfigs.linkPreviewEnabled,
-            this,
-            KaliumDispatcherImpl,
-            userStorage.database.messageTimelineDAO,
-            graph.featureSupport,
-        )
-    }
+    public val messages: MessageScope = MessageScope(graph)
 
     public val giphy: GiphyScope by lazy {
         GiphyScope(
@@ -845,177 +491,67 @@ public class UserSessionScope internal constructor(
         )
     }
 
-    public val users: UserScope by lazy {
-        UserScope(
-            graph.userRepository,
-            userConfigRepository,
-            graph.accountRepository,
-            syncStateObserver.value,
-            graph.assetRepository,
-            graph.teamRepository,
-            globalScope.sessionRepository,
-            authenticationScope.serverConfigRepository,
-            userId,
-            userStorage.database.metadataDAO,
-            graph.userPropertyRepository,
-            graph.messageSender,
-            graph.clientIdProvider,
-            graph.registerMLSClient,
-            e2eiRepository,
-            graph.mlsConversationRepository,
-            graph.conversationRepository,
-            team.isSelfATeamMember,
-            graph.updateSupportedProtocols,
-            clientRepository,
-            refreshUsersWithoutMetadata,
-            isE2EIEnabled,
-            graph.incrementalSyncRepository,
-            graph.slowSyncRepository,
-            graph.sessionManager,
-            graph.selfTeamIdProvider,
-            graph.logger,
-            getTeamUrlUseCase,
-            isMLSEnabled,
-            globalScope.updateApiVersions,
-            userConfigSyncWorker,
-            graph.mlsClientManager,
-            graph.mlsMigrationManager,
-            graph.keyingMaterialsManager,
-            graph.recoverPendingMLSGroupJoins,
-            RecoverPendingOneOnOneResolutionsUseCase { graph.pendingOneOnOneResolutions(Duration.ZERO) },
-            graph.cryptoTransactionProvider,
-            this,
-        )
-    }
+    public val users: UserScope = UserScope(graph)
 
-    public val search: SearchScope by lazy {
-        SearchScope(
-            mlsPublicKeysRepository = mlsPublicKeysRepository,
-            getDefaultProtocol = getDefaultProtocol,
-            getConversationProtocolInfo = conversations.getConversationProtocolInfo,
-            searchUserRepository = searchUserRepository,
-            selfUserId = userId,
-            sessionRepository = globalScope.sessionRepository,
-            kaliumConfigs = kaliumConfigs
-        )
-    }
+    public val search: SearchScope = SearchScope(graph)
 
-    private val clearUserData: ClearUserDataUseCase get() = ClearUserDataUseCaseImpl(userStorage, dataStoragePaths, kaliumFileSystem)
-
-    public val logout: LogoutUseCase
-        get() = LogoutUseCaseImpl(
-            logoutRepository = graph.logoutRepository,
-            sessionScope = this@UserSessionScope,
-            sessionRepository = globalScope.sessionRepository,
-            clientRepository = clientRepository,
-            userConfigRepository = userConfigRepository,
-            userId = userId,
-            deregisterTokenUseCase = client.deregisterNativePushToken,
-            clearClientDataUseCase = client.clearClientData,
-            clearUserDataUseCase = clearUserData,
-            userSessionScopeProvider = userSessionScopeProvider,
-            pushTokenRepository = pushTokenRepository,
-            globalCoroutineScope = globalScope,
-            userSessionWorkScheduler = userSessionWorkScheduler,
-            getEstablishedCallsUseCase = calls.establishedCall,
-            endCallUseCase = calls.endCall,
-            logoutCallback = logoutCallback,
-            kaliumConfigs = kaliumConfigs,
-        )
+    public val logout: LogoutUseCase get() = graph.logout
     public val persistPersistentWebSocketConnectionStatus: PersistPersistentWebSocketConnectionStatusUseCase
-        get() = PersistPersistentWebSocketConnectionStatusUseCaseImpl(userId, globalScope.sessionRepository)
+        get() = graph.persistPersistentWebSocketConnectionStatus
 
-    public val getPersistentWebSocketStatus: GetPersistentWebSocketStatus
-        get() = GetPersistentWebSocketStatusImpl(userId, globalScope.sessionRepository)
+    public val getPersistentWebSocketStatus: GetPersistentWebSocketStatus get() = graph.getPersistentWebSocketStatus
 
-    public val isFileSharingEnabled: IsFileSharingEnabledUseCase get() = IsFileSharingEnabledUseCaseImpl(userConfigRepository)
+    public val isFileSharingEnabled: IsFileSharingEnabledUseCase get() = graph.isFileSharingEnabled
 
-    public val isPreventAdminlessGroupsEnabled: IsPreventAdminlessGroupsEnabledUseCase
-        get() = IsPreventAdminlessGroupsEnabledUseCaseImpl(userConfigRepository)
+    public val isPreventAdminlessGroupsEnabled: IsPreventAdminlessGroupsEnabledUseCase get() = graph.isPreventAdminlessGroupsEnabled
 
     public val isMeetingsEnabled: IsMeetingsEnabledUseCase get() = graph.isMeetingsEnabled
 
-    public val observeIsMeetingsEnabled: ObserveIsMeetingsEnabledUseCase
-        get() = ObserveIsMeetingsEnabledUseCaseImpl(userConfigRepository, graph.featureSupport)
+    public val observeIsMeetingsEnabled: ObserveIsMeetingsEnabledUseCase get() = graph.observeIsMeetingsEnabled
 
-    public val observeFileSharingStatus: ObserveFileSharingStatusUseCase
-        get() = ObserveFileSharingStatusUseCaseImpl(userConfigRepository)
+    public val observeFileSharingStatus: ObserveFileSharingStatusUseCase get() = graph.observeFileSharingStatus
 
     public val observeShouldNotifyForRevokedCertificate: ObserveShouldNotifyForRevokedCertificateUseCase
-            by lazy { ObserveShouldNotifyForRevokedCertificateUseCaseImpl(userConfigRepository) }
+        get() = graph.observeShouldNotifyForRevokedCertificate
 
     public val markNotifyForRevokedCertificateAsNotified: MarkNotifyForRevokedCertificateAsNotifiedUseCase
-            by lazy { MarkNotifyForRevokedCertificateAsNotifiedUseCaseImpl(userConfigRepository) }
+        get() = graph.markNotifyForRevokedCertificateAsNotified
 
     public val markGuestLinkFeatureFlagAsNotChanged: MarkGuestLinkFeatureFlagAsNotChangedUseCase
-        get() = MarkGuestLinkFeatureFlagAsNotChangedUseCaseImpl(userConfigRepository)
+        get() = graph.markGuestLinkFeatureFlagAsNotChanged
 
-    public val appLockTeamFeatureConfigObserver: AppLockTeamFeatureConfigObserver
-        get() = AppLockTeamFeatureConfigObserverImpl(
-            userConfigRepository = userConfigRepository,
-        )
+    public val appLockTeamFeatureConfigObserver: AppLockTeamFeatureConfigObserver get() = graph.appLockTeamFeatureConfigObserver
 
-    public val markTeamAppLockStatusAsNotified: MarkTeamAppLockStatusAsNotifiedUseCase
-        get() = MarkTeamAppLockStatusAsNotifiedUseCaseImpl(userConfigRepository)
+    public val markTeamAppLockStatusAsNotified: MarkTeamAppLockStatusAsNotifiedUseCase get() = graph.markTeamAppLockStatusAsNotified
 
-    public val markSelfDeletingMessagesAsNotified: MarkSelfDeletionStatusAsNotifiedUseCase
-        get() = MarkSelfDeletionStatusAsNotifiedUseCaseImpl(userConfigRepository)
+    public val markSelfDeletingMessagesAsNotified: MarkSelfDeletionStatusAsNotifiedUseCase get() = graph.markSelfDeletingMessagesAsNotified
 
     public val observeSelfDeletingMessages: ObserveSelfDeletionTimerSettingsForConversationUseCase
         get() = graph.observeSelfDeletingMessages
 
     public val observeTeamSettingsSelfDeletionStatus: ObserveTeamSettingsSelfDeletingStatusUseCase
-        get() = ObserveTeamSettingsSelfDeletingStatusUseCaseImpl(userConfigRepository)
+        get() = graph.observeTeamSettingsSelfDeletionStatus
 
-    public val persistNewSelfDeletionStatus: PersistNewSelfDeletionTimerUseCase
-        get() = PersistNewSelfDeletionTimerUseCaseImpl(graph.conversationRepository)
+    public val persistNewSelfDeletionStatus: PersistNewSelfDeletionTimerUseCase get() = graph.persistNewSelfDeletionStatus
 
-    public val observeGuestRoomLinkFeatureFlag: ObserveGuestRoomLinkFeatureFlagUseCase
-        get() = ObserveGuestRoomLinkFeatureFlagUseCaseImpl(userConfigRepository)
+    public val observeGuestRoomLinkFeatureFlag: ObserveGuestRoomLinkFeatureFlagUseCase get() = graph.observeGuestRoomLinkFeatureFlag
 
-    public val markFileSharingStatusAsNotified: MarkFileSharingChangeAsNotifiedUseCase
-        get() = MarkFileSharingChangeAsNotifiedUseCase(userConfigRepository)
+    public val markFileSharingStatusAsNotified: MarkFileSharingChangeAsNotifiedUseCase get() = graph.markFileSharingStatusAsNotified
 
     public val isMLSEnabled: IsMLSEnabledUseCase get() = graph.isMLSEnabled
 
     public val isE2EIEnabled: IsE2EIEnabledUseCase get() = graph.isE2EIEnabled
 
-    public val getDefaultProtocol: GetDefaultProtocolUseCase
-        get() = GetDefaultProtocolUseCaseImpl(
-            userConfigRepository = userConfigRepository
-        )
+    public val getDefaultProtocol: GetDefaultProtocolUseCase get() = graph.getDefaultProtocol
 
-    public val observeE2EIRequired: ObserveE2EIRequiredUseCase
-        get() = ObserveE2EIRequiredUseCaseImpl(
-            userConfigRepository,
-            graph.featureSupport,
-            users.getE2EICertificate,
-            graph.clientIdProvider
-        )
-    public val markE2EIRequiredAsNotified: MarkEnablingE2EIAsNotifiedUseCase
-        get() = MarkEnablingE2EIAsNotifiedUseCaseImpl(userConfigRepository)
+    public val observeE2EIRequired: ObserveE2EIRequiredUseCase get() = graph.observeE2EIRequired
+    public val markE2EIRequiredAsNotified: MarkEnablingE2EIAsNotifiedUseCase get() = graph.markE2EIRequiredAsNotified
 
-    public val team: TeamScope
-        get() = TeamScope(
-            teamRepository = graph.teamRepository,
-            slowSyncRepository = graph.slowSyncRepository,
-            selfTeamIdProvider = graph.selfTeamIdProvider
-        )
+    public val team: TeamScope = TeamScope(graph)
 
-    public val service: ServiceScope
-        get() = ServiceScope(
-            serviceRepository,
-            graph.teamRepository,
-            userConfigRepository,
-            graph.selfTeamIdProvider
-        )
+    public val service: ServiceScope = ServiceScope(graph)
 
-    public val apps: AppScope
-        get() = AppScope(
-            appRepository = appRepository,
-            selfTeamIdProvider = graph.selfTeamIdProvider,
-            apiVersion = graph.sessionManager.serverConfig().metaData.commonApiVersion.version
-        )
+    public val apps: AppScope = AppScope(graph)
 
     /** Resume NSE-committed signaling using this session's existing full calling engine. */
     public suspend fun resumePendingCallSignals(): Unit = callManager.value.replayPendingSignals()
@@ -1024,9 +560,7 @@ public class UserSessionScope internal constructor(
     public suspend fun resumeIncomingCallSignals(callId: String): Unit = callManager.value.replayIncomingCallSignals(callId)
 
     /** Apple alert claims using this session's existing account owner; the host must retain the session. */
-    public val notificationAlerts: UnnotifiedMessageAlerts by lazy {
-        UnnotifiedMessageAlerts(userStorage.database, userId)
-    }
+    public val notificationAlerts: UnnotifiedMessageAlerts get() = graph.notificationAlerts
 
     /** Register the identities of delivered Apple alerts before observing their canonical state. */
     public suspend fun rememberNotificationMessages(messages: List<NotificationMessageKey>): Unit =
@@ -1080,35 +614,21 @@ public class UserSessionScope internal constructor(
     public val connection: ConnectionScope = ConnectionScope(graph)
 
     public val observeSecurityClassificationLabel: ObserveSecurityClassificationLabelUseCase
-        get() = ObserveSecurityClassificationLabelUseCaseImpl(
-            conversations.observeConversationMembers,
-            graph.conversationRepository,
-            userConfigRepository
-        )
+        get() = graph.observeSecurityClassificationLabel
 
     public val getOtherUserSecurityClassificationLabel: ObserveOtherUserSecurityClassificationLabelUseCase
-        get() = ObserveOtherUserSecurityClassificationLabelUseCaseImpl(userConfigRepository, userId)
+        get() = graph.getOtherUserSecurityClassificationLabel
 
-    public val persistScreenshotCensoringConfig: PersistScreenshotCensoringConfigUseCase
-        get() = PersistScreenshotCensoringConfigUseCaseImpl(userPropertyRepository = graph.userPropertyRepository)
+    public val persistScreenshotCensoringConfig: PersistScreenshotCensoringConfigUseCase get() = graph.persistScreenshotCensoringConfig
 
-    public val observeScreenshotCensoringConfig: ObserveScreenshotCensoringConfigUseCase
-        get() = ObserveScreenshotCensoringConfigUseCaseImpl(userConfigRepository = userConfigRepository)
+    public val observeScreenshotCensoringConfig: ObserveScreenshotCensoringConfigUseCase get() = graph.observeScreenshotCensoringConfig
 
     public val fetchConversationMLSVerificationStatus: FetchConversationMLSVerificationStatusUseCase
-        get() = FetchConversationMLSVerificationStatusUseCaseImpl(
-            graph.conversationRepository,
-            fetchMLSVerificationStatusUseCase
-        )
+        get() = graph.fetchConversationMLSVerificationStatus
 
     public val kaliumFileSystem: KaliumFileSystem get() = graph.kaliumFileSystem
 
-    public val checkCrlRevocationList: CheckCrlRevocationListUseCase
-        get() = CheckCrlRevocationListUseCase(
-            e2eiRepository = e2eiRepository,
-            isE2EIEnabledUseCase = isE2EIEnabled,
-            kaliumLogger = graph.logger
-        )
+    public val checkCrlRevocationList: CheckCrlRevocationListUseCase get() = graph.checkCrlRevocationList
 
     private val createAndPersistRecentlyEndedCallMetadata: CreateAndPersistRecentlyEndedCallMetadataUseCase
         get() = CreateAndPersistRecentlyEndedCallMetadataUseCaseImpl(
@@ -1117,60 +637,13 @@ public class UserSessionScope internal constructor(
             selfTeamIdProvider = graph.selfTeamIdProvider
         )
 
-    public val migrateFromPersonalToTeam: MigrateFromPersonalToTeamUseCase
-        get() = MigrateFromPersonalToTeamUseCaseImpl(userId, graph.userRepository, graph.syncContacts, graph.selfTeamIdProvider::clear)
+    public val migrateFromPersonalToTeam: MigrateFromPersonalToTeamUseCase get() = graph.migrateFromPersonalToTeam
 
-    internal val getProxyCredentials: GetProxyCredentialsUseCase
-        get() = GetProxyCredentialsUseCaseImpl(graph.sessionManager)
+    internal val getProxyCredentials: GetProxyCredentialsUseCase get() = graph.getProxyCredentials
 
-    private fun createPushTokenUpdater() = PushTokenUpdater(
-        clientRepository,
-        notificationTokenRepository,
-        pushTokenRepository,
-        globalScope.sessionRepository,
-        userId
-    )
+    public val getTeamUrlUseCase: GetTeamUrlUseCase get() = graph.getTeamUrlUseCase
 
-    private val fetchMLSVerificationStatusUseCase: FetchMLSVerificationStatusUseCase by lazy {
-        FetchMLSVerificationStatusUseCaseImpl(
-            mlsClientProvider,
-            graph.conversationRepository,
-            graph.persistMessage,
-            graph.mlsConversationRepository,
-            userId,
-            graph.userRepository,
-            graph.logger,
-        )
-    }
-
-    private val observeE2EIConversationsVerificationStatuses: ObserveE2EIConversationsVerificationStatusesUseCase by lazy {
-        ObserveE2EIConversationsVerificationStatusesUseCaseImpl(
-            fetchMLSVerificationStatus = fetchMLSVerificationStatusUseCase,
-            epochChangesObserver = graph.epochChangesObserver,
-            kaliumLogger = graph.logger
-        )
-    }
-
-    private val analyticsRepository: AnalyticsRepository
-        get() = AnalyticsDataSource(
-            userDAO = userStorage.database.userDAO,
-            selfUserId = userId,
-            metadataDAO = userStorage.database.metadataDAO
-        )
-
-    public val getTeamUrlUseCase: GetTeamUrlUseCase
-        get() = GetTeamUrlUseCase(
-            userId,
-            authenticationScope.serverConfigRepository,
-        )
-
-    public val getAnalyticsContactsData: GetAnalyticsContactsDataUseCase
-        get() = GetAnalyticsContactsDataUseCase(
-            selfTeamIdProvider = graph.selfTeamIdProvider,
-            analyticsRepository = analyticsRepository,
-            userConfigRepository = userConfigRepository,
-            coroutineScope = this,
-        )
+    public val getAnalyticsContactsData: GetAnalyticsContactsDataUseCase get() = graph.getAnalyticsContactsData
 
     private val cellsLazy = lazy {
         CellsScope(
@@ -1201,12 +674,7 @@ public class UserSessionScope internal constructor(
 
     public val resetMlsConversation: ResetMLSConversationUseCase get() = graph.resetMlsConversation
 
-    public val migrateConversationToMLS: MigrateConversationToMLSUseCase
-        get() = MigrateConversationToMLSUseCaseImpl(
-            mlsMigrator = graph.mlsMigrator,
-            conversationRepository = graph.conversationRepository,
-            coreCryptoTransactionProvider = graph.cryptoTransactionProvider
-        )
+    public val migrateConversationToMLS: MigrateConversationToMLSUseCase get() = graph.migrateConversationToMLS
 
     public val longWork: LongWorkScope = LongWorkScope(
         { this },
@@ -1220,9 +688,9 @@ public class UserSessionScope internal constructor(
             conversationRepository = graph.conversationRepository,
             userRepository = graph.userRepository,
             resetMLSConversation = resetMlsConversation,
-            refreshUsersWithoutMetadata = refreshUsersWithoutMetadata,
+            refreshUsersWithoutMetadata = graph.refreshUsersWithoutMetadata,
             joinExistingMLSConversation = graph.joinExistingMLSConversationUseCase,
-            leaveConversation = conversations.leaveConversation,
+            leaveConversation = graph.leaveConversation,
             deleteConversation = graph.deleteConversationUseCase,
             transactionProvider = graph.cryptoTransactionProvider
         )
@@ -1244,7 +712,7 @@ public class UserSessionScope internal constructor(
         launch {
             @Suppress("TooGenericExceptionCaught")
             try {
-                apiMigrationManager.performMigrations()
+                graph.apiMigrationManager.performMigrations()
                 graph.messageRepository.resetAssetTransferStatus()
             } catch (exception: CancellationException) {
                 throw exception
@@ -1260,8 +728,7 @@ public class UserSessionScope internal constructor(
         }
 
         launch {
-            val pushTokenUpdater = createPushTokenUpdater()
-            pushTokenUpdater.monitorTokenChanges()
+            graph.pushTokenUpdater.monitorTokenChanges()
         }
 
         launch {
@@ -1281,7 +748,7 @@ public class UserSessionScope internal constructor(
         }
 
         launch {
-            observeE2EIConversationsVerificationStatuses.invoke()
+            graph.observeE2EIConversationsVerificationStatuses()
         }
 
         launch {

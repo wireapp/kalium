@@ -28,9 +28,11 @@ import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.di.MapperProvider
 import com.wire.kalium.common.functional.fold
 import com.wire.kalium.common.functional.onSuccess
+import com.wire.kalium.logic.di.account.SelfUserId
 import com.wire.kalium.logic.sync.receiver.conversation.RenamedConversationEventHandler
 import com.wire.kalium.network.api.authenticated.conversation.ConversationRenameResponse
 import com.wire.kalium.persistence.dao.message.LocalId
+import dev.zacsweers.metro.Inject
 
 /**
  * Renames a conversation by its ID.
@@ -43,11 +45,12 @@ public interface RenameConversationUseCase {
     public suspend operator fun invoke(conversationId: ConversationId, conversationName: String): RenamingResult
 }
 
+@Inject
 internal class RenameConversationUseCaseImpl(
     val conversationRepository: ConversationRepository,
     val persistMessage: PersistMessageUseCase,
     private val renamedConversationEventHandler: RenamedConversationEventHandler,
-    val selfUserId: UserId,
+    @SelfUserId val selfUserId: UserId,
     private val eventMapper: EventMapper = MapperProvider.eventMapper(selfUserId)
 ) : RenameConversationUseCase {
     override suspend fun invoke(conversationId: ConversationId, conversationName: String): RenamingResult {

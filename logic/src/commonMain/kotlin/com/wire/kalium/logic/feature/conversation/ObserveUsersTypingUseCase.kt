@@ -25,6 +25,7 @@ import com.wire.kalium.common.functional.fold
 import com.wire.kalium.common.logger.kaliumLogger
 import com.wire.kalium.util.KaliumDispatcher
 import com.wire.kalium.util.KaliumDispatcherImpl
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
@@ -37,6 +38,7 @@ public interface ObserveUsersTypingUseCase {
     public suspend operator fun invoke(conversationId: ConversationId): Flow<Set<UserSummary>>
 }
 
+@Inject
 internal class ObserveUsersTypingUseCaseImpl(
     private val typingIndicatorIncomingRepository: TypingIndicatorIncomingRepository,
     private val userRepository: UserRepository,

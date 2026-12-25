@@ -21,6 +21,7 @@ package com.wire.kalium.logic.feature.user
 import com.wire.kalium.common.functional.getOrNull
 import com.wire.kalium.logic.data.id.SelfTeamIdProvider
 import com.wire.kalium.logic.data.id.TeamId
+import dev.zacsweers.metro.Inject
 
 /**
  * This use case is responsible for retrieving the current user's team ID.
@@ -30,6 +31,7 @@ public interface GetSelfTeamIdUseCase {
     public suspend operator fun invoke(): TeamId?
 }
 
+@Inject
 internal class GetSelfTeamIdUseCaseImpl internal constructor(
     private val selfTeamIdProvider: SelfTeamIdProvider,
 ) : GetSelfTeamIdUseCase {

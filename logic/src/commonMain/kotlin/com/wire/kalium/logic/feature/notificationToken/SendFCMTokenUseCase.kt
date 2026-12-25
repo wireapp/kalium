@@ -23,6 +23,7 @@ import com.wire.kalium.common.functional.nullableFold
 import com.wire.kalium.logic.configuration.notification.NotificationTokenRepository
 import com.wire.kalium.logic.data.client.ClientRepository
 import com.wire.kalium.logic.data.id.CurrentClientIdProvider
+import dev.zacsweers.metro.Inject
 
 /**
  * Sends to the API locally stored FCM push token
@@ -45,6 +46,7 @@ public data class SendFCMTokenError(
     }
 }
 
+@Inject
 internal class SendFCMTokenToAPIUseCaseImpl internal constructor(
     private val currentClientIdProvider: CurrentClientIdProvider,
     private val clientRepository: ClientRepository,

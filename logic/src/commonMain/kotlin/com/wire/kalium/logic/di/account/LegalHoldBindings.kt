@@ -20,8 +20,18 @@ package com.wire.kalium.logic.di.account
 
 import com.wire.kalium.logic.data.client.LegalHoldClients
 import com.wire.kalium.logic.data.client.LegalHoldClientsImpl
+import com.wire.kalium.logic.feature.legalhold.ApproveLegalHoldRequestUseCase
+import com.wire.kalium.logic.feature.legalhold.ApproveLegalHoldRequestUseCaseImpl
+import com.wire.kalium.logic.feature.legalhold.MarkLegalHoldChangeAsNotifiedForSelfUseCase
+import com.wire.kalium.logic.feature.legalhold.MarkLegalHoldChangeAsNotifiedForSelfUseCaseImpl
 import com.wire.kalium.logic.feature.legalhold.MembersHavingLegalHoldClientUseCase
 import com.wire.kalium.logic.feature.legalhold.MembersHavingLegalHoldClientUseCaseImpl
+import com.wire.kalium.logic.feature.legalhold.ObserveLegalHoldChangeNotifiedForSelfUseCase
+import com.wire.kalium.logic.feature.legalhold.ObserveLegalHoldChangeNotifiedForSelfUseCaseImpl
+import com.wire.kalium.logic.feature.legalhold.ObserveLegalHoldRequestUseCase
+import com.wire.kalium.logic.feature.legalhold.ObserveLegalHoldRequestUseCaseImpl
+import com.wire.kalium.logic.feature.legalhold.ObserveLegalHoldStateForSelfUserUseCase
+import com.wire.kalium.logic.feature.legalhold.ObserveLegalHoldStateForSelfUserUseCaseImpl
 import com.wire.kalium.logic.feature.legalhold.ObserveLegalHoldStateForUserUseCase
 import com.wire.kalium.logic.feature.legalhold.ObserveLegalHoldStateForUserUseCaseImpl
 import com.wire.kalium.logic.sync.receiver.handler.legalhold.LegalHoldHandler
@@ -41,4 +51,9 @@ internal interface LegalHoldBindings {
     @Binds val LegalHoldClientsImpl.bind: LegalHoldClients
     @Binds val ObserveLegalHoldStateForUserUseCaseImpl.bind: ObserveLegalHoldStateForUserUseCase
     @Binds val MembersHavingLegalHoldClientUseCaseImpl.bind: MembersHavingLegalHoldClientUseCase
+    @Binds val ObserveLegalHoldStateForSelfUserUseCaseImpl.bind: ObserveLegalHoldStateForSelfUserUseCase
+    @Binds val ObserveLegalHoldChangeNotifiedForSelfUseCaseImpl.bind: ObserveLegalHoldChangeNotifiedForSelfUseCase
+    @Binds val MarkLegalHoldChangeAsNotifiedForSelfUseCaseImpl.bind: MarkLegalHoldChangeAsNotifiedForSelfUseCase
+    @Binds val ObserveLegalHoldRequestUseCaseImpl.bind: ObserveLegalHoldRequestUseCase
+    @Binds val ApproveLegalHoldRequestUseCaseImpl.bind: ApproveLegalHoldRequestUseCase
 }

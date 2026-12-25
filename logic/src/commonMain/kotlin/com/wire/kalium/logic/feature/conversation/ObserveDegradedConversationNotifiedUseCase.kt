@@ -19,6 +19,7 @@ package com.wire.kalium.logic.feature.conversation
 
 import com.wire.kalium.logic.data.conversation.ConversationRepository
 import com.wire.kalium.logic.data.id.ConversationId
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -32,6 +33,7 @@ public interface ObserveDegradedConversationNotifiedUseCase {
     public operator fun invoke(conversationId: ConversationId): Flow<Boolean>
 }
 
+@Inject
 internal class ObserveDegradedConversationNotifiedUseCaseImpl internal constructor(
     private val conversationRepository: ConversationRepository
 ) : ObserveDegradedConversationNotifiedUseCase {

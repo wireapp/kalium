@@ -18,6 +18,7 @@
 
 package com.wire.kalium.logic.di.account
 
+import com.wire.kalium.cells.CellsScope
 import com.wire.kalium.common.functional.getOrFail
 import com.wire.kalium.logic.CoreLogic
 import com.wire.kalium.logic.configuration.ClientConfigImpl
@@ -29,7 +30,6 @@ import com.wire.kalium.logic.data.auth.AccountTokens
 import com.wire.kalium.logic.data.session.StoreSessionParam
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.di.RootPathsProvider
-import com.wire.kalium.logic.feature.auth.LogoutUseCase
 import com.wire.kalium.logic.feature.call.CallManager
 import com.wire.kalium.logic.feature.connection.ConnectionScope
 import com.wire.kalium.logic.featureFlags.KaliumConfigs
@@ -102,7 +102,8 @@ class AccountGraphTest {
             { syncExecutor }, { keyPackageManager }, { pendingProposalScheduler }, { isClientAsyncNotificationsCapableProvider },
             { pendingOneOnOneResolutions }, { eventRepository }, { eventProcessor }, { localEventManager },
             { ephemeralMessageDeletionHandler }, { confirmationDeliveryHandler }, { typingIndicatorIncomingRepository },
-            { assetRepository }, { meetingRepository },
+            { assetRepository }, { meetingRepository }, { sendTextMessage }, { notificationAlerts }, { pushTokenRepository },
+            { resetMLSKeyPackages },
         ).forEach { read -> assertSame(graph.read(), graph.read()) }
     }
 
@@ -153,13 +154,15 @@ class AccountGraphTest {
             networkProvider = networkProvider,
             networkStateObserver = logic.networkStateObserver,
             syncShutdownCoordinator = logic.syncShutdownCoordinator,
+            userSessionScopeProvider = logic.userSessionScopeProvider.value,
+            logoutCallback = logic.logoutCallbackManager,
             resourceAccess = null,
             coreCryptoCentralFactory = { _, _ -> error("Not expected to open CoreCrypto") },
         ),
         object : UnmigratedAccountParts {
-            override val logout: LogoutUseCase get() = error("Not expected to log out")
             override val callManager: CallManager get() = error("Not expected to call")
             override val workScheduler: UserSessionWorkScheduler get() = error("Not expected to schedule work")
+            override val cells: CellsScope get() = error("Not expected to open cells")
         },
     )
 

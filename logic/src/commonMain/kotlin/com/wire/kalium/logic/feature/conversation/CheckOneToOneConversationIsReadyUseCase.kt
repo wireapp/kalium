@@ -27,6 +27,7 @@ import com.wire.kalium.logic.data.conversation.Conversation
 import com.wire.kalium.logic.data.conversation.ConversationRepository
 import com.wire.kalium.logic.data.conversation.MLSConversationRepository
 import com.wire.kalium.logic.data.user.UserId
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.flow.first
 
 /**
@@ -44,6 +45,7 @@ public interface CheckOneToOneConversationIsReadyUseCase {
     }
 }
 
+@Inject
 internal class CheckOneToOneConversationIsReadyUseCaseImpl(
     private val conversationRepository: ConversationRepository,
     private val mlsConversationRepository: MLSConversationRepository,

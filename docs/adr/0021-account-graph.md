@@ -32,8 +32,8 @@ code. Platform-specific inputs are `expect` types or nullable, so no platform ne
 
 ### Bindings
 
-- A class in `:logic` gets `@Inject`, and its interface a `@Binds` in the binding container of its area. `@Provides`
-  is for types from other modules and for values that need configuration. The graph lists its containers.
+- An internal class in `:logic` gets `@Inject`, and its interface a `@Binds` in the binding container of its area.
+  `@Provides` is for public classes, types from other modules and values that need configuration. The graph lists its containers.
 - Repositories and anything holding a mutex, cache, flow or job are `@SingleIn(AccountScope::class)`. Stateless use
   cases are not scoped.
 - A type with several meanings gets a qualifier or its own type. User and conversation IDs are the same Kotlin type,

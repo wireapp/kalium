@@ -20,6 +20,7 @@ package com.wire.kalium.logic.feature.user
 
 import com.wire.kalium.logic.data.user.SelfUser
 import com.wire.kalium.logic.data.user.UserRepository
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -34,6 +35,7 @@ public interface ObserveSelfUserUseCase {
 
 }
 
+@Inject
 internal class ObserveSelfUserUseCaseImpl internal constructor(
     private val userRepository: UserRepository,
 ) : ObserveSelfUserUseCase {

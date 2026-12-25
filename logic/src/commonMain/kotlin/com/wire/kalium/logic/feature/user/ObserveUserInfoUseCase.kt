@@ -33,6 +33,7 @@ import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.data.user.UserRepository
 import com.wire.kalium.logic.data.user.type.UserType
 import com.wire.kalium.logic.data.user.type.isRegularTeamMember
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flowOf
@@ -52,6 +53,7 @@ public interface ObserveUserInfoUseCase {
     public suspend operator fun invoke(userId: UserId): Flow<GetUserInfoResult>
 }
 
+@Inject
 internal class ObserveUserInfoUseCaseImpl(
     private val userRepository: UserRepository,
     private val teamRepository: TeamRepository

@@ -47,6 +47,7 @@ import com.wire.kalium.messaging.sending.MessageSendFailureHandler
 import com.wire.kalium.messaging.sending.MessageSender
 import com.wire.kalium.util.KaliumDispatcher
 import com.wire.kalium.util.KaliumDispatcherImpl
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.withContext
 
 /**
@@ -62,6 +63,7 @@ internal interface SendPendingAssetMessageUseCase {
 }
 
 @Suppress("LongParameterList")
+@Inject
 internal class SendPendingAssetMessageUseCaseImpl(
     private val assetRepository: AssetRepository,
     private val persistMessage: PersistMessageUseCase,

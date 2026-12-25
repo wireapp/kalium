@@ -23,6 +23,7 @@ import com.wire.kalium.logic.data.conversation.ConversationListItem
 import com.wire.kalium.logic.data.conversation.ConversationListPosition
 import com.wire.kalium.logic.data.conversation.ConversationListQuery
 import com.wire.kalium.logic.data.conversation.ConversationRepository
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -38,6 +39,7 @@ public interface ObserveConversationListItemsUseCase {
     ): Flow<PagingData<ConversationListItem>>
 }
 
+@Inject
 internal class ObserveConversationListItemsUseCaseImpl(
     private val conversationRepository: ConversationRepository,
 ) : ObserveConversationListItemsUseCase {

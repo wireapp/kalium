@@ -26,7 +26,9 @@ import com.wire.kalium.logic.data.sync.SlowSyncRepository
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.common.functional.fold
 import com.wire.kalium.common.logger.kaliumLogger
+import com.wire.kalium.logic.di.account.SelfUserId
 import com.wire.kalium.util.DelicateKaliumApi
+import dev.zacsweers.metro.Inject
 
 /**
  * Checks if the given client is still exists on the backend, otherwise returns failure.
@@ -40,8 +42,9 @@ internal interface VerifyExistingClientUseCase {
     suspend operator fun invoke(clientId: ClientId): VerifyExistingClientResult
 }
 
+@Inject
 internal class VerifyExistingClientUseCaseImpl @OptIn(DelicateKaliumApi::class) constructor(
-    private val selfUserId: UserId,
+    @SelfUserId private val selfUserId: UserId,
     private val clientRepository: ClientRepository,
     private val isAllowedToRegisterMLSClient: IsAllowedToRegisterMLSClientUseCase,
     private val registerMLSClientUseCase: RegisterMLSClientUseCase,

@@ -18,6 +18,8 @@
 
 package com.wire.kalium.logic.feature.conversation
 
+import com.wire.kalium.logic.di.account.SelfUserId
+import dev.zacsweers.metro.Inject
 import kotlin.uuid.Uuid
 import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.logic.data.conversation.Conversation
@@ -42,10 +44,11 @@ public interface UpdateConversationReceiptModeUseCase {
     ): ConversationUpdateReceiptModeResult
 }
 
+@Inject
 internal class UpdateConversationReceiptModeUseCaseImpl(
     private val conversationRepository: ConversationRepository,
     private val persistMessage: PersistMessageUseCase,
-    private val selfUserId: UserId
+    @SelfUserId private val selfUserId: UserId
 ) : UpdateConversationReceiptModeUseCase {
 
     override suspend fun invoke(

@@ -25,6 +25,7 @@ import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.functional.flatMap
 import com.wire.kalium.common.functional.flatMapLeft
 import com.wire.kalium.common.functional.fold
+import dev.zacsweers.metro.Inject
 
 /**
  * This use case will return the favorite folder.
@@ -40,6 +41,7 @@ public fun interface GetFavoriteFolderUseCase {
     }
 }
 
+@Inject
 internal class GetFavoriteFolderUseCaseImpl(
     private val conversationFolderRepository: ConversationFolderRepository,
 ) : GetFavoriteFolderUseCase {

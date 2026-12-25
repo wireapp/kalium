@@ -20,6 +20,7 @@ package com.wire.kalium.logic.feature.conversation
 
 import com.wire.kalium.logic.data.conversation.ConversationDetails
 import com.wire.kalium.logic.data.conversation.ConversationRepository
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -30,6 +31,7 @@ public fun interface ObserveConversationListDetailsUseCase {
     public suspend operator fun invoke(fromArchive: Boolean): Flow<List<ConversationDetails>>
 }
 
+@Inject
 internal class ObserveConversationListDetailsUseCaseImpl(
     private val conversationRepository: ConversationRepository,
 ) : ObserveConversationListDetailsUseCase {

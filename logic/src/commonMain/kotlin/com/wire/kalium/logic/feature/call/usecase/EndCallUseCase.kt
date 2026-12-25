@@ -27,6 +27,7 @@ import com.wire.kalium.logic.data.call.CallStatus
 import com.wire.kalium.logic.feature.user.ShouldAskCallFeedbackUseCase
 import com.wire.kalium.util.KaliumDispatcher
 import com.wire.kalium.util.KaliumDispatcherImpl
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 
@@ -44,6 +45,7 @@ public interface EndCallUseCase {
 /**
  * This use case is responsible for ending a call.
  */
+@Inject
 internal class EndCallUseCaseImpl(
     private val callManager: Lazy<CallManager>,
     private val callRepository: CallRepository,

@@ -21,6 +21,7 @@ import com.wire.kalium.common.functional.fold
 import com.wire.kalium.logic.data.conversation.LocalDeletionRepository
 import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.feature.conversation.ClearConversationContentUseCase
+import dev.zacsweers.metro.Inject
 
 public interface DeleteConversationLocallyUseCase {
     /**
@@ -37,6 +38,7 @@ public interface DeleteConversationLocallyUseCase {
     public suspend operator fun invoke(conversationId: ConversationId): ClearConversationContentUseCase.Result
 }
 
+@Inject
 internal class DeleteConversationLocallyUseCaseImpl(
     private val clearConversationContent: ClearConversationContentUseCase,
     private val localDeletionRepository: LocalDeletionRepository,

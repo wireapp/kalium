@@ -20,6 +20,7 @@ package com.wire.kalium.logic.feature.user.linkPreviews
 
 import com.wire.kalium.common.functional.fold
 import com.wire.kalium.logic.data.properties.UserPropertyRepository
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -30,6 +31,7 @@ public interface ObserveLinkPreviewsEnabledUseCase {
     public suspend operator fun invoke(): Flow<Boolean>
 }
 
+@Inject
 internal class ObserveLinkPreviewsEnabledUseCaseImpl(
     private val userPropertyRepository: UserPropertyRepository,
 ) : ObserveLinkPreviewsEnabledUseCase {

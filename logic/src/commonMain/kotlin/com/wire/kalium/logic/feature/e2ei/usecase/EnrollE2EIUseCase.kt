@@ -26,6 +26,8 @@ import com.wire.kalium.logic.data.conversation.ConversationRepository
 import com.wire.kalium.logic.data.e2ei.E2EIAuthenticationRequest
 import com.wire.kalium.logic.data.e2ei.E2EIRepository
 import com.wire.kalium.logic.data.user.UserRepository
+import com.wire.kalium.logic.di.account.AccountCoroutineScope
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -53,10 +55,11 @@ public sealed class EnrollE2EIResult {
 }
 
 @Suppress("ReturnCount")
+@Inject
 internal class EnrollE2EIUseCaseImpl internal constructor(
     private val e2EIRepository: E2EIRepository,
     private val userRepository: UserRepository,
-    private val coroutineScope: CoroutineScope,
+    @AccountCoroutineScope private val coroutineScope: CoroutineScope,
     private val conversationRepository: ConversationRepository,
     private val transactionProvider: CryptoTransactionProvider
 ) : EnrollE2EIUseCase {

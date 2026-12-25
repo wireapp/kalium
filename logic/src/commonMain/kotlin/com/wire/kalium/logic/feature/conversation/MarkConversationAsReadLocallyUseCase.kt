@@ -24,6 +24,7 @@ import com.wire.kalium.common.logger.kaliumLogger
 import com.wire.kalium.logger.KaliumLogger
 import com.wire.kalium.logic.data.conversation.ConversationRepository
 import com.wire.kalium.logic.data.id.ConversationId
+import dev.zacsweers.metro.Inject
 import kotlin.time.Instant
 
 /**
@@ -54,6 +55,7 @@ public sealed class MarkConversationAsReadResult {
     public data class Failure(val failure: CoreFailure) : MarkConversationAsReadResult()
 }
 
+@Inject
 internal class MarkConversationAsReadLocallyUseCaseImpl internal constructor(
     private val conversationRepository: ConversationRepository,
     private val logger: KaliumLogger = kaliumLogger,

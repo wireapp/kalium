@@ -21,6 +21,7 @@ import com.wire.kalium.logic.data.message.linkpreview.PreviewBlacklist
 import com.wire.kalium.logic.data.message.linkpreview.UrlDetector
 import com.wire.kalium.logic.data.message.linkpreview.ExclusionRanges
 import com.wire.kalium.logic.data.message.mention.MessageMention
+import dev.zacsweers.metro.Inject
 
 /**
  * Detects the first preview-eligible URL in a message body.
@@ -43,6 +44,7 @@ public data class LinkPreviewTarget(
     val position: Int,
 )
 
+@Inject
 internal class DetectLinkPreviewTargetUseCaseImpl : DetectLinkPreviewTargetUseCase {
     override operator fun invoke(
         text: String,

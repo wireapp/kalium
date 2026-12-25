@@ -30,6 +30,7 @@ import com.wire.kalium.logic.feature.e2ei.CertificateStatus
 import com.wire.kalium.common.functional.flatMap
 import com.wire.kalium.common.functional.getOrElse
 import com.wire.kalium.common.functional.map
+import dev.zacsweers.metro.Inject
 
 /**
  * This use case is used to get the e2ei certificates of all the users in Conversation.
@@ -39,6 +40,7 @@ public interface GetMembersE2EICertificateStatusesUseCase {
     public suspend operator fun invoke(conversationId: ConversationId, userIds: List<UserId>): Map<UserId, Boolean>
 }
 
+@Inject
 internal class GetMembersE2EICertificateStatusesUseCaseImpl internal constructor(
     private val mlsClientProvider: MLSClientProvider,
     private val mlsConversationRepository: MLSConversationRepository,

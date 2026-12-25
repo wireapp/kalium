@@ -26,6 +26,7 @@ import com.wire.kalium.common.functional.flatMap
 import com.wire.kalium.common.functional.fold
 import com.wire.kalium.network.exceptions.KaliumException
 import com.wire.kalium.network.exceptions.isNotFound
+import dev.zacsweers.metro.Inject
 
 /**
  * This use case will deregister the current push notification token.
@@ -42,6 +43,7 @@ internal interface DeregisterTokenUseCase {
     }
 }
 
+@Inject
 internal class DeregisterTokenUseCaseImpl(
     private val clientRepository: ClientRepository,
     private val notificationTokenRepository: NotificationTokenRepository

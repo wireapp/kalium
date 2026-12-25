@@ -30,6 +30,8 @@ import com.wire.kalium.logic.feature.connection.IgnoreConnectionRequestUseCase
 import com.wire.kalium.logic.feature.connection.IgnoreConnectionRequestUseCaseImpl
 import com.wire.kalium.logic.feature.connection.MarkConnectionRequestAsNotifiedUseCase
 import com.wire.kalium.logic.feature.connection.MarkConnectionRequestAsNotifiedUseCaseImpl
+import com.wire.kalium.logic.feature.connection.ObservePendingConnectionRequestsUseCase
+import com.wire.kalium.logic.feature.connection.ObservePendingConnectionRequestsUseCaseImpl
 import com.wire.kalium.logic.feature.connection.SendConnectionRequestUseCase
 import com.wire.kalium.logic.feature.connection.SendConnectionRequestUseCaseImpl
 import com.wire.kalium.logic.feature.connection.UnblockUserUseCase
@@ -44,6 +46,7 @@ internal interface ConnectionBindings {
     @Binds val AcceptConnectionRequestUseCaseImpl.bind: AcceptConnectionRequestUseCase
     @Binds val CancelConnectionRequestUseCaseImpl.bind: CancelConnectionRequestUseCase
     @Binds val IgnoreConnectionRequestUseCaseImpl.bind: IgnoreConnectionRequestUseCase
+    @Binds val ObservePendingConnectionRequestsUseCaseImpl.bind: ObservePendingConnectionRequestsUseCase
     @Binds val MarkConnectionRequestAsNotifiedUseCaseImpl.bind: MarkConnectionRequestAsNotifiedUseCase
     @Binds val BlockUserUseCaseImpl.bind: BlockUserUseCase
     @Binds val UnblockUserUseCaseImpl.bind: UnblockUserUseCase

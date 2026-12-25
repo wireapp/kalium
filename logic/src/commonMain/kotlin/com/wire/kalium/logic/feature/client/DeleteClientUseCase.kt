@@ -30,6 +30,7 @@ import com.wire.kalium.network.exceptions.KaliumException
 import com.wire.kalium.network.exceptions.isBadRequest
 import com.wire.kalium.network.exceptions.isInvalidCredentials
 import com.wire.kalium.network.exceptions.isMissingAuth
+import dev.zacsweers.metro.Inject
 
 /**
  * This use case is responsible for deleting the client.
@@ -39,6 +40,7 @@ public interface DeleteClientUseCase {
     public suspend operator fun invoke(param: DeleteClientParam): DeleteClientResult
 }
 
+@Inject
 internal class DeleteClientUseCaseImpl(
     private val clientRepository: ClientRepository,
     private val updateSupportedProtocolsAndResolveOneOnOnes: UpdateSupportedProtocolsAndResolveOneOnOnesUseCase,

@@ -20,6 +20,7 @@ package com.wire.kalium.logic.feature.conversation
 import com.wire.kalium.logic.data.conversation.TypingIndicatorIncomingRepository
 import com.wire.kalium.util.KaliumDispatcher
 import com.wire.kalium.util.KaliumDispatcherImpl
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.withContext
 
 /**
@@ -29,6 +30,7 @@ public interface ClearUsersTypingEventsUseCase {
     public suspend operator fun invoke()
 }
 
+@Inject
 internal class ClearUsersTypingEventsUseCaseImpl(
     private val typingIndicatorIncomingRepository: TypingIndicatorIncomingRepository,
     private val dispatcher: KaliumDispatcher = KaliumDispatcherImpl

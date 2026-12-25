@@ -27,6 +27,7 @@ import com.wire.kalium.logic.data.message.SessionEstablisher
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.util.DebugKaliumApi
 import com.wire.kalium.util.InternalKaliumApi
+import dev.zacsweers.metro.Inject
 
 @InternalKaliumApi
 public interface EstablishSessionUseCase {
@@ -52,6 +53,7 @@ public sealed class EstablishSessionResult {
 }
 
 @OptIn(InternalKaliumApi::class)
+@Inject
 internal class EstablishSessionUseCaseImpl(
     private val sessionEstablisher: SessionEstablisher,
     private val transactionProvider: CryptoTransactionProvider

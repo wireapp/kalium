@@ -29,6 +29,7 @@ import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.data.user.UserRepository
 import com.wire.kalium.logic.feature.publicuser.RefreshUsersWithoutMetadataUseCase
+import dev.zacsweers.metro.Inject
 
 /**
  * This use case will add a member(s) to a given conversation.
@@ -47,6 +48,7 @@ public interface AddMemberToConversationUseCase {
     }
 }
 
+@Inject
 internal class AddMemberToConversationUseCaseImpl(
     private val conversationGroupRepository: ConversationGroupRepository,
     private val userRepository: UserRepository,

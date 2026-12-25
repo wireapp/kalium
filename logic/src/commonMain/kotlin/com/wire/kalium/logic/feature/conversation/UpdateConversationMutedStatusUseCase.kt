@@ -25,6 +25,7 @@ import com.wire.kalium.common.functional.flatMap
 import com.wire.kalium.common.functional.fold
 import com.wire.kalium.common.logger.kaliumLogger
 import com.wire.kalium.util.DateTimeUtil
+import dev.zacsweers.metro.Inject
 import kotlin.time.Instant
 
 public interface UpdateConversationMutedStatusUseCase {
@@ -43,6 +44,7 @@ public interface UpdateConversationMutedStatusUseCase {
     ): ConversationUpdateStatusResult
 }
 
+@Inject
 internal class UpdateConversationMutedStatusUseCaseImpl(
     private val conversationRepository: ConversationRepository
 ) : UpdateConversationMutedStatusUseCase {

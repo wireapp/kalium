@@ -21,15 +21,10 @@ package com.wire.kalium.logic.feature.connection
 import com.wire.kalium.logic.data.connection.ConnectionRepository
 import com.wire.kalium.logic.data.conversation.ConversationDetails
 import com.wire.kalium.logic.data.user.ConnectionState
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
-
-@Deprecated(
-    "Name is misleading and will be removed in the future",
-    ReplaceWith("ObservePendingConnectionRequestsUseCase")
-)
-internal typealias ObserveConnectionListUseCase = ObservePendingConnectionRequestsUseCase
 
 /**
  * Use Case that lists the current pending connection requests.
@@ -47,6 +42,7 @@ public fun interface ObservePendingConnectionRequestsUseCase {
     public suspend operator fun invoke(): Flow<List<ConversationDetails.Connection>>
 }
 
+@Inject
 internal class ObservePendingConnectionRequestsUseCaseImpl internal constructor(
     private val connectionRepository: ConnectionRepository,
 ) : ObservePendingConnectionRequestsUseCase {

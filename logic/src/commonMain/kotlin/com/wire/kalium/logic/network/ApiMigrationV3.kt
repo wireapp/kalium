@@ -25,7 +25,9 @@ import com.wire.kalium.logic.feature.session.UpgradeCurrentSessionUseCase
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.functional.flatMap
 import com.wire.kalium.common.functional.flatMapLeft
+import dev.zacsweers.metro.Inject
 
+@Inject
 internal class ApiMigrationV3(
     private val currentClientIdProvider: CurrentClientIdProvider,
     private val upgradeCurrentSession: UpgradeCurrentSessionUseCase,

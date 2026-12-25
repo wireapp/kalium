@@ -19,6 +19,7 @@ package com.wire.kalium.logic.feature.debug
 
 import com.wire.kalium.logic.data.e2ei.CertificateRevocationListRepository
 import com.wire.kalium.util.DebugKaliumApi
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -39,6 +40,7 @@ public interface SetDebugCRLExpirationAfterOneMinuteUseCase {
     public suspend operator fun invoke(enabled: Boolean)
 }
 
+@Inject
 internal class ObserveDebugCRLExpirationAfterOneMinuteUseCaseImpl(
     private val certificateRevocationListRepository: CertificateRevocationListRepository
 ) : ObserveDebugCRLExpirationAfterOneMinuteUseCase {
@@ -46,6 +48,7 @@ internal class ObserveDebugCRLExpirationAfterOneMinuteUseCaseImpl(
         certificateRevocationListRepository.observeShouldForceCRLExpirationAfterOneMinute()
 }
 
+@Inject
 internal class SetDebugCRLExpirationAfterOneMinuteUseCaseImpl(
     private val certificateRevocationListRepository: CertificateRevocationListRepository
 ) : SetDebugCRLExpirationAfterOneMinuteUseCase {

@@ -21,6 +21,7 @@ package com.wire.kalium.logic.feature.conversation
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.data.user.UserRepository
 import com.wire.kalium.common.functional.isRight
+import dev.zacsweers.metro.Inject
 
 /**
  * Operation that indicates if we have one-o-one Conversation with specific [UserId].
@@ -32,6 +33,7 @@ public interface IsOneToOneConversationCreatedUseCase {
     public suspend operator fun invoke(otherUserId: UserId): Boolean
 }
 
+@Inject
 internal class IsOneToOneConversationCreatedUseCaseImpl(
     private val userRepository: UserRepository
 ) : IsOneToOneConversationCreatedUseCase {

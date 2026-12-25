@@ -18,6 +18,7 @@
 package com.wire.kalium.logic.feature.user
 
 import com.wire.kalium.logic.configuration.UserConfigRepository
+import dev.zacsweers.metro.Inject
 
 /**
  * Mark the Self Deleting Messages team setting change as notified on the app.
@@ -27,6 +28,7 @@ public interface MarkSelfDeletionStatusAsNotifiedUseCase {
     public suspend operator fun invoke()
 }
 
+@Inject
 internal class MarkSelfDeletionStatusAsNotifiedUseCaseImpl(
     private val userConfigRepository: UserConfigRepository
 ) : MarkSelfDeletionStatusAsNotifiedUseCase {

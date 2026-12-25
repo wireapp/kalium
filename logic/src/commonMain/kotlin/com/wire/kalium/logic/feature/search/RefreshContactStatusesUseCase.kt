@@ -20,12 +20,14 @@ package com.wire.kalium.logic.feature.search
 import com.wire.kalium.logic.data.publicuser.SearchUserRepository
 import com.wire.kalium.logic.data.user.ContactStatus
 import com.wire.kalium.logic.data.user.UserId
+import dev.zacsweers.metro.Inject
 
 /** Fetches transient contact status; unavailable users are omitted and no values are persisted. */
 public interface RefreshContactStatusesUseCase {
     public suspend operator fun invoke(userIds: Set<UserId>): Map<UserId, ContactStatus?>
 }
 
+@Inject
 internal class RefreshContactStatusesUseCaseImpl(
     private val repository: SearchUserRepository,
 ) : RefreshContactStatusesUseCase {

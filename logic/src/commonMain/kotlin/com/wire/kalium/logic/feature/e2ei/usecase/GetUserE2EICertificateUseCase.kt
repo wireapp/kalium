@@ -24,6 +24,7 @@ import com.wire.kalium.logic.feature.user.IsE2EIEnabledUseCase
 import com.wire.kalium.common.functional.fold
 import com.wire.kalium.common.functional.getOrNull
 import com.wire.kalium.logic.data.client.CryptoTransactionProvider
+import dev.zacsweers.metro.Inject
 
 /**
  * This use case is used to get the e2ei certificate status of specific user
@@ -32,6 +33,7 @@ public interface IsOtherUserE2EIVerifiedUseCase {
     public suspend operator fun invoke(userId: UserId): Boolean
 }
 
+@Inject
 internal class IsOtherUserE2EIVerifiedUseCaseImpl internal constructor(
     private val mlsConversationRepository: MLSConversationRepository,
     private val isE2EIEnabledUseCase: IsE2EIEnabledUseCase,

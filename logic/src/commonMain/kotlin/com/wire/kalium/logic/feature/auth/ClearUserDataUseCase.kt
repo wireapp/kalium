@@ -24,6 +24,7 @@ import com.wire.kalium.logic.data.asset.KaliumFileSystem
 import com.wire.kalium.userstorage.di.UserStorage
 import com.wire.kalium.util.KaliumDispatcher
 import com.wire.kalium.util.KaliumDispatcherImpl
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.withContext
 import okio.Path.Companion.toPath
 
@@ -36,6 +37,7 @@ internal interface ClearUserDataUseCase {
     suspend operator fun invoke()
 }
 
+@Inject
 internal class ClearUserDataUseCaseImpl internal constructor(
     private val userStorage: UserStorage,
     private val dataStoragePaths: DataStoragePaths,

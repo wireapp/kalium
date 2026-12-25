@@ -24,6 +24,7 @@ import com.wire.kalium.common.functional.mapRight
 import com.wire.kalium.common.functional.mapToRightOr
 import com.wire.kalium.util.KaliumDispatcher
 import com.wire.kalium.util.KaliumDispatcherImpl
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOn
 
@@ -35,6 +36,7 @@ public fun interface ObserveUserFoldersUseCase {
     public suspend operator fun invoke(): Flow<List<ConversationFolder>>
 }
 
+@Inject
 internal class ObserveUserFoldersUseCaseImpl(
     private val conversationFolderRepository: ConversationFolderRepository,
     private val dispatchers: KaliumDispatcher = KaliumDispatcherImpl

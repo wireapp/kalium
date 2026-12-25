@@ -46,6 +46,7 @@ import com.wire.kalium.logic.sync.SyncStateObserver
 import com.wire.kalium.network.exceptions.KaliumException
 import com.wire.kalium.network.exceptions.isOperationDenied
 import com.wire.kalium.util.DateTimeUtil
+import dev.zacsweers.metro.Inject
 
 /**
  * Creates a conversation.
@@ -76,6 +77,7 @@ internal interface GroupConversationCreator {
  * Implementation of [GroupConversationCreator].
  */
 @Suppress("LongParameterList")
+@Inject
 internal class GroupConversationCreatorImpl(
     private val conversationRepository: ConversationRepository,
     private val conversationGroupRepository: ConversationGroupRepository,

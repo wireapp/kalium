@@ -21,13 +21,16 @@ package com.wire.kalium.logic.feature.user.webSocketStatus
 import com.wire.kalium.common.functional.fold
 import com.wire.kalium.logic.data.session.SessionRepository
 import com.wire.kalium.logic.data.user.UserId
+import com.wire.kalium.logic.di.account.SelfUserId
+import dev.zacsweers.metro.Inject
 
 public interface GetPersistentWebSocketStatus {
     public suspend operator fun invoke(): Boolean
 }
 
+@Inject
 internal class GetPersistentWebSocketStatusImpl(
-    private val userId: UserId,
+    @SelfUserId private val userId: UserId,
     private val sessionRepository: SessionRepository
 ) : GetPersistentWebSocketStatus {
     override suspend operator fun invoke(): Boolean =

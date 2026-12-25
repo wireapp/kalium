@@ -23,6 +23,7 @@ import com.wire.kalium.common.functional.isRight
 import com.wire.kalium.logic.data.conversation.ConversationGroupRepository
 import com.wire.kalium.logic.data.conversation.ConversationGuestLink
 import com.wire.kalium.logic.data.id.ConversationId
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -40,6 +41,7 @@ public sealed class ObserveGuestRoomLinkResult {
     public data class Failure(val failure: CoreFailure) : ObserveGuestRoomLinkResult()
 }
 
+@Inject
 internal class ObserveGuestRoomLinkUseCaseImpl internal constructor(
     private val conversationGroupRepository: ConversationGroupRepository
 ) : ObserveGuestRoomLinkUseCase {

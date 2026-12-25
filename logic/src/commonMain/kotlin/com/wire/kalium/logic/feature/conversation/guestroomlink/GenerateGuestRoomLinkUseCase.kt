@@ -18,6 +18,7 @@
 
 package com.wire.kalium.logic.feature.conversation.guestroomlink
 
+import dev.zacsweers.metro.Inject
 import kotlin.uuid.Uuid
 import com.wire.kalium.common.error.NetworkFailure
 import com.wire.kalium.logic.data.conversation.ConversationGroupRepository
@@ -35,6 +36,7 @@ public interface GenerateGuestRoomLinkUseCase {
     public suspend operator fun invoke(conversationId: ConversationId, password: String?): GenerateGuestRoomLinkResult
 }
 
+@Inject
 internal class GenerateGuestRoomLinkUseCaseImpl internal constructor(
     private val conversationGroupRepository: ConversationGroupRepository,
     private val codeUpdatedHandler: CodeUpdatedHandler,

@@ -27,6 +27,7 @@ import com.wire.kalium.logic.data.conversation.ConversationGroupRepository
 import com.wire.kalium.logic.data.conversation.ConversationRepository
 import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.sync.SyncStateObserver
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.flow.first
 
 /**
@@ -66,6 +67,7 @@ public interface UpdateConversationAccessRoleUseCase {
     }
 }
 
+@Inject
 internal class UpdateConversationAccessRoleUseCaseImpl internal constructor(
     private val conversationRepository: ConversationRepository,
     private val conversationGroupRepository: ConversationGroupRepository,

@@ -23,10 +23,13 @@ import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.functional.getOrNull
 import com.wire.kalium.common.functional.map
 import com.wire.kalium.common.error.wrapApiRequest
+import com.wire.kalium.logic.di.account.AccountScope
 import com.wire.kalium.network.api.base.unbound.acme.ACMEApi
 import com.wire.kalium.persistence.config.CRLUrlExpirationList
 import com.wire.kalium.persistence.config.CRLWithExpiration
 import com.wire.kalium.persistence.dao.MetadataDAO
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlin.time.Clock
@@ -48,6 +51,8 @@ internal interface CertificateRevocationListRepository {
     suspend fun setShouldForceCRLExpirationAfterOneMinute(enabled: Boolean)
 }
 
+@Inject
+@SingleIn(AccountScope::class)
 internal class CertificateRevocationListRepositoryDataSource(
     private val acmeApi: ACMEApi,
     private val metadataDAO: MetadataDAO,

@@ -21,6 +21,7 @@ import com.wire.kalium.logic.data.conversation.ConversationDetailsWithEvents
 import com.wire.kalium.logic.data.conversation.folders.ConversationFolderRepository
 import com.wire.kalium.util.KaliumDispatcher
 import com.wire.kalium.util.KaliumDispatcherImpl
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOn
 
@@ -32,6 +33,7 @@ public fun interface ObserveConversationsFromFolderUseCase {
     public suspend operator fun invoke(folderId: String): Flow<List<ConversationDetailsWithEvents>>
 }
 
+@Inject
 internal class ObserveConversationsFromFolderUseCaseImpl(
     private val conversationFolderRepository: ConversationFolderRepository,
     private val dispatchers: KaliumDispatcher = KaliumDispatcherImpl

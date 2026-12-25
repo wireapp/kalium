@@ -18,6 +18,7 @@
 package com.wire.kalium.logic.feature.client
 
 import com.wire.kalium.logic.configuration.UserConfigRepository
+import dev.zacsweers.metro.Inject
 
 /**
  * Use case to check if Simplified Connection Request feature is enabled.
@@ -26,6 +27,7 @@ public interface IsProfileQRCodeEnabledUseCase {
     public suspend operator fun invoke(): Boolean
 }
 
+@Inject
 internal class IsProfileQRCodeEnabledUseCaseImpl(
     private val userConfigRepository: UserConfigRepository,
 ) : IsProfileQRCodeEnabledUseCase {

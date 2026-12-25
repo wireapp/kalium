@@ -21,6 +21,7 @@ import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.logic.configuration.UserConfigRepository
 import com.wire.kalium.common.functional.fold
 import com.wire.kalium.common.logger.kaliumLogger
+import dev.zacsweers.metro.Inject
 
 /**
  * Use case that marks the recent legal hold change as already notified to the user.
@@ -34,6 +35,7 @@ public interface MarkLegalHoldChangeAsNotifiedForSelfUseCase {
     }
 }
 
+@Inject
 internal class MarkLegalHoldChangeAsNotifiedForSelfUseCaseImpl internal constructor(
     val userConfigRepository: UserConfigRepository,
 ) : MarkLegalHoldChangeAsNotifiedForSelfUseCase {
