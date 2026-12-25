@@ -28,11 +28,13 @@ import com.wire.kalium.logic.data.session.SessionRepository
 import com.wire.kalium.logic.data.session.StoreSessionParam
 import com.wire.kalium.logic.feature.auth.LogoutUseCaseImpl
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.retryWhen
+import kotlinx.coroutines.withContext
 import kotlin.time.Duration.Companion.seconds
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.userstorage.di.UserStorage
@@ -132,18 +134,18 @@ internal abstract class UserSessionScopeProviderCommon(
     ): Boolean {
         prepare()
         val scope = get(userId)
-        val hasStopped = try {
-            scope?.runtime?.stopWork()
-            true
-        } catch (timeout: TimeoutCancellationException) {
-            // Don't let a stuck account worker block logout.
-            kaliumLogger.w("Account work did not stop within ${LogoutUseCaseImpl.SCOPE_DRAIN_TIMEOUT_MS}ms; logging out anyway", timeout)
-            false
+        var hasStopped = false
+        try {
+            hasStopped = scope == null || withContext(NonCancellable) { scope.stopsInTime() }
+            clearLocalData()
+        } finally {
+            // The account's work is cancelled, so the session must not be handed out again even if clearing its data failed.
+            withContext(NonCancellable) {
+                // Work that did not stop may still be using the clients.
+                if (scope != null && hasStopped) closeLoggedOut(scope)
+                delete(userId)
+            }
         }
-        clearLocalData()
-        // Work that did not stop may still be using the clients.
-        if (scope != null && hasStopped) closeLoggedOut(scope)
-        delete(userId)
         return true
     }
 
@@ -162,6 +164,15 @@ internal abstract class UserSessionScopeProviderCommon(
     }
 
     internal abstract fun create(userId: UserId): UserSessionScope
+}
+
+/** Whether the account's work stopped in time. A stuck worker must not block logout. */
+private suspend fun UserSessionScope.stopsInTime(): Boolean = try {
+    runtime.stopWork()
+    true
+} catch (timeout: TimeoutCancellationException) {
+    kaliumLogger.w("Account work did not stop within ${LogoutUseCaseImpl.SCOPE_DRAIN_TIMEOUT_MS}ms; logging out anyway", timeout)
+    false
 }
 
 internal expect class UserSessionScopeProviderImpl : UserSessionScopeProvider {

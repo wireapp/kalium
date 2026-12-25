@@ -203,6 +203,28 @@ class UserSessionScopeProviderLogoutTest {
     }
 
     @Test
+    fun givenClearingLocalDataFails_whenLoggingOut_thenTheEndedSessionIsStillDropped() = runTest {
+        val root = Files.createTempDirectory("logout-failure").toFile()
+        val userId = UserId("user", "example.com")
+        storeAccount(root, userId)
+        val logic = CoreLogic(root.absolutePath, KaliumConfigs(enableCalling = false, mockedRequests = emptyList()), "kalium-logout-test")
+        val provider = logic.userSessionScopeProvider.value
+        try {
+            withContext(Dispatchers.Default) {
+                val ended = provider.getOrCreate(userId)
+                assertFailsWith<IllegalStateException> {
+                    provider.logout(userId, ended, prepare = {}, clearLocalData = { error("disk full") })
+                }
+                assertNull(provider.get(userId))
+                assertTrue(provider.getOrCreate(userId).coroutineContext.job.isActive)
+            }
+        } finally {
+            withContext(Dispatchers.Default) { logic.shutdown() }
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
     fun shutdownDrainsWorkAndClosesBothDatabasesWithoutLoggingOut() = runTest {
         val root = Files.createTempDirectory("core-shutdown").toFile()
         val userId = UserId("shutdown", "example.com")
