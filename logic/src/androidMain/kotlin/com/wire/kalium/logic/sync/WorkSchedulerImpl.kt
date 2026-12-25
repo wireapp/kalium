@@ -36,6 +36,7 @@ import com.wire.kalium.logic.sync.periodic.UpdateApiVersionsWorker
 import com.wire.kalium.logic.sync.periodic.UserConfigSyncWorker
 import com.wire.kalium.logic.sync.receiver.asset.AudioNormalizedLoudnessWorker
 import com.wire.kalium.util.DateTimeUtil
+import com.wire.kalium.util.KaliumDispatcherImpl
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -70,12 +71,15 @@ internal actual class GlobalWorkSchedulerImpl(
     actual override val scope: GlobalKaliumScope,
 ) : GlobalWorkScheduler {
 
+    // Posted, so a global scope created on the main thread is ready before WorkManager asks the app for its configuration.
     actual override fun schedulePeriodicApiVersionUpdate() {
-        WorkManager.getInstance(appContext).enqueueUniquePeriodicWork(
-            "${UpdateApiVersionsWorker.name}-periodic",
-            ExistingPeriodicWorkPolicy.KEEP,
-            buildConnectedPeriodicWorkRequest(UpdateApiVersionsWorker::class)
-        )
+        scope.launch(KaliumDispatcherImpl.main) {
+            WorkManager.getInstance(appContext).enqueueUniquePeriodicWork(
+                "${UpdateApiVersionsWorker.name}-periodic",
+                ExistingPeriodicWorkPolicy.KEEP,
+                buildConnectedPeriodicWorkRequest(UpdateApiVersionsWorker::class)
+            )
+        }
     }
 
     actual override fun scheduleImmediateApiVersionUpdate() {

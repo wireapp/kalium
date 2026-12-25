@@ -106,6 +106,7 @@ threetenbp = { module = "org.threeten:threetenbp", version.ref = "threetenbp" }
 
 # android dependencies
 work = { module = "androidx.work:work-runtime-ktx", version.ref = "android-work" }
+work-testing = { module = "androidx.work:work-testing", version.ref = "android-work" }
 paging-common = { module = "androidx.paging:paging-common", version.ref = "android-paging3" }
 desugarJdkLibs = { module = "com.android.tools:desugar_jdk_libs", version.ref = "desugar-jdk" }
 annotation = { module = "androidx.annotation:annotation", version.ref = "annotation" }
