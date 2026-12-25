@@ -20,6 +20,7 @@ package com.wire.kalium.logic.data.sync
 
 import app.cash.turbine.test
 import com.wire.kalium.common.error.NetworkFailure
+import com.wire.kalium.common.logger.kaliumLogger
 import com.wire.kalium.logic.data.session.SessionRepository
 import dev.mokkery.MockMode
 import dev.mokkery.mock
@@ -51,7 +52,7 @@ internal class IncrementalSyncRepositoryTest {
 
     @BeforeTest
     fun setup() {
-        incrementalSyncRepository = InMemoryIncrementalSyncRepository()
+        incrementalSyncRepository = InMemoryIncrementalSyncRepository(kaliumLogger)
     }
 
     @Test

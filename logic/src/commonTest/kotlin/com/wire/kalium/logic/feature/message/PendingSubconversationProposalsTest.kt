@@ -4,6 +4,7 @@ package com.wire.kalium.logic.feature.message
 import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.common.error.MLSFailure
 import com.wire.kalium.common.functional.Either
+import com.wire.kalium.common.logger.kaliumLogger
 import com.wire.kalium.cryptography.CryptoTransactionContext
 import com.wire.kalium.logic.data.conversation.MLSConversationRepository
 import com.wire.kalium.logic.data.conversation.SubconversationRepository
@@ -151,7 +152,7 @@ class PendingSubconversationProposalsTest {
             everySuspend { mls.commitPendingProposals(any(), any()) } calls {
                 if (it.args[1] == group) Either.Left(CoreFailure.Unknown(null)) else Either.Right(Unit)
             }
-            val sync = InMemoryIncrementalSyncRepository()
+            val sync = InMemoryIncrementalSyncRepository(kaliumLogger)
             PendingProposalSchedulerImpl(sync, lazy { mls }, lazy { subgroups }, transaction.cryptoTransactionProvider,
                 queue, TestKaliumDispatcher, backgroundScope.coroutineContext)
             sync.updateIncrementalSyncState(IncrementalSyncStatus.Live)
@@ -184,7 +185,7 @@ class PendingSubconversationProposalsTest {
                     Either.Right(Unit)
                 }
             }
-            val sync = InMemoryIncrementalSyncRepository()
+            val sync = InMemoryIncrementalSyncRepository(kaliumLogger)
             PendingProposalSchedulerImpl(
                 sync,
                 lazy { mls },
@@ -224,7 +225,7 @@ class PendingSubconversationProposalsTest {
                 attempts++
                 if (attempts == 1) Either.Left(CoreFailure.Unknown(null)) else Either.Right(Unit)
             }
-            val sync = InMemoryIncrementalSyncRepository()
+            val sync = InMemoryIncrementalSyncRepository(kaliumLogger)
             PendingProposalSchedulerImpl(sync, lazy { mls }, lazy { subgroups }, transaction.cryptoTransactionProvider,
                 PendingSubconversationProposalsImpl(db.builder.pendingSubconversationProposalDAO), TestKaliumDispatcher, backgroundScope.coroutineContext)
             sync.updateIncrementalSyncState(IncrementalSyncStatus.Live)
@@ -251,7 +252,7 @@ class PendingSubconversationProposalsTest {
                 attempts++
                 if (attempts == 1) Either.Left(MLSFailure.ConversationNotFound) else Either.Right(Unit)
             }
-            val sync = InMemoryIncrementalSyncRepository()
+            val sync = InMemoryIncrementalSyncRepository(kaliumLogger)
             PendingProposalSchedulerImpl(
                 sync,
                 lazy { mls },

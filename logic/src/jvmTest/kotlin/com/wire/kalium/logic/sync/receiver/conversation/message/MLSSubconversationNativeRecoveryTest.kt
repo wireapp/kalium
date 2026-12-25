@@ -4,6 +4,7 @@ package com.wire.kalium.logic.sync.receiver.conversation.message
 import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.common.error.MLSFailure
 import com.wire.kalium.common.functional.Either
+import com.wire.kalium.common.logger.kaliumLogger
 import com.wire.kalium.cryptography.CommitBundle
 import com.wire.kalium.cryptography.CoreCryptoCentral
 import com.wire.kalium.cryptography.CryptoQualifiedClientId
@@ -172,7 +173,7 @@ class MLSSubconversationNativeRecoveryTest {
                 commitsToMissingGroup++
                 commitPendingMLSProposals(it.args[0] as MlsCoreCryptoContext, it.args[1] as GroupID, database.builder.conversationDAO)
             }
-            val sync = InMemoryIncrementalSyncRepository()
+            val sync = InMemoryIncrementalSyncRepository(kaliumLogger)
             PendingProposalSchedulerImpl(
                 sync, lazy { mls }, lazy { subgroups }, provider, restartedQueue,
                 TestKaliumDispatcher, backgroundScope.coroutineContext,
