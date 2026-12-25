@@ -30,6 +30,7 @@ import com.wire.kalium.logic.data.session.StoreSessionParam
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.di.RootPathsProvider
 import com.wire.kalium.logic.feature.connection.ConnectionScope
+import com.wire.kalium.logic.feature.conversation.ConversationScope
 import com.wire.kalium.logic.featureFlags.KaliumConfigs
 import com.wire.kalium.logic.runtime.AccountResources
 import com.wire.kalium.logic.util.stubs.newServerConfig
@@ -138,10 +139,12 @@ class AccountGraphTest {
     fun givenAFeatureScope_whenReadingOneUseCase_thenOnlyWhatItNeedsIsCreated() = runTest {
         storeAccount()
         val cryptoPaths = mutableListOf<String>()
-        val connection = ConnectionScope(createGraph(RecordingRootPathsProvider(root.absolutePath, cryptoPaths)))
+        val graph = createGraph(RecordingRootPathsProvider(root.absolutePath, cryptoPaths))
+        val conversations = ConversationScope(graph)
+        val connection = ConnectionScope(graph)
         assertNull(storageProvider.get(userId))
 
-        connection.markConnectionRequestAsNotified
+        conversations.markConnectionRequestAsNotified
         assertNotNull(storageProvider.get(userId))
         assertTrue(cryptoPaths.isEmpty())
 

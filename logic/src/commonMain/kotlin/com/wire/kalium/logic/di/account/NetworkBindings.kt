@@ -76,7 +76,7 @@ internal object NetworkBindings {
     @Provides fun sessionRepository(globalScope: GlobalKaliumScope): SessionRepository = globalScope.sessionRepository
     @Provides fun authTokenStorage(globalPreferences: GlobalPrefProvider): AuthTokenStorage = globalPreferences.authTokenStorage
     @Provides fun pushTokenStorage(globalPreferences: GlobalPrefProvider): TokenStorage = globalPreferences.tokenStorage
-    @Provides fun acmeApi(globalScope: GlobalKaliumScope): ACMEApi = globalScope.unboundNetworkContainer.acmeApi
+    @Provides fun acmeApi(globalScope: GlobalKaliumScope): ACMEApi = globalScope.network.unboundContainer.acmeApi
 
     @Provides
     @SingleIn(AccountScope::class)
@@ -123,7 +123,7 @@ internal object NetworkBindings {
                 sessionManager = sessionManager,
                 selfUserId = selfUserId.toApi(),
                 userAgent = userAgent.value,
-                httpEngineConfig = globalScope.httpEngineConfig,
+                httpEngineConfig = globalScope.network.httpEngineConfig,
                 mockWebSocketSession = kaliumConfigs.mockedWebSocket?.session,
                 kaliumLogger = logger,
                 wireClientInfo = kaliumConfigs.wireClientInfo,

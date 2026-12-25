@@ -129,8 +129,8 @@ internal interface CryptoBindings {
             userConfigRepository: UserConfigRepository,
         ): E2EIRepository = E2EIRepositoryImpl(
             e2EIApi = networkContainer.e2eiApi,
-            acmeApi = globalScope.unboundNetworkContainer.acmeApi,
-            pkiHttpClient = globalScope.unboundNetworkContainer.cellsClient,
+            acmeApi = globalScope.network.unboundContainer.acmeApi,
+            pkiHttpClient = globalScope.network.unboundContainer.cellsClient,
             x509CredentialAcquisitionConfigProvider = x509CredentialAcquisitionConfigProvider,
             mlsClientProvider = mlsClientProvider,
             currentClientIdProvider = currentClientIdProvider,

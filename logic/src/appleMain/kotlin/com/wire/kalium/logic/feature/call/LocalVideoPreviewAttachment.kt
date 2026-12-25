@@ -69,4 +69,4 @@ internal class LocalVideoPreviewAttachmentOwner(
 }
 
 public actual suspend fun UserSessionScope.attachLocalVideoPreview(view: PlatformView): LocalVideoPreviewAttachment =
-    globalCallManager.flowManagerService.attachLocalVideoPreview(view)
+    graph.globalCallManager.flowManagerService.attachLocalVideoPreview(view)

@@ -31,6 +31,10 @@ internal class AccountResources(
     private val network: Lazy<AuthenticatedNetworkContainer>,
     private val storage: Lazy<UserStorage>,
 ) {
+    fun openStorage() {
+        storage.value
+    }
+
     suspend fun close() {
         closeCryptoClients()
         network.ifCreated { it.close() }

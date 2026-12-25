@@ -85,7 +85,7 @@ internal class ObserveIfAppUpdateRequiredUseCaseImpl internal constructor(
                             ?.let {
                                 if (it) {
                                     val credentials = userSessionScopeProvider.get(userId)
-                                        ?.getProxyCredentials
+                                        ?.graph?.getProxyCredentials
                                         ?.invoke()
                                         ?.let { dtoCredentials ->
                                             MapperProvider.sessionMapper().fromDTOToProxyCredentialsModel(dtoCredentials)

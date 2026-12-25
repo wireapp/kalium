@@ -20,24 +20,14 @@
 package com.wire.kalium.logic.feature
 
 import com.wire.kalium.cells.CellsScope
-import com.wire.kalium.logic.configuration.UserConfigRepository
 import com.wire.kalium.logic.data.asset.KaliumFileSystem
-import com.wire.kalium.logic.data.client.ClientRepository
-import com.wire.kalium.logic.data.client.MLSClientProvider
-import com.wire.kalium.logic.data.client.ProteusClientProvider
 import com.wire.kalium.logic.data.conversation.FetchConversationUseCase
 import com.wire.kalium.logic.data.conversation.resetMLSConversation.ResetMLSConversationUseCase
-import com.wire.kalium.logic.data.e2ei.E2EIRepository
 import com.wire.kalium.logic.data.id.FederatedIdMapper
 import com.wire.kalium.logic.data.id.QualifiedIdMapper
-import com.wire.kalium.logic.data.mlspublickeys.MLSPublicKeysRepository
-import com.wire.kalium.logic.data.notification.PushTokenRepository
 import com.wire.kalium.logic.data.sync.SlowSyncStatus
-import com.wire.kalium.logic.data.user.UserId
-import com.wire.kalium.logic.di.RootPathsProvider
 import com.wire.kalium.logic.di.account.AccountGraph
 import com.wire.kalium.logic.di.account.AccountInputs
-import com.wire.kalium.logic.di.account.PlatformScopes
 import com.wire.kalium.logic.feature.analytics.AnalyticsIdentifierManager
 import com.wire.kalium.logic.feature.analytics.GetAnalyticsContactsDataUseCase
 import com.wire.kalium.logic.feature.analytics.GetCurrentAnalyticsTrackingIdentifierUseCase
@@ -50,7 +40,6 @@ import com.wire.kalium.logic.feature.auth.AuthenticationScope
 import com.wire.kalium.logic.feature.auth.LogoutUseCase
 import com.wire.kalium.logic.feature.backup.MultiPlatformBackupScope
 import com.wire.kalium.logic.feature.call.CallsScope
-import com.wire.kalium.logic.feature.call.GlobalCallManager
 import com.wire.kalium.logic.feature.channels.ChannelsScope
 import com.wire.kalium.logic.feature.client.ClientScope
 import com.wire.kalium.logic.feature.connection.ConnectionScope
@@ -78,7 +67,6 @@ import com.wire.kalium.logic.feature.selfDeletingMessages.ObserveTeamSettingsSel
 import com.wire.kalium.logic.feature.selfDeletingMessages.PersistNewSelfDeletionTimerUseCase
 import com.wire.kalium.logic.feature.server.GetTeamUrlUseCase
 import com.wire.kalium.logic.feature.service.ServiceScope
-import com.wire.kalium.logic.feature.session.GetProxyCredentialsUseCase
 import com.wire.kalium.logic.feature.team.TeamScope
 import com.wire.kalium.logic.feature.user.GetDefaultProtocolUseCase
 import com.wire.kalium.logic.feature.user.IsE2EIEnabledUseCase
@@ -102,23 +90,17 @@ import com.wire.kalium.logic.feature.user.screenshotCensoring.ObserveScreenshotC
 import com.wire.kalium.logic.feature.user.screenshotCensoring.PersistScreenshotCensoringConfigUseCase
 import com.wire.kalium.logic.feature.user.webSocketStatus.GetPersistentWebSocketStatus
 import com.wire.kalium.logic.feature.user.webSocketStatus.PersistPersistentWebSocketConnectionStatusUseCase
-import com.wire.kalium.logic.featureFlags.KaliumConfigs
 import com.wire.kalium.logic.runtime.AccountRuntime
 import com.wire.kalium.logic.sync.ObserveSyncStateUseCase
 import com.wire.kalium.logic.sync.SendPendingMessagesUseCase
 import com.wire.kalium.logic.sync.SyncExecutor
 import com.wire.kalium.logic.sync.SyncStateObserver
-import com.wire.kalium.logic.sync.periodic.MeetingOccurrencesSyncWorker
-import com.wire.kalium.logic.sync.periodic.UserConfigSyncWorker
-import com.wire.kalium.logic.sync.receiver.asset.AudioNormalizedLoudnessWorkerImpl
 import com.wire.kalium.logic.sync.receiving.CallPresentationRecord
 import com.wire.kalium.logic.sync.receiving.UnnotifiedMessageAlerts
 import com.wire.kalium.persistence.dao.message.NotificationMessageKey
-import com.wire.kalium.userstorage.di.UserStorage
 import com.wire.kalium.util.DebugKaliumApi
 import com.wire.kalium.work.LongWorkScope
 import dev.zacsweers.metro.createGraphFactory
-import io.ktor.client.HttpClient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
@@ -129,49 +111,23 @@ import kotlin.coroutines.CoroutineContext
 public class UserSessionScope internal constructor(inputs: AccountInputs) : CoroutineScope {
     override val coroutineContext: CoroutineContext = SupervisorJob()
 
-    private val graph: AccountGraph = createGraphFactory<AccountGraph.Factory>().create(inputs, coroutineScope = this)
-
-    internal val userId: UserId = inputs.userId
-    internal val kaliumConfigs: KaliumConfigs = inputs.kaliumConfigs
-    internal val rootPathsProvider: RootPathsProvider = inputs.rootPathsProvider
-    internal val globalCallManager: GlobalCallManager = inputs.globalCallManager
+    /** For Kalium's own code. Metro gives an app that includes this scope every member of it, even the internal ones. */
+    internal val graph: AccountGraph = createGraphFactory<AccountGraph.Factory>().create(inputs, coroutineScope = this)
 
     /** Starts, stops and closes this account, for the session provider. */
     internal val runtime: AccountRuntime get() = graph.runtime
-
-    /** Opened first: an account that cannot start fails with only its database open. */
-    internal val userStorage: UserStorage = graph.userStorage
 
     public val qualifiedIdMapper: QualifiedIdMapper get() = graph.qualifiedIdMapper
 
     public val federatedIdMapper: FederatedIdMapper get() = graph.federatedIdMapper
 
-    internal val cellsClient: HttpClient
-        get() = graph.authenticatedNetworkContainer.cellsHttpClient
-
     public val authenticationScope: AuthenticationScope get() = graph.authenticationScope
-
-    internal val userConfigRepository: UserConfigRepository get() = graph.userConfigRepository
-
-    internal val proteusClientProvider: ProteusClientProvider get() = graph.proteusClientProvider
-
-    internal val mlsClientProvider: MLSClientProvider get() = graph.mlsClientProvider
-
-    internal val mlsPublicKeysRepository: MLSPublicKeysRepository get() = graph.mlsPublicKeysRepository
-
-    internal val e2eiRepository: E2EIRepository get() = graph.e2eiRepository
 
     public val fetchConversationUseCase: FetchConversationUseCase get() = graph.fetchConversationUseCase
 
     public val multiPlatformBackup: MultiPlatformBackupScope = MultiPlatformBackupScope(graph)
 
-    internal val pushTokenRepository: PushTokenRepository get() = graph.pushTokenRepository
-    internal val clientRepository: ClientRepository get() = graph.clientRepository
-    internal val syncStateObserver: SyncStateObserver get() = graph.syncStateObserver
-
-    @Deprecated("Use syncStateObserver instead", ReplaceWith("syncStateObserver"))
-    public val syncManager: SyncStateObserver
-        get() = syncStateObserver
+    public val syncManager: SyncStateObserver get() = graph.syncStateObserver
 
     public val syncExecutor: SyncExecutor get() = graph.syncExecutor
 
@@ -193,7 +149,8 @@ public class UserSessionScope internal constructor(inputs: AccountInputs) : Coro
 
     public val analyticsIdentifierManager: AnalyticsIdentifierManager get() = graph.analyticsIdentifierManager
 
-    public suspend fun observeIfE2EIRequiredDuringLogin(): Flow<Boolean?> = clientRepository.observeIsClientRegistrationBlockedByE2EI()
+    public suspend fun observeIfE2EIRequiredDuringLogin(): Flow<Boolean?> =
+        graph.clientRepository.observeIsClientRegistrationBlockedByE2EI()
 
     public val observeLegalHoldForSelfUser: ObserveLegalHoldStateForSelfUserUseCase get() = graph.observeLegalHoldForSelfUser
 
@@ -207,16 +164,7 @@ public class UserSessionScope internal constructor(inputs: AccountInputs) : Coro
 
     public val approveLegalHoldRequest: ApproveLegalHoldRequestUseCase get() = graph.approveLegalHoldRequest
 
-    internal val userConfigSyncWorker: UserConfigSyncWorker get() = graph.userConfigSyncWorker
-
     public val sendPendingMessages: SendPendingMessagesUseCase get() = graph.sendPendingMessages
-
-    internal val meetingOccurrencesSyncWorker: MeetingOccurrencesSyncWorker get() = graph.meetingOccurrencesSyncWorker
-
-    internal val audioNormalizedLoudnessWorkerFactory: AudioNormalizedLoudnessWorkerImpl.Factory
-        get() = graph.audioNormalizedLoudnessWorkerFactory
-
-    internal val platformScopes: PlatformScopes get() = graph.platformScopes
 
     /** Read-only progress of the current slow-sync attempt. */
     public val slowSyncStatus: StateFlow<SlowSyncStatus>
@@ -310,13 +258,13 @@ public class UserSessionScope internal constructor(inputs: AccountInputs) : Coro
 
     /** Register the identities of delivered Apple alerts before observing their canonical state. */
     public suspend fun rememberNotificationMessages(messages: List<NotificationMessageKey>): Unit =
-        userStorage.database.messageDAO.rememberNotificationMessages(messages)
+        graph.userStorage.database.messageDAO.rememberNotificationMessages(messages)
 
     /** Uses the existing account database owner, also observing sync performed by the app. */
     public fun observeNotificationRemovalCandidates(
         messageIds: List<String>,
     ): Flow<List<NotificationMessageKey>> =
-        userStorage.database.messageDAO.observeNotificationRemovalCandidates(messageIds)
+        graph.userStorage.database.messageDAO.observeNotificationRemovalCandidates(messageIds)
 
     public fun observeCallPresentations(): Flow<List<CallPresentationRecord>> = graph.callSignalJournal.observePresentations()
 
@@ -344,8 +292,6 @@ public class UserSessionScope internal constructor(inputs: AccountInputs) : Coro
     public val checkCrlRevocationList: CheckCrlRevocationListUseCase get() = graph.checkCrlRevocationList
 
     public val migrateFromPersonalToTeam: MigrateFromPersonalToTeamUseCase get() = graph.migrateFromPersonalToTeam
-
-    internal val getProxyCredentials: GetProxyCredentialsUseCase get() = graph.getProxyCredentials
 
     public val getTeamUrlUseCase: GetTeamUrlUseCase get() = graph.getTeamUrlUseCase
 

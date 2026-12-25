@@ -43,8 +43,12 @@ internal class AccountRuntime(
     private val callManager: Lazy<CallManager>,
     private val resources: AccountResources,
 ) {
-    /** Starts the work that runs for as long as the user is logged in. Call it once. */
+    /**
+     * Starts the work that runs for as long as the user is logged in. Call it once.
+     * The database comes first: an account that cannot open it fails with nothing else to close.
+     */
     fun start() {
+        resources.openStorage()
         backgroundWork.value.start()
     }
 

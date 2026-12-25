@@ -85,7 +85,6 @@ public abstract class CoreLogicCommon internal constructor(
 
     internal open val globalKaliumScope: GlobalKaliumScope by lazy {
         GlobalKaliumScope(
-            userAgent,
             globalDatabaseBuilder,
             globalPreferences,
             kaliumConfigs,
@@ -94,7 +93,7 @@ public abstract class CoreLogicCommon internal constructor(
             logoutCallbackManager,
             workSchedulerProvider,
             audioNormalizedLoudnessBuilder,
-            httpEngineConfig,
+            GlobalNetwork(userAgent, kaliumConfigs, httpEngineConfig),
         )
     }
 

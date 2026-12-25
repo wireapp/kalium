@@ -210,16 +210,17 @@ internal actual open class UserSessionScopeProviderImpl(
                 "Prepared account token is missing"
             }
             check(token.userId == userId.toDao() && token.accessToken.isNotBlank() && token.refreshToken.isNotBlank())
-            val clientId = scope.clientRepository.currentClientId().getOrElse { return Either.Left(it) }
-            val blockedByE2EI = scope.clientRepository.isClientRegistrationBlockedByE2EI().getOrElse { return Either.Left(it) }
+            val clients = scope.graph.clientRepository
+            val clientId = clients.currentClientId().getOrElse { return Either.Left(it) }
+            val blockedByE2EI = clients.isClientRegistrationBlockedByE2EI().getOrElse { return Either.Left(it) }
             check(!blockedByE2EI)
-            val hasMLS = scope.clientRepository.hasRegisteredMLSClient().getOrElse { return Either.Left(it) }
+            val hasMLS = clients.hasRegisteredMLSClient().getOrElse { return Either.Left(it) }
             val keys = globalPreferences.passphraseStorage
             checkNotNull(keys.existingCoreCryptoKey("${PROTEUS_DB_PASSPHRASE_PREFIX_V2}_$userId")) {
                 "Prepared Proteus key is missing"
             }
             requireCryptoFile("${rootPathsProvider.rootProteusPath(userId)}/keystore")
-            val proteus = scope.proteusClientProvider.getOrError().getOrElse {
+            val proteus = scope.graph.proteusClientProvider.getOrError().getOrElse {
                 return Either.Left(it)
             }
             wrapProteusRequest {
@@ -228,9 +229,9 @@ internal actual open class UserSessionScopeProviderImpl(
             val cipherSuite = if (hasMLS) {
                 checkNotNull(keys.existingCoreCryptoKey("${MLS_DB_PASSPHRASE_PREFIX_V2}_$userId")) { "Prepared MLS key is missing" }
                 requireCryptoFile("${rootPathsProvider.rootMLSPath(userId)}/${clientId.value}/keystore/keystore")
-                val configured = scope.userConfigRepository.getSupportedCipherSuite().getOrElse { return Either.Left(it) }.default
+                val configured = scope.graph.userConfigRepository.getSupportedCipherSuite().getOrElse { return Either.Left(it) }.default
                 check(configured !is CipherSuite.UNKNOWN) { "Unsupported prepared MLS cipher suite" }
-                val mls = scope.mlsClientProvider.getMLSClient(clientId).getOrElse { return Either.Left(it) }
+                val mls = scope.graph.mlsClientProvider.getMLSClient(clientId).getOrElse { return Either.Left(it) }
                 check(mls.getDefaultCipherSuite() == configured.toCrypto()) { "Prepared MLS cipher suite changed" }
                 check(mls.getCredentialRef(CredentialType.Basic) != null || mls.getCredentialRef(CredentialType.X509) != null) {
                     "Prepared MLS credential is missing"
@@ -601,7 +602,7 @@ internal actual open class UserSessionScopeProviderImpl(
                             if (access === account.access) {
                                 acquire(account, userId)
                                 super.get(userId)?.let { session ->
-                                    session.userStorage.database.refreshAfterExternalWrites()
+                                    session.graph.userStorage.database.refreshAfterExternalWrites()
                                     session.runtime.resumeSync()
                                 }
                             }

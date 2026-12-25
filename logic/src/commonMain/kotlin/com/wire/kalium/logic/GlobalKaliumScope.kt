@@ -61,9 +61,6 @@ import com.wire.kalium.logic.feature.server.UpdateApiVersionsUseCase
 import com.wire.kalium.logic.feature.server.UpdateApiVersionsUseCaseImpl
 import com.wire.kalium.logic.feature.session.DeleteSessionUseCase
 import com.wire.kalium.logic.feature.session.DoesValidSessionExistUseCase
-import com.wire.kalium.logic.feature.session.GetAllSessionsUseCase
-import com.wire.kalium.logic.feature.session.GetSessionsUseCase
-import com.wire.kalium.logic.feature.session.ObserveSessionsUseCase
 import com.wire.kalium.logic.feature.session.SessionScope
 import com.wire.kalium.logic.feature.user.ObserveValidAccountsUseCase
 import com.wire.kalium.logic.feature.user.ObserveValidAccountsUseCaseImpl
@@ -76,9 +73,6 @@ import com.wire.kalium.logic.sync.GlobalWorkScheduler
 import com.wire.kalium.logic.sync.WorkSchedulerProvider
 import com.wire.kalium.logic.sync.periodic.UpdateApiVersionsScheduler
 import com.wire.kalium.logic.sync.periodic.UpdateApiVersionsWorker
-import com.wire.kalium.network.HttpEngineConfig
-import com.wire.kalium.network.networkContainer.UnboundNetworkContainer
-import com.wire.kalium.network.networkContainer.UnboundNetworkContainerCommon
 import com.wire.kalium.persistence.db.GlobalDatabaseBuilder
 import com.wire.kalium.persistence.kmmSettings.GlobalPrefProvider
 import com.wire.kalium.util.InternalKaliumApi
@@ -97,7 +91,6 @@ import kotlin.coroutines.CoroutineContext
  */
 @Suppress("LongParameterList")
 public class GlobalKaliumScope internal constructor(
-    userAgent: String,
     private val globalDatabase: GlobalDatabaseBuilder,
     private val globalPreferences: GlobalPrefProvider,
     private val kaliumConfigs: KaliumConfigs,
@@ -105,21 +98,11 @@ public class GlobalKaliumScope internal constructor(
     private val authenticationScopeProvider: AuthenticationScopeProvider,
     public val logoutCallbackManager: LogoutCallbackManager,
     internal val workSchedulerProvider: WorkSchedulerProvider,
-    internal val audioNormalizedLoudnessBuilder: AudioNormalizedLoudnessBuilder,
-    internal val httpEngineConfig: HttpEngineConfig,
+    public val audioNormalizedLoudnessBuilder: AudioNormalizedLoudnessBuilder,
+    internal val network: GlobalNetwork,
 ) : CoroutineScope {
 
     override val coroutineContext: CoroutineContext = SupervisorJob()
-
-    internal val unboundNetworkContainer: UnboundNetworkContainer by lazy {
-        UnboundNetworkContainerCommon(
-            userAgent,
-            kaliumConfigs.ignoreSSLCertificatesForUnboundCalls,
-            httpEngineConfig,
-            kaliumConfigs.developmentApiEnabled,
-            wireClientInfo = kaliumConfigs.wireClientInfo,
-        )
-    }
 
     internal val sessionRepository: SessionRepository
         get() = SessionDataSource(
@@ -139,8 +122,8 @@ public class GlobalKaliumScope internal constructor(
 
     private val customServerConfigRepository: CustomServerConfigRepository
         get() = CustomServerConfigDataSource(
-            unboundNetworkContainer.versionApi,
-            unboundNetworkContainer.serverConfigApi,
+            network.unboundContainer.versionApi,
+            network.unboundContainer.serverConfigApi,
             developmentApiEnabled = kaliumConfigs.developmentApiEnabled,
             globalDatabase.serverConfigurationDAO
         )
@@ -153,8 +136,6 @@ public class GlobalKaliumScope internal constructor(
     public val addAuthenticatedAccount: AddAuthenticatedUserUseCase
         get() =
             AddAuthenticatedUserUseCase(sessionRepository, globalDatabase.serverConfigurationDAO, userSessionScopeProvider.value)
-    public val getSessions: GetSessionsUseCase get() = GetSessionsUseCase(sessionRepository)
-    public val getAllSessions: GetAllSessionsUseCase get() = GetAllSessionsUseCase(sessionRepository)
     public val doesValidSessionExist: DoesValidSessionExistUseCase get() = DoesValidSessionExistUseCase(sessionRepository)
     public val observeValidAccounts: ObserveValidAccountsUseCase by lazy {
         ObserveValidAccountsUseCaseImpl(
@@ -162,8 +143,6 @@ public class GlobalKaliumScope internal constructor(
             userSessionScopeProvider.value
         )
     }
-
-    public val observeAllValidSessionsFlow: ObserveSessionsUseCase by lazy { ObserveSessionsUseCase(sessionRepository) }
 
     public val session: SessionScope get() = SessionScope(sessionRepository)
     public val fetchServerConfigFromDeepLink: GetServerConfigUseCase get() = GetServerConfigUseCase(customServerConfigRepository)

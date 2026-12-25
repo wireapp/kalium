@@ -89,7 +89,7 @@ internal actual open class UserSessionScopeProviderImpl(
         // Both local caches reference the wiped database. Detach them together before a new scope can open.
         val (stale, calls) = userScopeStorage.block { scopes ->
             val scope = scopes[userId] ?: return@block null
-            val database = scope.userStorage.database
+            val database = scope.graph.userStorage.database
             if (!database.isClosed && !database.isWiping) return@block null
             scopes.remove(userId)
             scope to globalCallManager.detachCallManager(userId)

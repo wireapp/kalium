@@ -64,8 +64,6 @@ import com.wire.kalium.logic.feature.user.UpdateNextTimeCallFeedbackUseCase
 
 public class CallsScope internal constructor(private val account: CallsAccessors) {
     public val setHandRaised: SetCallHandRaisedUseCase get() = account.setHandRaised
-    public val allCallsWithSortedParticipants: ObserveEstablishedCallWithSortedParticipantsUseCase
-        get() = account.allCallsWithSortedParticipants
     public val establishedCall: ObserveEstablishedCallsUseCase get() = account.establishedCall
     public val getIncomingCalls: GetIncomingCallsUseCase get() = account.getIncomingCalls
     public val observeOutgoingCall: ObserveOutgoingCallUseCase get() = account.observeOutgoingCall
@@ -116,7 +114,6 @@ public class CallsScope internal constructor(private val account: CallsAccessors
 /** What [CallsScope] reads from the account graph. Each read creates only the object that is read. */
 internal interface CallsAccessors {
     val setHandRaised: SetCallHandRaisedUseCase
-    val allCallsWithSortedParticipants: ObserveEstablishedCallWithSortedParticipantsUseCase
     val establishedCall: ObserveEstablishedCallsUseCase
     val getIncomingCalls: GetIncomingCallsUseCase
     val observeOutgoingCall: ObserveOutgoingCallUseCase

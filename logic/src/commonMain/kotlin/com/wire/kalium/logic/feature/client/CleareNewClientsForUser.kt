@@ -32,7 +32,7 @@ internal class ClearNewClientsForUserUseCaseImpl(private val userSessionScopePro
     ClearNewClientsForUserUseCase {
     override suspend fun invoke(userId: UserId) {
         userSessionScopeProvider.open(userId)
-            .clientRepository
+            .graph.clientRepository
             .clearNewClients()
     }
 }

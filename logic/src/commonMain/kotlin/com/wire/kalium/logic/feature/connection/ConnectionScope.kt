@@ -23,7 +23,6 @@ public class ConnectionScope internal constructor(private val account: Connectio
     public val acceptConnectionRequest: AcceptConnectionRequestUseCase get() = account.acceptConnectionRequest
     public val cancelConnectionRequest: CancelConnectionRequestUseCase get() = account.cancelConnectionRequest
     public val ignoreConnectionRequest: IgnoreConnectionRequestUseCase get() = account.ignoreConnectionRequest
-    internal val markConnectionRequestAsNotified: MarkConnectionRequestAsNotifiedUseCase get() = account.markConnectionRequestAsNotified
     public val blockUser: BlockUserUseCase get() = account.blockUser
     public val unblockUser: UnblockUserUseCase get() = account.unblockUser
 }
@@ -34,7 +33,6 @@ internal interface ConnectionAccessors {
     val acceptConnectionRequest: AcceptConnectionRequestUseCase
     val cancelConnectionRequest: CancelConnectionRequestUseCase
     val ignoreConnectionRequest: IgnoreConnectionRequestUseCase
-    val markConnectionRequestAsNotified: MarkConnectionRequestAsNotifiedUseCase
     val blockUser: BlockUserUseCase
     val unblockUser: UnblockUserUseCase
 }

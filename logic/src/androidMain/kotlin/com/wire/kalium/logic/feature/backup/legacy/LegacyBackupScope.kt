@@ -38,7 +38,7 @@ import com.wire.kalium.userstorage.di.UserStorage
  * while the cross-platform backup is not enabled. Use `UserSessionScope.multiPlatformBackup` for anything new.
  */
 public val UserSessionScope.legacyBackup: LegacyBackupScope
-    get() = platformScopes.legacyBackup
+    get() = graph.platformScopes.legacyBackup
 
 @Suppress("LongParameterList")
 public class LegacyBackupScope internal constructor(
