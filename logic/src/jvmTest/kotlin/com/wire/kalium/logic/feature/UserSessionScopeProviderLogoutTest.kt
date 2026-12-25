@@ -49,6 +49,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class UserSessionScopeProviderLogoutTest {
@@ -277,6 +278,23 @@ class UserSessionScopeProviderLogoutTest {
             assertFailsWith<IllegalStateException> { logic.getSessionScope(UserId("unused", "example.com")) }
             assertFalse(logic.userSessionScopeProvider.isInitialized())
         } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun sessionSharesTheMLSKeyCacheAndThePkiEnvironmentLock() = runTest {
+        val root = Files.createTempDirectory("shared-state").toFile()
+        val userId = UserId("shared-state", "example.com")
+        storeAccount(root, userId)
+        val logic = CoreLogic(root.absolutePath, KaliumConfigs(enableCalling = false, mockedRequests = emptyList()), "shared-state-test")
+        try {
+            val scope = logic.getSessionScope(userId)
+            // Both keep state in the instance, so a second one would have its own cache or lock.
+            assertSame(scope.mlsPublicKeysRepository, scope.mlsPublicKeysRepository)
+            assertSame(scope.e2eiRepository, scope.e2eiRepository)
+        } finally {
+            withContext(Dispatchers.Default) { logic.shutdown() }
             root.deleteRecursively()
         }
     }

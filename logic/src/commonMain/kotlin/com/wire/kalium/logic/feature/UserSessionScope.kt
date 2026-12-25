@@ -948,6 +948,13 @@ public class UserSessionScope internal constructor(
 
     private val mlsMutex: Mutex = Mutex()
 
+    // One per session: it caches the keys, and the periodic refresh must update the cache everyone reads.
+    internal val mlsPublicKeysRepository: MLSPublicKeysRepository by lazy {
+        MLSPublicKeysRepositoryImpl(
+            authenticatedNetworkContainer.mlsPublicKeyApi,
+        )
+    }
+
     private val mlsConversationRepository: MLSConversationRepository
         get() = MLSConversationDataSource(
             userId,
@@ -968,8 +975,9 @@ public class UserSessionScope internal constructor(
         )
     }
 
-    private val e2eiRepository: E2EIRepository
-        get() = E2EIRepositoryImpl(
+    // One per session: its lock keeps a certificate refresh from replacing the PKI hooks during an enrollment.
+    internal val e2eiRepository: E2EIRepository by lazy {
+        E2EIRepositoryImpl(
             authenticatedNetworkContainer.e2eiApi,
             globalScope.unboundNetworkContainer.acmeApi,
             globalScope.unboundNetworkContainer.cellsClient,
@@ -979,6 +987,7 @@ public class UserSessionScope internal constructor(
             mlsConversationRepository,
             userConfigRepository,
         )
+    }
 
     private val x509CredentialAcquisitionConfigProvider: X509CredentialAcquisitionConfigProvider by lazy {
         X509CredentialAcquisitionConfigProviderImpl(
@@ -1811,11 +1820,6 @@ public class UserSessionScope internal constructor(
             lazy { users.timestampKeyRepository },
             lazy { mlsMigrationWorker },
             this,
-        )
-
-    private val mlsPublicKeysRepository: MLSPublicKeysRepository
-        get() = MLSPublicKeysRepositoryImpl(
-            authenticatedNetworkContainer.mlsPublicKeyApi,
         )
 
     private val videoStateChecker: VideoStateChecker get() = VideoStateCheckerImpl()
