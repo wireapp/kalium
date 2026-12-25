@@ -2,7 +2,10 @@
 package com.wire.kalium.logic.sync.receiver.handler.legalhold
 
 import com.wire.kalium.logic.data.id.QualifiedID
+import com.wire.kalium.logic.di.account.AccountScope
 import com.wire.kalium.persistence.dao.MetadataDAO
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -10,6 +13,8 @@ import kotlin.time.Instant
 import kotlin.uuid.Uuid
 
 /** One instance per account owner. Intent precedes canonical mutation; ACK follows required history writes. */
+@Inject
+@SingleIn(AccountScope::class)
 internal class LegalHoldTransitionJournal(private val metadata: MetadataDAO) {
     @Serializable
     data class Transition(

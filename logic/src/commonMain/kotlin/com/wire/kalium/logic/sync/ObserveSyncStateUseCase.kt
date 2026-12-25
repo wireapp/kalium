@@ -19,6 +19,7 @@
 package com.wire.kalium.logic.sync
 
 import com.wire.kalium.logic.data.sync.SyncState
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -33,6 +34,7 @@ public interface ObserveSyncStateUseCase {
     public operator fun invoke(): Flow<SyncState>
 }
 
+@Inject
 internal class ObserveSyncStateUseCaseImpl internal constructor(
     private val syncStateObserver: SyncStateObserver
 ) : ObserveSyncStateUseCase {

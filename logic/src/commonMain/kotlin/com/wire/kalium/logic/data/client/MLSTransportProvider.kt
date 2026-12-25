@@ -25,15 +25,18 @@ import com.wire.kalium.logic.data.conversation.sendMLSCommitBundle
 import com.wire.kalium.logic.data.event.Event
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.di.MapperProvider
+import com.wire.kalium.logic.di.account.SelfUserId
 import com.wire.kalium.logic.sync.local.LocalEventRepository
 import com.wire.kalium.network.api.authenticated.notification.EventContentDTO
 import com.wire.kalium.network.api.base.authenticated.message.MLSMessageApi
 import com.wire.kalium.persistence.dao.message.LocalId
+import dev.zacsweers.metro.Inject
 
 internal interface MLSTransportProvider : MLSTransporter
 
+@Inject
 internal class MLSTransportProviderImpl(
-    private val selfUserId: UserId,
+    @SelfUserId private val selfUserId: UserId,
     private val mlsMessageApi: MLSMessageApi,
     private val localEventRepository: LocalEventRepository,
     private val mlsCommitBundleMapper: MLSCommitBundleMapper = MapperProvider.mlsCommitBundleMapper(),

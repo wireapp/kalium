@@ -17,6 +17,10 @@
  */
 package com.wire.kalium.logic.data.conversation.folders
 
+import com.wire.kalium.logic.di.account.AccountScope
+import com.wire.kalium.logic.di.account.SelfUserId
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlin.uuid.Uuid
 import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.common.error.NetworkFailure
@@ -87,10 +91,12 @@ internal interface ConversationFolderRepository {
 }
 
 @Suppress("TooManyFunctions")
+@Inject
+@SingleIn(AccountScope::class)
 internal class ConversationFolderDataSource internal constructor(
     private val conversationFolderDAO: ConversationFolderDAO,
     private val userPropertiesApi: PropertiesApi,
-    private val selfUserId: QualifiedID,
+    @SelfUserId private val selfUserId: QualifiedID,
     private val conversationMapper: ConversationMapper = MapperProvider.conversationMapper(selfUserId)
 ) : ConversationFolderRepository {
     private val folderMutationMutex = Mutex()

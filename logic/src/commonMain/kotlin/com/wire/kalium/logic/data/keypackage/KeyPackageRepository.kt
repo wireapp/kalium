@@ -34,10 +34,14 @@ import com.wire.kalium.logic.data.id.CurrentClientIdProvider
 import com.wire.kalium.logic.data.id.toApi
 import com.wire.kalium.logic.data.mls.CipherSuite
 import com.wire.kalium.logic.data.user.UserId
+import com.wire.kalium.logic.di.account.AccountScope
+import com.wire.kalium.logic.di.account.SelfUserId
 import com.wire.kalium.network.api.authenticated.keypackage.ClaimedKeyPackageList
 import com.wire.kalium.network.api.authenticated.keypackage.KeyPackageCountDTO
 import com.wire.kalium.network.api.authenticated.keypackage.KeyPackageDTO
 import com.wire.kalium.network.api.base.authenticated.keypackage.KeyPackageApi
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -79,10 +83,12 @@ internal interface KeyPackageRepository {
     ): Either<CoreFailure, Int>
 }
 
+@Inject
+@SingleIn(AccountScope::class)
 internal class KeyPackageDataSource(
     private val currentClientIdProvider: CurrentClientIdProvider,
     private val keyPackageApi: KeyPackageApi,
-    private val selfUserId: UserId,
+    @SelfUserId private val selfUserId: UserId,
     private val maxConcurrentClaims: Int = DEFAULT_MAX_CONCURRENT_CLAIMS,
 ) : KeyPackageRepository {
 

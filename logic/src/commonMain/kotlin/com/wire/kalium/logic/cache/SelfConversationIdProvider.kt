@@ -27,7 +27,10 @@ import com.wire.kalium.common.functional.foldToEitherWhileRight
 import com.wire.kalium.common.functional.getOrElse
 import com.wire.kalium.common.functional.map
 import com.wire.kalium.common.functional.onSuccess
+import com.wire.kalium.logic.di.account.AccountScope
 import com.wire.kalium.util.DelicateKaliumApi
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 
 internal fun interface SelfConversationIdProvider {
     suspend operator fun invoke(): Either<StorageFailure, List<ConversationId>>
@@ -41,6 +44,7 @@ internal fun interface MLSSelfConversationIdProvider {
     suspend operator fun invoke(): Either<StorageFailure, ConversationId>
 }
 
+@Inject
 internal class SelfConversationIdProviderImpl(
     private val clientRepository: ClientRepository,
     private val mlsSelfConversationIdProvider: MLSSelfConversationIdProvider,
@@ -63,6 +67,8 @@ internal class SelfConversationIdProviderImpl(
 }
 
 @OptIn(DelicateKaliumApi::class)
+@Inject
+@SingleIn(AccountScope::class)
 internal class MLSSelfConversationIdProviderImpl(
     val conversationRepository: ConversationRepository
 ) : MLSSelfConversationIdProvider, CachingProviderImpl<StorageFailure, ConversationId>({
@@ -70,6 +76,8 @@ internal class MLSSelfConversationIdProviderImpl(
 })
 
 @OptIn(DelicateKaliumApi::class)
+@Inject
+@SingleIn(AccountScope::class)
 internal class ProteusSelfConversationIdProviderImpl(
     val conversationRepository: ConversationRepository
 ) : ProteusSelfConversationIdProvider, CachingProviderImpl<StorageFailure, ConversationId>({

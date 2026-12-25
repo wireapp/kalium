@@ -23,7 +23,10 @@ import com.wire.kalium.common.functional.Either
 import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.id.toDao
 import com.wire.kalium.logic.di.MapperProvider
+import com.wire.kalium.logic.di.account.AccountScope
 import com.wire.kalium.persistence.dao.conversation.ConversationMetaDataDAO
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 
 internal interface ConversationMetaDataRepository {
     suspend fun getConversationTypeAndProtocolInfo(
@@ -31,6 +34,8 @@ internal interface ConversationMetaDataRepository {
     ): Either<StorageFailure, Pair<Conversation.Type, Conversation.ProtocolInfo>>
 }
 
+@Inject
+@SingleIn(AccountScope::class)
 internal class ConversationMetaDataDataSource internal constructor(
     private val conversationMetaDataDAO: ConversationMetaDataDAO,
     private val protocolInfoMapper: ProtocolInfoMapper = MapperProvider.protocolInfoMapper(),

@@ -23,12 +23,17 @@ import com.wire.kalium.logic.di.MapperProvider
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.functional.map
 import com.wire.kalium.common.error.wrapApiRequest
+import com.wire.kalium.logic.di.account.AccountScope
 import com.wire.kalium.network.api.base.authenticated.featureConfigs.FeatureConfigApi
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 
 internal interface FeatureConfigRepository {
     suspend fun getFeatureConfigs(): Either<NetworkFailure, FeatureConfigModel>
 }
 
+@Inject
+@SingleIn(AccountScope::class)
 internal class FeatureConfigDataSource(
     private val featureConfigApi: FeatureConfigApi,
     private val featureConfigMapper: FeatureConfigMapper = MapperProvider.featureConfigMapper()

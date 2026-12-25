@@ -26,6 +26,7 @@ import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.di.MapperProvider
 import com.wire.kalium.common.functional.fold
 import com.wire.kalium.common.logger.kaliumLogger
+import dev.zacsweers.metro.Inject
 
 /**
  * Use case to get the other users clients (devices) from remote and save it in our local db so it can be fetched later
@@ -34,6 +35,7 @@ public interface FetchUsersClientsFromRemoteUseCase {
     public suspend operator fun invoke(userIdList: List<UserId>)
 }
 
+@Inject
 internal class FetchUsersClientsFromRemoteUseCaseImpl(
     private val clientRemoteRepository: ClientRemoteRepository,
     private val clientRepository: ClientRepository,

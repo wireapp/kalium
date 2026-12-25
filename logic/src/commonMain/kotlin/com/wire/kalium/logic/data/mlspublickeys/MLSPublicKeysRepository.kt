@@ -33,7 +33,10 @@ import com.wire.kalium.common.logger.kaliumLogger
 import com.wire.kalium.logic.data.mls.CipherSuite
 import com.wire.kalium.logic.data.mls.MLSPublicKeys
 import com.wire.kalium.logic.di.MapperProvider
+import com.wire.kalium.logic.di.account.AccountScope
 import com.wire.kalium.network.api.base.authenticated.serverpublickey.MLSPublicKeyApi
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlin.io.encoding.Base64
@@ -57,6 +60,9 @@ internal interface MLSPublicKeysRepository {
     suspend fun getKeyForCipherSuite(cipherSuite: CipherSuite): Either<CoreFailure, ByteArray>
 }
 
+// One per account: the periodic refresh must update the cache everyone reads.
+@Inject
+@SingleIn(AccountScope::class)
 internal class MLSPublicKeysRepositoryImpl(
     private val mlsPublicKeyApi: MLSPublicKeyApi,
     private val mlsPublicKeysMapper: MLSPublicKeysMapper = MapperProvider.mlsPublicKeyMapper(),

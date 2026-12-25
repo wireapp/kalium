@@ -22,6 +22,7 @@ import com.wire.kalium.common.functional.getOrNull
 import com.wire.kalium.logic.configuration.UserConfigRepository
 import com.wire.kalium.logic.data.featureConfig.isUpcomingOrOngoing
 import com.wire.kalium.logic.featureFlags.KaliumConfigs
+import dev.zacsweers.metro.Inject
 
 internal data class KeyPackagePool(val targetSize: Int) {
 
@@ -39,6 +40,7 @@ internal interface KeyPackageLimitsProvider {
 
 }
 
+@Inject
 internal class KeyPackageLimitsProviderImpl(
     private val kaliumConfigs: KaliumConfigs,
     private val userConfigRepository: UserConfigRepository,
