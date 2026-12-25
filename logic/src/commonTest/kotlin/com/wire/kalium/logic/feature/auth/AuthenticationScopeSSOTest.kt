@@ -19,6 +19,7 @@
 package com.wire.kalium.logic.feature.auth
 
 import com.wire.kalium.logic.data.auth.login.ProxyCredentials
+import com.wire.kalium.logic.data.auth.verification.VerificationCodeStorage
 import com.wire.kalium.logic.feature.auth.sso.SSOLoginSessionResult
 import com.wire.kalium.logic.featureFlags.KaliumConfigs
 import com.wire.kalium.logic.framework.TestUser
@@ -81,6 +82,7 @@ class AuthenticationScopeSSOTest {
         proxyCredentials = proxy,
         // The closed database cannot service a query. Pending login has no account resource dependency.
         globalDatabase = closedGlobalDatabase(),
+        verificationCodes = VerificationCodeStorage(),
         kaliumConfigs = KaliumConfigs(mockedRequests = listOf(
             TestRequestHandler(
                 path = "/v$version/access",

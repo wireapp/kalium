@@ -65,7 +65,7 @@ class WireDefaultRequestTest {
         val unbound = HttpClient(engine)
         try {
             backend.get("self")
-            VersionApiImpl(unbound, false, info).fetchApiVersion(Url("https://wire.example/"))
+            VersionApiImpl({ unbound }, false, info).fetchApiVersion(Url("https://wire.example/"))
             unbound.get("https://media.example/gif")
         } finally {
             backend.close()

@@ -37,6 +37,7 @@ import com.wire.kalium.logic.data.auth.login.SSOLoginRepositoryImpl
 import com.wire.kalium.logic.data.auth.settings.PendingLoginSystemSettingsRepositoryImpl
 import com.wire.kalium.logic.data.auth.verification.SecondFactorVerificationRepository
 import com.wire.kalium.logic.data.auth.verification.SecondFactorVerificationRepositoryImpl
+import com.wire.kalium.logic.data.auth.verification.VerificationCodeStorage
 import com.wire.kalium.logic.data.register.RegisterAccountDataSource
 import com.wire.kalium.logic.data.register.RegisterAccountRepository
 import com.wire.kalium.logic.di.MapperProvider
@@ -57,6 +58,8 @@ internal class AuthenticationScopeProvider internal constructor(
     private val userAgent: String,
     private val httpEngineConfig: HttpEngineConfig,
 ) {
+
+    private val verificationCodes = VerificationCodeStorage()
 
     private val authenticationScopeStorage: ConcurrentMutableMap<
             Pair<ServerConfig, ProxyCredentials?>,
@@ -79,30 +82,31 @@ internal class AuthenticationScopeProvider internal constructor(
                 proxyCredentials,
                 kaliumConfigs = kaliumConfigs,
                 globalDatabase = globalDatabase,
+                verificationCodes = verificationCodes,
                 httpEngineConfig = httpEngineConfig,
             )
         }
 }
 
+@Suppress("LongParameterList")
 public class AuthenticationScope internal constructor(
     private val userAgent: String,
     private val serverConfig: ServerConfig,
     private val proxyCredentials: ProxyCredentials?,
     private val globalDatabase: GlobalDatabaseBuilder,
     private val kaliumConfigs: KaliumConfigs,
+    private val verificationCodes: VerificationCodeStorage,
     private val httpEngineConfig: HttpEngineConfig = kaliumConfigs.httpEngineConfig(),
 ) {
 
-    private val unauthenticatedNetworkContainer: UnauthenticatedNetworkContainer by lazy {
-        UnauthenticatedNetworkContainer.create(
-            serverConfigDTO = MapperProvider.serverConfigMapper().toDTO(serverConfig),
-            proxyCredentials = proxyCredentials?.let { MapperProvider.sessionMapper().fromModelToProxyCredentialsDTO(it) },
-            userAgent = userAgent,
-            developmentApiEnabled = kaliumConfigs.developmentApiEnabled,
-            httpEngineConfig = httpEngineConfig,
-            wireClientInfo = kaliumConfigs.wireClientInfo,
-        )
-    }
+    private val unauthenticatedNetworkContainer = UnauthenticatedNetworkContainer.create(
+        serverConfigDTO = MapperProvider.serverConfigMapper().toDTO(serverConfig),
+        proxyCredentials = proxyCredentials?.let { MapperProvider.sessionMapper().fromModelToProxyCredentialsDTO(it) },
+        userAgent = userAgent,
+        developmentApiEnabled = kaliumConfigs.developmentApiEnabled,
+        httpEngineConfig = httpEngineConfig,
+        wireClientInfo = kaliumConfigs.wireClientInfo,
+    )
 
     internal val serverConfigRepository: ServerConfigRepository
         get() = ServerConfigDataSource(
@@ -129,8 +133,12 @@ public class AuthenticationScope internal constructor(
     internal val ssoLoginRepository: SSOLoginRepository
         get() = SSOLoginRepositoryImpl(unauthenticatedNetworkContainer.sso, unauthenticatedNetworkContainer.domainLookupApi)
 
-    internal val secondFactorVerificationRepository: SecondFactorVerificationRepository =
-        SecondFactorVerificationRepositoryImpl(unauthenticatedNetworkContainer.verificationCodeApi)
+    internal val secondFactorVerificationRepository: SecondFactorVerificationRepository
+        get() = SecondFactorVerificationRepositoryImpl(
+            unauthenticatedNetworkContainer.verificationCodeApi,
+            serverConfig.id,
+            verificationCodes,
+        )
 
     private val validateEmailUseCase: ValidateEmailUseCase get() = ValidateEmailUseCaseImpl()
     private val validateUserHandleUseCase: ValidateUserHandleUseCase get() = ValidateUserHandleUseCaseImpl()
