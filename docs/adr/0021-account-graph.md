@@ -38,8 +38,8 @@ code. Platform-specific inputs are `expect` types or nullable, so no platform ne
 - A type with several meanings gets a qualifier or its own type. User and conversation IDs are the same Kotlin type,
   so the account's own ID is `@SelfUserId`.
 - A real cycle is broken with `Lazy` at the one edge that is used later, not during construction.
-- Metro fills a constructor parameter that has a default value only if the graph binds its type, and otherwise uses
-  the default without an error. A dependency with state therefore never has a default value.
+- Constructor defaults are for tests. The build requires a binding for every parameter; one that should keep its default
+  in production is marked `@OptionalBinding`.
 
 ### Writing a feature scope
 

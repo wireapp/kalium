@@ -41,6 +41,7 @@ import com.wire.kalium.network.api.authenticated.keypackage.KeyPackageCountDTO
 import com.wire.kalium.network.api.authenticated.keypackage.KeyPackageDTO
 import com.wire.kalium.network.api.base.authenticated.keypackage.KeyPackageApi
 import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.OptionalBinding
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -89,7 +90,7 @@ internal class KeyPackageDataSource(
     private val currentClientIdProvider: CurrentClientIdProvider,
     private val keyPackageApi: KeyPackageApi,
     @SelfUserId private val selfUserId: UserId,
-    private val maxConcurrentClaims: Int = DEFAULT_MAX_CONCURRENT_CLAIMS,
+    @OptionalBinding private val maxConcurrentClaims: Int = DEFAULT_MAX_CONCURRENT_CLAIMS,
 ) : KeyPackageRepository {
 
     init {

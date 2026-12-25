@@ -28,16 +28,12 @@ import com.wire.kalium.logic.cache.ProteusSelfConversationIdProvider
 import com.wire.kalium.logic.cache.ProteusSelfConversationIdProviderImpl
 import com.wire.kalium.logic.cache.SelfConversationIdProvider
 import com.wire.kalium.logic.cache.SelfConversationIdProviderImpl
-import com.wire.kalium.logic.data.conversation.MemberMapper
 import com.wire.kalium.logic.data.id.CurrentClientIdProvider
-import com.wire.kalium.logic.data.id.FederatedIdMapper
-import com.wire.kalium.logic.data.id.IdMapper
-import com.wire.kalium.logic.data.id.QualifiedIdMapper
 import com.wire.kalium.logic.data.id.SelfTeamIdProvider
-import com.wire.kalium.logic.data.session.SessionRepository
 import com.wire.kalium.logic.data.user.UserId
-import com.wire.kalium.logic.di.MapperProvider
 import com.wire.kalium.logic.feature.CachedClientIdClearer
+import com.wire.kalium.util.KaliumDispatcher
+import com.wire.kalium.util.KaliumDispatcherImpl
 import dev.zacsweers.metro.BindingContainer
 import dev.zacsweers.metro.Binds
 import dev.zacsweers.metro.Provides
@@ -52,6 +48,8 @@ internal interface IdentityBindings {
     @Binds val SelfConversationIdProviderImpl.bind: SelfConversationIdProvider
 
     companion object {
+        @Provides fun kaliumDispatcher(): KaliumDispatcher = KaliumDispatcherImpl
+
         @Provides
         fun cachedClientIdClearer(clientIdProvider: CachedCurrentClientIdProvider): CachedClientIdClearer =
             CachedClientIdClearer(clientIdProvider::clear)
@@ -62,25 +60,5 @@ internal interface IdentityBindings {
             kaliumLogger.withUserDeviceData {
                 KaliumLogger.UserClientData(selfUserId.toLogString(), clientIdProvider.cachedClientId?.toLogString().orEmpty())
             }
-
-        @Provides
-        @SingleIn(AccountScope::class)
-        fun idMapper(): IdMapper = MapperProvider.idMapper()
-
-        @Provides
-        @SingleIn(AccountScope::class)
-        fun memberMapper(): MemberMapper = MapperProvider.memberMapper()
-
-        @Provides
-        @SingleIn(AccountScope::class)
-        fun qualifiedIdMapper(@SelfUserId selfUserId: UserId): QualifiedIdMapper = MapperProvider.qualifiedIdMapper(selfUserId)
-
-        @Provides
-        @SingleIn(AccountScope::class)
-        fun federatedIdMapper(
-            @SelfUserId selfUserId: UserId,
-            qualifiedIdMapper: QualifiedIdMapper,
-            sessionRepository: SessionRepository,
-        ): FederatedIdMapper = MapperProvider.federatedIdMapper(selfUserId, qualifiedIdMapper, sessionRepository)
     }
 }
