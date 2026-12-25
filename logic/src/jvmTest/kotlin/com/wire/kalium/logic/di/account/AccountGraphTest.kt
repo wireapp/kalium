@@ -43,22 +43,25 @@ import com.wire.kalium.usernetwork.di.PlatformUserAuthenticatedNetworkProvider
 import com.wire.kalium.userstorage.di.DatabaseStorageType
 import com.wire.kalium.userstorage.di.PlatformUserStorageProperties
 import com.wire.kalium.userstorage.di.PlatformUserStorageProvider
+import com.wire.kalium.userstorage.di.UserStorage
+import com.wire.kalium.userstorage.di.UserStorageProvider
 import dev.zacsweers.metro.createGraphFactory
-import kotlinx.coroutines.withContext
-import kotlin.test.assertFalse
-import kotlin.test.assertNotNull
-import kotlin.test.assertTrue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.job
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import java.nio.file.Files
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class AccountGraphTest {
     private val userId = UserId("account-graph", "example.com")
@@ -89,6 +92,19 @@ class AccountGraphTest {
         assertNull(networkProvider.get(UserIdDTO(userId.value, userId.domain)))
         assertTrue(cryptoPaths.isEmpty())
         assertFalse(graph.cells.isInitialized())
+    }
+
+    @Test
+    fun givenADatabaseThatCannotOpen_whenStartingTheAccount_thenNothingElseWasOpened() = runTest {
+        storeAccount()
+        val cryptoPaths = mutableListOf<String>()
+        val graph = createGraph(RecordingRootPathsProvider(root.absolutePath, cryptoPaths), FailingUserStorageProvider)
+
+        assertFailsWith<UnopenableDatabase> { graph.runtime.start() }
+
+        assertFalse(graph.runtime.backgroundWork.isInitialized())
+        assertNull(networkProvider.get(UserIdDTO(userId.value, userId.domain)))
+        assertTrue(cryptoPaths.isEmpty())
     }
 
     @Test
@@ -152,7 +168,10 @@ class AccountGraphTest {
         assertTrue(cryptoPaths.isNotEmpty())
     }
 
-    private fun createGraph(rootPathsProvider: RootPathsProvider = logic.rootPathsProvider): AccountGraph = createGraphFactory<AccountGraph.Factory>().create(
+    private fun createGraph(
+        rootPathsProvider: RootPathsProvider = logic.rootPathsProvider,
+        userStorageProvider: UserStorageProvider = storageProvider,
+    ): AccountGraph = createGraphFactory<AccountGraph.Factory>().create(
         AccountInputs(
             userId = userId,
             userAgent = UserAgent("account-graph-test"),
@@ -165,7 +184,7 @@ class AccountGraphTest {
             authenticationScopeProvider = logic.authenticationScopeProvider,
             rootPathsProvider = rootPathsProvider,
             dataStoragePaths = DataStoragePaths(AssetsStorageFolder("$root/assets"), CacheFolder("$root/cache"), DBFolder("$root/db")),
-            userStorageProvider = storageProvider,
+            userStorageProvider = userStorageProvider,
             platformUserStorageProperties = PlatformUserStorageProperties(root.absolutePath, DatabaseStorageType.InMemory),
             networkProvider = networkProvider,
             networkStateObserver = logic.networkStateObserver,
@@ -189,6 +208,17 @@ class AccountGraphTest {
             )
         ).getOrFail { error("$it") }
     }
+}
+
+private class UnopenableDatabase : IllegalStateException()
+
+private object FailingUserStorageProvider : UserStorageProvider() {
+    override fun create(
+        userId: UserId,
+        shouldEncryptData: Boolean,
+        platformProperties: PlatformUserStorageProperties,
+        dbInvalidationControlEnabled: Boolean,
+    ): UserStorage = throw UnopenableDatabase()
 }
 
 /** The crypto clients ask for their paths when they are created. */
