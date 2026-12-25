@@ -212,13 +212,15 @@ public class CellsScope(
     /**
      * A dedicated minimalist HttpClient for downloads
      */
-    public val downloadHttpClient: HttpClient = HttpClient(cellsClient.engine) {
-        followRedirects = true
-        install(HttpRedirect) {
-            checkHttpMethod = false
-            allowHttpsDowngrade = false
-        }
-    }.closedWithScope()
+    public val downloadHttpClient: HttpClient by lazy {
+        HttpClient(cellsClient.engine) {
+            followRedirects = true
+            install(HttpRedirect) {
+                checkHttpMethod = false
+                allowHttpsDowngrade = false
+            }
+        }.closedWithScope()
+    }
 
     private val cellsCredentialsProvider: CellsCredentialsProvider by lazy {
         CellsCredentialsProviderImpl(getCellConfig)
