@@ -21,6 +21,7 @@ import com.wire.kalium.logic.data.client.ClientRepository
 import com.wire.kalium.logic.data.client.DeviceType
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.common.functional.fold
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -31,6 +32,7 @@ public interface ObserveLegalHoldStateForUserUseCase {
     public operator fun invoke(userId: UserId): Flow<LegalHoldState>
 }
 
+@Inject
 internal class ObserveLegalHoldStateForUserUseCaseImpl internal constructor(
     private val clientRepository: ClientRepository
 ) : ObserveLegalHoldStateForUserUseCase {

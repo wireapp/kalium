@@ -29,6 +29,7 @@ import com.wire.kalium.common.logger.kaliumLogger
 import com.wire.kalium.logic.data.client.CryptoTransactionProvider
 import com.wire.kalium.network.exceptions.KaliumException
 import com.wire.kalium.network.exceptions.isMissingLegalHoldConsent
+import dev.zacsweers.metro.Inject
 
 /**
  * Use Case that allows a user send a connection request to connect with another User
@@ -43,6 +44,7 @@ public interface SendConnectionRequestUseCase {
     public suspend operator fun invoke(userId: UserId): SendConnectionRequestResult
 }
 
+@Inject
 internal class SendConnectionRequestUseCaseImpl(
     private val connectionRepository: ConnectionRepository,
     private val userRepository: UserRepository,

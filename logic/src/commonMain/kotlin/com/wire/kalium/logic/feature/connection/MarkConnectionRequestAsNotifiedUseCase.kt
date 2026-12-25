@@ -20,6 +20,7 @@ package com.wire.kalium.logic.feature.connection
 
 import com.wire.kalium.logic.data.connection.ConnectionRepository
 import com.wire.kalium.logic.data.user.UserId
+import dev.zacsweers.metro.Inject
 
 /**
  * Use Case that listen to any user connection changes
@@ -34,6 +35,7 @@ public fun interface MarkConnectionRequestAsNotifiedUseCase {
     public suspend operator fun invoke(userId: UserId?)
 }
 
+@Inject
 internal class MarkConnectionRequestAsNotifiedUseCaseImpl(
     private val connectionRepository: ConnectionRepository
 ) : MarkConnectionRequestAsNotifiedUseCase {

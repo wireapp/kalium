@@ -35,6 +35,7 @@ import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.feature.conversation.mls.OneOnOneResolver
 import com.wire.kalium.logic.feature.conversation.mls.isRetryableOnForeground
 import com.wire.kalium.util.DateTimeUtil
+import dev.zacsweers.metro.Inject
 
 /**
  * Use Case that allows a user accept a connection request to connect with another User
@@ -50,6 +51,7 @@ public interface AcceptConnectionRequestUseCase {
 }
 
 @Suppress("LongParameterList")
+@Inject
 internal class AcceptConnectionRequestUseCaseImpl(
     private val connectionRepository: ConnectionRepository,
     private val conversationRepository: ConversationRepository,

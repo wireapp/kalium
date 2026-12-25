@@ -25,6 +25,7 @@ import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.common.functional.fold
 import com.wire.kalium.common.logger.kaliumLogger
 import com.wire.kalium.logic.data.client.CryptoTransactionProvider
+import dev.zacsweers.metro.Inject
 
 /**
  * Use Case that allows a user to cancel a [ConnectionState.PENDING] connection request to connect with another user
@@ -41,6 +42,7 @@ public interface CancelConnectionRequestUseCase {
     public suspend operator fun invoke(userId: UserId): CancelConnectionRequestUseCaseResult
 }
 
+@Inject
 internal class CancelConnectionRequestUseCaseImpl(
     private val connectionRepository: ConnectionRepository,
     private val transactionProvider: CryptoTransactionProvider,

@@ -39,6 +39,8 @@ import com.wire.kalium.logic.data.id.toModel
 import com.wire.kalium.logic.data.mls.CipherSuite
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.di.MapperProvider
+import com.wire.kalium.logic.di.account.AccountScope
+import com.wire.kalium.logic.di.account.SelfUserId
 import com.wire.kalium.network.api.base.authenticated.client.ClientApi
 import com.wire.kalium.network.api.model.PushTokenBody
 import com.wire.kalium.persistence.client.ClientRegistrationStorage
@@ -46,6 +48,8 @@ import com.wire.kalium.persistence.dao.client.ClientDAO
 import com.wire.kalium.persistence.dao.client.InsertClientParam
 import com.wire.kalium.persistence.dao.newclient.NewClientDAO
 import com.wire.kalium.util.DelicateKaliumApi
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlin.io.encoding.Base64
@@ -121,12 +125,14 @@ internal interface ClientRepository {
 }
 
 @Suppress("TooManyFunctions", "INAPPLICABLE_JVM_NAME", "LongParameterList")
+@Inject
+@SingleIn(AccountScope::class)
 internal class ClientDataSource(
     private val clientRemoteRepository: ClientRemoteRepository,
     private val clientRegistrationStorage: ClientRegistrationStorage,
     private val clientDAO: ClientDAO,
     private val newClientDAO: NewClientDAO,
-    private val selfUserID: UserId,
+    @SelfUserId private val selfUserID: UserId,
     private val clientApi: ClientApi,
     private val clientMapper: ClientMapper = MapperProvider.clientMapper()
 ) : ClientRepository {

@@ -21,8 +21,11 @@ import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.id.toDao
 import com.wire.kalium.logic.data.id.toModel
 import com.wire.kalium.logic.data.user.UserId
+import com.wire.kalium.logic.di.account.AccountScope
 import com.wire.kalium.persistence.dao.pendingaction.PendingActionDAO
 import com.wire.kalium.persistence.dao.pendingaction.PendingActionType
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlin.time.Clock
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -38,6 +41,8 @@ internal interface PendingActionsRepository {
     suspend fun acknowledgePendingMLSGroupJoins(conversationIds: List<ConversationId>)
 }
 
+@Inject
+@SingleIn(AccountScope::class)
 internal class PersistentPendingActionsRepository(
     private val pendingActionDAO: PendingActionDAO,
 ) : PendingActionsRepository {

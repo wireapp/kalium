@@ -65,12 +65,16 @@ import com.wire.kalium.logic.data.mlspublickeys.MLSPublicKeysRepository
 import com.wire.kalium.logic.data.mlspublickeys.getRemovalKey
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.di.MapperProvider
+import com.wire.kalium.logic.di.account.AccountScope
+import com.wire.kalium.logic.di.account.SelfUserId
 import com.wire.kalium.network.api.base.authenticated.client.ClientApi
 import com.wire.kalium.persistence.dao.conversation.ConversationDAO
 import com.wire.kalium.persistence.dao.conversation.ConversationEntity
 import com.wire.kalium.util.DateTimeUtil
 import com.wire.kalium.util.KaliumDispatcher
 import com.wire.kalium.util.KaliumDispatcherImpl
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlin.io.encoding.Base64
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
@@ -307,19 +311,22 @@ private fun CoreFailure.getStrategy(
 // TODO: refactor this repository as it's doing too much.
 // A Repository should be a dummy class that get and set some values
 @Suppress("TooManyFunctions", "LongParameterList", "LargeClass")
+@Inject
+@SingleIn(AccountScope::class)
 internal class MLSConversationDataSource(
-    private val selfUserId: UserId,
+    @SelfUserId private val selfUserId: UserId,
     private val keyPackageRepository: KeyPackageRepository,
     private val conversationDAO: ConversationDAO,
     private val clientApi: ClientApi,
     private val mlsPublicKeysRepository: MLSPublicKeysRepository,
-    private val proposalTimersFlow: MutableSharedFlow<ProposalTimer>,
     private val keyPackageLimitsProvider: KeyPackageLimitsProvider,
-    private val mutex: Mutex,
     private val idMapper: IdMapper = MapperProvider.idMapper(),
     private val conversationMapper: ConversationMapper = MapperProvider.conversationMapper(selfUserId),
     private val dispatchers: KaliumDispatcher = KaliumDispatcherImpl
 ) : MLSConversationRepository {
+
+    private val mutex = Mutex()
+    private val proposalTimersFlow = MutableSharedFlow<ProposalTimer>()
 
     private val logger = kaliumLogger.withTextTag("MLSConversationDataSource")
 

@@ -96,7 +96,6 @@ import dev.mokkery.verifySuspend
 import kotlin.io.encoding.Base64
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.yield
 import kotlin.time.Instant
@@ -1444,17 +1443,13 @@ class MLSConversationRepositoryTest {
         val mlsClient: MLSClient = mock(mode = MockMode.autoUnit)
         val epochsFlow = MutableSharedFlow<GroupID>()
 
-        val proposalTimersFlow = MutableSharedFlow<ProposalTimer>()
-
         suspend fun arrange() = this to MLSConversationDataSource(
             TestUser.SELF.id,
             keyPackageRepository,
             conversationDAO,
             clientApi,
             mlsPublicKeysRepository,
-            proposalTimersFlow,
             keyPackageLimitsProvider,
-            mutex = Mutex()
         )
 
         fun withClearProposalTimerSuccessful() = apply {

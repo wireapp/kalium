@@ -18,60 +18,13 @@
 
 package com.wire.kalium.logic.feature.connection
 
-import com.wire.kalium.logic.data.client.CryptoTransactionProvider
-import com.wire.kalium.logic.data.connection.ConnectionRepository
-import com.wire.kalium.logic.data.conversation.ConversationRepository
-import com.wire.kalium.logic.data.conversation.FetchConversationUseCase
-import com.wire.kalium.logic.data.conversation.mls.PendingActionsRepository
-import com.wire.kalium.logic.data.user.UserRepository
-import com.wire.kalium.logic.feature.conversation.mls.OneOnOneResolver
-
 @Suppress("LongParameterList")
 public class ConnectionScope internal constructor(
-    private val connectionRepository: ConnectionRepository,
-    private val conversationRepository: ConversationRepository,
-    private val userRepository: UserRepository,
-    private val oneOnOneResolver: OneOnOneResolver,
-    private val fetchConversationUseCase: FetchConversationUseCase,
-    private val transactionProvider: CryptoTransactionProvider,
-    private val pendingActionsRepository: PendingActionsRepository
-) {
-    public val sendConnectionRequest: SendConnectionRequestUseCase
-        get() = SendConnectionRequestUseCaseImpl(
-            connectionRepository,
-            userRepository,
-            transactionProvider
-        )
-
-    public val acceptConnectionRequest: AcceptConnectionRequestUseCase
-        get() = AcceptConnectionRequestUseCaseImpl(
-            connectionRepository,
-            conversationRepository,
-            oneOnOneResolver,
-            fetchConversationUseCase,
-            transactionProvider,
-            pendingActionsRepository
-        )
-
-    public val cancelConnectionRequest: CancelConnectionRequestUseCase
-        get() = CancelConnectionRequestUseCaseImpl(
-            connectionRepository,
-            transactionProvider
-        )
-
-    public val ignoreConnectionRequest: IgnoreConnectionRequestUseCase
-        get() = IgnoreConnectionRequestUseCaseImpl(
-            connectionRepository,
-            transactionProvider
-        )
-
-    internal val markConnectionRequestAsNotified: MarkConnectionRequestAsNotifiedUseCase
-        get() = MarkConnectionRequestAsNotifiedUseCaseImpl(connectionRepository)
-
-    public val blockUser: BlockUserUseCase
-        get() = BlockUserUseCaseImpl(connectionRepository, transactionProvider)
-
-    public val unblockUser: UnblockUserUseCase
-        get() = UnblockUserUseCaseImpl(connectionRepository, transactionProvider)
-
-}
+    public val sendConnectionRequest: SendConnectionRequestUseCase,
+    public val acceptConnectionRequest: AcceptConnectionRequestUseCase,
+    public val cancelConnectionRequest: CancelConnectionRequestUseCase,
+    public val ignoreConnectionRequest: IgnoreConnectionRequestUseCase,
+    internal val markConnectionRequestAsNotified: MarkConnectionRequestAsNotifiedUseCase,
+    public val blockUser: BlockUserUseCase,
+    public val unblockUser: UnblockUserUseCase,
+)

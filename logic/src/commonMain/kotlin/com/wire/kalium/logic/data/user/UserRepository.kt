@@ -52,6 +52,8 @@ import com.wire.kalium.logic.data.team.Team
 import com.wire.kalium.logic.data.team.TeamMapper
 import com.wire.kalium.logic.data.user.type.UserEntityTypeMapper
 import com.wire.kalium.logic.di.MapperProvider
+import com.wire.kalium.logic.di.account.AccountScope
+import com.wire.kalium.logic.di.account.SelfUserId
 import com.wire.kalium.logic.failure.SelfUserDeleted
 import com.wire.kalium.logic.sync.receiver.handler.legalhold.LegalHoldHandler
 import com.wire.kalium.network.api.authenticated.teams.TeamMemberDTO
@@ -70,6 +72,8 @@ import com.wire.kalium.persistence.dao.UserDAO
 import com.wire.kalium.persistence.dao.UserIDEntity
 import com.wire.kalium.persistence.dao.client.ClientDAO
 import com.wire.kalium.persistence.dao.member.MemberDAO
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
@@ -153,6 +157,8 @@ internal interface UserRepository : SelfUserObservationProvider {
 }
 
 @Suppress("LongParameterList", "TooManyFunctions")
+@Inject
+@SingleIn(AccountScope::class)
 internal class UserDataSource internal constructor(
     private val userDAO: UserDAO,
     private val clientDAO: ClientDAO,
@@ -163,7 +169,7 @@ internal class UserDataSource internal constructor(
     private val upgradePersonalToTeamApi: UpgradePersonalToTeamApi,
     private val teamsApi: TeamsApi,
     private val sessionRepository: SessionRepository,
-    private val selfUserId: UserId,
+    @SelfUserId private val selfUserId: UserId,
     private val selfTeamIdProvider: SelfTeamIdProvider,
     private val legalHoldHandler: LegalHoldHandler,
     private val idMapper: IdMapper = MapperProvider.idMapper(),

@@ -38,6 +38,7 @@ import com.wire.kalium.cryptography.CryptoTransactionContext
 import com.wire.kalium.logic.data.client.remote.ClientRemoteRepository
 import com.wire.kalium.logic.data.id.toApi
 import com.wire.kalium.logic.failure.NoClientsForUser
+import dev.zacsweers.metro.Inject
 
 internal interface OneOnOneMigrator {
     /**
@@ -62,6 +63,7 @@ internal interface OneOnOneMigrator {
 }
 
 @Suppress("LongParameterList")
+@Inject
 internal class OneOnOneMigratorImpl(
     private val getResolvedMLSOneOnOne: MLSOneOnOneConversationResolver,
     private val conversationGroupRepository: ConversationGroupRepository,

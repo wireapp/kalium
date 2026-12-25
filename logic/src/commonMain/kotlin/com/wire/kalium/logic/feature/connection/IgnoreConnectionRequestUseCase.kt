@@ -24,6 +24,7 @@ import com.wire.kalium.common.logger.kaliumLogger
 import com.wire.kalium.logic.data.client.CryptoTransactionProvider
 import com.wire.kalium.logic.data.connection.ConnectionRepository
 import com.wire.kalium.logic.data.user.UserId
+import dev.zacsweers.metro.Inject
 
 /**
  * Use Case that allows a user to ignore a connection request from given user
@@ -38,6 +39,7 @@ public interface IgnoreConnectionRequestUseCase {
     public suspend operator fun invoke(userId: UserId): IgnoreConnectionRequestUseCaseResult
 }
 
+@Inject
 internal class IgnoreConnectionRequestUseCaseImpl(
     private val connectionRepository: ConnectionRepository,
     private val transactionProvider: CryptoTransactionProvider

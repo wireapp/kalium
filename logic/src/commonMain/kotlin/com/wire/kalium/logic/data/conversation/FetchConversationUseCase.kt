@@ -24,6 +24,7 @@ import com.wire.kalium.cryptography.CryptoTransactionContext
 import com.wire.kalium.logic.data.client.CryptoTransactionProvider
 import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.util.ConversationPersistenceApi
+import dev.zacsweers.metro.Inject
 
 /**
  * Use case responsible for fetching a single conversation from the backend
@@ -46,6 +47,7 @@ public interface FetchConversationUseCase {
 }
 
 @OptIn(ConversationPersistenceApi::class)
+@Inject
 internal class FetchConversationUseCaseImpl(
     private val conversationRepository: ConversationRepository,
     private val persistConversations: PersistConversationsUseCase,

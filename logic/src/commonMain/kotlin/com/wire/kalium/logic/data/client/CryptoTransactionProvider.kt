@@ -30,6 +30,7 @@ import com.wire.kalium.cryptography.MlsCoreCryptoContext
 import com.wire.kalium.cryptography.ProteusCoreCryptoContext
 import com.wire.kalium.cryptography.exceptions.ProteusException
 import com.wire.kalium.util.InternalCryptoAccess
+import dev.zacsweers.metro.Inject
 
 /**
  * Provides transactional access to cryptographic operations using either
@@ -69,6 +70,7 @@ internal interface CryptoTransactionProvider {
     ): Either<CoreFailure, R>
 }
 
+@Inject
 internal class CryptoTransactionProviderImpl(
     override val mlsClientProvider: MLSClientProvider,
     override val proteusClientProvider: ProteusClientProvider
