@@ -365,7 +365,7 @@ class SyncStateObserverTest {
 
         fun arrange(): Pair<Arrangement, SyncStateObserver> = this to SyncStateObserverImpl(
             slowSyncRepository, incrementalSyncRepository, scope, kaliumLogger
-        )
+        ).also { it.start() }
 
         fun withSlowSyncFailureState() = apply {
             slowSyncRepository.updateSlowSyncStatus(slowSyncFailureStatus)

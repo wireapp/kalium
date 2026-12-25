@@ -38,6 +38,8 @@ code. Platform-specific inputs are `expect` types or nullable, so no platform ne
   cases are not scoped.
 - A type with several meanings gets a qualifier or its own type. User and conversation IDs are the same Kotlin type,
   so the account's own ID is `@SelfUserId`.
+- Building an object never starts work. An object with background work has a `start()`, or a suspending function that its
+  owner launches. `AccountGraphTest` checks this for the main ones.
 - A real cycle is broken with `Lazy` at the one edge that is used later, not during construction.
 - Constructor defaults are for tests. The build requires a binding for every parameter; one that should keep its default
   in production is marked `@OptionalBinding`.

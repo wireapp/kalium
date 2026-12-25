@@ -144,7 +144,7 @@ private suspend fun legalHoldProcessHandler(db: UserDatabaseBuilder, barrier: su
         mock<com.wire.kalium.logic.data.client.LegalHoldClients>(),
         object : ObserveSyncStateUseCase {
             override fun invoke() = flowOf(SyncState.GatheringPendingEvents)
-        }, CoroutineScope(SupervisorJob()))
+        }, CoroutineScope(SupervisorJob())).also { it.start() }
 }
 
 object LegalHoldTransitionProcessProbe {

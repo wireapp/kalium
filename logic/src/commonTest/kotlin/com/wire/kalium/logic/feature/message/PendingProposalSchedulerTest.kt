@@ -390,6 +390,7 @@ class PendingProposalSchedulerTest {
             parentContext,
         ).also {
             withTransactionReturning(Either.Right(Unit))
+            it.start()
         }
 
         suspend fun withSubconversationRepositoryDoesNotContainGroup() = apply {

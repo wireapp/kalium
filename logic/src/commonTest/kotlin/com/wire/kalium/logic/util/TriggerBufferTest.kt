@@ -19,7 +19,6 @@ package com.wire.kalium.logic.util
 
 import app.cash.turbine.test
 import com.wire.kalium.logic.test_util.TestKaliumDispatcher
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -85,9 +84,21 @@ class TriggerBufferTest {
         }
     }
 
+    @Test
+    fun givenItemsAddedBeforeObserving_whenObserving_thenEmitThem() = runTest {
+        val (_, triggerBuffer) = Arrangement(true).arrange()
+        triggerBuffer.add("1")
+
+        triggerBuffer.observe().test {
+            assertEquals(listOf("1"), awaitItem())
+
+            cancel()
+        }
+    }
+
     internal class Arrangement(initialTriggerValue: Boolean) {
         val trigger = MutableStateFlow(initialTriggerValue)
-        private val triggerBuffer = TriggerBuffer<String>(trigger, scope = CoroutineScope(dispatcher.default))
+        private val triggerBuffer = TriggerBuffer<String>(trigger)
         fun arrange() = this to triggerBuffer
     }
 

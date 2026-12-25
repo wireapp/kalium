@@ -72,6 +72,7 @@ import com.wire.kalium.logic.feature.user.UpdateSupportedProtocolsAndResolveOneO
 import com.wire.kalium.logic.featureFlags.FeatureSupport
 import com.wire.kalium.logic.sync.ObserveSyncStateUseCase
 import com.wire.kalium.logic.sync.SyncStateObserver
+import com.wire.kalium.logic.sync.SyncStateObserverImpl
 import com.wire.kalium.logic.sync.local.LocalEventRepository
 import com.wire.kalium.logic.sync.receiver.conversation.ConversationMessageTimerEventHandler
 import com.wire.kalium.logic.sync.receiver.handler.legalhold.LegalHoldHandler
@@ -168,6 +169,7 @@ internal interface AccountGraph : ConnectionAccessors {
     val slowSyncRepository: SlowSyncRepository
     val incrementalSyncRepository: IncrementalSyncRepository
     val syncStateObserver: Lazy<SyncStateObserver>
+    val syncStateObserverWork: SyncStateObserverImpl
     val observeSyncState: ObserveSyncStateUseCase
 
     val connectionRepository: ConnectionRepository
