@@ -25,6 +25,7 @@ import com.wire.kalium.logic.data.call.CallingParticipantsOrderType
 import com.wire.kalium.logic.data.id.ConversationId
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import dev.zacsweers.metro.Inject
 
 /**
  * Use case to observe the last active call for the given [ConversationId] or null if there is no such call,
@@ -38,6 +39,7 @@ public interface ObserveLastActiveCallWithSortedParticipantsUseCase {
     ): Flow<Call?>
 }
 
+@Inject
 internal class ObserveLastActiveCallWithSortedParticipantsUseCaseImpl internal constructor(
     private val callRepository: CallRepository,
     private val callingParticipantsOrder: CallingParticipantsOrder

@@ -28,6 +28,7 @@ import com.wire.kalium.logic.configuration.UserConfigRepository
 import com.wire.kalium.logic.data.conversation.Conversation
 import com.wire.kalium.logic.data.conversation.ConversationMetaDataRepository
 import com.wire.kalium.logic.data.id.ConversationId
+import dev.zacsweers.metro.Inject
 
 /**
  * This class is responsible for providing the conversation type for a call.
@@ -42,6 +43,7 @@ internal interface GetCallConversationTypeProvider {
     }
 }
 
+@Inject
 internal class GetCallConversationTypeProviderImpl(
     private val userConfigRepository: UserConfigRepository,
     private val conversationMetaDataRepository: ConversationMetaDataRepository,

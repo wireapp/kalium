@@ -30,7 +30,6 @@ import com.wire.kalium.logic.data.auth.AccountTokens
 import com.wire.kalium.logic.data.session.StoreSessionParam
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.di.RootPathsProvider
-import com.wire.kalium.logic.feature.call.CallManager
 import com.wire.kalium.logic.feature.connection.ConnectionScope
 import com.wire.kalium.logic.featureFlags.KaliumConfigs
 import com.wire.kalium.logic.sync.UserSessionWorkScheduler
@@ -144,6 +143,7 @@ class AccountGraphTest {
             kaliumConfigs = configs,
             clientConfig = ClientConfigImpl(),
             globalScope = logic.getGlobalScope(),
+            globalCallManager = logic.globalCallManager,
             globalPreferences = GlobalPrefProvider(root.absolutePath, shouldEncryptData = false),
             globalDatabase = globalDatabase,
             authenticationScopeProvider = logic.authenticationScopeProvider,
@@ -160,7 +160,6 @@ class AccountGraphTest {
             coreCryptoCentralFactory = { _, _ -> error("Not expected to open CoreCrypto") },
         ),
         object : UnmigratedAccountParts {
-            override val callManager: CallManager get() = error("Not expected to call")
             override val workScheduler: UserSessionWorkScheduler get() = error("Not expected to schedule work")
             override val cells: CellsScope get() = error("Not expected to open cells")
         },

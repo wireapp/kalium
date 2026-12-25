@@ -28,6 +28,7 @@ import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.id.SelfTeamIdProvider
 import com.wire.kalium.logic.data.user.type.isOwner
 import com.wire.kalium.util.DateTimeUtil
+import dev.zacsweers.metro.Inject
 
 /**
  * Given a call and raw call end reason create metadata containing all information regarding
@@ -37,6 +38,7 @@ internal interface CreateAndPersistRecentlyEndedCallMetadataUseCase {
     suspend operator fun invoke(conversationId: ConversationId, callEndedReason: Int)
 }
 
+@Inject
 internal class CreateAndPersistRecentlyEndedCallMetadataUseCaseImpl internal constructor(
     private val callRepository: CallRepository,
     private val conversationRepository: ConversationRepository,

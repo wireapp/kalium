@@ -22,6 +22,7 @@ import com.wire.kalium.logic.data.sync.IncrementalSyncRepository
 import com.wire.kalium.logic.data.sync.IncrementalSyncStatus
 import com.wire.kalium.logic.feature.call.CallManager
 import kotlinx.coroutines.flow.collectLatest
+import dev.zacsweers.metro.Inject
 
 /**
  * This class is responsible for reporting the current sync state to AVS.
@@ -32,6 +33,7 @@ internal interface AvsSyncStateReporter {
     suspend fun execute()
 }
 
+@Inject
 internal class AvsSyncStateReporterImpl(
     val callManager: Lazy<CallManager>,
     val incrementalSyncRepository: IncrementalSyncRepository,
