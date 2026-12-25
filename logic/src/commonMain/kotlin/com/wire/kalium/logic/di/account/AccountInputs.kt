@@ -19,6 +19,7 @@
 package com.wire.kalium.logic.di.account
 
 import com.wire.kalium.cryptography.CoreCryptoCentral
+import com.wire.kalium.cryptography.coreCryptoCentral
 import com.wire.kalium.logic.GlobalKaliumScope
 import com.wire.kalium.logic.configuration.ClientConfig
 import com.wire.kalium.logic.data.asset.DataStoragePaths
@@ -37,13 +38,11 @@ import com.wire.kalium.usernetwork.di.UserAuthenticatedNetworkProvider
 import com.wire.kalium.userstorage.di.PlatformUserStorageProperties
 import com.wire.kalium.userstorage.di.UserStorageProvider
 import com.wire.kalium.util.AccountResourceAccess
-import kotlinx.coroutines.CoroutineScope
 
 /** Everything [AccountGraph] needs from outside the account. */
 @Suppress("LongParameterList")
 internal class AccountInputs(
     @get:SelfUserId val userId: UserId,
-    @get:AccountCoroutineScope val coroutineScope: CoroutineScope,
     val userAgent: UserAgent,
     val kaliumConfigs: KaliumConfigs,
     val clientConfig: ClientConfig,
@@ -61,8 +60,10 @@ internal class AccountInputs(
     val syncShutdownCoordinator: SyncShutdownCoordinator,
     val userSessionScopeProvider: UserSessionScopeProvider,
     val logoutCallback: LogoutCallback,
-    val resourceAccess: AccountResourceAccess?,
-    val coreCryptoCentralFactory: CoreCryptoCentralFactory,
+    val resourceAccess: AccountResourceAccess? = null,
+    val coreCryptoCentralFactory: CoreCryptoCentralFactory = CoreCryptoCentralFactory { rootDir, passphrase ->
+        coreCryptoCentral(rootDir, passphrase)
+    },
 )
 
 internal class UserAgent(val value: String)

@@ -133,7 +133,7 @@ internal abstract class UserSessionScopeProviderCommon(
         prepare()
         val scope = get(userId)
         val hasStopped = try {
-            scope?.stopAccountWork()
+            scope?.runtime?.stopWork()
             true
         } catch (timeout: TimeoutCancellationException) {
             // Don't let a stuck account worker block logout.

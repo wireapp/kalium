@@ -67,7 +67,7 @@ public suspend fun UserSessionScope.serveShareExtension(
             restriction = kaliumConfigs.fileRestrictionState.value,
             sending = ComposerSending(
                 messages = lazy { messages },
-                syncStateObserver = syncStateObserver.value,
+                syncStateObserver = syncStateObserver,
                 cells = lazy { cells },
                 conversations = conversations.conversationRepository,
             ),

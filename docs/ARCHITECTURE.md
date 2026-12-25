@@ -70,7 +70,8 @@ Rules for `:logic`:
 `AccountGraph` (`com.wire.kalium.logic.di.account`) builds the objects of one account on first use. Objects that
 hold state exist once per account. It is a compile-time Metro graph: its inputs are in `AccountInputs`, and each area
 lists its bindings in a `*Bindings` container. `UserSessionScope` creates the graph and exposes its objects as the
-public API. To add an object or a feature scope, follow [ADR 21](adr/0021-account-graph.md).
+public API. `AccountRuntime` (`com.wire.kalium.logic.runtime`) starts the account's background work, and stops and
+closes the account. To add an object or a feature scope, follow [ADR 21](adr/0021-account-graph.md).
 
 ### Apple extension modules
 

@@ -18,7 +18,6 @@
 
 package com.wire.kalium.logic.feature.meeting
 
-
 public class MeetingScope internal constructor(private val account: MeetingAccessors) {
     public val maintainMeetingOccurrences: MaintainMeetingOccurrencesUseCase get() = account.maintainMeetingOccurrences
     public val getPaginatedMeetingOccurrenceDetails: GetPaginatedMeetingOccurrencesUseCase

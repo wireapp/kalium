@@ -21,6 +21,7 @@ package com.wire.kalium.logic.feature
 
 import com.wire.kalium.common.logger.kaliumLogger
 import com.wire.kalium.logic.GlobalKaliumScope
+import com.wire.kalium.logic.configuration.ClientConfigImpl
 import com.wire.kalium.logic.data.asset.AssetsStorageFolder
 import com.wire.kalium.logic.data.asset.CacheFolder
 import com.wire.kalium.logic.data.asset.DBFolder
@@ -28,6 +29,8 @@ import com.wire.kalium.logic.data.asset.DataStoragePaths
 import com.wire.kalium.logic.data.id.toApi
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.di.RootPathsProvider
+import com.wire.kalium.logic.di.account.AccountInputs
+import com.wire.kalium.logic.di.account.UserAgent
 import com.wire.kalium.logic.feature.auth.AuthenticationScopeProvider
 import com.wire.kalium.logic.feature.auth.LogoutCallback
 import com.wire.kalium.logic.feature.call.GlobalCallManager
@@ -110,23 +113,26 @@ internal actual open class UserSessionScopeProviderImpl(
         val dbPath = DBFolder("$rootAccountPath/database")
         val dataStoragePaths = DataStoragePaths(rootFileSystemPath, rootCachePath, dbPath)
         return UserSessionScope(
-            PlatformUserStorageProperties(rootPathsProvider.rootPath, databaseInfo),
-            userId,
-            globalScope,
-            globalCallManager,
-            globalPreferences,
-            globalDatabaseBuilder,
-            authenticationScopeProvider,
-            rootPathsProvider,
-            dataStoragePaths,
-            kaliumConfigs,
-            userStorageProvider,
-            userAuthenticatedNetworkProvider,
-            this,
-            networkStateObserver,
-            logoutCallback,
-            userAgent,
-            syncShutdownCoordinator,
+            AccountInputs(
+                userId = userId,
+                userAgent = UserAgent(userAgent),
+                kaliumConfigs = kaliumConfigs,
+                clientConfig = ClientConfigImpl(),
+                globalScope = globalScope,
+                globalCallManager = globalCallManager,
+                globalPreferences = globalPreferences,
+                globalDatabase = globalDatabaseBuilder,
+                authenticationScopeProvider = authenticationScopeProvider,
+                rootPathsProvider = rootPathsProvider,
+                dataStoragePaths = dataStoragePaths,
+                userStorageProvider = userStorageProvider,
+                platformUserStorageProperties = PlatformUserStorageProperties(rootPathsProvider.rootPath, databaseInfo),
+                networkProvider = userAuthenticatedNetworkProvider,
+                networkStateObserver = networkStateObserver,
+                syncShutdownCoordinator = syncShutdownCoordinator,
+                userSessionScopeProvider = this,
+                logoutCallback = logoutCallback,
+            )
         )
     }
 }
@@ -134,7 +140,7 @@ internal actual open class UserSessionScopeProviderImpl(
 @Suppress("TooGenericExceptionCaught")
 private suspend fun closeCryptoOfLoggedOut(scope: UserSessionScope) {
     try {
-        scope.closeCryptoClients()
+        scope.runtime.closeCryptoClients()
     } catch (cancellation: CancellationException) {
         throw cancellation
     } catch (failure: Exception) {

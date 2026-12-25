@@ -20,6 +20,9 @@
 
 package com.wire.kalium.logic.feature
 
+import com.wire.kalium.logic.configuration.ClientConfigImpl
+import com.wire.kalium.logic.di.account.AccountInputs
+import com.wire.kalium.logic.di.account.UserAgent
 import com.wire.kalium.util.AccountResourceAccess
 import com.wire.kalium.cryptography.ReopenableCoreCryptoCentral
 import com.wire.kalium.cryptography.coreCryptoCentral
@@ -372,7 +375,7 @@ internal actual open class UserSessionScopeProviderImpl(
             account.unavailable = true
             revokeReadiness(account, userId)
             prepare()
-            super.get(userId)?.stopAccountWork()
+            super.get(userId)?.runtime?.stopWork()
             clearLocalData()
             // Shares handed to the app live outside the account's directory; they leave with the account.
             deleteShareOutbox(rootPathsProvider.rootPath, userId)
@@ -424,7 +427,7 @@ internal actual open class UserSessionScopeProviderImpl(
             delay(STALLED_REQUEST_GRACE)
             super.get(userId)?.let { scope ->
                 kaliumLogger.w("Account release is waiting on requests; failing them as offline")
-                scope.failNetworkRequests { awaitCancellation() }
+                scope.runtime.failNetworkRequests { awaitCancellation() }
             }
         }
         try {
@@ -434,7 +437,7 @@ internal actual open class UserSessionScopeProviderImpl(
                 // Access does not gate the WebSocket: stop sync and close it while sync can still finish
                 // its writes. Pause holds its transition, so reopening cannot resume sync before release.
                 quiesce = {
-                    if (access === account.access) onSyncSuspended(super.get(userId)?.suspendSync())
+                    if (access === account.access) onSyncSuspended(super.get(userId)?.runtime?.suspendSync())
                 },
             ) {
                 failingStalledRequests.cancelAndJoin()
@@ -472,14 +475,14 @@ internal actual open class UserSessionScopeProviderImpl(
             acquire(account, userId)
             account.unavailable = true
             // Drain before closing crypto: a worker can hold a non-cancellable transaction.
-            super.get(userId)?.stopAccountWork()
+            super.get(userId)?.runtime?.stopWork()
             closeAndRelease(account, userId)
         }
     }
 
     private suspend fun closeAndRelease(account: OwnedAccount, userId: UserId) {
         // On any failure keep the scope and lease: successful retry cannot establish native cleanup.
-        super.get(userId)?.closeAccountResources()
+        super.get(userId)?.runtime?.close()
         super.delete(userId)
         account.lease?.release()
         account.lease = null
@@ -497,7 +500,7 @@ internal actual open class UserSessionScopeProviderImpl(
                 acquire(account, userId)
                 account.unavailable = true
                 revokeReadiness(account, userId)
-                withContext(NonCancellable) { super.get(userId)?.closeAccountResources() }
+                withContext(NonCancellable) { super.get(userId)?.runtime?.close() }
                 val result = sessionRepository.deleteSession(userId)
                 if (result is Either.Right) {
                     withContext(NonCancellable) {
@@ -537,7 +540,7 @@ internal actual open class UserSessionScopeProviderImpl(
                 revokeReadiness(account, userId)
                 // Drain old token refreshes before replacing credentials, retaining ownership throughout.
                 withContext(NonCancellable) {
-                    super.get(userId)?.closeAccountResources()
+                    super.get(userId)?.runtime?.close()
                     super.delete(userId)
                     account.crypto.clear()
                     account.access = AccountResourceAccess()
@@ -599,7 +602,7 @@ internal actual open class UserSessionScopeProviderImpl(
                                 acquire(account, userId)
                                 super.get(userId)?.let { session ->
                                     session.userStorage.database.refreshAfterExternalWrites()
-                                    session.resumeSync()
+                                    session.runtime.resumeSync()
                                 }
                             }
                         }
@@ -675,44 +678,47 @@ internal actual open class UserSessionScopeProviderImpl(
         val dbPath = DBFolder("$rootAccountPath/database")
         val dataStoragePaths = DataStoragePaths(rootFileSystemPath, rootCachePath, dbPath)
         return UserSessionScope(
-            PlatformUserStorageProperties(
-                rootPath = rootPathsProvider.rootPath,
-                keychainConfig = keychainConfig,
-                rootStoragePath = rootStoragePath,
-                accountResourceAccess = access,
-                userDbSecretProvider = { userId ->
-                    val databaseName = FileNameUtil.userDBName(UserIDEntity(userId.value, userId.domain))
-                    databaseKey(
-                        databasePath = "$rootStoragePath/$databaseName",
-                        existingKey = { securityHelper.userDBOrSecretNull(userId) },
-                        newKey = { securityHelper.userDBSecret(userId, databaseExists = false) }
-                    )
+            AccountInputs(
+                userId = userId,
+                userAgent = UserAgent(userAgent),
+                kaliumConfigs = kaliumConfigs,
+                clientConfig = ClientConfigImpl(),
+                globalScope = globalScope,
+                globalCallManager = globalCallManager,
+                globalPreferences = globalPreferences,
+                globalDatabase = globalDatabaseBuilder,
+                authenticationScopeProvider = authenticationScopeProvider,
+                rootPathsProvider = rootPathsProvider,
+                dataStoragePaths = dataStoragePaths,
+                userStorageProvider = userStorageProvider,
+                platformUserStorageProperties = PlatformUserStorageProperties(
+                    rootPath = rootPathsProvider.rootPath,
+                    keychainConfig = keychainConfig,
+                    rootStoragePath = rootStoragePath,
+                    accountResourceAccess = access,
+                    userDbSecretProvider = { userId ->
+                        val databaseName = FileNameUtil.userDBName(UserIDEntity(userId.value, userId.domain))
+                        databaseKey(
+                            databasePath = "$rootStoragePath/$databaseName",
+                            existingKey = { securityHelper.userDBOrSecretNull(userId) },
+                            newKey = { securityHelper.userDBSecret(userId, databaseExists = false) }
+                        )
+                    },
+                ),
+                networkProvider = userAuthenticatedNetworkProvider,
+                networkStateObserver = networkStateObserver,
+                syncShutdownCoordinator = syncShutdownCoordinator,
+                userSessionScopeProvider = this,
+                logoutCallback = logoutCallback,
+                resourceAccess = access,
+                coreCryptoCentralFactory = { root, key ->
+                    ReopenableCoreCryptoCentral(access) { coreCryptoCentral(root, key) }.also {
+                        account.crypto[it] = Unit
+                    }
                 },
-            ),
-            userId,
-            globalScope,
-            globalCallManager,
-            globalPreferences,
-            globalDatabaseBuilder,
-            authenticationScopeProvider,
-            rootPathsProvider,
-            dataStoragePaths,
-            kaliumConfigs,
-            userStorageProvider,
-            userAuthenticatedNetworkProvider,
-            this,
-            networkStateObserver,
-            logoutCallback,
-            userAgent,
-            syncShutdownCoordinator,
-            coreCryptoCentralFactory = { root, key ->
-                ReopenableCoreCryptoCentral(access) { coreCryptoCentral(root, key) }.also {
-                    account.crypto[it] = Unit
-                }
-            },
+            )
         )
     }
-
 }
 
 /**

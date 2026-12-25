@@ -293,6 +293,10 @@ class UserSessionScopeProviderLogoutTest {
             // Both keep state in the instance, so a second one would have its own cache or lock.
             assertSame(scope.mlsPublicKeysRepository, scope.mlsPublicKeysRepository)
             assertSame(scope.e2eiRepository, scope.e2eiRepository)
+            listOf<UserSessionScope.() -> Any>(
+                { client }, { conversations }, { channels }, { debug }, { messages }, { giphy }, { users }, { search }, { team },
+                { service }, { apps }, { calls }, { connection }, { meetings }, { multiPlatformBackup }, { cells }, { longWork },
+            ).forEach { read -> assertSame(scope.read(), scope.read()) }
         } finally {
             withContext(Dispatchers.Default) { logic.shutdown() }
             root.deleteRecursively()

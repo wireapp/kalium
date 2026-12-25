@@ -20,10 +20,7 @@
 package com.wire.kalium.logic.feature
 
 import com.wire.kalium.cells.CellsScope
-import com.wire.kalium.logic.GlobalKaliumScope
-import com.wire.kalium.logic.configuration.ClientConfig
 import com.wire.kalium.logic.configuration.UserConfigRepository
-import com.wire.kalium.logic.data.asset.DataStoragePaths
 import com.wire.kalium.logic.data.asset.KaliumFileSystem
 import com.wire.kalium.logic.data.client.ClientRepository
 import com.wire.kalium.logic.data.client.MLSClientProvider
@@ -31,7 +28,6 @@ import com.wire.kalium.logic.data.client.ProteusClientProvider
 import com.wire.kalium.logic.data.conversation.FetchConversationUseCase
 import com.wire.kalium.logic.data.conversation.resetMLSConversation.ResetMLSConversationUseCase
 import com.wire.kalium.logic.data.e2ei.E2EIRepository
-import com.wire.kalium.logic.data.event.EventRepository
 import com.wire.kalium.logic.data.id.CurrentClientIdProvider
 import com.wire.kalium.logic.data.id.FederatedIdMapper
 import com.wire.kalium.logic.data.id.QualifiedIdMapper
@@ -39,12 +35,10 @@ import com.wire.kalium.logic.data.mlspublickeys.MLSPublicKeysRepository
 import com.wire.kalium.logic.data.notification.PushTokenRepository
 import com.wire.kalium.logic.data.sync.SlowSyncStatus
 import com.wire.kalium.logic.data.user.UserId
-import com.wire.kalium.logic.data.user.UserRepository
 import com.wire.kalium.logic.di.RootPathsProvider
 import com.wire.kalium.logic.di.account.AccountGraph
 import com.wire.kalium.logic.di.account.AccountInputs
-import com.wire.kalium.logic.di.account.CoreCryptoCentralFactory
-import com.wire.kalium.logic.di.account.UserAgent
+import com.wire.kalium.logic.di.account.PlatformScopes
 import com.wire.kalium.logic.feature.analytics.AnalyticsIdentifierManager
 import com.wire.kalium.logic.feature.analytics.GetAnalyticsContactsDataUseCase
 import com.wire.kalium.logic.feature.analytics.GetCurrentAnalyticsTrackingIdentifierUseCase
@@ -54,10 +48,7 @@ import com.wire.kalium.logic.feature.app.AppScope
 import com.wire.kalium.logic.feature.applock.AppLockTeamFeatureConfigObserver
 import com.wire.kalium.logic.feature.applock.MarkTeamAppLockStatusAsNotifiedUseCase
 import com.wire.kalium.logic.feature.auth.AuthenticationScope
-import com.wire.kalium.logic.feature.auth.AuthenticationScopeProvider
-import com.wire.kalium.logic.feature.auth.LogoutCallback
 import com.wire.kalium.logic.feature.auth.LogoutUseCase
-import com.wire.kalium.logic.feature.auth.LogoutUseCaseImpl
 import com.wire.kalium.logic.feature.backup.MultiPlatformBackupScope
 import com.wire.kalium.logic.feature.call.CallsScope
 import com.wire.kalium.logic.feature.call.GlobalCallManager
@@ -113,98 +104,43 @@ import com.wire.kalium.logic.feature.user.screenshotCensoring.PersistScreenshotC
 import com.wire.kalium.logic.feature.user.webSocketStatus.GetPersistentWebSocketStatus
 import com.wire.kalium.logic.feature.user.webSocketStatus.PersistPersistentWebSocketConnectionStatusUseCase
 import com.wire.kalium.logic.featureFlags.KaliumConfigs
+import com.wire.kalium.logic.runtime.AccountRuntime
 import com.wire.kalium.logic.sync.ObserveSyncStateUseCase
 import com.wire.kalium.logic.sync.SendPendingMessagesUseCase
 import com.wire.kalium.logic.sync.SyncExecutor
-import com.wire.kalium.logic.sync.SyncSuspension
-import com.wire.kalium.logic.sync.SyncShutdownCoordinator
 import com.wire.kalium.logic.sync.SyncStateObserver
 import com.wire.kalium.logic.sync.periodic.MeetingOccurrencesSyncWorker
 import com.wire.kalium.logic.sync.periodic.UserConfigSyncWorker
 import com.wire.kalium.logic.sync.receiver.asset.AudioNormalizedLoudnessWorkerImpl
 import com.wire.kalium.logic.sync.receiving.CallPresentationRecord
 import com.wire.kalium.logic.sync.receiving.UnnotifiedMessageAlerts
-import com.wire.kalium.network.NetworkStateObserver
 import com.wire.kalium.persistence.dao.message.NotificationMessageKey
-import com.wire.kalium.persistence.db.GlobalDatabaseBuilder
-import com.wire.kalium.persistence.kmmSettings.GlobalPrefProvider
-import com.wire.kalium.usernetwork.di.UserAuthenticatedNetworkProvider
-import com.wire.kalium.userstorage.di.PlatformUserStorageProperties
 import com.wire.kalium.userstorage.di.UserStorage
-import com.wire.kalium.userstorage.di.UserStorageProvider
 import com.wire.kalium.util.DebugKaliumApi
-import com.wire.kalium.util.InternalKaliumApi
 import com.wire.kalium.work.LongWorkScope
 import dev.zacsweers.metro.createGraphFactory
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.job
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeout
 import kotlin.coroutines.CoroutineContext
-import kotlin.coroutines.cancellation.CancellationException
 
-@OptIn(InternalKaliumApi::class)
-@Suppress("LongParameterList", "LargeClass", "TooManyFunctions")
-public class UserSessionScope internal constructor(
-    userAgent: String,
-    internal val userId: UserId,
-    private val globalScope: GlobalKaliumScope,
-    internal val globalCallManager: GlobalCallManager,
-    globalDatabaseBuilder: GlobalDatabaseBuilder,
-    internal val globalPreferences: GlobalPrefProvider,
-    authenticationScopeProvider: AuthenticationScopeProvider,
-    internal val rootPathsProvider: RootPathsProvider,
-    dataStoragePaths: DataStoragePaths,
-    internal val kaliumConfigs: KaliumConfigs,
-    userSessionScopeProvider: UserSessionScopeProvider,
-    userStorageProvider: UserStorageProvider,
-    userAuthenticatedNetworkProvider: UserAuthenticatedNetworkProvider,
-    clientConfig: ClientConfig,
-    platformUserStorageProperties: PlatformUserStorageProperties,
-    networkStateObserver: NetworkStateObserver,
-    logoutCallback: LogoutCallback,
-    syncShutdownCoordinator: SyncShutdownCoordinator,
-    resourceAccess: com.wire.kalium.util.AccountResourceAccess? = null,
-    coreCryptoCentralFactory: suspend (String, ByteArray) -> com.wire.kalium.cryptography.CoreCryptoCentral = { root, key ->
-        com.wire.kalium.cryptography.coreCryptoCentral(root, key)
-    },
-) : CoroutineScope {
+/** One logged in account: what the app can do with it. The objects behind it come from [AccountGraph]. */
+public class UserSessionScope internal constructor(inputs: AccountInputs) : CoroutineScope {
     override val coroutineContext: CoroutineContext = SupervisorJob()
 
-    private val graph: AccountGraph = createGraphFactory<AccountGraph.Factory>().create(
-        AccountInputs(
-            userId = userId,
-            coroutineScope = this,
-            userAgent = UserAgent(userAgent),
-            kaliumConfigs = kaliumConfigs,
-            clientConfig = clientConfig,
-            globalScope = globalScope,
-            globalCallManager = globalCallManager,
-            globalPreferences = globalPreferences,
-            globalDatabase = globalDatabaseBuilder,
-            authenticationScopeProvider = authenticationScopeProvider,
-            rootPathsProvider = rootPathsProvider,
-            dataStoragePaths = dataStoragePaths,
-            userStorageProvider = userStorageProvider,
-            platformUserStorageProperties = platformUserStorageProperties,
-            networkProvider = userAuthenticatedNetworkProvider,
-            networkStateObserver = networkStateObserver,
-            syncShutdownCoordinator = syncShutdownCoordinator,
-            userSessionScopeProvider = userSessionScopeProvider,
-            logoutCallback = logoutCallback,
-            resourceAccess = resourceAccess,
-            coreCryptoCentralFactory = CoreCryptoCentralFactory(coreCryptoCentralFactory),
-        ),
-    )
+    private val graph: AccountGraph = createGraphFactory<AccountGraph.Factory>().create(inputs, coroutineScope = this)
 
+    internal val userId: UserId = inputs.userId
+    internal val kaliumConfigs: KaliumConfigs = inputs.kaliumConfigs
+    internal val rootPathsProvider: RootPathsProvider = inputs.rootPathsProvider
+    internal val globalCallManager: GlobalCallManager = inputs.globalCallManager
+
+    /** Starts, stops and closes this account, for the session provider. */
+    internal val runtime: AccountRuntime get() = graph.runtime
+
+    /** Opened first: an account that cannot start fails with only its database open. */
     internal val userStorage: UserStorage = graph.userStorage
 
     public val qualifiedIdMapper: QualifiedIdMapper get() = graph.qualifiedIdMapper
@@ -222,92 +158,30 @@ public class UserSessionScope internal constructor(
 
     internal val mlsClientProvider: MLSClientProvider get() = graph.mlsClientProvider
 
-    /** The host must first cancel/join public account operations and account/global observers. */
-    internal suspend fun stopAccountWork() {
-        // Stop request-local previews even if later resource draining reaches its deadline.
-        this@UserSessionScope.coroutineContext.job.cancel()
-        withTimeout(LogoutUseCaseImpl.SCOPE_DRAIN_TIMEOUT_MS) {
-            if (isCellsInitialized) {
-                cells.stop()
-            }
-            this@UserSessionScope.coroutineContext.job.cancelAndJoin()
-            if (isCellsInitialized) cells.coroutineContext.job.join()
-            if (graph.callManager.isInitialized()) graph.callManager.value.cancelJobs()
-        }
-    }
-
-    /**
-     * Stop sync and close its WebSocket client before another process may receive this account's events.
-     * Legacy push skips clients the backend serves over an open WebSocket, and consumable
-     * notifications need a single consumer. The native socket and the backend see the close
-     * asynchronously. Sync stays stopped, even for new requests, until [resumeSync] or until
-     * the returned suspension is cancelled. Failure leaves sync running.
-     */
-    @Suppress("TooGenericExceptionCaught")
-    internal suspend fun suspendSync(): SyncSuspension {
-        val suspension = graph.syncExecutor.suspendExecution()
-        try {
-            graph.authenticatedNetworkContainer.closeWebSockets()
-        } catch (failure: Throwable) {
-            suspension.cancel()
-            throw failure
-        }
-        return suspension
-    }
-
-    /** Fail this account's HTTP requests, in flight and new, as having no network until [block] returns. */
-    internal suspend fun <T> failNetworkRequests(block: suspend () -> T): T = graph.authenticatedNetworkContainer.failRequests(block)
-
-    /** Resume after ownership returns. */
-    internal fun resumeSync() {
-        graph.syncExecutor.resumeExecution()
-    }
-
-    internal suspend fun closeAccountResources() {
-        stopAccountWork()
-        closeCryptoClients()
-        graph.authenticatedNetworkContainer.close()
-        userStorage.database.close()
-    }
-
-    /**
-     * CoreCrypto keeps the scope that observes its epochs reachable until it is closed, so a scope that is only
-     * cancelled is never freed. Call after [stopAccountWork].
-     */
-    internal suspend fun closeCryptoClients() {
-        proteusClientProvider.close()
-        mlsClientProvider.close()
-    }
-
     internal val mlsPublicKeysRepository: MLSPublicKeysRepository get() = graph.mlsPublicKeysRepository
 
     internal val e2eiRepository: E2EIRepository get() = graph.e2eiRepository
-
-    internal val pushTokenRepository: PushTokenRepository get() = graph.pushTokenRepository
 
     public val fetchConversationUseCase: FetchConversationUseCase get() = graph.fetchConversationUseCase
 
     public val multiPlatformBackup: MultiPlatformBackupScope = MultiPlatformBackupScope(graph)
 
+    internal val pushTokenRepository: PushTokenRepository get() = graph.pushTokenRepository
     internal val clientRepository: ClientRepository get() = graph.clientRepository
     internal val clientIdProvider: CurrentClientIdProvider get() = graph.clientIdProvider
-    internal val userRepository: UserRepository get() = graph.userRepository
+    internal val syncStateObserver: SyncStateObserver get() = graph.syncStateObserver
 
     @Deprecated("Use syncStateObserver instead", ReplaceWith("syncStateObserver"))
     public val syncManager: SyncStateObserver
-        get() = syncStateObserver.value
-
-    internal val syncStateObserver: Lazy<SyncStateObserver> get() = graph.syncStateObserver
+        get() = syncStateObserver
 
     public val syncExecutor: SyncExecutor get() = graph.syncExecutor
 
     public fun setIncrementalSyncUnprocessedEventsBatchLimit(limit: Int?) {
-        eventRepository.setUnprocessedEventsBatchLimit(limit)
+        graph.eventRepository.setUnprocessedEventsBatchLimit(limit)
     }
 
     public val recoverMLSConversationsForUser: RecoverMLSConversationsForUserUseCase get() = graph.recoverMLSConversationsForUser
-
-    internal val eventRepository: EventRepository get() = graph.eventRepository
 
     public val observeLegalHoldStateForUser: ObserveLegalHoldStateForUserUseCase get() = graph.observeLegalHoldStateForUser
 
@@ -428,10 +302,10 @@ public class UserSessionScope internal constructor(
     public val apps: AppScope = AppScope(graph)
 
     /** Resume NSE-committed signaling using this session's existing full calling engine. */
-    public suspend fun resumePendingCallSignals(): Unit = graph.callManager.value.replayPendingSignals()
+    public suspend fun resumePendingCallSignals(): Unit = graph.callManager.replayPendingSignals()
 
     /** Prioritize the exact delivered Apple call, preserving all signaling in its conversation. */
-    public suspend fun resumeIncomingCallSignals(callId: String): Unit = graph.callManager.value.replayIncomingCallSignals(callId)
+    public suspend fun resumeIncomingCallSignals(callId: String): Unit = graph.callManager.replayIncomingCallSignals(callId)
 
     /** Apple alert claims using this session's existing account owner; the host must retain the session. */
     public val notificationAlerts: UnnotifiedMessageAlerts get() = graph.notificationAlerts
@@ -493,94 +367,9 @@ public class UserSessionScope internal constructor(
 
     public val syncMeetingsUseCase: SyncMeetingsUseCase get() = graph.syncMeetings
 
-    /**
-     * This will start subscribers of observable work per user session, as long as the user is logged in.
-     * When the user logs out, this work will be canceled.
-     */
+    // Last, because the work it starts may use this scope.
     init {
-        graph.keyPackageManager.start()
-        graph.pendingProposalScheduler.start()
-        graph.syncStateObserverWork.start()
-        graph.longWork.startMonitoring()
-        graph.legalHoldHandler.start()
-        graph.isClientAsyncNotificationsCapableProvider.start()
-
-        launch {
-            @Suppress("TooGenericExceptionCaught")
-            try {
-                graph.apiMigrationManager.performMigrations()
-                graph.messageRepository.resetAssetTransferStatus()
-            } catch (exception: CancellationException) {
-                throw exception
-            } catch (exception: Exception) {
-                graph.logger.e("Unable to run startup migrations and reset tasks", exception)
-            } finally {
-                graph.callRepository.setStaleOpenCallsCleanupFinished()
-            }
-        }
-
-        launch {
-            graph.pendingOneOnOneResolutions.run()
-        }
-
-        launch {
-            graph.pushTokenUpdater.monitorTokenChanges()
-        }
-
-        launch {
-            graph.mlsConversationsRecoveryManager.invoke()
-        }
-
-        launch {
-            graph.joinPendingMLSConversationsManager.invoke()
-        }
-
-        launch {
-            graph.conversationsRecoveryManager.invoke()
-        }
-
-        launch {
-            graph.ephemeralMessageDeletionHandler.enqueuePendingSelfDeletionMessages()
-        }
-
-        launch {
-            graph.observeE2EIConversationsVerificationStatuses()
-        }
-
-        launch {
-            graph.typingIndicatorSyncManager.execute()
-        }
-
-        launch {
-            graph.repairFaultyKeysConversations.invoke()
-        }
-
-        launch {
-            clientRepository.observeCurrentClientId().filterNotNull().first()
-            graph.avsSyncStateReporter.execute()
-        }
-
-        launch {
-            graph.confirmationDeliveryHandler.sendPendingConfirmations()
-        }
-
-        launch {
-            graph.pendingDeliveryWorker.run()
-        }
-
-        syncExecutor.startAndStopSyncAsNeeded()
-
-        launch {
-            graph.localEventManager.startProcessing()
-        }
-
-        graph.workScheduler.schedulePeriodicUserConfigSync()
-        graph.workScheduler.schedulePeriodicMeetingOccurrencesSync()
-
-        launch {
-            clientRepository.observeCurrentClientId().filterNotNull().first()
-            graph.callBackgroundManager.startProcessing()
-        }
+        runtime.start()
     }
 }
 

@@ -593,7 +593,7 @@ class AppleAccountSessionTest {
             } finally {
                 // Unblock the worker if the release missed the deadline, so the test ends.
                 withContext(NonCancellable) {
-                    scope.failNetworkRequests { worker.await() }
+                    scope.runtime.failNetworkRequests { worker.await() }
                     logic.setForeground(true)
                     logic.releaseSessionScope(userId)
                 }
