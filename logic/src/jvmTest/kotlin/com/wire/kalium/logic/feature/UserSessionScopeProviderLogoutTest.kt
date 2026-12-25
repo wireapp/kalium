@@ -34,6 +34,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.TimeoutCancellationException
@@ -73,6 +74,9 @@ class UserSessionScopeProviderLogoutTest {
             // Only GLOBAL shares the builder. LOCAL providers have independent connections.
             if (database !== cached.userStorage.database) return
             database.metadataDAO.insertValue("old", "test")
+            // A database may only be closed once nothing uses it. The cached session itself stays active.
+            listOf(owner, cached).forEach { it.stopBackgroundWork() }
+            assertTrue(cached.coroutineContext.job.isActive)
             assertTrue(database.nuke())
             assertNull(second.userSessionScopeProvider.value.get(userId))
             assertTrue(cached.coroutineContext.job.isCancelled)
@@ -299,6 +303,14 @@ class UserSessionScopeProviderLogoutTest {
             database.accountsDAO.insertOrReplace(UserIDEntity(userId.value, userId.domain), null, null, SERVER_CONFIG_ID, false)
         } finally {
             database.close()
+        }
+    }
+
+    private suspend fun UserSessionScope.stopBackgroundWork() {
+        val job = coroutineContext.job
+        while (job.children.any()) {
+            job.cancelChildren()
+            job.children.forEach { it.join() }
         }
     }
 
