@@ -58,8 +58,6 @@ import com.wire.kalium.logic.data.conversation.resetMLSConversation.ResetMLSConv
 import com.wire.kalium.logic.data.conversation.resetMLSConversation.ResetMLSConversationUseCaseImpl
 import com.wire.kalium.logic.data.id.QualifiedIdMapper
 import com.wire.kalium.logic.data.id.SelfTeamIdProvider
-import com.wire.kalium.logic.data.meeting.MeetingDataSource
-import com.wire.kalium.logic.data.meeting.MeetingRepository
 import com.wire.kalium.logic.data.message.PersistMessageUseCase
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.feature.conversation.delete.DeleteConversationUseCase
@@ -109,7 +107,6 @@ internal interface ConversationBindings {
     @Binds val OneOnOneMigratorImpl.bind: OneOnOneMigrator
     @Binds val OneOnOneResolverImpl.bind: OneOnOneResolver
     @Binds val UpdateSupportedProtocolsAndResolveOneOnOnesUseCaseImpl.bind: UpdateSupportedProtocolsAndResolveOneOnOnesUseCase
-    @Binds val MeetingDataSource.bind: MeetingRepository
     @Binds val TypingIndicatorIncomingRepositoryImpl.bind: TypingIndicatorIncomingRepository
     @Binds val UpdateConversationProtocolUseCaseImpl.bind: UpdateConversationProtocolUseCase
 

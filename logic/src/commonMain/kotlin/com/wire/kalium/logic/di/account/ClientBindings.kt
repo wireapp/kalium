@@ -20,6 +20,7 @@ package com.wire.kalium.logic.di.account
 
 import com.wire.kalium.logic.configuration.notification.NotificationTokenDataSource
 import com.wire.kalium.logic.configuration.notification.NotificationTokenRepository
+import com.wire.kalium.logic.data.client.ClientDataSource
 import com.wire.kalium.logic.data.client.ClientRepository
 import com.wire.kalium.logic.data.notification.PushTokenDataSource
 import com.wire.kalium.logic.data.notification.PushTokenRepository
@@ -56,6 +57,7 @@ import dev.zacsweers.metro.Provides
 /** The account's devices and their push tokens. */
 @BindingContainer
 internal interface ClientBindings {
+    @Binds val ClientDataSource.bind: ClientRepository
     @Binds val RegisterClientUseCaseImpl.bind: RegisterClientUseCase
     @Binds val FetchSelfClientsFromRemoteUseCaseImpl.bind: FetchSelfClientsFromRemoteUseCase
     @Binds val ObserveClientDetailsUseCaseImpl.bind: ObserveClientDetailsUseCase

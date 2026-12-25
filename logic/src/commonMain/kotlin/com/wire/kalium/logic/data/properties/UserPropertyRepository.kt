@@ -90,6 +90,7 @@ internal class UserPropertyDataSource(
     UserPropertiesSyncRepository by userPropertiesSync
 
 @Inject
+@SingleIn(AccountScope::class)
 internal class ReadReceiptsPropertyDataSource(
     private val propertiesApi: PropertiesApi,
     private val userConfigRepository: UserConfigRepository,
@@ -116,6 +117,7 @@ internal class ReadReceiptsPropertyDataSource(
 }
 
 @Inject
+@SingleIn(AccountScope::class)
 internal class TypingIndicatorPropertyDataSource(
     private val propertiesApi: PropertiesApi,
     private val userConfigRepository: UserConfigRepository,
@@ -143,6 +145,7 @@ internal class TypingIndicatorPropertyDataSource(
 }
 
 @Inject
+@SingleIn(AccountScope::class)
 internal class LinkPreviewsPropertyDataSource(
     private val propertiesApi: PropertiesApi,
     private val userConfigRepository: UserConfigRepository,
@@ -170,6 +173,7 @@ internal class LinkPreviewsPropertyDataSource(
 }
 
 @Inject
+@SingleIn(AccountScope::class)
 internal class ScreenshotCensoringPropertyDataSource(
     private val propertiesApi: PropertiesApi,
     private val userConfigRepository: UserConfigRepository,
@@ -189,6 +193,7 @@ internal class ScreenshotCensoringPropertyDataSource(
 }
 
 @Inject
+@SingleIn(AccountScope::class)
 internal class UserPropertiesSyncDataSource(
     private val propertiesApi: PropertiesApi,
     private val userConfigRepository: UserConfigRepository,
@@ -211,6 +216,7 @@ internal class UserPropertiesSyncDataSource(
 }
 
 @Inject
+@SingleIn(AccountScope::class)
     @SelfUserId private val selfUserId: UserId,
 
 

@@ -1,4 +1,4 @@
-Kalium builds the shared objects of a session once instead of on every access. `UserSessionScope` and its feature scopes return the same instance on each read, and `:logic` depends on the Metro 1.4.5 runtime.
+Kalium builds the shared objects of a session once instead of on every access. Each feature scope of `UserSessionScope` is one instance; a use case without state may still be new on each read, and `:logic` depends on the Metro 1.4.5 runtime.
 
   - ABI: unchanged for `:logic`. `LongWorkScope` and `CellsScope` gained functions marked `@InternalKaliumApi`.
   - Source: unchanged.

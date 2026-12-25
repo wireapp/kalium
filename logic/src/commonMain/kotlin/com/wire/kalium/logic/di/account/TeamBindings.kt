@@ -23,6 +23,7 @@ import com.wire.kalium.logic.data.app.AppRepository
 import com.wire.kalium.logic.data.id.SelfTeamIdProvider
 import com.wire.kalium.logic.data.service.ServiceDataSource
 import com.wire.kalium.logic.data.service.ServiceRepository
+import com.wire.kalium.logic.data.team.TeamDataSource
 import com.wire.kalium.logic.data.team.TeamRepository
 import com.wire.kalium.logic.feature.app.GetAppByIdUseCase
 import com.wire.kalium.logic.feature.app.GetAppByIdUseCaseImpl
@@ -59,6 +60,7 @@ import dev.zacsweers.metro.Provides
 /** Team, services and apps. */
 @BindingContainer
 internal interface TeamBindings {
+    @Binds val TeamDataSource.bind: TeamRepository
     @Binds val IsSelfATeamMemberUseCaseImpl.bind: IsSelfATeamMemberUseCase
     @Binds val ServiceDataSource.bind: ServiceRepository
     @Binds val GetServiceByIdUseCaseImpl.bind: GetServiceByIdUseCase

@@ -17,6 +17,8 @@
  */
 package com.wire.kalium.logic.di.account
 
+import com.wire.kalium.logic.data.meeting.MeetingDataSource
+import com.wire.kalium.logic.data.meeting.MeetingRepository
 import com.wire.kalium.logic.feature.meeting.CreateNewMeetingUseCase
 import com.wire.kalium.logic.feature.meeting.CreateNewMeetingUseCaseImpl
 import com.wire.kalium.logic.feature.meeting.DeleteMeetingForEveryoneUseCase
@@ -48,6 +50,7 @@ import dev.zacsweers.metro.Binds
 
 @BindingContainer
 internal interface MeetingBindings {
+    @Binds val MeetingDataSource.bind: MeetingRepository
     @Binds val MaintainMeetingOccurrencesUseCaseImpl.bind: MaintainMeetingOccurrencesUseCase
     @Binds val GetPaginatedMeetingOccurrencesUseCaseImpl.bind: GetPaginatedMeetingOccurrencesUseCase
     @Binds val GetNextUnfinishedMeetingOccurrenceUseCaseImpl.bind: GetNextUnfinishedMeetingOccurrenceUseCase

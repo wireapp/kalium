@@ -22,8 +22,6 @@ import com.wire.kalium.logic.configuration.UserConfigDataSource
 import com.wire.kalium.logic.configuration.UserConfigRepository
 import com.wire.kalium.logic.configuration.server.ServerConfigRepository
 import com.wire.kalium.logic.data.auth.verification.SecondFactorVerificationRepository
-import com.wire.kalium.logic.data.client.ClientDataSource
-import com.wire.kalium.logic.data.client.ClientRepository
 import com.wire.kalium.logic.data.client.remote.ClientRemoteDataSource
 import com.wire.kalium.logic.data.client.remote.ClientRemoteRepository
 import com.wire.kalium.logic.data.featureConfig.FeatureConfigDataSource
@@ -44,8 +42,6 @@ import com.wire.kalium.logic.data.properties.UserPropertiesSyncDataSource
 import com.wire.kalium.logic.data.properties.UserPropertiesSyncRepository
 import com.wire.kalium.logic.data.properties.UserPropertyDataSource
 import com.wire.kalium.logic.data.properties.UserPropertyRepository
-import com.wire.kalium.logic.data.team.TeamDataSource
-import com.wire.kalium.logic.data.team.TeamRepository
 import com.wire.kalium.logic.data.user.AccountRepository
 import com.wire.kalium.logic.data.user.AccountRepositoryImpl
 import com.wire.kalium.logic.data.user.SelfUserObservationProvider
@@ -76,8 +72,6 @@ import dev.zacsweers.metro.SingleIn
 internal interface UserBindings {
     @Binds val UserDataSource.bind: UserRepository
     @Binds val UserRepository.bind: SelfUserObservationProvider
-    @Binds val TeamDataSource.bind: TeamRepository
-    @Binds val ClientDataSource.bind: ClientRepository
     @Binds val ClientRemoteDataSource.bind: ClientRemoteRepository
     @Binds val FeatureConfigDataSource.bind: FeatureConfigRepository
     @Binds val FetchUsersClientsFromRemoteUseCaseImpl.bind: FetchUsersClientsFromRemoteUseCase
