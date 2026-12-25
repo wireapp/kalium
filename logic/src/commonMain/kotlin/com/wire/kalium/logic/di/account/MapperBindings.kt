@@ -66,45 +66,56 @@ import dev.zacsweers.metro.SingleIn
 
 @BindingContainer
 internal object MapperBindings {
-    @Provides fun idMapper(): IdMapper = MapperProvider.idMapper()
-    @Provides fun availabilityStatusMapper(): AvailabilityStatusMapper = MapperProvider.availabilityStatusMapper()
-    @Provides fun connectionStateMapper(): ConnectionStateMapper = MapperProvider.connectionStateMapper()
-    @Provides fun userMapper(): UserMapper = MapperProvider.userMapper()
-    @Provides fun userTypeMapper(): DomainUserTypeMapper = MapperProvider.userTypeMapper()
-    @Provides fun teamMapper(): TeamMapper = MapperProvider.teamMapper()
-    @Provides fun messageMapper(@SelfUserId selfUserId: UserId): MessageMapper = MapperProvider.messageMapper(selfUserId)
-    @Provides fun memberMapper(): MemberMapper = MapperProvider.memberMapper()
-    @Provides fun appMapper(): AppMapper = MapperProvider.appMapper()
-    @Provides fun conversationMapper(@SelfUserId selfUserId: UserId): ConversationMapper = MapperProvider.conversationMapper(selfUserId)
-    @Provides fun conversationRoleMapper(): ConversationRoleMapper = MapperProvider.conversationRoleMapper()
-    @Provides fun eventMapper(@SelfUserId selfUserId: UserId): EventMapper = MapperProvider.eventMapper(selfUserId)
-    @Provides fun clientMapper(): ClientMapper = MapperProvider.clientMapper()
-    @Provides fun conversationStatusMapper(): ConversationStatusMapper = MapperProvider.conversationStatusMapper()
-    @Provides fun qualifiedIdMapper(@SelfUserId selfUserId: UserId): QualifiedIdMapper = MapperProvider.qualifiedIdMapper(selfUserId)
-    @Provides fun connectionStatusMapper(): ConnectionStatusMapper = MapperProvider.connectionStatusMapper()
-    @Provides fun featureConfigMapper(): FeatureConfigMapper = MapperProvider.featureConfigMapper()
-    @Provides fun connectionMapper(): ConnectionMapper = MapperProvider.connectionMapper()
-    @Provides fun userTypeEntityMapper(): UserEntityTypeMapper = MapperProvider.userTypeEntityMapper()
-    @Provides fun mlsPublicKeyMapper(): MLSPublicKeysMapper = MapperProvider.mlsPublicKeyMapper()
-    @Provides fun mlsCommitBundleMapper(): MLSCommitBundleMapper = MapperProvider.mlsCommitBundleMapper()
-    @Provides fun protocolInfoMapper(): ProtocolInfoMapper = MapperProvider.protocolInfoMapper()
-    @Provides fun receiptModeMapper(): ReceiptModeMapper = MapperProvider.receiptModeMapper()
-    @Provides fun serviceMapper(): ServiceMapper = MapperProvider.serviceMapper()
-    @Provides fun legalHoldStatusMapper(): LegalHoldStatusMapper = MapperProvider.legalHoldStatusMapper()
-    @Provides fun meetingMapper(): MeetingMapper = MapperProvider.meetingMapper()
-    @Provides fun sendMessageFailureMapper(): SendMessageFailureMapper = MapperProvider.sendMessageFailureMapper()
-    @Provides fun linkPreviewMapper(): LinkPreviewMapper = MapperProvider.linkPreviewMapper()
-    @Provides fun messageMentionMapper(@SelfUserId selfUserId: UserId): MessageMentionMapper =
+    @Provides @SingleIn(AccountScope::class) fun idMapper(): IdMapper = MapperProvider.idMapper()
+    @Provides @SingleIn(AccountScope::class) fun availabilityStatusMapper(): AvailabilityStatusMapper =
+        MapperProvider.availabilityStatusMapper()
+    @Provides @SingleIn(AccountScope::class) fun connectionStateMapper(): ConnectionStateMapper = MapperProvider.connectionStateMapper()
+    @Provides @SingleIn(AccountScope::class) fun userMapper(): UserMapper = MapperProvider.userMapper()
+    @Provides @SingleIn(AccountScope::class) fun userTypeMapper(): DomainUserTypeMapper = MapperProvider.userTypeMapper()
+    @Provides @SingleIn(AccountScope::class) fun teamMapper(): TeamMapper = MapperProvider.teamMapper()
+    @Provides @SingleIn(AccountScope::class) fun messageMapper(@SelfUserId selfUserId: UserId): MessageMapper =
+        MapperProvider.messageMapper(selfUserId)
+    @Provides @SingleIn(AccountScope::class) fun memberMapper(): MemberMapper = MapperProvider.memberMapper()
+    @Provides @SingleIn(AccountScope::class) fun appMapper(): AppMapper = MapperProvider.appMapper()
+    @Provides @SingleIn(AccountScope::class) fun conversationMapper(@SelfUserId selfUserId: UserId): ConversationMapper =
+        MapperProvider.conversationMapper(selfUserId)
+    @Provides @SingleIn(AccountScope::class) fun conversationRoleMapper(): ConversationRoleMapper = MapperProvider.conversationRoleMapper()
+    @Provides @SingleIn(AccountScope::class) fun eventMapper(@SelfUserId selfUserId: UserId): EventMapper =
+        MapperProvider.eventMapper(selfUserId)
+    @Provides @SingleIn(AccountScope::class) fun clientMapper(): ClientMapper = MapperProvider.clientMapper()
+    @Provides @SingleIn(AccountScope::class) fun conversationStatusMapper(): ConversationStatusMapper =
+        MapperProvider.conversationStatusMapper()
+    @Provides @SingleIn(AccountScope::class) fun qualifiedIdMapper(@SelfUserId selfUserId: UserId): QualifiedIdMapper =
+        MapperProvider.qualifiedIdMapper(selfUserId)
+    @Provides @SingleIn(AccountScope::class) fun connectionStatusMapper(): ConnectionStatusMapper = MapperProvider.connectionStatusMapper()
+    @Provides @SingleIn(AccountScope::class) fun featureConfigMapper(): FeatureConfigMapper = MapperProvider.featureConfigMapper()
+    @Provides @SingleIn(AccountScope::class) fun connectionMapper(): ConnectionMapper = MapperProvider.connectionMapper()
+    @Provides @SingleIn(AccountScope::class) fun userTypeEntityMapper(): UserEntityTypeMapper = MapperProvider.userTypeEntityMapper()
+    @Provides @SingleIn(AccountScope::class) fun mlsPublicKeyMapper(): MLSPublicKeysMapper = MapperProvider.mlsPublicKeyMapper()
+    @Provides @SingleIn(AccountScope::class) fun mlsCommitBundleMapper(): MLSCommitBundleMapper = MapperProvider.mlsCommitBundleMapper()
+    @Provides @SingleIn(AccountScope::class) fun protocolInfoMapper(): ProtocolInfoMapper = MapperProvider.protocolInfoMapper()
+    @Provides @SingleIn(AccountScope::class) fun receiptModeMapper(): ReceiptModeMapper = MapperProvider.receiptModeMapper()
+    @Provides @SingleIn(AccountScope::class) fun serviceMapper(): ServiceMapper = MapperProvider.serviceMapper()
+    @Provides @SingleIn(AccountScope::class) fun legalHoldStatusMapper(): LegalHoldStatusMapper = MapperProvider.legalHoldStatusMapper()
+    @Provides @SingleIn(AccountScope::class) fun meetingMapper(): MeetingMapper = MapperProvider.meetingMapper()
+    @Provides @SingleIn(AccountScope::class) fun sendMessageFailureMapper(): SendMessageFailureMapper =
+        MapperProvider.sendMessageFailureMapper()
+    @Provides @SingleIn(AccountScope::class) fun linkPreviewMapper(): LinkPreviewMapper = MapperProvider.linkPreviewMapper()
+    @Provides @SingleIn(AccountScope::class) fun messageMentionMapper(@SelfUserId selfUserId: UserId): MessageMentionMapper =
         MapperProvider.messageMentionMapper(selfUserId)
-    @Provides fun sendMessagePartialFailureMapper(): SendMessagePartialFailureMapper = MapperProvider.sendMessagePartialFailureMapper()
-    @Provides fun localNotificationMessageMapper(): LocalNotificationMessageMapper = MapperProvider.localNotificationMessageMapper()
-    @Provides fun preyKeyMapper(): PreKeyMapper = MapperProvider.preyKeyMapper()
-    @Provides fun preKeyListMapper(): PreKeyListMapper = MapperProvider.preKeyListMapper()
-    @Provides fun assetMapper(): AssetMapper = MapperProvider.assetMapper()
-    @Provides fun callMapper(@SelfUserId selfUserId: UserId): CallMapper = MapperProvider.callMapper(selfUserId)
-    @Provides fun protoContentMapper(@SelfUserId selfUserId: UserId): ProtoContentMapper = MapperProvider.protoContentMapper(selfUserId)
-    @Provides fun reactionsMapper(): ReactionsMapper = MapperProvider.reactionsMapper()
-    @Provides fun receiptsMapper(): ReceiptsMapper = MapperProvider.receiptsMapper()
+    @Provides @SingleIn(AccountScope::class) fun sendMessagePartialFailureMapper(): SendMessagePartialFailureMapper =
+        MapperProvider.sendMessagePartialFailureMapper()
+    @Provides @SingleIn(AccountScope::class) fun localNotificationMessageMapper(): LocalNotificationMessageMapper =
+        MapperProvider.localNotificationMessageMapper()
+    @Provides @SingleIn(AccountScope::class) fun preyKeyMapper(): PreKeyMapper = MapperProvider.preyKeyMapper()
+    @Provides @SingleIn(AccountScope::class) fun preKeyListMapper(): PreKeyListMapper = MapperProvider.preKeyListMapper()
+    @Provides @SingleIn(AccountScope::class) fun assetMapper(): AssetMapper = MapperProvider.assetMapper()
+    @Provides @SingleIn(AccountScope::class) fun callMapper(@SelfUserId selfUserId: UserId): CallMapper =
+        MapperProvider.callMapper(selfUserId)
+    @Provides @SingleIn(AccountScope::class) fun protoContentMapper(@SelfUserId selfUserId: UserId): ProtoContentMapper =
+        MapperProvider.protoContentMapper(selfUserId)
+    @Provides @SingleIn(AccountScope::class) fun reactionsMapper(): ReactionsMapper = MapperProvider.reactionsMapper()
+    @Provides @SingleIn(AccountScope::class) fun receiptsMapper(): ReceiptsMapper = MapperProvider.receiptsMapper()
 
     @Provides
     @SingleIn(AccountScope::class)

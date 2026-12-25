@@ -29,9 +29,11 @@ import com.wire.kalium.logic.data.conversation.Conversation.ProtocolInfo.MLSCapa
 import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.id.GroupID
 import com.wire.kalium.logic.data.id.toCrypto
+import com.wire.kalium.logic.di.account.AccountScope
 import com.wire.kalium.network.api.authenticated.conversation.ConversationResponse
 import com.wire.kalium.util.ConversationPersistenceApi
 import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 
 /**
  * Use case responsible for updating the protocol of a conversation, either locally or remotely.
@@ -59,6 +61,7 @@ internal interface UpdateConversationProtocolUseCase {
 
 @OptIn(ConversationPersistenceApi::class)
 @Inject
+@SingleIn(AccountScope::class)
 internal class UpdateConversationProtocolUseCaseImpl(
     private val conversationRepository: ConversationRepository,
     private val persistConversations: PersistConversationsUseCase

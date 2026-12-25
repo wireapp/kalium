@@ -34,7 +34,9 @@ import com.wire.kalium.logic.data.conversation.ClientId
 import com.wire.kalium.logic.data.id.CurrentClientIdProvider
 import com.wire.kalium.logic.data.keypackage.KeyPackageLimitsProvider
 import com.wire.kalium.logic.data.keypackage.KeyPackageRepository
+import com.wire.kalium.logic.di.account.AccountScope
 import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 
 internal sealed class RefillKeyPackagesResult {
 
@@ -61,6 +63,7 @@ internal interface RefillKeyPackagesUseCase {
 }
 
 @Inject
+@SingleIn(AccountScope::class)
 internal class RefillKeyPackagesUseCaseImpl(
     private val keyPackageRepository: KeyPackageRepository,
     private val keyPackageLimitsProvider: KeyPackageLimitsProvider,

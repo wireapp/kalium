@@ -19,7 +19,9 @@
 package com.wire.kalium.logic.sync
 
 import com.wire.kalium.logic.data.sync.SyncState
+import com.wire.kalium.logic.di.account.AccountScope
 import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -35,6 +37,7 @@ public interface ObserveSyncStateUseCase {
 }
 
 @Inject
+@SingleIn(AccountScope::class)
 internal class ObserveSyncStateUseCaseImpl internal constructor(
     private val syncStateObserver: SyncStateObserver
 ) : ObserveSyncStateUseCase {

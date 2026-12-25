@@ -34,11 +34,13 @@ import com.wire.kalium.logic.data.id.SelfTeamIdProvider
 import com.wire.kalium.logic.data.id.toCrypto
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.di.MapperProvider
+import com.wire.kalium.logic.di.account.AccountScope
 import com.wire.kalium.logic.di.account.SelfUserId
 import com.wire.kalium.network.api.authenticated.conversation.ConversationResponse
 import com.wire.kalium.persistence.dao.conversation.ConversationEntity
 import com.wire.kalium.util.ConversationPersistenceApi
 import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 
 /**
  * Use case responsible for persisting a list of conversations in the local database.
@@ -62,6 +64,7 @@ internal interface PersistConversationsUseCase {
 
 @OptIn(ConversationPersistenceApi::class)
 @Inject
+@SingleIn(AccountScope::class)
 internal class PersistConversationsUseCaseImpl(
     @SelfUserId private val selfUserId: UserId,
     private val conversationRepository: ConversationRepository,

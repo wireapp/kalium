@@ -39,8 +39,10 @@ import com.wire.kalium.common.logger.kaliumLogger
 import com.wire.kalium.cryptography.CryptoTransactionContext
 import com.wire.kalium.logic.data.client.CryptoTransactionProvider
 import com.wire.kalium.logic.data.conversation.UpdateConversationProtocolUseCase
+import com.wire.kalium.logic.di.account.AccountScope
 import com.wire.kalium.logic.di.account.SelfUserId
 import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.first
 
 internal interface MLSMigrator {
@@ -53,6 +55,7 @@ internal interface MLSMigrator {
 
 @Suppress("LongParameterList")
 @Inject
+@SingleIn(AccountScope::class)
 internal class MLSMigratorImpl(
     @SelfUserId private val selfUserId: UserId,
     private val selfTeamIdProvider: SelfTeamIdProvider,

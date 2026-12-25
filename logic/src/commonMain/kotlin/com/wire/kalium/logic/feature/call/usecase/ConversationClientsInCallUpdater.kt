@@ -23,6 +23,7 @@ import com.wire.kalium.logic.data.call.CallClientList
 import com.wire.kalium.logic.data.conversation.ConversationRepository
 import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.id.FederatedIdMapper
+import com.wire.kalium.logic.di.account.AccountScope
 import com.wire.kalium.logic.feature.call.CallManager
 import com.wire.kalium.common.functional.map
 import com.wire.kalium.common.functional.onFailure
@@ -30,6 +31,7 @@ import com.wire.kalium.common.functional.onSuccess
 import com.wire.kalium.util.KaliumDispatcher
 import com.wire.kalium.util.KaliumDispatcherImpl
 import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.withContext
 
 /**
@@ -41,6 +43,7 @@ internal interface ConversationClientsInCallUpdater {
 }
 
 @Inject
+@SingleIn(AccountScope::class)
 internal class ConversationClientsInCallUpdaterImpl(
     private val callManager: Lazy<CallManager>,
     private val conversationRepository: ConversationRepository,

@@ -21,8 +21,10 @@ package com.wire.kalium.logic.data.call
 import com.wire.kalium.logic.data.id.CurrentClientIdProvider
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.common.functional.fold
+import com.wire.kalium.logic.di.account.AccountScope
 import com.wire.kalium.logic.di.account.SelfUserId
 import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 
 internal interface CallingParticipantsOrder {
     suspend fun reorderItems(
@@ -32,6 +34,7 @@ internal interface CallingParticipantsOrder {
 }
 
 @Inject
+@SingleIn(AccountScope::class)
 internal class CallingParticipantsOrderImpl(
     private val currentClientIdProvider: CurrentClientIdProvider,
     private val participantsFilter: ParticipantsFilter,

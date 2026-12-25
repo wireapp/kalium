@@ -95,6 +95,7 @@ import com.wire.kalium.persistence.dao.message.MessageDAO
 import dev.zacsweers.metro.BindingContainer
 import dev.zacsweers.metro.Binds
 import dev.zacsweers.metro.Provides
+import dev.zacsweers.metro.SingleIn
 
 /** Receiving events: the repository, the processor, and one handler per event type. */
 @BindingContainer
@@ -133,6 +134,7 @@ internal interface EventBindings {
         ): UserPropertiesEventHandler = UserPropertiesEventHandler(userConfigStorage, conversationFolderDAO)
 
         @Provides
+        @SingleIn(AccountScope::class)
         fun renamedConversationEventHandler(
             conversationDAO: ConversationDAO,
             messageDAO: MessageDAO,
@@ -149,6 +151,7 @@ internal interface EventBindings {
             ReceiptModeUpdateEventHandlerImpl(conversationDAO, messageDAO, persistMessage, receiptModeMapper)
 
         @Provides
+        @SingleIn(AccountScope::class)
         fun codeUpdatedHandler(conversationDAO: ConversationDAO, sessionManager: SessionManager): CodeUpdatedHandler =
             CodeUpdateHandlerImpl(conversationDAO, sessionManager.getServerConfig().links)
 

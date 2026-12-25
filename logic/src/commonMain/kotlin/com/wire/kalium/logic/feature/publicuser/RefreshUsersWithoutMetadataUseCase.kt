@@ -20,9 +20,11 @@ package com.wire.kalium.logic.feature.publicuser
 import com.wire.kalium.logic.data.user.UserRepository
 import com.wire.kalium.common.functional.fold
 import com.wire.kalium.common.logger.kaliumLogger
+import com.wire.kalium.logic.di.account.AccountScope
 import com.wire.kalium.util.KaliumDispatcher
 import com.wire.kalium.util.KaliumDispatcherImpl
 import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.withContext
 
 /**
@@ -33,6 +35,7 @@ public interface RefreshUsersWithoutMetadataUseCase {
 }
 
 @Inject
+@SingleIn(AccountScope::class)
 internal class RefreshUsersWithoutMetadataUseCaseImpl(
     private val userRepository: UserRepository,
     private val dispatchers: KaliumDispatcher = KaliumDispatcherImpl

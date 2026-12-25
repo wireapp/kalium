@@ -34,6 +34,7 @@ import com.wire.kalium.logic.data.event.Event
 import com.wire.kalium.logic.data.message.PersistMessageUseCase
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.data.user.UserRepository
+import com.wire.kalium.logic.di.account.AccountScope
 import com.wire.kalium.logic.di.account.SelfUserId
 import com.wire.kalium.logic.featureFlags.KaliumConfigs
 import com.wire.kalium.logic.sync.receiver.handler.legalhold.LegalHoldHandler
@@ -41,6 +42,7 @@ import com.wire.kalium.logic.util.createEventProcessingLogger
 import com.wire.kalium.persistence.dao.message.LocalId
 import com.wire.kalium.util.serialization.toJsonElement
 import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 
 internal interface MemberJoinEventHandler {
     suspend fun handle(
@@ -51,6 +53,7 @@ internal interface MemberJoinEventHandler {
 
 @Suppress("LongParameterList")
 @Inject
+@SingleIn(AccountScope::class)
 internal class MemberJoinEventHandlerImpl(
     private val conversationRepository: ConversationRepository,
     private val userRepository: UserRepository,

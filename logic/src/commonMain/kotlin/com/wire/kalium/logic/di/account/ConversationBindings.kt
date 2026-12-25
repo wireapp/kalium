@@ -81,6 +81,7 @@ import com.wire.kalium.persistence.dao.message.MessageDAO
 import dev.zacsweers.metro.BindingContainer
 import dev.zacsweers.metro.Binds
 import dev.zacsweers.metro.Provides
+import dev.zacsweers.metro.SingleIn
 
 @BindingContainer
 internal interface ConversationBindings {
@@ -114,6 +115,7 @@ internal interface ConversationBindings {
 
     companion object {
         @Provides
+        @SingleIn(AccountScope::class)
         fun newGroupConversationSystemMessagesCreator(
             persistMessage: PersistMessageUseCase,
             selfTeamIdProvider: SelfTeamIdProvider,
@@ -123,6 +125,7 @@ internal interface ConversationBindings {
             NewGroupConversationSystemMessagesCreatorImpl(persistMessage, selfTeamIdProvider, qualifiedIdMapper, selfUserId)
 
         @Provides
+        @SingleIn(AccountScope::class)
         fun conversationMessageTimerEventHandler(
             conversationDAO: ConversationDAO,
             messageDAO: MessageDAO,

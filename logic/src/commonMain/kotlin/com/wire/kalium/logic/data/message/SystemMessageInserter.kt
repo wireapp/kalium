@@ -25,9 +25,11 @@ import com.wire.kalium.logic.data.conversation.mlsEpochWarningMessage
 import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.id.GroupID
 import com.wire.kalium.logic.data.user.UserId
+import com.wire.kalium.logic.di.account.AccountScope
 import com.wire.kalium.logic.di.account.SelfUserId
 import com.wire.kalium.persistence.dao.message.LocalId
 import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlin.uuid.Uuid
 import kotlin.time.Clock
 import kotlin.time.Instant
@@ -64,6 +66,7 @@ internal interface SystemMessageInserter {
 }
 
 @Inject
+@SingleIn(AccountScope::class)
 internal class SystemMessageInserterImpl(
     @SelfUserId private val selfUserId: UserId,
     private val persistMessage: PersistMessageUseCase

@@ -30,8 +30,10 @@ import com.wire.kalium.logic.data.client.ClientRepository
 import com.wire.kalium.logic.data.id.CurrentClientIdProvider
 import com.wire.kalium.logic.data.user.SupportedProtocol
 import com.wire.kalium.logic.data.user.UserRepository
+import com.wire.kalium.logic.di.account.AccountScope
 import com.wire.kalium.logic.featureFlags.FeatureSupport
 import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 
 /**
  * Updates the supported protocols of the current user.
@@ -58,6 +60,7 @@ internal fun UpdateSelfUserSupportedProtocolsResult.toEither(): Either<CoreFailu
     }
 
 @Inject
+@SingleIn(AccountScope::class)
 internal class UpdateSelfUserSupportedProtocolsUseCaseImpl(
     private val clientsRepository: ClientRepository,
     private val userRepository: UserRepository,

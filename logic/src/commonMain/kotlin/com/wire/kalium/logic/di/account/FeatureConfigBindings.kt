@@ -42,6 +42,7 @@ import com.wire.kalium.persistence.dao.MetadataDAO
 import dev.zacsweers.metro.BindingContainer
 import dev.zacsweers.metro.Binds
 import dev.zacsweers.metro.Provides
+import dev.zacsweers.metro.SingleIn
 
 /** One handler per backend feature flag. */
 @BindingContainer
@@ -50,60 +51,74 @@ internal interface FeatureConfigBindings {
 
     companion object {
         @Provides
+        @SingleIn(AccountScope::class)
         fun fileSharingConfigHandler(repository: UserConfigRepository): FileSharingConfigHandler =
             FileSharingConfigHandler(repository)
 
         @Provides
+        @SingleIn(AccountScope::class)
         fun classifiedDomainsConfigHandler(repository: UserConfigRepository): ClassifiedDomainsConfigHandler =
             ClassifiedDomainsConfigHandler(repository)
 
         @Provides
+        @SingleIn(AccountScope::class)
         fun conferenceCallingConfigHandler(repository: UserConfigRepository): ConferenceCallingConfigHandler =
             ConferenceCallingConfigHandler(repository)
 
         @Provides
+        @SingleIn(AccountScope::class)
         fun e2EIConfigHandler(repository: UserConfigRepository): E2EIConfigHandler =
             E2EIConfigHandler(repository)
 
         @Provides
+        @SingleIn(AccountScope::class)
         fun appLockConfigHandler(repository: UserConfigRepository): AppLockConfigHandler =
             AppLockConfigHandler(repository)
 
         @Provides
+        @SingleIn(AccountScope::class)
         fun allowedGlobalOperationsHandler(repository: UserConfigRepository): AllowedGlobalOperationsHandler =
             AllowedGlobalOperationsHandler(repository)
 
         @Provides
+        @SingleIn(AccountScope::class)
         fun cellsConfigHandler(repository: UserConfigRepository): CellsConfigHandler =
             CellsConfigHandler(repository)
 
         @Provides
+        @SingleIn(AccountScope::class)
         fun enableUserProfileQRCodeConfigHandler(repository: UserConfigRepository): EnableUserProfileQRCodeConfigHandler =
             EnableUserProfileQRCodeConfigHandler(repository)
 
         @Provides
+        @SingleIn(AccountScope::class)
         fun assetAuditLogConfigHandler(repository: UserConfigRepository): AssetAuditLogConfigHandler =
             AssetAuditLogConfigHandler(repository)
 
         @Provides
+        @SingleIn(AccountScope::class)
         fun preventAdminlessGroupsConfigHandler(repository: UserConfigRepository): PreventAdminlessGroupsConfigHandler =
             PreventAdminlessGroupsConfigHandler(repository)
 
         @Provides
+        @SingleIn(AccountScope::class)
         fun guestRoomConfigHandler(repository: UserConfigRepository, kaliumConfigs: KaliumConfigs): GuestRoomConfigHandler =
             GuestRoomConfigHandler(repository, kaliumConfigs.guestRoomLink)
 
         @Provides
+        @SingleIn(AccountScope::class)
         fun selfDeletingMessagesConfigHandler(
             repository: UserConfigRepository,
             kaliumConfigs: KaliumConfigs,
         ): SelfDeletingMessagesConfigHandler = SelfDeletingMessagesConfigHandler(repository, kaliumConfigs.selfDeletingMessages)
 
         @Provides
+        @SingleIn(AccountScope::class)
         fun meetingsConfigHandler(repository: UserConfigRepository, slowSyncRepository: SlowSyncRepository): MeetingsConfigHandler =
             MeetingsConfigHandler(repository, slowSyncRepository)
 
         @Provides
+        @SingleIn(AccountScope::class)
         fun channelsConfigurationStorage(metadataDAO: MetadataDAO): ChannelsConfigurationStorage =
             ChannelsConfigurationStorage(metadataDAO)
 

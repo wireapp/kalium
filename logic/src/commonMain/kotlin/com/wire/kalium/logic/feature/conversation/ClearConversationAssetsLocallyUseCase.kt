@@ -23,7 +23,9 @@ import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.functional.flatMap
 import com.wire.kalium.logic.data.message.MessageRepository
+import com.wire.kalium.logic.di.account.AccountScope
 import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 
 internal interface ClearConversationAssetsLocallyUseCase {
     /**
@@ -35,6 +37,7 @@ internal interface ClearConversationAssetsLocallyUseCase {
 }
 
 @Inject
+@SingleIn(AccountScope::class)
 internal class ClearConversationAssetsLocallyUseCaseImpl(
     private val messageRepository: MessageRepository,
     private val assetRepository: AssetRepository

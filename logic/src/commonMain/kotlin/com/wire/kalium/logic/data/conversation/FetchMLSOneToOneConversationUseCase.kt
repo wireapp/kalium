@@ -26,16 +26,19 @@ import com.wire.kalium.logic.data.id.toApi
 import com.wire.kalium.logic.data.id.toModel
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.di.MapperProvider
+import com.wire.kalium.logic.di.account.AccountScope
 import com.wire.kalium.logic.di.account.SelfUserId
 import com.wire.kalium.network.api.authenticated.conversation.ConversationMemberDTO
 import com.wire.kalium.network.api.authenticated.conversation.ConversationResponse
 import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 
 internal interface FetchMLSOneToOneConversationUseCase {
     suspend operator fun invoke(transactionContext: CryptoTransactionContext, userId: UserId): Either<CoreFailure, Conversation>
 }
 
 @Inject
+@SingleIn(AccountScope::class)
 internal class FetchMLSOneToOneConversationUseCaseImpl(
     @SelfUserId private val selfUserId: UserId,
     private val conversationRepository: ConversationRepository,

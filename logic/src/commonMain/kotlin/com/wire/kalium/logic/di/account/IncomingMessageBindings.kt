@@ -72,6 +72,7 @@ import com.wire.kalium.persistence.db.UserDatabaseBuilder
 import dev.zacsweers.metro.BindingContainer
 import dev.zacsweers.metro.Binds
 import dev.zacsweers.metro.Provides
+import dev.zacsweers.metro.SingleIn
 import okio.Path.Companion.toPath
 
 /** Decrypting received messages and applying their content. */
@@ -106,7 +107,8 @@ internal interface IncomingMessageBindings {
         ): ProteusMessageUnpacker = ProteusMessageUnpackerImpl(selfUserId, protoContentMapper, idMapper)
 
         @Provides fun messageContentEncoder(): MessageContentEncoder = MessageContentEncoder()
-        @Provides fun validateAssetFileType(): ValidateAssetFileTypeUseCase = ValidateAssetFileTypeUseCaseImpl()
+        @Provides @SingleIn(AccountScope::class) fun validateAssetFileType(): ValidateAssetFileTypeUseCase =
+            ValidateAssetFileTypeUseCaseImpl()
 
         @Provides
         fun nseClearRecovery(database: UserDatabaseBuilder, fileSystem: KaliumFileSystem): NSEClearRecovery =

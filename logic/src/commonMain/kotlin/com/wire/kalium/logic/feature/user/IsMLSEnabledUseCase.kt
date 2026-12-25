@@ -20,8 +20,10 @@ package com.wire.kalium.logic.feature.user
 
 import com.wire.kalium.common.functional.fold
 import com.wire.kalium.logic.configuration.UserConfigRepository
+import com.wire.kalium.logic.di.account.AccountScope
 import com.wire.kalium.logic.featureFlags.FeatureSupport
 import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 
 /**
  * Checks if the current user has enabled MLS support.
@@ -34,6 +36,7 @@ public interface IsMLSEnabledUseCase {
 }
 
 @Inject
+@SingleIn(AccountScope::class)
 internal class IsMLSEnabledUseCaseImpl(
     private val featureSupport: FeatureSupport,
     private val userConfigRepository: UserConfigRepository
