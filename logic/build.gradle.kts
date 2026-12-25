@@ -28,6 +28,7 @@ plugins {
     id("com.wire.kalium.apple-avs-runtime")
     alias(libs.plugins.ksp)
     alias(libs.plugins.mokkery)
+    alias(libs.plugins.metro)
     alias(libs.plugins.skie)
 }
 
