@@ -975,7 +975,7 @@ public class UserSessionScope internal constructor(
         )
     }
 
-    // One per session: its lock keeps a certificate refresh from replacing the PKI hooks during an enrollment.
+    // One per session: its lock keeps a certificate refresh from replacing the PKI hooks of a credential acquisition.
     internal val e2eiRepository: E2EIRepository by lazy {
         E2EIRepositoryImpl(
             authenticatedNetworkContainer.e2eiApi,
