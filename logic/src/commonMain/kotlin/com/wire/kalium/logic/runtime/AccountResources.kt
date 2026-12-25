@@ -49,7 +49,7 @@ internal class AccountResources(
     suspend fun <T> failNetworkRequests(block: suspend () -> T): T = network.value.failRequests(block)
 }
 
-/** The account graph hands out one [Lazy] per object it keeps, so this sees an object that anyone else created. */
+/** Sees an object that anyone else created, as long as Metro does not break a cycle at it. `AccountGraphTest` checks that. */
 internal inline fun <T> Lazy<T>.ifCreated(block: (T) -> Unit) {
     if (isInitialized()) block(value)
 }

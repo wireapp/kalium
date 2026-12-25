@@ -71,7 +71,6 @@ internal interface ClientRepository {
     @DelicateKaliumApi("This function is not cached use CurrentClientIdProvider instead")
     suspend fun currentClientId(): Either<CoreFailure, ClientId>
     suspend fun clearCurrentClientId(): Either<CoreFailure, Unit>
-    suspend fun persistRetainedClientId(clientId: ClientId): Either<CoreFailure, Unit>
     suspend fun retainedClientId(): Either<CoreFailure, ClientId>
     suspend fun clearRetainedClientId(): Either<CoreFailure, Unit>
     suspend fun clearClientHasConsumableNotifications(): Either<CoreFailure, Unit>
@@ -147,9 +146,6 @@ internal class ClientDataSource(
 
     override suspend fun persistClientId(clientId: ClientId): Either<CoreFailure, Unit> =
         wrapStorageRequest { clientRegistrationStorage.setRegisteredClientId(clientId.value) }
-
-    override suspend fun persistRetainedClientId(clientId: ClientId): Either<CoreFailure, Unit> =
-        wrapStorageRequest { clientRegistrationStorage.setRetainedClientId(clientId.value) }
 
     override suspend fun clearCurrentClientId(): Either<CoreFailure, Unit> =
         wrapStorageRequest { clientRegistrationStorage.clearRegisteredClientId() }

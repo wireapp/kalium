@@ -187,20 +187,6 @@ class ClientRepositoryTest {
     }
 
     @Test
-    fun givenAClientId_whenPersistingRetainedClientId_thenTheStorageShouldBeCalledWithRightParameter() = runTest {
-        val clientId = CLIENT_ID
-
-        val (arrangement, clientRepository) = Arrangement()
-            .arrange()
-
-        clientRepository.persistRetainedClientId(clientId)
-
-        verifySuspend(VerifyMode.atLeast(1)) {
-            arrangement.clientRegistrationStorage.setRetainedClientId(clientId.value)
-        }
-    }
-
-    @Test
     fun givenClientIdAndAPassword_whenGettingDeletingClientFail_thenTheErrorIsPropagated() = runTest {
         val param = DeleteClientParam("password", CLIENT_ID)
 

@@ -28,7 +28,6 @@ import com.wire.kalium.logic.data.client.ProteusClientProvider
 import com.wire.kalium.logic.data.conversation.FetchConversationUseCase
 import com.wire.kalium.logic.data.conversation.resetMLSConversation.ResetMLSConversationUseCase
 import com.wire.kalium.logic.data.e2ei.E2EIRepository
-import com.wire.kalium.logic.data.id.CurrentClientIdProvider
 import com.wire.kalium.logic.data.id.FederatedIdMapper
 import com.wire.kalium.logic.data.id.QualifiedIdMapper
 import com.wire.kalium.logic.data.mlspublickeys.MLSPublicKeysRepository
@@ -168,7 +167,6 @@ public class UserSessionScope internal constructor(inputs: AccountInputs) : Coro
 
     internal val pushTokenRepository: PushTokenRepository get() = graph.pushTokenRepository
     internal val clientRepository: ClientRepository get() = graph.clientRepository
-    internal val clientIdProvider: CurrentClientIdProvider get() = graph.clientIdProvider
     internal val syncStateObserver: SyncStateObserver get() = graph.syncStateObserver
 
     @Deprecated("Use syncStateObserver instead", ReplaceWith("syncStateObserver"))

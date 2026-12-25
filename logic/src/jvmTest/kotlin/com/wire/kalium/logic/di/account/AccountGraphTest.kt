@@ -103,6 +103,24 @@ class AccountGraphTest {
     }
 
     @Test
+    fun givenObjectsThatOthersCreated_whenStoppingOrClosing_thenTheRuntimeSeesAllOfThem() = runTest {
+        storeAccount()
+        val graph = createGraph()
+        val runtime = graph.runtime
+
+        runtime.backgroundWork.value
+        graph.callManager
+        graph.sendMultipartMessage
+
+        assertEquals(emptyList(), (runtime.unusedLazies() + runtime.resources.unusedLazies()))
+    }
+
+    private fun Any.unusedLazies(): List<String> = javaClass.declaredFields
+        .filter { it.type == Lazy::class.java }
+        .filterNot { field -> field.isAccessible = true; (field.get(this) as Lazy<*>).isInitialized() }
+        .map { it.name }
+
+    @Test
     fun givenTheBackgroundWork_whenCreatingIt_thenItWaitsToBeStarted() = runTest {
         storeAccount()
 

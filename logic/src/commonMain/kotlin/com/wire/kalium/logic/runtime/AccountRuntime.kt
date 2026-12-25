@@ -41,7 +41,7 @@ internal class AccountRuntime(
     private val syncExecutor: Lazy<SyncExecutorImpl>,
     private val cells: Lazy<CellsScope>,
     private val callManager: Lazy<CallManager>,
-    private val resources: AccountResources,
+    val resources: AccountResources,
 ) {
     /** Starts the work that runs for as long as the user is logged in. Call it once. */
     fun start() {

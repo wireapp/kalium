@@ -17,12 +17,9 @@
  */
 package com.wire.kalium.logic.feature.search
 
-import co.touchlab.stately.concurrency.AtomicReference
 import com.wire.kalium.logic.data.session.SessionRepository
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.common.functional.fold
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 
 public class FederatedSearchParser internal constructor(
     private val sessionRepository: SessionRepository,
@@ -32,23 +29,8 @@ public class FederatedSearchParser internal constructor(
         Regex(DOMAIN_REGEX)
     }
 
-    private val cachedIsFederationEnabled = AtomicReference<Boolean?>(null)
-    private val mutex = Mutex()
-
     public suspend operator fun invoke(searchQuery: String, isOtherDomainAllowed: Boolean): Result {
-
-        val isFederated = cachedIsFederationEnabled.get()
-            ?: mutex.withLock {
-
-                cachedIsFederationEnabled.get() ?: run {
-                    val result = sessionRepository.isFederated(selfUserId).fold(
-                        { false },
-                        { it }
-                    )
-                    cachedIsFederationEnabled.set(result)
-                    result
-                }
-            }
+        val isFederated = sessionRepository.isFederated(selfUserId).fold({ false }, { it })
 
         return when {
             !isFederated || !isOtherDomainAllowed -> Result(searchQuery, selfUserId.domain)
