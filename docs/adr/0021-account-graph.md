@@ -24,11 +24,13 @@ Split the session into three parts:
   [Metro](https://zacsweers.github.io/metro/) dependency graph, checked at compile time: a missing or duplicate
   binding fails the build. An object is created on first use, so creating the graph starts nothing.
 - **`UserSessionScope` and the feature scopes** stay the public API. They only expose objects from the graph.
-- **`AccountRuntime`** (internal) starts and stops the account's background work, in a fixed order. It arrives later on
-  this branch. Until then `UserSessionScope` starts and stops that work.
+- **`AccountRuntime`** (internal, `com.wire.kalium.logic.runtime`) starts, pauses, stops and closes the account.
+
+`UserSessionScope` creates the graph and starts the runtime. The session provider of each platform stops and closes it.
 
 `AccountInputs` lists everything the graph needs from outside the account. The graph is declared once, in common
-code. Platform-specific inputs are `expect` types or nullable, so no platform needs its own graph.
+code. Platform-specific inputs are `expect` types or nullable, so no platform needs its own graph. A public scope that exists on one platform only, such as the
+legacy Android backup, belongs in that platform's `PlatformScopes`.
 
 ### Bindings
 
@@ -39,10 +41,24 @@ code. Platform-specific inputs are `expect` types or nullable, so no platform ne
 - A type with several meanings gets a qualifier or its own type. User and conversation IDs are the same Kotlin type,
   so the account's own ID is `@SelfUserId`.
 - Building an object never starts work. An object with background work has a `start()`, or a suspending function that its
-  owner launches. `AccountGraphTest` checks this for the main ones.
-- A real cycle is broken with `Lazy` at the one edge that is used later, not during construction.
+  owner launches.
+- `Lazy` is for a real cycle, at the one edge that is used later, and for an object that may never be needed, such as
+  the call manager.
 - Constructor defaults are for tests. The build requires a binding for every parameter; one that should keep its default
   in production is marked `@OptionalBinding`.
+
+`AccountGraphRulesTest` fails when an injected class holds state without being scoped, and `AccountGraphTest` when
+creating the graph or the background work starts something.
+
+### Starting and stopping
+
+- `AccountRuntime.start()` starts the `*BackgroundWork` classes, one per area. To add a job, inject it into the class of
+  its area and start it there. Jobs run independently, and sync starts last.
+- `stopWork()` cancels the account's job first, then waits a limited time for uploads, workers and calls to end.
+- `close()` stops the work, then closes the crypto clients, the network and the database, in that order. Workers may hold
+  a crypto transaction, and a transaction may be sending a request.
+- Stopping and closing never create an object. The graph has one `Lazy` per scoped object, so `isInitialized()` tells
+  whether anyone has used it.
 
 ### Writing a feature scope
 
@@ -72,9 +88,8 @@ as a binding, so such a function on a scope must not have side effects.
 
 ## Consequences
 
-- The code moves area by area. What has not moved yet is still wired in `UserSessionScope` and reads from the graph.
-  `UnmigratedAccountParts` lists the few objects the graph needs from there, and goes away once they have moved. They are
-  injected as `Lazy`, because the session may still be under construction.
+- `UserSessionScope` contains no wiring. `CellsScope` still builds its own objects, because `:domain:cells` does not
+  use Metro; the graph owns the one instance.
 - Metro is a compiler plugin and moves with Kotlin. Kotlin 2.5.0 needs Metro 1.6.0 or later. wire-android and
   wire-prism include this build and use Metro themselves, so all three upgrade Kotlin and Metro in step.
 - The Metro runtime becomes a dependency of `:logic`.

@@ -42,6 +42,8 @@ import com.wire.kalium.userstorage.di.DatabaseStorageType
 import com.wire.kalium.userstorage.di.PlatformUserStorageProperties
 import com.wire.kalium.userstorage.di.PlatformUserStorageProvider
 import dev.zacsweers.metro.createGraphFactory
+import kotlinx.coroutines.withContext
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CoroutineScope
@@ -55,7 +57,6 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
-import kotlin.test.assertSame
 
 class AccountGraphTest {
     private val userId = UserId("account-graph", "example.com")
@@ -76,44 +77,36 @@ class AccountGraphTest {
     }
 
     @Test
-    fun givenNoObjectIsRead_whenCreatingTheGraph_thenNothingIsOpenedOrStarted() {
-        createGraph()
+    fun givenAnAccountThatWasNeverStarted_whenClosingIt_thenNothingWasEverOpened() = runTest {
+        val cryptoPaths = mutableListOf<String>()
+        val graph = createGraph(RecordingRootPathsProvider(root.absolutePath, cryptoPaths))
+
+        graph.runtime.close()
 
         assertNull(storageProvider.get(userId))
         assertNull(networkProvider.get(UserIdDTO(userId.value, userId.domain)))
-        assertEquals(0, accountScope.coroutineContext.job.children.count())
+        assertTrue(cryptoPaths.isEmpty())
+        assertFalse(graph.cells.isInitialized())
     }
 
     @Test
-    fun givenAnObjectWithState_whenReadingItTwice_thenItIsTheSameInstance() = runTest {
+    fun givenObjectsThatTheAppOpened_whenClosingTheAccount_thenTheyAreClosed() = runTest {
         storeAccount()
         val graph = createGraph()
+        val database = graph.userStorage.database
+        val cells = graph.cells.value
 
-        listOf<AccountGraph.() -> Any>(
-            { userStorage }, { sessionManager }, { authenticatedNetworkContainer }, { logger },
-            { clientIdProvider }, { selfTeamIdProvider }, { proteusClientProvider }, { mlsClientProvider },
-            { epochChangesObserver }, { mlsPublicKeysRepository }, { e2eiRepository },
-            { x509CredentialAcquisitionConfigProvider }, { mlsConversationRepository }, { conversationFolderRepository },
-            { conversationRepository }, { userRepository }, { userConfigRepository }, { clientRepository }, { legalHoldHandler },
-            { notificationEventsManager }, { slowSyncRepository }, { incrementalSyncRepository }, { syncStateObserver.value },
-            { syncExecutor }, { keyPackageManager }, { pendingProposalScheduler }, { isClientAsyncNotificationsCapableProvider },
-            { pendingOneOnOneResolutions }, { eventRepository }, { eventProcessor }, { localEventManager },
-            { ephemeralMessageDeletionHandler }, { confirmationDeliveryHandler }, { typingIndicatorIncomingRepository },
-            { assetRepository }, { meetingRepository }, { sendTextMessage }, { notificationAlerts }, { pushTokenRepository },
-            { resetMLSKeyPackages },
-        ).forEach { read -> assertSame(graph.read(), graph.read()) }
+        withContext(Dispatchers.Default) { graph.runtime.close() }
+
+        assertTrue(cells.coroutineContext.job.isCompleted)
+        assertTrue(database.isClosed)
     }
 
     @Test
-    fun givenObjectsWithBackgroundWork_whenReadingThem_thenTheyWaitToBeStarted() = runTest {
+    fun givenTheBackgroundWork_whenCreatingIt_thenItWaitsToBeStarted() = runTest {
         storeAccount()
-        val graph = createGraph()
 
-        listOf<AccountGraph.() -> Any>(
-            { syncStateObserverWork }, { legalHoldHandler }, { keyPackageManager }, { pendingProposalScheduler },
-            { isClientAsyncNotificationsCapableProvider }, { syncExecutor }, { pendingOneOnOneResolutions }, { localEventManager },
-            { eventProcessor }, { ephemeralMessageDeletionHandler }, { confirmationDeliveryHandler }, { pendingDeliveryWorker },
-        ).forEach { read -> graph.read() }
+        createGraph().runtime.backgroundWork.value
 
         assertEquals(0, accountScope.coroutineContext.job.children.count())
     }
@@ -136,7 +129,6 @@ class AccountGraphTest {
     private fun createGraph(rootPathsProvider: RootPathsProvider = logic.rootPathsProvider): AccountGraph = createGraphFactory<AccountGraph.Factory>().create(
         AccountInputs(
             userId = userId,
-            coroutineScope = accountScope,
             userAgent = UserAgent("account-graph-test"),
             kaliumConfigs = configs,
             clientConfig = ClientConfigImpl(),
@@ -154,9 +146,9 @@ class AccountGraphTest {
             syncShutdownCoordinator = logic.syncShutdownCoordinator,
             userSessionScopeProvider = logic.userSessionScopeProvider.value,
             logoutCallback = logic.logoutCallbackManager,
-            resourceAccess = null,
             coreCryptoCentralFactory = { _, _ -> error("Not expected to open CoreCrypto") },
         ),
+        coroutineScope = accountScope,
     )
 
     private suspend fun storeAccount() {

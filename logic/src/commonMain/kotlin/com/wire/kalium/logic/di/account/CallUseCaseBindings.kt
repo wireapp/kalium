@@ -192,7 +192,8 @@ internal interface CallUseCaseBindings {
 
         @Provides fun turnLoudSpeakerOff(mediaManager: MediaManagerService): TurnLoudSpeakerOffUseCase =
             TurnLoudSpeakerOffUseCase(mediaManager)
-        @Provides fun turnLoudSpeakerOn(mediaManager: MediaManagerService): TurnLoudSpeakerOnUseCase = TurnLoudSpeakerOnUseCase(mediaManager)
+        @Provides fun turnLoudSpeakerOn(mediaManager: MediaManagerService): TurnLoudSpeakerOnUseCase =
+            TurnLoudSpeakerOnUseCase(mediaManager)
         @Provides fun observeSpeaker(mediaManager: MediaManagerService): ObserveSpeakerUseCase = ObserveSpeakerUseCase(mediaManager)
 
         @Provides fun observeAskCallFeedback(listener: EndCallResultListener): ObserveAskCallFeedbackUseCase =

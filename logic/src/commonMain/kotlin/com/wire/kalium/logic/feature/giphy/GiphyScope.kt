@@ -2,7 +2,6 @@
 
 package com.wire.kalium.logic.feature.giphy
 
-
 /**
  * GIF search and sending through the backend's Giphy proxy.
  * Search requests go through the Wire backend; GIF files load directly from Giphy's CDN.
