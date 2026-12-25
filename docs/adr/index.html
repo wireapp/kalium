@@ -1682,10 +1682,13 @@ a dependency with a deferred one are skipped.</p>
 payload can cross the gap: Text, Knock, Location, Asset, Composite, Poll, Multipart,
 Ignored and Unknown content, or Creation, System, Profiles, DecryptionFailure,
 Proposal and ClearProposalTimer payloads. Any other payload, or a non-isolatable
-notification, is an ordering barrier and stops the scan. Results stay <code>SUCCESS</code>
-and silent:</p>
+notification, is an ordering barrier and stops the scan. Results stay <code>SUCCESS</code>.
+While the target is left pending and there is no other message alert to show, the
+result asks for a generic alert, except for <code>DEFERRED_MUTED_CONVERSATION</code>:</p>
 <ul>
 <li><code>DEFERRED_CONVERSATION</code>: the target was deferred or skipped.</li>
+<li><code>DEFERRED_MUTED_CONVERSATION</code>: the same, but every conversation of the target is
+muted or allows only mentions and replies.</li>
 <li><code>DEFERRED_ORDERING_BARRIER</code>: the scan stopped at a barrier, or the target was
 already processed while other rows remain pending.</li>
 <li><code>DEFERRED_PRESENTATION_POLICY</code>: the target was processed after a deferral. Alert
