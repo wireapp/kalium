@@ -55,7 +55,8 @@ work starts something.
 
 ### Starting and stopping
 
-- `AccountRuntime.start()` starts the `*BackgroundWork` classes, one per area. To add a job, inject it into the class of
+- `AccountRuntime.start()` opens the database before anything else, so an account that cannot open it leaves nothing open.
+  Then it starts the `*BackgroundWork` classes, one per area. To add a job, inject it into the class of
   its area, or of `AccountUpkeep` for the account itself, and start it there. Jobs run independently, and sync starts last.
 - `stopWork()` cancels the account's job first, then waits a limited time for uploads, workers and calls to end.
 - `close()` stops the work, then closes the crypto clients, the network and the database, in that order. Workers may hold

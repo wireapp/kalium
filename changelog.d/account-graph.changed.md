@@ -1,6 +1,6 @@
 Kalium builds the shared objects of a session once instead of on every access. Each feature scope of `UserSessionScope` is one instance; a use case without state may still be new on each read, and `:logic` depends on the Metro 1.4.5 runtime.
 
   - ABI: removed three names for sessions from `GlobalKaliumScope` and one for calls from `CallsScope`, which other properties already offer; see Migration. `GlobalKaliumScope.audioNormalizedLoudnessBuilder` is public. `LongWorkScope` and `CellsScope` gained functions marked `@InternalKaliumApi`.
-  - Source: as for ABI. `UserSessionScope.syncManager` is no longer deprecated, because its replacement was never public.
+  - Source: as for ABI. `UserSessionScope.syncManager` is no longer deprecated, because its replacement is no longer public.
   - Behavior: conversation folder changes in one session now run one at a time, because they share one lock. A `LongWorkScope` that an app creates itself reports work only after `startMonitoring()`; `UserSessionScope.longWork` is already started.
   - Migration: replace `GlobalKaliumScope.getSessions` with `session.allSessions`, `getAllSessions` with `session.allSessionsIncludingInvalid`, `observeAllValidSessionsFlow` with `session.allSessionsFlow`, and `CallsScope.allCallsWithSortedParticipants` with `observeEstablishedCallWithSortedParticipants`. Builds that include Kalium must use a Kotlin version supported by Metro 1.4.5. Kotlin 2.5.0 needs Metro 1.6.0 or later.

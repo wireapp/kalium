@@ -111,7 +111,6 @@ class PdfPreviewIntegrationTest {
                 assertEquals(listOf("/v2/n/node/asset"), requests)
             } finally {
                 scope.cancel()
-                scope.downloadHttpClient.close()
             }
         }
     }

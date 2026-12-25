@@ -23,7 +23,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** An app includes these scopes in its Metro graph, which then provides every member of them by its type. */
+/** An app includes these scopes in its Metro graph, which then provides their properties and parameterless functions by type. */
 class AppScopesRulesTest {
     private val production = Konsist.scopeFromProduction()
     private val scopes = production.classes()
@@ -51,7 +51,15 @@ class AppScopesRulesTest {
     /** An app has to choose between these itself. */
     private val sameTypeForDifferentBehaviour = setOf("RecoverMLSConversationsForUserUseCase", "VerifyBackupUseCase")
 
-    private fun KoClassDeclaration.members(): List<Member> = properties(includeNested = false)
-        .filter { !it.hasPrivateModifier && !it.hasOverrideModifier }
-        .map { Member(name, it.name, requireNotNull(it.type) { "$name.${it.name} needs an explicit type" }.name, it.hasInternalModifier) }
+    /** Without overrides: every scope is a `CoroutineScope`, so apps cannot ask for a `CoroutineContext`. */
+    private fun KoClassDeclaration.members(): List<Member> {
+        val properties = properties(includeNested = false)
+            .filter { !it.hasPrivateModifier && !it.hasOverrideModifier }
+            .map { Member(name, it.name, requireNotNull(it.type) { "$name.${it.name} needs an explicit type" }.name, it.hasInternalModifier) }
+        val functions = functions(includeNested = false, includeLocal = false)
+            .filter { !it.hasPrivateModifier && !it.hasOverrideModifier && it.parameters.isEmpty() }
+            .mapNotNull { function -> function.returnType?.let { Member(name, function.name, it.name, function.hasInternalModifier) } }
+            .filter { it.type != "Unit" }
+        return properties + functions
+    }
 }
