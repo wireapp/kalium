@@ -138,14 +138,15 @@ internal class ClientDAOImpl internal constructor(
 
     override suspend fun insertClientsAndRemoveRedundant(clients: List<InsertClientParam>) = withContext(writeDispatcher.value) {
         clientsQueries.transaction {
-            clients.groupBy { it.userId }.forEach { (userId, clientsList) ->
+            val anyUserChanged = clients.groupBy { it.userId }.map { (userId, clientsList) ->
                 val anyInsertedOrModified = clientsList.map { client -> insert(client) }.any { it }
                 clientsQueries.deleteClientsOfUserExcept(userId, clientsList.map { it.id })
                 val anyDeleted = clientsQueries.selectChanges().awaitAsOne() > 0
-                if (rollbackUnchangedUpserts && !anyInsertedOrModified && !anyDeleted) {
-                    // rollback the transaction if no changes were made so that it doesn't notify other queries if not needed
-                    this.rollback()
-                }
+                anyInsertedOrModified || anyDeleted
+            }.any { it }
+            if (rollbackUnchangedUpserts && !anyUserChanged) {
+                // rollback the transaction if no changes were made so that it doesn't notify other queries if not needed
+                this.rollback()
             }
         }
     }
