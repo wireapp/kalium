@@ -513,6 +513,22 @@ class UserDAOImpl internal constructor(
         }
     }
 
+    override suspend fun getUnlinkedOneOnOnePeers(selfId: UserIDEntity): List<UnlinkedOneOnOneEntity> =
+        withContext(readDispatcher.value) {
+            userQueries.selectUnlinkedOneOnOnePeers(selfId).awaitAsList()
+                .map { UnlinkedOneOnOneEntity(it.conversation_id, it.peer_id, it.peer_blocked) }
+        }
+
+    override suspend fun linkOneOnOnePeers(peers: Map<ConversationIDEntity, UserIDEntity>) =
+        withContext(writeDispatcher.value) {
+            userQueries.transaction {
+                peers.forEach { (conversationId, peerId) ->
+                    userQueries.insertOneOnOnePeerMember(peerId, conversationId)
+                    userQueries.setOneOnOneConversationIdIfNotSet(conversationId, peerId)
+                }
+            }
+        }
+
     override suspend fun upsertConnectionStatuses(userStatuses: Map<QualifiedIDEntity, ConnectionEntity.State>) {
         withContext(writeDispatcher.value) {
             userQueries.transaction {

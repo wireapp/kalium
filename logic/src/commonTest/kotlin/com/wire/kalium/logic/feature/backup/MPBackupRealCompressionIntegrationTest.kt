@@ -24,6 +24,7 @@ import com.wire.kalium.common.functional.right
 import com.wire.kalium.logic.data.MockConversation
 import com.wire.kalium.logic.data.asset.KaliumFileSystem
 import com.wire.kalium.logic.data.backup.BackupRepository
+import com.wire.kalium.logic.data.backup.UnlinkedOneOnOne
 import com.wire.kalium.logic.data.backup.PagedData
 import com.wire.kalium.logic.data.conversation.Conversation
 import com.wire.kalium.logic.data.id.ConversationId
@@ -33,6 +34,7 @@ import com.wire.kalium.logic.data.message.mention.MessageMention
 import com.wire.kalium.logic.data.message.reaction.MessageReactionWithUsers
 import com.wire.kalium.logic.data.message.reaction.MessageReactions
 import com.wire.kalium.logic.data.user.OtherUser
+import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.data.user.UserRepository
 import com.wire.kalium.logic.feature.backup.provider.MPBackupExporterProviderImpl
 import com.wire.kalium.logic.feature.backup.provider.MPBackupImporterProviderImpl
@@ -216,6 +218,7 @@ class MPBackupRealCompressionIntegrationTest {
         waitUntilSyncLive = {},
         refreshConversationsWithoutMetadata = mock<RefreshConversationsWithoutMetadataUseCase>(mode = MockMode.autoUnit),
         backupRepository = backupRepository,
+        userRepository = mock<UserRepository>(),
         kaliumFileSystem = kaliumFileSystem,
         backupImporterProvider = MPBackupImporterProviderImpl(fileSystem),
         dispatchers = dispatchers,
@@ -259,6 +262,9 @@ class MPBackupRealCompressionIntegrationTest {
             insertedMessages += messages
             return Unit.right()
         }
+
+        override suspend fun getUnlinkedOneOnOnes(): Either<CoreFailure, List<UnlinkedOneOnOne>> = emptyList<UnlinkedOneOnOne>().right()
+        override suspend fun linkOneOnOnePeers(peers: Map<ConversationId, UserId>): Either<CoreFailure, Unit> = Unit.right()
 
         override suspend fun insertReactions(reactions: List<MessageReactions>): Either<CoreFailure, Unit> {
             insertedReactions += reactions

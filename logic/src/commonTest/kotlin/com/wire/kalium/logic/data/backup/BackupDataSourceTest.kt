@@ -2,7 +2,11 @@ package com.wire.kalium.logic.data.backup
 
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.logic.data.MockConversation
+import com.wire.kalium.logic.data.conversation.Conversation
+import com.wire.kalium.logic.data.id.toDao
+import com.wire.kalium.persistence.dao.conversation.ConversationFilterEntity
 import com.wire.kalium.logic.framework.TestTeam
+import com.wire.kalium.persistence.dao.ConnectionEntity
 import com.wire.kalium.persistence.dao.QualifiedIDEntity
 import com.wire.kalium.logic.data.id.QualifiedID
 import com.wire.kalium.logic.data.message.Message
@@ -12,6 +16,7 @@ import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.framework.TestMessage
 import com.wire.kalium.logic.framework.TestUser
 import com.wire.kalium.persistence.TestUserDatabase
+import com.wire.kalium.persistence.dao.member.MemberEntity
 import com.wire.kalium.persistence.dao.UserIDEntity
 import com.wire.kalium.util.time.UNIX_FIRST_DATE
 import kotlinx.coroutines.Dispatchers
@@ -104,6 +109,99 @@ class BackupDataSourceTest {
         // Then
         assertEquals(testMessages.size, result.data.size)
         assertTrue(result.totalPages > 0)
+    }
+
+    @Test
+    fun givenRestoredOneOnOneWithDeletedPeer_whenLinkingTwice_thenChatIsListedOnceWithThatPeer() = runTest {
+        val peer = createTestUser("peer").copy(deleted = true)
+        val chat = createTestConversation("chat").copy(type = Conversation.Type.OneOnOne, name = "")
+        subject.insertUsers(listOf(peer))
+        subject.insertConversations(listOf(chat))
+        subject.insertMessages(listOf(createTestMessage(chat.id, "sent", userId), createTestMessage(chat.id, "received", peer.id)))
+
+        val unlinked = assertIs<Either.Right<List<UnlinkedOneOnOne>>>(subject.getUnlinkedOneOnOnes()).value
+        assertEquals(listOf(UnlinkedOneOnOne(chat.id, peer.id, isPeerBlocked = false)), unlinked)
+        repeat(2) { assertIs<Either.Right<Unit>>(subject.linkOneOnOnePeers(mapOf(chat.id to peer.id))) }
+
+        val listed = testDatabase.builder.conversationDAO.getAllConversationDetails(false, ConversationFilterEntity.ONE_ON_ONE).first()
+        assertEquals(listOf(chat.id.toDao()), listed.map { it.id })
+        assertEquals(peer.id.toDao(), listed.single().otherUserId)
+        assertEquals(true, listed.single().userDeleted)
+        assertEquals(emptyList(), assertIs<Either.Right<List<UnlinkedOneOnOne>>>(subject.getUnlinkedOneOnOnes()).value)
+    }
+
+    @Test
+    fun givenRestoredOneOnOneWithBlockedPeer_whenGettingUnlinkedOneOnOnes_thenMarkThePeerBlocked() = runTest {
+        val peer = createTestUser("blocked").copy(deleted = false)
+        val chat = createTestConversation("chat").copy(type = Conversation.Type.OneOnOne, name = "")
+        subject.insertUsers(listOf(peer))
+        subject.insertConversations(listOf(chat))
+        subject.insertMessages(listOf(createTestMessage(chat.id, "received", peer.id)))
+        testDatabase.builder.userDAO.upsertConnectionStatuses(mapOf(peer.id.toDao() to ConnectionEntity.State.BLOCKED))
+
+        assertEquals(
+            listOf(UnlinkedOneOnOne(chat.id, peer.id, isPeerBlocked = true)),
+            assertIs<Either.Right<List<UnlinkedOneOnOne>>>(subject.getUnlinkedOneOnOnes()).value,
+        )
+    }
+
+    @Test
+    fun givenOutgoingOnlyOneOnOneWithSavedMember_whenLinking_thenChatIsListedWithThatMember() = runTest {
+        val peer = createTestUser("peer").copy(deleted = true)
+        val chat = createTestConversation("chat").copy(type = Conversation.Type.OneOnOne, name = "")
+        subject.insertUsers(listOf(peer))
+        subject.insertConversations(listOf(chat))
+        subject.insertMessages(listOf(createTestMessage(chat.id, "sent", userId)))
+        addMember(peer.id, chat.id)
+
+        val unlinked = assertIs<Either.Right<List<UnlinkedOneOnOne>>>(subject.getUnlinkedOneOnOnes()).value
+        assertEquals(listOf(UnlinkedOneOnOne(chat.id, peer.id, isPeerBlocked = false)), unlinked)
+        assertIs<Either.Right<Unit>>(subject.linkOneOnOnePeers(mapOf(chat.id to peer.id)))
+
+        val listed = testDatabase.builder.conversationDAO.getAllConversationDetails(false, ConversationFilterEntity.ONE_ON_ONE).first()
+        assertEquals(listOf(chat.id.toDao()), listed.map { it.id })
+        assertEquals(peer.id.toDao(), listed.single().otherUserId)
+    }
+
+    @Test
+    fun givenMemberThatDisagreesWithSenderOrTwoMembers_whenGettingUnlinkedOneOnOnePeers_thenSkipThem() = runTest {
+        val member = createTestUser("member").copy(deleted = true)
+        val sender = createTestUser("sender").copy(deleted = true)
+        val oneOnOne = createTestConversation("one-on-one").copy(type = Conversation.Type.OneOnOne, name = "")
+        val memberAndOtherSender = oneOnOne.copy(id = QualifiedID("member-and-other-sender", userId.domain))
+        val twoMembers = oneOnOne.copy(id = QualifiedID("two-members", userId.domain))
+        subject.insertUsers(listOf(member, sender))
+        subject.insertConversations(listOf(memberAndOtherSender, twoMembers))
+        subject.insertMessages(listOf(createTestMessage(memberAndOtherSender.id, "other", sender.id)))
+        addMember(member.id, memberAndOtherSender.id)
+        addMember(member.id, twoMembers.id)
+        addMember(sender.id, twoMembers.id)
+
+        assertEquals(emptyList(), assertIs<Either.Right<List<UnlinkedOneOnOne>>>(subject.getUnlinkedOneOnOnes()).value)
+    }
+
+    @Test
+    fun givenGroupTwoSendersOrLinkedPeer_whenGettingUnlinkedOneOnOnePeers_thenSkipThem() = runTest {
+        val first = createTestUser("first").copy(deleted = true)
+        val second = createTestUser("second").copy(deleted = true)
+        val linked = createTestUser("linked").copy(deleted = true)
+        val group = createTestConversation("group")
+        val twoSenders = createTestConversation("two-senders").copy(type = Conversation.Type.OneOnOne, name = "")
+        val older = twoSenders.copy(id = QualifiedID("older", userId.domain))
+        val current = twoSenders.copy(id = QualifiedID("current", userId.domain))
+        subject.insertUsers(listOf(first, second, linked))
+        subject.insertConversations(listOf(group, twoSenders, older, current))
+        subject.insertMessages(
+            listOf(
+                createTestMessage(group.id, "group", first.id),
+                createTestMessage(twoSenders.id, "first", first.id),
+                createTestMessage(twoSenders.id, "second", second.id),
+                createTestMessage(older.id, "older", linked.id),
+            )
+        )
+        testDatabase.builder.userDAO.updateActiveOneOnOneConversation(linked.id.toDao(), current.id.toDao())
+
+        assertEquals(emptyList(), assertIs<Either.Right<List<UnlinkedOneOnOne>>>(subject.getUnlinkedOneOnOnes()).value)
     }
 
     @Test
@@ -324,6 +422,9 @@ class BackupDataSourceTest {
         val restored = subject.getReactions().toList().flatMap { it.data }
         assertEquals(listOf(reactions.single { it.messageId == visible.id }), restored)
     }
+
+    private suspend fun addMember(user: UserId, conversation: QualifiedID) =
+        testDatabase.builder.memberDAO.insertMember(MemberEntity(user.toDao(), MemberEntity.Role.Member), conversation.toDao())
 
     private fun createTestUser(id: String) = TestUser.OTHER.copy(id = UserId(id, userId.domain))
 
