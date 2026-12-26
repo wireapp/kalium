@@ -44,6 +44,7 @@ internal fun OtherUser.toBackupUser() = BackupUser(
     id = id.toBackupQualifiedId(),
     name = name ?: "",
     handle = handle ?: "",
+    activeOneOnOneConversationId = activeOneOnOneConversationId?.toBackupQualifiedId(),
 )
 
 internal fun Conversation.toBackupConversation() = BackupConversation(

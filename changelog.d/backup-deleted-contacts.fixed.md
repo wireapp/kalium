@@ -1,0 +1,1 @@
+Restoring a cross-platform backup now shows one-to-one history with deleted contacts. New backups save the conversation link, and older backups can recover it from a single identifiable incoming sender.

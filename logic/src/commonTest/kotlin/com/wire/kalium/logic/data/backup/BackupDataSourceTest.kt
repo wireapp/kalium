@@ -2,6 +2,9 @@ package com.wire.kalium.logic.data.backup
 
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.logic.data.MockConversation
+import com.wire.kalium.logic.data.conversation.Conversation
+import com.wire.kalium.logic.data.id.toDao
+import com.wire.kalium.logic.feature.backup.RestoredOneOnOnes
 import com.wire.kalium.logic.framework.TestTeam
 import com.wire.kalium.persistence.dao.QualifiedIDEntity
 import com.wire.kalium.logic.data.id.QualifiedID
@@ -13,6 +16,7 @@ import com.wire.kalium.logic.framework.TestMessage
 import com.wire.kalium.logic.framework.TestUser
 import com.wire.kalium.persistence.TestUserDatabase
 import com.wire.kalium.persistence.dao.UserIDEntity
+import com.wire.kalium.persistence.dao.conversation.ConversationFilterEntity
 import com.wire.kalium.util.time.UNIX_FIRST_DATE
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -104,6 +108,68 @@ class BackupDataSourceTest {
         // Then
         assertEquals(testMessages.size, result.data.size)
         assertTrue(result.totalPages > 0)
+    }
+
+    @Test
+    fun givenDeletedPeerWithoutSyncedConversation_whenRestoringTwice_thenOneOnOneHistoryIsVisibleOnce() = runTest {
+        val peer = createTestUser("deleted").copy(deleted = true)
+        val chat = createTestConversation("chat").copy(type = Conversation.Type.OneOnOne, name = "")
+        val received = createTestMessage(chat.id, "received", peer.id)
+        val sent = createTestMessage(chat.id, "sent", userId)
+
+        repeat(2) {
+            subject.insertUsers(listOf(peer))
+            subject.insertConversations(listOf(chat))
+            val links = RestoredOneOnOnes(userId)
+            links.recordUser(peer)
+            links.recordConversation(chat)
+            listOf(sent, received).forEach { message ->
+                links.recordMessage(message)
+                assertIs<Either.Right<Unit>>(subject.insertMessages(listOf(message)))
+            }
+            assertIs<Either.Right<Unit>>(subject.restoreDeletedOneOnOnes(links.resolvedPeers()))
+        }
+
+        assertEquals(setOf(sent.id, received.id), subject.getMessages().first().data.map { it.id }.toSet())
+        val chats = testDatabase.builder.conversationDAO.getAllConversationDetails(false, ConversationFilterEntity.ONE_ON_ONE).first()
+        assertEquals(listOf(chat.id.toDao()), chats.map { it.id })
+        assertEquals(peer.id.toDao(), chats.single().otherUserId)
+        assertEquals(true, chats.single().userDeleted)
+    }
+
+    @Test
+    fun givenExistingChatOrLiveUser_whenRestoring_thenDoNotReplaceMappingsOrAddMembers() = runTest {
+        val deleted = createTestUser("deleted").copy(deleted = true)
+        val live = createTestUser("live").copy(deleted = false)
+        val older = createTestConversation("older").copy(type = Conversation.Type.OneOnOne)
+        val current = older.copy(id = QualifiedID("current", userId.domain))
+        val active = older.copy(id = QualifiedID("active", userId.domain))
+        subject.insertUsers(listOf(deleted, live))
+        subject.insertConversations(listOf(older, current, active))
+        testDatabase.builder.userDAO.updateActiveOneOnOneConversation(deleted.id.toDao(), current.id.toDao())
+
+        assertIs<Either.Right<Unit>>(subject.restoreDeletedOneOnOnes(mapOf(older.id to deleted.id, active.id to live.id)))
+
+        assertEquals(current.id.toDao(), testDatabase.builder.userDAO.getOneOnOnConversationId(deleted.id.toDao()))
+        assertTrue(testDatabase.builder.memberDAO.getConversationMembers(older.id.toDao()).isEmpty())
+        assertTrue(testDatabase.builder.memberDAO.getConversationMembers(active.id.toDao()).isEmpty())
+    }
+
+    @Test
+    fun givenConflictingSendersOrGroup_whenResolvingBackupPeers_thenDoNotGuess() {
+        val first = createTestUser("first")
+        val second = createTestUser("second")
+        val group = createTestConversation("group")
+        val chat = createTestConversation("chat").copy(type = Conversation.Type.OneOnOne)
+        val links = RestoredOneOnOnes(userId)
+        links.recordConversation(group)
+        links.recordConversation(chat)
+        links.recordMessage(createTestMessage(group.id, "group-message", first.id))
+        links.recordMessage(createTestMessage(chat.id, "first", first.id))
+        links.recordMessage(createTestMessage(chat.id, "second", second.id))
+        links.recordMessage(createTestMessage(chat.id, "third", first.id))
+
+        assertTrue(links.resolvedPeers().isEmpty())
     }
 
     @Test

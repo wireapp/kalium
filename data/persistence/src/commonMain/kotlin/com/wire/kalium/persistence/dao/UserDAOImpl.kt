@@ -513,6 +513,18 @@ class UserDAOImpl internal constructor(
         }
     }
 
+    override suspend fun restoreDeletedOneOnOnes(peers: Map<ConversationIDEntity, UserIDEntity>, selfId: UserIDEntity) =
+        withContext(writeDispatcher.value) {
+            userQueries.transaction {
+                peers.forEach { (conversationId, peerId) ->
+                    userQueries.restoreDeletedPeerConversation(conversationId, peerId, selfId)
+                    if (userQueries.selectChanges().awaitAsOne() > 0) {
+                        userQueries.restoreDeletedPeerMember(peerId, conversationId)
+                    }
+                }
+            }
+        }
+
     override suspend fun upsertConnectionStatuses(userStatuses: Map<QualifiedIDEntity, ConnectionEntity.State>) {
         withContext(writeDispatcher.value) {
             userQueries.transaction {
