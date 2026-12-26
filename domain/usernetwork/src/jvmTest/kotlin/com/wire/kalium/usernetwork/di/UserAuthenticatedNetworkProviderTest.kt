@@ -25,7 +25,6 @@ import java.lang.reflect.Proxy
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertNotSame
 import kotlin.test.assertNull
 import kotlin.test.assertSame
@@ -57,88 +56,16 @@ class UserAuthenticatedNetworkProviderTest {
     }
 
     @Test
-    fun givenMultipleProviders_whenGetOrCreateSameUser_thenBehaviorMatchesCompileTimeMode() {
-        val createCount = AtomicInteger(0)
-        val firstProvider = PlatformUserAuthenticatedNetworkProvider()
-        val secondProvider = PlatformUserAuthenticatedNetworkProvider()
+    fun givenTwoProviders_whenOpeningTheSameUser_thenEachKeepsItsOwnApis() {
+        val first = PlatformUserAuthenticatedNetworkProvider()
+        val second = PlatformUserAuthenticatedNetworkProvider()
 
-        val firstApis = firstProvider.getOrCreate(testUserId) {
-            createCount.incrementAndGet()
-            testApis("first")
-        }
-        val secondApis = secondProvider.getOrCreate(testUserId) {
-            createCount.incrementAndGet()
-            testApis("second")
-        }
+        val firstApis = first.getOrCreate(testUserId) { testApis("first") }
+        assertNull(second.remove(testUserId))
+        assertNotSame(firstApis, second.getOrCreate(testUserId) { testApis("second") })
+        assertSame(firstApis, first.get(testUserId))
 
-        if (PROVIDER_CACHE_SCOPE == ProviderCacheScope.GLOBAL) {
-            assertEquals(1, createCount.get())
-            assertSame(firstApis, secondApis)
-            assertSame(firstApis, firstProvider.get(testUserId))
-            assertSame(secondApis, secondProvider.get(testUserId))
-        } else {
-            assertEquals(2, createCount.get())
-            assertNotSame(firstApis, secondApis)
-            assertSame(firstApis, firstProvider.get(testUserId))
-            assertSame(secondApis, secondProvider.get(testUserId))
-        }
-
-        cleanup(firstProvider, secondProvider)
-    }
-
-    @Test
-    fun givenApisRemovedFromAnotherProvider_whenReadingAgain_thenBehaviorMatchesCompileTimeMode() {
-        val createCount = AtomicInteger(0)
-        val firstProvider = PlatformUserAuthenticatedNetworkProvider()
-        val secondProvider = PlatformUserAuthenticatedNetworkProvider()
-
-        val firstApis = firstProvider.getOrCreate(testUserId) {
-            createCount.incrementAndGet()
-            testApis("first")
-        }
-        val removedApis = secondProvider.remove(testUserId)
-        val secondApis = secondProvider.getOrCreate(testUserId) {
-            createCount.incrementAndGet()
-            testApis("second")
-        }
-
-        if (PROVIDER_CACHE_SCOPE == ProviderCacheScope.GLOBAL) {
-            assertSame(firstApis, removedApis)
-            assertEquals(2, createCount.get())
-            assertSame(secondApis, firstProvider.get(testUserId))
-        } else {
-            assertNull(removedApis)
-            assertEquals(2, createCount.get())
-            assertSame(firstApis, firstProvider.get(testUserId))
-            assertNotSame(firstApis, secondApis)
-        }
-
-        cleanup(firstProvider, secondProvider)
-    }
-
-    @Test
-    fun givenGlobalMode_whenMultipleProvidersRaceToCreateSameUser_thenFirstWriterWins() {
-        if (PROVIDER_CACHE_SCOPE != ProviderCacheScope.GLOBAL) {
-            return
-        }
-
-        val firstProvider = PlatformUserAuthenticatedNetworkProvider()
-        val secondProvider = PlatformUserAuthenticatedNetworkProvider()
-        val firstCreatedApis = testApis("first")
-        val secondCreatedApis = testApis("second")
-        var secondCreatorCalled = false
-
-        val firstResult = firstProvider.getOrCreate(testUserId) { firstCreatedApis }
-        val secondResult = secondProvider.getOrCreate(testUserId) {
-            secondCreatorCalled = true
-            secondCreatedApis
-        }
-
-        assertSame(firstCreatedApis, firstResult)
-        assertSame(firstCreatedApis, secondResult)
-        assertFalse(secondCreatorCalled)
-
-        cleanup(firstProvider, secondProvider)
+        cleanup(first, second)
     }
 
     private fun cleanup(vararg providers: UserAuthenticatedNetworkProvider) {

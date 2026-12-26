@@ -57,18 +57,6 @@ make
 
 The libraries are written to `native/libs`.
 
-## Configuration
-
-Kalium uses a few Gradle properties that consumers and contributors may need to set explicitly:
-
-```bash
-./gradlew <task> -Pkalium.providerCacheScope=LOCAL
-```
-
-- `kalium.providerCacheScope` controls provider-level caches. Consumer builds should set it explicitly to `LOCAL` or `GLOBAL`; this repository uses `LOCAL` for standalone builds.
-
-See [contributor setup](docs/CONTRIBUTING.md#build-configuration) for the longer explanation.
-
 ## Project Map
 
 Kalium is split by layer:

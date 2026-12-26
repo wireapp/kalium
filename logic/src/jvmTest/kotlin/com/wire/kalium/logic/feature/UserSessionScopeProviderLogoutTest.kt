@@ -55,40 +55,32 @@ import kotlin.test.assertTrue
 class UserSessionScopeProviderLogoutTest {
 
     @Test
-    fun anotherProvidersWipeInvalidatesTheCachedSession() = runTest {
+    fun wipeInvalidatesTheCachedSession() = runTest {
         // Session release drains with withTimeout; run on a real dispatcher so it is not measured in virtual time.
-        withContext(Dispatchers.Default) { assertWipeInvalidatesOtherProvidersCachedSession() }
+        withContext(Dispatchers.Default) { assertWipeInvalidatesTheCachedSession() }
     }
 
-    private suspend fun assertWipeInvalidatesOtherProvidersCachedSession() {
-        val root = Files.createTempDirectory("shared-wipe").toFile()
-        val userId = UserId("shared-wipe", "example.com")
+    private suspend fun assertWipeInvalidatesTheCachedSession() {
+        val root = Files.createTempDirectory("wipe").toFile()
+        val userId = UserId("wipe", "example.com")
         storeAccount(root, userId)
-        fun newCore() = CoreLogic(root.absolutePath, KaliumConfigs(enableCalling = false, mockedRequests = emptyList()), "wipe-test")
-        val first = newCore()
-        val second = newCore()
+        val logic = CoreLogic(root.absolutePath, KaliumConfigs(enableCalling = false, mockedRequests = emptyList()), "wipe-test")
         try {
-            val owner = first.getSessionScope(userId)
-            val cached = second.getSessionScope(userId)
-            val database = owner.userStorage.database
-            // Only GLOBAL shares the builder. LOCAL providers have independent connections.
-            if (database !== cached.userStorage.database) return
+            val cached = logic.getSessionScope(userId)
+            val database = cached.userStorage.database
             database.metadataDAO.insertValue("old", "test")
             // A database may only be closed once nothing uses it. The cached session itself stays active.
-            listOf(owner, cached).forEach { it.stopBackgroundWork() }
+            cached.stopBackgroundWork()
             assertTrue(cached.coroutineContext.job.isActive)
             assertTrue(database.nuke())
-            assertNull(second.userSessionScopeProvider.value.get(userId))
+            assertNull(logic.userSessionScopeProvider.value.get(userId))
             assertTrue(cached.coroutineContext.job.isCancelled)
-            val replacement = second.getSessionScope(userId)
+            val replacement = logic.getSessionScope(userId)
             assertTrue(cached !== replacement)
-            first.deleteSessionScope(userId)
             assertNull(replacement.userStorage.database.metadataDAO.valueByKey("test"))
         } finally {
-            first.deleteSessionScope(userId)
-            second.deleteSessionScope(userId)
-            first.getGlobalScope().coroutineContext.job.cancel()
-            second.getGlobalScope().coroutineContext.job.cancel()
+            logic.deleteSessionScope(userId)
+            logic.getGlobalScope().coroutineContext.job.cancel()
             root.deleteRecursively()
         }
     }
