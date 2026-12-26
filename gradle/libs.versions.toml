@@ -39,7 +39,7 @@ sqldelightSqljsWorker = "2.3.2"
 # renovate: datasource=npm depName=sql.js
 sqlJs = "1.14.1"
 # renovate: datasource=npm depName=@js-joda/timezone
-jsJodaTimezone = "2.3.0"
+jsJodaTimezone = "2.26.0"
 # renovate: datasource=maven depName=org.threeten:threetenbp
 threetenbp = "1.7.5"
 # renovate: datasource=npm depName=webpack
