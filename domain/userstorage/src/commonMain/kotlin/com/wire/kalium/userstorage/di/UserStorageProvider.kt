@@ -24,64 +24,37 @@ import com.wire.kalium.persistence.db.UserDatabaseBuilder
 
 public data class UserStorage(public val database: UserDatabaseBuilder)
 
-/**
- * Provides in-memory caching for [UserStorage] instances keyed by [UserId].
- *
- * Cache scope is controlled by the shared provider policy [PROVIDER_CACHE_SCOPE]:
- * - [ProviderCacheScope.GLOBAL]: all [UserStorageProvider] instances share one cache map.
- * - [ProviderCacheScope.LOCAL]: each [UserStorageProvider] instance owns a private cache map.
- */
+/** Keeps one open [UserStorage] per account. */
 public abstract class UserStorageProvider {
-    private class Entry(val storage: UserStorage, trackOwners: Boolean) {
-        private val owners = if (trackOwners) mutableSetOf<Any>() else null
-
-        val wasClosed: Boolean get() = owners != null && storage.database.isClosed
-        val isWiping: Boolean get() = owners != null && storage.database.isWiping
-
-        fun acquire(owner: Any) {
-            owners?.add(owner)
-        }
-
-        fun canEvictAfterRelease(owner: Any): Boolean {
-            if (owners == null || wasClosed) return true
-            return owners.remove(owner) && owners.isEmpty()
-        }
+    private class Entry(val storage: UserStorage, private val reopensAfterWipe: Boolean) {
+        val wasClosed: Boolean get() = reopensAfterWipe && storage.database.isClosed
+        val isWiping: Boolean get() = reopensAfterWipe && storage.database.isWiping
     }
 
-    private val owner = Any()
-
-    private companion object {
-        val sharedUserStorageCache: ConcurrentMutableMap<UserId, Entry> = ConcurrentMutableMap()
-    }
-
-    private val providerUserStorageCache: ConcurrentMutableMap<UserId, Entry> =
-        when (PROVIDER_CACHE_SCOPE) {
-            ProviderCacheScope.GLOBAL -> sharedUserStorageCache
-            ProviderCacheScope.LOCAL -> ConcurrentMutableMap()
-        }
+    private val storages = ConcurrentMutableMap<UserId, Entry>()
 
     public fun get(userId: UserId): UserStorage? =
-        providerUserStorageCache[userId]?.takeUnless { it.wasClosed || it.isWiping }?.storage
+        storages[userId]?.takeUnless { it.wasClosed || it.isWiping }?.storage
 
     public fun getOrCreate(
         userId: UserId,
         platformUserStorageProperties: PlatformUserStorageProperties,
         shouldEncryptData: Boolean = true,
         dbInvalidationControlEnabled: Boolean,
-    ): UserStorage = providerUserStorageCache.block { cache ->
+    ): UserStorage = storages.block { cache ->
         val cached = cache[userId]
         val live = cached?.takeUnless { it.wasClosed }
         // Check after observing closure. Never replace the cache entry while nuke is still deleting the file.
         check(cached?.isWiping != true && live?.wasClosed != true) { "The user database is being wiped" }
         val entry = live ?: Entry(
             create(userId, shouldEncryptData, platformUserStorageProperties, dbInvalidationControlEnabled),
-            trackOwners(platformUserStorageProperties)
+            reopensAfterWipe(platformUserStorageProperties)
         ).also { cache[userId] = it }
-        entry.acquire(owner)
         entry.storage
     }
 
-    internal open fun trackOwners(properties: PlatformUserStorageProperties): Boolean = false
+    /** Whether storage that a wipe closed is replaced the next time it is opened. */
+    internal open fun reopensAfterWipe(properties: PlatformUserStorageProperties): Boolean = false
 
     protected abstract fun create(
         userId: UserId,
@@ -90,10 +63,8 @@ public abstract class UserStorageProvider {
         dbInvalidationControlEnabled: Boolean
     ): UserStorage
 
-    // A shared database stays open until its last owner releases it.
-    public fun remove(userId: UserId): UserStorage? = providerUserStorageCache.block { cache ->
-        val entry = cache[userId] ?: return@block null
-        if (entry.canEvictAfterRelease(owner) && !entry.isWiping) cache.remove(userId)?.storage else null
+    public fun remove(userId: UserId): UserStorage? = storages.block { cache ->
+        if (cache[userId]?.isWiping == true) null else cache.remove(userId)?.storage
     }
 }
 

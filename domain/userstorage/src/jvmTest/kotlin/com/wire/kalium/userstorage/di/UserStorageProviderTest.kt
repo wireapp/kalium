@@ -78,154 +78,86 @@ class UserStorageProviderTest {
     }
 
     @Test
-    fun givenMultipleProviders_whenGetOrCreateSameUser_thenBehaviorMatchesCompileTimeMode() {
+    fun givenTwoProviders_whenOpeningTheSameUser_thenEachKeepsItsOwnStorage() {
         val createCount = AtomicInteger(0)
-        val firstProvider = TestUserStorageProvider(createCount)
-        val secondProvider = TestUserStorageProvider(createCount)
+        val first = TestUserStorageProvider(createCount)
+        val second = TestUserStorageProvider(createCount)
+        fun UserStorageProvider.open() = getOrCreate(testUserId, testProperties, false, false)
 
-        val firstStorage = firstProvider.getOrCreate(
-            userId = testUserId,
-            platformUserStorageProperties = testProperties,
-            shouldEncryptData = false,
-            dbInvalidationControlEnabled = false
-        )
-        val secondStorage = secondProvider.getOrCreate(
-            userId = testUserId,
-            platformUserStorageProperties = testProperties,
-            shouldEncryptData = false,
-            dbInvalidationControlEnabled = false
-        )
+        val firstStorage = first.open()
+        assertNull(second.remove(testUserId))
+        assertNotSame(firstStorage, second.open())
+        assertEquals(2, createCount.get())
+        assertSame(firstStorage, first.get(testUserId))
 
-        if (PROVIDER_CACHE_SCOPE == ProviderCacheScope.GLOBAL) {
-            assertEquals(1, createCount.get())
-            assertSame(firstStorage, secondStorage)
-            assertSame(firstStorage, firstProvider.get(testUserId))
-            assertSame(secondStorage, secondProvider.get(testUserId))
-        } else {
-            assertEquals(2, createCount.get())
-            assertNotSame(firstStorage, secondStorage)
-            assertSame(firstStorage, firstProvider.get(testUserId))
-            assertSame(secondStorage, secondProvider.get(testUserId))
-        }
-
-        cleanup(firstProvider, secondProvider)
+        cleanup(first, second)
     }
 
     @Test
-    fun givenStorageRemovedFromAnotherProvider_whenReadingAgain_thenBehaviorMatchesCompileTimeMode() {
-        val createCount = AtomicInteger(0)
-        val firstProvider = TestUserStorageProvider(createCount)
-        val secondProvider = TestUserStorageProvider(createCount)
-
-        val firstStorage = firstProvider.getOrCreate(
-            userId = testUserId,
-            platformUserStorageProperties = testProperties,
-            shouldEncryptData = false,
-            dbInvalidationControlEnabled = false
-        )
-        val removedStorage = secondProvider.remove(testUserId)
-        val secondStorage = secondProvider.getOrCreate(
-            userId = testUserId,
-            platformUserStorageProperties = testProperties,
-            shouldEncryptData = false,
-            dbInvalidationControlEnabled = false
-        )
-
-        if (PROVIDER_CACHE_SCOPE == ProviderCacheScope.GLOBAL) {
-            assertSame(firstStorage, removedStorage)
-            assertEquals(2, createCount.get())
-            assertSame(secondStorage, firstProvider.get(testUserId))
-        } else {
-            assertNull(removedStorage)
-            assertEquals(2, createCount.get())
-            assertSame(firstStorage, firstProvider.get(testUserId))
-            assertNotSame(firstStorage, secondStorage)
-        }
-
-        cleanup(firstProvider, secondProvider)
-    }
-
-    @Test
-    fun onlyTheLastFileStorageOwnerReceivesTheDatabaseForCleanup() = runBlocking {
+    fun removedFileStorageCanBeClosedAndOpenedAgain() = runBlocking {
         val directory = Files.createTempDirectory("user-storage").toFile()
         val properties = PlatformUserStorageProperties(directory.path, DatabaseStorageType.FiledBacked(directory))
-        val first = PlatformUserStorageProvider()
-        val second = PlatformUserStorageProvider()
+        val provider = PlatformUserStorageProvider()
         fun UserStorageProvider.open() = getOrCreate(testUserId, properties, false, false).database
         try {
-            val database = first.open()
-            assertSame(database, first.open())
+            val database = provider.open()
+            assertSame(database, provider.open())
             database.metadataDAO.insertValue("kept", "test")
             assertEquals("kept", database.metadataDAO.valueByKey("test"))
-            val removed = if (PROVIDER_CACHE_SCOPE == ProviderCacheScope.GLOBAL) {
-                assertSame(database, second.open())
-                assertNull(first.remove(testUserId))
-                assertNull(first.remove(testUserId))
-                assertEquals("kept", database.metadataDAO.valueByKey("test"))
-                second.remove(testUserId)
-            } else {
-                first.remove(testUserId)
-            }
-            assertSame(database, removed?.database)
+            assertSame(database, provider.remove(testUserId)?.database)
             database.close()
             assertFailsWith<IllegalStateException> { database.metadataDAO.valueByKey("test") }
             assertFalse(directory.resolve("main.db-wal").exists())
             assertFalse(directory.resolve("main.db-shm").exists())
-            val reopened = first.open()
+            val reopened = provider.open()
             assertNotSame(database, reopened)
             assertEquals("kept", reopened.metadataDAO.valueByKey("test"))
             reopened.nuke()
-            first.remove(testUserId)
+            provider.remove(testUserId)
             assertFalse(directory.resolve("main.db").exists())
         } finally {
-            first.remove(testUserId)?.database?.close()
-            second.remove(testUserId)?.database?.close()
+            provider.remove(testUserId)?.database?.close()
             directory.deleteRecursively()
         }
         Unit
     }
 
     @Test
-    fun wipeInvalidatesSharedStorageEvenWhenAnotherProviderStillOwnsIt() = runBlocking {
+    fun wipeInvalidatesTheCachedStorage() = runBlocking {
         val directory = Files.createTempDirectory("user-storage-wipe").toFile()
         val properties = PlatformUserStorageProperties(directory.path, DatabaseStorageType.FiledBacked(directory))
-        val first = PlatformUserStorageProvider()
-        val second = PlatformUserStorageProvider()
+        val provider = PlatformUserStorageProvider()
         fun UserStorageProvider.open() = getOrCreate(testUserId, properties, false, false).database
         try {
-            val original = first.open()
-            if (PROVIDER_CACHE_SCOPE == ProviderCacheScope.GLOBAL) assertSame(original, second.open())
+            val original = provider.open()
             original.metadataDAO.insertValue("removed", "test")
             original.nuke()
-            assertNull(first.get(testUserId))
-            first.remove(testUserId)
+            assertNull(provider.get(testUserId))
+            provider.remove(testUserId)
 
-            val reopened = first.open()
+            val reopened = provider.open()
             assertNotSame(original, reopened)
             assertFalse(original.nuke())
-            assertNull(second.remove(testUserId))
             assertNull(reopened.metadataDAO.valueByKey("test"))
             reopened.metadataDAO.insertValue("new", "test")
-            assertSame(reopened, first.open())
+            assertSame(reopened, provider.open())
             assertTrue(directory.resolve("main.db").isFile)
         } finally {
-            first.remove(testUserId)?.database?.close()
-            second.remove(testUserId)?.database?.close()
+            provider.remove(testUserId)?.database?.close()
             directory.deleteRecursively()
         }
     }
 
     @Test
-    fun wipeBlocksNewOwnersUntilTheFileIsDeleted() = runBlocking {
+    fun storageCannotBeOpenedUntilTheWipeHasDeletedTheFile() = runBlocking {
         val directory = Files.createTempDirectory("user-storage-drain").toFile()
         val properties = PlatformUserStorageProperties(directory.path, DatabaseStorageType.FiledBacked(directory))
-        val first = PlatformUserStorageProvider()
-        val second = if (PROVIDER_CACHE_SCOPE == ProviderCacheScope.GLOBAL) PlatformUserStorageProvider() else first
+        val provider = PlatformUserStorageProvider()
         fun UserStorageProvider.open() = getOrCreate(testUserId, properties, false, false).database
         val started = CountDownLatch(1)
         val release = CountDownLatch(1)
         try {
-            val database = first.open()
+            val database = provider.open()
             val writer = async(Dispatchers.IO) {
                 database.writeMessageEffects {
                     started.countDown()
@@ -236,19 +168,18 @@ class UserStorageProviderTest {
             val wipe = async(Dispatchers.IO) { database.nuke() }
             try {
                 withTimeout(10_000) { while (!database.isWiping) yield() }
-                assertNull(first.get(testUserId))
-                assertNull(first.remove(testUserId))
-                assertFailsWith<IllegalStateException> { second.open() }
+                assertNull(provider.get(testUserId))
+                assertNull(provider.remove(testUserId))
+                assertFailsWith<IllegalStateException> { provider.open() }
             } finally {
                 release.countDown()
             }
             writer.await()
             assertTrue(wipe.await())
-            assertNotSame(database, second.open())
+            assertNotSame(database, provider.open())
         } finally {
             release.countDown()
-            first.remove(testUserId)?.database?.close()
-            second.remove(testUserId)?.database?.close()
+            provider.remove(testUserId)?.database?.close()
             directory.deleteRecursively()
         }
     }

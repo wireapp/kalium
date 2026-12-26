@@ -77,27 +77,9 @@ SDK source sets and dependencies are unchanged. CI runs the documentation check 
 
 ## Build Configuration
 
-### `kalium.providerCacheScope`
-
-Controls provider-level in-memory cache ownership. Consumer builds should set it explicitly; this repository uses `LOCAL` for standalone builds:
-
-- `LOCAL`: each provider instance owns its cache map
-- `GLOBAL`: provider instances share process-global cache maps
-
-Current consumers:
-
-- `UserStorageProvider`
-- `UserAuthenticatedNetworkProvider`
-
-Use the same flag for any new provider-level cache:
-
-```bash
-./gradlew <task> -Pkalium.providerCacheScope=LOCAL
-```
-
 ### Generated Kotlin sources
 
-Provider cache configuration and receiving compatibility sources use typed, cacheable build tasks.
+Receiving compatibility sources use typed, cacheable build tasks.
 Protobuf generation owns its raw output under `tools/protobuf-codegen/build/`; the protobuf module
 consumes the generated-source artifact and prepares its annotated Kotlin sources under
 `data/protobuf/build/generated/`. Do not move or edit the generator's raw output from another task.
@@ -111,7 +93,7 @@ The JVM compilation graph supports configuration-cache reuse:
 
 Run the same command again to reuse the configured graph. This is a task-specific opt-in: it does not
 claim that all test, reporting, publishing, or native linking tasks support configuration caching.
-A build file or the `kalium.providerCacheScope` property changing should invalidate the relevant state.
+A changed build file should invalidate the relevant state.
 
 ## Testing Notes
 

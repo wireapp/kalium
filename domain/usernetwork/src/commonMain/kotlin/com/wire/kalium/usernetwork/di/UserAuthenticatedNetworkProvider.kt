@@ -24,23 +24,9 @@ import com.wire.kalium.network.networkContainer.AuthenticatedNetworkContainer
 
 public data class UserAuthenticatedNetworkApis(public val container: AuthenticatedNetworkContainer)
 
-/**
- * Provides in-memory caching for [UserAuthenticatedNetworkApis] keyed by [UserId].
- *
- * Cache scope is controlled by the shared provider policy [PROVIDER_CACHE_SCOPE]:
- * - [ProviderCacheScope.GLOBAL]: all [UserAuthenticatedNetworkProvider] instances share one cache map.
- * - [ProviderCacheScope.LOCAL]: each [UserAuthenticatedNetworkProvider] instance owns a private cache map.
- */
+/** Keeps one [UserAuthenticatedNetworkApis] per account. */
 public abstract class UserAuthenticatedNetworkProvider {
-    private companion object {
-        val sharedApisCacheByUserId: ConcurrentMutableMap<UserId, UserAuthenticatedNetworkApis> = ConcurrentMutableMap()
-    }
-
-    private val apisCacheByUserId: ConcurrentMutableMap<UserId, UserAuthenticatedNetworkApis> =
-        when (PROVIDER_CACHE_SCOPE) {
-            ProviderCacheScope.GLOBAL -> sharedApisCacheByUserId
-            ProviderCacheScope.LOCAL -> ConcurrentMutableMap()
-        }
+    private val apisCacheByUserId = ConcurrentMutableMap<UserId, UserAuthenticatedNetworkApis>()
 
     public fun get(userId: UserId): UserAuthenticatedNetworkApis? = apisCacheByUserId[userId]
 
