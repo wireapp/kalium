@@ -79,6 +79,21 @@ internal class VersionApiTest : ApiTest() {
     }
 
     @Test
+    fun givenFederationField_whenFetchingSupportedRemoteVersion_thenMissingDefaultsToTrue() = runTest {
+        listOf(
+            VersionInfoDTOJson.missingFederation to true,
+            VersionInfoDTOJson.notFederated to false,
+        ).forEach { (response, expectedFederation) ->
+            val httpClient = mockUnauthenticatedNetworkClient(responseBody = response.rawJson, statusCode = HttpStatusCode.OK)
+
+            val actual = VersionApiImpl(httpClient, false).fetchApiVersion(Url("https://wire.de"))
+
+            assertIs<NetworkResponse.Success<ServerConfigDTO.MetaData>>(actual)
+            assertEquals(ServerConfigDTO.MetaData(expectedFederation, ApiVersionDTO.Valid(5), "wire.com"), actual.value)
+        }
+    }
+
+    @Test
     fun given404Response_whenFetchingSupportedRemoteVersion_thenResultIsUnknownAndFederationFalse() = runTest {
         val expected = ServerConfigDTO.MetaData(false, ApiVersionDTO.Invalid.Unknown, null)
         val httpClient = mockUnauthenticatedNetworkClient(
