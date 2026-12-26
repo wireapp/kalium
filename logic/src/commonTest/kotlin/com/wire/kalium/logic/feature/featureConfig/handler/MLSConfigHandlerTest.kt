@@ -24,6 +24,7 @@ import com.wire.kalium.logic.data.featureConfig.Status
 import com.wire.kalium.logic.data.mls.CipherSuite
 import com.wire.kalium.logic.data.mls.SupportedCipherSuite
 import com.wire.kalium.logic.data.user.SupportedProtocol
+import com.wire.kalium.logic.feature.client.MLSClientManager
 import com.wire.kalium.logic.feature.user.UpdateSupportedProtocolsAndResolveOneOnOnesUseCase
 import com.wire.kalium.logic.framework.TestUser
 import com.wire.kalium.common.functional.Either
@@ -35,6 +36,7 @@ import dev.mokkery.answering.returns
 import dev.mokkery.everySuspend
 import dev.mokkery.matcher.any
 import dev.mokkery.mock
+import dev.mokkery.verify
 import dev.mokkery.verify.VerifyMode
 import dev.mokkery.verifySuspend
 import kotlinx.coroutines.runBlocking
@@ -258,9 +260,31 @@ class MLSConfigHandlerTest {
         }
     }
 
+    @Test
+    fun givenMLSIsDisabled_whenTeamEnablesItInTheSameSession_thenRegisterTheMLSClient() = runTest {
+        val (arrangement, handler) = arrange {
+            withGetSupportedProtocolsReturning(Either.Right(setOf(SupportedProtocol.PROTEUS)))
+            withUpdateSupportedProtocolsAndResolveOneOnOnesSuccessful()
+            withSetSupportedProtocolsSuccessful()
+            withSetDefaultProtocolSuccessful()
+            withSetMLSEnabledSuccessful()
+        }
+
+        handler.handle(MLS_CONFIG.copy(status = Status.DISABLED), duringSlowSync = true)
+        verify(VerifyMode.not) { arrangement.mlsClientManager.scheduleRegistration() }
+
+        handler.handle(
+            MLS_CONFIG.copy(supportedProtocols = setOf(SupportedProtocol.MLS)),
+            duringSlowSync = false,
+            transactionContext = arrangement.transactionContext
+        )
+        verify(VerifyMode.exactly(1)) { arrangement.mlsClientManager.scheduleRegistration() }
+    }
+
     private class Arrangement(private val block: suspend Arrangement.() -> Unit) :
         CryptoTransactionProviderArrangement by CryptoTransactionProviderArrangementImpl() {
         val userConfigRepository = mock<UserConfigRepository>(mode = MockMode.autoUnit)
+        val mlsClientManager = mock<MLSClientManager>(mode = MockMode.autoUnit)
         val updateSupportedProtocolsAndResolveOneOnOnes = mock<UpdateSupportedProtocolsAndResolveOneOnOnesUseCase>(mode = MockMode.autoUnit)
 
         suspend fun arrange() = run {
@@ -269,7 +293,8 @@ class MLSConfigHandlerTest {
             this@Arrangement to MLSConfigHandler(
                 userConfigRepository = userConfigRepository,
                 updateSupportedProtocolsAndResolveOneOnOnes = updateSupportedProtocolsAndResolveOneOnOnes,
-                transactionProvider = cryptoTransactionProvider
+                transactionProvider = cryptoTransactionProvider,
+                mlsClientManager = lazy { mlsClientManager }
             )
         }
 

@@ -32,6 +32,7 @@ import com.wire.kalium.logic.data.featureConfig.SelfDeletingMessagesConfigModel
 import com.wire.kalium.logic.data.featureConfig.SelfDeletingMessagesModel
 import com.wire.kalium.logic.data.featureConfig.Status
 import com.wire.kalium.logic.data.user.SupportedProtocol
+import com.wire.kalium.logic.feature.client.MLSClientManager
 import kotlin.time.Instant
 import com.wire.kalium.logic.data.message.TeamSelfDeleteTimer
 import com.wire.kalium.logic.data.message.TeamSettingsSelfDeletionStatus
@@ -461,7 +462,12 @@ class FeatureConfigEventReceiverTest {
             FeatureConfigEventReceiverImpl(
                 GuestRoomConfigHandler(userConfigRepository, kaliumConfigs.guestRoomLink),
                 FileSharingConfigHandler(userConfigRepository),
-                MLSConfigHandler(userConfigRepository, updateSupportedProtocolsAndResolveOneOnOnes, cryptoTransactionProvider),
+                MLSConfigHandler(
+                    userConfigRepository,
+                    updateSupportedProtocolsAndResolveOneOnOnes,
+                    cryptoTransactionProvider,
+                    lazy { mock<MLSClientManager>(mode = MockMode.autoUnit) }
+                ),
                 MLSMigrationConfigHandler(
                     userConfigRepository,
                     updateSupportedProtocolsAndResolveOneOnOnes,

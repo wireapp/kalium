@@ -29,6 +29,7 @@ import com.wire.kalium.common.functional.right
 import com.wire.kalium.logic.sync.SyncStateObserver
 import com.wire.kalium.util.DelicateKaliumApi
 import dev.mokkery.MockMode
+import dev.mokkery.answering.calls
 import dev.mokkery.answering.returns
 import dev.mokkery.everySuspend
 import dev.mokkery.matcher.any
@@ -36,12 +37,14 @@ import dev.mokkery.mock
 import dev.mokkery.verify.VerifyMode
 import dev.mokkery.verifySuspend
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
+import kotlin.time.Duration.Companion.seconds
 
 @OptIn(DelicateKaliumApi::class)
 class MLSClientManagerTest {
@@ -149,6 +152,29 @@ class MLSClientManagerTest {
             verifySuspend(VerifyMode.not) {
                 arrangement.isAllowedToRegisterMLSClient()
             }
+        }
+
+    @Test
+    fun givenMLSClientIsNotRegistered_whenRegistrationIsRequestedTwiceAtOnce_thenMLSClientIsRegisteredOnce() =
+        testScope.runTest {
+            var isRegistered = false
+            val (arrangement, mlsClientManager) = Arrangement()
+                .withIsAllowedToRegisterMLSClient(true)
+                .withCurrentClientId(Either.Right(TestClient.CLIENT_ID))
+                .withSyncStates(Unit.right())
+                .arrange(testScope)
+            everySuspend { arrangement.clientRepository.hasRegisteredMLSClient() } calls { isRegistered.right() }
+            everySuspend { arrangement.registerMLSClient.invoke(any()) } calls {
+                delay(1.seconds)
+                isRegistered = true
+                RegisterMLSClientResult.Success.right()
+            }
+
+            mlsClientManager.scheduleRegistration()
+            mlsClientManager.scheduleRegistration()
+            advanceUntilIdle()
+
+            verifySuspend(VerifyMode.exactly(1)) { arrangement.registerMLSClient.invoke(any()) }
         }
 
     private class Arrangement {

@@ -20,15 +20,20 @@ package com.wire.kalium.logic.feature.featureConfig.handler
 import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.logic.configuration.UserConfigRepository
 import com.wire.kalium.logic.data.featureConfig.MLSModel
+import com.wire.kalium.logic.data.featureConfig.Status
+import com.wire.kalium.logic.data.user.SupportedProtocol
+import com.wire.kalium.logic.feature.client.MLSClientManager
 import com.wire.kalium.logic.feature.user.UpdateSupportedProtocolsAndResolveOneOnOnesUseCase
 import com.wire.kalium.common.functional.Either
+import com.wire.kalium.common.functional.onSuccess
 import com.wire.kalium.cryptography.CryptoTransactionContext
 import com.wire.kalium.logic.data.client.CryptoTransactionProvider
 
 internal class MLSConfigHandler(
     private val userConfigRepository: UserConfigRepository,
     private val updateSupportedProtocolsAndResolveOneOnOnes: UpdateSupportedProtocolsAndResolveOneOnOnesUseCase,
-    private val transactionProvider: CryptoTransactionProvider
+    private val transactionProvider: CryptoTransactionProvider,
+    private val mlsClientManager: Lazy<MLSClientManager>,
 ) {
     internal suspend fun handle(
         mlsConfig: MLSModel,
@@ -46,5 +51,8 @@ internal class MLSConfigHandler(
                 updateSupportedProtocolsAndResolveOneOnOnes(ctx, !duringSlowSync)
             }
         }
+    }.onSuccess {
+        val isMLSEnabled = mlsConfig.status == Status.ENABLED && SupportedProtocol.MLS in mlsConfig.supportedProtocols
+        if (isMLSEnabled && !duringClientRegistration) mlsClientManager.value.scheduleRegistration()
     }
 }

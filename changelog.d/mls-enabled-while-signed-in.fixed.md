@@ -1,0 +1,1 @@
+Turning on MLS for a team now registers an MLS client in sessions that are already signed in, instead of waiting for the next app launch or foreground. Until then, creating an MLS group failed because the client had no MLS credential.

@@ -27,6 +27,7 @@ import com.wire.kalium.logic.data.featureConfig.MLSModel
 import com.wire.kalium.logic.data.featureConfig.Status
 import com.wire.kalium.logic.data.mls.SupportedCipherSuite
 import com.wire.kalium.logic.data.user.SupportedProtocol
+import com.wire.kalium.logic.feature.client.MLSClientManager
 import com.wire.kalium.logic.feature.featureConfig.handler.MLSConfigHandler
 import com.wire.kalium.logic.feature.featureConfig.handler.MLSMigrationConfigHandler
 import com.wire.kalium.logic.feature.keypackage.KeyPackageManager
@@ -200,7 +201,8 @@ class MLSMigrationWorkerTest {
         val mlsConfigHandler = MLSConfigHandler(
             userConfigRepository,
             updateSupportedProtocolsAndResolveOneOnOnes,
-            cryptoTransactionProvider
+            cryptoTransactionProvider,
+            lazy { mock<MLSClientManager>(mode = MockMode.autoUnit) }
         )
 
         val mlsMigrationConfigHandler = MLSMigrationConfigHandler(

@@ -28,13 +28,19 @@ import com.wire.kalium.common.logger.kaliumLogger
 import com.wire.kalium.logic.sync.SyncStateObserver
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * MLSClientManager is responsible for registering an MLS client when a user
- * upgrades to an MLS supported build.
+ * upgrades to an MLS supported build, or when their team enables MLS.
  */
 internal interface MLSClientManager {
     suspend operator fun invoke()
+
+    /** Registers without making the caller wait, for callers that hold a crypto transaction. */
+    fun scheduleRegistration()
 }
 
 @Suppress("LongParameterList")
@@ -47,15 +53,16 @@ internal class MLSClientManagerImpl internal constructor(
     private val registerMLSClient: Lazy<RegisterMLSClientUseCase>,
     private val userCoroutineScope: CoroutineScope,
 ) : MLSClientManager {
-    /**
-     * A dispatcher with limited parallelism of 1.
-     * This means using this dispatcher only a single coroutine will be processed at a time.
-     */
+    private val registrationMutex = Mutex()
 
     override suspend operator fun invoke() {
         syncStateObserver.waitUntilLiveOrFailure().onSuccess {
-            registerMLSClientIfPossibleAndNeeded()
+            registrationMutex.withLock { registerMLSClientIfPossibleAndNeeded() }
         }
+    }
+
+    override fun scheduleRegistration() {
+        userCoroutineScope.launch { invoke() }
     }
 
     private suspend fun registerMLSClientIfPossibleAndNeeded() {
