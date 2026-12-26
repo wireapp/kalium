@@ -7727,6 +7727,13 @@ public final class com/wire/kalium/logic/feature/user/DeleteAccountUseCase$Resul
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class com/wire/kalium/logic/feature/user/DeleteAccountUseCase$Result$PendingVerification : com/wire/kalium/logic/feature/user/DeleteAccountUseCase$Result {
+	public static final field INSTANCE Lcom/wire/kalium/logic/feature/user/DeleteAccountUseCase$Result$PendingVerification;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public final class com/wire/kalium/logic/feature/user/DeleteAccountUseCase$Result$Success : com/wire/kalium/logic/feature/user/DeleteAccountUseCase$Result {
 	public static final field INSTANCE Lcom/wire/kalium/logic/feature/user/DeleteAccountUseCase$Result$Success;
 	public fun equals (Ljava/lang/Object;)Z

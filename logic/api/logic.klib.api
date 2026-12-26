@@ -6339,6 +6339,12 @@ final class com.wire.kalium.logic.feature.user/DeleteAccountUseCase { // com.wir
             final fun toString(): kotlin/String // com.wire.kalium.logic.feature.user/DeleteAccountUseCase.Result.Failure.toString|toString(){}[0]
         }
 
+        final object PendingVerification : com.wire.kalium.logic.feature.user/DeleteAccountUseCase.Result { // com.wire.kalium.logic.feature.user/DeleteAccountUseCase.Result.PendingVerification|null[0]
+            final fun equals(kotlin/Any?): kotlin/Boolean // com.wire.kalium.logic.feature.user/DeleteAccountUseCase.Result.PendingVerification.equals|equals(kotlin.Any?){}[0]
+            final fun hashCode(): kotlin/Int // com.wire.kalium.logic.feature.user/DeleteAccountUseCase.Result.PendingVerification.hashCode|hashCode(){}[0]
+            final fun toString(): kotlin/String // com.wire.kalium.logic.feature.user/DeleteAccountUseCase.Result.PendingVerification.toString|toString(){}[0]
+        }
+
         final object Success : com.wire.kalium.logic.feature.user/DeleteAccountUseCase.Result { // com.wire.kalium.logic.feature.user/DeleteAccountUseCase.Result.Success|null[0]
             final fun equals(kotlin/Any?): kotlin/Boolean // com.wire.kalium.logic.feature.user/DeleteAccountUseCase.Result.Success.equals|equals(kotlin.Any?){}[0]
             final fun hashCode(): kotlin/Int // com.wire.kalium.logic.feature.user/DeleteAccountUseCase.Result.Success.hashCode|hashCode(){}[0]
