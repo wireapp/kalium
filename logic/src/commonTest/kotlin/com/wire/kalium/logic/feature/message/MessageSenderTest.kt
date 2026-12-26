@@ -1111,6 +1111,80 @@ class MessageSenderTest {
     }
 
     @Test
+    fun givenPendingProposalsCommitIsStale_whenSendingMlsMessage_thenVerifyEpochAndRetryAfterSyncIsLive() {
+        // given
+        val (arrangement, messageSender) = arrange {
+            withSendMlsMessage()
+            withWaitUntilLiveOrFailure()
+            withPromoteMessageToSentUpdatingServerTime()
+            withVerifyEpoch(Either.Right(Unit))
+            everySuspend {
+                mlsMessageCreator.prepareMLSGroupAndCreateOutgoingMLSMessage(any(), any(), any())
+            } sequentiallyReturns listOf(
+                Either.Left(MLSFailure.MessageRejected(NetworkFailure.MlsMessageRejectedFailure.StaleMessage)),
+                Either.Right(Arrangement.TEST_MLS_MESSAGE)
+            )
+        }
+
+        arrangement.testScope.runTest {
+            // when
+            val result = messageSender.sendPendingMessage(Arrangement.TEST_CONVERSATION_ID, Arrangement.TEST_MESSAGE_UUID)
+
+            // then
+            result.shouldSucceed()
+            verifySuspend(VerifyMode.exactly(1)) {
+                arrangement.staleEpochVerifier.verifyEpoch(any(), Arrangement.TEST_CONVERSATION_ID, any(), any())
+            }
+            verifySuspend(VerifyMode.exactly(1)) {
+                arrangement.messageRepository.sendMLSMessage(Arrangement.TEST_MLS_MESSAGE)
+            }
+        }
+    }
+
+    @Test
+    fun givenRejoinLosesToAnotherCommit_whenRecoveringStaleMlsSend_thenRetryAfterSyncIsLive() {
+        // given
+        val (arrangement, messageSender) = arrange {
+            withSendMlsMessage()
+            withSendOutgoingMlsMessage(Either.Left(Arrangement.MLS_STALE_MESSAGE_FAILURE), times = 1)
+            withWaitUntilLiveOrFailure()
+            withPromoteMessageToSentUpdatingServerTime()
+            withVerifyEpoch(Either.Left(MLSFailure.MessageRejected(NetworkFailure.MlsMessageRejectedFailure.StaleMessage)))
+        }
+
+        arrangement.testScope.runTest {
+            // when
+            val result = messageSender.sendPendingMessage(Arrangement.TEST_CONVERSATION_ID, Arrangement.TEST_MESSAGE_UUID)
+
+            // then
+            result.shouldSucceed()
+            verifySuspend(VerifyMode.exactly(2)) {
+                arrangement.messageRepository.sendMLSMessage(Arrangement.TEST_MLS_MESSAGE)
+            }
+        }
+    }
+
+    @Test
+    fun givenEpochCannotBeVerified_whenRecoveringStaleMlsSend_thenReturnThatFailureWithoutRetrying() {
+        // given
+        val (arrangement, messageSender) = arrange {
+            withSendMlsMessage(sendMlsMessageWithResult = Either.Left(Arrangement.MLS_STALE_MESSAGE_FAILURE))
+            withVerifyEpoch(Either.Left(StorageFailure.DataNotFound))
+        }
+
+        arrangement.testScope.runTest {
+            // when
+            val result = messageSender.sendMessage(TestMessage.TEXT_MESSAGE)
+
+            // then
+            assertEquals(Either.Left(StorageFailure.DataNotFound), result)
+            verifySuspend(VerifyMode.exactly(1)) {
+                arrangement.messageRepository.sendMLSMessage(any())
+            }
+        }
+    }
+
+    @Test
     fun givenStaleMlsRejection_whenWaitingForLive_thenTheCryptoTransactionIsReleased() {
         val (arrangement, messageSender) = arrange {
             withSendMlsMessage()
