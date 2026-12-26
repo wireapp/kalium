@@ -266,10 +266,10 @@ internal class ReceivedMLSHandler(
         }
     }
 
-    suspend fun reset(context: MlsCoreCryptoContext, content: EventContentDTO.Conversation.MlsResetConversationDTO): ReceivedPayload {
-        val id = content.qualifiedConversation.toModel()
-        val oldGroup = content.data.groupId
-        val newGroup = content.data.newGroupId
+    suspend fun reset(context: MlsCoreCryptoContext, event: Event.Conversation.MLSReset): ReceivedPayload {
+        val id = event.conversationId
+        val oldGroup = event.groupID.value
+        val newGroup = event.newGroupID.value
         check(oldGroup !in touchedGroups) { "Reset after earlier old-group MLS payloads requires native replay support" }
         check(conversations.conversationByGroupId(newGroup)?.id in listOf(null, id.toDao())) {
             "Reset group belongs to another conversation"

@@ -141,13 +141,7 @@ internal object MapperProvider {
     fun sendMessageFailureMapper(): SendMessageFailureMapper = SendMessageFailureMapperImpl()
     fun assetMapper(): AssetMapper = AssetMapperImpl()
     fun encryptionAlgorithmMapper(): EncryptionAlgorithmMapper = EncryptionAlgorithmMapper()
-    fun eventMapper(selfUserId: UserId): EventMapper = EventMapper(
-        connectionMapper(),
-        featureConfigMapper(),
-        conversationRoleMapper(),
-        selfUserId,
-        receiptModeMapper(),
-    )
+    fun eventMapper(selfUserId: UserId): EventMapper = EventMapper(selfUserId)
 
     fun linkPreviewMapper(): LinkPreviewMapper = LinkPreviewMapperImpl(encryptionAlgorithmMapper())
     fun messageMentionMapper(selfUserId: UserId): MessageMentionMapper = MessageMentionMapperImpl(idMapper(), selfUserId)
