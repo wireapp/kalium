@@ -33,6 +33,8 @@ import com.wire.kalium.logic.feature.call.AvsSFTError
 import com.wire.kalium.logic.feature.call.CallManagerImpl
 import com.wire.kalium.network.NetworkState
 import com.wire.kalium.network.NetworkStateObserver
+import com.wire.kalium.network.utils.obfuscatePath
+import io.ktor.http.Url
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.flow.firstOrNull
@@ -66,7 +68,8 @@ internal class OnSFTRequest(
                 return@launch
             }
 
-            callingLogger.i("[OnSFTRequest] -> Connecting to SFT Server: $url")
+            val loggedUrl = loggableUrl(url)
+            callingLogger.i("[OnSFTRequest] -> Connecting to SFT Server: $loggedUrl")
             val dataDescription = dataString?.let { "size=${it.encodeToByteArray().size} bytes" } ?: "null"
             callingLogger.i("[OnSFTRequest] -> Connecting to SFT Server with data $dataDescription")
 
@@ -75,10 +78,10 @@ internal class OnSFTRequest(
                     url = url,
                     data = dataString
                 ).nullableFold({
-                    callingLogger.i("[OnSFTRequest] -> Could not connect to SFT Server: $url")
+                    callingLogger.i("[OnSFTRequest] -> Could not connect to SFT Server: $loggedUrl")
                     null
                 }, {
-                    callingLogger.i("[OnSFTRequest] -> Connected to SFT Server: $url")
+                    callingLogger.i("[OnSFTRequest] -> Connected to SFT Server: $loggedUrl")
                     it
                 })
 
@@ -89,6 +92,10 @@ internal class OnSFTRequest(
         callingLogger.i("[OnSFTRequest] -> sftRequestHandler called")
         return AvsCallBackError.NONE.value
     }
+
+    // Adds the scheme as SFTApi does: without it Ktor reads the host as a path.
+    private fun loggableUrl(url: String): String =
+        runCatching { obfuscatePath(Url(if ("://" in url) url else "https://$url")) }.getOrDefault("unparsable URL")
 
     private suspend fun onSFTResponse(data: ByteArray?, context: Pointer?) {
         callingLogger.i("[OnSFTRequest] -> Sending SFT Response (${data?.size} bytes)")

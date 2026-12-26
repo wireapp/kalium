@@ -201,7 +201,7 @@ class OnSFTRequestTest {
         }
 
         assertContains(logs, "[OnSFTRequest] -> Connecting to SFT Server with data size=$byteCount bytes")
-        assertContains(logs, "[OnSFTRequest] -> Connected to SFT Server: url")
+        assertContains(logs, "[OnSFTRequest] -> Connected to SFT Server: url/")
         assertFalse(logs.any { "sample-secret-sdp" in it })
     }
 
@@ -215,6 +215,73 @@ class OnSFTRequestTest {
         }
 
         assertContains(logs, "[OnSFTRequest] -> Connecting to SFT Server with data null")
+    }
+
+    @Test
+    fun givenSuccess_whenCallingOnSFTRequest_thenTheUrlIsLoggedWithItsIdHintedAndCredentialMasked() = testScope.runTest {
+        val (arrangement, onSFTRequest) = Arrangement(testScope)
+            .withConnectToSFTResult("result".toByteArray().right())
+            .arrange()
+
+        val logs = requestAndCaptureLogs(onSFTRequest, SFT_URL)
+
+        assertContains(logs, "[OnSFTRequest] -> Connecting to SFT Server: $LOGGED_SFT_URL")
+        assertContains(logs, "[OnSFTRequest] -> Connected to SFT Server: $LOGGED_SFT_URL")
+        assertFalse(logs.any { SFT_ID in it || SFT_CREDENTIAL in it })
+        verifySuspend(VerifyMode.exactly(1)) {
+            arrangement.callRepository.connectToSFT(url = SFT_URL, data = "content")
+        }
+    }
+
+    @Test
+    fun givenFailure_whenCallingOnSFTRequest_thenTheUrlIsLoggedWithItsIdHintedAndCredentialMasked() = testScope.runTest {
+        val (_, onSFTRequest) = Arrangement(testScope)
+            .withConnectToSFTResult(CoreFailure.Unknown(Throwable("error")).left())
+            .arrange()
+
+        val logs = requestAndCaptureLogs(onSFTRequest, SFT_URL)
+
+        assertContains(logs, "[OnSFTRequest] -> Could not connect to SFT Server: $LOGGED_SFT_URL")
+        assertFalse(logs.any { SFT_ID in it || SFT_CREDENTIAL in it })
+    }
+
+    @Test
+    fun givenUrlWithoutScheme_whenCallingOnSFTRequest_thenTheHostIsLoggedAsTheHost() = testScope.runTest {
+        val (_, onSFTRequest) = Arrangement(testScope)
+            .withConnectToSFTResult("result".toByteArray().right())
+            .arrange()
+
+        val logs = requestAndCaptureLogs(onSFTRequest, SFT_URL.removePrefix("https://"))
+
+        assertContains(logs, "[OnSFTRequest] -> Connecting to SFT Server: $LOGGED_SFT_URL")
+    }
+
+    @Test
+    fun givenMalformedUrl_whenCallingOnSFTRequest_thenTheRawUrlIsNotLoggedAndTheRequestIsSent() = testScope.runTest {
+        val (arrangement, onSFTRequest) = Arrangement(testScope)
+            .withConnectToSFTResult("result".toByteArray().right())
+            .arrange()
+        val malformedUrl = "https://sft.example.com:notaport/sfts/$SFT_ID?token=$SFT_CREDENTIAL"
+
+        val logs = requestAndCaptureLogs(onSFTRequest, malformedUrl)
+
+        assertContains(logs, "[OnSFTRequest] -> Connecting to SFT Server: unparsable URL")
+        assertContains(logs, "[OnSFTRequest] -> Connected to SFT Server: unparsable URL")
+        assertFalse(logs.any { SFT_ID in it || SFT_CREDENTIAL in it })
+        verifySuspend(VerifyMode.exactly(1)) {
+            arrangement.callRepository.connectToSFT(url = malformedUrl, data = "content")
+        }
+    }
+
+    private fun requestAndCaptureLogs(onSFTRequest: OnSFTRequest, url: String): List<String> {
+        val content = "content"
+        val memory = Memory((content.length + 1).toLong())
+        memory.setString(0, content, CallManagerImpl.UTF8_ENCODING)
+
+        return captureCallingLogs {
+            onSFTRequest.onSFTRequest(ctx = null, url = url, data = memory.share(0), length = Size_t(memory.size()), arg = null)
+            testScope.advanceTimeBy(1.seconds)
+        }
     }
 
     private fun captureCallingLogs(block: () -> Unit): List<String> {
@@ -237,6 +304,13 @@ class OnSFTRequestTest {
             callingLogger = previousLogger
         }
         return logs
+    }
+
+    private companion object {
+        const val SFT_ID = "3f2504e0-4f89-41d3-9a0c-0305e82c3301"
+        const val SFT_CREDENTIAL = "sample-credential"
+        const val SFT_URL = "https://sft01.example.com/sfts/$SFT_ID?access_token=$SFT_CREDENTIAL"
+        const val LOGGED_SFT_URL = "sft01.example.com/sfts/3f2504e***?access_token=***"
     }
 
     private class Arrangement(val testScope: TestScope) {
