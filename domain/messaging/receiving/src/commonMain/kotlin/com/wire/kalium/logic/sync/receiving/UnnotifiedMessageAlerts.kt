@@ -118,7 +118,7 @@ class UnnotifiedMessageAlerts(
         val message = messages.getMessageById(candidate.id, candidate.conversationId) as? MessageEntity.Regular
         val conversation = conversations.getConversationById(candidate.conversationId)
         if (message == null || conversation == null) return null
-        return storedMessagePresentation(message, conversation, mapper, selfUserId, messages, users)?.takeIf { it.shouldNotify }
+        return storedMessagePresentation(message, conversation, mapper, selfUserId)?.takeIf { it.shouldNotify }
     }
 
     internal companion object {

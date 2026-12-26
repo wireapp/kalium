@@ -115,6 +115,12 @@ public data class KaliumNSEResult(
     public val contentType: KaliumNSEContentType = KaliumNSEContentType.MESSAGE,
     public val conversationName: String? = null,
     public val senderName: String? = null,
+    public val senderId: String? = null,
+    public val senderDomain: String? = null,
+    public val senderAvatarPath: String? = null,
+    public val otherRecipientCount: Int = 0,
+    public val isPrivateChannel: Boolean? = null,
+
     /** AVS callbacks for the received prefix, in callback order. Report before completing the NSE request. */
     public val calls: List<KaliumNSECall> = emptyList(),
     /** Diagnostic code only; never contains account data or message content. */
@@ -172,6 +178,11 @@ public data class KaliumNSEAlert(
     public val senderName: String?,
     public val isGroupConversation: Boolean,
     public val messageKind: NotificationMessageKind? = null,
+    public val senderId: String? = null,
+    public val senderDomain: String? = null,
+    public val senderAvatarPath: String? = null,
+    public val otherRecipientCount: Int = 0,
+    public val isPrivateChannel: Boolean? = null,
 )
 
 public enum class KaliumNSEStatus { SUCCESS, FAILED }
@@ -199,6 +210,11 @@ public data class KaliumNSECall(
     public val mayPreview: Boolean = false,
     public val conversationName: String? = null,
     public val senderName: String? = null,
+    public val senderId: String? = null,
+    public val senderDomain: String? = null,
+    public val senderAvatarPath: String? = null,
+    public val otherRecipientCount: Int = 0,
+
     public val isGroupConversation: Boolean = false,
 )
 
@@ -421,6 +437,11 @@ public class KaliumNSEReceiver(private val configuration: KaliumNSEConfiguration
             preview.senderName,
             preview.isGroupConversation,
             preview.messageKind,
+            preview.senderId,
+            preview.senderDomain,
+            preview.senderAvatarPath,
+            preview.otherRecipientCount,
+            preview.isPrivateChannel,
         )
     }
 
@@ -456,6 +477,11 @@ public class KaliumNSEReceiver(private val configuration: KaliumNSEConfiguration
             contentType = contentType,
             conversationName = preview?.conversationName,
             senderName = preview?.senderName,
+            senderId = preview?.senderId,
+            senderDomain = preview?.senderDomain,
+            senderAvatarPath = preview?.senderAvatarPath,
+            otherRecipientCount = preview?.otherRecipientCount ?: 0,
+            isPrivateChannel = preview?.isPrivateChannel,
             isGroupConversation = preview?.isGroupConversation == true,
             calls = result.calls.map { call ->
                 KaliumNSECall(
