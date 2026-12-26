@@ -197,8 +197,8 @@ internal class ProteusMessageSender(
                     message.id,
                     message.date,
                     null,
-                    remainingAttempts = 1
-                ) {
+                    remainingAttempts = remainingAttempts
+                ) { remainingAttempts ->
                     broadcast(
                         message,
                         target,
