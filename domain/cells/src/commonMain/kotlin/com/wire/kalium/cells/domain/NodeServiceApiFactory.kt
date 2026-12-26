@@ -22,27 +22,14 @@ import com.wire.kalium.cells.data.credentialsOrThrow
 import com.wire.kalium.cells.sdk.kmp.api.NodeServiceApi
 import io.ktor.client.HttpClient
 
-internal object NodeServiceBuilder {
+private const val API_VERSION = "v2"
 
-    private const val API_VERSION = "v2"
-
-    private var httpClient: HttpClient? = null
-    private var baseUrl: String? = null
-
-    suspend fun withCredentials(credentials: CellsCredentialsProvider): NodeServiceBuilder {
-        baseUrl = "${credentials.credentialsOrThrow().serverUrl}/$API_VERSION"
-        return this
-    }
-
-    fun withHttpClient(httpClient: HttpClient): NodeServiceBuilder {
-        this.httpClient = httpClient
-        return this
-    }
-
-    fun build(): NodeServiceApi {
-        return NodeServiceApi(
-            baseUrl = baseUrl ?: error("Base URL is not set"),
-            httpClient = httpClient!!
-        )
-    }
-}
+/**
+ * Creates the API with the authenticated [httpClient] of one session.
+ * Keep it free of shared state: sessions of several accounts create theirs at the same time.
+ */
+internal suspend fun createNodeServiceApi(httpClient: HttpClient, credentials: CellsCredentialsProvider): NodeServiceApi =
+    NodeServiceApi(
+        baseUrl = "${credentials.credentialsOrThrow().serverUrl}/$API_VERSION",
+        httpClient = httpClient,
+    )
