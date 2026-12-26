@@ -204,7 +204,7 @@ class MessageSenderImpl(
         messageTarget: MessageTarget,
         transient: Boolean
     ): Either<CoreFailure, Boolean> =
-        sendPreparedMessage(message, messageTarget, transient, remainingAttempts = 1)
+        sendPreparedMessage(message, messageTarget, transient, remainingAttempts = SEND_RETRIES)
             .onSuccess { sentMessage -> sentMessage?.let(::startSelfDeletionIfNeeded) }
             .map { it != null }
             .onFailure {
@@ -318,7 +318,7 @@ class MessageSenderImpl(
 
                     is Conversation.ProtocolInfo.Proteus, is Conversation.ProtocolInfo.Mixed -> {
                         // TODO(messaging): make this thread safe (per user)
-                        proteusMessageSender.send(message, messageTarget, remainingAttempts = 1)
+                        proteusMessageSender.send(message, messageTarget, remainingAttempts = SEND_RETRIES)
                     }
                 }
             }
@@ -330,6 +330,12 @@ class MessageSenderImpl(
         }
     }
 }
+
+/**
+ * The conversation can change again between a rejection and its retry: more clients register while several members log
+ * in, and every member commits at once after one of them leaves an MLS group.
+ */
+private const val SEND_RETRIES = 3
 
 /** Opens the transaction that encrypts [message]; user content found not live inside it fails with [NotLive]. */
 internal suspend fun <T> SendingSession.encryptionTransaction(
