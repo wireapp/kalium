@@ -722,7 +722,9 @@ sealed class Event(open val id: String) {
             val email: String?,
             val previewAssetId: String?,
             val completeAssetId: String?,
-            val supportedProtocols: Set<SupportedProtocol>?
+            val supportedProtocols: Set<SupportedProtocol>?,
+            /** The user's new team. The backend only sends it when the user's team changes. */
+            val teamId: String?
         ) : User(id) {
             override fun toLogMap(): Map<String, Any?> = mapOf(
                 typeKey to "User.Update",

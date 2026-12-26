@@ -36,7 +36,9 @@ import com.wire.kalium.logic.data.conversation.mls.PendingActionsRepository
 import com.wire.kalium.logic.data.event.Event
 import com.wire.kalium.logic.data.event.EventDeliveryInfo
 import com.wire.kalium.logic.data.id.CurrentClientIdProvider
+import com.wire.kalium.logic.data.id.SelfTeamIdProvider
 import com.wire.kalium.logic.data.logout.LogoutReason
+import com.wire.kalium.logic.data.team.SelfTeamRefreshRepository
 import com.wire.kalium.logic.data.user.ConnectionState
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.data.user.UserRepository
@@ -68,6 +70,8 @@ internal class UserEventReceiverImpl internal constructor(
     private val legalHoldRequestHandler: LegalHoldRequestHandler,
     private val legalHoldHandler: LegalHoldHandler,
     private val sessionRefreshSuggestedEventHandler: SessionRefreshSuggestedEventHandler,
+    private val selfTeamIdProvider: SelfTeamIdProvider,
+    private val selfTeamRefreshRepository: SelfTeamRefreshRepository,
 ) : UserEventReceiver {
 
     override suspend fun onEvent(
@@ -107,6 +111,22 @@ internal class UserEventReceiverImpl internal constructor(
                     Either.Left(it)
                 }
             }
+            .flatMap { requestRefreshIfSelfJoinedTeam(event) }
+    }
+
+    /**
+     * Fetching here would hold up the event batch, so this only marks the team data as stale;
+     * [com.wire.kalium.logic.sync.SelfTeamRefreshManager] fetches it once sync is live.
+     */
+    private suspend fun requestRefreshIfSelfJoinedTeam(event: Event.User.Update): Either<CoreFailure, Unit> {
+        if (event.userId != selfUserId || event.teamId == null) return Unit.right()
+        return selfTeamIdProvider().flatMap { localTeamId ->
+            if (localTeamId?.value == event.teamId) {
+                Unit.right()
+            } else {
+                selfTeamRefreshRepository.setNeedsRefresh(true)
+            }
+        }
     }
 
     private suspend fun handleNewConnection(

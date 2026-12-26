@@ -26,7 +26,6 @@ import com.wire.kalium.common.error.wrapStorageNullableRequest
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.functional.fold
 import com.wire.kalium.common.functional.getOrNull
-import com.wire.kalium.common.functional.isRight
 import com.wire.kalium.common.functional.map
 import com.wire.kalium.common.functional.onSuccess
 import com.wire.kalium.common.logger.kaliumLogger
@@ -144,7 +143,7 @@ import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.id.CurrentClientIdProvider
 import com.wire.kalium.logic.data.id.FederatedIdMapper
 import com.wire.kalium.logic.data.id.QualifiedIdMapper
-import com.wire.kalium.logic.data.id.SelfTeamIdProvider
+import com.wire.kalium.logic.data.id.CachedSelfTeamIdProvider
 import com.wire.kalium.logic.data.id.TeamId
 import com.wire.kalium.logic.data.id.toApi
 import com.wire.kalium.logic.data.id.toDao
@@ -212,6 +211,8 @@ import com.wire.kalium.logic.data.sync.SlowSyncRepositoryImpl
 import com.wire.kalium.logic.data.sync.SlowSyncStatus
 import com.wire.kalium.logic.data.sync.SlowSyncStep
 import com.wire.kalium.logic.data.team.TeamDataSource
+import com.wire.kalium.logic.data.team.SelfTeamRefreshDataSource
+import com.wire.kalium.logic.data.team.SelfTeamRefreshRepository
 import com.wire.kalium.logic.data.team.TeamRepository
 import com.wire.kalium.logic.data.user.AccountRepository
 import com.wire.kalium.logic.data.user.AccountRepositoryImpl
@@ -392,6 +393,7 @@ import com.wire.kalium.logic.feature.session.token.AccessTokenRefresher
 import com.wire.kalium.logic.feature.session.token.AccessTokenRefresherFactory
 import com.wire.kalium.logic.feature.session.token.AccessTokenRefresherFactoryImpl
 import com.wire.kalium.logic.feature.session.token.AccessTokenRefresherImpl
+import com.wire.kalium.logic.feature.team.RefreshSelfTeamMembershipUseCase
 import com.wire.kalium.logic.feature.team.SyncSelfTeamUseCase
 import com.wire.kalium.logic.feature.team.SyncSelfTeamUseCaseImpl
 import com.wire.kalium.logic.feature.team.TeamScope
@@ -458,6 +460,7 @@ import com.wire.kalium.logic.sync.AvsSyncStateReporter
 import com.wire.kalium.logic.sync.AvsSyncStateReporterImpl
 import com.wire.kalium.logic.sync.ObserveSyncStateUseCase
 import com.wire.kalium.logic.sync.ObserveSyncStateUseCaseImpl
+import com.wire.kalium.logic.sync.SelfTeamRefreshManager
 import com.wire.kalium.logic.sync.SendPendingMessagesUseCase
 import com.wire.kalium.logic.sync.SendPendingMessagesUseCaseImpl
 import com.wire.kalium.logic.sync.SyncExecutor
@@ -740,26 +743,13 @@ public class UserSessionScope internal constructor(
 
     private val proposalTimersFlow = MutableSharedFlow<ProposalTimer>()
 
-    // TODO(refactor): Extract to Provider class and make atomic
-    // val _teamId: Atomic<Either<CoreFailure, TeamId?>> = Atomic(Either.Left(CoreFailure.Unknown(Throwable("NotInitialized"))))
-    private var _teamId: Either<CoreFailure, TeamId?> = Either.Left(CoreFailure.Unknown(Throwable("NotInitialized")))
-
-    private suspend fun teamId(): Either<CoreFailure, TeamId?> = if (_teamId.isRight()) _teamId else {
-        // this can depend directly on DAO it will make it easier to user
-        // and remove any circular dependency when using this inside user repository
+    private val selfTeamId = CachedSelfTeamIdProvider {
         wrapStorageNullableRequest {
             userStorage.database.userDAO.getTeamIdByQualifiedID(userId.toDao())
-        }.map { teamId ->
-            _teamId = Either.Right(teamId?.let { TeamId(it) })
-            teamId?.let { TeamId(it) }
-        }
+        }.map { it?.let { TeamId(it) } }
     }
 
-    private val invalidateTeamId = {
-        _teamId = Either.Left(CoreFailure.Unknown(Throwable("NotInitialized")))
-    }
-
-    private val selfTeamId = SelfTeamIdProvider { teamId() }
+    private val invalidateTeamId = { selfTeamId.invalidate() }
 
     private val epochChangesObserver: EpochChangesObserver = EpochChangesObserverImpl()
 
@@ -2310,7 +2300,9 @@ public class UserSessionScope internal constructor(
             clientIdProvider,
             legalHoldRequestHandler,
             legalHoldHandler,
-            sessionRefreshSuggestedEventHandler
+            sessionRefreshSuggestedEventHandler,
+            selfTeamId,
+            selfTeamRefreshRepository
         )
 
     private val userPropertiesEventReceiver: UserPropertiesEventReceiver
@@ -2329,6 +2321,27 @@ public class UserSessionScope internal constructor(
             userStorage.database.memberDAO,
             persistMessage,
             userId
+        )
+
+    private val selfTeamRefreshRepository: SelfTeamRefreshRepository
+        get() = SelfTeamRefreshDataSource(userStorage.database.metadataDAO)
+
+    private val refreshSelfTeamMembership: RefreshSelfTeamMembershipUseCase
+        get() = RefreshSelfTeamMembershipUseCase(
+            syncSelfUser = syncSelfUser,
+            invalidateTeamId = invalidateTeamId,
+            syncFeatureConfigs = syncFeatureConfigsUseCase,
+            updateSupportedProtocols = updateSupportedProtocols,
+            syncSelfTeam = syncSelfTeamUseCase,
+            syncContacts = syncContacts,
+        )
+
+    private val selfTeamRefreshManager: SelfTeamRefreshManager
+        get() = SelfTeamRefreshManager(
+            incrementalSyncRepository,
+            selfTeamRefreshRepository,
+            refreshSelfTeamMembership = { refreshSelfTeamMembership() },
+            logger = userScopedLogger,
         )
 
     private val teamEventReceiver: TeamEventReceiver
@@ -3300,6 +3313,10 @@ public class UserSessionScope internal constructor(
 
         launch {
             conversationsRecoveryManager.invoke()
+        }
+
+        launch {
+            selfTeamRefreshManager()
         }
 
         launch {
