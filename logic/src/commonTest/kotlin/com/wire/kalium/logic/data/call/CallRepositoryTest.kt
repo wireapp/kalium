@@ -94,6 +94,8 @@ import io.ktor.util.reflect.instanceOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -1361,6 +1363,32 @@ class CallRepositoryTest {
                 list[1]
             )
         }
+    }
+
+    @Test
+    fun givenMixedCalls_whenReadingEstablishedId_thenMatchFirstObservedCallInProfileOrder() = runTest {
+        val id = Arrangement.conversationId
+        val other = Arrangement.randomConversationId
+        for (status in listOf(CallStatus.ANSWERED, CallStatus.ESTABLISHED, CallStatus.INCOMING, CallStatus.CLOSED)) {
+            val profile = CallMetadataProfile(
+                mapOf(id to createOneOnOneCallMetadata(status), other to createOneOnOneCallMetadata(CallStatus.ESTABLISHED))
+            )
+            val (_, repository) = Arrangement(testDispatcher.testKaliumDispatcher())
+                .withInitialCallMetadataProfile(profile)
+                .arrange()
+
+            assertEquals(repository.establishedCallsFlow().first().first().conversationId, repository.establishedCallConversationId())
+        }
+    }
+
+    @Test
+    fun givenNoCalls_whenReadingEstablishedId_thenReturnNullAndRespectCancellation() = runTest {
+        val (_, repository) = Arrangement(testDispatcher.testKaliumDispatcher()).arrange()
+        assertEquals(null, repository.establishedCallConversationId())
+        launch {
+            currentCoroutineContext().cancel()
+            assertFailsWith<CancellationException> { repository.establishedCallConversationId() }
+        }.join()
     }
 
     @Test

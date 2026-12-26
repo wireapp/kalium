@@ -139,7 +139,6 @@ import com.wire.kalium.util.KaliumDispatcher
 import kotlinx.coroutines.CoroutineScope
 import com.wire.kalium.messaging.sending.MessageEnvelopeCreator
 import com.wire.kalium.messaging.sending.MessageEnvelopeCreatorImpl
-import kotlinx.coroutines.flow.first
 import com.wire.kalium.messaging.sending.MLSMessageCreator
 import com.wire.kalium.messaging.sending.MLSMessageCreatorImpl
 
@@ -220,14 +219,14 @@ public class MessageScope internal constructor(
 
     private val messageEnvelopeCreator: MessageEnvelopeCreator
         get() = MessageEnvelopeCreatorImpl(
-            legalHoldStatus = { conversationRepository.observeLegalHoldStatus(it).first() },
+            legalHoldStatus = conversationRepository::getLegalHoldStatus,
             selfUserId = selfUserId,
             protoContentMapper = protoContentMapper
         )
 
     private val mlsMessageCreator: MLSMessageCreator
         get() = MLSMessageCreatorImpl(
-            legalHoldStatus = { conversationRepository.observeLegalHoldStatus(it).first() },
+            legalHoldStatus = conversationRepository::getLegalHoldStatus,
             commitPendingProposals = mlsConversationRepository::commitPendingProposals,
             joinConversation = { context, conversationId -> joinExistingConversationUseCaseProvider()(context, conversationId) },
             encrypt = mlsConversationRepository::encryptMessage,

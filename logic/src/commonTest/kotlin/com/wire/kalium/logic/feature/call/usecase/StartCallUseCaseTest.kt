@@ -24,6 +24,7 @@ import com.wire.kalium.common.error.NetworkFailure
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.logic.data.MockConversation
 import com.wire.kalium.logic.data.call.CallRepository
+import com.wire.kalium.logic.data.call.CallStatus
 import com.wire.kalium.logic.data.call.CallType
 import com.wire.kalium.logic.feature.call.CallStartException
 import com.wire.kalium.logic.feature.call.CallManager
@@ -35,13 +36,13 @@ import com.wire.kalium.util.KaliumDispatcher
 import dev.mokkery.MockMode
 import dev.mokkery.answering.returns
 import dev.mokkery.answering.calls
+import dev.mokkery.every
 import dev.mokkery.everySuspend
 import dev.mokkery.matcher.any
 import dev.mokkery.mock
 import dev.mokkery.verify.VerifyMode
 import dev.mokkery.verifySuspend
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
@@ -60,7 +61,7 @@ class StartCallUseCaseTest {
 
             val (arrangement, startCall) = Arrangement(testDispatcher())
                 .withWaitingForSyncSucceeding()
-                .withAnIncomingCall()
+                .withCallStatus(CallStatus.INCOMING)
                 .withCallConversationTypeUseCaseReturning(ConversationTypeCalling.Conference)
                 .arrange()
 
@@ -76,12 +77,28 @@ class StartCallUseCaseTest {
         }
 
     @Test
+    fun givenAnOngoingCallInTheConversation_whenStarting_thenDoNotAnswerItAsIncoming() = runTest {
+        val (arrangement, startCall) = Arrangement(testDispatcher())
+            .withWaitingForSyncSucceeding()
+            .withCallStatus(CallStatus.STILL_ONGOING)
+            .withCallConversationTypeUseCaseReturning(ConversationTypeCalling.Conference)
+            .arrange()
+
+        startCall(MockConversation.ID)
+
+        verifySuspend(VerifyMode.not) { arrangement.answerCall.invoke(any()) }
+        verifySuspend(VerifyMode.exactly(1)) {
+            arrangement.callManager.startCall(MockConversation.ID, CallType.AUDIO, any(), false, false)
+        }
+    }
+
+    @Test
     fun givenCallingParamsAndSyncSucceeds_whenRunningUseCase_thenInvokeStartCallOnce() = runTest {
         val conversationId = MockConversation.ID
 
         val (arrangement, startCall) = Arrangement(testDispatcher())
             .withWaitingForSyncSucceeding()
-            .withNoIncomingCall()
+            .withCallStatus(null)
             .withCallConversationTypeUseCaseReturning(ConversationTypeCalling.Conference)
             .arrange()
 
@@ -102,7 +119,7 @@ class StartCallUseCaseTest {
 
         val (arrangement, startCall) = Arrangement(testDispatcher())
             .withWaitingForSyncSucceeding()
-            .withNoIncomingCall()
+            .withCallStatus(null)
             .withCallConversationTypeUseCaseReturning(ConversationTypeCalling.Conference)
             .arrange()
 
@@ -149,7 +166,7 @@ class StartCallUseCaseTest {
 
         val (arrangement, startCall) = Arrangement(testDispatcher())
             .withWaitingForSyncSucceeding()
-            .withNoIncomingCall()
+            .withCallStatus(null)
             .withCallConversationTypeUseCaseReturning(ConversationTypeCalling.ConferenceMls, isMeeting = true)
             .arrange()
 
@@ -169,7 +186,7 @@ class StartCallUseCaseTest {
 
         val (arrangement, startCall) = Arrangement(testDispatcher())
             .withWaitingForSyncSucceeding()
-            .withNoIncomingCall()
+            .withCallStatus(null)
             .withCallConversationTypeUseCaseReturning(ConversationTypeCalling.Conference)
             .arrangeWithCBR()
 
@@ -186,7 +203,7 @@ class StartCallUseCaseTest {
     @Test
     fun rejectedNativeStartupReturnsFailure() = runTest {
         val (arrangement, startCall) = Arrangement(testDispatcher())
-            .withWaitingForSyncSucceeding().withNoIncomingCall()
+            .withWaitingForSyncSucceeding().withCallStatus(null)
             .withCallConversationTypeUseCaseReturning(ConversationTypeCalling.OneOnOne).arrange()
         everySuspend { arrangement.callManager.startCall(any(), any(), any(), any(), any()) } calls {
             throw CallStartException("native rejection")
@@ -197,7 +214,7 @@ class StartCallUseCaseTest {
     @Test
     fun cancellationIsNotReportedAsStartupFailure() = runTest {
         val (arrangement, startCall) = Arrangement(testDispatcher())
-            .withWaitingForSyncSucceeding().withNoIncomingCall()
+            .withWaitingForSyncSucceeding().withCallStatus(null)
             .withCallConversationTypeUseCaseReturning(ConversationTypeCalling.OneOnOne).arrange()
         everySuspend { arrangement.callManager.startCall(any(), any(), any(), any(), any()) } calls {
             throw CancellationException("cancelled")
@@ -235,22 +252,15 @@ class StartCallUseCaseTest {
         )
 
         fun withWaitingForSyncSucceeding() = withSyncReturning(Either.Right(Unit))
-        fun withAnIncomingCall() = apply {
-            everySuspend {
-                callRepository.incomingCallsFlow()
-            } returns (flowOf(listOf(TestCall.groupIncomingCall(MockConversation.ID))))
+        fun withCallStatus(status: CallStatus?) = apply {
+            every { callRepository.getCallMetadata(MockConversation.ID) } returns
+                status?.let { TestCall.oneOnOneCallMetadata().copy(callStatus = it) }
         }
 
         fun withCallConversationTypeUseCaseReturning(type: ConversationTypeCalling, isMeeting: Boolean = false) = apply {
             everySuspend {
                 getCallConversationType.invoke(any())
             } returns (GetCallConversationTypeProvider.Result(type, isMeeting))
-        }
-
-        fun withNoIncomingCall() = apply {
-            everySuspend {
-                callRepository.incomingCallsFlow()
-            } returns (flowOf(listOf()))
         }
 
         fun withWaitingForSyncFailing() =
