@@ -47,7 +47,7 @@ data object ConversationMapper {
         connectionStatus: ConnectionEntity.State?,
         otherUserId: QualifiedIDEntity?,
         otherUserActiveConversationId: QualifiedIDEntity?,
-        isActive: Long,
+        isListed: Boolean,
         accentId: Int?,
         lastNotifiedMessageDate: Instant?,
         selfRole: MemberEntity.Role?,

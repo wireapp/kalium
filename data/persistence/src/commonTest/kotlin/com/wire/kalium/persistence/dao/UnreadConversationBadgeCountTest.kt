@@ -111,14 +111,13 @@ class UnreadConversationBadgeCountTest : BaseDatabaseTest() {
     }
 
     @Test
-    fun oneToOneConversationCountsOnlyOnceThePeerProfileIsKnown() = runTest(dispatcher) {
+    fun oneToOneConversationWithHistoryCountsBeforeThePeerProfileIsKnown() = runTest(dispatcher) {
+        // The list shows a 1:1 with history even while the peer's name is unknown, so the badge counts it too.
         val conversation = conversation("one-on-one").copy(type = ConversationEntity.Type.ONE_ON_ONE)
         val user = newUserEntity(sender).copy(team = null, activeOneOnOneConversationId = conversation.id)
         db.conversationDAO.insertConversation(conversation)
         db.userDAO.upsertUser(user.copy(name = null))
         unread(conversation, "one-on-one")
-        assertEquals(0L, db.conversationDAO.observeUnreadConversationBadgeCount().first())
-        db.userDAO.upsertUser(user)
         assertEquals(1L, db.conversationDAO.observeUnreadConversationBadgeCount().first())
     }
 
