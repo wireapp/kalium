@@ -13,6 +13,7 @@ import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.common.functional.fold
 import com.wire.kalium.logic.data.conversation.LocalDeletionRepository
 import com.wire.kalium.logic.data.id.ConversationId
+import dev.zacsweers.metro.Inject
 
 /** Returns conversations hidden locally whose durable deletion still needs to finish. */
 public fun interface GetLocallyDeletedConversationIdsUseCase {
@@ -24,6 +25,7 @@ public sealed interface GetLocallyDeletedConversationIdsResult {
     public data class Failure(val failure: CoreFailure) : GetLocallyDeletedConversationIdsResult
 }
 
+@Inject
 internal class GetLocallyDeletedConversationIdsUseCaseImpl(
     private val localDeletionRepository: LocalDeletionRepository,
 ) : GetLocallyDeletedConversationIdsUseCase {

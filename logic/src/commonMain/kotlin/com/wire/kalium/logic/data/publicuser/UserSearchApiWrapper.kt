@@ -26,10 +26,14 @@ import com.wire.kalium.logic.data.id.TeamId
 import com.wire.kalium.logic.data.id.toDao
 import com.wire.kalium.logic.data.id.toModel
 import com.wire.kalium.logic.data.user.UserId
+import com.wire.kalium.logic.di.account.AccountScope
+import com.wire.kalium.logic.di.account.SelfUserId
 import com.wire.kalium.network.api.authenticated.search.UserSearchRequest
 import com.wire.kalium.network.api.authenticated.search.UserSearchResponse
 import com.wire.kalium.network.api.base.authenticated.search.UserSearchApi
 import com.wire.kalium.persistence.dao.member.MemberDAO
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.firstOrNull
 
 internal interface UserSearchApiWrapper {
@@ -46,10 +50,12 @@ internal interface UserSearchApiWrapper {
     ): Either<NetworkFailure, UserSearchResponse>
 }
 
+@Inject
+@SingleIn(AccountScope::class)
 internal class UserSearchApiWrapperImpl(
     private val userSearchApi: UserSearchApi,
     private val memberDAO: MemberDAO,
-    private val selfUserId: UserId
+    @SelfUserId private val selfUserId: UserId
 ) : UserSearchApiWrapper {
 
     override suspend fun search(

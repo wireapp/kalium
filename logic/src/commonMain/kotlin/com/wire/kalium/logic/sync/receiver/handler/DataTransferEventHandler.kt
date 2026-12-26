@@ -23,6 +23,8 @@ import com.wire.kalium.logic.data.message.Message
 import com.wire.kalium.logic.data.message.MessageContent
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.common.logger.kaliumLogger
+import com.wire.kalium.logic.di.account.SelfUserId
+import dev.zacsweers.metro.Inject
 
 internal interface DataTransferEventHandler {
     suspend fun handle(
@@ -31,8 +33,9 @@ internal interface DataTransferEventHandler {
     )
 }
 
+@Inject
 internal class DataTransferEventHandlerImpl(
-    private val selfUserId: UserId,
+    @SelfUserId private val selfUserId: UserId,
     private val userConfigRepository: UserConfigRepository,
     logger: KaliumLogger = kaliumLogger,
 ) : DataTransferEventHandler {

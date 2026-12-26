@@ -7,6 +7,7 @@
 package com.wire.kalium.logic.feature.share
 
 import com.wire.kalium.common.error.NetworkFailure
+import com.wire.kalium.common.logger.kaliumLogger
 import com.wire.kalium.logic.data.sync.InMemoryIncrementalSyncRepository
 import com.wire.kalium.logic.data.sync.IncrementalSyncStatus
 import com.wire.kalium.logic.data.sync.SlowSyncRepository
@@ -83,10 +84,10 @@ class ComposerSendingTest {
         private val slowSync = mock<SlowSyncRepository> {
             every { slowSyncStatus } returns MutableStateFlow(SlowSyncStatus.Complete)
         }
-        val incremental = InMemoryIncrementalSyncRepository()
+        val incremental = InMemoryIncrementalSyncRepository(kaliumLogger)
         val sending = ComposerSending(
             messages = lazy { error("Waiting for sync must not initialize the composer") },
-            syncStateObserver = SyncStateObserverImpl(slowSync, incremental, scope),
+            syncStateObserver = SyncStateObserverImpl(slowSync, incremental, scope, kaliumLogger).also { it.start() },
             cells = lazy { error("Waiting for sync must not initialize Cells") },
             conversations = mock<com.wire.kalium.logic.data.conversation.ConversationRepository>(),
         )

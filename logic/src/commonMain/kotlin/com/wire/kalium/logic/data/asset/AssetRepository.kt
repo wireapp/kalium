@@ -40,11 +40,15 @@ import com.wire.kalium.logic.data.message.hasValidPendingData
 import com.wire.kalium.logic.data.message.hasValidRemoteData
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.di.MapperProvider
+import com.wire.kalium.logic.di.account.AccountScope
+import com.wire.kalium.logic.di.account.SelfUserId
 import com.wire.kalium.logic.util.fileExtension
 import com.wire.kalium.network.api.base.authenticated.asset.AssetApi
 import com.wire.kalium.network.api.model.ConversationId
 import com.wire.kalium.persistence.dao.asset.AssetDAO
 import com.wire.kalium.util.getExtensionFromMimeType
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlin.uuid.Uuid
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
@@ -175,10 +179,12 @@ internal interface AssetRepository {
 }
 
 @Suppress("TooManyFunctions")
+@Inject
+@SingleIn(AccountScope::class)
 internal class AssetDataSource(
     private val assetApi: AssetApi,
     private val assetDao: AssetDAO,
-    private val selfUserId: UserId,
+    @SelfUserId private val selfUserId: UserId,
     private val assetMapper: AssetMapper = MapperProvider.assetMapper(),
     private val assetAuditLog: Lazy<AssetAuditFeatureHandler>,
     private val kaliumFileSystem: KaliumFileSystem

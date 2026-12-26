@@ -18,6 +18,7 @@ ktor = "3.5.2"
 okio = "3.18.2"
 ok-http = "5.5.1"
 mokkery = "3.5.1"
+metro = "1.4.5"
 android-work = "2.9.0"
 android-test-runner = "1.6.2"
 android-test-core-ktx = "1.7.0"
@@ -101,6 +102,7 @@ benchmark = { id = "org.jetbrains.kotlinx.benchmark", version.ref = "benchmark" 
 androidx-benchmark = { id = "androidx.benchmark", version.ref = "androidx-benchmark" }
 allOpen = { id = "org.jetbrains.kotlin.plugin.allopen", version.ref = "kotlin" }
 mokkery = { id = "dev.mokkery", version.ref = "mokkery" }
+metro = { id = "dev.zacsweers.metro", version.ref = "metro" }
 
 [bundles]
 android = ["appCompat", "activityCompose", "work", "composeMaterial", "coroutinesAndroid", "ktor", "ktor-okHttp"]

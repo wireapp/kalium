@@ -36,6 +36,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
+import dev.zacsweers.metro.Inject
 
 /**
  * Use case that is responsible for observing the incoming calls.
@@ -49,6 +50,7 @@ public interface GetIncomingCallsUseCase {
     public suspend operator fun invoke(): Flow<List<Call>>
 }
 
+@Inject
 internal class GetIncomingCallsUseCaseImpl internal constructor(
     private val callRepository: CallRepository,
     private val userRepository: UserRepository,

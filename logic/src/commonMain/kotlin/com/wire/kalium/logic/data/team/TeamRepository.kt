@@ -35,6 +35,8 @@ import com.wire.kalium.common.functional.flatMap
 import com.wire.kalium.common.functional.map
 import com.wire.kalium.common.functional.onFailure
 import com.wire.kalium.common.functional.onSuccess
+import com.wire.kalium.logic.di.account.AccountScope
+import com.wire.kalium.logic.di.account.SelfUserId
 import com.wire.kalium.logic.sync.receiver.handler.legalhold.LegalHoldHandler
 import com.wire.kalium.logic.sync.receiver.handler.legalhold.LegalHoldRequestHandler
 import com.wire.kalium.common.error.wrapApiRequest
@@ -52,6 +54,8 @@ import com.wire.kalium.persistence.dao.UserDAO
 import com.wire.kalium.persistence.dao.UserTypeEntity
 import com.wire.kalium.persistence.dao.message.LocalId
 import com.wire.kalium.persistence.dao.UserConfigDAO
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -80,12 +84,14 @@ internal interface TeamRepository {
 }
 
 @Suppress("LongParameterList")
+@Inject
+@SingleIn(AccountScope::class)
 internal class TeamDataSource(
     private val userDAO: UserDAO,
     private val userConfigDAO: UserConfigDAO,
     private val teamDAO: TeamDAO,
     private val teamsApi: TeamsApi,
-    private val selfUserId: UserId,
+    @SelfUserId private val selfUserId: UserId,
     private val serviceDAO: ServiceDAO,
     private val appDAO: AppDAO,
     private val legalHoldHandler: LegalHoldHandler,

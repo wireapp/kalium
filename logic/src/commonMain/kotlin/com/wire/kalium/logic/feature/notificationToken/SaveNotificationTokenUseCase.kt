@@ -59,7 +59,7 @@ internal class SaveNotificationTokenUseCaseImpl(
                 .first()
                 .forEach { (selfUser, _) ->
                     try {
-                        userSessionScopeProvider.open(selfUser.id) { pushTokenRepository }
+                        userSessionScopeProvider.open(selfUser.id) { graph.pushTokenRepository }
                             .setUpdateFirebaseTokenFlag(true)
                     } catch (_: AccountBusyException) {
                         // Another process holds it; the next token save marks it.

@@ -28,6 +28,9 @@ import com.wire.kalium.logic.data.sync.SyncState
 import com.wire.kalium.logic.data.user.ConnectionState
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.data.client.LegalHoldClients
+import com.wire.kalium.logic.di.account.AccountCoroutineScope
+import com.wire.kalium.logic.di.account.AccountScope
+import com.wire.kalium.logic.di.account.SelfUserId
 import com.wire.kalium.logic.feature.client.FetchUsersClientsFromRemoteUseCase
 import com.wire.kalium.logic.feature.legalhold.LegalHoldState
 import com.wire.kalium.logic.feature.legalhold.MembersHavingLegalHoldClientUseCase
@@ -44,6 +47,8 @@ import com.wire.kalium.logic.sync.receiver.conversation.message.MessageUnpackRes
 import com.wire.kalium.logic.util.TriggerBuffer
 import com.wire.kalium.util.KaliumDispatcher
 import com.wire.kalium.util.KaliumDispatcherImpl
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import okio.ByteString.Companion.encodeUtf8
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -58,6 +63,8 @@ import kotlin.time.Instant
 import kotlin.time.Duration.Companion.milliseconds
 
 internal interface LegalHoldHandler {
+    /** Starts handling, once sync is live, the conversations that messages changed during sync. */
+    fun start()
     suspend fun recoverPendingTransitions()
     suspend fun handleEnable(legalHoldEnabled: Event.User.LegalHoldEnabled): Either<CoreFailure, Unit>
     suspend fun handleDisable(legalHoldDisabled: Event.User.LegalHoldDisabled): Either<CoreFailure, Unit>
@@ -74,8 +81,10 @@ internal interface LegalHoldHandler {
 }
 
 @Suppress("LongParameterList", "TooManyFunctions") // Recovery shares the existing legal hold owner.
+@Inject
+@SingleIn(AccountScope::class)
 internal class LegalHoldHandlerImpl internal constructor(
-    private val selfUserId: UserId,
+    @SelfUserId private val selfUserId: UserId,
     private val fetchUsersClientsFromRemote: FetchUsersClientsFromRemoteUseCase,
     private val observeLegalHoldStateForUser: ObserveLegalHoldStateForUserUseCase,
     private val membersHavingLegalHoldClient: MembersHavingLegalHoldClientUseCase,
@@ -86,7 +95,7 @@ internal class LegalHoldHandlerImpl internal constructor(
     private val userTransitions: LegalHoldUserTransitionJournal,
     private val legalHoldClients: LegalHoldClients,
     observeSyncState: ObserveSyncStateUseCase,
-    sessionScope: CoroutineScope,
+    @AccountCoroutineScope sessionScope: CoroutineScope,
     kaliumDispatcher: KaliumDispatcher = KaliumDispatcherImpl,
 ) : LegalHoldHandler {
     private val transitionMutex = Mutex()
@@ -121,9 +130,9 @@ internal class LegalHoldHandlerImpl internal constructor(
     //        If this is intentional, the `scope.launch` and `bufferedUpdatedConversationIds` should live
     //        In a different class, so we have an entity responsible for scheduling work, and another for performing it.
     private val bufferedUpdatedConversationIds =
-        TriggerBuffer<ConversationId>(observeSyncState().distinctUntilChanged().map { it == SyncState.Live }, scope)
+        TriggerBuffer<ConversationId>(observeSyncState().distinctUntilChanged().map { it == SyncState.Live })
 
-    init {
+    override fun start() {
         scope.launch {
             bufferedUpdatedConversationIds.observe()
                 .collect { handleUpdatedConversations(it) }

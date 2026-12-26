@@ -134,7 +134,7 @@ public class WrapperWorkerFactory(
         return runCatching {
             when (resolvedType) {
                 WORKER_TYPE_USER_CONFIG_SYNC ->
-                    withSessionScope(userId) { it.userConfigSyncWorker }
+                    withSessionScope(userId) { it.graph.userConfigSyncWorker }
                         ?: fallback(FALLBACK_REASON_SESSION_SCOPE_UNAVAILABLE)
 
                 WORKER_TYPE_UPDATE_API_VERSIONS ->
@@ -145,7 +145,7 @@ public class WrapperWorkerFactory(
                         ?: fallback(FALLBACK_REASON_SESSION_SCOPE_UNAVAILABLE)
 
                 WORKER_TYPE_MEETING_OCCURRENCES_SYNC ->
-                    withSessionScope(userId) { it.meetingOccurrencesSyncWorker }
+                    withSessionScope(userId) { it.graph.meetingOccurrencesSyncWorker }
                         ?: fallback(FALLBACK_REASON_SESSION_SCOPE_UNAVAILABLE)
 
                 else ->
@@ -200,7 +200,7 @@ public class WrapperWorkerFactory(
         if (conversationId == null || messageId == null) {
             throw IllegalArgumentException("Missing parameters for ${AudioNormalizedLoudnessWorker.NAME}")
         } else {
-            sessionScope.buildAudioNormalizedLoudnessWorker(conversationId, messageId)
+            sessionScope.graph.audioNormalizedLoudnessWorkerFactory.create(conversationId, messageId)
         }
     }
 

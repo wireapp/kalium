@@ -24,6 +24,7 @@ import com.wire.kalium.common.functional.Either
 import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.message.reaction.ReactionRepository
 import com.wire.kalium.logic.data.user.UserId
+import dev.zacsweers.metro.Inject
 import kotlin.time.Instant
 
 internal interface PersistReactionUseCase {
@@ -35,6 +36,7 @@ internal interface PersistReactionUseCase {
     ): Either<CoreFailure, Unit>
 }
 
+@Inject
 internal class PersistReactionUseCaseImpl(
     private val reactionRepository: ReactionRepository,
 ) : PersistReactionUseCase {

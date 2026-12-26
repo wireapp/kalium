@@ -22,6 +22,7 @@ import com.wire.kalium.common.error.MLSFailure
 import com.wire.kalium.common.error.NetworkFailure
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.functional.flatten
+import com.wire.kalium.common.logger.kaliumLogger
 import com.wire.kalium.cryptography.CryptoTransactionContext
 import com.wire.kalium.logic.data.MockConversation
 import com.wire.kalium.logic.data.conversation.MLSConversationRepository
@@ -366,7 +367,7 @@ class PendingProposalSchedulerTest {
 
     private class Arrangement: CryptoTransactionProviderArrangement by CryptoTransactionProviderArrangementImpl() {
 
-        val incrementalSyncRepository = InMemoryIncrementalSyncRepository()
+        val incrementalSyncRepository = InMemoryIncrementalSyncRepository(kaliumLogger)
         val mlsConversationRepository = mock<MLSConversationRepository>(mode = MockMode.autoUnit)
         val subgroupProposals = mock<PendingSubconversationProposals>(mode = MockMode.autoUnit)
 
@@ -389,6 +390,7 @@ class PendingProposalSchedulerTest {
             parentContext,
         ).also {
             withTransactionReturning(Either.Right(Unit))
+            it.start()
         }
 
         suspend fun withSubconversationRepositoryDoesNotContainGroup() = apply {

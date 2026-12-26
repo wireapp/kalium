@@ -22,9 +22,11 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.consumeAsFlow
 import kotlinx.coroutines.test.runTest
+import com.wire.kalium.util.InternalKaliumApi
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
+@OptIn(InternalKaliumApi::class)
 class LongWorkScopeIntegrationTest {
 
     @Test
@@ -34,6 +36,7 @@ class LongWorkScopeIntegrationTest {
             userScopeProvider = { backgroundScope },
             isSlowSyncOngoingFlowProvider = { slowSyncChannel.consumeAsFlow() }
         )
+        scope.startMonitoring()
 
         scope.observeNewWorks().test {
             slowSyncChannel.send(true)
@@ -49,6 +52,7 @@ class LongWorkScopeIntegrationTest {
             userScopeProvider = { backgroundScope },
             isSlowSyncOngoingFlowProvider = { slowSyncChannel.consumeAsFlow() }
         )
+        scope.startMonitoring()
 
         scope.observeNewWorks().test {
             slowSyncChannel.send(true)
@@ -67,6 +71,7 @@ class LongWorkScopeIntegrationTest {
     fun givenSlowSyncStarts_whenObservingWorkStatus_thenShouldBeAbleToObserveItUntilCompletion() = runTest {
         val slowSyncChannel = Channel<Boolean>()
         val scope = LongWorkScope(userScopeProvider = { backgroundScope }, isSlowSyncOngoingFlowProvider = { slowSyncChannel.consumeAsFlow() })
+        scope.startMonitoring()
 
         scope.observeNewWorks().test {
             slowSyncChannel.send(true)

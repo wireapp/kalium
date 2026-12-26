@@ -24,6 +24,8 @@ import com.wire.kalium.logic.data.user.User
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.data.user.type.isAppOrBot
 import com.wire.kalium.logic.data.user.type.isFederated
+import com.wire.kalium.logic.di.account.SelfUserId
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -41,9 +43,10 @@ public interface ObserveEligibleMembersForConversationAdminRoleUseCase {
     public suspend operator fun invoke(conversationId: ConversationId): Flow<List<MemberDetails>>
 }
 
+@Inject
 internal class ObserveEligibleMembersForConversationAdminRoleUseCaseImpl(
     private val observeConversationMembers: ObserveConversationMembersUseCase,
-    private val selfUserId: UserId,
+    @SelfUserId private val selfUserId: UserId,
 ) : ObserveEligibleMembersForConversationAdminRoleUseCase {
 
     override suspend fun invoke(conversationId: ConversationId): Flow<List<MemberDetails>> =

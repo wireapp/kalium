@@ -21,6 +21,7 @@ package com.wire.kalium.logic.feature
 
 import android.content.Context
 import com.wire.kalium.logic.GlobalKaliumScope
+import com.wire.kalium.logic.configuration.ClientConfigImpl
 import com.wire.kalium.logic.data.asset.AssetsStorageFolder
 import com.wire.kalium.logic.data.asset.CacheFolder
 import com.wire.kalium.logic.data.asset.DBFolder
@@ -29,16 +30,21 @@ import com.wire.kalium.logic.data.id.toApi
 import com.wire.kalium.logic.data.id.toDao
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.di.RootPathsProvider
+import com.wire.kalium.logic.di.account.AccountInputs
+import com.wire.kalium.logic.di.account.UserAgent
 import com.wire.kalium.logic.feature.auth.AuthenticationScopeProvider
 import com.wire.kalium.logic.feature.auth.LogoutCallback
 import com.wire.kalium.logic.feature.call.GlobalCallManager
 import com.wire.kalium.logic.featureFlags.KaliumConfigs
 import com.wire.kalium.logic.sync.SyncShutdownCoordinator
+import com.wire.kalium.logic.util.DatabaseKeyLock
+import com.wire.kalium.logic.util.SecurityHelperImpl
 import com.wire.kalium.network.NetworkStateObserver
 import com.wire.kalium.persistence.db.GlobalDatabaseBuilder
 import com.wire.kalium.persistence.kmmSettings.GlobalPrefProvider
 import com.wire.kalium.persistence.util.FileNameUtil
 import com.wire.kalium.usernetwork.di.UserAuthenticatedNetworkProvider
+import com.wire.kalium.userstorage.di.PlatformUserStorageProperties
 import com.wire.kalium.userstorage.di.UserStorageProvider
 
 @Suppress("LongParameterList")
@@ -72,23 +78,33 @@ internal actual open class UserSessionScopeProviderImpl(
         val rootCachePath = CacheFolder("${appContext.cacheDir}/${userId.domain}/${userId.value}")
         val dataStoragePaths = DataStoragePaths(rootFileSystemPath, rootCachePath, dbPath)
         return UserSessionScope(
-            applicationContext = appContext,
-            userAgent = userAgent,
-            userId = userId,
-            globalScope = globalScope,
-            globalCallManager = globalCallManager,
-            globalPreferences = globalPreferences,
-            globalDatabaseBuilder = globalDatabaseBuilder,
-            authenticationScopeProvider = authenticationScopeProvider,
-            rootPathsProvider = rootPathsProvider,
-            dataStoragePaths = dataStoragePaths,
-            kaliumConfigs = kaliumConfigs,
-            userStorageProvider = userStorageProvider,
-            userAuthenticatedNetworkProvider = userAuthenticatedNetworkProvider,
-            userSessionScopeProvider = this,
-            networkStateObserver = networkStateObserver,
-            logoutCallback = logoutCallback,
-            syncShutdownCoordinator = syncShutdownCoordinator,
+            AccountInputs(
+                userId = userId,
+                userAgent = UserAgent(userAgent),
+                kaliumConfigs = kaliumConfigs,
+                clientConfig = ClientConfigImpl(appContext),
+                globalScope = globalScope,
+                globalCallManager = globalCallManager,
+                globalPreferences = globalPreferences,
+                globalDatabase = globalDatabaseBuilder,
+                authenticationScopeProvider = authenticationScopeProvider,
+                rootPathsProvider = rootPathsProvider,
+                dataStoragePaths = dataStoragePaths,
+                userStorageProvider = userStorageProvider,
+                platformUserStorageProperties = PlatformUserStorageProperties(appContext, ::userDBSecret),
+                networkProvider = userAuthenticatedNetworkProvider,
+                networkStateObserver = networkStateObserver,
+                syncShutdownCoordinator = syncShutdownCoordinator,
+                userSessionScopeProvider = this,
+                logoutCallback = logoutCallback,
+            )
         )
+    }
+
+    // Checks the file inside the lock: whether it exists decides between a legacy and a raw key, and another
+    // caller may be creating the database right now.
+    private fun userDBSecret(userId: UserId) = DatabaseKeyLock.withLock {
+        val databaseExists = appContext.getDatabasePath(FileNameUtil.userDBName(userId.toDao())).exists()
+        SecurityHelperImpl(globalPreferences.passphraseStorage).userDBSecret(userId, databaseExists)
     }
 }

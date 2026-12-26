@@ -24,6 +24,7 @@ import com.wire.kalium.logic.configuration.server.ServerConfigRepository
 import com.wire.kalium.logic.data.id.SelfTeamIdProvider
 import com.wire.kalium.common.functional.fold
 import com.wire.kalium.network.session.SessionManager
+import dev.zacsweers.metro.Inject
 
 /**
  * Use case to check if the user can migrate from personal to team account.
@@ -33,6 +34,7 @@ public interface CanMigrateFromPersonalToTeamUseCase {
     public suspend operator fun invoke(): Boolean
 }
 
+@Inject
 internal class CanMigrateFromPersonalToTeamUseCaseImpl(
     val sessionManager: SessionManager,
     val serverConfigRepository: ServerConfigRepository,

@@ -30,9 +30,11 @@ import com.wire.kalium.logic.data.message.MessageRepository
 import com.wire.kalium.logic.data.message.hasValidPendingData
 import com.wire.kalium.logic.data.message.hasValidRemoteData
 import com.wire.kalium.logic.data.user.AssetId
+import com.wire.kalium.logic.di.account.AccountCoroutineScope
 import com.wire.kalium.network.exceptions.KaliumException
 import com.wire.kalium.util.KaliumDispatcher
 import com.wire.kalium.util.getExtensionFromMimeType
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
@@ -46,10 +48,11 @@ public interface GetMessageAssetPreviewUseCase {
     ): Deferred<MessageAssetResult>
 }
 
+@Inject
 internal class GetMessageAssetPreviewUseCaseImpl(
     private val assetRepository: AssetRepository,
     private val messageRepository: MessageRepository,
-    private val scope: CoroutineScope,
+    @AccountCoroutineScope private val scope: CoroutineScope,
     private val dispatcher: KaliumDispatcher,
 ) : GetMessageAssetPreviewUseCase {
     @Suppress("LongMethod")

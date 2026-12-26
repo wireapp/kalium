@@ -20,6 +20,7 @@ package com.wire.kalium.logic.feature.service
 import com.wire.kalium.common.functional.getOrNull
 import com.wire.kalium.logic.data.id.SelfTeamIdProvider
 import com.wire.kalium.logic.data.team.TeamRepository
+import dev.zacsweers.metro.Inject
 
 /**
  * Checks whether the signed-in user's team has at least one whitelisted legacy service (bot).
@@ -37,6 +38,7 @@ public interface HasWhitelistedServicesUseCase {
     public suspend operator fun invoke(): Boolean
 }
 
+@Inject
 internal class HasWhitelistedServicesUseCaseImpl(
     private val teamRepository: TeamRepository,
     private val selfTeamIdProvider: SelfTeamIdProvider

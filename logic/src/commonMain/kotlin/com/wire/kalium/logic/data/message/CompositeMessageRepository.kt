@@ -23,7 +23,10 @@ import com.wire.kalium.logic.data.id.MessageId
 import com.wire.kalium.logic.data.id.toDao
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.error.wrapStorageRequest
+import com.wire.kalium.logic.di.account.AccountScope
 import com.wire.kalium.persistence.dao.message.CompositeMessageDAO
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 
 internal interface CompositeMessageRepository {
     suspend fun markSelected(
@@ -38,6 +41,8 @@ internal interface CompositeMessageRepository {
     ): Either<StorageFailure, Unit>
 }
 
+@Inject
+@SingleIn(AccountScope::class)
 internal class CompositeMessageDataSource internal constructor(
     private val compositeMessageDAO: CompositeMessageDAO
 ) : CompositeMessageRepository {

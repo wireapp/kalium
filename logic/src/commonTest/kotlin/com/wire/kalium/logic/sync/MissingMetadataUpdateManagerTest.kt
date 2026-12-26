@@ -17,6 +17,7 @@
  */
 package com.wire.kalium.logic.sync
 
+import com.wire.kalium.common.logger.kaliumLogger
 import com.wire.kalium.logic.data.sync.InMemoryIncrementalSyncRepository
 import com.wire.kalium.logic.data.sync.IncrementalSyncRepository
 import com.wire.kalium.logic.data.sync.IncrementalSyncStatus
@@ -90,7 +91,7 @@ class MissingMetadataUpdateManagerTest {
 
     private class Arrangement {
 
-        val incrementalSyncRepository: IncrementalSyncRepository = InMemoryIncrementalSyncRepository()
+        val incrementalSyncRepository: IncrementalSyncRepository = InMemoryIncrementalSyncRepository(kaliumLogger)
         val timestampKeyRepository = mock<TimestampKeyRepository>(mode = MockMode.autoUnit)
         val refreshConversationsWithoutMetadataUseCase = mock<RefreshConversationsWithoutMetadataUseCase>(mode = MockMode.autoUnit)
         val refreshUsersWithoutMetadataUseCase = mock<RefreshUsersWithoutMetadataUseCase>(mode = MockMode.autoUnit)

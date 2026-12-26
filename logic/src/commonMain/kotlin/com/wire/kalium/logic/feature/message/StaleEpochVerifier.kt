@@ -39,7 +39,10 @@ import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.id.GroupID
 import com.wire.kalium.logic.data.id.SubconversationId
 import com.wire.kalium.logic.data.message.SystemMessageInserter
+import com.wire.kalium.logic.di.account.AccountScope
 import com.wire.kalium.util.ConversationPersistenceApi
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlin.time.Clock
 import kotlin.time.Instant
 
@@ -53,6 +56,8 @@ internal interface StaleEpochVerifier {
 }
 
 @Suppress("LongParameterList")
+@Inject
+@SingleIn(AccountScope::class)
 internal class StaleEpochVerifierImpl(
     private val systemMessageInserter: SystemMessageInserter,
     private val fetchConversationUseCase: FetchConversationUseCase,

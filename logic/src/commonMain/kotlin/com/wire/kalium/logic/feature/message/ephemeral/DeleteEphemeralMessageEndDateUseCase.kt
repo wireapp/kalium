@@ -17,6 +17,8 @@
  */
 package com.wire.kalium.logic.feature.message.ephemeral
 
+import dev.zacsweers.metro.Inject
+
 /**
  * This use case deletes ephemeral [Message] that have an end date set and it has passed current time
  */
@@ -24,6 +26,7 @@ public interface DeleteEphemeralMessagesAfterEndDateUseCase {
     public suspend operator fun invoke()
 }
 
+@Inject
 internal class DeleteEphemeralMessagesAfterEndDateUseCaseImpl(
     private val ephemeralMessageDeletionHandler: EphemeralMessageDeletionHandler
 ) : DeleteEphemeralMessagesAfterEndDateUseCase {

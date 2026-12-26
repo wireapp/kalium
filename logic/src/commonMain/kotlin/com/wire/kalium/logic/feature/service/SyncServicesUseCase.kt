@@ -23,6 +23,7 @@ import com.wire.kalium.common.functional.fold
 import com.wire.kalium.common.functional.getOrNull
 import com.wire.kalium.logic.data.id.SelfTeamIdProvider
 import com.wire.kalium.logic.data.team.TeamRepository
+import dev.zacsweers.metro.Inject
 
 /**
  * Syncs the list of services available for the current self-team from the backend.
@@ -38,6 +39,7 @@ public interface SyncServicesUseCase {
     }
 }
 
+@Inject
 internal class SyncServicesUseCaseImpl internal constructor(
     private val teamRepository: TeamRepository,
     private val selfTeamIdProvider: SelfTeamIdProvider

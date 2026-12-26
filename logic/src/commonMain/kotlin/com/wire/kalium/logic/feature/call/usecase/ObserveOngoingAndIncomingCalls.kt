@@ -23,6 +23,7 @@ import com.wire.kalium.logic.data.call.CallStatus
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
+import dev.zacsweers.metro.Inject
 
 /**
  * This use case is responsible for observing the ongoing and incoming calls.
@@ -31,6 +32,7 @@ internal interface ObserveOngoingAndIncomingCallsUseCase {
     operator fun invoke(): Flow<List<Call>>
 }
 
+@Inject
 internal class ObserveOngoingAndIncomingCallsUseCaseImpl(
     private val callRepository: CallRepository
 ) : ObserveOngoingAndIncomingCallsUseCase {

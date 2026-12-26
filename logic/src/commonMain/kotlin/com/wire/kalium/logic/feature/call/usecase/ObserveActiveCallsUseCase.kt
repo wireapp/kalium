@@ -20,6 +20,7 @@ package com.wire.kalium.logic.feature.call.usecase
 import com.wire.kalium.logic.data.call.Call
 import com.wire.kalium.logic.data.call.CallRepository
 import kotlinx.coroutines.flow.Flow
+import dev.zacsweers.metro.Inject
 
 /**
  * This use case is responsible for observing the active calls.
@@ -30,6 +31,7 @@ public interface ObserveActiveCallsUseCase {
     public operator fun invoke(): Flow<List<Call>>
 }
 
+@Inject
 internal class ObserveActiveCallsUseCaseImpl(private val callRepository: CallRepository) : ObserveActiveCallsUseCase {
     override fun invoke(): Flow<List<Call>> = callRepository.activeCallsFlow()
 }

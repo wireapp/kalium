@@ -32,16 +32,14 @@ public abstract class com/wire/kalium/logic/CoreLogicCommon {
 
 public final class com/wire/kalium/logic/GlobalKaliumScope : kotlinx/coroutines/CoroutineScope {
 	public final fun getAddAuthenticatedAccount ()Lcom/wire/kalium/logic/feature/auth/AddAuthenticatedUserUseCase;
+	public final fun getAudioNormalizedLoudnessBuilder ()Lcom/wire/kalium/logic/feature/asset/AudioNormalizedLoudnessBuilder;
 	public final fun getAuthenticationScopeForConfigId ()Lcom/wire/kalium/logic/feature/auth/autoVersioningAuth/AuthenticationScopeForConfigIdUseCase;
 	public final fun getClearNewClientsForUser ()Lcom/wire/kalium/logic/feature/client/ClearNewClientsForUserUseCase;
 	public fun getCoroutineContext ()Lkotlin/coroutines/CoroutineContext;
 	public final fun getDeleteSession ()Lcom/wire/kalium/logic/feature/session/DeleteSessionUseCase;
 	public final fun getDoesValidSessionExist ()Lcom/wire/kalium/logic/feature/session/DoesValidSessionExistUseCase;
 	public final fun getFetchServerConfigFromDeepLink ()Lcom/wire/kalium/logic/feature/server/GetServerConfigUseCase;
-	public final fun getGetAllSessions ()Lcom/wire/kalium/logic/feature/session/GetAllSessionsUseCase;
-	public final fun getGetSessions ()Lcom/wire/kalium/logic/feature/session/GetSessionsUseCase;
 	public final fun getLogoutCallbackManager ()Lcom/wire/kalium/logic/feature/auth/LogoutCallbackManager;
-	public final fun getObserveAllValidSessionsFlow ()Lcom/wire/kalium/logic/feature/session/ObserveSessionsUseCase;
 	public final fun getObserveIfAppUpdateRequired ()Lcom/wire/kalium/logic/feature/appVersioning/ObserveIfAppUpdateRequiredUseCase;
 	public final fun getObserveIsAppLockEditableUseCase ()Lcom/wire/kalium/logic/feature/featureConfig/ObserveIsAppLockEditableUseCase;
 	public final fun getObserveLoginContext ()Lcom/wire/kalium/logic/feature/auth/ObserveLoginContextUseCase;
@@ -2808,7 +2806,6 @@ public abstract interface class com/wire/kalium/logic/feature/backup/VerifyBacku
 }
 
 public final class com/wire/kalium/logic/feature/call/CallsScope {
-	public final fun getAllCallsWithSortedParticipants ()Lcom/wire/kalium/logic/feature/call/usecase/ObserveEstablishedCallWithSortedParticipantsUseCase;
 	public final fun getAnswerCall ()Lcom/wire/kalium/logic/feature/call/usecase/AnswerCallUseCase;
 	public final fun getEndCall ()Lcom/wire/kalium/logic/feature/call/usecase/EndCallUseCase;
 	public final fun getEndCallOnConversationChange ()Lcom/wire/kalium/logic/feature/call/usecase/EndCallOnConversationChangeUseCase;

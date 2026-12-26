@@ -26,6 +26,7 @@ import com.wire.kalium.common.logger.kaliumLogger
 import com.wire.kalium.logic.data.client.ClientRepository
 import com.wire.kalium.logic.data.id.CurrentClientIdProvider
 import com.wire.kalium.logic.data.sync.SlowSyncRepository
+import dev.zacsweers.metro.Inject
 
 /**
  * Registers the MLS client after E2EI enrollment and unblocks client registration before forcing slow sync to run again.
@@ -34,6 +35,7 @@ public interface FinalizeMLSClientAfterE2EIEnrollmentUseCase {
     public suspend fun invoke()
 }
 
+@Inject
 internal class FinalizeMLSClientAfterE2EIEnrollmentUseCaseImpl(
     private val clientRepository: ClientRepository,
     private val currentClientIdProvider: CurrentClientIdProvider,

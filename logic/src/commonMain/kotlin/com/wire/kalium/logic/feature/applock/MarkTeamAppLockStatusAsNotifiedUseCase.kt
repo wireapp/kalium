@@ -18,6 +18,7 @@
 package com.wire.kalium.logic.feature.applock
 
 import com.wire.kalium.logic.configuration.UserConfigRepository
+import dev.zacsweers.metro.Inject
 
 /**
  * Mark the team app lock status as notified
@@ -28,6 +29,7 @@ public interface MarkTeamAppLockStatusAsNotifiedUseCase {
     public suspend operator fun invoke()
 }
 
+@Inject
 internal class MarkTeamAppLockStatusAsNotifiedUseCaseImpl internal constructor(
     private val userConfigRepository: UserConfigRepository
 ) : MarkTeamAppLockStatusAsNotifiedUseCase {

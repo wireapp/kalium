@@ -23,6 +23,8 @@ import com.wire.kalium.logic.data.conversation.ConversationRepository
 import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.common.functional.fold
+import com.wire.kalium.logic.di.account.SelfUserId
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -37,9 +39,10 @@ public interface ObserveIsSelfUserMemberUseCase {
     ): Flow<IsSelfUserMemberResult>
 }
 
+@Inject
 internal class ObserveIsSelfUserMemberUseCaseImpl(
     private val conversationRepository: ConversationRepository,
-    private val selfUserId: UserId,
+    @SelfUserId private val selfUserId: UserId,
 ) : ObserveIsSelfUserMemberUseCase {
 
     override suspend operator fun invoke(conversationId: ConversationId): Flow<IsSelfUserMemberResult> {

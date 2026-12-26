@@ -25,6 +25,7 @@ import com.wire.kalium.logic.data.conversation.folders.ConversationFolderReposit
 import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.util.KaliumDispatcher
 import com.wire.kalium.util.KaliumDispatcherImpl
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.withContext
 
 /**
@@ -43,6 +44,7 @@ public interface RemoveConversationFromFavoritesUseCase {
     }
 }
 
+@Inject
 internal class RemoveConversationFromFavoritesUseCaseImpl(
     private val conversationFolderRepository: ConversationFolderRepository,
     private val dispatchers: KaliumDispatcher = KaliumDispatcherImpl

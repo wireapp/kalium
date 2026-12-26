@@ -22,6 +22,7 @@ import com.wire.kalium.logic.feature.asset.GetAssetSizeLimitUseCase.AssetSizeLim
 import com.wire.kalium.logic.feature.user.IsSelfATeamMemberUseCase
 import com.wire.kalium.util.KaliumDispatcher
 import com.wire.kalium.util.KaliumDispatcherImpl
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.withContext
 
 public interface GetAssetSizeLimitUseCase {
@@ -38,6 +39,7 @@ public interface GetAssetSizeLimitUseCase {
     }
 }
 
+@Inject
 internal class GetAssetSizeLimitUseCaseImpl internal constructor(
     private val isSelfATeamMember: IsSelfATeamMemberUseCase,
     private val dispatchers: KaliumDispatcher = KaliumDispatcherImpl

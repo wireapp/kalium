@@ -19,9 +19,12 @@ package com.wire.kalium.logic.sync.periodic
 
 import com.wire.kalium.common.functional.fold
 import com.wire.kalium.logic.data.meeting.MeetingRepository
+import com.wire.kalium.logic.di.account.AccountScope
 import com.wire.kalium.logic.featureFlags.FeatureSupport
 import com.wire.kalium.logic.sync.DefaultWorker
 import com.wire.kalium.logic.sync.Result
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 
 /**
  *  Worker that is responsible for syncing meeting occurrences for recurring meetings.
@@ -36,6 +39,8 @@ internal interface MeetingOccurrencesSyncWorker : DefaultWorker {
     }
 }
 
+@Inject
+@SingleIn(AccountScope::class)
 internal class MeetingOccurrencesSyncWorkerImpl(
     private val meetingRepository: MeetingRepository,
     private val featureSupport: FeatureSupport,

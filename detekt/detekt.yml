@@ -89,7 +89,7 @@ complexity:
         constructorThreshold: 7
         ignoreDefaultParameters: false
         ignoreDataClasses: true
-        ignoreAnnotated: [ 'Composable' ]
+        ignoreAnnotated: [ 'Composable', 'Provides' ]
     MethodOverloading:
         active: false
         threshold: 6
@@ -114,6 +114,7 @@ complexity:
         ignoreDeprecated: false
         ignorePrivate: false
         ignoreOverridden: false
+        ignoreAnnotated: [ 'BindingContainer' ]
 
 coroutines:
     active: true
@@ -291,6 +292,9 @@ formatting:
     NoUnusedImports:
         active: true
         autoCorrect: true
+    # One-line @Binds and @Provides read best as a table.
+    SpacingBetweenDeclarationsWithAnnotations:
+        excludes: [ '**/*Bindings.kt' ]
     NoWildcardImports:
         active: true
     PackageName:

@@ -22,6 +22,7 @@ import com.wire.kalium.logic.data.asset.AssetRepository
 import com.wire.kalium.logic.data.user.AssetId
 import com.wire.kalium.util.KaliumDispatcher
 import com.wire.kalium.util.KaliumDispatcherImpl
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.withContext
 
 /**
@@ -35,6 +36,7 @@ public interface DeleteAssetUseCase {
     public suspend operator fun invoke(assetId: AssetId)
 }
 
+@Inject
 internal class DeleteAssetUseCaseImpl(
     private val assetRepository: AssetRepository,
     private val dispatcher: KaliumDispatcher = KaliumDispatcherImpl

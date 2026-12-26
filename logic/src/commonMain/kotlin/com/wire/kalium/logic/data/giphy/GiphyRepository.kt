@@ -11,11 +11,14 @@ import com.wire.kalium.common.functional.flatMap
 import com.wire.kalium.common.functional.map
 import com.wire.kalium.common.functional.onSuccess
 import com.wire.kalium.logic.data.asset.KaliumFileSystem
+import com.wire.kalium.logic.di.account.AccountScope
 import com.wire.kalium.network.api.authenticated.giphy.GiphyGifDTO
 import com.wire.kalium.network.api.authenticated.giphy.GiphyGifsResponseDTO
 import com.wire.kalium.network.api.authenticated.giphy.GiphyImageDTO
 import com.wire.kalium.network.api.authenticated.giphy.GiphyUserDTO
 import com.wire.kalium.network.api.base.authenticated.GiphyApi
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import okio.ByteString.Companion.encodeUtf8
 import okio.IOException
 import okio.Path
@@ -30,6 +33,8 @@ internal interface GiphyRepository {
     suspend fun download(gif: Gif): Either<CoreFailure, DownloadedGif>
 }
 
+@Inject
+@SingleIn(AccountScope::class)
 internal class GiphyDataSource(
     private val giphyApi: GiphyApi,
     private val kaliumFileSystem: KaliumFileSystem,

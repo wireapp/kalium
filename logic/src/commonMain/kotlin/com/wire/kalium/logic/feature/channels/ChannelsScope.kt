@@ -17,29 +17,16 @@
  */
 package com.wire.kalium.logic.feature.channels
 
-import com.wire.kalium.logic.configuration.ChannelsConfigurationStorage
-import com.wire.kalium.logic.data.conversation.ConversationRepository
-import com.wire.kalium.logic.data.user.SelfUserObservationProvider
 import com.wire.kalium.logic.feature.conversation.channel.UpdateChannelAddPermissionUseCase
-import com.wire.kalium.logic.feature.conversation.channel.UpdateChannelAddPermissionUseCaseImpl
-import com.wire.kalium.logic.feature.user.GetSelfUserUseCase
-import com.wire.kalium.persistence.dao.MetadataDAO
 
-public class ChannelsScope internal constructor(
-    internal val selfUser: () -> GetSelfUserUseCase,
-    internal val conversationRepository: () -> ConversationRepository,
-    internal val metadataDaoProvider: () -> MetadataDAO,
-    internal val selfUserObservationProvider: () -> SelfUserObservationProvider
-) {
-    internal val channelsConfigStorage: ChannelsConfigurationStorage
-        get() = ChannelsConfigurationStorage(metadataDaoProvider())
-
-    internal val channelsFeatureConfigHandler: ChannelsFeatureConfigurationHandler
-        get() = ChannelsFeatureConfigurationHandler(channelsConfigStorage)
-
+public class ChannelsScope internal constructor(private val account: ChannelsAccessors) {
     public val observeChannelsCreationPermissionUseCase: ObserveChannelsCreationPermissionUseCase
-        get() = ObserveChannelsCreationPermissionUseCase(channelsConfigStorage, selfUserObservationProvider())
+        get() = account.observeChannelsCreationPermissionUseCase
+    public val updateChannelAddPermission: UpdateChannelAddPermissionUseCase get() = account.updateChannelAddPermission
+}
 
-    public val updateChannelAddPermission: UpdateChannelAddPermissionUseCase
-        get() = UpdateChannelAddPermissionUseCaseImpl(conversationRepository())
+/** What [ChannelsScope] reads from the account graph. */
+internal interface ChannelsAccessors {
+    val observeChannelsCreationPermissionUseCase: ObserveChannelsCreationPermissionUseCase
+    val updateChannelAddPermission: UpdateChannelAddPermissionUseCase
 }

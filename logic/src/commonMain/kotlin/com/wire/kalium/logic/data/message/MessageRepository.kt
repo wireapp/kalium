@@ -46,6 +46,8 @@ import com.wire.kalium.logic.data.notification.LocalNotificationMessageMapper
 import com.wire.kalium.logic.data.notification.LocalNotificationMessageMapperImpl
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.di.MapperProvider
+import com.wire.kalium.logic.di.account.AccountScope
+import com.wire.kalium.logic.di.account.SelfUserId
 import com.wire.kalium.messaging.sending.MessageTarget
 import com.wire.kalium.messaging.sending.MessageTransport
 import com.wire.kalium.messaging.sending.MessageTransportImpl
@@ -58,6 +60,8 @@ import com.wire.kalium.persistence.dao.message.MessageEntity
 import com.wire.kalium.persistence.dao.message.MessageEntityContent
 import com.wire.kalium.persistence.dao.message.RecipientFailureTypeEntity
 import com.wire.kalium.util.DelicateKaliumApi
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlin.time.Instant
@@ -273,8 +277,10 @@ internal interface MessageRepository : OutgoingMessages, MessageTransport {
 
 // TODO: suppress TooManyFunctions for now, something we need to fix in the future
 @Suppress("LongParameterList", "TooManyFunctions")
+@Inject
+@SingleIn(AccountScope::class)
 internal class MessageDataSource internal constructor(
-    private val selfUserId: UserId,
+    @SelfUserId private val selfUserId: UserId,
     messageApi: MessageApi,
     mlsMessageApi: MLSMessageApi,
     private val messageDAO: MessageDAO,

@@ -18,6 +18,7 @@
 package com.wire.kalium.logic.feature.client
 
 import com.wire.kalium.logic.configuration.UserConfigRepository
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -27,6 +28,7 @@ public interface ObserveIsWireCellsEnabledUseCase {
     public suspend operator fun invoke(): Flow<Boolean>
 }
 
+@Inject
 internal class ObserveIsWireCellsEnabledUseCaseImpl(
     private val userConfigRepository: UserConfigRepository,
 ) : ObserveIsWireCellsEnabledUseCase {

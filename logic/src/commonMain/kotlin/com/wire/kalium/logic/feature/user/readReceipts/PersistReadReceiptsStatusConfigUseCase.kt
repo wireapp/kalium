@@ -23,6 +23,7 @@ import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.logic.data.properties.UserPropertyRepository
 import com.wire.kalium.common.functional.fold
 import com.wire.kalium.common.logger.kaliumLogger
+import dev.zacsweers.metro.Inject
 
 /**
  * UseCase that allow us to persist the configuration of read receipts to enabled or not
@@ -31,6 +32,7 @@ public interface PersistReadReceiptsStatusConfigUseCase {
     public suspend operator fun invoke(enabled: Boolean): ReadReceiptStatusConfigResult
 }
 
+@Inject
 internal class PersistReadReceiptsStatusConfigUseCaseImpl(
     private val userPropertyRepository: UserPropertyRepository,
 ) : PersistReadReceiptsStatusConfigUseCase {

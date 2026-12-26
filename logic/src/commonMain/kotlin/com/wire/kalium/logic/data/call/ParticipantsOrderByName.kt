@@ -18,10 +18,13 @@
 
 package com.wire.kalium.logic.data.call
 
+import dev.zacsweers.metro.Inject
+
 internal interface ParticipantsOrderByName {
     fun sortItems(participants: List<Participant>): List<Participant>
 }
 
+@Inject
 internal class ParticipantsOrderByNameImpl : ParticipantsOrderByName {
     override fun sortItems(participants: List<Participant>) = participants.sortedBy { it.name?.uppercase() }
 }

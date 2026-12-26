@@ -33,8 +33,10 @@ import com.wire.kalium.common.error.wrapMLSRequest
 import com.wire.kalium.cryptography.MlsCoreCryptoContext
 import com.wire.kalium.logic.data.message.PendingSubconversationProposal
 import com.wire.kalium.logic.data.message.PendingSubconversationProposals
+import com.wire.kalium.logic.di.account.SelfUserId
 import com.wire.kalium.network.api.base.authenticated.conversation.ConversationApi
 import com.wire.kalium.network.api.authenticated.conversation.SubconversationMemberDTO
+import dev.zacsweers.metro.Inject
 
 /**
  * Leave a sub-conversation you've previously joined
@@ -51,10 +53,11 @@ internal interface LeaveSubconversationUseCase {
     ): Either<CoreFailure, PendingSubconversationProposal?>
 }
 
+@Inject
 internal class LeaveSubconversationUseCaseImpl(
     val conversationApi: ConversationApi,
     val subconversationRepository: SubconversationRepository,
-    val selfUserId: UserId,
+    @SelfUserId val selfUserId: UserId,
     val selfClientIdProvider: CurrentClientIdProvider,
     val subgroupProposals: PendingSubconversationProposals,
 ) : LeaveSubconversationUseCase {

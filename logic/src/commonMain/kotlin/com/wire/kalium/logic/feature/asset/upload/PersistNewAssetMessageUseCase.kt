@@ -39,6 +39,7 @@ import com.wire.kalium.logic.feature.selfDeletingMessages.ObserveSelfDeletionTim
 import com.wire.kalium.logic.util.fileExtension
 import com.wire.kalium.util.getExtensionFromMimeType
 import com.wire.kalium.util.KaliumDispatcher
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import kotlin.time.Clock
@@ -54,6 +55,7 @@ internal interface PersistNewAssetMessageUseCase {
 }
 
 @Suppress("LongParameterList")
+@Inject
 internal class PersistNewAssetMessageUseCaseImpl(
     private val persistMessage: PersistMessageUseCase,
     private val currentClientIdProvider: CurrentClientIdProvider,

@@ -19,6 +19,8 @@
 @file:Suppress("MaximumLineLength")
 package com.wire.kalium.logic.feature.debug
 
+import com.wire.kalium.logic.di.account.SelfUserId
+import dev.zacsweers.metro.Inject
 import kotlin.uuid.Uuid
 import com.wire.kalium.cryptography.utils.AES256Key
 import com.wire.kalium.cryptography.utils.SHA256Key
@@ -82,15 +84,15 @@ public fun interface SendBrokenAssetMessageUseCase {
 
 @OptIn(InternalKaliumApi::class)
 @Suppress("LongParameterList", "MaxLineLength")
+@Inject
 internal class SendBrokenAssetMessageUseCaseImpl(
     private val currentClientIdProvider: CurrentClientIdProvider,
     private val assetDataSource: AssetRepository,
-    private val userId: UserId,
+    @SelfUserId private val userId: UserId,
     private val slowSyncRepository: SlowSyncRepository,
     private val messageSender: MessageSender,
     private val messageRepository: MessageRepository
 ) : SendBrokenAssetMessageUseCase {
-    private lateinit var currentAssetMessageContent: AssetMessageMetadata
     override suspend fun invoke(
         conversationId: ConversationId,
         assetDataPath: Path,
@@ -105,7 +107,7 @@ internal class SendBrokenAssetMessageUseCaseImpl(
 
         // Generate the otr asymmetric key that will be used to encrypt the data
         val otrKey = generateRandomAES256Key()
-        currentAssetMessageContent = AssetMessageMetadata(
+        val asset = AssetMessageMetadata(
             conversationId = conversationId,
             mimeType = assetMimeType,
             assetDataPath = assetDataPath,
@@ -127,7 +129,7 @@ internal class SendBrokenAssetMessageUseCaseImpl(
                 id = generatedMessageUuid,
                 content = MessageContent.Asset(
                     provideAssetMessageContent(
-                        currentAssetMessageContent,
+                        asset,
                         brokenState
                     )
                 ),
@@ -143,7 +145,7 @@ internal class SendBrokenAssetMessageUseCaseImpl(
             // We update the upload status to UPLOAD_IN_PROGRESS when upload stared
             messageRepository.updateAssetMessageTransferStatus(AssetTransferStatus.UPLOAD_IN_PROGRESS, conversationId, generatedMessageUuid)
 
-            uploadAssetAndUpdateMessage(message, brokenState)
+            uploadAssetAndUpdateMessage(message, asset, brokenState)
         }.fold({
             SendBrokenAssetMessageResult.Failure(it)
         }, { SendBrokenAssetMessageResult.Success })
@@ -152,22 +154,23 @@ internal class SendBrokenAssetMessageUseCaseImpl(
     @Suppress("MaxLineLength")
     private suspend fun uploadAssetAndUpdateMessage(
         message: Message.Regular,
+        asset: AssetMessageMetadata,
         brokenState: BrokenState
     ): Either<CoreFailure, Unit> =
         // The assetDataSource will encrypt the data with the provided otrKey and upload it if successful
         assetDataSource.uploadAndPersistPrivateAsset(
-            currentAssetMessageContent.mimeType,
-            currentAssetMessageContent.assetDataPath,
-            currentAssetMessageContent.otrKey,
-            currentAssetMessageContent.assetName.fileExtension(),
+            asset.mimeType,
+            asset.assetDataPath,
+            asset.otrKey,
+            asset.assetName.fileExtension(),
             message.conversationId.toApi(),
-            currentAssetMessageContent.assetName,
-            currentAssetMessageContent.mimeType,
+            asset.assetName,
+            asset.mimeType,
         ).flatMap { (assetId, sha256) ->
             // We update the message with the remote data (assetId & sha256 key) obtained by the successful asset upload
-            currentAssetMessageContent = currentAssetMessageContent.copy(sha256Key = sha256, assetId = assetId)
+            val uploadedAsset = asset.copy(sha256Key = sha256, assetId = assetId)
             val updatedMessage = message.copy(
-                content = MessageContent.Asset(provideAssetMessageContent(currentAssetMessageContent, brokenState))
+                content = MessageContent.Asset(provideAssetMessageContent(uploadedAsset, brokenState))
             )
             // We update the upload status to UPLOADED as the upload succeeded
             messageRepository.updateAssetMessageTransferStatus(AssetTransferStatus.UPLOADED, message.conversationId, message.id)

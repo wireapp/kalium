@@ -27,10 +27,13 @@ import com.wire.kalium.logic.data.message.Message
 import com.wire.kalium.logic.data.message.MessageContent
 import com.wire.kalium.logic.data.message.MessageRepository
 import com.wire.kalium.logic.data.user.UserId
+import com.wire.kalium.logic.di.account.SelfUserId
 import com.wire.kalium.logic.feature.message.EditMessageBuilder
 import com.wire.kalium.messaging.sending.MessageSendFailureHandler
 import com.wire.kalium.messaging.sending.MessageSender
 import com.wire.kalium.persistence.dao.message.MessageEntity
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.OptionalBinding
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
 
@@ -50,13 +53,14 @@ public interface SendPendingMessagesUseCase {
 }
 
 @Suppress("LongParameterList")
+@Inject
 internal class SendPendingMessagesUseCaseImpl(
     private val messageRepository: MessageRepository,
     private val messageSender: MessageSender,
-    private val userId: UserId,
+    @SelfUserId private val userId: UserId,
     private val sendPendingAssetMessage: SendPendingAssetMessageUseCase,
     private val messageSendFailureHandler: MessageSendFailureHandler,
-    private val clock: Clock = Clock.System,
+    @OptionalBinding private val clock: Clock = Clock.System,
 ) : SendPendingMessagesUseCase {
 
     override suspend operator fun invoke(): SendPendingMessagesUseCase.Result {

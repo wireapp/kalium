@@ -49,7 +49,6 @@ import com.wire.kalium.persistence.dao.member.MemberEntity
 import com.wire.kalium.persistence.dao.meeting.MeetingOccurrencesGenerator.GenerationLimit
 import com.wire.kalium.persistence.dao.meeting.MeetingEntity
 import com.wire.kalium.util.ConversationPersistenceApi
-import com.wire.kalium.util.KaliumDispatcherImpl
 import dev.mokkery.MockMode
 import dev.mokkery.answering.calls
 import dev.mokkery.answering.returns
@@ -81,7 +80,7 @@ import kotlin.test.assertTrue
 import kotlin.time.Instant
 import kotlin.time.Duration.Companion.seconds
 
-// Real SQL repositories, scope wiring, deletion use case and call observer; HTTP and native crypto are seams.
+// Real SQL repositories, deletion use case and call observer; HTTP and native crypto are seams.
 @OptIn(ConversationPersistenceApi::class)
 class DeleteMeetingForEveryoneIntegrationTest {
     private fun runTestWithFixture(testBody: suspend TestScope.(Fixture) -> Unit) = runTest {
@@ -105,7 +104,7 @@ class DeleteMeetingForEveryoneIntegrationTest {
         runCurrent()
         assertTrue(fixture.endedCalls.isEmpty())
 
-        assertEquals(DeleteMeetingForEveryoneUseCase.Result.Success, fixture.scope.deleteMeetingForEveryone(MEETING_ID))
+        assertEquals(DeleteMeetingForEveryoneUseCase.Result.Success, fixture.deleteMeetingForEveryone(MEETING_ID))
         runCurrent()
 
         assertNull(fixture.database.builder.meetingDao.getMeeting(MEETING_ENTITY.meetingId))
@@ -121,7 +120,7 @@ class DeleteMeetingForEveryoneIntegrationTest {
         backgroundScope.launch(fixture.dispatcher) { fixture.callObserver() }
         runCurrent()
 
-        assertEquals(DeleteMeetingForEveryoneUseCase.Result.Success, fixture.scope.deleteMeetingForEveryone(MEETING_ID))
+        assertEquals(DeleteMeetingForEveryoneUseCase.Result.Success, fixture.deleteMeetingForEveryone(MEETING_ID))
         runCurrent()
 
         withContext(Dispatchers.Default) { withTimeout(5.seconds) { fixture.callEnded.await() } }
@@ -135,7 +134,7 @@ class DeleteMeetingForEveryoneIntegrationTest {
         backgroundScope.launch(fixture.dispatcher) { fixture.callObserver() }
         runCurrent()
 
-        assertEquals(DeleteMeetingForEveryoneUseCase.Result.Success, fixture.scope.deleteMeetingForEveryone(MEETING_ID))
+        assertEquals(DeleteMeetingForEveryoneUseCase.Result.Success, fixture.deleteMeetingForEveryone(MEETING_ID))
         runCurrent()
 
         assertNull(fixture.database.builder.meetingDao.getMeeting(MEETING_ENTITY.meetingId))
@@ -151,7 +150,7 @@ class DeleteMeetingForEveryoneIntegrationTest {
         backgroundScope.launch(fixture.dispatcher) { fixture.callObserver() }
         runCurrent()
 
-        assertIs<DeleteMeetingForEveryoneUseCase.Result.Failure.Other>(fixture.scope.deleteMeetingForEveryone(MEETING_ID))
+        assertIs<DeleteMeetingForEveryoneUseCase.Result.Failure.Other>(fixture.deleteMeetingForEveryone(MEETING_ID))
         runCurrent()
 
         assertNotNull(fixture.database.builder.meetingDao.getMeeting(MEETING_ENTITY.meetingId))
@@ -167,7 +166,7 @@ class DeleteMeetingForEveryoneIntegrationTest {
         backgroundScope.launch(fixture.dispatcher) { fixture.callObserver() }
         runCurrent()
 
-        assertIs<DeleteMeetingForEveryoneUseCase.Result.Failure.CleanupFailed>(fixture.scope.deleteMeetingForEveryone(MEETING_ID))
+        assertIs<DeleteMeetingForEveryoneUseCase.Result.Failure.CleanupFailed>(fixture.deleteMeetingForEveryone(MEETING_ID))
         runCurrent()
 
         assertNull(fixture.database.builder.meetingDao.getMeeting(MEETING_ENTITY.meetingId))
@@ -182,7 +181,7 @@ class DeleteMeetingForEveryoneIntegrationTest {
         fixture.seed()
         fixture.database.builder.meetingDao.deleteMeeting(MEETING_ENTITY.meetingId)
 
-        val result = fixture.scope.deleteMeetingForEveryone(MEETING_ID)
+        val result = fixture.deleteMeetingForEveryone(MEETING_ID)
 
         assertEquals(StorageFailure.DataNotFound, assertIs<DeleteMeetingForEveryoneUseCase.Result.Failure.Other>(result).coreFailure)
         fixture.conversations.getConversationById(CONVERSATION_ID).shouldSucceed()
@@ -221,15 +220,9 @@ class DeleteMeetingForEveryoneIntegrationTest {
             pendingActionsRepository = mock(),
             userRepository = mock(),
         )
-        val scope = MeetingScope(
-            dispatcher = KaliumDispatcherImpl,
+        val deleteMeetingForEveryone = DeleteMeetingForEveryoneUseCaseImpl(
             meetingRepository = meetings,
-            userRepository = mock(),
             conversationRepository = conversations,
-            refreshUsersWithoutMetadata = mock(),
-            resetMLSConversation = mock(),
-            joinExistingMLSConversation = mock(),
-            leaveConversation = mock(),
             deleteConversation = DeleteConversationUseCaseImpl(conversations, mlsRepository),
             transactionProvider = cryptoTransactionProvider,
         )

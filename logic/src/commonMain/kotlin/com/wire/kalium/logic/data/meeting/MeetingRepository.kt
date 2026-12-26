@@ -53,6 +53,8 @@ import com.wire.kalium.logic.data.id.toModel
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.data.user.UserRepository
 import com.wire.kalium.logic.di.MapperProvider
+import com.wire.kalium.logic.di.account.AccountScope
+import com.wire.kalium.logic.di.account.SelfUserId
 import com.wire.kalium.network.api.authenticated.conversation.ConvProtocol
 import com.wire.kalium.network.api.authenticated.conversation.ConversationRenameResponse
 import com.wire.kalium.network.api.authenticated.meeting.MeetingDTO
@@ -65,6 +67,8 @@ import com.wire.kalium.persistence.dao.meeting.MeetingDao
 import com.wire.kalium.persistence.dao.meeting.MeetingOccurrencesGenerator.GenerationLimit
 import com.wire.kalium.util.DateTimeUtil.asStartOfDay
 import com.wire.kalium.util.DateTimeUtil.currentInstant
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlin.time.Instant
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
@@ -146,8 +150,10 @@ internal interface MeetingRepository {
 }
 
 @Suppress("LongParameterList", "TooManyFunctions", "LargeClass")
+@Inject
+@SingleIn(AccountScope::class)
 internal class MeetingDataSource(
-    private val selfUserId: UserId,
+    @SelfUserId private val selfUserId: UserId,
     private val meetingDAO: MeetingDao,
     private val meetingApi: MeetingApi,
     private val persistConversations: PersistConversationsUseCase,

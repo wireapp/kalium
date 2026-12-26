@@ -21,11 +21,13 @@ package com.wire.kalium.logic.feature.session
 
 import com.wire.kalium.network.api.model.ProxyCredentialsDTO
 import com.wire.kalium.network.session.SessionManager
+import dev.zacsweers.metro.Inject
 
 internal interface GetProxyCredentialsUseCase {
     operator fun invoke(): ProxyCredentialsDTO?
 }
 
+@Inject
 internal class GetProxyCredentialsUseCaseImpl internal constructor(
     private val sessionManager: SessionManager
 ) : GetProxyCredentialsUseCase {

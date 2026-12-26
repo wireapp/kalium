@@ -27,6 +27,7 @@ import com.wire.kalium.logger.KaliumLogger
 import com.wire.kalium.logic.data.mlspublickeys.MLSPublicKeysRepository
 import com.wire.kalium.logic.data.sync.IncrementalSyncRepository
 import com.wire.kalium.logic.data.sync.IncrementalSyncStatus
+import com.wire.kalium.logic.di.account.AccountScope
 import com.wire.kalium.logic.feature.e2ei.ACMECertificatesSyncUseCase
 import com.wire.kalium.logic.feature.featureConfig.SyncFeatureConfigsUseCase
 import com.wire.kalium.logic.feature.proteus.ProteusPreKeyRefiller
@@ -36,6 +37,9 @@ import com.wire.kalium.logic.sync.periodic.UserConfigSyncWorker.Companion.NAME
 import com.wire.kalium.logic.sync.periodic.UserConfigSyncWorker.Companion.TIMEOUT
 import com.wire.kalium.util.KaliumDispatcher
 import com.wire.kalium.util.KaliumDispatcherImpl
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.OptionalBinding
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
@@ -61,6 +65,8 @@ internal interface UserConfigSyncWorker : DefaultWorker {
 }
 
 @Suppress("LongParameterList")
+@Inject
+@SingleIn(AccountScope::class)
 internal class UserConfigSyncWorkerImpl(
     private val incrementalSyncRepository: IncrementalSyncRepository,
     private val syncFeatureConfigsUseCase: SyncFeatureConfigsUseCase,
@@ -69,7 +75,7 @@ internal class UserConfigSyncWorkerImpl(
     private val acmeCertificatesSyncUseCase: ACMECertificatesSyncUseCase,
     kaliumLogger: KaliumLogger,
     private val dispatchers: KaliumDispatcher = KaliumDispatcherImpl,
-    private val timeout: Duration = TIMEOUT,
+    @OptionalBinding private val timeout: Duration = TIMEOUT,
 ) : UserConfigSyncWorker {
     private val logger = kaliumLogger.withTextTag(NAME)
 

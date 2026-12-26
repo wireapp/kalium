@@ -25,6 +25,7 @@ import com.wire.kalium.logic.data.conversation.ClientId
 import com.wire.kalium.logic.data.id.CurrentClientIdProvider
 import com.wire.kalium.common.functional.fold
 import com.wire.kalium.common.functional.getOrNull
+import dev.zacsweers.metro.Inject
 
 /**
  * Fetches the list of clients of the current user from remote.
@@ -37,6 +38,7 @@ public interface FetchSelfClientsFromRemoteUseCase {
     public suspend operator fun invoke(): SelfClientsResult
 }
 
+@Inject
 internal class FetchSelfClientsFromRemoteUseCaseImpl(
     private val clientRepository: ClientRepository,
     private val provideClientId: CurrentClientIdProvider,

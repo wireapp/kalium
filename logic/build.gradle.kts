@@ -15,6 +15,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
+import dev.zacsweers.metro.gradle.OptionalBindingBehavior
 import org.jetbrains.kotlin.gradle.plugin.mpp.AbstractExecutable
 import org.jetbrains.kotlin.gradle.plugin.mpp.apple.XCFramework
 import org.jetbrains.kotlin.gradle.plugin.mpp.NativeBuildType
@@ -28,11 +29,17 @@ plugins {
     id("com.wire.kalium.apple-avs-runtime")
     alias(libs.plugins.ksp)
     alias(libs.plugins.mokkery)
+    alias(libs.plugins.metro)
     alias(libs.plugins.skie)
 }
 
 // A build that includes Kalium links its own Apple frameworks and runs SKIE there.
 skie { isEnabled.set(gradle.parent == null) }
+
+metro {
+    // A constructor default would otherwise silently replace a missing binding.
+    optionalBindingBehavior.set(OptionalBindingBehavior.REQUIRE_OPTIONAL_BINDING)
+}
 
 kaliumLibrary {
     multiplatform {

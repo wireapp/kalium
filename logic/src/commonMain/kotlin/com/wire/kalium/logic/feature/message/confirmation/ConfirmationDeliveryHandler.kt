@@ -29,7 +29,11 @@ import com.wire.kalium.common.functional.flatMap
 import com.wire.kalium.common.functional.onSuccess
 import com.wire.kalium.common.functional.right
 import com.wire.kalium.common.logger.logStructuredJson
+import com.wire.kalium.logic.di.account.AccountScope
 import com.wire.kalium.logic.sync.SyncStateObserver
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.OptionalBinding
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -44,11 +48,13 @@ internal interface ConfirmationDeliveryHandler {
     suspend fun sendPendingConfirmations()
 }
 
+@Inject
+@SingleIn(AccountScope::class)
 internal class ConfirmationDeliveryHandlerImpl(
     private val syncManager: SyncStateObserver,
     private val conversationRepository: ConversationRepository,
     private val sendDeliverSignalUseCase: SendDeliverSignalUseCase,
-    private val pendingConfirmationMessages: ConcurrentMutableMap<ConversationId, MutableSet<String>> =
+    @OptionalBinding private val pendingConfirmationMessages: ConcurrentMutableMap<ConversationId, MutableSet<String>> =
         ConcurrentMutableMap(),
     kaliumLogger: KaliumLogger
 ) : ConfirmationDeliveryHandler {

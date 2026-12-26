@@ -21,7 +21,6 @@ package com.wire.kalium.logic.sync
 import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.common.error.NetworkFailure
 import com.wire.kalium.common.functional.Either
-import com.wire.kalium.common.logger.kaliumLogger
 import com.wire.kalium.logger.KaliumLogger
 import com.wire.kalium.logger.KaliumLogger.Companion.ApplicationFlow.SYNC
 import com.wire.kalium.logic.data.sync.IncrementalSyncRepository
@@ -29,6 +28,10 @@ import com.wire.kalium.logic.data.sync.IncrementalSyncStatus
 import com.wire.kalium.logic.data.sync.SlowSyncRepository
 import com.wire.kalium.logic.data.sync.SlowSyncStatus
 import com.wire.kalium.logic.data.sync.SyncState
+import com.wire.kalium.logic.di.account.AccountCoroutineScope
+import com.wire.kalium.logic.di.account.AccountScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -89,18 +92,21 @@ public interface SyncStateObserver {
 internal typealias SyncManagerImpl = SyncStateObserverImpl
 
 @Suppress("LongParameterList")
+@Inject
+@SingleIn(AccountScope::class)
 internal class SyncStateObserverImpl(
     private val slowSyncRepository: SlowSyncRepository,
     private val incrementalSyncRepository: IncrementalSyncRepository,
-    syncScope: CoroutineScope,
-    logger: KaliumLogger = kaliumLogger,
+    @AccountCoroutineScope private val syncScope: CoroutineScope,
+    logger: KaliumLogger,
 ) : SyncStateObserver {
 
     private val mutableSyncState = MutableStateFlow<SyncState>(SyncState.Waiting)
     override val syncState = mutableSyncState.asStateFlow()
     private val logger by lazy { logger.withFeatureId(SYNC) }
 
-    init {
+    /** Starts publishing the sync state. Until then it stays [SyncState.Waiting]. */
+    fun start() {
         syncScope.launch { emitSyncStatus() }
     }
 

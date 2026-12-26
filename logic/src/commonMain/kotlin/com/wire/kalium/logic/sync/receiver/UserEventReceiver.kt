@@ -41,29 +41,31 @@ import com.wire.kalium.logic.data.user.ConnectionState
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.data.user.UserRepository
 import com.wire.kalium.logic.data.user.isUserNotFoundFailure
+import com.wire.kalium.logic.di.account.SelfUserId
 import com.wire.kalium.logic.feature.auth.LogoutUseCase
+import com.wire.kalium.logic.feature.conversation.mls.RequestPendingOneOnOneResolutions
 import com.wire.kalium.logic.sync.incremental.EventSource
 import com.wire.kalium.logic.sync.receiver.handler.SessionRefreshSuggestedEventHandler
 import com.wire.kalium.logic.sync.receiver.handler.legalhold.LegalHoldHandler
 import com.wire.kalium.logic.sync.receiver.handler.legalhold.LegalHoldRequestHandler
 import com.wire.kalium.logic.util.EventLoggingStatus
 import com.wire.kalium.logic.util.createEventProcessingLogger
-import kotlin.time.Duration
+import dev.zacsweers.metro.Inject
 import kotlin.time.Duration.Companion.ZERO
 import kotlin.time.Duration.Companion.seconds
 
 internal interface UserEventReceiver : EventReceiver<Event.User>
 
 @Suppress("LongParameterList")
+@Inject
 internal class UserEventReceiverImpl internal constructor(
     private val clientRepository: ClientRepository,
     private val connectionRepository: ConnectionRepository,
     private val userRepository: UserRepository,
-    private val logout: LogoutUseCase,
+    private val logout: Lazy<LogoutUseCase>,
     private val pendingActionsRepository: PendingActionsRepository,
-    /** Starts resolving queued 1:1s after the given delay, once sync is live, outside this batch's transaction. */
-    private val resolvePendingOneOnOnes: (after: Duration) -> Unit,
-    private val selfUserId: UserId,
+    private val resolvePendingOneOnOnes: RequestPendingOneOnOneResolutions,
+    @SelfUserId private val selfUserId: UserId,
     private val currentClientIdProvider: CurrentClientIdProvider,
     private val legalHoldRequestHandler: LegalHoldRequestHandler,
     private val legalHoldHandler: LegalHoldHandler,
@@ -146,7 +148,7 @@ internal class UserEventReceiverImpl internal constructor(
             if (currentClientId == event.clientId) {
                 logger.logSuccess("info" to "CURRENT_CLIENT")
                 // Logout must drain this event worker before removing storage.
-                logout(LogoutReason.REMOVED_CLIENT, waitUntilCompletes = false)
+                logout.value(LogoutReason.REMOVED_CLIENT, waitUntilCompletes = false)
             } else {
                 logger.logSuccess("info" to "OTHER_CLIENT")
             }
@@ -183,7 +185,7 @@ internal class UserEventReceiverImpl internal constructor(
         val logger = kaliumLogger.createEventProcessingLogger(event)
         return if (selfUserId == event.userId) {
             // This worker must return before logout can drain the session.
-            logout(LogoutReason.DELETED_ACCOUNT, waitUntilCompletes = false)
+            logout.value(LogoutReason.DELETED_ACCOUNT, waitUntilCompletes = false)
             Either.Right(Unit)
         } else {
             userRepository.markUserAsDeletedAndRemoveFromGroupConversations(event.userId)

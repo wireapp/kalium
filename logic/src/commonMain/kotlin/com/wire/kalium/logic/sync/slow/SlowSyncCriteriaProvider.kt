@@ -24,6 +24,7 @@ import com.wire.kalium.logic.data.logout.LogoutReason
 import com.wire.kalium.logic.data.logout.LogoutRepository
 import com.wire.kalium.logic.sync.slow.SyncCriteriaResolution.MissingRequirement
 import com.wire.kalium.logic.sync.slow.SyncCriteriaResolution.Ready
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
@@ -60,6 +61,7 @@ internal interface SlowSyncCriteriaProvider {
     suspend fun syncCriteriaFlow(): Flow<SyncCriteriaResolution>
 }
 
+@Inject
 internal class SlowSlowSyncCriteriaProviderImpl(
     private val clientRepository: ClientRepository,
     private val logoutRepository: LogoutRepository

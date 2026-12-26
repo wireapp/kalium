@@ -22,6 +22,7 @@ import com.wire.kalium.logger.KaliumLogger
 import com.wire.kalium.logic.configuration.UserConfigRepository
 import com.wire.kalium.logic.data.id.CurrentClientIdProvider
 import com.wire.kalium.logic.feature.e2ei.MLSClientE2EIStatus
+import dev.zacsweers.metro.Inject
 
 /**
  * Use case to observe certificate revocation for self client.
@@ -31,6 +32,7 @@ internal interface ObserveCertificateRevocationForSelfClientUseCase {
 }
 
 @Suppress("LongParameterList")
+@Inject
 internal class ObserveCertificateRevocationForSelfClientUseCaseImpl(
     private val userConfigRepository: UserConfigRepository,
     private val currentClientIdProvider: CurrentClientIdProvider,

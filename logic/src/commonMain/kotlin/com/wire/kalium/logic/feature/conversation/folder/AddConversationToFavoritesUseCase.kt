@@ -25,6 +25,7 @@ import com.wire.kalium.common.functional.flatMap
 import com.wire.kalium.common.functional.fold
 import com.wire.kalium.util.KaliumDispatcher
 import com.wire.kalium.util.KaliumDispatcherImpl
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.withContext
 
 /**
@@ -43,6 +44,7 @@ public interface AddConversationToFavoritesUseCase {
     }
 }
 
+@Inject
 internal class AddConversationToFavoritesUseCaseImpl(
     private val conversationFolderRepository: ConversationFolderRepository,
     private val dispatchers: KaliumDispatcher = KaliumDispatcherImpl

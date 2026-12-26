@@ -25,11 +25,13 @@ import com.wire.kalium.logic.data.message.MessageRepository
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.functional.map
 import com.wire.kalium.logic.util.MessageContentEncoder
+import dev.zacsweers.metro.Inject
 
 internal interface MessageSendingInterceptor {
     suspend fun prepareMessage(originalMessage: Message.Sendable): Either<CoreFailure, Message.Sendable>
 }
 
+@Inject
 internal class MessageSendingInterceptorImpl internal constructor(
     private val messageContentEncoder: MessageContentEncoder,
     private val messageRepository: MessageRepository

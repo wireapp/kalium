@@ -31,6 +31,6 @@ internal class UserClientRepositoryProviderImpl(
     private val userSessionScopeProvider: UserSessionScopeProvider
 ) : UserClientRepositoryProvider {
     override suspend fun provide(userId: UserId): ClientRepository =
-        userSessionScopeProvider.open(userId).clientRepository
+        userSessionScopeProvider.open(userId).graph.clientRepository
 
 }

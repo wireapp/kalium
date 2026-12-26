@@ -30,6 +30,7 @@ import com.wire.kalium.logic.data.conversation.ClientId
 import com.wire.kalium.logic.data.id.CurrentClientIdProvider
 import com.wire.kalium.logic.data.keypackage.KeyPackageLimitsProvider
 import com.wire.kalium.logic.data.keypackage.KeyPackageRepository
+import dev.zacsweers.metro.Inject
 
 /**
  * This use case will return the current number of key packages.
@@ -38,6 +39,7 @@ public interface MLSKeyPackageCountUseCase {
     public suspend operator fun invoke(fromAPI: Boolean = true): MLSKeyPackageCountResult
 }
 
+@Inject
 internal class MLSKeyPackageCountUseCaseImpl(
     private val keyPackageRepository: KeyPackageRepository,
     private val currentClientIdProvider: CurrentClientIdProvider,

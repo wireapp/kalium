@@ -17,42 +17,19 @@
  */
 package com.wire.kalium.logic.feature.search
 
-import com.wire.kalium.logic.data.mlspublickeys.MLSPublicKeysRepository
-import com.wire.kalium.logic.data.publicuser.SearchUserRepository
-import com.wire.kalium.logic.data.session.SessionRepository
-import com.wire.kalium.logic.data.user.UserId
-import com.wire.kalium.logic.feature.conversation.GetConversationProtocolInfoUseCase
-import com.wire.kalium.logic.feature.user.GetDefaultProtocolUseCase
-import com.wire.kalium.logic.featureFlags.KaliumConfigs
+public class SearchScope internal constructor(private val account: SearchAccessors) {
+    public val refreshContactStatuses: RefreshContactStatusesUseCase get() = account.refreshContactStatuses
+    public val searchUsersByName: SearchUsersByNameUseCase get() = account.searchUsersByName
+    public val searchUsersByHandle: SearchUsersByHandleUseCase get() = account.searchUsersByHandle
+    public val federatedSearchParser: FederatedSearchParser get() = account.federatedSearchParser
+    public val isFederationSearchAllowedUseCase: IsFederationSearchAllowedUseCase get() = account.isFederationSearchAllowedUseCase
+}
 
-@Suppress("LongParameterList")
-public class SearchScope internal constructor(
-    private val mlsPublicKeysRepository: MLSPublicKeysRepository,
-    private val getDefaultProtocol: GetDefaultProtocolUseCase,
-    private val getConversationProtocolInfo: GetConversationProtocolInfoUseCase,
-    private val searchUserRepository: SearchUserRepository,
-    private val sessionRepository: SessionRepository,
-    private val selfUserId: UserId,
-    private val kaliumConfigs: KaliumConfigs
-) {
-    public val refreshContactStatuses: RefreshContactStatusesUseCase
-        get() = RefreshContactStatusesUseCaseImpl(searchUserRepository)
-
-    public val searchUsersByName: SearchUsersByNameUseCase
-        get() = SearchUsersByNameUseCaseImpl(
-            searchUserRepository,
-            selfUserId,
-            kaliumConfigs.maxRemoteSearchResultCount
-        )
-
-    public val searchUsersByHandle: SearchUsersByHandleUseCase
-        get() = SearchUsersByHandleUseCaseImpl(
-            searchUserRepository,
-            selfUserId,
-            kaliumConfigs.maxRemoteSearchResultCount
-        )
-    public val federatedSearchParser: FederatedSearchParser get() = FederatedSearchParser(sessionRepository, selfUserId)
-
-    public val isFederationSearchAllowedUseCase: IsFederationSearchAllowedUseCase
-        get() = IsFederationSearchAllowedUseCase(mlsPublicKeysRepository, getDefaultProtocol, getConversationProtocolInfo)
+/** What [SearchScope] reads from the account graph. */
+internal interface SearchAccessors {
+    val refreshContactStatuses: RefreshContactStatusesUseCase
+    val searchUsersByName: SearchUsersByNameUseCase
+    val searchUsersByHandle: SearchUsersByHandleUseCase
+    val federatedSearchParser: FederatedSearchParser
+    val isFederationSearchAllowedUseCase: IsFederationSearchAllowedUseCase
 }

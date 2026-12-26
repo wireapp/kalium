@@ -35,12 +35,15 @@ import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.functional.left
 import com.wire.kalium.common.functional.map
 import com.wire.kalium.common.error.wrapApiRequest
+import com.wire.kalium.logic.di.account.AccountScope
 import com.wire.kalium.network.api.base.authenticated.client.ClientApi
 import com.wire.kalium.network.api.authenticated.client.SimpleClientResponse
 import com.wire.kalium.network.api.authenticated.client.UpdateClientMlsPublicKeysRequest
 import com.wire.kalium.network.api.model.PushTokenBody
 import com.wire.kalium.network.exceptions.KaliumException
 import com.wire.kalium.network.api.model.UserId as UserIdDTO
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 
 internal interface ClientRemoteRepository {
     suspend fun registerClient(param: RegisterClientParameters): Either<NetworkFailure, Client>
@@ -63,6 +66,8 @@ internal interface ClientRemoteRepository {
     ): Either<NetworkFailure, Unit>
 }
 
+@Inject
+@SingleIn(AccountScope::class)
 internal class ClientRemoteDataSource(
     private val clientApi: ClientApi,
     private val clientConfig: ClientConfig,

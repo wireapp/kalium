@@ -5,6 +5,7 @@ package com.wire.kalium.logic.feature.giphy
 import com.wire.kalium.common.functional.fold
 import com.wire.kalium.logic.data.giphy.Gif
 import com.wire.kalium.logic.data.giphy.GiphyRepository
+import dev.zacsweers.metro.Inject
 
 /**
  * Downloads a GIF's [Gif.original] rendition from Giphy's CDN to a temporary file.
@@ -15,6 +16,7 @@ public interface DownloadGifUseCase {
     public suspend operator fun invoke(gif: Gif): DownloadGifResult
 }
 
+@Inject
 internal class DownloadGifUseCaseImpl(private val giphyRepository: GiphyRepository) : DownloadGifUseCase {
     override suspend fun invoke(gif: Gif): DownloadGifResult = giphyRepository.download(gif).fold(
         { DownloadGifResult.Failure(it) },

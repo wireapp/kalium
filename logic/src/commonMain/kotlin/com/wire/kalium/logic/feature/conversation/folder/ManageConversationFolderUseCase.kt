@@ -13,6 +13,7 @@ import com.wire.kalium.logic.data.conversation.FolderType
 import com.wire.kalium.logic.data.conversation.FolderWithConversations
 import com.wire.kalium.logic.data.conversation.folders.ConversationFolderRepository
 import com.wire.kalium.logic.data.id.ConversationId
+import dev.zacsweers.metro.Inject
 
 /** Batch membership changes preserve every other folder and archived membership. */
 public interface ManageConversationFolderUseCase {
@@ -44,6 +45,7 @@ public interface ManageConversationFolderUseCase {
     public suspend fun reorder(folderIds: List<String>): Either<CoreFailure, Unit>
 }
 
+@Inject
 internal class ManageConversationFolderUseCaseImpl(
     private val repository: ConversationFolderRepository,
 ) : ManageConversationFolderUseCase {

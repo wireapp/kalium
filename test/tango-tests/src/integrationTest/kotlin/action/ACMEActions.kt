@@ -29,7 +29,7 @@ import kotlin.test.assertIs
 object ACMEActions {
 
     suspend fun acmeDirectoriesErrorNotConnected(coreLogic: CoreLogic) = coreLogic.getGlobalScope()
-        .unboundNetworkContainer
+        .network.unboundContainer
         .acmeApi.getACMEDirectories(ACME_BASE_URL).also { actual ->
             assertIs<NetworkResponse.Error>(actual)
             assertIs<KaliumException.NoNetwork>(actual.kException.cause)
@@ -37,13 +37,13 @@ object ACMEActions {
 
     suspend fun acmeDirectoriesSuccess(coreLogic: CoreLogic, expected: AcmeDirectoriesResponse = ACME_DIRECTORIES_SAMPLE) =
         coreLogic.getGlobalScope()
-            .unboundNetworkContainer
+            .network.unboundContainer
             .acmeApi.getACMEDirectories(ACME_BASE_URL).also { actual ->
                 assertIs<NetworkResponse.Success<AcmeDirectoriesResponse>>(actual)
                 assertEquals(expected, actual.value)
             }
 
-    suspend fun acmeDirectoriesConnectNoInternet(coreLogic: CoreLogic) = coreLogic.getGlobalScope().unboundNetworkContainer
+    suspend fun acmeDirectoriesConnectNoInternet(coreLogic: CoreLogic) = coreLogic.getGlobalScope().network.unboundContainer
         .acmeApi.getACMEDirectories(ACME_BASE_URL).also { actual ->
             assertIs<NetworkResponse.Error>(actual)
             assertIs<KaliumException.NoNetwork>(actual.kException.cause)

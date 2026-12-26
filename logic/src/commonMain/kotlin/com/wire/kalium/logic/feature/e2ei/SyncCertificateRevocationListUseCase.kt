@@ -23,6 +23,7 @@ import com.wire.kalium.logic.data.e2ei.E2EIRepository
 import com.wire.kalium.logic.data.sync.IncrementalSyncRepository
 import com.wire.kalium.logic.data.sync.IncrementalSyncStatus
 import com.wire.kalium.logic.feature.user.IsE2EIEnabledUseCase
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.flow.first
 
 /** Wait until incremental sync is live, then check installed X.509 credentials once. */
@@ -34,6 +35,7 @@ internal interface SyncCertificateRevocationListUseCase {
  * Base implementation of [SyncCertificateRevocationListUseCase].
  * @param incrementalSyncRepository The incremental sync repository.
  */
+@Inject
 internal class SyncCertificateRevocationListUseCaseImpl internal constructor(
     private val incrementalSyncRepository: IncrementalSyncRepository,
     private val e2eiRepository: E2EIRepository,

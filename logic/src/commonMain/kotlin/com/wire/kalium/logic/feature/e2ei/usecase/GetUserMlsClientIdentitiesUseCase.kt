@@ -25,6 +25,7 @@ import com.wire.kalium.common.functional.getOrElse
 import com.wire.kalium.common.functional.map
 import com.wire.kalium.logic.data.client.CryptoTransactionProvider
 import com.wire.kalium.logic.feature.user.IsMLSEnabledUseCase
+import dev.zacsweers.metro.Inject
 
 /**
  * This use case is used to get all MLSClientIdentities of the user.
@@ -34,6 +35,7 @@ public interface GetUserMlsClientIdentitiesUseCase {
     public suspend operator fun invoke(userId: UserId): Map<String, MLSClientIdentity>
 }
 
+@Inject
 internal class GetUserMlsClientIdentitiesUseCaseImpl internal constructor(
     private val mlsConversationRepository: MLSConversationRepository,
     private val isMlsEnabledUseCase: IsMLSEnabledUseCase,

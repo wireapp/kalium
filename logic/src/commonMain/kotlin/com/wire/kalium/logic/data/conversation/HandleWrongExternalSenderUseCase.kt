@@ -26,7 +26,9 @@ import com.wire.kalium.logic.data.conversation.resetMLSConversation.ResetMLSConv
 import com.wire.kalium.logic.data.conversation.resetMLSConversation.ResetMLSConversationUseCase
 import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.user.UserId
+import com.wire.kalium.logic.di.account.SelfUserId
 import com.wire.kalium.logic.featureFlags.KaliumConfigs
+import dev.zacsweers.metro.Inject
 
 /**
  * Handles a message of [conversationId] that failed its signature check, which happens for every proposal of the
@@ -41,8 +43,9 @@ internal interface HandleWrongExternalSenderUseCase {
     suspend operator fun invoke(transactionContext: CryptoTransactionContext, conversationId: ConversationId): Boolean
 }
 
+@Inject
 internal class HandleWrongExternalSenderUseCaseImpl(
-    private val selfUserId: UserId,
+    @SelfUserId private val selfUserId: UserId,
     private val userConfig: UserConfigRepository,
     private val kaliumConfigs: KaliumConfigs,
     private val conversationRepository: ConversationRepository,

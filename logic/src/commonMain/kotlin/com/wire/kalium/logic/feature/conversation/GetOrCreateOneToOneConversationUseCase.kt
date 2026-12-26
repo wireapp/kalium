@@ -28,6 +28,7 @@ import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.functional.flatMap
 import com.wire.kalium.common.functional.fold
 import com.wire.kalium.logic.data.client.CryptoTransactionProvider
+import dev.zacsweers.metro.Inject
 
 /**
  * Operation that creates one-to-one Conversation with specific [UserId] (only if it is absent in local DB)
@@ -37,6 +38,7 @@ public interface GetOrCreateOneToOneConversationUseCase {
     public suspend operator fun invoke(otherUserId: UserId): CreateConversationResult
 }
 
+@Inject
 internal class GetOrCreateOneToOneConversationUseCaseImpl(
     private val conversationRepository: ConversationRepository,
     private val userRepository: UserRepository,

@@ -21,6 +21,9 @@ package com.wire.kalium.logic.feature.user
 import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.logic.data.user.UserRepository
 import com.wire.kalium.common.functional.Either
+import com.wire.kalium.logic.di.account.AccountScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 
 /**
  * Syncs the current user's contacts.
@@ -32,6 +35,8 @@ internal interface SyncContactsUseCase {
     suspend operator fun invoke(): Either<CoreFailure, Unit>
 }
 
+@Inject
+@SingleIn(AccountScope::class)
 internal class SyncContactsUseCaseImpl internal constructor(
     private val userDataSource: UserRepository
 ) : SyncContactsUseCase {

@@ -22,6 +22,8 @@ import com.wire.kalium.common.functional.fold
 import com.wire.kalium.common.logger.kaliumLogger
 import com.wire.kalium.logic.configuration.UserConfigRepository
 import com.wire.kalium.logic.data.user.UserId
+import com.wire.kalium.logic.di.account.SelfUserId
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flatMapLatest
@@ -41,8 +43,9 @@ public interface ObserveLegalHoldChangeNotifiedForSelfUseCase {
     }
 }
 
+@Inject
 internal class ObserveLegalHoldChangeNotifiedForSelfUseCaseImpl internal constructor(
-    private val selfUserId: UserId,
+    @SelfUserId private val selfUserId: UserId,
     val userConfigRepository: UserConfigRepository,
     val observeLegalHoldForUserUseCase: ObserveLegalHoldStateForUserUseCase
 ) : ObserveLegalHoldChangeNotifiedForSelfUseCase {

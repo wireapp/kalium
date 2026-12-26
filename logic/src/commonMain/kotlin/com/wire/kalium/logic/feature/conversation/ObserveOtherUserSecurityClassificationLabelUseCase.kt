@@ -21,8 +21,10 @@ package com.wire.kalium.logic.feature.conversation
 import com.wire.kalium.logic.configuration.UserConfigRepository
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.common.functional.mapToRightOr
+import com.wire.kalium.logic.di.account.SelfUserId
 import com.wire.kalium.util.KaliumDispatcher
 import com.wire.kalium.util.KaliumDispatcherImpl
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -38,9 +40,10 @@ public interface ObserveOtherUserSecurityClassificationLabelUseCase {
     public suspend operator fun invoke(otherUserId: UserId): Flow<SecurityClassificationType>
 }
 
+@Inject
 internal class ObserveOtherUserSecurityClassificationLabelUseCaseImpl(
     private val userConfigRepository: UserConfigRepository,
-    private val selfUserId: UserId,
+    @SelfUserId private val selfUserId: UserId,
     private val dispatchers: KaliumDispatcher = KaliumDispatcherImpl
 ) : ObserveOtherUserSecurityClassificationLabelUseCase {
 

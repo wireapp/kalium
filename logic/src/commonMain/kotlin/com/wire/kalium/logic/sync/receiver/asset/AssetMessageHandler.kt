@@ -26,11 +26,13 @@ import com.wire.kalium.logic.data.message.MessageContent
 import com.wire.kalium.logic.data.message.MessageRepository
 import com.wire.kalium.logic.data.message.PersistMessageUseCase
 import com.wire.kalium.logic.feature.asset.ValidateAssetFileTypeUseCase
+import dev.zacsweers.metro.Inject
 
 internal interface AssetMessageHandler {
     suspend fun handle(message: Message.Regular)
 }
 
+@Inject
 internal class AssetMessageHandlerImpl(
     private val messageRepository: MessageRepository,
     private val persistMessage: PersistMessageUseCase,

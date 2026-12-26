@@ -18,6 +18,7 @@
 package com.wire.kalium.logic.feature.user
 
 import com.wire.kalium.logic.configuration.UserConfigRepository
+import dev.zacsweers.metro.Inject
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
@@ -36,6 +37,7 @@ public interface MarkEnablingE2EIAsNotifiedUseCase {
     public suspend operator fun invoke(tillTheEndOfGracePeriod: Duration)
 }
 
+@Inject
 internal class MarkEnablingE2EIAsNotifiedUseCaseImpl(
     private val userConfigRepository: UserConfigRepository
 ) : MarkEnablingE2EIAsNotifiedUseCase {

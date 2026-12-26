@@ -30,6 +30,7 @@ import com.wire.kalium.logic.sync.SyncStateObserver
 import com.wire.kalium.logic.util.ExponentialDurationHelper
 import com.wire.kalium.persistence.dao.message.PendingDeliveryConfirmationDAO
 import com.wire.kalium.persistence.dao.message.PendingDeliveryConfirmationEntity
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -37,6 +38,7 @@ import kotlinx.coroutines.ensureActive
 import kotlin.time.Duration.Companion.seconds
 
 /** The NSE records work before completion; the owned app scope sends it after sync is live. */
+@Inject
 internal class MainAppPendingDeliveryWorker(
     private val pending: PendingDeliveryConfirmationDAO,
     private val conversations: ConversationRepository,

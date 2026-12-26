@@ -21,6 +21,7 @@ package com.wire.kalium.logic.feature.message
 import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.message.reaction.MessageReaction
 import com.wire.kalium.logic.data.message.reaction.ReactionRepository
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -35,6 +36,7 @@ public interface ObserveMessageReactionsUseCase {
     public operator fun invoke(conversationId: ConversationId, messageId: String): Flow<List<MessageReaction>>
 }
 
+@Inject
 internal class ObserveMessageReactionsUseCaseImpl(
     private val reactionRepository: ReactionRepository
 ) : ObserveMessageReactionsUseCase {

@@ -20,6 +20,7 @@ package com.wire.kalium.logic.feature.call.usecase
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.map
+import dev.zacsweers.metro.Inject
 
 /**
  * The useCase for observing when the ongoing call was ended because of degradation of conversation verification status (Proteus or MLS)
@@ -31,6 +32,7 @@ public interface ObserveEndCallDueToConversationDegradationUseCase {
     public suspend operator fun invoke(): Flow<Unit>
 }
 
+@Inject
 internal class ObserveEndCallDueToConversationDegradationUseCaseImpl(
     private val endCallListener: EndCallResultListener
 ) : ObserveEndCallDueToConversationDegradationUseCase {

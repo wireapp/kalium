@@ -28,6 +28,7 @@ import com.wire.kalium.logic.data.team.TeamRepository
 import com.wire.kalium.network.exceptions.KaliumException
 import com.wire.kalium.network.exceptions.isAccessDenied
 import com.wire.kalium.network.exceptions.isBadRequest
+import dev.zacsweers.metro.Inject
 import io.ktor.http.HttpStatusCode
 
 /**
@@ -53,6 +54,7 @@ public interface ApproveLegalHoldRequestUseCase {
     }
 }
 
+@Inject
 internal class ApproveLegalHoldRequestUseCaseImpl internal constructor(
     private val teamRepository: TeamRepository,
     private val selfTeamIdProvider: SelfTeamIdProvider,

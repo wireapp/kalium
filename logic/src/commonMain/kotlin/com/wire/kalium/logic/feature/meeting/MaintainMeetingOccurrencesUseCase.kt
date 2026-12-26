@@ -23,6 +23,7 @@ import com.wire.kalium.common.functional.fold
 import com.wire.kalium.logic.data.meeting.MeetingRepository
 import com.wire.kalium.util.KaliumDispatcher
 import kotlinx.coroutines.withContext
+import dev.zacsweers.metro.Inject
 
 /**
  * Locally prunes ended history and renews the SDK's current recurrence window (through local today + 91 days).
@@ -38,6 +39,7 @@ public interface MaintainMeetingOccurrencesUseCase {
     }
 }
 
+@Inject
 internal class MaintainMeetingOccurrencesUseCaseImpl(
     private val dispatcher: KaliumDispatcher,
     private val meetingRepository: MeetingRepository,

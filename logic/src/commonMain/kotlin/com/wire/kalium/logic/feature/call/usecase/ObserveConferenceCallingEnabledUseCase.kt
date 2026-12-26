@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.zip
+import dev.zacsweers.metro.Inject
 
 /**
  * Returns [Unit] only when our conference calling setting changes from false to true, meaning our conference calling
@@ -35,6 +36,7 @@ public interface ObserveConferenceCallingEnabledUseCase {
     public suspend operator fun invoke(): Flow<Unit>
 }
 
+@Inject
 internal class ObserveConferenceCallingEnabledUseCaseImpl(
     private val userConfigRepository: UserConfigRepository,
 ) : ObserveConferenceCallingEnabledUseCase {

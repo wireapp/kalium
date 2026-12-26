@@ -21,6 +21,7 @@ import com.wire.kalium.logic.data.service.ServiceDetails
 import com.wire.kalium.logic.data.service.ServiceId
 import com.wire.kalium.logic.data.service.ServiceRepository
 import com.wire.kalium.common.functional.nullableFold
+import dev.zacsweers.metro.Inject
 
 /**
  * This use case is responsible for getting Service Details from given service ID.
@@ -34,6 +35,7 @@ public interface GetServiceByIdUseCase {
     ): ServiceDetails?
 }
 
+@Inject
 internal class GetServiceByIdUseCaseImpl internal constructor(
     private val serviceRepository: ServiceRepository
 ) : GetServiceByIdUseCase {

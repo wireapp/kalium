@@ -25,11 +25,15 @@ import com.wire.kalium.common.functional.onFailure
 import com.wire.kalium.common.functional.onSuccess
 import com.wire.kalium.common.logger.kaliumLogger
 import com.wire.kalium.logic.data.client.ClientRepository
+import com.wire.kalium.logic.di.account.AccountCoroutineScope
+import com.wire.kalium.logic.di.account.AccountScope
 import com.wire.kalium.logic.feature.TimestampKeyRepository
 import com.wire.kalium.logic.feature.TimestampKeys
 import com.wire.kalium.logic.feature.user.IsMLSEnabledUseCase
 import com.wire.kalium.logic.featureFlags.KaliumConfigs
 import com.wire.kalium.logic.sync.SyncStateObserver
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -41,6 +45,8 @@ internal interface MLSMigrationManager {
 }
 
 @Suppress("LongParameterList")
+@Inject
+@SingleIn(AccountScope::class)
 internal class MLSMigrationManagerImpl internal constructor(
     private val kaliumConfigs: KaliumConfigs,
     private val isMLSEnabledUseCase: IsMLSEnabledUseCase,
@@ -48,7 +54,7 @@ internal class MLSMigrationManagerImpl internal constructor(
     private val clientRepository: Lazy<ClientRepository>,
     private val timestampKeyRepository: Lazy<TimestampKeyRepository>,
     private val mlsMigrationWorker: Lazy<MLSMigrationWorker>,
-    private val userCoroutineScope: CoroutineScope,
+    @AccountCoroutineScope private val userCoroutineScope: CoroutineScope,
 ) : MLSMigrationManager {
     /**
      * A dispatcher with limited parallelism of 1.

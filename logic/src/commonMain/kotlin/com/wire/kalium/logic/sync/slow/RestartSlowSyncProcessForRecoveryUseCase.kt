@@ -19,6 +19,9 @@
 package com.wire.kalium.logic.sync.slow
 
 import com.wire.kalium.logic.data.sync.SlowSyncRepository
+import com.wire.kalium.logic.di.account.AccountScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 
 /**
  * Restart slowSync process for recovery.
@@ -27,6 +30,8 @@ public interface RestartSlowSyncProcessForRecoveryUseCase {
     public suspend operator fun invoke()
 }
 
+@Inject
+@SingleIn(AccountScope::class)
 internal class RestartSlowSyncProcessForRecoveryUseCaseImpl internal constructor(
     private val slowSyncRepository: SlowSyncRepository
 ) : RestartSlowSyncProcessForRecoveryUseCase {

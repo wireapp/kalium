@@ -25,6 +25,7 @@ import com.wire.kalium.logic.data.event.EventRepository
 import com.wire.kalium.common.functional.onSuccess
 import com.wire.kalium.common.logger.kaliumLogger
 import com.wire.kalium.logic.sync.slow.RestartSlowSyncProcessForRecoveryUseCase
+import dev.zacsweers.metro.Inject
 
 /**
  * Represents a handler for recovering from incremental sync.
@@ -48,6 +49,7 @@ internal fun interface OnIncrementalSyncRetryCallback {
  * @property restartSlowSyncProcessForRecoveryUseCase The use case for restarting the slow sync process.
  * @property eventRepository The repository for accessing events.
  */
+@Inject
 internal class IncrementalSyncRecoveryHandlerImpl(
     private val restartSlowSyncProcessForRecoveryUseCase: RestartSlowSyncProcessForRecoveryUseCase,
     private val eventRepository: EventRepository,

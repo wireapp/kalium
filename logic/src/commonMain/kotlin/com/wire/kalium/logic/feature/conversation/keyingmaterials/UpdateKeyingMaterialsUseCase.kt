@@ -30,6 +30,7 @@ import com.wire.kalium.logger.KaliumLogLevel
 import com.wire.kalium.logic.data.client.CryptoTransactionProvider
 import com.wire.kalium.logic.data.conversation.MLSConversationRepository
 import com.wire.kalium.logic.data.id.GroupID
+import dev.zacsweers.metro.Inject
 import kotlin.time.Duration.Companion.days
 
 internal sealed class UpdateKeyingMaterialsResult {
@@ -47,6 +48,7 @@ internal interface UpdateKeyingMaterialsUseCase {
     suspend operator fun invoke(): UpdateKeyingMaterialsResult
 }
 
+@Inject
 internal class UpdateKeyingMaterialsUseCaseImpl(
     val mlsConversationRepository: MLSConversationRepository,
     val transactionProvider: CryptoTransactionProvider

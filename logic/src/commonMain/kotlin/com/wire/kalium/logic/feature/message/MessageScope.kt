@@ -18,689 +18,151 @@
 
 package com.wire.kalium.logic.feature.message
 
-import com.wire.kalium.common.functional.flatMap
-import com.wire.kalium.logic.sync.SyncStateObserver
-import com.wire.kalium.messaging.sending.MessageSendFailureHandler
-import com.wire.kalium.messaging.sending.MessageSendFailureHandlerImpl
-import com.wire.kalium.messaging.sending.MessageSenderImpl
-import com.wire.kalium.persistence.dao.message.MessageTimelineDAO
-import com.wire.kalium.cells.domain.MessageAttachmentDraftRepository
-import com.wire.kalium.cells.domain.usecase.DeleteMessageAttachmentsUseCase
-import com.wire.kalium.cells.domain.usecase.GetMessageAttachmentsUseCase
-import com.wire.kalium.cells.domain.usecase.PublishAttachmentsUseCase
-import com.wire.kalium.cells.domain.usecase.RemoveAttachmentDraftsUseCase
-import com.wire.kalium.logger.KaliumLogger
-import com.wire.kalium.logic.cache.SelfConversationIdProvider
-import com.wire.kalium.logic.data.asset.AssetRepository
-import com.wire.kalium.logic.data.asset.KaliumFileSystem
-import com.wire.kalium.logic.data.client.ClientRepository
-import com.wire.kalium.logic.data.client.CryptoTransactionProvider
-import com.wire.kalium.logic.data.client.remote.ClientRemoteRepository
-import com.wire.kalium.logic.data.connection.ConnectionRepository
-import com.wire.kalium.logic.data.conversation.ConversationRepository
-import com.wire.kalium.logic.data.conversation.FetchConversationUseCase
-import com.wire.kalium.logic.data.conversation.JoinExistingMLSConversationUseCase
-import com.wire.kalium.logic.data.conversation.MLSConversationRepository
-import com.wire.kalium.logic.data.id.CurrentClientIdProvider
-import com.wire.kalium.logic.data.id.QualifiedID
-import com.wire.kalium.logic.data.message.timeline.MessageTimelineRepository
-import com.wire.kalium.logic.data.message.CompositeMessageRepository
-import com.wire.kalium.logic.data.message.MessageMetadataRepository
-import com.wire.kalium.logic.data.message.MessageRepository
-import com.wire.kalium.logic.data.message.PollMessageRepository
-import com.wire.kalium.logic.data.message.PersistMessageUseCase
-import com.wire.kalium.logic.data.message.PersistMessageUseCaseImpl
-import com.wire.kalium.logic.data.message.ProtoContentMapper
-import com.wire.kalium.logic.data.message.SessionEstablisher
-import com.wire.kalium.logic.data.message.SessionEstablisherImpl
-import com.wire.kalium.logic.data.message.draft.MessageDraftRepository
-import com.wire.kalium.logic.data.message.linkpreview.LinkPreviewRepository
-import com.wire.kalium.logic.data.message.linkpreview.LinkPreviewRepositoryImpl
-import com.wire.kalium.logic.data.message.reaction.ReactionRepository
-import com.wire.kalium.logic.data.message.receipt.ReceiptRepository
-import com.wire.kalium.logic.data.mls.MLSMissingUsersMessageRejectionHandler
-import com.wire.kalium.logic.data.notification.NotificationEventsManager
-import com.wire.kalium.logic.data.prekey.PreKeyRepository
-import com.wire.kalium.logic.data.properties.UserPropertyRepository
-import com.wire.kalium.logic.data.sync.IncrementalSyncRepository
-import com.wire.kalium.logic.data.sync.SlowSyncRepository
-import com.wire.kalium.logic.data.user.UserRepository
-import com.wire.kalium.logic.feature.asset.AudioNormalizedLoudnessBuilder
-import com.wire.kalium.logic.feature.asset.GetAssetMessageTransferStatusUseCase
-import com.wire.kalium.logic.feature.asset.GetAssetMessageTransferStatusUseCaseImpl
 import com.wire.kalium.logic.feature.asset.GetImageAssetMessagesForConversationUseCase
-import com.wire.kalium.logic.feature.asset.GetImageAssetMessagesForConversationUseCaseImpl
-import com.wire.kalium.logic.feature.asset.GetMessageAssetUseCase
 import com.wire.kalium.logic.feature.asset.GetMessageAssetPreviewUseCase
-import com.wire.kalium.logic.feature.asset.GetMessageAssetPreviewUseCaseImpl
-import com.wire.kalium.logic.feature.asset.GetMessageAssetUseCaseImpl
+import com.wire.kalium.logic.feature.asset.GetMessageAssetUseCase
+import com.wire.kalium.logic.feature.asset.GetPaginatedFlowOfAssetMessageByConversationIdUseCase
 import com.wire.kalium.logic.feature.asset.ObserveAssetStatusesUseCase
-import com.wire.kalium.logic.feature.asset.ObserveAssetStatusesUseCaseImpl
 import com.wire.kalium.logic.feature.asset.ObserveAssetUploadStateUseCase
-import com.wire.kalium.logic.feature.asset.ObserveAssetUploadStateUseCaseImpl
+import com.wire.kalium.logic.feature.asset.ObservePaginatedAssetImageMessages
+import com.wire.kalium.logic.feature.asset.ObservePaginatedMediaMessages
 import com.wire.kalium.logic.feature.asset.UpdateAssetMessageTransferStatusUseCase
-import com.wire.kalium.logic.feature.asset.UpdateAssetMessageTransferStatusUseCaseImpl
 import com.wire.kalium.logic.feature.asset.UpdateAudioMessageNormalizedLoudnessUseCase
-import com.wire.kalium.logic.feature.asset.UpdateAudioMessageNormalizedLoudnessUseCaseImpl
-import com.wire.kalium.logic.feature.asset.ValidateAssetFileTypeUseCase
-import com.wire.kalium.logic.feature.asset.ValidateAssetFileTypeUseCaseImpl
-import com.wire.kalium.logic.feature.asset.upload.PersistNewAssetMessageUseCase
-import com.wire.kalium.logic.feature.asset.upload.PersistNewAssetMessageUseCaseImpl
 import com.wire.kalium.logic.feature.asset.upload.ScheduleNewAssetMessageUseCase
 import com.wire.kalium.logic.feature.asset.upload.ScheduleNewAssetMessageUseCaseImpl
 import com.wire.kalium.logic.feature.asset.upload.StartTrackedAssetUploadUseCase
-import com.wire.kalium.logic.feature.asset.upload.UploadAssetUseCase
-import com.wire.kalium.logic.feature.asset.upload.UploadAssetUseCaseImpl
-import com.wire.kalium.logic.featureFlags.KaliumConfigs
 import com.wire.kalium.logic.feature.incallreaction.SendInCallReactionUseCase
 import com.wire.kalium.logic.feature.message.composite.SendButtonActionConfirmationMessageUseCase
 import com.wire.kalium.logic.feature.message.composite.SendButtonActionMessageUseCase
 import com.wire.kalium.logic.feature.message.composite.SendButtonMessageUseCase
-import com.wire.kalium.logic.feature.message.confirmation.ConfirmationDeliveryHandler
-import com.wire.kalium.logic.feature.message.confirmation.ConfirmationDeliveryHandlerImpl
-import com.wire.kalium.logic.feature.message.confirmation.SendDeliverSignalUseCase
-import com.wire.kalium.logic.feature.message.confirmation.SendDeliverSignalUseCaseImpl
 import com.wire.kalium.logic.feature.message.draft.GetMessageDraftUseCase
+import com.wire.kalium.logic.feature.message.draft.RemoveMessageDraftUseCase
+import com.wire.kalium.logic.feature.message.draft.SaveMessageDraftUseCase
+import com.wire.kalium.logic.feature.message.ephemeral.DeleteEphemeralMessagesAfterEndDateUseCase
+import com.wire.kalium.logic.feature.message.ephemeral.EnqueueMessageSelfDeletionUseCase
+import com.wire.kalium.logic.feature.message.linkpreview.DetectLinkPreviewTargetUseCase
+import com.wire.kalium.logic.feature.message.linkpreview.GenerateLinkPreviewUseCase
+import com.wire.kalium.logic.feature.message.linkpreview.ResolveLinkPreviewImagesUseCase
 import com.wire.kalium.logic.feature.message.poll.SendPollMessageUseCase
 import com.wire.kalium.logic.feature.message.poll.SendPollVoteUseCase
-import com.wire.kalium.logic.feature.message.draft.GetMessageDraftUseCaseImpl
-import com.wire.kalium.logic.feature.message.draft.RemoveMessageDraftUseCase
-import com.wire.kalium.logic.feature.message.draft.RemoveMessageDraftUseCaseImpl
-import com.wire.kalium.logic.feature.message.draft.SaveMessageDraftUseCase
-import com.wire.kalium.logic.feature.message.draft.SaveMessageDraftUseCaseImpl
-import com.wire.kalium.logic.feature.message.ephemeral.DeleteEphemeralMessageForSelfUserAsReceiverUseCaseImpl
-import com.wire.kalium.logic.feature.message.ephemeral.DeleteEphemeralMessageForSelfUserAsSenderUseCaseImpl
-import com.wire.kalium.logic.feature.message.ephemeral.DeleteEphemeralMessagesAfterEndDateUseCase
-import com.wire.kalium.logic.feature.message.ephemeral.DeleteEphemeralMessagesAfterEndDateUseCaseImpl
-import com.wire.kalium.logic.feature.message.ephemeral.EnqueueMessageSelfDeletionUseCase
-import com.wire.kalium.logic.feature.message.ephemeral.EnqueueMessageSelfDeletionUseCaseImpl
-import com.wire.kalium.logic.feature.message.ephemeral.EphemeralMessageDeletionHandler
-import com.wire.kalium.logic.feature.message.ephemeral.EphemeralMessageDeletionHandlerImpl
-import com.wire.kalium.logic.feature.message.linkpreview.GenerateLinkPreviewUseCase
-import com.wire.kalium.logic.feature.message.linkpreview.GenerateLinkPreviewUseCaseImpl
-import com.wire.kalium.logic.feature.message.linkpreview.DetectLinkPreviewTargetUseCase
-import com.wire.kalium.logic.feature.message.linkpreview.DetectLinkPreviewTargetUseCaseImpl
-import com.wire.kalium.logic.feature.message.linkpreview.ResolveLinkPreviewImagesUseCase
-import com.wire.kalium.logic.feature.message.linkpreview.ResolveLinkPreviewImagesUseCaseImpl
-import com.wire.kalium.logic.feature.message.receipt.SendConfirmationUseCase
-import com.wire.kalium.logic.feature.selfDeletingMessages.ObserveSelfDeletionTimerSettingsForConversationUseCase
 import com.wire.kalium.logic.feature.sessionreset.ResetSessionUseCase
-import com.wire.kalium.logic.feature.sessionreset.ResetSessionUseCaseImpl
-import com.wire.kalium.logic.feature.user.ObserveFileSharingStatusUseCase
-import com.wire.kalium.logic.featureFlags.FeatureSupport
-import com.wire.kalium.logic.sync.SendPendingAssetMessageUseCase
-import com.wire.kalium.logic.sync.SendPendingAssetMessageUseCaseImpl
-import com.wire.kalium.logic.sync.receiver.asset.AudioNormalizedLoudnessScheduler
-import com.wire.kalium.logic.sync.receiver.handler.legalhold.LegalHoldHandler
-import com.wire.kalium.logic.util.MessageContentEncoder
-import com.wire.kalium.messaging.sending.MessageSender
 import com.wire.kalium.util.InternalKaliumApi
-import com.wire.kalium.util.KaliumDispatcher
-import kotlinx.coroutines.CoroutineScope
-import com.wire.kalium.messaging.sending.MessageEnvelopeCreator
-import com.wire.kalium.messaging.sending.MessageEnvelopeCreatorImpl
-import kotlinx.coroutines.flow.first
-import com.wire.kalium.messaging.sending.MLSMessageCreator
-import com.wire.kalium.messaging.sending.MLSMessageCreatorImpl
 
-@Suppress("LongParameterList")
-public class MessageScope internal constructor(
-    private val notificationEventsManager: NotificationEventsManager,
-    private val connectionRepository: ConnectionRepository,
-    private val messageDraftRepository: MessageDraftRepository,
-    private val selfUserId: QualifiedID,
-    private val currentClientIdProvider: CurrentClientIdProvider,
-    private val selfConversationIdProvider: SelfConversationIdProvider,
-    internal val messageRepository: MessageRepository,
-    private val conversationRepository: ConversationRepository,
-    private val attachmentsRepository: Lazy<MessageAttachmentDraftRepository>,
-    private val mlsConversationRepository: MLSConversationRepository,
-    private val clientRepository: ClientRepository,
-    private val clientRemoteRepository: ClientRemoteRepository,
-    private val preKeyRepository: PreKeyRepository,
-    private val userRepository: UserRepository,
-    private val assetRepository: AssetRepository,
-    private val reactionRepository: ReactionRepository,
-    private val receiptRepository: ReceiptRepository,
-    private val syncManager: SyncStateObserver,
-    private val slowSyncRepository: SlowSyncRepository,
-    private val messageSendingScheduler: MessageSendingScheduler,
-    private val audioNormalizedLoudnessScheduler: AudioNormalizedLoudnessScheduler,
-    private val userPropertyRepository: UserPropertyRepository,
-    private val incrementalSyncRepository: IncrementalSyncRepository,
-    private val kaliumFileSystem: KaliumFileSystem,
-    private val protoContentMapper: ProtoContentMapper,
-    private val observeSelfDeletingMessages: ObserveSelfDeletionTimerSettingsForConversationUseCase,
-    private val messageMetadataRepository: MessageMetadataRepository,
-    private val staleEpochVerifier: StaleEpochVerifier,
-    private val legalHoldHandler: LegalHoldHandler,
-    private val observeFileSharingStatusUseCase: ObserveFileSharingStatusUseCase,
-    private val getMessageAttachmentsUseCase: Lazy<GetMessageAttachmentsUseCase>,
-    private val publishAttachmentsUseCase: Lazy<PublishAttachmentsUseCase>,
-    private val removeAttachmentDraftsUseCase: Lazy<RemoveAttachmentDraftsUseCase>,
-    private val deleteMessageAttachmentsUseCase: Lazy<DeleteMessageAttachmentsUseCase>,
-    private val fetchConversationUseCase: FetchConversationUseCase,
-    private val transactionProvider: CryptoTransactionProvider,
-    private val compositeMessageRepository: CompositeMessageRepository,
-    private val pollMessageRepository: PollMessageRepository,
-    private val joinExistingConversationUseCaseProvider: () -> JoinExistingMLSConversationUseCase,
-    private val audioNormalizedLoudnessBuilder: AudioNormalizedLoudnessBuilder,
-    private val mlsMissingUsersMessageRejectionHandlerProvider: () -> MLSMissingUsersMessageRejectionHandler,
-    private val linkPreviewEnabled: Boolean,
-    private val scope: CoroutineScope,
-    private val kaliumConfigs: KaliumConfigs,
-    kaliumLogger: KaliumLogger,
-    internal val dispatcher: KaliumDispatcher,
-    private val messageTimelineDAO: MessageTimelineDAO,
-    private val featureSupport: FeatureSupport,
-) {
-
-    private val messageTimelineRepository = MessageTimelineRepository(messageTimelineDAO, selfUserId)
-
-    public val openMessageTimeline: OpenMessageTimelineUseCase
-        get() = OpenMessageTimelineUseCase(messageTimelineRepository)
-
+public class MessageScope internal constructor(internal val account: MessageAccessors) {
+    public val openMessageTimeline: OpenMessageTimelineUseCase get() = account.openMessageTimeline
     public val getPaginatedFlowOfMessageListItems: GetPaginatedFlowOfMessageListItemsUseCase
-        get() = GetPaginatedFlowOfMessageListItemsUseCase(messageTimelineRepository)
-
-    internal val messageSendFailureHandler: MessageSendFailureHandler
-        get() = MessageSendFailureHandlerImpl(
-            recipients = ProteusRecipientsDataSource(
-                userRepository,
-                clientRepository,
-                clientRemoteRepository,
-                fetchConversationUseCase
-            ),
-            updateMessageStatus = messageRepository::updateMessageStatus,
-            scheduleResend = messageSendingScheduler::scheduleSendingOfPendingMessages
-        )
-
-    private val sessionEstablisher: SessionEstablisher
-        get() = SessionEstablisherImpl(preKeyRepository::establishSessions)
-
-    private val messageEnvelopeCreator: MessageEnvelopeCreator
-        get() = MessageEnvelopeCreatorImpl(
-            legalHoldStatus = { conversationRepository.observeLegalHoldStatus(it).first() },
-            selfUserId = selfUserId,
-            protoContentMapper = protoContentMapper
-        )
-
-    private val mlsMessageCreator: MLSMessageCreator
-        get() = MLSMessageCreatorImpl(
-            legalHoldStatus = { conversationRepository.observeLegalHoldStatus(it).first() },
-            commitPendingProposals = mlsConversationRepository::commitPendingProposals,
-            joinConversation = { context, conversationId -> joinExistingConversationUseCaseProvider()(context, conversationId) },
-            encrypt = mlsConversationRepository::encryptMessage,
-            encryptTransient = mlsConversationRepository::encryptTransientMessage,
-            encryptTargeted = mlsConversationRepository::encryptTargetedMessage,
-            selfUserId = selfUserId,
-            protoContentMapper = protoContentMapper
-        )
-
-    private val validateAssetMimeTypeUseCase: ValidateAssetFileTypeUseCase
-        get() = ValidateAssetFileTypeUseCaseImpl()
-
-    private val messageContentEncoder = MessageContentEncoder()
-    private val refreshPendingTextPolicy: RefreshPendingTextPolicy
-        get() = RefreshPendingTextPolicy(messageRepository, userPropertyRepository, observeSelfDeletingMessages)
-
-    private val messageSendingInterceptor: MessageSendingInterceptor
-        get() = MessageSendingInterceptorImpl(messageContentEncoder, messageRepository)
-
-    internal val ephemeralMessageDeletionHandler: EphemeralMessageDeletionHandler =
-        EphemeralMessageDeletionHandlerImpl(
-            userSessionCoroutineScope = scope,
-            messageRepository = messageRepository,
-            deleteEphemeralMessageForSelfUserAsReceiver = deleteEphemeralMessageForSelfUserAsReceiver,
-            deleteEphemeralMessageForSelfUserAsSender = deleteEphemeralMessageForSelfUserAsSender,
-            selfUserId = selfUserId,
-            kaliumLogger = kaliumLogger
-        )
-
-    internal val sendDeliverSignalUseCase: SendDeliverSignalUseCase = SendDeliverSignalUseCaseImpl(
-        selfUserId = selfUserId,
-        messageSender = messageSender,
-        currentClientIdProvider = currentClientIdProvider,
-        kaliumLogger = kaliumLogger
-    )
-
-    internal val confirmationDeliveryHandler: ConfirmationDeliveryHandler = ConfirmationDeliveryHandlerImpl(
-        syncManager = syncManager,
-        conversationRepository = conversationRepository,
-        sendDeliverSignalUseCase = sendDeliverSignalUseCase,
-        kaliumLogger = kaliumLogger,
-    )
-
-    public val enqueueMessageSelfDeletion: EnqueueMessageSelfDeletionUseCase = EnqueueMessageSelfDeletionUseCaseImpl(
-        ephemeralMessageDeletionHandler = ephemeralMessageDeletionHandler
-    )
-
-    public val deleteEphemeralMessageEndDate: DeleteEphemeralMessagesAfterEndDateUseCase = DeleteEphemeralMessagesAfterEndDateUseCaseImpl(
-        ephemeralMessageDeletionHandler = ephemeralMessageDeletionHandler
-    )
-
-    internal val messageSender: MessageSender
-        get() = MessageSenderImpl(
-            messages = messageRepository,
-            transport = messageRepository,
-            conversations = conversationRepository,
-            session = SyncedSendingSession(syncManager, transactionProvider),
-            messageSendFailureHandler = messageSendFailureHandler,
-            sessionEstablisher = sessionEstablisher,
-            messageEnvelopeCreator = messageEnvelopeCreator,
-            mlsMessageCreator = mlsMessageCreator,
-            prepareMessage = { message ->
-                refreshPendingTextPolicy(message).flatMap { messageSendingInterceptor.prepareMessage(it) }
-            },
-            legalHoldEnabledAfter = legalHoldHandler::handleMessageSendFailure,
-            verifyEpoch = { context, conversationId -> staleEpochVerifier.verifyEpoch(context, conversationId) },
-            handleGroupOutOfSync = mlsMissingUsersMessageRejectionHandlerProvider()::handle,
-            broadcastRecipients = userRepository::getAllRecipients,
-            enqueueSelfDeletion = { message, expirationData ->
-                ephemeralMessageDeletionHandler.enqueueSelfDeletion(message, expirationData)
-            },
-            scope = scope,
-            targetedAndTransientMLSMessagesEnabled = kaliumConfigs.targetedAndTransientMLSMessagesEnabled
-        )
-
-    internal val persistMessage: PersistMessageUseCase
-        get() = PersistMessageUseCaseImpl(
-            messageRepository = messageRepository,
-            selfUserId = selfUserId,
-            notificationEventsManager = notificationEventsManager,
-        )
-
-    public val sendTextMessage: SendTextMessageUseCase by lazy {
-        SendTextMessageUseCase(
-            persistMessage = persistMessage,
-            messageDraftRepository = messageDraftRepository,
-            selfUserId = selfUserId,
-            provideClientId = currentClientIdProvider,
-            assetDataSource = assetRepository,
-            slowSyncRepository = slowSyncRepository,
-            messageSender = messageSender,
-            messageSendFailureHandler = messageSendFailureHandler,
-            userPropertyRepository = userPropertyRepository,
-            selfDeleteTimer = observeSelfDeletingMessages,
-            scope = scope,
-        )
-    }
-
-    public val sendMultipartMessage: SendMultipartMessageUseCase
-        get() = SendMultipartMessageUseCase(
-            persistMessage = persistMessage,
-            selfUserId = selfUserId,
-            provideClientId = currentClientIdProvider,
-            assetDataSource = assetRepository,
-            slowSyncRepository = slowSyncRepository,
-            messageSender = messageSender,
-            messageSendFailureHandler = messageSendFailureHandler,
-            userPropertyRepository = userPropertyRepository,
-            conversationRepository = conversationRepository,
-            attachmentsRepository = attachmentsRepository.value,
-            selfDeleteTimer = observeSelfDeletingMessages,
-            publishAttachments = publishAttachmentsUseCase.value,
-            removeAttachmentDrafts = removeAttachmentDraftsUseCase.value,
-            sendAssetMessage = sendAssetMessage,
-            scope = scope
-        )
-
-    public val sendEditTextMessage: SendEditTextMessageUseCase
-        get() = SendEditTextMessageUseCase(
-            messageRepository = messageRepository,
-            selfUserId = selfUserId,
-            provideClientId = currentClientIdProvider,
-            slowSyncRepository = slowSyncRepository,
-            messageSender = messageSender,
-            transactionProvider = transactionProvider,
-            messageSendFailureHandler = messageSendFailureHandler,
-        )
-
-    public val sendEditMultipartMessage: SendEditMultipartMessageUseCase
-        get() = SendEditMultipartMessageUseCase(
-            messageRepository = messageRepository,
-            selfUserId = selfUserId,
-            provideClientId = currentClientIdProvider,
-            slowSyncRepository = slowSyncRepository,
-            messageSender = messageSender,
-            messageSendFailureHandler = messageSendFailureHandler,
-            getMessageAttachments = getMessageAttachmentsUseCase.value,
-        )
-
-    internal val getAssetMessageTransferStatus: GetAssetMessageTransferStatusUseCase
-        get() = GetAssetMessageTransferStatusUseCaseImpl(
-            messageRepository,
-            dispatcher
-        )
-
-    internal val sendPendingAssetMessage: SendPendingAssetMessageUseCase
-        get() = SendPendingAssetMessageUseCaseImpl(
-            assetRepository = assetRepository,
-            persistMessage = persistMessage,
-            updateAssetMessageTransferStatus = updateAssetMessageTransferStatus,
-            getAssetMessageTransferStatus = getAssetMessageTransferStatus,
-            messageSender = messageSender,
-            messageSendFailureHandler = messageSendFailureHandler,
-            audioNormalizedLoudnessBuilder = audioNormalizedLoudnessBuilder,
-        )
-
-    public val retryFailedMessage: RetryFailedMessageUseCase
-        get() = RetryFailedMessageUseCase(
-            messageRepository,
-            assetRepository,
-            conversationRepository,
-            persistMessage,
-            publishAttachmentsUseCase.value,
-            scope,
-            dispatcher,
-            messageSender,
-            updateAssetMessageTransferStatus,
-            getAssetMessageTransferStatus
-        )
-
-    public val retryFailedMessageAndAwait: RetryFailedMessageAndAwaitUseCase
-        get() = RetryFailedMessageAndAwaitUseCase(retryFailedMessage)
-
-    public val getMessageById: GetMessageByIdUseCase
-        get() = GetMessageByIdUseCase(messageRepository)
-
-    public val observeMessageById: ObserveMessageByIdUseCase
-        get() = ObserveMessageByIdUseCase(messageRepository)
-
-    private val persistNewAssetMessageUseCase: PersistNewAssetMessageUseCase
-        get() = PersistNewAssetMessageUseCaseImpl(
-            persistMessage,
-            currentClientIdProvider,
-            userPropertyRepository,
-            observeSelfDeletingMessages,
-            assetRepository,
-            dispatcher
-        )
-
-    private fun uploadAssetUseCase(scheduleResendOnNetworkLoss: Boolean): UploadAssetUseCase = UploadAssetUseCaseImpl(
-        assetDataSource = assetRepository,
-        messageSender = messageSender,
-        messageSendFailureHandler = messageSendFailureHandler,
-        updateAssetMessageTransferStatus = updateAssetMessageTransferStatus,
-        updateAudioNormalizedLoudness = updateAudioMessageNormalizedLoudnessUseCase,
-        persistMessage = persistMessage,
-        audioNormalizedLoudnessBuilder = audioNormalizedLoudnessBuilder,
-        dispatcher = dispatcher,
-        scheduleResendOnNetworkLoss = scheduleResendOnNetworkLoss,
-    )
-
-    public val sendAssetMessage: ScheduleNewAssetMessageUseCase
-        get() = scheduleAssetMessage
-
-    public val startTrackedAssetUpload: StartTrackedAssetUploadUseCase
-        get() = StartTrackedAssetUploadUseCase(createAssetMessageScheduler(scheduleResendOnNetworkLoss = false))
-
-    internal val scheduleAssetMessage: ScheduleNewAssetMessageUseCaseImpl
-        get() = createAssetMessageScheduler(scheduleResendOnNetworkLoss = true)
-
-    private fun createAssetMessageScheduler(scheduleResendOnNetworkLoss: Boolean): ScheduleNewAssetMessageUseCaseImpl =
-        ScheduleNewAssetMessageUseCaseImpl(
-            persistNewAssetMessage = persistNewAssetMessageUseCase,
-            uploadAsset = uploadAssetUseCase(scheduleResendOnNetworkLoss),
-            updateAssetMessageTransferStatus = updateAssetMessageTransferStatus,
-            userId = selfUserId,
-            slowSyncRepository = slowSyncRepository,
-            messageRepository = messageRepository,
-            observeFileSharingStatus = observeFileSharingStatusUseCase,
-            validateAssetFileUseCase = validateAssetMimeTypeUseCase,
-            messageSendFailureHandler = messageSendFailureHandler,
-            scope = scope,
-            dispatcher = dispatcher,
-            scheduleResendOnNetworkLoss = scheduleResendOnNetworkLoss,
-        )
-
-    public val getAssetMessagePreview: GetMessageAssetPreviewUseCase
-        get() = GetMessageAssetPreviewUseCaseImpl(assetRepository, messageRepository, scope, dispatcher)
-
-    public val getAssetMessage: GetMessageAssetUseCase
-        get() = GetMessageAssetUseCaseImpl(
-            assetRepository,
-            messageRepository,
-            userRepository,
-            updateAssetMessageTransferStatus,
-            audioNormalizedLoudnessScheduler,
-            scope,
-            dispatcher
-        )
-
+        get() = account.getPaginatedFlowOfMessageListItems
+    public val enqueueMessageSelfDeletion: EnqueueMessageSelfDeletionUseCase get() = account.enqueueMessageSelfDeletion
+    public val deleteEphemeralMessageEndDate: DeleteEphemeralMessagesAfterEndDateUseCase get() = account.deleteEphemeralMessageEndDate
+    public val sendTextMessage: SendTextMessageUseCase get() = account.sendTextMessage
+    public val sendMultipartMessage: SendMultipartMessageUseCase get() = account.sendMultipartMessage
+    public val sendEditTextMessage: SendEditTextMessageUseCase get() = account.sendEditTextMessage
+    public val sendEditMultipartMessage: SendEditMultipartMessageUseCase get() = account.sendEditMultipartMessage
+    public val retryFailedMessage: RetryFailedMessageUseCase get() = account.retryFailedMessage
+    public val retryFailedMessageAndAwait: RetryFailedMessageAndAwaitUseCase get() = account.retryFailedMessageAndAwait
+    public val getMessageById: GetMessageByIdUseCase get() = account.getMessageById
+    public val observeMessageById: ObserveMessageByIdUseCase get() = account.observeMessageById
+    public val sendAssetMessage: ScheduleNewAssetMessageUseCase get() = account.sendAssetMessage
+    public val startTrackedAssetUpload: StartTrackedAssetUploadUseCase get() = account.startTrackedAssetUpload
+    internal val scheduleAssetMessage: ScheduleNewAssetMessageUseCaseImpl get() = account.scheduleAssetMessage
+    public val getAssetMessagePreview: GetMessageAssetPreviewUseCase get() = account.getAssetMessagePreview
+    public val getAssetMessage: GetMessageAssetUseCase get() = account.getAssetMessage
     public val getImageAssetMessagesByConversation: GetImageAssetMessagesForConversationUseCase
-        get() = GetImageAssetMessagesForConversationUseCaseImpl(
-            dispatcher,
-            messageRepository
-        )
-
-    public val getRecentMessages: GetRecentMessagesUseCase
-        get() = GetRecentMessagesUseCase(
-            messageRepository,
-            slowSyncRepository
-        )
-
-    public val deleteMessage: DeleteMessageUseCase
-        get() = DeleteMessageUseCase(
-            messageRepository,
-            assetRepository,
-            slowSyncRepository,
-            messageSender,
-            selfUserId,
-            currentClientIdProvider,
-            selfConversationIdProvider,
-            deleteMessageAttachmentsUseCase.value,
-        )
-
-    public val toggleReaction: ToggleReactionUseCase
-        get() = ToggleReactionUseCase(
-            currentClientIdProvider,
-            selfUserId,
-            slowSyncRepository,
-            reactionRepository,
-            messageSender,
-        )
-
-    public val observeMessageReactions: ObserveMessageReactionsUseCase
-        get() = ObserveMessageReactionsUseCaseImpl(
-            reactionRepository = reactionRepository
-        )
-
-    public val observeMessageReceipts: ObserveMessageReceiptsUseCase
-        get() = ObserveMessageReceiptsUseCaseImpl(
-            receiptRepository = receiptRepository
-        )
-
-    public val sendKnock: SendKnockUseCase
-        get() = SendKnockUseCase(
-            persistMessage,
-            selfUserId,
-            currentClientIdProvider,
-            slowSyncRepository,
-            messageSender,
-            messageSendFailureHandler,
-            observeSelfDeletingMessages
-        )
-
-    public val sendLocation: SendLocationUseCase
-        get() = SendLocationUseCase(
-            persistMessage = persistMessage,
-            selfUserId = selfUserId,
-            currentClientIdProvider = currentClientIdProvider,
-            slowSyncRepository = slowSyncRepository,
-            messageSender = messageSender,
-            messageSendFailureHandler = messageSendFailureHandler,
-            selfDeleteTimer = observeSelfDeletingMessages,
-        )
-
-    public val markMessagesAsNotified: MarkMessagesAsNotifiedUseCase
-        get() = MarkMessagesAsNotifiedUseCase(conversationRepository)
-
-    public val updateAssetMessageTransferStatus: UpdateAssetMessageTransferStatusUseCase
-        get() = UpdateAssetMessageTransferStatusUseCaseImpl(
-            messageRepository
-        )
-
-    public val getNotifications: GetNotificationsUseCase
-        get() = GetNotificationsUseCaseImpl(
-            connectionRepository = connectionRepository,
-            messageRepository = messageRepository,
-            incrementalSyncRepository = incrementalSyncRepository,
-            notificationEventsManager = notificationEventsManager
-        )
-
-    internal val sendConfirmation: SendConfirmationUseCase
-        get() = SendConfirmationUseCase(
-            currentClientIdProvider,
-            syncManager,
-            messageSender,
-            selfUserId,
-            conversationRepository,
-            messageRepository,
-            userPropertyRepository,
-            featureSupport
-        )
-
-    private val sessionResetSender: SessionResetSender
-        get() = SessionResetSenderImpl(slowSyncRepository, selfUserId, currentClientIdProvider, messageSender, dispatcher)
-
-    public val resetSession: ResetSessionUseCase
-        get() = ResetSessionUseCaseImpl(transactionProvider, sessionResetSender, messageRepository)
-
+        get() = account.getImageAssetMessagesByConversation
+    public val getRecentMessages: GetRecentMessagesUseCase get() = account.getRecentMessages
+    public val deleteMessage: DeleteMessageUseCase get() = account.deleteMessage
+    public val toggleReaction: ToggleReactionUseCase get() = account.toggleReaction
+    public val observeMessageReactions: ObserveMessageReactionsUseCase get() = account.observeMessageReactions
+    public val observeMessageReceipts: ObserveMessageReceiptsUseCase get() = account.observeMessageReceipts
+    public val sendKnock: SendKnockUseCase get() = account.sendKnock
+    public val sendLocation: SendLocationUseCase get() = account.sendLocation
+    public val markMessagesAsNotified: MarkMessagesAsNotifiedUseCase get() = account.markMessagesAsNotified
+    public val updateAssetMessageTransferStatus: UpdateAssetMessageTransferStatusUseCase get() = account.updateAssetMessageTransferStatus
+    public val getNotifications: GetNotificationsUseCase get() = account.getNotifications
+    public val resetSession: ResetSessionUseCase get() = account.resetSession
     public val sendButtonActionConfirmationMessage: SendButtonActionConfirmationMessageUseCase
-        get() = SendButtonActionConfirmationMessageUseCase(
-            syncManager = syncManager,
-            messageSender = messageSender,
-            selfUserId = selfUserId,
-            currentClientIdProvider = currentClientIdProvider
-        )
-
-    public val sendButtonActionMessage: SendButtonActionMessageUseCase
-        get() = SendButtonActionMessageUseCase(
-            syncManager = syncManager,
-            messageSender = messageSender,
-            selfUserId = selfUserId,
-            currentClientIdProvider = currentClientIdProvider,
-            messageMetadataRepository = messageMetadataRepository,
-            compositeMessageRepository = compositeMessageRepository
-        )
+        get() = account.sendButtonActionConfirmationMessage
+    public val sendButtonActionMessage: SendButtonActionMessageUseCase get() = account.sendButtonActionMessage
 
     @OptIn(InternalKaliumApi::class)
-    public val sendButtonMessage: SendButtonMessageUseCase
-        get() = SendButtonMessageUseCase(
-            persistMessage = persistMessage,
-            selfUserId = selfUserId,
-            provideClientId = currentClientIdProvider,
-            slowSyncRepository = slowSyncRepository,
-            messageSender = messageSender,
-            messageSendFailureHandler = messageSendFailureHandler,
-            userPropertyRepository = userPropertyRepository,
-            scope = scope
-        )
+    public val sendButtonMessage: SendButtonMessageUseCase get() = account.sendButtonMessage
 
-    public val sendPollMessage: SendPollMessageUseCase
-        get() = SendPollMessageUseCase(
-            persistMessage = persistMessage,
-            selfUserId = selfUserId,
-            currentClientIdProvider = currentClientIdProvider,
-            slowSyncRepository = slowSyncRepository,
-            messageSender = messageSender,
-            messageSendFailureHandler = messageSendFailureHandler,
-            userPropertyRepository = userPropertyRepository,
-            scope = scope
-        )
-
-    public val sendPollVote: SendPollVoteUseCase
-        get() = SendPollVoteUseCase(
-            messageSender = messageSender,
-            pollMessageRepository = pollMessageRepository,
-            syncManager = syncManager,
-            currentClientIdProvider = currentClientIdProvider,
-            selfUserId = selfUserId
-        )
-
-    private val deleteEphemeralMessageForSelfUserAsSender: DeleteEphemeralMessageForSelfUserAsSenderUseCaseImpl
-        get() = DeleteEphemeralMessageForSelfUserAsSenderUseCaseImpl(
-            messageRepository = messageRepository,
-            assetRepository = assetRepository,
-        )
-
-    private val deleteEphemeralMessageForSelfUserAsReceiver: DeleteEphemeralMessageForSelfUserAsReceiverUseCaseImpl
-        get() = DeleteEphemeralMessageForSelfUserAsReceiverUseCaseImpl(
-            messageRepository = messageRepository,
-            assetRepository = assetRepository,
-            currentClientIdProvider = currentClientIdProvider,
-            messageSender = messageSender,
-            selfUserId = selfUserId,
-            selfConversationIdProvider = selfConversationIdProvider,
-            syncManager = syncManager,
-        )
-
+    public val sendPollMessage: SendPollMessageUseCase get() = account.sendPollMessage
+    public val sendPollVote: SendPollVoteUseCase get() = account.sendPollVote
     public val getSearchedConversationMessagePosition: GetSearchedConversationMessagePositionUseCase
-        get() = GetSearchedConversationMessagePositionUseCaseImpl(
-            messageRepository = messageRepository
-        )
-
-    public val searchMessagesInConversation: SearchMessagesInConversationUseCase
-        get() = SearchMessagesInConversationUseCaseImpl(
-            messageRepository = messageRepository
-        )
-
-    public val searchMessagesGlobally: SearchMessagesGloballyUseCase
-        get() = SearchMessagesGloballyUseCaseImpl(
-            messageRepository = messageRepository
-        )
-
-    public val observeAssetStatuses: ObserveAssetStatusesUseCase get() = ObserveAssetStatusesUseCaseImpl(messageRepository)
-
-    public val saveMessageDraftUseCase: SaveMessageDraftUseCase
-        get() = SaveMessageDraftUseCaseImpl(messageDraftRepository)
-
-    public val getMessageDraftUseCase: GetMessageDraftUseCase
-        get() = GetMessageDraftUseCaseImpl(messageRepository, messageDraftRepository)
-
-    public val removeMessageDraftUseCase: RemoveMessageDraftUseCase
-        get() = RemoveMessageDraftUseCaseImpl(messageDraftRepository)
-
-    public val sendInCallReactionUseCase: SendInCallReactionUseCase
-        get() = SendInCallReactionUseCase(
-            selfUserId = selfUserId,
-            provideClientId = currentClientIdProvider,
-            messageSender = messageSender,
-            dispatchers = dispatcher,
-            scope = scope,
-        )
-
-    public val getSenderNameByMessageId: GetSenderNameByMessageIdUseCase
-        get() = GetSenderNameByMessageIdUseCase(messageRepository)
-
-    public val getNextAudioMessageInConversation: GetNextAudioMessageInConversationUseCase
-        get() = GetNextAudioMessageInConversationUseCase(messageRepository)
-
-    public val observeAssetUploadState: ObserveAssetUploadStateUseCase
-        get() = ObserveAssetUploadStateUseCaseImpl(messageRepository, attachmentsRepository.value)
-
+        get() = account.getSearchedConversationMessagePosition
+    public val searchMessagesInConversation: SearchMessagesInConversationUseCase get() = account.searchMessagesInConversation
+    public val searchMessagesGlobally: SearchMessagesGloballyUseCase get() = account.searchMessagesGlobally
+    public val observeAssetStatuses: ObserveAssetStatusesUseCase get() = account.observeAssetStatuses
+    public val saveMessageDraftUseCase: SaveMessageDraftUseCase get() = account.saveMessageDraftUseCase
+    public val getMessageDraftUseCase: GetMessageDraftUseCase get() = account.getMessageDraftUseCase
+    public val removeMessageDraftUseCase: RemoveMessageDraftUseCase get() = account.removeMessageDraftUseCase
+    public val sendInCallReactionUseCase: SendInCallReactionUseCase get() = account.sendInCallReactionUseCase
+    public val getSenderNameByMessageId: GetSenderNameByMessageIdUseCase get() = account.getSenderNameByMessageId
+    public val getNextAudioMessageInConversation: GetNextAudioMessageInConversationUseCase get() = account.getNextAudioMessageInConversation
+    public val observeAssetUploadState: ObserveAssetUploadStateUseCase get() = account.observeAssetUploadState
     public val updateAudioMessageNormalizedLoudnessUseCase: UpdateAudioMessageNormalizedLoudnessUseCase
-        get() = UpdateAudioMessageNormalizedLoudnessUseCaseImpl(messageRepository = messageRepository)
+        get() = account.updateAudioMessageNormalizedLoudnessUseCase
+    public val generateLinkPreview: GenerateLinkPreviewUseCase get() = account.generateLinkPreview
+    public val detectLinkPreviewTarget: DetectLinkPreviewTargetUseCase get() = account.detectLinkPreviewTarget
+    public val resolveLinkPreviewImages: ResolveLinkPreviewImagesUseCase get() = account.resolveLinkPreviewImages
+}
 
-    @OptIn(InternalKaliumApi::class)
-    private val linkPreviewRepository: LinkPreviewRepository by lazy {
-        LinkPreviewRepositoryImpl(
-            kaliumFileSystem = kaliumFileSystem
-        )
-    }
-
-    public val generateLinkPreview: GenerateLinkPreviewUseCase
-        get() = GenerateLinkPreviewUseCaseImpl(
-            repository = linkPreviewRepository,
-            userPropertyRepository = userPropertyRepository,
-            linkPreviewEnabled = linkPreviewEnabled,
-            scope = scope
-        )
-
-    public val detectLinkPreviewTarget: DetectLinkPreviewTargetUseCase
-        get() = DetectLinkPreviewTargetUseCaseImpl()
-
-    public val resolveLinkPreviewImages: ResolveLinkPreviewImagesUseCase
-        get() = ResolveLinkPreviewImagesUseCaseImpl(messageRepository, assetRepository, linkPreviewEnabled, dispatcher)
+/** What [MessageScope] reads from the account graph. */
+@OptIn(InternalKaliumApi::class)
+internal interface MessageAccessors {
+    val openMessageTimeline: OpenMessageTimelineUseCase
+    val getPaginatedFlowOfMessageListItems: GetPaginatedFlowOfMessageListItemsUseCase
+    val enqueueMessageSelfDeletion: EnqueueMessageSelfDeletionUseCase
+    val deleteEphemeralMessageEndDate: DeleteEphemeralMessagesAfterEndDateUseCase
+    val sendTextMessage: SendTextMessageUseCase
+    val sendMultipartMessage: SendMultipartMessageUseCase
+    val sendEditTextMessage: SendEditTextMessageUseCase
+    val sendEditMultipartMessage: SendEditMultipartMessageUseCase
+    val retryFailedMessage: RetryFailedMessageUseCase
+    val retryFailedMessageAndAwait: RetryFailedMessageAndAwaitUseCase
+    val getMessageById: GetMessageByIdUseCase
+    val observeMessageById: ObserveMessageByIdUseCase
+    val sendAssetMessage: ScheduleNewAssetMessageUseCase
+    val startTrackedAssetUpload: StartTrackedAssetUploadUseCase
+    val scheduleAssetMessage: ScheduleNewAssetMessageUseCaseImpl
+    val getAssetMessagePreview: GetMessageAssetPreviewUseCase
+    val getAssetMessage: GetMessageAssetUseCase
+    val getImageAssetMessagesByConversation: GetImageAssetMessagesForConversationUseCase
+    val getRecentMessages: GetRecentMessagesUseCase
+    val deleteMessage: DeleteMessageUseCase
+    val toggleReaction: ToggleReactionUseCase
+    val observeMessageReactions: ObserveMessageReactionsUseCase
+    val observeMessageReceipts: ObserveMessageReceiptsUseCase
+    val sendKnock: SendKnockUseCase
+    val sendLocation: SendLocationUseCase
+    val markMessagesAsNotified: MarkMessagesAsNotifiedUseCase
+    val updateAssetMessageTransferStatus: UpdateAssetMessageTransferStatusUseCase
+    val getNotifications: GetNotificationsUseCase
+    val resetSession: ResetSessionUseCase
+    val sendButtonActionConfirmationMessage: SendButtonActionConfirmationMessageUseCase
+    val sendButtonActionMessage: SendButtonActionMessageUseCase
+    val sendButtonMessage: SendButtonMessageUseCase
+    val sendPollMessage: SendPollMessageUseCase
+    val sendPollVote: SendPollVoteUseCase
+    val getSearchedConversationMessagePosition: GetSearchedConversationMessagePositionUseCase
+    val searchMessagesInConversation: SearchMessagesInConversationUseCase
+    val searchMessagesGlobally: SearchMessagesGloballyUseCase
+    val observeAssetStatuses: ObserveAssetStatusesUseCase
+    val saveMessageDraftUseCase: SaveMessageDraftUseCase
+    val getMessageDraftUseCase: GetMessageDraftUseCase
+    val removeMessageDraftUseCase: RemoveMessageDraftUseCase
+    val sendInCallReactionUseCase: SendInCallReactionUseCase
+    val getSenderNameByMessageId: GetSenderNameByMessageIdUseCase
+    val getNextAudioMessageInConversation: GetNextAudioMessageInConversationUseCase
+    val observeAssetUploadState: ObserveAssetUploadStateUseCase
+    val updateAudioMessageNormalizedLoudnessUseCase: UpdateAudioMessageNormalizedLoudnessUseCase
+    val generateLinkPreview: GenerateLinkPreviewUseCase
+    val detectLinkPreviewTarget: DetectLinkPreviewTargetUseCase
+    val resolveLinkPreviewImages: ResolveLinkPreviewImagesUseCase
+    val getPaginatedFlowOfMessagesByConversation: GetPaginatedFlowOfMessagesByConversationUseCase
+    val getPaginatedFlowOfMessagesBySearchQueryAndConversation: GetPaginatedFlowOfMessagesBySearchQueryAndConversationIdUseCase
+    val getPaginatedFlowOfAssetMessageByConversationId: GetPaginatedFlowOfAssetMessageByConversationIdUseCase
+    val observePaginatedImageAssetMessageByConversationId: ObservePaginatedAssetImageMessages
+    val observePaginatedMediaMessages: ObservePaginatedMediaMessages
 }

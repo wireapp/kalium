@@ -28,9 +28,11 @@ import com.wire.kalium.common.functional.onSuccess
 import com.wire.kalium.common.logger.kaliumLogger
 import com.wire.kalium.cryptography.CryptoTransactionContext
 import com.wire.kalium.logic.util.createEventProcessingLogger
+import dev.zacsweers.metro.Inject
 
 internal interface UserPropertiesEventReceiver : EventReceiver<Event.UserProperty>
 
+@Inject
 internal class UserPropertiesEventReceiverImpl internal constructor(
     private val handler: UserPropertiesEventHandler
 ) : UserPropertiesEventReceiver {

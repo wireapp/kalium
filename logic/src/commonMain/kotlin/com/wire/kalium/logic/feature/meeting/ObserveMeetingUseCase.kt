@@ -23,12 +23,14 @@ import com.wire.kalium.logic.data.meeting.MeetingRepository
 import com.wire.kalium.util.KaliumDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOn
+import dev.zacsweers.metro.Inject
 
 /** Observes the stored meeting, including link changes and deletion, independently of its occurrences. */
 public interface ObserveMeetingUseCase {
     public operator fun invoke(meetingId: MeetingId): Flow<Meeting?>
 }
 
+@Inject
 internal class ObserveMeetingUseCaseImpl(
     private val dispatcher: KaliumDispatcher,
     private val meetingRepository: MeetingRepository,

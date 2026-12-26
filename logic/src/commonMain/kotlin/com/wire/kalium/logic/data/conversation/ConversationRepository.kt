@@ -50,6 +50,8 @@ import com.wire.kalium.logic.data.message.SelfDeletionTimer
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.data.user.UserMapper
 import com.wire.kalium.logic.di.MapperProvider
+import com.wire.kalium.logic.di.account.AccountScope
+import com.wire.kalium.logic.di.account.SelfUserId
 import com.wire.kalium.messaging.sending.SendingConversations
 import com.wire.kalium.network.api.authenticated.conversation.ConversationRenameResponse
 import com.wire.kalium.network.api.authenticated.conversation.ConversationResponse
@@ -74,6 +76,8 @@ import com.wire.kalium.persistence.dao.message.draft.MessageDraftDAO
 import com.wire.kalium.persistence.dao.unread.ConversationUnreadEventEntity
 import com.wire.kalium.util.ConversationPersistenceApi
 import com.wire.kalium.util.DelicateKaliumApi
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -395,8 +399,10 @@ internal data class ConversationWithOtherUserName(
 
 @OptIn(ConversationPersistenceApi::class)
 @Suppress("LongParameterList", "TooManyFunctions", "LargeClass")
+@Inject
+@SingleIn(AccountScope::class)
 internal class ConversationDataSource internal constructor(
-    private val selfUserId: UserId,
+    @SelfUserId private val selfUserId: UserId,
     private val conversationDAO: ConversationDAO,
     private val memberDAO: MemberDAO,
     private val conversationApi: ConversationApi,

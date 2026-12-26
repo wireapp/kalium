@@ -15,9 +15,11 @@ import com.wire.kalium.logic.data.message.MessageContent
 import com.wire.kalium.logic.data.message.MessageRepository
 import com.wire.kalium.logic.data.properties.UserPropertyRepository
 import com.wire.kalium.logic.feature.selfDeletingMessages.ObserveSelfDeletionTimerSettingsForConversationUseCase
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.flow.first
 
 /** Applies synced policy to both a new Pending text and one recovered after process death. */
+@Inject
 internal class RefreshPendingTextPolicy(
     private val messages: MessageRepository,
     private val properties: UserPropertyRepository,

@@ -9,6 +9,7 @@ import com.wire.kalium.logic.data.giphy.GifPage
 import com.wire.kalium.logic.data.giphy.GiphyRepository
 import com.wire.kalium.network.exceptions.KaliumException
 import com.wire.kalium.network.exceptions.isNotFound
+import dev.zacsweers.metro.Inject
 
 /** Searches Giphy for GIFs rated pg or milder. */
 public interface SearchGifsUseCase {
@@ -19,6 +20,7 @@ public interface SearchGifsUseCase {
     public suspend operator fun invoke(query: String, offset: Int, language: String?): GetGifsResult
 }
 
+@Inject
 internal class SearchGifsUseCaseImpl(private val giphyRepository: GiphyRepository) : SearchGifsUseCase {
     override suspend fun invoke(query: String, offset: Int, language: String?): GetGifsResult =
         giphyRepository.search(query, offset, language).toGetGifsResult()

@@ -21,6 +21,7 @@ import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.logic.data.conversation.ConversationGroupRepository
 import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.common.functional.fold
+import dev.zacsweers.metro.Inject
 
 /**
  * A use case used to update messages self deletion for conversation
@@ -34,6 +35,7 @@ public interface UpdateMessageTimerUseCase {
     }
 }
 
+@Inject
 internal class UpdateMessageTimerUseCaseImpl internal constructor(
     private val conversationGroupRepository: ConversationGroupRepository,
 ) : UpdateMessageTimerUseCase {

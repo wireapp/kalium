@@ -22,6 +22,7 @@ import com.wire.kalium.logic.data.app.AppMapper
 import com.wire.kalium.logic.data.app.AppRepository
 import com.wire.kalium.logic.data.service.ServiceDetails
 import com.wire.kalium.logic.di.MapperProvider
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -35,6 +36,7 @@ public interface ObserveAllAppsUseCase {
     public operator fun invoke(): Flow<List<ServiceDetails>>
 }
 
+@Inject
 internal class ObserveAllAppsUseCaseImpl internal constructor(
     private val appRepository: AppRepository,
     private val appMapper: AppMapper = MapperProvider.appMapper()

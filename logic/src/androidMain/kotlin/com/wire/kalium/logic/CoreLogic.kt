@@ -110,7 +110,7 @@ public actual class CoreLogic(
     public suspend fun releaseSessionScope(userId: UserId): Unit = withContext(NonCancellable) {
         val provider = userSessionScopeProvider.value
         try {
-            provider.get(userId)?.closeAccountResources()
+            provider.get(userId)?.runtime?.close()
         } finally {
             provider.delete(userId)
         }

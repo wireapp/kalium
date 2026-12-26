@@ -20,6 +20,9 @@ package com.wire.kalium.logic.data.conversation
 import com.wire.kalium.cryptography.MLSEpochObserver
 import com.wire.kalium.cryptography.MLSGroupId
 import com.wire.kalium.logic.data.id.GroupID
+import com.wire.kalium.logic.di.account.AccountScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 
@@ -28,6 +31,8 @@ internal interface EpochChangesObserver : MLSEpochObserver {
     suspend fun emit(groupId: MLSGroupId, epoch: ULong)
 }
 
+@Inject
+@SingleIn(AccountScope::class)
 internal class EpochChangesObserverImpl : EpochChangesObserver {
     private val epochsFlow = MutableSharedFlow<GroupWithEpoch>()
 

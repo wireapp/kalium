@@ -50,6 +50,8 @@ import com.wire.kalium.logic.data.service.ServiceId
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.data.user.UserRepository
 import com.wire.kalium.logic.di.MapperProvider
+import com.wire.kalium.logic.di.account.AccountScope
+import com.wire.kalium.logic.di.account.SelfUserId
 import com.wire.kalium.logic.sync.local.LocalEventRepository
 import com.wire.kalium.logic.sync.receiver.conversation.ConversationMessageTimerEventHandler
 import com.wire.kalium.logic.sync.receiver.handler.legalhold.LegalHoldHandler
@@ -69,6 +71,8 @@ import com.wire.kalium.persistence.dao.conversation.ConversationDAO
 import com.wire.kalium.persistence.dao.conversation.ConversationEntity
 import com.wire.kalium.persistence.dao.member.MemberDAO
 import com.wire.kalium.persistence.dao.message.LocalId
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -127,6 +131,8 @@ internal sealed interface CreateGroupConversationResult {
 }
 
 @Suppress("LargeClass", "LongParameterList", "TooManyFunctions")
+@Inject
+@SingleIn(AccountScope::class)
 internal class ConversationGroupRepositoryImpl(
     private val mlsConversationRepository: MLSConversationRepository,
     private val localEventRepository: LocalEventRepository,
@@ -137,7 +143,7 @@ internal class ConversationGroupRepositoryImpl(
     private val newConversationMembersRepository: NewConversationMembersRepository,
     private val userRepository: UserRepository,
     private val newGroupConversationSystemMessagesCreator: Lazy<NewGroupConversationSystemMessagesCreator>,
-    private val selfUserId: UserId,
+    @SelfUserId private val selfUserId: UserId,
     private val teamIdProvider: SelfTeamIdProvider,
     private val legalHoldHandler: LegalHoldHandler,
     private val transactionProvider: CryptoTransactionProvider,

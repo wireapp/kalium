@@ -20,6 +20,7 @@ package com.wire.kalium.logic.feature.keypackage
 
 import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.common.functional.Either
+import com.wire.kalium.common.logger.kaliumLogger
 import com.wire.kalium.logic.data.client.ClientRepository
 import com.wire.kalium.logic.data.sync.InMemoryIncrementalSyncRepository
 import com.wire.kalium.logic.data.sync.IncrementalSyncRepository
@@ -240,7 +241,7 @@ class KeyPackageManagerTests {
 
     private class Arrangement {
 
-        val incrementalSyncRepository: IncrementalSyncRepository = InMemoryIncrementalSyncRepository()
+        val incrementalSyncRepository: IncrementalSyncRepository = InMemoryIncrementalSyncRepository(kaliumLogger)
         val clientRepository: ClientRepository = mock()
         val featureSupport: FeatureSupport = mock()
         val timestampKeyRepository: TimestampKeyRepository = mock()
@@ -303,6 +304,6 @@ class KeyPackageManagerTests {
             lazy { timestampKeyRepository },
             sessionScope,
             TestKaliumDispatcher
-        )
+        ).also { it.start() }
     }
 }

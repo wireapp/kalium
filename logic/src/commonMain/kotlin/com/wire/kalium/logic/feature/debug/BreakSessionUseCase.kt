@@ -32,6 +32,7 @@ import com.wire.kalium.logic.data.client.CryptoTransactionProvider
 import com.wire.kalium.util.DebugKaliumApi
 import com.wire.kalium.util.KaliumDispatcher
 import com.wire.kalium.util.KaliumDispatcherImpl
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.withContext
 
 @DebugKaliumApi("Debug-only API for intentionally breaking Proteus sessions.")
@@ -51,6 +52,7 @@ public interface BreakSessionUseCase {
     public suspend operator fun invoke(userId: UserId, clientId: ClientId): BreakSessionResult
 }
 
+@Inject
 internal class BreakSessionUseCaseImpl internal constructor(
     private val transactionProvider: CryptoTransactionProvider,
     private val idMapper: IdMapper = MapperProvider.idMapper(),

@@ -22,12 +22,17 @@ import com.wire.kalium.logic.data.call.CallRepository
 import com.wire.kalium.logic.data.call.CallStatus
 import com.wire.kalium.logic.data.call.EndCallOnMLSResetUseCase
 import com.wire.kalium.logic.data.id.ConversationId
+import com.wire.kalium.logic.di.account.AccountScope
 import com.wire.kalium.logic.feature.call.CallManager
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 @Suppress("TooGenericExceptionCaught")
+@Inject
+@SingleIn(AccountScope::class)
 internal class EndCallOnMLSResetUseCaseImpl(
     private val callManager: Lazy<CallManager>,
     private val callRepository: CallRepository,

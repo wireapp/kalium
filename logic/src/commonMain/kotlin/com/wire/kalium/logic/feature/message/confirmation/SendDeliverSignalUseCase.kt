@@ -30,8 +30,12 @@ import com.wire.kalium.logic.data.message.Message
 import com.wire.kalium.logic.data.message.MessageContent
 import com.wire.kalium.logic.data.message.receipt.ReceiptType
 import com.wire.kalium.logic.data.user.UserId
+import com.wire.kalium.logic.di.account.AccountScope
+import com.wire.kalium.logic.di.account.SelfUserId
 import com.wire.kalium.logic.feature.message.MessageOperationResult
 import com.wire.kalium.messaging.sending.MessageSender
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlin.time.Clock
 import kotlin.uuid.Uuid
 
@@ -42,8 +46,10 @@ internal interface SendDeliverSignalUseCase {
     suspend operator fun invoke(conversation: Conversation, messages: List<MessageId>): MessageOperationResult
 }
 
+@Inject
+@SingleIn(AccountScope::class)
 internal class SendDeliverSignalUseCaseImpl(
-    private val selfUserId: UserId,
+    @SelfUserId private val selfUserId: UserId,
     private val messageSender: MessageSender,
     private val currentClientIdProvider: CurrentClientIdProvider,
     private val kaliumLogger: KaliumLogger

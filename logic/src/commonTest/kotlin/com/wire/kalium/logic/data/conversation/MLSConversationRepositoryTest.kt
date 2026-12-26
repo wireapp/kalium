@@ -96,7 +96,6 @@ import dev.mokkery.verifySuspend
 import kotlin.io.encoding.Base64
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.yield
 import kotlin.time.Instant
@@ -1400,29 +1399,29 @@ class MLSConversationRepositoryTest {
     @Test
     fun givenGroupWithSelfBackendKey_whenCheckingExternalSender_thenItIsNotWrong() = runTest {
         val (arrangement, mlsConversationRepository) = Arrangement()
-            .withKeyForCipherSuite()
+            .withFetchKeysSuccessful()
             .withExternalSender(Arrangement.CRYPTO_MLS_PUBLIC_KEY)
             .arrange()
 
-        mlsConversationRepository.hasWrongExternalSender(arrangement.mlsContext, Arrangement.GROUP_ID, Arrangement.CIPHER_SUITE)
+        mlsConversationRepository.hasWrongExternalSender(arrangement.mlsContext, Arrangement.GROUP_ID, ED25519_CIPHER_SUITE)
             .shouldSucceed { assertFalse(it) }
     }
 
     @Test
     fun givenGroupWithOtherBackendKey_whenCheckingExternalSender_thenItIsWrong() = runTest {
         val (arrangement, mlsConversationRepository) = Arrangement()
-            .withKeyForCipherSuite()
+            .withFetchKeysSuccessful()
             .withExternalSender(OTHER_BACKEND_KEY)
             .arrange()
 
-        mlsConversationRepository.hasWrongExternalSender(arrangement.mlsContext, Arrangement.GROUP_ID, Arrangement.CIPHER_SUITE)
+        mlsConversationRepository.hasWrongExternalSender(arrangement.mlsContext, Arrangement.GROUP_ID, ED25519_CIPHER_SUITE)
             .shouldSucceed { assertTrue(it) }
     }
 
     @Test
     fun givenGroupWithOtherBackendKeyAndUnknownCipherSuite_whenCheckingExternalSender_thenItIsWrong() = runTest {
         val (arrangement, mlsConversationRepository) = Arrangement()
-            .withGetPublicKeysSuccessful()
+            .withFetchKeysSuccessful()
             .withExternalSender(OTHER_BACKEND_KEY)
             .arrange()
 
@@ -1444,17 +1443,13 @@ class MLSConversationRepositoryTest {
         val mlsClient: MLSClient = mock(mode = MockMode.autoUnit)
         val epochsFlow = MutableSharedFlow<GroupID>()
 
-        val proposalTimersFlow = MutableSharedFlow<ProposalTimer>()
-
         suspend fun arrange() = this to MLSConversationDataSource(
             TestUser.SELF.id,
             keyPackageRepository,
             conversationDAO,
             clientApi,
             mlsPublicKeysRepository,
-            proposalTimersFlow,
             keyPackageLimitsProvider,
-            mutex = Mutex()
         )
 
         fun withClearProposalTimerSuccessful() = apply {
@@ -1486,9 +1481,9 @@ class MLSConversationRepositoryTest {
             } returns result
         }
 
-        fun withGetPublicKeysSuccessful() = apply {
+        fun withFetchKeysSuccessful() = apply {
             everySuspend {
-                mlsPublicKeysRepository.getKeys()
+                mlsPublicKeysRepository.fetchKeys()
             } returns Either.Right(MLS_PUBLIC_KEY)
         }
 
@@ -1933,6 +1928,7 @@ class MLSConversationRepositoryTest {
     }
 
     private companion object {
+        val ED25519_CIPHER_SUITE = CipherSuite.MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519
         val OTHER_BACKEND_KEY = "otherBackendKey".encodeToByteArray()
     }
 }

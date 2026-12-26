@@ -21,6 +21,7 @@ import com.wire.kalium.common.functional.fold
 import com.wire.kalium.logic.data.conversation.ConversationDetails.Group.Channel.ChannelAddPermission
 import com.wire.kalium.logic.data.conversation.ConversationRepository
 import com.wire.kalium.logic.data.id.ConversationId
+import dev.zacsweers.metro.Inject
 
 /**
  * Use case to update the channel permission.
@@ -37,6 +38,7 @@ public interface UpdateChannelAddPermissionUseCase {
     }
 }
 
+@Inject
 internal class UpdateChannelAddPermissionUseCaseImpl(
     val conversationRepository: ConversationRepository
 ) : UpdateChannelAddPermissionUseCase {

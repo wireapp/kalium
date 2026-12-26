@@ -25,6 +25,7 @@ import com.wire.kalium.logic.data.client.CryptoTransactionProvider
 import com.wire.kalium.logic.data.connection.ConnectionRepository
 import com.wire.kalium.logic.data.user.ConnectionState
 import com.wire.kalium.logic.data.user.UserId
+import dev.zacsweers.metro.Inject
 
 /**
  * Use Case that allows the current self user to unblock another previously blocked user
@@ -39,6 +40,7 @@ public fun interface UnblockUserUseCase {
     public suspend operator fun invoke(userId: UserId): UnblockUserResult
 }
 
+@Inject
 internal class UnblockUserUseCaseImpl(
     private val connectionRepository: ConnectionRepository,
     private val transactionProvider: CryptoTransactionProvider

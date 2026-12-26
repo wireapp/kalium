@@ -33,6 +33,7 @@ import com.wire.kalium.util.KaliumDispatcher
 import com.wire.kalium.util.KaliumDispatcherImpl
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.withContext
+import dev.zacsweers.metro.Inject
 
 /**
  * This class is responsible for updating epoch info in a call.
@@ -46,6 +47,7 @@ internal fun interface EpochInfoUpdater {
     suspend operator fun invoke(conversationId: ConversationId)
 }
 
+@Inject
 internal class EpochInfoUpdaterImpl(
     private val callManager: Lazy<CallManager>,
     private val callRepository: CallRepository,
