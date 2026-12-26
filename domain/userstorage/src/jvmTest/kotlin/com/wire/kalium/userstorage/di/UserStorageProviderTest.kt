@@ -268,6 +268,43 @@ class UserStorageProviderTest {
         }
     }
 
+    @Test
+    fun givenDifferentRootPaths_whenOpeningInMemoryStorageOfTheSameUser_thenDatabasesAreIsolated() = runBlocking {
+        val first = PlatformUserStorageProvider()
+        val second = PlatformUserStorageProvider()
+        fun UserStorageProvider.open(rootPath: String) =
+            getOrCreate(testUserId, PlatformUserStorageProperties(rootPath, DatabaseStorageType.InMemory), false, false).database
+        try {
+            first.open("first-root").metadataDAO.insertValue("first", "test")
+            // The global provider cache is shared on purpose, so there only the database cache below it can be checked.
+            first.remove(testUserId)
+            val other = second.open("second-root")
+            assertNull(other.metadataDAO.valueByKey("test"))
+            second.remove(testUserId)
+            assertEquals("first", first.open("first-root").metadataDAO.valueByKey("test"))
+        } finally {
+            listOf("first-root", "second-root").forEach { clearInMemoryDatabase(testUserIdEntity, it) }
+            cleanup(first, second)
+        }
+    }
+
+    @Test
+    fun givenWipedInMemoryStorage_whenOpeningItAgain_thenANewDatabaseIsCreated() = runBlocking {
+        val provider = PlatformUserStorageProvider()
+        try {
+            val wiped = provider.getOrCreate(testUserId, testProperties, false, false).database
+            wiped.metadataDAO.insertValue("wiped", "test")
+            wiped.nuke()
+            provider.remove(testUserId)
+            val reopened = provider.getOrCreate(testUserId, testProperties, false, false).database
+            assertNotSame(wiped, reopened)
+            assertNull(reopened.metadataDAO.valueByKey("test"))
+        } finally {
+            clearInMemoryDatabase(testUserIdEntity, testProperties.rootPath)
+            cleanup(provider)
+        }
+    }
+
     private fun cleanup(vararg providers: UserStorageProvider) {
         providers.forEach { it.remove(testUserId)?.database?.nuke() }
         clearInMemoryDatabase(testUserIdEntity)
