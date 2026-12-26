@@ -185,6 +185,22 @@ class ClientDAOTest : BaseDatabaseTest() {
     }
 
     @Test
+    fun givenOneUserHasNoChanges_whenInsertingClientsOfSeveralUsers_thenTheChangesOfTheOthersAreStored() = runTest {
+        val firstChanged = newUserEntity(QualifiedIDEntity("firstChanged", "domain"))
+        val lastChanged = newUserEntity(QualifiedIDEntity("lastChanged", "domain"))
+        listOf(firstChanged, user, lastChanged).forEach { userDAO.upsertUser(it) }
+        clientDAO.insertClientsAndRemoveRedundant(listOf(insertedClient))
+
+        clientDAO.insertClientsAndRemoveRedundant(
+            listOf(insertedClient.copy(userId = firstChanged.id), insertedClient, insertedClient.copy(userId = lastChanged.id))
+        )
+
+        assertEquals(1, clientDAO.getClientsOfUserByQualifiedID(firstChanged.id).size)
+        assertEquals(listOf(client), clientDAO.getClientsOfUserByQualifiedID(userId))
+        assertEquals(1, clientDAO.getClientsOfUserByQualifiedID(lastChanged.id).size)
+    }
+
+    @Test
     fun givenIsMLSCapableIsFalse_whenUpdatingAClient_thenItShouldUpdatedToTrue() = runTest {
         val user = user
         userDAO.upsertUser(user)
