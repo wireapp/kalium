@@ -54,7 +54,7 @@ public actual class PlatformUserStorageProvider : UserStorageProvider() {
             }
 
             is DatabaseStorageType.InMemory -> {
-                inMemoryDatabase(userIdEntity, KaliumDispatcherImpl.io)
+                inMemoryDatabase(userIdEntity, KaliumDispatcherImpl.io, platformProperties.rootPath)
             }
         }
         return UserStorage(database)
