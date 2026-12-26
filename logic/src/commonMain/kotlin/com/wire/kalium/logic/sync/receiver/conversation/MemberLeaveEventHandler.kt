@@ -30,10 +30,12 @@ import com.wire.kalium.common.functional.onFailure
 import com.wire.kalium.common.functional.onSuccess
 import com.wire.kalium.common.logger.kaliumLogger
 import com.wire.kalium.cryptography.CryptoTransactionContext
+import com.wire.kalium.logic.data.call.CALL_SUBCONVERSATION_ID
 import com.wire.kalium.logic.data.client.wrapInMLSContext
 import com.wire.kalium.logic.data.conversation.Conversation
 import com.wire.kalium.logic.data.conversation.ConversationRepository
 import com.wire.kalium.logic.data.conversation.MLSConversationRepository
+import com.wire.kalium.logic.data.conversation.WipeSubconversationUseCase
 import com.wire.kalium.logic.data.event.Event
 import com.wire.kalium.logic.data.event.MemberLeaveReason
 import com.wire.kalium.logic.data.id.ConversationId
@@ -70,6 +72,7 @@ internal class MemberLeaveEventHandlerImpl(
     private val legalHoldHandler: LegalHoldHandler,
     private val selfTeamIdProvider: SelfTeamIdProvider,
     private val mlsConversationRepository: MLSConversationRepository,
+    private val wipeSubconversation: WipeSubconversationUseCase,
     private val meetingRepository: MeetingRepository,
     private val notificationEventsManager: NotificationEventsManager,
     private val selfUserId: UserId,
@@ -160,6 +163,13 @@ internal class MemberLeaveEventHandlerImpl(
 
         conversationRepository.getConversationProtocolInfo(event.conversationId).flatMap { protocolInfo ->
             if (protocolInfo is Conversation.ProtocolInfo.MLSCapable) {
+                // A call that did not end properly leaves its own group behind. Its pending proposals can't be committed
+                // any more, because the backend has already proposed to remove self from that group too.
+                transactionContext.wrapInMLSContext {
+                    wipeSubconversation(it, event.conversationId, CALL_SUBCONVERSATION_ID)
+                }.onFailure {
+                    kaliumLogger.w("Failed to wipe the conference subconversation after leaving its conversation: $it")
+                }
                 transactionContext.wrapInMLSContext {
                     mlsConversationRepository.leaveGroup(it, protocolInfo.groupId)
                 }.map { Unit }
