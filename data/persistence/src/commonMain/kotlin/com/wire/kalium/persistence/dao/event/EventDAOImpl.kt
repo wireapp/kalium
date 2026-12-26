@@ -17,8 +17,9 @@
  */
 package com.wire.kalium.persistence.dao.event
 
+import app.cash.sqldelight.async.coroutines.awaitAsList
+import app.cash.sqldelight.async.coroutines.awaitAsOne
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
-
 import app.cash.sqldelight.coroutines.asFlow
 import com.wire.kalium.persistence.EventsQueries
 import com.wire.kalium.persistence.MetadataQueries
@@ -26,7 +27,10 @@ import com.wire.kalium.persistence.db.ReadDispatcher
 import com.wire.kalium.persistence.db.WriteDispatcher
 import com.wire.kalium.persistence.util.mapToList
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.transform
 import kotlinx.coroutines.withContext
 
 class EventDAOImpl(
@@ -48,6 +52,28 @@ class EventDAOImpl(
             .asFlow()
             .mapToList()
             .flowOn(readDispatcher.value)
+    }
+
+    override fun observeNewUnprocessedEvents(limit: Long): Flow<List<EventEntity>> = flow {
+        require(limit > 0)
+        var lastEventId: String? = null
+        val pages = eventsQueries.selectUnprocessedEvents(limit, ::mapEvent).asFlow()
+            .transform { pending ->
+                val cursor = lastEventId
+                val page = if (cursor == null) {
+                    pending.awaitAsList()
+                } else {
+                    eventsQueries.selectNewUnprocessedEvents(limit, cursor, ::mapEvent).awaitAsList()
+                }
+
+                // An unchanged nonempty window must not tell sync that the queue is empty.
+                if (page.isNotEmpty() || cursor == null || !eventsQueries.hasUnprocessedEvents().awaitAsOne()) {
+                    lastEventId = page.lastOrNull()?.eventId
+                    emit(page)
+                }
+            }
+            .flowOn(readDispatcher.value)
+        emitAll(pages)
     }
 
     override suspend fun deleteUnprocessedLiveEventsByIds(ids: List<String>) {
