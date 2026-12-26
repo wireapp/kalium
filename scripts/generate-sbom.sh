@@ -114,7 +114,7 @@ echo
 # PKG_CONFIG_PATH so the pip build can find it.
 if [[ "$(uname -s)" == "Darwin" ]]; then
     require_cmd brew "Install Homebrew (required on macOS for pkg-config, icu4c, and libmagic)."
-    for pkg in pkg-config icu4c; do
+    for pkg in pkg-config icu4c libmagic; do
         if ! brew list --formula "$pkg" >/dev/null 2>&1; then
             echo "  Installing $pkg via Homebrew..."
             brew install "$pkg"

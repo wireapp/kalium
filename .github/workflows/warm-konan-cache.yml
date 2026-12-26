@@ -6,6 +6,11 @@ on:
     paths:
       - gradle.properties
       - gradle/libs.versions.toml
+      - buildSrc/src/main/kotlin/com/wire/kalium/plugins/Sbom.kt
+      - scripts/generate-sbom.sh
+      - scripts/sbom-requirements.txt
+      - .github/workflows/warm-konan-cache.yml
+  workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -18,7 +23,7 @@ jobs:
   warm-konan-cache:
     name: Warm Konan Cache
     runs-on: macos-26
-    timeout-minutes: 30
+    timeout-minutes: 160
     steps:
       - name: Checkout
         uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
@@ -50,3 +55,48 @@ jobs:
         with:
           path: ~/.konan
           key: ${{ steps.konan-cache.outputs.cache-primary-key }}
+
+      # This auxiliary develop-only workflow already has the Apple toolchain,
+      # Java, Gradle, and resolved dependencies. Keep the expensive advisory
+      # scan out of PR, merge-queue, and release pipelines.
+      - name: Generate SBOM
+        id: generate_sbom
+        continue-on-error: true
+        timeout-minutes: 120
+        env:
+          GITHUB_USER: ${{ github.actor }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: ./scripts/generate-sbom.sh
+
+      - name: Read SBOM project version
+        if: steps.generate_sbom.outcome == 'success'
+        id: sbom_project
+        continue-on-error: true
+        timeout-minutes: 1
+        run: echo "version=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Upload SBOM artifact
+        if: steps.generate_sbom.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 10
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: sbom-kalium-${{ steps.sbom_project.outputs.version }}
+          path: |
+            build/sbom/scan.cdx.json
+            build/sbom/SBOM-and-license.zip
+            THIRD-PARTY-NOTICE.md
+          retention-days: 90
+
+      - name: Upload SBOM to Dependency-Track
+        if: steps.generate_sbom.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 10
+        uses: DependencyTrack/gh-upload-sbom@331f980a6eba119842052f447c54b09e4888b4c6 # v4.3.0
+        with:
+          server-hostname: ${{ secrets.DEPENDENCYTRACKURL }}
+          api-key: ${{ secrets.DEPENDENCYTRACKKEY }}
+          project-name: kalium
+          project-version: ${{ steps.sbom_project.outputs.version }}
+          bom-filename: build/sbom/scan.cdx.json
+          auto-create: true
