@@ -1251,7 +1251,7 @@ class MessageSenderTest {
     }
 
     @Test
-    fun givenMlsStillStaleAfterLive_whenSending_thenRetryOnceAndReturnTheRejection() {
+    fun givenMlsStaysStaleAfterLive_whenSending_thenGiveUpAfterThreeRetriesAndReturnTheRejection() {
         val (arrangement, messageSender) = arrange {
             withSendMlsMessage(sendMlsMessageWithResult = Either.Left(Arrangement.MLS_STALE_MESSAGE_FAILURE))
             withWaitUntilLiveOrFailure()
@@ -1261,7 +1261,7 @@ class MessageSenderTest {
             val result = messageSender.sendMessage(TestMessage.TEXT_MESSAGE)
 
             assertEquals(Either.Left(Arrangement.MLS_STALE_MESSAGE_FAILURE), result)
-            verifySuspend(VerifyMode.exactly(2)) {
+            verifySuspend(VerifyMode.exactly(4)) {
                 arrangement.messageRepository.sendMLSMessage(any())
             }
         }
@@ -2044,6 +2044,56 @@ class MessageSenderTest {
             // then
             result.shouldSucceed()
             verifySuspend(VerifyMode.exactly(2)) {
+                arrangement.messageRepository.sendEnvelope(message.conversationId, any(), any())
+            }
+        }
+    }
+
+    @Test
+    fun givenClientsKeepChangingBetweenAttempts_whenSendingProteusMessage_thenRetryUntilTheRecipientsAreComplete() {
+        // given
+        val failure = ProteusSendMessageFailure(emptyMap(), emptyMap(), emptyMap(), emptyMap())
+        val message = TestMessage.TEXT_MESSAGE
+        val (arrangement, messageSender) = arrange {
+            withSendProteusMessage()
+            withSendEnvelope(
+                Either.Left(failure),
+                Either.Left(failure),
+                Either.Left(failure),
+                Either.Right(MessageSent(MESSAGE_SENT_TIME))
+            )
+            withPromoteMessageToSentUpdatingServerTime()
+            withHandleLegalHoldMessageSendFailure(Either.Right(false))
+            withHandleClientsHaveChangedFailure()
+        }
+        arrangement.testScope.runTest {
+            // when
+            val result = messageSender.sendMessage(message)
+            // then
+            result.shouldSucceed()
+            verifySuspend(VerifyMode.exactly(4)) {
+                arrangement.messageRepository.sendEnvelope(message.conversationId, any(), any())
+            }
+        }
+    }
+
+    @Test
+    fun givenClientsNeverSettle_whenSendingProteusMessage_thenGiveUpWithTheLastFailure() {
+        // given
+        val failure = ProteusSendMessageFailure(emptyMap(), emptyMap(), emptyMap(), emptyMap())
+        val message = TestMessage.TEXT_MESSAGE
+        val (arrangement, messageSender) = arrange {
+            withSendProteusMessage()
+            withSendEnvelope(Either.Left(failure), Either.Left(failure), Either.Left(failure), Either.Left(failure))
+            withHandleLegalHoldMessageSendFailure(Either.Right(false))
+            withHandleClientsHaveChangedFailure()
+        }
+        arrangement.testScope.runTest {
+            // when
+            val result = messageSender.sendMessage(message)
+            // then
+            assertEquals(Either.Left(failure), result)
+            verifySuspend(VerifyMode.exactly(4)) {
                 arrangement.messageRepository.sendEnvelope(message.conversationId, any(), any())
             }
         }
