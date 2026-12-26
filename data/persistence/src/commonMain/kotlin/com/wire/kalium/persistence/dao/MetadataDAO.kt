@@ -21,6 +21,8 @@ package com.wire.kalium.persistence.dao
 import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.KSerializer
 
+const val LAST_MLS_KEY_PACKAGE_COUNT_CHECK_KEY = "LAST_KEY_PACKAGE_COUNT_CHECK"
+
 interface MetadataDAO {
     suspend fun insertValue(value: String, key: String)
     suspend fun deleteValue(key: String)

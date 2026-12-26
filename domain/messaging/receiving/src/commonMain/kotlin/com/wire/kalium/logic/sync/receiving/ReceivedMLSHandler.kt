@@ -207,8 +207,8 @@ internal class ReceivedMLSHandler(
         }
 
     /**
-     * Returns [established]'s payloads when CoreCrypto processed the Welcome or joined the group instead, none when it already
-     * had the group, and null when the Welcome was dropped.
+     * Returns effects for an accepted Welcome or external join, an empty list for an existing group, and null
+     * when the Welcome was dropped. Only an accepted Welcome consumes a key package.
      */
     @Suppress("CyclomaticComplexMethod", "ReturnCount")
     suspend fun welcome(
@@ -261,7 +261,7 @@ internal class ReceivedMLSHandler(
         conversations.established(id, groupId, context.conversationEpoch(groupId))
         return when {
             joined != null -> listOf(ReceivedPayload.System(mlsEpochWarningMessage(joined.warningId, id, selfUserId, date))) + established()
-            result is Either.Right -> established()
+            result is Either.Right -> listOf(ReceivedPayload.MLSKeyPackageConsumed) + established()
             else -> emptyList()
         }
     }

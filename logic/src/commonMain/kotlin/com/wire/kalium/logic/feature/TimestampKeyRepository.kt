@@ -23,6 +23,7 @@ import com.wire.kalium.common.error.StorageFailure
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.functional.map
 import com.wire.kalium.common.error.wrapStorageRequest
+import com.wire.kalium.persistence.dao.LAST_MLS_KEY_PACKAGE_COUNT_CHECK_KEY
 import com.wire.kalium.persistence.dao.MetadataDAO
 import com.wire.kalium.util.DateTimeUtil
 import com.wire.kalium.util.DateTimeUtil.toIsoDateTimeString
@@ -41,7 +42,7 @@ internal class TimestampKeyRepositoryImpl(
 ) : TimestampKeyRepository {
     override suspend fun hasPassed(key: TimestampKeys, duration: Duration): Either<StorageFailure, Boolean> =
         wrapStorageRequest {
-            metadataDAO.valueByKeyFlow(key.name).firstOrNull()?.let { Instant.parse(it) } ?: Instant.DISTANT_PAST
+            metadataDAO.valueByKeyFlow(key.metadataKey).firstOrNull()?.let { Instant.parse(it) } ?: Instant.DISTANT_PAST
         }.map {
             DateTimeUtil.currentInstant().minus(it) > duration
         }
@@ -51,13 +52,15 @@ internal class TimestampKeyRepositoryImpl(
 
     override suspend fun update(key: TimestampKeys, timestamp: Instant): Either<StorageFailure, Unit> =
         wrapStorageRequest {
-            metadataDAO.insertValue(timestamp.toIsoDateTimeString(), key.name)
+            metadataDAO.insertValue(timestamp.toIsoDateTimeString(), key.metadataKey)
         }
 }
 
-internal enum class TimestampKeys {
+internal enum class TimestampKeys(private val storedKey: String? = null) {
     LAST_KEYING_MATERIAL_UPDATE_CHECK,
-    LAST_KEY_PACKAGE_COUNT_CHECK,
+    LAST_KEY_PACKAGE_COUNT_CHECK(LAST_MLS_KEY_PACKAGE_COUNT_CHECK_KEY),
     LAST_MISSING_METADATA_SYNC_CHECK,
-    LAST_MLS_MIGRATION_CHECK
+    LAST_MLS_MIGRATION_CHECK;
+
+    val metadataKey: String get() = storedKey ?: name
 }
