@@ -18,6 +18,7 @@
 package com.wire.backup.ingest
 
 import com.wire.backup.data.BackupConversation
+import com.wire.backup.data.BackupConversationType
 import com.wire.backup.data.BackupDateTime
 import com.wire.backup.data.BackupMessage
 import com.wire.backup.data.BackupMessageContent
@@ -28,6 +29,8 @@ import com.wire.backup.data.BackupUser
 import com.wire.backup.filesystem.BackupPage
 import com.wire.kalium.protobuf.backup.BackupData
 import com.wire.kalium.protobuf.backup.BackupInfo
+import com.wire.kalium.protobuf.backup.ExportedConversation
+import com.wire.kalium.protobuf.backup.ExportedConversationType
 import com.wire.kalium.protobuf.backup.ExportedQualifiedId
 import com.wire.kalium.protobuf.encodeToByteArray
 import okio.Buffer
@@ -50,6 +53,45 @@ class BackupImportPagerTest {
 
         assertEquals(withTimes, pager.conversationsPager.nextPage().first())
         assertEquals(null, pager.conversationsPager.nextPage().first().lastReadTime)
+    }
+
+    @Test
+    fun givenConversationTypeAndOneOnOnePeer_whenConsuming_thenTheySurvive() {
+        val oneOnOne = fakeConversation(0).copy(
+            name = "",
+            type = BackupConversationType.ONE_ON_ONE,
+            oneOnOnePeerId = fakeId(7),
+        )
+        val unnamedGroup = fakeConversation(1).copy(name = "", type = BackupConversationType.GROUP)
+        val channel = fakeConversation(2).copy(type = BackupConversationType.CHANNEL)
+        val pager = BackupImportPager(
+            listOf(
+                fakeBackupPage(BackupPage.CONVERSATIONS_PREFIX + "0", oneOnOne),
+                fakeBackupPage(BackupPage.CONVERSATIONS_PREFIX + "1", unnamedGroup),
+                fakeBackupPage(BackupPage.CONVERSATIONS_PREFIX + "2", channel),
+            )
+        )
+
+        assertEquals(oneOnOne, pager.conversationsPager.nextPage().first())
+        assertEquals(unnamedGroup, pager.conversationsPager.nextPage().first())
+        assertEquals(channel, pager.conversationsPager.nextPage().first())
+    }
+
+    @Test
+    fun givenConversationFromOlderOrNewerBackup_whenConsuming_thenMissingOrUnknownTypeIsNull() {
+        val unknownType = MPBackupMapper().mapConversationToProtobuf(fakeConversation(1))
+            .copy(type = ExportedConversationType.UNRECOGNIZED(7))
+        val pager = BackupImportPager(
+            listOf(
+                fakeBackupPage(BackupPage.CONVERSATIONS_PREFIX + "0", fakeConversation(0)),
+                fakeBackupPage(BackupPage.CONVERSATIONS_PREFIX + "1", rawConversation = unknownType),
+            )
+        )
+
+        val older = pager.conversationsPager.nextPage().first()
+        assertEquals(null, older.type)
+        assertEquals(null, older.oneOnOnePeerId)
+        assertEquals(fakeConversation(1), pager.conversationsPager.nextPage().first())
     }
 
     @Test
@@ -163,6 +205,7 @@ class BackupImportPagerTest {
         message: BackupMessage? = null,
         user: BackupUser? = null,
         reaction: BackupReaction? = null,
+        rawConversation: ExportedConversation? = null,
     ): BackupPage {
         val mapper = MPBackupMapper()
         val data = BackupData(
@@ -173,7 +216,7 @@ class BackupImportPagerTest {
                 creationTime = 42L,
                 clientId = "clientId"
             ),
-            conversations = conversation?.let { listOf(mapper.mapConversationToProtobuf(it)) } ?: listOf(),
+            conversations = listOfNotNull(conversation?.let(mapper::mapConversationToProtobuf), rawConversation),
             users = user?.let { listOf(mapper.mapUserToProtobuf(it)) } ?: listOf(),
             messages = message?.let { listOf(mapper.mapMessageToProtobuf(it)) } ?: listOf(),
             reactions = reaction?.let { listOf(mapper.mapReactionToProtobuf(it)) } ?: listOf(),

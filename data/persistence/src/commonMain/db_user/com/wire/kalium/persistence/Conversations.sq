@@ -670,3 +670,28 @@ SELECT * FROM Conversation
 WHERE (protocol IS 'MLS' OR protocol IS 'MIXED')
 AND type IS NOT 'SELF'
 AND qualified_id LIKE ('%@' || :domain || '');
+
+-- For backups: the other participant of each 1:1. A member normally; the user whose active 1:1
+-- it is when there is none.
+selectOneOnOnePeers:
+SELECT Peer.conversation_id, Peer.peer_id
+FROM (
+    SELECT Conversation.qualified_id AS conversation_id, coalesce(
+        (SELECT Member.user FROM Member
+            WHERE Member.conversation = Conversation.qualified_id AND Member.user != :selfId
+            ORDER BY Member.user LIMIT 1),
+        (SELECT User.qualified_id FROM User
+            WHERE User.active_one_on_one_conversation_id = Conversation.qualified_id AND User.qualified_id != :selfId
+            ORDER BY User.qualified_id LIMIT 1)
+    ) AS peer_id
+    FROM Conversation
+    WHERE Conversation.type = 'ONE_ON_ONE'
+) AS Peer
+WHERE Peer.peer_id IS NOT NULL;
+
+-- A restored 1:1 takes its saved participant only if it has no other one already.
+canAddOneOnOnePeer:
+SELECT EXISTS (SELECT 1 FROM Conversation WHERE qualified_id = :conversationId AND type = 'ONE_ON_ONE')
+    AND NOT EXISTS (
+        SELECT 1 FROM Member WHERE conversation = :conversationId AND user NOT IN (:peerId, :selfId)
+    );

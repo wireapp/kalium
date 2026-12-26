@@ -39,6 +39,7 @@ import com.wire.kalium.logic.di.MapperProvider.messageMapper
 import com.wire.kalium.logic.di.MapperProvider.userMapper
 import com.wire.kalium.persistence.dao.UserDAO
 import com.wire.kalium.persistence.dao.conversation.ConversationDAO
+import com.wire.kalium.persistence.dao.conversation.ConversationEntity
 import com.wire.kalium.persistence.dao.message.MessageDAO
 import com.wire.kalium.persistence.dao.message.MessageEntity
 import com.wire.kalium.persistence.dao.reaction.MessageReactionUserEntity
@@ -57,6 +58,15 @@ internal interface BackupRepository {
     suspend fun getReactions(pageSize: Int = DEFAULT_PAGE_SIZE): Flow<PagedData<MessageReactions>>
     suspend fun insertUsers(users: List<OtherUser>): Either<CoreFailure, Unit>
     suspend fun insertConversations(conversations: List<Conversation>): Either<CoreFailure, Unit>
+
+    /** The other participant of each 1:1, saved in the backup so restore doesn't have to infer it. */
+    suspend fun getOneOnOnePeers(): Map<ConversationId, UserId>
+
+    /**
+     * Saves each restored 1:1's participant as its member. It doesn't make the 1:1 their active one:
+     * sync does that for live contacts.
+     */
+    suspend fun insertOneOnOnePeers(peers: Map<ConversationId, UserId>): Either<CoreFailure, Unit>
 
     /** Marks restored history read up to its newest message, except in [conversationsWithReadDate]. */
     suspend fun insertMessages(
@@ -90,10 +100,17 @@ internal class BackupDataSource(
                 list.map { userMapper.fromUserDetailsEntityToOtherUser(it) }
             }.firstOrNull() ?: emptyList()
 
+    // Meetings are left out, with their messages and reactions: they aren't listed as chats.
     override suspend fun getConversations(): List<Conversation> =
         conversationDAO.getAllConversations()
-            .map { it.map(conversationMapper::fromDaoModel) }
+            .map { entities ->
+                entities.filter { it.type != ConversationEntity.Type.MEETING }.map(conversationMapper::fromDaoModel)
+            }
             .firstOrNull() ?: emptyList()
+
+    override suspend fun getOneOnOnePeers(): Map<ConversationId, UserId> =
+        conversationDAO.getOneOnOnePeers(selfUserId.toDao())
+            .entries.associate { (conversationId, peerId) -> conversationId.toModel() to peerId.toModel() }
 
     override suspend fun getMessages(pageSize: Int): Flow<PagedData<Message.Standalone>> {
         val contentTypes = listOf(
@@ -159,6 +176,16 @@ internal class BackupDataSource(
         // Existing rows keep their read date on insert. Advance it, as a read on another device would.
         conversationDAO.updateReadDatesAndGetHasUnreadEvents(conversations.associate { it.id.toDao() to it.lastReadDate })
         Unit
+    }
+
+    override suspend fun insertOneOnOnePeers(peers: Map<ConversationId, UserId>) = wrapStorageRequest {
+        if (peers.isEmpty()) return@wrapStorageRequest
+        // A peer missing from the users page (a deleted account, for example) still needs a row for the membership.
+        userDAO.insertOrIgnoreIncompleteUsers(peers.values.distinct().map { it.toDao() })
+        conversationDAO.insertOneOnOnePeers(
+            peers.entries.associate { (conversationId, peerId) -> conversationId.toDao() to peerId.toDao() },
+            selfUserId.toDao(),
+        )
     }
 
     override suspend fun insertMessages(

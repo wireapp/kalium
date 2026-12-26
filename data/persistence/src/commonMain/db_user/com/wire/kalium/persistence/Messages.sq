@@ -674,8 +674,10 @@ WHERE conversationId = :conversationId
 ORDER BY date DESC
 LIMIT :limit OFFSET :offset;
 
+-- Backups leave out meetings.
 countBackupMessages:
-SELECT count(*) FROM Message WHERE visibility = 'VISIBLE' AND expire_after_millis IS NULL AND content_type IN :contentType;
+SELECT count(*) FROM Message WHERE visibility = 'VISIBLE' AND expire_after_millis IS NULL AND content_type IN :contentType
+    AND NOT EXISTS (SELECT 1 FROM Conversation WHERE Conversation.qualified_id = Message.conversation_id AND Conversation.type = 'MEETING');
 
 selectForBackup:
 SELECT * FROM MessageDetailsView
@@ -683,6 +685,7 @@ WHERE visibility = 'VISIBLE'
     AND expireAfterMillis IS NULL
     AND contentType IN :contentType
     AND id > :afterId
+    AND NOT EXISTS (SELECT 1 FROM Conversation WHERE Conversation.qualified_id = MessageDetailsView.conversationId AND Conversation.type = 'MEETING')
 ORDER BY id ASC
 LIMIT :limit;
 

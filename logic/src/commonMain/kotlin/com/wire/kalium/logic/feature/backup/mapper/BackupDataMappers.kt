@@ -18,6 +18,7 @@
 package com.wire.kalium.logic.feature.backup.mapper
 
 import com.wire.backup.data.BackupConversation
+import com.wire.backup.data.BackupConversationType
 import com.wire.backup.data.BackupDateTime
 import com.wire.backup.data.BackupEmojiReaction
 import com.wire.backup.data.BackupMessage
@@ -34,6 +35,7 @@ import com.wire.kalium.logic.data.message.MessageEncryptionAlgorithm
 import com.wire.kalium.logic.data.message.mention.MessageMention
 import com.wire.kalium.logic.data.message.reaction.MessageReactions
 import com.wire.kalium.logic.data.user.OtherUser
+import com.wire.kalium.logic.data.user.UserId
 
 internal fun QualifiedID.toBackupQualifiedId() = BackupQualifiedId(
     id = value,
@@ -46,11 +48,19 @@ internal fun OtherUser.toBackupUser() = BackupUser(
     handle = handle ?: "",
 )
 
-internal fun Conversation.toBackupConversation() = BackupConversation(
+internal fun Conversation.toBackupConversation(oneOnOnePeer: UserId? = null) = BackupConversation(
     id = id.toBackupQualifiedId(),
     name = name ?: "",
     lastModifiedTime = lastModifiedDate?.let { BackupDateTime(it) },
     lastReadTime = BackupDateTime(lastReadDate),
+    type = when (type) {
+        Conversation.Type.OneOnOne -> BackupConversationType.ONE_ON_ONE
+        Conversation.Type.Group.Regular -> BackupConversationType.GROUP
+        Conversation.Type.Group.Channel -> BackupConversationType.CHANNEL
+        // Meetings are left out of backups; the others are never listed as chats.
+        Conversation.Type.Group.Meeting, Conversation.Type.Self, Conversation.Type.ConnectionPending -> null
+    },
+    oneOnOnePeerId = oneOnOnePeer?.takeIf { type == Conversation.Type.OneOnOne }?.toBackupQualifiedId(),
 )
 
 internal fun Message.toBackupMessage() =

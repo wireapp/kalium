@@ -18,6 +18,7 @@
 package com.wire.backup.ingest
 
 import com.wire.backup.data.BackupConversation
+import com.wire.backup.data.BackupConversationType
 import com.wire.backup.data.BackupData
 import com.wire.backup.data.BackupDateTime
 import com.wire.backup.data.BackupMessage
@@ -34,6 +35,7 @@ import com.wire.kalium.protobuf.backup.ExportUser
 import com.wire.kalium.protobuf.backup.ExportedAsset
 import com.wire.kalium.protobuf.backup.ExportedAudioMetaData
 import com.wire.kalium.protobuf.backup.ExportedConversation
+import com.wire.kalium.protobuf.backup.ExportedConversationType
 import com.wire.kalium.protobuf.backup.ExportedEncryptionAlgorithm
 import com.wire.kalium.protobuf.backup.ExportedEveryoneMention
 import com.wire.kalium.protobuf.backup.ExportedGenericMetaData
@@ -152,6 +154,13 @@ internal class MPBackupMapper {
         name = it.name,
         lastModifiedTime = it.lastModifiedTime?.toLongMilliseconds(),
         lastReadTime = it.lastReadTime?.toLongMilliseconds(),
+        type = when (it.type) {
+            BackupConversationType.ONE_ON_ONE -> ExportedConversationType.CONVERSATION_ONE_ON_ONE
+            BackupConversationType.GROUP -> ExportedConversationType.CONVERSATION_GROUP
+            BackupConversationType.CHANNEL -> ExportedConversationType.CONVERSATION_CHANNEL
+            null -> null
+        },
+        oneOnOnePeerId = it.oneOnOnePeerId?.toProtoModel(),
     )
 
     fun mapReactionToProtobuf(it: BackupReaction): ExportedReaction = ExportedReaction(
@@ -293,6 +302,14 @@ internal class MPBackupMapper {
             name = conversation.name,
             lastModifiedTime = conversation.lastModifiedTime?.let { BackupDateTime(it) },
             lastReadTime = conversation.lastReadTime?.let { BackupDateTime(it) },
+            // A type added by a newer client is unknown here, so it falls back to the name guess.
+            type = when (conversation.type) {
+                ExportedConversationType.CONVERSATION_ONE_ON_ONE -> BackupConversationType.ONE_ON_ONE
+                ExportedConversationType.CONVERSATION_GROUP -> BackupConversationType.GROUP
+                ExportedConversationType.CONVERSATION_CHANNEL -> BackupConversationType.CHANNEL
+                else -> null
+            },
+            oneOnOnePeerId = conversation.oneOnOnePeerId?.toModel(),
         )
 
     private fun fromUserProtoToBackupModel(user: ExportUser) =
