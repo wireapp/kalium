@@ -212,6 +212,9 @@ CREATE TABLE MessageSystemContent (
 CREATE INDEX idx_system_content_type ON MessageSystemContent(content_type);
 
 needsToBeNotified:
+-- Runs for every received message. Keep the outer SELECT: SQLCipher for Android never caches a statement
+-- that starts with WITH, so it would be compiled again on each call.
+SELECT needsToBeNotified FROM (
 WITH targetMessage(isSelfMessage, isMentioningSelfUser, isQuotingSelfUser, mutedStatus) AS (
 SELECT
     (Message.sender_user_id == SelfUser.id) AS isSelfMessage,
@@ -251,7 +254,8 @@ SELECT (
             END
         )
     ELSE (SELECT isSelfMessage == 0 FROM targetMessage) END)
-     AS needsToBeNotified FROM targetMessage;
+     AS needsToBeNotified FROM targetMessage
+);
 
 getUnreadMessagesCount:
 SELECT
