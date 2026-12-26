@@ -693,6 +693,21 @@ class MLSConversationRepositoryTest {
     }
 
     @Test
+    fun givenGroupIsMissingLocally_whenLeavingGroup_thenShouldSucceedAndClearProposalTimer() = runTest {
+        val (arrangement, mlsConversationRepository) = Arrangement()
+            .withClearProposalTimerSuccessful()
+            .arrange()
+        everySuspend { arrangement.mlsContext.wipeConversation(any()) } throws
+            CommonizedMLSException(MLSFailure.ConversationNotFound, RuntimeException())
+
+        mlsConversationRepository.leaveGroup(arrangement.mlsContext, Arrangement.GROUP_ID).shouldSucceed()
+
+        verifySuspend(VerifyMode.exactly(1)) {
+            arrangement.conversationDAO.clearProposalTimer(Arrangement.RAW_GROUP_ID)
+        }
+    }
+
+    @Test
     fun givenRetryLimitIsReached_whenCallingCommitPendingProposals_thenClearCommitAndFail() = runTest {
         val (arrangement, mlsConversationRepository) = Arrangement()
             .withCommitPendingProposalsThrowing(Arrangement.MLS_STALE_MESSAGE_ERROR, times = Int.MAX_VALUE)
