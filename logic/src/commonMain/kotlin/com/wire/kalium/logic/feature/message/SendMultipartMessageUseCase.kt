@@ -175,6 +175,7 @@ public class SendMultipartMessageUseCase internal constructor(
         messageId: String,
         conversationId: ConversationId,
         text: String,
+        mentions: List<MessageMention>,
         attachments: List<CellAssetContent>,
     ): Boolean {
         val writtenAtMillis = Clock.System.now().toEpochMilliseconds()
@@ -186,7 +187,7 @@ public class SendMultipartMessageUseCase internal constructor(
                 messageId,
                 text,
                 emptyList(),
-                emptyList(),
+                mentions,
                 attachments,
                 null,
                 isCellEnabled = true,
