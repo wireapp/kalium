@@ -181,7 +181,7 @@ class UserDatabaseBuilder internal constructor(
     var isClosed: Boolean = false
         private set
 
-    // Installed only for JVM file databases, which may have multiple cache owners.
+    // Only for JVM file databases: a session can be opened, or an old reference wiped again, while the file is being deleted.
     internal var wipeLock: Mutex? = null
 
     /** Includes the interval after the driver closes and before the file has been deleted. */
@@ -530,7 +530,7 @@ class UserDatabaseBuilder internal constructor(
             lock == null -> closeAndDelete()
             !lock.tryLock() -> false
             else -> try {
-                // A stale owner must not unlink a replacement database opened at the same path.
+                // A stale reference must not unlink a replacement database opened at the same path.
                 if (isClosed) false else closeAndDelete()
             } finally {
                 lock.unlock()
