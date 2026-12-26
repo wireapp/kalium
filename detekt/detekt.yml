@@ -658,3 +658,6 @@ WireRuleSet:
     DaoFlowOnRule:
         active: true
         excludes: [ '**/build/**', '**/*Test/**' ]
+    OneShotFlowReadRule:
+        active: true
+        excludes: [ '**/build/**', '**/*Test/**', '**/sample/**' ]
