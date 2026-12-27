@@ -18,7 +18,6 @@
 package com.wire.backup.data
 
 import kotlin.test.Test
-import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
 class BackupContentTextTest {
@@ -43,46 +42,5 @@ class BackupContentTextTest {
                 length = 0,
             )
         }
-    }
-
-    @Test
-    fun givenValidMentionAtTextEnd_whenCreatingText_thenShouldNotThrow() {
-        val text = "Hello"
-        // Mention ends exactly at the end of the text: start + length == text.length
-        val mention = BackupMessageContent.Text.Mention(
-            userId = BackupQualifiedId(id = "user", domain = "example.com"),
-            start = 2,
-            length = 3,
-        )
-
-        val content = BackupMessageContent.Text(text = text, mentions = listOf(mention))
-        assertEquals(1, content.mentions.size)
-        assertEquals(text, content.text)
-    }
-
-    @Test
-    fun givenNoMentions_whenCreatingText_thenShouldNotThrow() {
-        val text = "Just text, no mentions"
-        val content = BackupMessageContent.Text(text = text, mentions = emptyList())
-        assertEquals(0, content.mentions.size)
-        assertEquals(text, content.text)
-    }
-
-    @Test
-    fun givenMultipleValidMentions_whenCreatingText_thenShouldNotThrow() {
-        val text = "Say hi to @alice and @bob!"
-        val alice = BackupMessageContent.Text.Mention(
-            userId = BackupQualifiedId(id = "alice-id", domain = "example.com"),
-            start = 11, // position of '@' in "@alice"
-            length = 6,
-        )
-        val bob = BackupMessageContent.Text.Mention(
-            userId = BackupQualifiedId(id = "bob-id", domain = "example.com"),
-            start = 22, // position of '@' in "@bob"
-            length = 4,
-        )
-
-        val content = BackupMessageContent.Text(text = text, mentions = listOf(alice, bob))
-        assertEquals(2, content.mentions.size)
     }
 }

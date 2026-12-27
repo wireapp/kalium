@@ -25,7 +25,6 @@ import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class NativeMessageDeliveryTest {
     @Test
     fun cancelledNativeCallbackReleasesLeaseAndLateAcceptanceDoesNotAcknowledge() = runTest {

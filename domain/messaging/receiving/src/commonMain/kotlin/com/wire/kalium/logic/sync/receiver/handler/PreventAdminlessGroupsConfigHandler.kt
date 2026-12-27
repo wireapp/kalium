@@ -27,8 +27,5 @@ class PreventAdminlessGroupsConfigHandler(
     private val userConfigRepository: UserConfigRepository
 ) {
     suspend fun handle(model: PreventAdminlessGroupsConfigModel?): Either<CoreFailure, Unit> =
-        when {
-            model == null -> userConfigRepository.setPreventAdminlessGroupsEnabled(false)
-            else -> userConfigRepository.setPreventAdminlessGroupsEnabled(model.status == Status.ENABLED)
-        }
+        userConfigRepository.setPreventAdminlessGroupsEnabled(model?.status == Status.ENABLED)
 }

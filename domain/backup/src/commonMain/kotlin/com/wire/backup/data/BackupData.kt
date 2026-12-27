@@ -15,14 +15,11 @@
  * You should have received a copy of the GNU General Public License
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
-@file:OptIn(ExperimentalObjCRefinement::class, ExperimentalObjCName::class)
 
 package com.wire.backup.data
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import kotlin.experimental.ExperimentalObjCName
-import kotlin.experimental.ExperimentalObjCRefinement
 import kotlin.js.JsExport
 import kotlin.native.ObjCName
 import kotlin.native.ShouldRefineInSwift
@@ -163,8 +160,6 @@ public sealed class BackupMessageContent {
      * @property text The content of the text message.
      * @property mentions Mentions of a specific user or everyone and their positions within the text.
      * @property quotedMessageId The ID of a message that is being quoted by this one, if any.
-     *
-     * @throws IllegalArgumentException if any mention's range exceeds the length of the text.
      */
     @Serializable
     public data class Text(

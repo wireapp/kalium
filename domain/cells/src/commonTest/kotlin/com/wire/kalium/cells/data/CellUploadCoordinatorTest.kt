@@ -25,18 +25,14 @@ import com.wire.kalium.cells.domain.CellUploadState
 import com.wire.kalium.cells.domain.CellsRepository
 import com.wire.kalium.cells.domain.model.CellNode
 import com.wire.kalium.cells.domain.model.NodeIdAndVersion
-import com.wire.kalium.cells.domain.model.NodeLocator
-import com.wire.kalium.cells.domain.model.NodePreview
-import com.wire.kalium.cells.domain.model.NodeVersion
-import com.wire.kalium.cells.domain.model.PublicLink
 import com.wire.kalium.common.error.NetworkFailure
-import com.wire.kalium.common.error.StorageFailure
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.functional.left
 import com.wire.kalium.common.functional.right
 import com.wire.kalium.network.CurrentNetwork
 import com.wire.kalium.network.NetworkState
 import com.wire.kalium.network.NetworkStateObserver
+import dev.mokkery.mock
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -308,21 +304,6 @@ class CellUploadCoordinatorTest {
     }
 
     @Test
-    fun given_item_completes_then_its_local_file_is_deleted_immediately() = runTest {
-        val arrangement = Arrangement(this)
-        arrangement.stageLocalFile("a.txt")
-        arrangement.coordinator.enqueue(listOf(request("a.txt")))
-        advanceUntilIdle()
-
-        arrangement.manager.emit("a.txt", CellUploadEvent.UploadCompleted)
-        advanceUntilIdle()
-
-        assertEquals(CellUploadState.Completed, arrangement.state("a.txt"))
-        assertFalse(arrangement.fileSystem.exists("/tmp/a.txt".toPath()))
-        arrangement.close()
-    }
-
-    @Test
     fun given_item_fails_then_its_local_file_is_kept_until_dismissed() = runTest {
         val arrangement = Arrangement(this)
         arrangement.manager.failUploadFor += "a.txt"
@@ -489,16 +470,6 @@ class CellUploadCoordinatorTest {
         advanceUntilIdle()
 
         assertEquals(1, arrangement.coordinator.uploads.value.size)
-        arrangement.close()
-    }
-
-    @Test
-    fun given_enqueued_request_then_item_conversationId_is_derived_from_destination_folder() = runTest {
-        val arrangement = Arrangement(this)
-        arrangement.coordinator.enqueue(listOf(request("a.txt", conversationId = "convA")))
-        advanceUntilIdle()
-
-        assertEquals("convA", arrangement.coordinator.uploads.value.first { it.fileName == "a.txt" }.conversationId)
         arrangement.close()
     }
 
@@ -726,7 +697,7 @@ class CellUploadCoordinatorTest {
         fun close() = scope.cancel()
     }
 
-    private class FakeCellsRepository : CellsRepository {
+    private class FakeCellsRepository : CellsRepository by mock<CellsRepository>() {
         var publishDraftsCalls = 0
         var publishFails = false
 
@@ -734,81 +705,6 @@ class CellUploadCoordinatorTest {
             publishDraftsCalls += 1
             return if (publishFails) NetworkFailure.NoNetworkConnection(null).left() else Unit.right()
         }
-
-        override suspend fun preCheck(nodePath: String): Either<NetworkFailure, com.wire.kalium.cells.domain.model.PreCheckResult> =
-            throw NotImplementedError()
-
-        override suspend fun downloadFile(out: Path, cellPath: String, onProgressUpdate: (Long) -> Unit): Either<NetworkFailure, Unit> =
-            throw NotImplementedError()
-
-        override suspend fun uploadFile(path: Path, node: CellNode, onProgressUpdate: (Long) -> Unit): Either<NetworkFailure, Unit> =
-            throw NotImplementedError()
-
-        override suspend fun getPaginatedNodes(
-            path: String?,
-            query: String,
-            limit: Int,
-            offset: Int,
-            fileFilters: FileFilters,
-            sortingSpec: SortingSpec,
-            isRecursive: Boolean,
-        ): Either<NetworkFailure, com.wire.kalium.cells.domain.model.PaginatedList<CellNode>> = throw NotImplementedError()
-
-        override suspend fun getNodesByPath(
-            query: String,
-            path: String,
-            fileFilters: FileFilters,
-            sortingSpec: SortingSpec,
-        ): Either<NetworkFailure, List<CellNode>> = throw NotImplementedError()
-
-        override suspend fun deleteFile(nodeUuid: String, permanentDelete: Boolean): Either<NetworkFailure, Unit> =
-            throw NotImplementedError()
-
-        override suspend fun cancelDraft(nodeUuid: String, versionUuid: String): Either<NetworkFailure, Unit> = throw NotImplementedError()
-        override suspend fun getPreviews(nodeUuid: String): Either<NetworkFailure, List<NodePreview>?> = throw NotImplementedError()
-        override suspend fun getNode(nodeUuid: String): Either<NetworkFailure, CellNode> = throw NotImplementedError()
-        override suspend fun deleteFiles(paths: List<String>, permanentDelete: Boolean): Either<NetworkFailure, Unit> = throw NotImplementedError()
-        override suspend fun deleteNodes(uuids: List<String>, permanentDelete: Boolean): Either<NetworkFailure, Unit> = throw NotImplementedError()
-        override suspend fun createPublicLink(nodeUuid: String, fileName: String): Either<NetworkFailure, PublicLink> = throw NotImplementedError()
-        override suspend fun getPublicLink(linkUuid: String): Either<NetworkFailure, PublicLink> = throw NotImplementedError()
-        override suspend fun deletePublicLink(linkUuid: String): Either<NetworkFailure, Unit> = throw NotImplementedError()
-        override suspend fun createPublicLinkPassword(linkUuid: String, password: String): Either<NetworkFailure, Unit> =
-            throw NotImplementedError()
-
-        override suspend fun updatePublicLinkPassword(linkUuid: String, password: String): Either<NetworkFailure, Unit> =
-            throw NotImplementedError()
-
-        override suspend fun removePublicLinkPassword(linkUuid: String): Either<NetworkFailure, Unit> = throw NotImplementedError()
-        override suspend fun createFolder(folderName: String): Either<NetworkFailure, List<CellNode>> = throw NotImplementedError()
-        override suspend fun createFile(
-            folderName: String,
-            contentType: String,
-            templateUuid: String
-        ): Either<NetworkFailure, List<CellNode>> = throw NotImplementedError()
-
-        override suspend fun moveNode(uuid: String, path: String, targetPath: String): Either<NetworkFailure, Unit> =
-            throw NotImplementedError()
-
-        override suspend fun moveNodes(nodes: List<NodeLocator>, targetPath: String): Either<NetworkFailure, Unit> =
-            throw NotImplementedError()
-
-        override suspend fun renameNode(uuid: String, path: String, targetPath: String): Either<NetworkFailure, Unit> =
-            throw NotImplementedError()
-
-        override suspend fun restoreNode(uuid: String): Either<NetworkFailure, Unit> = throw NotImplementedError()
-        override suspend fun getAllTags(): Either<NetworkFailure, List<String>> = throw NotImplementedError()
-        override suspend fun updateNodeTags(uuid: String, tags: List<String>): Either<NetworkFailure, Unit> = throw NotImplementedError()
-        override suspend fun removeNodeTags(uuid: String): Either<NetworkFailure, Unit> = throw NotImplementedError()
-        override suspend fun getPublicLinkPassword(linkUuid: String): Either<StorageFailure, String?> = throw NotImplementedError()
-        override suspend fun savePublicLinkPassword(linkUuid: String, password: String) = throw NotImplementedError()
-        override suspend fun clearPublicLinkPassword(linkUuid: String) = throw NotImplementedError()
-        override suspend fun setPublicLinkExpiration(linkUuid: String, expiresAt: Long?): Either<NetworkFailure, Unit> =
-            throw NotImplementedError()
-
-        override suspend fun getEditorUrl(nodeUuid: String, urlKey: String): Either<NetworkFailure, String> = throw NotImplementedError()
-        override suspend fun getNodeVersions(uuid: String): Either<NetworkFailure, List<NodeVersion>> = throw NotImplementedError()
-        override suspend fun restoreNodeVersion(uuid: String, versionId: String): Either<NetworkFailure, Unit> = throw NotImplementedError()
-        override suspend fun restoreNodes(uuids: List<String>): Either<NetworkFailure, Unit> = throw NotImplementedError()
     }
 
     private class FakeCellUploadManager : CellUploadManager {

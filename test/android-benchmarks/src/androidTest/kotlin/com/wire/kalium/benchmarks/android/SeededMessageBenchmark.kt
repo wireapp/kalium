@@ -16,17 +16,25 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
 
-package com.wire.kalium.calling
+package com.wire.kalium.benchmarks.android
 
-import kotlin.test.Test
-import kotlin.test.assertTrue
+import androidx.benchmark.junit4.BenchmarkRule
+import com.wire.kalium.benchmarks.fixtures.MessageFixture
+import kotlinx.coroutines.runBlocking
+import org.junit.Before
+import org.junit.Rule
 
-class AppleAvsRuntimeLinkingTest {
-    @Test
-    fun givenAppleAvsRuntimeLinked_whenStartingRepeatedly_thenStartsSuccessfully() {
-        val flowManager = AppleAvsFlowManager()
+/** A benchmark on a fresh database that holds the messages of [MessageFixture]. */
+abstract class SeededMessageBenchmark {
+    @get:Rule
+    val benchmarkRule = BenchmarkRule()
+    @get:Rule
+    val database = BenchmarkDbRule()
+    protected val db get() = database.db
+    internal val fixture = MessageFixture()
 
-        assertTrue(flowManager.startIfAvailable())
-        assertTrue(flowManager.startIfAvailable())
+    @Before
+    fun seedMessages() = runBlocking {
+        fixture.seed(db)
     }
 }

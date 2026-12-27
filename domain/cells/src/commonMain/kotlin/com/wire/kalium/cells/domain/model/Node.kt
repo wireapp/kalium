@@ -19,9 +19,6 @@ package com.wire.kalium.cells.domain.model
 
 import com.wire.kalium.logic.data.message.AssetContent.AssetMetadata
 
-/**
- * Represents file or folder.
- */
 public sealed class Node {
     public abstract val name: String?
     public abstract val uuid: String

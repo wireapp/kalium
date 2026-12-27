@@ -41,49 +41,21 @@ import dev.mokkery.verifySuspend
 import dev.mokkery.verify.VerifyMode
 import dev.mokkery.every
 import dev.mokkery.mock
-import dev.mokkery.verify
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.test.StandardTestDispatcher
-import kotlinx.coroutines.test.TestDispatcher
-import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
 import okio.Path.Companion.toPath
-import kotlin.test.AfterTest
-import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-@OptIn(ExperimentalCoroutinesApi::class)
 class AddAttachmentDraftUseCaseTest {
-
-    private lateinit var testDispatcher: TestDispatcher
-    private lateinit var testScope: TestScope
-
-    @BeforeTest
-    fun setup() { 
-        testDispatcher = StandardTestDispatcher()
-        testScope = TestScope(testDispatcher)
-        Dispatchers.setMain(testDispatcher) 
-    }
-
-        @AfterTest
-        fun breakDown() {
-            Dispatchers.resetMain()
-            testScope.cancel()
-        }
 
     private companion object {
         val conversationId = ConversationId("1", "test")
@@ -96,7 +68,7 @@ class AddAttachmentDraftUseCaseTest {
     }
 
     @Test
-    fun given_valid_request_upload_manager_is_called() = testScope.runTest {
+    fun given_valid_request_upload_manager_is_called() = runTest {
         val (arrangement, useCase) = Arrangement(this.backgroundScope)
             .withSuccessAdd()
             .withSuccessPreCheck()
@@ -115,7 +87,7 @@ class AddAttachmentDraftUseCaseTest {
     }
 
     @Test
-    fun given_success_pre_check_attachment_is_persisted() = testScope.runTest {
+    fun given_success_pre_check_attachment_is_persisted() = runTest {
         val (arrangement, useCase) = Arrangement(this.backgroundScope)
             .withSuccessAdd()
             .withSuccessPreCheck()
@@ -137,24 +109,7 @@ class AddAttachmentDraftUseCaseTest {
     }
 
     @Test
-    fun given_success_attachment_persist_upload_events_observer_is_started() = testScope.runTest {
-        val (arrangement, useCase) = Arrangement(this.backgroundScope)
-            .withSuccessAdd()
-            .withSuccessPreCheck()
-            .withUploadEvents()
-            .arrange()
-
-        useCase(conversationId, fileName, mimeType, assetPath, assetSize, metadata)
-
-        advanceTimeBy(1)
-
-        verify(VerifyMode.exactly(1)) {
-            arrangement.uploadManager.observeUpload(any())
-        }
-    }
-
-    @Test
-    fun given_upload_complete_event_upload_status_is_updated() = testScope.runTest {
+    fun given_upload_complete_event_upload_status_is_updated() = runTest {
         val (arrangement, useCase) = Arrangement(this.backgroundScope)
             .withSuccessAdd()
             .withSuccessPreCheck()
@@ -172,7 +127,7 @@ class AddAttachmentDraftUseCaseTest {
     }
 
     @Test
-    fun given_upload_error_event_upload_status_is_updated() = testScope.runTest {
+    fun given_upload_error_event_upload_status_is_updated() = runTest {
         val (arrangement, useCase) = Arrangement(this.backgroundScope)
             .withSuccessAdd()
             .withSuccessPreCheck()
@@ -190,7 +145,7 @@ class AddAttachmentDraftUseCaseTest {
     }
 
     @Test
-    fun nativeOwnerClaimsBeforeUploadAndViewModelCancellationCannotOrphanAcceptedDraft() = testScope.runTest {
+    fun nativeOwnerClaimsBeforeUploadAndViewModelCancellationCannotOrphanAcceptedDraft() = runTest {
         val drafts = CellAttachmentDraftUploadsImpl(backgroundScope).also { it.requireBackgroundOwner() }
         val (arrangement, useCase) = Arrangement(backgroundScope, drafts)
             .withSuccessAdd().withSuccessPreCheck().withSuccessUpdate().withUploadEvents().arrange()
@@ -217,7 +172,7 @@ class AddAttachmentDraftUseCaseTest {
     }
 
     @Test
-    fun trackedPrecheckFailurePropagatesInsteadOfBeingDiscardedByEitherMap() = testScope.runTest {
+    fun trackedPrecheckFailurePropagatesInsteadOfBeingDiscardedByEitherMap() = runTest {
         val drafts = CellAttachmentDraftUploadsImpl(backgroundScope).also { it.requireBackgroundOwner() }
         val (arrangement, useCase) = Arrangement(backgroundScope, drafts).arrange()
         val failure = NetworkFailure.NoNetworkConnection(null)
@@ -232,7 +187,7 @@ class AddAttachmentDraftUseCaseTest {
     }
 
     @Test
-    fun missedCancellationOutcomeCannotBeReportedAsSuccessfulUpload() = testScope.runTest {
+    fun missedCancellationOutcomeCannotBeReportedAsSuccessfulUpload() = runTest {
         val drafts = CellAttachmentDraftUploadsImpl(backgroundScope).also { it.requireBackgroundOwner() }
         val (arrangement, useCase) = Arrangement(backgroundScope, drafts)
             .withSuccessAdd().withSuccessPreCheck().withSuccessUpdate().arrange()

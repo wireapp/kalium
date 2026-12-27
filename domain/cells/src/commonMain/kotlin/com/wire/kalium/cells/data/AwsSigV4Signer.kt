@@ -66,29 +66,10 @@ internal class AwsSigV4Signer(
         canonicalHeaders: String,
         signedHeaders: String,
         payloadHash: String,
-    ): String = buildString {
-        append(method)
-        append('\n')
-        append(canonicalUri)
-        append('\n')
-        append(canonicalQueryString)
-        append('\n')
-        append(canonicalHeaders)
-        append('\n')
-        append(signedHeaders)
-        append('\n')
-        append(payloadHash)
-    }
+    ): String = listOf(method, canonicalUri, canonicalQueryString, canonicalHeaders, signedHeaders, payloadHash).joinToString("\n")
 
-    private fun stringToSign(dateTime: String, credentialScope: String, canonicalRequest: String): String = buildString {
-        append(ALGORITHM)
-        append('\n')
-        append(dateTime)
-        append('\n')
-        append(credentialScope)
-        append('\n')
-        append(sha256Hex(canonicalRequest))
-    }
+    private fun stringToSign(dateTime: String, credentialScope: String, canonicalRequest: String): String =
+        listOf(ALGORITHM, dateTime, credentialScope, sha256Hex(canonicalRequest)).joinToString("\n")
 
     private fun signature(secretAccessKey: String, date: String, stringToSign: String): String {
         val dateKey = hmacSha256(("AWS4$secretAccessKey").encodeUtf8().toByteArray(), date)

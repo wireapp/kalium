@@ -54,19 +54,8 @@ suspend fun UserSessionScope.listConversations(): List<Conversation> {
     return conversations
 }
 
-suspend fun UserSessionScope.selectConversation(): Conversation {
-    syncExecutor.request {
-        waitUntilLiveOrFailure()
-    }
-
-    val conversations = listConversations()
-
-    val selectedConversationIndex =
-        TermUi.prompt("Enter conversation index", promptSuffix = ": ")?.toInt()
-            ?: throw PrintMessage("Index must be an integer")
-
-    return conversations[selectedConversationIndex]
-}
+suspend fun UserSessionScope.selectConversation(): Conversation =
+    listConversations()[promptForIndex("Enter conversation index")]
 
 suspend fun UserSessionScope.selectMember(conversationId: ConversationId): User {
     val members = conversations.observeConversationMembers(conversationId).first()
@@ -75,15 +64,11 @@ suspend fun UserSessionScope.selectMember(conversationId: ConversationId): User 
         TermUi.echo("$index) ${member.user.id.value} Name: ${member.user.name}")
     }
 
-    val selectedMemberIndex =
-        TermUi.prompt("Enter member index", promptSuffix = ": ")?.toInt()
-            ?: throw PrintMessage("Index must be an integer")
-
-    return members[selectedMemberIndex].user
+    return members[promptForIndex("Enter member index")].user
 }
 
-suspend fun UserSessionScope.selectConnection(): OtherUser {
-    val connections = users.getAllKnownUsers().first().let {
+suspend fun UserSessionScope.listContacts(): List<OtherUser> {
+    val contacts = users.getAllKnownUsers().first().let {
         when (it) {
             is GetAllContactsResult.Failure ->
                 throw PrintMessage("Failed to retrieve connections: ${it.storageFailure}")
@@ -92,11 +77,15 @@ suspend fun UserSessionScope.selectConnection(): OtherUser {
         }
     }
 
-    connections.forEachIndexed { index, connection ->
-        TermUi.echo("$index) ${connection.id.value}  Name: ${connection.name}")
+    contacts.forEachIndexed { index, contact ->
+        TermUi.echo("$index) ${contact.id.value}  Name: ${contact.name}")
     }
-    val selectedConnectionIndex =
-        TermUi.prompt("Enter connection index", promptSuffix = ": ")?.toInt()
-            ?: throw PrintMessage("Index must be an integer")
-    return connections[selectedConnectionIndex]
+
+    return contacts
 }
+
+suspend fun UserSessionScope.selectConnection(): OtherUser =
+    listContacts()[promptForIndex("Enter connection index")]
+
+fun promptForIndex(text: String): Int =
+    TermUi.prompt(text, promptSuffix = ": ")?.toInt() ?: throw PrintMessage("Index must be an integer")

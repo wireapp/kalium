@@ -34,7 +34,7 @@ import kotlin.test.Test
 class UpdatePublicLinkPasswordUseCaseTest {
 
     @Test
-    fun given_null_password_when_update_then_password_remove_called() = runTest {
+    fun given_null_password_when_update_success_then_password_is_removed_and_cleared() = runTest {
         val (arrangement, useCase) = Arrangement()
             .withRemovePasswordSuccess()
             .arrange()
@@ -43,6 +43,9 @@ class UpdatePublicLinkPasswordUseCaseTest {
 
         verifySuspend(VerifyMode.exactly(1)) {
             arrangement.repository.removePublicLinkPassword("link")
+        }
+        verifySuspend(VerifyMode.exactly(1)) {
+            arrangement.repository.clearPublicLinkPassword("link")
         }
     }
 
@@ -60,19 +63,6 @@ class UpdatePublicLinkPasswordUseCaseTest {
     }
 
     @Test
-    fun given_null_password_when_update_success_then_password_is_cleared() = runTest {
-        val (arrangement, useCase) = Arrangement()
-            .withRemovePasswordSuccess()
-            .arrange()
-
-        useCase("link", null)
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.repository.clearPublicLinkPassword("link")
-        }
-    }
-
-    @Test
     fun given_null_password_when_update_failed_then_password_is_not_cleared() = runTest {
         val (arrangement, useCase) = Arrangement()
             .withRemovePasswordFailure()
@@ -86,7 +76,7 @@ class UpdatePublicLinkPasswordUseCaseTest {
     }
 
     @Test
-    fun given_not_empty_password_when_update_then_password_update_called() = runTest {
+    fun given_not_empty_password_when_update_success_then_password_is_updated_and_saved() = runTest {
         val (arrangement, useCase) = Arrangement()
             .withUpdatePasswordSuccess()
             .arrange()
@@ -96,16 +86,6 @@ class UpdatePublicLinkPasswordUseCaseTest {
         verifySuspend(VerifyMode.exactly(1)) {
             arrangement.repository.updatePublicLinkPassword("link", "password")
         }
-    }
-
-    @Test
-    fun given_not_empty_password_when_update_success_then_password_saved() = runTest {
-        val (arrangement, useCase) = Arrangement()
-            .withUpdatePasswordSuccess()
-            .arrange()
-
-        useCase("link", "password")
-
         verifySuspend(VerifyMode.exactly(1)) {
             arrangement.repository.savePublicLinkPassword("link", "password")
         }

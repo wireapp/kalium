@@ -43,8 +43,6 @@ jobs:
 
       - name: Setup Java and Gradle
         uses: ./.github/actions/setup-java-gradle
-        with:
-          enable-kvm: true
 
       - name: Warm develop cache without running tests
         if: steps.tested-merge.outputs.skip-tests == 'true'

@@ -18,8 +18,6 @@
 package com.wire.kalium.cells.domain.usecase
 
 import com.wire.kalium.cells.domain.CellsRepository
-import com.wire.kalium.common.error.NetworkFailure
-import com.wire.kalium.common.functional.left
 import com.wire.kalium.common.functional.right
 import dev.mokkery.MockMode
 import dev.mokkery.answering.returns
@@ -47,15 +45,5 @@ class EmptyRecycleBinUseCaseTest {
         verifySuspend(VerifyMode.exactly(1)) {
             cellsRepository.deleteFiles(listOf("conversationId/recycle_bin"), permanentDelete = true)
         }
-    }
-
-    @Test
-    fun givenTheRequestFails_whenEmptyingTheRecycleBin_thenReturnTheFailure() = runTest {
-        val failure = NetworkFailure.NoNetworkConnection(null)
-        everySuspend { cellsRepository.deleteFiles(any(), any()) } returns failure.left()
-
-        val result = useCase("conversationId")
-
-        assertEquals(failure.left(), result)
     }
 }

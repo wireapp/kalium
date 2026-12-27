@@ -29,10 +29,7 @@ class CellsConfigHandler(
     private val userConfigRepository: UserConfigRepository
 ) {
     suspend fun handle(model: CellsModel?): Either<CoreFailure, Unit> =
-        when {
-            model == null -> userConfigRepository.setCellsEnabled(false)
-            else -> userConfigRepository.setCellsEnabled(model.status == Status.ENABLED)
-        }
+        userConfigRepository.setCellsEnabled(model?.status == Status.ENABLED)
 
     suspend fun handle(model: CellsInternalModel?): Either<CoreFailure, Unit> =
         userConfigRepository.setWireCellsConfig(

@@ -158,9 +158,6 @@ internal class CellsApiImpl(
             )
         }.mapSuccess { response -> response.toDto() }
 
-    override suspend fun delete(nodeUuid: String, permanentDelete: Boolean): NetworkResponse<Unit> =
-        deleteNodes(listOf(nodeUuid), permanentDelete)
-
     override suspend fun deleteNodes(uuids: List<String>, permanentDelete: Boolean): NetworkResponse<Unit> =
         wrapCellsResponse {
             getNodeServiceApi().performAction(
@@ -388,8 +385,6 @@ internal class CellsApiImpl(
         ),
     )
 
-    override suspend fun restoreNode(uuid: String): NetworkResponse<Unit> = restoreNodes(listOf(uuid))
-
     override suspend fun restoreNodes(uuids: List<String>): NetworkResponse<Unit> = performAndAwait(
         name = NodeServiceApi.NamePerformAction.restore,
         statusName = NodeServiceApi.NameBackgroundActionInfo.restore,
@@ -480,22 +475,12 @@ private object MetadataKeys {
 
 private fun String.quoted(): String = "\"$this\""
 
-private fun LookupFilterMetaFilter.Companion.termFilter(
-    namespace: String,
-    term: String,
-    operation: LookupFilterMetaFilterOp? = null,
-) = LookupFilterMetaFilter(
-    namespace = namespace,
-    term = term,
-    operation = operation,
-)
-
 private fun List<String>.toMetaDataFilters(
     namespace: String,
 ): List<LookupFilterMetaFilter> {
     val operation = if (size == 1) LookupFilterMetaFilterOp.Must else LookupFilterMetaFilterOp.Should
     return map { value ->
-        LookupFilterMetaFilter.termFilter(
+        LookupFilterMetaFilter(
             namespace = namespace,
             term = value.quoted(),
             operation = operation
@@ -509,7 +494,7 @@ private fun List<MIMEType>.toMimeMetaDataFilters(): List<LookupFilterMetaFilter>
     val operation = if (expanded.size == 1) LookupFilterMetaFilterOp.Must else LookupFilterMetaFilterOp.Should
 
     return expanded.map { term ->
-        LookupFilterMetaFilter.termFilter(
+        LookupFilterMetaFilter(
             namespace = MetadataKeys.TYPE,
             term = term,
             operation = operation

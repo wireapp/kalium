@@ -110,31 +110,13 @@ class AppleMissedCallNotificationPolicyTest {
         archived: Boolean = false,
         mlsVerificationStatus: ConversationEntity.VerificationStatus = ConversationEntity.VerificationStatus.NOT_VERIFIED,
         proteusVerificationStatus: ConversationEntity.VerificationStatus = ConversationEntity.VerificationStatus.NOT_VERIFIED,
-    ) = ConversationEntity(
-        id = CONVERSATION,
-        name = "Conversation",
-        type = ConversationEntity.Type.ONE_ON_ONE,
-        teamId = null,
-        protocolInfo = ConversationEntity.ProtocolInfo.Proteus,
+    ) = testConversation(CONVERSATION, creatorId = CALLER.value).copy(
         mutedStatus = mutedStatus,
-        creatorId = CALLER.value,
         lastNotificationDate = lastNotificationDate,
-        lastModifiedDate = Instant.DISTANT_PAST,
         lastReadDate = lastReadDate,
-        access = emptyList(),
-        accessRole = emptyList(),
-        receiptMode = ConversationEntity.ReceiptMode.DISABLED,
-        messageTimer = null,
-        userMessageTimer = null,
         archived = archived,
-        archivedInstant = null,
         mlsVerificationStatus = mlsVerificationStatus,
         proteusVerificationStatus = proteusVerificationStatus,
-        legalHoldStatus = ConversationEntity.LegalHoldStatus.DISABLED,
-        channelAccess = null,
-        channelAddPermission = null,
-        wireCell = null,
-        historySharingRetentionSeconds = 0,
     )
 
     private companion object {

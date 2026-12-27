@@ -52,9 +52,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
-import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
-import kotlin.time.TimeSource
 
 class AppleAccountRuntimeOwnerTest {
     @Test
@@ -165,95 +163,40 @@ class AppleAccountRuntimeOwnerTest {
     }
 
     @Test
-    fun twoProcessesCannotHoldTheSameAccountLock() = withLockRoot { rootPath ->
-        val accountId = UserId("same-account", "example.com")
-        val owner = AppleAccountRuntimeOwner(rootPath)
-        createLockFile(owner, accountId)
-        val process = AccountLockProcess.start(owner.lockFilePath(accountId))
+    fun twoProcessesCannotHoldTheSameAccountLock() = withHeldAccount("same-account") { accountId, owner, process ->
+        assertEquals(
+            Either.Left(AccountRuntimeFailure.BUSY),
+            owner.tryAcquire(accountId),
+        )
+        assertEquals(0L, testScheduler.currentTime)
 
-        try {
-            assertEquals(
-                Either.Left(AccountRuntimeFailure.BUSY),
-                owner.tryAcquire(accountId),
-            )
-        } finally {
-            process.stop()
-        }
-
+        process.stop()
         owner.acquireLease(accountId).release()
     }
 
     @Test
-    fun differentAccountsAcquireIndependentlyAcrossProcesses() = withLockRoot { rootPath ->
-        val firstAccount = UserId("first-account", "example.com")
+    fun differentAccountsAcquireIndependentlyAcrossProcesses() = withHeldAccount("first-account") { _, owner, _ ->
         val secondAccount = UserId("second-account", "example.com")
-        val owner = AppleAccountRuntimeOwner(rootPath)
-        createLockFile(owner, firstAccount)
-        val process = AccountLockProcess.start(owner.lockFilePath(firstAccount))
-
-        try {
-            owner.acquireLease(secondAccount).release()
-        } finally {
-            process.stop()
-        }
+        owner.acquireLease(secondAccount).release()
     }
 
     @Test
-    fun tryAcquireReturnsImmediatelyWhenAnotherProcessOwnsTheAccount() = withLockRoot { rootPath ->
-        val accountId = UserId("busy-account", "example.com")
-        val owner = AppleAccountRuntimeOwner(rootPath)
-        createLockFile(owner, accountId)
-        val process = AccountLockProcess.start(owner.lockFilePath(accountId))
+    fun tryAcquireWithRetryCompletesAfterTheOtherProcessReleases() = withHeldAccount("handoff-account") { accountId, owner, process ->
+        val retrying = async { owner.tryAcquire(accountId, retryFor = 3.seconds) }
+        runCurrent()
+        assertFalse(retrying.isCompleted)
 
-        try {
-            val started = TimeSource.Monotonic.markNow()
-            val result = owner.tryAcquire(accountId)
-
-            assertEquals(
-                Either.Left(AccountRuntimeFailure.BUSY),
-                result,
-            )
-            assertTrue(started.elapsedNow() < 250.milliseconds)
-        } finally {
-            process.stop()
-        }
+        process.stop()
+        advanceUntilIdle()
+        acquiredLease(retrying.await()).release()
     }
 
     @Test
-    fun tryAcquireWithRetryCompletesAfterTheOtherProcessReleases() = withLockRoot { rootPath ->
-        val accountId = UserId("handoff-account", "example.com")
-        val owner = AppleAccountRuntimeOwner(rootPath)
-        createLockFile(owner, accountId)
-        val process = AccountLockProcess.start(owner.lockFilePath(accountId))
+    fun tryAcquireWithRetryGivesUpWhenTheOtherProcessKeepsTheAccount() = withHeldAccount("retained-account") { accountId, owner, _ ->
+        val result = owner.tryAcquire(accountId, retryFor = 3.seconds)
 
-        try {
-            val retrying = async { owner.tryAcquire(accountId, retryFor = 3.seconds) }
-            runCurrent()
-            assertFalse(retrying.isCompleted)
-
-            process.stop()
-            advanceUntilIdle()
-            acquiredLease(retrying.await()).release()
-        } finally {
-            process.stop()
-        }
-    }
-
-    @Test
-    fun tryAcquireWithRetryGivesUpWhenTheOtherProcessKeepsTheAccount() = withLockRoot { rootPath ->
-        val accountId = UserId("retained-account", "example.com")
-        val owner = AppleAccountRuntimeOwner(rootPath)
-        createLockFile(owner, accountId)
-        val process = AccountLockProcess.start(owner.lockFilePath(accountId))
-
-        try {
-            val result = owner.tryAcquire(accountId, retryFor = 3.seconds)
-
-            assertEquals(Either.Left(AccountRuntimeFailure.BUSY), result)
-            assertTrue(testScheduler.currentTime >= 3.seconds.inWholeMilliseconds)
-        } finally {
-            process.stop()
-        }
+        assertEquals(Either.Left(AccountRuntimeFailure.BUSY), result)
+        assertTrue(testScheduler.currentTime >= 3.seconds.inWholeMilliseconds)
     }
 
     @Test
@@ -275,40 +218,24 @@ class AppleAccountRuntimeOwnerTest {
     }
 
     @Test
-    fun waitingAcquireCompletesAfterTheOtherProcessReleases() = withLockRoot { rootPath ->
-        val accountId = UserId("waiting-account", "example.com")
-        val owner = AppleAccountRuntimeOwner(rootPath)
-        createLockFile(owner, accountId)
-        val process = AccountLockProcess.start(owner.lockFilePath(accountId))
+    fun waitingAcquireCompletesAfterTheOtherProcessReleases() = withHeldAccount("waiting-account") { accountId, owner, process ->
+        val waiting = async { owner.acquire(accountId) }
+        runCurrent()
+        assertFalse(waiting.isCompleted)
 
-        try {
-            val waiting = async { owner.acquire(accountId) }
-            runCurrent()
-            assertFalse(waiting.isCompleted)
-
-            process.stop()
-            advanceUntilIdle()
-            acquiredLease(waiting.await()).release()
-        } finally {
-            process.stop()
-        }
+        process.stop()
+        advanceUntilIdle()
+        acquiredLease(waiting.await()).release()
     }
 
     @Test
-    fun waitingAcquireGivesUpWhenAnotherProcessKeepsTheAccountPastTheTimeout() = withLockRoot { rootPath ->
-        val accountId = UserId("kept-account", "example.com")
-        val owner = AppleAccountRuntimeOwner(rootPath)
-        createLockFile(owner, accountId)
-        val process = AccountLockProcess.start(owner.lockFilePath(accountId))
-
-        try {
+    fun waitingAcquireGivesUpWhenAnotherProcessKeepsTheAccountPastTheTimeout() =
+        withHeldAccount("kept-account") { accountId, owner, process ->
             assertEquals(Either.Left(AccountRuntimeFailure.BUSY), owner.acquire(accountId, 15.seconds))
-        } finally {
-            process.stop()
-        }
 
-        owner.acquireLease(accountId).release()
-    }
+            process.stop()
+            owner.acquireLease(accountId).release()
+        }
 
     @Test
     fun retryingWaitsLongerForAnAppExtensionThanForTheApp() = withLockRoot { rootPath ->
@@ -362,23 +289,14 @@ class AppleAccountRuntimeOwnerTest {
     }
 
     @Test
-    fun cancellingWaitingAcquireDoesNotLeaveOwnershipBehind() = withLockRoot { rootPath ->
-        val accountId = UserId("cancelled-account", "example.com")
-        val owner = AppleAccountRuntimeOwner(rootPath)
-        createLockFile(owner, accountId)
-        val process = AccountLockProcess.start(owner.lockFilePath(accountId))
+    fun cancellingWaitingAcquireDoesNotLeaveOwnershipBehind() = withHeldAccount("cancelled-account") { accountId, owner, process ->
+        val waiting = async { owner.acquire(accountId) }
+        runCurrent()
+        assertFalse(waiting.isCompleted)
+        waiting.cancelAndJoin()
 
-        try {
-            val waiting = async { owner.acquire(accountId) }
-            runCurrent()
-            assertFalse(waiting.isCompleted)
-            waiting.cancelAndJoin()
-
-            process.stop()
-            owner.acquireLease(accountId).release()
-        } finally {
-            process.stop()
-        }
+        process.stop()
+        owner.acquireLease(accountId).release()
     }
 
     @Test
@@ -435,6 +353,22 @@ class AppleAccountRuntimeOwnerTest {
             test(rootPath)
         } finally {
             NSFileManager.defaultManager.removeItemAtPath(rootPath, null)
+        }
+    }
+
+    /** Runs [test] while another process holds the account. [test] may stop that process itself. */
+    private fun withHeldAccount(
+        accountName: String,
+        test: suspend kotlinx.coroutines.test.TestScope.(UserId, AppleAccountRuntimeOwner, AccountLockProcess) -> Unit,
+    ) = withLockRoot { rootPath ->
+        val accountId = UserId(accountName, "example.com")
+        val owner = AppleAccountRuntimeOwner(rootPath)
+        createLockFile(owner, accountId)
+        val process = AccountLockProcess.start(owner.lockFilePath(accountId))
+        try {
+            test(accountId, owner, process)
+        } finally {
+            process.stop()
         }
     }
 

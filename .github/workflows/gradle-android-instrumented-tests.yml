@@ -50,21 +50,8 @@ jobs:
 
       - name: Setup Java and Gradle
         uses: ./.github/actions/setup-java-gradle
-
-        # API 30+ emulators only have x86_64 system images.
-      - name: Get AVD info
-        if: steps.tested-merge.outputs.skip-tests != 'true'
-        uses: ./.github/actions/get-avd-info
-        id: avd-info
         with:
-          api-level: ${{ matrix.api-level }}
-
-      - name: Enable KVM group perms
-        if: steps.tested-merge.outputs.skip-tests != 'true'
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
+          enable-kvm: true
 
       - name: Prebuild Android test APKs
         env:
@@ -80,8 +67,8 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           api-level: ${{ matrix.api-level }}
-          arch: ${{ steps.avd-info.outputs.arch }}
-          target: ${{ steps.avd-info.outputs.target }}
+          arch: x86_64 # API 30+ emulators only have x86_64 system images.
+          target: default
           cores: 4
           ram-size: 4096M
           heap-size: 2048M

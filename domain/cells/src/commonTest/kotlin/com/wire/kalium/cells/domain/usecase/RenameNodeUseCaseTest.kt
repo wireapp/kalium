@@ -23,10 +23,6 @@ import com.wire.kalium.cells.domain.CellAttachmentsRepository
 import com.wire.kalium.cells.domain.CellsRepository
 import com.wire.kalium.cells.domain.model.PreCheckResult
 import com.wire.kalium.common.functional.Either
-import com.wire.kalium.common.functional.flatMapLeft
-import com.wire.kalium.common.functional.isLeft
-import com.wire.kalium.common.functional.left
-import com.wire.kalium.common.functional.mapLeft
 import com.wire.kalium.common.functional.right
 import dev.mokkery.matcher.any
 import dev.mokkery.everySuspend
@@ -40,7 +36,7 @@ import kotlin.test.assertTrue
 class RenameNodeUseCaseTest {
 
     @Test
-    fun givenRepository_whenUseCaseIsCalled_thenInvokeMoveNodeWithSpecificParamsForRenamingOnce() = runTest {
+    fun givenRepository_whenRenameIsSuccess_thenNodeIsRenamedOnceAndRemotePathInDatabaseIsUpdated() = runTest {
         val (arrangement, useCase) = Arrangement()
             .withSuccessPreCheck()
             .withSuccessRename()
@@ -59,21 +55,6 @@ class RenameNodeUseCaseTest {
                 targetPath = ("somePath/newName.jpg")
             )
         }
-    }
-
-    @Test
-    fun givenRepository_whenRenameIsSuccess_thenRemotePathInDatabaseIsUpdated() = runTest {
-        val (arrangement, useCase) = Arrangement()
-            .withSuccessPreCheck()
-            .withSuccessRename()
-            .arrange()
-
-        useCase.invoke(
-            uuid = "uuid",
-            path = "somePath/someFile.txt",
-            newName = "newName.jpg"
-        )
-
         verifySuspend(VerifyMode.exactly(1)) {
             arrangement.attachmentsRepository.updateAssetPath(
                 assetId = ("uuid"),

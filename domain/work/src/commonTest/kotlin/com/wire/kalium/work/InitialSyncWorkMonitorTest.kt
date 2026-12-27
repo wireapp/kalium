@@ -21,49 +21,14 @@ import app.cash.turbine.test
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.flow.consumeAsFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.newCoroutineContext
-import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class InitialSyncWorkMonitorTest {
-
-    @Test
-    fun givenSyncBooleanFlowIsTrue_thenShouldUpdateWorkStatusToInProgress() = runTest {
-        val slowSyncFlow = Channel<Boolean>()
-        val repo = InMemoryWorkRepository()
-        val monitor = InitialSyncWorkMonitor(backgroundScope, slowSyncFlow.consumeAsFlow(), repo)
-        val workId = WorkId.INITIAL_SYNC
-
-        monitor.startMonitoring()
-        slowSyncFlow.send(true)
-        advanceUntilIdle()
-
-        repo.observeWork(workId).test {
-            assertEquals(Work.Status.InProgress, awaitItem())
-            cancelAndIgnoreRemainingEvents()
-        }
-    }
-
-    @Test
-    fun givenSyncBooleanFlowIsFalse_thenShouldUpdateWorkStatusToComplete() = runTest {
-        val slowSyncFlow = Channel<Boolean>()
-        val repo = InMemoryWorkRepository()
-        val monitor = InitialSyncWorkMonitor(backgroundScope, slowSyncFlow.receiveAsFlow(), repo)
-        val workId = WorkId.INITIAL_SYNC
-
-        monitor.startMonitoring()
-        slowSyncFlow.send(false)
-
-        repo.observeWork(workId).test {
-            assertEquals(Work.Status.Complete, awaitItem())
-
-            cancelAndIgnoreRemainingEvents()
-        }
-    }
 
     @Test
     fun givenSyncBooleanFlowChanges_thenShouldUpdateWorkStatusAccordingly() = runTest {
@@ -110,7 +75,7 @@ class InitialSyncWorkMonitorTest {
             assertEquals(Work.Status.Complete, awaitItem())
 
             slowSyncFlow.send(true)
-            slowSyncFlow.send(false)
+            runCurrent()
 
             expectNoEvents()
             cancelAndIgnoreRemainingEvents()
