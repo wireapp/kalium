@@ -650,12 +650,6 @@ internal fun Conversation.Protocol.toApi(): ConvProtocol = when (this) {
     Conversation.Protocol.MLS -> ConvProtocol.MLS
 }
 
-internal fun ConvProtocol.toModel(): Conversation.Protocol = when (this) {
-    ConvProtocol.PROTEUS -> Conversation.Protocol.PROTEUS
-    ConvProtocol.MIXED -> Conversation.Protocol.MIXED
-    ConvProtocol.MLS -> Conversation.Protocol.MLS
-}
-
 internal fun ChannelAddPermission.toApi(): ChannelAddPermissionTypeDTO = when (this) {
     ChannelAddPermission.ADMINS -> ChannelAddPermissionTypeDTO.ADMINS
     ChannelAddPermission.EVERYONE -> ChannelAddPermissionTypeDTO.EVERYONE

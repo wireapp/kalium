@@ -20,6 +20,7 @@ package com.wire.kalium.logic.data.connection
 
 import com.wire.kalium.logic.data.conversation.Conversation.ProtocolInfo
 import com.wire.kalium.logic.data.conversation.ConversationDetails
+import com.wire.kalium.logic.data.event.connectionFromDTO
 import com.wire.kalium.logic.data.id.IdMapper
 import com.wire.kalium.logic.data.id.toDao
 import com.wire.kalium.logic.data.id.toModel
@@ -86,15 +87,7 @@ internal class ConnectionMapperImpl(
         )
     }
 
-    override fun fromApiToModel(state: ConnectionDTO): Connection = Connection(
-        conversationId = state.conversationId,
-        from = state.from,
-        lastUpdate = state.lastUpdate,
-        qualifiedConversationId = state.qualifiedConversationId.toModel(),
-        qualifiedToId = state.qualifiedToId.toModel(),
-        status = statusMapper.fromApiModel(state.status),
-        toId = state.toId
-    )
+    override fun fromApiToModel(state: ConnectionDTO): Connection = connectionFromDTO(state)
 
     override fun modelToDao(state: Connection): ConnectionEntity = ConnectionEntity(
         conversationId = state.conversationId,

@@ -6,6 +6,7 @@ import com.wire.kalium.logic.data.id.toDao
 import com.wire.kalium.logic.data.message.Message
 import com.wire.kalium.logic.data.message.MessageContent
 import com.wire.kalium.logic.data.user.UserId
+import com.wire.kalium.network.api.authenticated.conversation.ConvProtocol
 import com.wire.kalium.network.api.model.ConversationAccessDTO
 import com.wire.kalium.network.api.model.ConversationAccessRoleDTO
 import com.wire.kalium.persistence.dao.conversation.ConversationDAO
@@ -76,4 +77,10 @@ fun ConversationAccessRoleDTO.toModel(): Conversation.AccessRole = when (this) {
     ConversationAccessRoleDTO.GUEST -> Conversation.AccessRole.GUEST
     ConversationAccessRoleDTO.SERVICE -> Conversation.AccessRole.SERVICE
     ConversationAccessRoleDTO.EXTERNAL -> Conversation.AccessRole.EXTERNAL
+}
+
+fun ConvProtocol.toModel(): Conversation.Protocol = when (this) {
+    ConvProtocol.PROTEUS -> Conversation.Protocol.PROTEUS
+    ConvProtocol.MIXED -> Conversation.Protocol.MIXED
+    ConvProtocol.MLS -> Conversation.Protocol.MLS
 }
