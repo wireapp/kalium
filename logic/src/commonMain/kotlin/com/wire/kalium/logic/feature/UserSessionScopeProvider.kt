@@ -63,7 +63,6 @@ internal interface UserSessionScopeProvider {
     suspend fun open(userId: UserId): UserSessionScope
     suspend fun <T> open(userId: UserId, action: UserSessionScope.() -> T): T
     fun getOrCreate(userId: UserId): UserSessionScope
-    fun <T> getOrCreate(userId: UserId, action: UserSessionScope.() -> T): T
     suspend fun logout(
         userId: UserId,
         originatingScope: CoroutineScope,
@@ -110,8 +109,6 @@ internal abstract class UserSessionScopeProviderCommon(
             check(!shuttingDown) { "CoreLogic has been shut down" }
             scopes.getOrPut(userId) { create(userId) }
         }
-
-    override fun <T> getOrCreate(userId: UserId, action: UserSessionScope.() -> T): T = getOrCreate(userId).action()
 
     override fun get(userId: UserId): UserSessionScope? = userScopeStorage.get(userId)
 
@@ -162,23 +159,4 @@ internal abstract class UserSessionScopeProviderCommon(
     }
 
     internal abstract fun create(userId: UserId): UserSessionScope
-}
-
-internal expect class UserSessionScopeProviderImpl : UserSessionScopeProvider {
-    override suspend fun invalidateReceiving(userId: UserId, originatingScope: CoroutineScope)
-    override suspend fun prepareReceiving(userId: UserId, originatingScope: CoroutineScope): Either<CoreFailure, Unit>
-    override fun get(userId: UserId): UserSessionScope?
-    override suspend fun open(userId: UserId): UserSessionScope
-    override suspend fun <T> open(userId: UserId, action: UserSessionScope.() -> T): T
-    override fun getOrCreate(userId: UserId): UserSessionScope
-    override fun <T> getOrCreate(userId: UserId, action: UserSessionScope.() -> T): T
-    override suspend fun logout(
-        userId: UserId,
-        originatingScope: CoroutineScope,
-        prepare: suspend () -> Unit,
-        clearLocalData: suspend () -> Unit,
-    ): Boolean
-    override suspend fun delete(userId: UserId)
-    override suspend fun deleteSession(userId: UserId, sessionRepository: SessionRepository): Either<StorageFailure, Unit>
-    override suspend fun storeSession(session: StoreSessionParam, sessionRepository: SessionRepository): Either<StorageFailure, Unit>
 }

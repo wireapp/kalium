@@ -31,9 +31,6 @@ import com.wire.kalium.common.functional.getOrNull
  * @return the [SelfClientsResult] with the list of clients of the current user, otherwise a [CoreFailure]
  */
 public interface FetchSelfClientsFromRemoteUseCase {
-    /**
-     * @return the [SelfClientsResult] with the list of clients of the current user, otherwise a [CoreFailure]
-     */
     public suspend operator fun invoke(): SelfClientsResult
 }
 

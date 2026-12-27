@@ -21,7 +21,6 @@
 
 package com.wire.kalium.logic.util
 
-import kotlinx.cinterop.ExperimentalForeignApi
 import okio.Path
 import platform.Foundation.NSData
 import platform.Foundation.NSPipe
@@ -40,7 +39,6 @@ internal data class ProcessResult(
     val stderr: String,
 )
 
-@OptIn(ExperimentalForeignApi::class)
 internal fun execCommand(
     args: List<String>,
     workingDirectory: Path? = null,

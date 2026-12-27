@@ -20,12 +20,8 @@ package com.wire.kalium.logic.data.auth
 import com.wire.kalium.network.api.unauthenticated.domainregistration.DomainRedirect
 import com.wire.kalium.network.api.unauthenticated.domainregistration.DomainRegistrationDTO
 
-internal interface DomainRegistrationMapper {
-    fun fromApiModel(domainRegistrationDTO: DomainRegistrationDTO, email: String): LoginDomainPath
-}
-
-internal object DomainRegistrationMapperImpl : DomainRegistrationMapper {
-    override fun fromApiModel(domainRegistrationDTO: DomainRegistrationDTO, email: String): LoginDomainPath {
+internal object DomainRegistrationMapper {
+    fun fromApiModel(domainRegistrationDTO: DomainRegistrationDTO, email: String): LoginDomainPath {
         return when (domainRegistrationDTO.domainRedirect) {
             DomainRedirect.PRE_AUTHORIZED -> LoginDomainPath.Default
             DomainRedirect.LOCKED -> LoginDomainPath.Default

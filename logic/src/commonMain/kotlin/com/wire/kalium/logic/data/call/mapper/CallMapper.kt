@@ -46,10 +46,6 @@ internal interface CallMapper {
     fun fromIntToConversationType(conversationType: Int): ConversationTypeForCall
     fun fromIntToCallingVideoState(videStateInt: Int): VideoStateCalling
     fun toVideoStateCalling(videoState: VideoState): VideoStateCalling
-    fun fromConversationTypeToConversationTypeForCall(
-        conversationType: Conversation.Type,
-        conversationProtocol: Conversation.ProtocolInfo
-    ): ConversationTypeForCall
 
     @Suppress("LongParameterList")
     fun toCallEntity(
@@ -132,22 +128,6 @@ internal class CallMapperImpl(
         VideoState.SCREENSHARE -> VideoStateCalling.SCREENSHARE
         VideoState.UNKNOWN -> VideoStateCalling.UNKNOWN
     }
-
-    override fun fromConversationTypeToConversationTypeForCall(
-        conversationType: Conversation.Type,
-        conversationProtocol: Conversation.ProtocolInfo
-    ): ConversationTypeForCall =
-        when (conversationType) {
-            is Conversation.Type.Group -> {
-                when (conversationProtocol) {
-                    is Conversation.ProtocolInfo.MLS -> ConversationTypeForCall.ConferenceMls
-                    is Conversation.ProtocolInfo.Proteus,
-                    is Conversation.ProtocolInfo.Mixed -> ConversationTypeForCall.Conference
-                }
-            }
-            Conversation.Type.OneOnOne -> ConversationTypeForCall.OneOnOne
-            else -> ConversationTypeForCall.Unknown
-        }
 
     override fun toCallEntity(
         conversationId: ConversationId,

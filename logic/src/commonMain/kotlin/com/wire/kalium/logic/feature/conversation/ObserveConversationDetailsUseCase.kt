@@ -33,7 +33,6 @@ import kotlinx.coroutines.withContext
  * This use case will observe and return the conversation details for a specific conversation.
  * @see ConversationDetails
  */
-// todo(interface). extract interface for use case
 public class ObserveConversationDetailsUseCase internal constructor(
     private val conversationRepository: ConversationRepository,
     private val dispatcher: KaliumDispatcher = KaliumDispatcherImpl

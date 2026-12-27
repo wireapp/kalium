@@ -23,7 +23,6 @@ import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.logic.data.conversation.ConversationRepository
 import com.wire.kalium.logic.data.event.EventMapper
 import com.wire.kalium.logic.data.id.ConversationId
-import com.wire.kalium.logic.data.message.PersistMessageUseCase
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.di.MapperProvider
 import com.wire.kalium.common.functional.fold
@@ -45,7 +44,6 @@ public interface RenameConversationUseCase {
 
 internal class RenameConversationUseCaseImpl(
     val conversationRepository: ConversationRepository,
-    val persistMessage: PersistMessageUseCase,
     private val renamedConversationEventHandler: RenamedConversationEventHandler,
     val selfUserId: UserId,
     private val eventMapper: EventMapper = MapperProvider.eventMapper(selfUserId)

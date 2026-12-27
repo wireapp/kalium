@@ -21,16 +21,10 @@ package com.wire.kalium.logic.data.conversation
 import com.wire.kalium.logic.data.user.LegalHoldStatus
 import com.wire.kalium.network.api.model.LegalHoldStatusDTO
 
-internal interface LegalHoldStatusMapper {
-    fun fromApiModel(legalHoldStatusDTO: LegalHoldStatusDTO): LegalHoldStatus
-}
-
-internal object LegalHoldStatusMapperImpl : LegalHoldStatusMapper {
-    override fun fromApiModel(legalHoldStatusDTO: LegalHoldStatusDTO): LegalHoldStatus =
-        when (legalHoldStatusDTO) {
-            LegalHoldStatusDTO.ENABLED -> LegalHoldStatus.ENABLED
-            LegalHoldStatusDTO.PENDING -> LegalHoldStatus.PENDING
-            LegalHoldStatusDTO.DISABLED -> LegalHoldStatus.DISABLED
-            LegalHoldStatusDTO.NO_CONSENT -> LegalHoldStatus.NO_CONSENT
-        }
-}
+internal fun LegalHoldStatusDTO.toModel(): LegalHoldStatus =
+    when (this) {
+        LegalHoldStatusDTO.ENABLED -> LegalHoldStatus.ENABLED
+        LegalHoldStatusDTO.PENDING -> LegalHoldStatus.PENDING
+        LegalHoldStatusDTO.DISABLED -> LegalHoldStatus.DISABLED
+        LegalHoldStatusDTO.NO_CONSENT -> LegalHoldStatus.NO_CONSENT
+    }

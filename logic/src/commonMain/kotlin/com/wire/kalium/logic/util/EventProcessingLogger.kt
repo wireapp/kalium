@@ -21,40 +21,26 @@ import com.wire.kalium.logger.KaliumLogLevel
 import com.wire.kalium.logger.KaliumLogger
 import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.logic.data.event.Event
-import com.wire.kalium.logic.data.event.EventProcessingPerformanceData
 import com.wire.kalium.common.logger.logStructuredJson
 import kotlin.time.Clock
 import kotlin.time.Instant
 
-/**
- * The `EventProcessingLogger` class is responsible for logging event processing details.
- *
- * @property logger The underlying logging implementation used for logging.
- * @property event The event being processed.
- * @property startOfProcessing The start time of event processing. Defaults to the current system time.
- */
 internal class EventProcessingLogger(
     private val logger: KaliumLogger,
     private val event: Event,
     private val startOfProcessing: Instant
 ) {
 
-    /**
-     * Logs event processing.
-     * Will use the difference between the current system time and [startOfProcessing] to log performance data.
-     * Underlying implementation detail is using the common [KaliumLogger.logStructuredJson] to log structured JSON.
-     */
     fun logComplete(
         status: EventLoggingStatus,
         extraInfo: Array<out Pair<String, Any>> = arrayOf()
     ) = with(logger.withFeatureId(KaliumLogger.Companion.ApplicationFlow.EVENT_RECEIVER)) {
         val duration = Clock.System.now() - startOfProcessing
-        val performanceData = EventProcessingPerformanceData.TimeTaken(duration)
 
         val logMap = event.toLogMap().toMutableMap()
         logMap += extraInfo
 
-        logMap["eventPerformanceData"] = performanceData.logData
+        logMap["eventPerformanceData"] = mapOf("timeTakenInMillis" to duration.inWholeMilliseconds)
 
         when (status) {
             EventLoggingStatus.SUCCESS -> {
@@ -74,18 +60,10 @@ internal class EventProcessingLogger(
         }
     }
 
-    /**
-     * Logs the event processing as successful.
-     * Will use the difference between the current system time and [startOfProcessing] to log performance data.
-     */
     fun logSuccess(vararg extraInfo: Pair<String, Any>) {
         logComplete(EventLoggingStatus.SUCCESS, extraInfo)
     }
 
-    /**
-     * Logs the event processing as failed.
-     * Will use the difference between the current system time and [startOfProcessing] to log performance data.
-     */
     fun logFailure(failure: CoreFailure? = null, vararg extraInfo: Pair<String, Any>) {
         if (failure != null) {
             logComplete(EventLoggingStatus.FAILURE, arrayOf("error" to failure, *extraInfo))

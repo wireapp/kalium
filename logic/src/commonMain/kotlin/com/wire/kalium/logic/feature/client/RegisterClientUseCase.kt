@@ -223,8 +223,6 @@ internal class RegisterClientUseCaseImpl @OptIn(DelicateKaliumApi::class) intern
                         capabilities = capabilities,
                         preKeys = preKeys,
                         lastKey = lastKey,
-                        deviceType = null,
-                        label = null,
                         model = model,
                         clientType = clientType,
                         cookieLabel = cookieLabel,

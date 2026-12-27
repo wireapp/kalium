@@ -62,7 +62,6 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-// todo(interface). extract interface for use case
 @Suppress("LongParameterList")
 public class RetryFailedMessageUseCase internal constructor(
     private val messageRepository: MessageRepository,

@@ -30,10 +30,6 @@ internal interface SyncCertificateRevocationListUseCase {
     suspend operator fun invoke()
 }
 
-/**
- * Base implementation of [SyncCertificateRevocationListUseCase].
- * @param incrementalSyncRepository The incremental sync repository.
- */
 internal class SyncCertificateRevocationListUseCaseImpl internal constructor(
     private val incrementalSyncRepository: IncrementalSyncRepository,
     private val e2eiRepository: E2EIRepository,

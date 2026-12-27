@@ -19,7 +19,6 @@ package com.wire.kalium.logic.feature.protocol
 
 import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.common.error.StorageFailure
-import com.wire.kalium.logic.configuration.UserConfigRepository
 import com.wire.kalium.logic.data.user.OtherUser
 import com.wire.kalium.logic.data.user.SelfUser
 import com.wire.kalium.logic.data.user.SupportedProtocol
@@ -45,11 +44,9 @@ class OneOnOneProtocolSelectorTest {
 
     @Test
     fun givenSelfUserIsNull_thenShouldReturnFailure() = runTest {
-        val failure = StorageFailure.DataNotFound
         val (_, oneOnOneProtocolSelector) = arrange {
             withUserByIdReturning(Either.Right(TestUser.OTHER))
             withSelfUserReturning(StorageFailure.DataNotFound.left())
-            withGetDefaultProtocolReturning(failure.left())
         }
 
         oneOnOneProtocolSelector.getProtocolForUser(TestUser.USER_ID)
@@ -64,7 +61,6 @@ class OneOnOneProtocolSelectorTest {
         val (_, oneOnOneProtocolSelector) = arrange {
             withSelfUserReturning(TestUser.SELF.right())
             withUserByIdReturning(failure.left())
-            withGetDefaultProtocolReturning(failure.left())
         }
 
         oneOnOneProtocolSelector.getProtocolForUser(TestUser.USER_ID)
@@ -75,11 +71,9 @@ class OneOnOneProtocolSelectorTest {
 
     @Test
     fun givenOtherUserId_thenShouldCallRepoWithCorrectUserId() = runTest {
-        val failure = StorageFailure.DataNotFound
         val (arrangement, oneOnOneProtocolSelector) = arrange {
             withSelfUserReturning(TestUser.SELF.right())
-            withUserByIdReturning(Either.Left(failure))
-            withGetDefaultProtocolReturning(failure.left())
+            withUserByIdReturning(StorageFailure.DataNotFound.left())
         }
         val otherUserId = TestUser.USER_ID
         oneOnOneProtocolSelector.getProtocolForUser(TestUser.USER_ID)
@@ -91,12 +85,10 @@ class OneOnOneProtocolSelectorTest {
 
     @Test
     fun givenBothUsersSupportProteusAndMLS_thenShouldPreferMLS() = runTest {
-        val failure = StorageFailure.DataNotFound
         val supportedProtocols = setOf(SupportedProtocol.MLS, SupportedProtocol.PROTEUS)
         val (arrangement, oneOnOneProtocolSelector) = arrange {
             withSelfUserReturning(TestUser.SELF.copy(supportedProtocols = supportedProtocols).right())
             withUserByIdReturning(Either.Right(TestUser.OTHER.copy(supportedProtocols = supportedProtocols)))
-            withGetDefaultProtocolReturning(failure.left())
         }
 
         oneOnOneProtocolSelector.getProtocolForUser(TestUser.USER_ID)
@@ -108,11 +100,9 @@ class OneOnOneProtocolSelectorTest {
     @Test
     fun givenBothUsersSupportProteusAndOnlyOneSupportsMLS_thenShouldPreferProteus() = runTest {
         val bothProtocols = setOf(SupportedProtocol.MLS, SupportedProtocol.PROTEUS)
-        val failure = StorageFailure.DataNotFound
         val (_, oneOnOneProtocolSelector) = arrange {
             withSelfUserReturning(TestUser.SELF.copy(supportedProtocols = bothProtocols).right())
             withUserByIdReturning(Either.Right(TestUser.OTHER.copy(supportedProtocols = setOf(SupportedProtocol.PROTEUS))))
-            withGetDefaultProtocolReturning(failure.left())
         }
 
         oneOnOneProtocolSelector.getProtocolForUser(TestUser.USER_ID)
@@ -123,12 +113,10 @@ class OneOnOneProtocolSelectorTest {
 
     @Test
     fun givenBothUsersSupportMLS_thenShouldPreferMLS() = runTest {
-        val failure = StorageFailure.DataNotFound
         val mlsSet = setOf(SupportedProtocol.MLS)
         val (_, oneOnOneProtocolSelector) = arrange {
             withSelfUserReturning(TestUser.SELF.copy(supportedProtocols = mlsSet).right())
             withUserByIdReturning(Either.Right(TestUser.OTHER.copy(supportedProtocols = mlsSet)))
-            withGetDefaultProtocolReturning(failure.left())
         }
 
         oneOnOneProtocolSelector.getProtocolForUser(TestUser.USER_ID)
@@ -139,11 +127,9 @@ class OneOnOneProtocolSelectorTest {
 
     @Test
     fun givenUsersHaveNoProtocolInCommon_thenShouldReturnNoCommonProtocol() = runTest {
-        val failure = StorageFailure.DataNotFound
         val (_, oneOnOneProtocolSelector) = arrange {
             withSelfUserReturning(TestUser.SELF.copy(supportedProtocols = setOf(SupportedProtocol.MLS)).right())
             withUserByIdReturning(Either.Right(TestUser.OTHER.copy(supportedProtocols = setOf(SupportedProtocol.PROTEUS))))
-            withGetDefaultProtocolReturning(failure.left())
         }
 
         oneOnOneProtocolSelector.getProtocolForUser(TestUser.USER_ID)
@@ -154,11 +140,9 @@ class OneOnOneProtocolSelectorTest {
 
     @Test
     fun givenUsersHaveNoProtocolInCommon_thenShouldReturnNoCommonProtocol_2() = runTest {
-        val failure = StorageFailure.DataNotFound
         val (_, oneOnOneProtocolSelector) = arrange {
             withSelfUserReturning(TestUser.SELF.copy(supportedProtocols = setOf(SupportedProtocol.PROTEUS)).right())
             withUserByIdReturning(Either.Right(TestUser.OTHER.copy(supportedProtocols = setOf(SupportedProtocol.MLS))))
-            withGetDefaultProtocolReturning(failure.left())
         }
 
         oneOnOneProtocolSelector.getProtocolForUser(TestUser.USER_ID)
@@ -168,26 +152,24 @@ class OneOnOneProtocolSelectorTest {
     }
 
     @Test
-    fun givenUsersHaveProtocolInCommonIncludingDefaultProtocol_thenShouldReturnDefaultProtocolAsCommonProtocol() = runTest {
+    fun givenOtherUserOnlySupportsMLS_thenShouldPreferMLS() = runTest {
         val (_, oneOnOneProtocolSelector) = arrange {
             withSelfUserReturning(TestUser.SELF.copy(supportedProtocols = setOf(SupportedProtocol.MLS, SupportedProtocol.PROTEUS)).right())
             withUserByIdReturning(Either.Right(TestUser.OTHER.copy(supportedProtocols = setOf(SupportedProtocol.MLS))))
-            withGetDefaultProtocolReturning(SupportedProtocol.MLS.right())
         }
 
         oneOnOneProtocolSelector.getProtocolForUser(TestUser.USER_ID)
-            .shouldSucceed() {
+            .shouldSucceed {
                 assertEquals(SupportedProtocol.MLS, it)
             }
     }
 
     private class Arrangement(private val configure: suspend Arrangement.() -> Unit) {
         val userRepository = mock<UserRepository>(mode = MockMode.autoUnit)
-        val userConfigRepository = mock<UserConfigRepository>(mode = MockMode.autoUnit)
 
         suspend fun arrange(): Pair<Arrangement, OneOnOneProtocolSelector> = run {
             configure()
-            this@Arrangement to OneOnOneProtocolSelectorImpl(userRepository, userConfigRepository)
+            this@Arrangement to OneOnOneProtocolSelectorImpl(userRepository)
         }
 
         suspend fun withSelfUserReturning(result: Either<StorageFailure, SelfUser>) {
@@ -196,10 +178,6 @@ class OneOnOneProtocolSelectorTest {
 
         suspend fun withUserByIdReturning(result: Either<CoreFailure, OtherUser>) {
             everySuspend { userRepository.userById(TestUser.USER_ID) } returns result
-        }
-
-        suspend fun withGetDefaultProtocolReturning(result: Either<StorageFailure, SupportedProtocol>) {
-            everySuspend { userConfigRepository.getDefaultProtocol() } returns result
         }
     }
 

@@ -80,7 +80,6 @@ internal class KeyingMaterialsManagerImpl internal constructor(
             }.onFailure { kaliumLogger.w("Error while updating keying materials:: $it") }
 
     private companion object {
-        // The duration in hours after which we should re-check keying materials.
         val KEYING_MATERIAL_CHECK_DURATION = 24.hours
     }
 }

@@ -19,6 +19,7 @@
 package com.wire.kalium.logic.data.message.timeline
 
 import com.wire.kalium.logic.data.asset.AssetTransferStatus
+import com.wire.kalium.logic.data.connection.ConnectionStatusMapperImpl
 import com.wire.kalium.logic.data.id.toModel
 import com.wire.kalium.logic.data.message.Message
 import com.wire.kalium.logic.data.message.MessageContent
@@ -29,7 +30,6 @@ import com.wire.kalium.logic.data.message.toModel
 import com.wire.kalium.logic.data.user.AssetId
 import com.wire.kalium.logic.data.user.AvailabilityStatusMapperImpl
 import com.wire.kalium.logic.data.user.BotService
-import com.wire.kalium.logic.data.user.ConnectionStateMapperImpl
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.data.user.type.DomainUserTypeMapperImpl
 import com.wire.kalium.persistence.TimelineRows
@@ -45,7 +45,7 @@ import kotlin.time.Duration.Companion.milliseconds
 internal class MessageListItemMapper(private val selfUserId: UserId) {
     private val userTypeMapper = DomainUserTypeMapperImpl()
     private val availabilityMapper = AvailabilityStatusMapperImpl()
-    private val connectionMapper = ConnectionStateMapperImpl()
+    private val connectionMapper = ConnectionStatusMapperImpl()
 
     fun map(page: MessageTimelinePageEntity): MessageTimelinePage {
         val users = page.users.mapValues { (id, row) -> user(id, row) }.toMutableMap()
@@ -238,7 +238,7 @@ internal class MessageListItemMapper(private val selfUserId: UserId) {
             previewAvatar = row?.preview_asset_id?.toModel(),
             availability = availabilityMapper.fromDaoAvailabilityStatusToModel(row?.user_availability_status),
             userType = userTypeMapper.fromUserTypeEntity(row?.user_type),
-            connectionState = connectionMapper.fromDaoConnectionStateToUser(row?.connection_status ?: ConnectionEntity.State.NOT_CONNECTED),
+            connectionState = connectionMapper.fromDaoModel(row?.connection_status ?: ConnectionEntity.State.NOT_CONNECTED),
             isSelf = isSelf,
             isDeleted = !isSelf && row?.deleted == true,
             isUnavailable = !isSelf && row?.unavailable == true,

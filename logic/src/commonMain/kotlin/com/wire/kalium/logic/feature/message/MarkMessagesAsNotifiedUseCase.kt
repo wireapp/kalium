@@ -28,7 +28,6 @@ import kotlin.time.Instant
  * Marks conversations in one or all conversations as notified, so the notifications for these messages won't show up again.
  * @see GetNotificationsUseCase
  */
-// todo(interface). extract interface for use case
 public class MarkMessagesAsNotifiedUseCase internal constructor(
     private val conversationRepository: ConversationRepository
 ) {

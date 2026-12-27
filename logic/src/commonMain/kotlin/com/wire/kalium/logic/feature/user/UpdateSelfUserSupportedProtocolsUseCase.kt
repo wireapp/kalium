@@ -45,10 +45,6 @@ public sealed class UpdateSelfUserSupportedProtocolsResult {
     public data object Updated : UpdateSelfUserSupportedProtocolsResult()
 }
 
-/**
- * Converts the result to an Either type for internal use.
- * @return Either a CoreFailure or a Boolean indicating if the supported protocols were updated.
- */
 internal fun UpdateSelfUserSupportedProtocolsResult.toEither(): Either<CoreFailure, Boolean> =
     if (this is UpdateSelfUserSupportedProtocolsResult.Failure) {
         Either.Left(this.coreFailure)

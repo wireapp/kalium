@@ -37,7 +37,6 @@ import kotlinx.coroutines.flow.map
  * This use case combines channel feature configuration with user permissions to determine
  * whether channels are enabled and what operations the current user can perform.
  */
-// todo(interface). extract interface for use case
 public class ObserveChannelsCreationPermissionUseCase internal constructor(
     private val channelsConfigStorage: ChannelsConfigurationStorage,
     private val selfUserObservationProvider: SelfUserObservationProvider

@@ -42,7 +42,6 @@ import kotlin.uuid.Uuid
 /**
  * Sending a ping/knock message to a conversation
  */
-// todo(interface). extract interface for use case
 @Suppress("LongParameterList")
 public class SendKnockUseCase internal constructor(
     private val persistMessage: PersistMessageUseCase,

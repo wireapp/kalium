@@ -3,8 +3,6 @@ package com.wire.kalium.logic.sync.receiver.handler.legalhold
 
 import com.wire.kalium.logic.data.id.QualifiedID
 import com.wire.kalium.persistence.dao.MetadataDAO
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -22,22 +20,21 @@ internal class LegalHoldTransitionJournal(private val metadata: MetadataDAO) {
         val noticeId: String = Uuid.random().toString(),
     )
 
-    private val mutex = Mutex()
     private suspend fun read(): List<Transition> = metadata.valueByKey(KEY)?.let {
         Json.decodeFromString<List<Transition>>(it)
     }.orEmpty()
     private suspend fun write(records: List<Transition>) = metadata.insertValue(Json.encodeToString(records), KEY)
 
-    suspend fun pending(): List<Transition> = mutex.withLock { read() }
-    suspend fun find(key: String): Transition? = mutex.withLock { read().firstOrNull { it.key == key } }
-    suspend fun begin(key: String, prepare: suspend () -> Transition): Transition = mutex.withLock {
+    suspend fun pending(): List<Transition> = read()
+    suspend fun find(key: String): Transition? = read().firstOrNull { it.key == key }
+    suspend fun begin(key: String, prepare: suspend () -> Transition): Transition {
         val records = read()
-        records.firstOrNull { it.key == key } ?: prepare().also {
+        return records.firstOrNull { it.key == key } ?: prepare().also {
             check(it.key == key)
             write(records + it)
         }
     }
-    suspend fun acknowledge(record: Transition) = mutex.withLock {
+    suspend fun acknowledge(record: Transition) {
         val records = read()
         if (record in records) write(records - record)
     }

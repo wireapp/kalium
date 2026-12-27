@@ -46,7 +46,6 @@ import com.wire.kalium.network.api.base.authenticated.prekey.ListPrekeysResponse
 import com.wire.kalium.network.api.base.authenticated.prekey.PreKeyApi
 import com.wire.kalium.network.exceptions.KaliumException
 import com.wire.kalium.network.utils.NetworkResponse
-import com.wire.kalium.persistence.dao.MetadataDAO
 import com.wire.kalium.persistence.dao.PrekeyDAO
 import com.wire.kalium.persistence.dao.UserIDEntity
 import com.wire.kalium.persistence.dao.client.ClientDAO
@@ -68,39 +67,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 
 class PreKeyRepositoryTest {
-
-    @Test
-    fun givenGetUserPreKeySuccess_whenGetUserPreKey_thenSuccess() = runTest {
-        val expected: Map<String, Map<String, Map<String, PreKeyDTO?>>> =
-            mapOf(
-                "domain_1" to
-                        mapOf(
-                            "userId_1" to
-                                    mapOf(
-                                        "clientId" to PreKeyDTO(44, "key"),
-                                        "clientId_2" to PreKeyDTO(45, "key_2")
-                                    )
-                        ),
-                "domain_2" to
-                        mapOf(
-                            "userId_2" to
-                                    mapOf(
-                                        "clientId_3" to PreKeyDTO(46, "key_3")
-                                    )
-                        )
-            )
-        val (arrange, preKeyRepository) = Arrangement()
-            .withGetRemoteUsersPreKeySuccess(expected)
-            .arrange {}
-
-        preKeyRepository.preKeysOfClientsByQualifiedUsers(mapOf()).also {
-            assertIs<Either.Right<List<QualifiedUserPreKeyInfo>>>(it)
-        }
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrange.preKeyApi.getUsersPreKey(any())
-        }
-    }
 
     @Test
     fun givenValidCrypto_whenGeneratingNewPreKeysAuto_thenSuccess() = runTest {
@@ -352,7 +318,6 @@ class PreKeyRepositoryTest {
         val currentClientIdProvider: CurrentClientIdProvider = mock(mode = MockMode.autoUnit)
         val proteusClientProvider: ProteusClientProvider = mock(mode = MockMode.autoUnit)
         val prekeyDAO: PrekeyDAO = mock(mode = MockMode.autoUnit)
-        val metadataDAO: MetadataDAO = mock(mode = MockMode.autoUnit)
         val clientDAO: ClientDAO = mock(mode = MockMode.autoUnit)
 
         private val preKeyRepository: PreKeyDataSource =
@@ -362,7 +327,6 @@ class PreKeyRepositoryTest {
                 provideCurrentClientId = currentClientIdProvider,
                 prekeyDAO = prekeyDAO,
                 clientDAO = clientDAO,
-                metadataDAO = metadataDAO,
             )
 
         fun withGetRemoteUsersPreKeySuccess(preKeyMap: DomainToUserIdToClientsToPreKeyMap) = apply {

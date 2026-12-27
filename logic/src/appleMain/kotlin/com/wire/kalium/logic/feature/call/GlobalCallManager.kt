@@ -34,7 +34,6 @@ import com.wire.kalium.logic.data.call.TestVideoType
 import com.wire.kalium.logic.data.call.VideoState
 import com.wire.kalium.logic.data.call.VideoStateChecker
 import com.wire.kalium.logic.data.call.mapper.CallMapper
-import com.wire.kalium.logic.data.conversation.ConversationRepository
 import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.id.CurrentClientIdProvider
 import com.wire.kalium.logic.data.id.FederatedIdMapper
@@ -70,7 +69,6 @@ internal actual class GlobalCallManager actual constructor(
         callRepository: CallRepository,
         currentClientIdProvider: CurrentClientIdProvider,
         selfConversationIdProvider: SelfConversationIdProvider,
-        conversationRepository: ConversationRepository,
         userConfigRepository: UserConfigRepository,
         messageSender: MessageSender,
         callMapper: CallMapper,

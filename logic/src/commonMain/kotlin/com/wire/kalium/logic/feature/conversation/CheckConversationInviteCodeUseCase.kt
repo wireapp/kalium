@@ -43,7 +43,6 @@ import kotlinx.coroutines.flow.first
  * @param domain optional domain of the conversation
  *
  */
-// todo(interface). extract interface for use case
 public class CheckConversationInviteCodeUseCase internal constructor(
     private val conversationGroupRepository: ConversationGroupRepository,
     private val conversationRepository: ConversationRepository,

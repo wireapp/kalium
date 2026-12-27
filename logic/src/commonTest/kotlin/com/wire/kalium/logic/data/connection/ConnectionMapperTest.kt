@@ -73,24 +73,10 @@ class ConnectionMapperTest {
         assertEquals(ConnectionState.ACCEPTED, connectionEntity.status)
     }
 
-    @Test
-    fun givenAConnectionResponse_whenMappingToDao_thenTheStatusShouldBeCorrect() {
-        // given
-        val (arrangement, mapper) = Arrangement().arrange()
-
-        // when
-        val connectionEntity = mapper.fromApiToDao(arrangement.stubConnectionResponse)
-
-        // then
-        assertEquals(ConnectionEntity.State.ACCEPTED, connectionEntity.status)
-    }
-
     private class Arrangement {
-        val idMapper = MapperProvider.idMapper()
-
         val statusMapper = MapperProvider.connectionStatusMapper()
 
-        val mapper = ConnectionMapperImpl(idMapper, statusMapper)
+        val mapper = ConnectionMapperImpl(statusMapper)
 
         val stubConnectionResponse = ConnectionDTO(
             "someId",

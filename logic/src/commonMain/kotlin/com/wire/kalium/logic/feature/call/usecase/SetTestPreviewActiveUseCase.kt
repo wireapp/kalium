@@ -23,7 +23,6 @@ import com.wire.kalium.logic.feature.call.CallManager
 /**
  * Enable / disable preview video when running the calling test tool
  */
-// todo(interface). extract interface for use case
 public class SetTestPreviewActiveUseCase internal constructor(
     private val callManager: Lazy<CallManager>
 ) {

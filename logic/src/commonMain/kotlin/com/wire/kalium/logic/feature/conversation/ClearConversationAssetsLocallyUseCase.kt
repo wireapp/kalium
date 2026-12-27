@@ -25,11 +25,6 @@ import com.wire.kalium.common.functional.flatMap
 import com.wire.kalium.logic.data.message.MessageRepository
 
 internal interface ClearConversationAssetsLocallyUseCase {
-    /**
-     * Clear all conversation assets from local storage
-     *
-     * @param conversationId - id of conversation in which assets should be cleared
-     */
     suspend operator fun invoke(conversationId: ConversationId): Either<CoreFailure, Unit>
 }
 

@@ -26,14 +26,13 @@ import com.wire.kalium.logic.data.conversation.mls.NameAndHandle
 import com.wire.kalium.logic.data.client.MLSClientProvider
 import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.user.UserId
-import com.wire.kalium.logic.feature.e2ei.CertificateStatus
 import com.wire.kalium.common.functional.flatMap
 import com.wire.kalium.common.functional.getOrElse
 import com.wire.kalium.common.functional.map
 
 /**
  * This use case is used to get the e2ei certificates of all the users in Conversation.
- * Return [Map] where keys are [UserId] and values - nullable [CertificateStatus] of corresponding user.
+ * Return [Map] where keys are [UserId] and values - `true` when all devices of the corresponding user are verified.
  */
 public interface GetMembersE2EICertificateStatusesUseCase {
     public suspend operator fun invoke(conversationId: ConversationId, userIds: List<UserId>): Map<UserId, Boolean>
@@ -61,9 +60,6 @@ internal class GetMembersE2EICertificateStatusesUseCaseImpl internal constructor
             }.getOrElse(mapOf())
 }
 
-/**
- * @return if given user is verified or not
- */
 internal fun List<WireIdentity>.isUserMLSVerified(nameAndHandle: NameAndHandle?) = this.isNotEmpty() && this.all {
     it.x509Identity != null
             && it.credentialType == CredentialType.X509

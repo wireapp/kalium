@@ -18,14 +18,11 @@
 
 package com.wire.kalium.logic.data.connection
 
-import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.common.error.StorageFailure
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.logic.data.MockConversation
 import com.wire.kalium.logic.data.conversation.ConversationRepository
 import com.wire.kalium.logic.data.conversation.PersistConversationsUseCase
-import com.wire.kalium.logic.data.id.SelfTeamIdProvider
-import com.wire.kalium.logic.data.id.TeamId
 import com.wire.kalium.logic.data.id.toApi
 import com.wire.kalium.logic.data.id.toDao
 import com.wire.kalium.logic.data.id.toModel
@@ -33,7 +30,6 @@ import com.wire.kalium.logic.data.user.ConnectionState
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.framework.TestConnection
 import com.wire.kalium.logic.framework.TestEvent
-import com.wire.kalium.logic.framework.TestUser
 import com.wire.kalium.logic.util.arrangement.dao.MemberDAOArrangement
 import com.wire.kalium.logic.util.arrangement.dao.MemberDAOArrangementImpl
 import com.wire.kalium.logic.util.arrangement.provider.CryptoTransactionProviderArrangement
@@ -44,15 +40,10 @@ import com.wire.kalium.network.api.authenticated.connection.ConnectionDTO
 import com.wire.kalium.network.api.authenticated.connection.ConnectionResponse
 import com.wire.kalium.network.api.authenticated.connection.ConnectionStateDTO
 import com.wire.kalium.network.api.base.authenticated.connection.ConnectionApi
-import com.wire.kalium.network.api.base.authenticated.userDetails.UserDetailsApi
 import com.wire.kalium.network.api.model.ConversationId
 import com.wire.kalium.network.api.model.GenericAPIErrorResponse
 import com.wire.kalium.network.api.model.FederationErrorResponse
-import com.wire.kalium.network.api.model.LegalHoldStatusDTO
-import com.wire.kalium.network.api.model.QualifiedID
 import com.wire.kalium.network.api.model.UserId as NetworkUserId
-import com.wire.kalium.network.api.model.UserProfileDTO
-import com.wire.kalium.network.api.model.UserTypeDTO
 import com.wire.kalium.network.exceptions.FederationError
 import com.wire.kalium.network.exceptions.KaliumException
 import com.wire.kalium.network.utils.NetworkResponse
@@ -76,7 +67,6 @@ import dev.mokkery.verifySuspend
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import kotlin.time.Instant
 
@@ -100,9 +90,7 @@ class ConnectionRepositoryTest {
         // given
         val (arrangement, connectionRepository) = Arrangement().arrange()
         arrangement
-            .withSuccessfulFetchSelfUserConnectionsResponse(arrangement.stubUserProfileDTO)
-            .withSuccessfulGetConversationById(arrangement.stubConversationID1)
-            .withSuccessfulGetConversationById(arrangement.stubConversationID2)
+            .withSuccessfulFetchSelfUserConnectionsResponse()
 
         // when
         val result = connectionRepository.fetchSelfUserConnections(arrangement.transactionContext)
@@ -121,9 +109,8 @@ class ConnectionRepositoryTest {
         // given
         val (arrangement, connectionRepository) = Arrangement().arrange()
         arrangement
-            .withSuccessfulFetchSelfUserConnectionsResponse(arrangement.stubUserProfileDTO)
+            .withSuccessfulFetchSelfUserConnectionsResponse()
             .withNotFoundGetConversationError()
-            .withSuccessfulGetConversationById(arrangement.stubConversationID1)
 
         // when
         val result = connectionRepository.fetchSelfUserConnections(arrangement.transactionContext)
@@ -143,12 +130,9 @@ class ConnectionRepositoryTest {
         val userId = NetworkUserId("user_id", "domain_id")
         val (arrangement, connectionRepository) = Arrangement().arrange()
         arrangement
-            .withSuccessfulFetchSelfUserConnectionsResponse(arrangement.stubUserProfileDTO)
-            .withSuccessfulGetConversationById(arrangement.stubConversationID1)
             .withSuccessfulCreateConnectionResponse(
                 userId = userId
             )
-            .withSelfUserTeamId(Either.Right(TestUser.SELF.teamId))
             .withFetchConversationSucceed()
             .withPersistConversationsSucceed()
 
@@ -168,7 +152,6 @@ class ConnectionRepositoryTest {
         val userId = NetworkUserId("user_id", "domain_id")
         val (arrangement, connectionRepository) = Arrangement().arrange()
         arrangement
-            .withSuccessfulFetchSelfUserConnectionsResponse(arrangement.stubUserProfileDTO)
             .withErrorOnCreateConnectionResponse(userId)
             .withFetchConversationSucceed()
             .withPersistConversationsSucceed()
@@ -196,15 +179,11 @@ class ConnectionRepositoryTest {
         val expectedConnection = Arrangement.stubConnectionOne.copy(status = ConnectionStateDTO.SENT)
         val (arrangement, connectionRepository) = Arrangement().arrange()
         arrangement
-            .withSuccessfulFetchSelfUserConnectionsResponse(arrangement.stubUserProfileDTO)
-            .withSuccessfulGetUserById(arrangement.stubUserEntity.id)
             .withSuccessfulCreateConnectionResponse(
                 result = expectedConnection,
                 userId = userId
             )
-            .withSuccessfulGetConversationById(arrangement.stubConversationID1)
             .withErrorOnPersistingConnectionResponse(userId)
-            .withSelfUserTeamId(Either.Right(TestUser.SELF.teamId))
             .withFetchConversationSucceed()
             .withPersistConversationsSucceed()
 
@@ -227,9 +206,6 @@ class ConnectionRepositoryTest {
         val (arrangement, connectionRepository) = Arrangement().arrange()
         arrangement
             .withSuccessfulUpdateConnectionStatusResponse(userId)
-            .withSuccessfulFetchSelfUserConnectionsResponse(arrangement.stubUserProfileDTO)
-            .withSuccessfulGetConversationById(arrangement.stubConversationID1)
-            .withSelfUserTeamId(Either.Right(TestUser.SELF.teamId))
 
         // when
         val result = connectionRepository.updateConnectionStatus(arrangement.transactionContext, UserId(userId.value, userId.domain), ConnectionState.ACCEPTED)
@@ -358,7 +334,6 @@ class ConnectionRepositoryTest {
         val (arrangement, connectionRepository) = Arrangement().arrange()
         arrangement
             .withSuccessfulUpdateConnectionStatusResponse(userId)
-            .withSuccessfulFetchSelfUserConnectionsResponse(arrangement.stubUserProfileDTO)
 
         // when
         val result = connectionRepository.ignoreConnectionRequest(arrangement.transactionContext, UserId(userId.value, userId.domain))
@@ -378,7 +353,6 @@ class ConnectionRepositoryTest {
         arrangement
             .withGetConnectionByUser()
             .withSuccessfulUpdateConnectionStatusResponse(userId)
-            .withSuccessfulFetchSelfUserConnectionsResponse(arrangement.stubUserProfileDTO)
 
         // when
         val result = connectionRepository.ignoreConnectionRequest(arrangement.transactionContext, UserId(userId.value, userId.domain))
@@ -428,8 +402,7 @@ class ConnectionRepositoryTest {
                 userId,
                 FederationError(FederationErrorResponse.Unreachable())
             )
-            .withConnectionEntityByUser()
-            .withSuccessfulFetchSelfUserConnectionsResponse(arrangement.stubUserProfileDTO)
+            .withGetConnectionByUser()
 
         // when
         val result = connectionRepository.ignoreConnectionRequest(arrangement.transactionContext, UserId(userId.value, userId.domain))
@@ -451,8 +424,7 @@ class ConnectionRepositoryTest {
                 userId,
                 FederationError(FederationErrorResponse.Unreachable())
             )
-            .withConnectionEntityByUser()
-            .withSuccessfulFetchSelfUserConnectionsResponse(arrangement.stubUserProfileDTO)
+            .withGetConnectionByUser()
 
         // when
         val result = connectionRepository.ignoreConnectionRequest(arrangement.transactionContext, UserId(userId.value, userId.domain))
@@ -483,7 +455,6 @@ class ConnectionRepositoryTest {
             val (arrangement, connectionRepository) = Arrangement().arrange()
             arrangement
                 .withErrorUpdatingConnectionStatusResponse(userId)
-                .withSuccessfulFetchSelfUserConnectionsResponse(arrangement.stubUserProfileDTO)
 
             // when
             val result = connectionRepository.ignoreConnectionRequest(arrangement.transactionContext, UserId(userId.value, userId.domain))
@@ -530,7 +501,7 @@ class ConnectionRepositoryTest {
         connectionRepository.updateRemoteConnectionStatus(arrangement.transactionContext, userId, ConnectionState.ACCEPTED)
 
         verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.connectionDAO.insertConnection(ConnectionMapperImpl().fromApiToDao(expectedRecoveryResponse))
+            arrangement.connectionDAO.insertConnection(ConnectionMapperImpl().run { modelToDao(fromApiToModel(expectedRecoveryResponse)) })
         }
     }
 
@@ -542,9 +513,7 @@ class ConnectionRepositoryTest {
         val conversationRepository = mock<ConversationRepository>(mode = MockMode.autoUnit)
         val connectionDAO = mock<ConnectionDAO>(mode = MockMode.autoUnit)
         val connectionApi = mock<ConnectionApi>(mode = MockMode.autoUnit)
-        val userDetailsApi = mock<UserDetailsApi>(mode = MockMode.autoUnit)
         val userDAO = mock<UserDAO>(mode = MockMode.autoUnit)
-        val selfTeamIdProvider = mock<SelfTeamIdProvider>(mode = MockMode.autoUnit)
         val persistConversations = mock<PersistConversationsUseCase>(mode = MockMode.autoUnit)
         val acceptedConnectionEventPersistence = mock<AcceptedConnectionEventPersistence>(mode = MockMode.autoUnit)
 
@@ -558,7 +527,6 @@ class ConnectionRepositoryTest {
             persistConversations = persistConversations,
             acceptedConnectionEventPersistence = acceptedConnectionEventPersistence
         )
-
 
         val stubConnectionTwo = ConnectionDTO(
             conversationId = "conversationId2",
@@ -574,23 +542,6 @@ class ConnectionRepositoryTest {
             hasMore = false,
             pagingState = ""
         )
-        val stubUserProfileDTO = UserProfileDTO(
-            accentId = 1,
-            handle = "handle",
-            id = QualifiedID(value = "value", domain = "domain"),
-            name = "name",
-            legalHoldStatus = LegalHoldStatusDTO.ENABLED,
-            teamId = "team",
-            assets = emptyList(),
-            deleted = null,
-            email = null,
-            expiresAt = null,
-            nonQualifiedId = "value",
-            service = null,
-            supportedProtocols = null,
-            type = UserTypeDTO.REGULAR,
-            app = null
-        )
         val stubConnectionEntity = ConnectionEntity(
             conversationId = "conversationId1",
             from = "fromId",
@@ -601,9 +552,6 @@ class ConnectionRepositoryTest {
             toId = "connectionId1"
         )
 
-        val stubUserEntity = TestUser.DETAILS_ENTITY
-        val stubConversationID1 = QualifiedIDEntity("conversationId1", "domain")
-        val stubConversationID2 = QualifiedIDEntity("conversationId2", "domain")
         val connectionEntity = ConnectionEntity(
             conversationId = "conversationId1",
             from = "fromId",
@@ -613,13 +561,6 @@ class ConnectionRepositoryTest {
             status = ConnectionEntity.State.ACCEPTED,
             toId = "connectionId1"
         )
-
-        suspend fun withSelfUserTeamId(either: Either<CoreFailure, TeamId?>): Arrangement {
-            everySuspend {
-                selfTeamIdProvider.invoke()
-            }.returns(either)
-            return this
-        }
 
         suspend fun withFetchConversationSucceed(): Arrangement {
             everySuspend {
@@ -642,14 +583,6 @@ class ConnectionRepositoryTest {
             everySuspend {
                 connectionApi.createConnection(userId)
             }.returns(NetworkResponse.Success(result, mapOf(), 200))
-
-            return this
-        }
-
-        suspend fun withSuccessfulGetConversationById(conversationId: QualifiedIDEntity): Arrangement {
-            everySuspend {
-                conversationDAO.observeConversationDetailsById(conversationId)
-            }.returns(flowOf(MockConversation.VIEW_ENTITY))
 
             return this
         }
@@ -711,12 +644,7 @@ class ConnectionRepositoryTest {
             }.returns(Unit)
         }
 
-        suspend fun withConnectionEntityByUser(): Arrangement = apply {
-            everySuspend { connectionDAO.getConnectionByUser(any()) }
-                .returns(connectionEntity)
-        }
-
-        suspend fun withSuccessfulFetchSelfUserConnectionsResponse(stubUserProfileDTO: UserProfileDTO): Arrangement {
+        suspend fun withSuccessfulFetchSelfUserConnectionsResponse(): Arrangement {
             everySuspend { connectionApi.fetchSelfUserConnections(null) }
                 .returns(
                     NetworkResponse.Success(
@@ -725,27 +653,6 @@ class ConnectionRepositoryTest {
                         200
                     )
                 )
-            everySuspend {
-                userDetailsApi.getUserInfo(any())
-            }.returns(NetworkResponse.Success(stubUserProfileDTO, mapOf(), 200))
-
-            withUpdateOrInsertOneOnOneMemberSuccess()
-
-            everySuspend {
-                userDAO.observeUserDetailsByQualifiedID(any())
-            }.returns(flowOf(stubUserEntity))
-
-            everySuspend {
-                userDAO.upsertUser(any())
-            }.returns(Unit)
-
-            return this
-        }
-
-        suspend fun withSuccessfulGetUserById(id: QualifiedIDEntity): Arrangement {
-            everySuspend {
-                userDAO.observeUserDetailsByQualifiedID(id)
-            }.returns(flowOf(stubUserEntity))
 
             return this
         }

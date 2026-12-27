@@ -30,7 +30,6 @@ import com.wire.kalium.common.functional.map
  * In case the user doesn't have a password, means is an SSO user.
  */
 // TODO: rename to HasSAMLCredentialsUseCase
-// todo(interface). extract interface for use case
 public class IsPasswordRequiredUseCase internal constructor(
     private val selfUserId: UserId,
     private val sessionRepository: SessionRepository,

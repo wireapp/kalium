@@ -547,10 +547,6 @@ internal class CallManagerImpl internal constructor(
         }
     }
 
-    /**
-     * onCallingReady
-     * Will start the handlers for: ParticipantsChanged, NetworkQuality, ClientsRequest and ActiveSpeaker
-     */
     private fun onCallingReady() {
         initParticipantsHandler()
         initNetworkQualityHandler()

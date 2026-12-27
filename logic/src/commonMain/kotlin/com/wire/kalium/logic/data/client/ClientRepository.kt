@@ -71,7 +71,6 @@ internal interface ClientRepository {
     suspend fun retainedClientId(): Either<CoreFailure, ClientId>
     suspend fun clearRetainedClientId(): Either<CoreFailure, Unit>
     suspend fun clearClientHasConsumableNotifications(): Either<CoreFailure, Unit>
-    suspend fun observeClientHasConsumableNotifications(): Flow<Boolean>
     suspend fun clearHasRegisteredMLSClient(): Either<CoreFailure, Unit>
     suspend fun observeCurrentClientId(): Flow<ClientId?>
     suspend fun setClientRegistrationBlockedByE2EI(): Either<CoreFailure, Unit>
@@ -86,12 +85,6 @@ internal interface ClientRepository {
     ): Flow<Either<StorageFailure, Client>>
 
     suspend fun storeUserClientListAndRemoveRedundantClients(clients: List<InsertClientParam>): Either<StorageFailure, Unit>
-    suspend fun storeUserClientIdList(
-        userId: UserId,
-        clients: List<ClientId>
-    ): Either<StorageFailure, Unit>
-
-    suspend fun storeMapOfUserToClientId(userToClientMap: Map<UserId, List<ClientId>>): Either<StorageFailure, Unit>
     suspend fun tryMarkClientsAsValid(userToClientMap: Map<UserId, List<ClientId>>): Either<StorageFailure, Unit>
     suspend fun removeClientsAndReturnUsersWithNoClients(
         redundantClientsOfUsers: Map<UserId, List<ClientId>>
@@ -105,7 +98,6 @@ internal interface ClientRepository {
     ): Either<NetworkFailure, Unit>
 
     suspend fun deregisterToken(token: String): Either<NetworkFailure, Unit>
-    suspend fun getClientsByUserId(userId: UserId): Either<StorageFailure, List<OtherUserClient>>
     fun observeClientsByUserId(userId: UserId): Flow<Either<StorageFailure, List<Client>>>
     suspend fun getClientsByConversationId(conversationId: ConversationId): Either<StorageFailure, Map<UserId, List<Client>>>
 
@@ -259,23 +251,6 @@ internal class ClientDataSource(
             clientRegistrationStorage.hasRegisteredMLSClient()
         }
 
-    override suspend fun storeUserClientIdList(
-        userId: UserId,
-        clients: List<ClientId>
-    ): Either<StorageFailure, Unit> =
-        clientMapper.toInsertClientParam(userId, clients).let { clientEntityList ->
-            wrapStorageRequest { clientDAO.insertClients(clientEntityList) }
-        }
-
-    override suspend fun storeMapOfUserToClientId(
-        userToClientMap: Map<UserId, List<ClientId>>
-    ): Either<StorageFailure, Unit> =
-        userToClientMap.flatMap { (userId, clients) ->
-            clientMapper.toInsertClientParam(userId, clients)
-        }.let { insertClientParamList ->
-            wrapStorageRequest { clientDAO.insertClients(insertClientParamList) }
-        }
-
     override suspend fun tryMarkClientsAsValid(
         userToClientMap: Map<UserId, List<ClientId>>
     ): Either<StorageFailure, Unit> =
@@ -318,13 +293,6 @@ internal class ClientDataSource(
     override suspend fun deregisterToken(token: String): Either<NetworkFailure, Unit> =
         clientRemoteRepository.deregisterToken(token)
 
-    override suspend fun getClientsByUserId(userId: UserId): Either<StorageFailure, List<OtherUserClient>> =
-        wrapStorageRequest {
-            clientDAO.getClientsOfUserByQualifiedID(userId.toDao())
-        }.map { clientsList ->
-            clientMapper.fromOtherUsersClientsDTO(clientsList)
-        }
-
     override fun observeClientsByUserId(userId: UserId): Flow<Either<StorageFailure, List<Client>>> =
         clientDAO.observeClientsByUserId(userId.toDao())
             .map { it.map { clientMapper.fromClientEntity(it) } }
@@ -364,9 +332,5 @@ internal class ClientDataSource(
         return wrapStorageRequest {
             clientRegistrationStorage.setHasConsumableNotifications(hasConsumableNotifications)
         }
-    }
-
-    override suspend fun observeClientHasConsumableNotifications(): Flow<Boolean> {
-        return clientRegistrationStorage.observeHasConsumableNotifications()
     }
 }

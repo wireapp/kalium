@@ -23,7 +23,7 @@ import com.wire.kalium.common.error.StorageFailure
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.functional.flatMap
 import com.wire.kalium.common.functional.flatMapLeft
-import com.wire.kalium.common.functional.fold
+import com.wire.kalium.common.functional.getOrNull
 import com.wire.kalium.common.functional.map
 import com.wire.kalium.common.functional.onFailure
 import com.wire.kalium.common.functional.onSuccess
@@ -156,7 +156,8 @@ internal class UserEventReceiverImpl internal constructor(
     private suspend fun handleNewClient(event: Event.User.NewClient): Either<CoreFailure, Unit> {
         val logger = kaliumLogger.createEventProcessingLogger(event)
 
-        if (shouldSkipCurrentClientId(event)) {
+        // The backend also reports the current client as a new client.
+        if (currentClientIdProvider().getOrNull() == event.client.id) {
             logger.logSuccess()
             return Unit.right()
         }
@@ -164,19 +165,6 @@ internal class UserEventReceiverImpl internal constructor(
         return clientRepository.saveNewClientEvent(event)
             .onSuccess { logger.logSuccess() }
             .onFailure { logger.logFailure(it) }
-    }
-
-    /**
-     * For some reasons we receive the current client id as a NewClient event.
-     * Then skip it, because is not needed to be processed.
-     */
-    private suspend fun shouldSkipCurrentClientId(event: Event.User.NewClient): Boolean {
-        return currentClientIdProvider().fold(
-            fnL = { false },
-            fnR = { currentClientId ->
-                currentClientId == event.client.id
-            }
-        )
     }
 
     private suspend fun handleUserDelete(event: Event.User.UserDelete): Either<CoreFailure, Unit> {

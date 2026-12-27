@@ -23,7 +23,6 @@ import com.wire.kalium.logic.data.MockConversation
 import com.wire.kalium.logic.data.conversation.ConversationRepository
 import com.wire.kalium.logic.data.conversation.ConversationRepositoryTest
 import com.wire.kalium.logic.data.id.toApi
-import com.wire.kalium.logic.data.message.PersistMessageUseCase
 import com.wire.kalium.logic.framework.TestUser.USER_ID
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.logic.sync.receiver.conversation.RenamedConversationEventHandler
@@ -81,7 +80,6 @@ class RenameConversationUseCaseTest {
     private class Arrangement {
 
         val conversationRepository = mock<ConversationRepository>(mode = MockMode.autoUnit)
-        val persistMessage = mock<PersistMessageUseCase>(mode = MockMode.autoUnit)
         val renamedConversationEventHandler = mock<RenamedConversationEventHandler>(mode = MockMode.autoUnit)
 
         init {
@@ -92,7 +90,6 @@ class RenameConversationUseCaseTest {
 
         private val renameConversation = RenameConversationUseCaseImpl(
             conversationRepository,
-            persistMessage,
             renamedConversationEventHandler,
             selfUserId
         )

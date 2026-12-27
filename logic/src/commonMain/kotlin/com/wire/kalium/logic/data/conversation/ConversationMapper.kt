@@ -83,7 +83,6 @@ internal interface ConversationMapper {
     fun fromDaoModel(daoModel: ProposalTimerEntity): ProposalTimer
     fun toDAOAccess(accessList: Set<ConversationAccessDTO>): List<ConversationEntity.Access>
     fun toDAOAccessRole(accessRoleList: Set<ConversationAccessRoleDTO>): List<ConversationEntity.AccessRole>
-    fun toDAOGroupState(groupState: Conversation.ProtocolInfo.MLSCapable.GroupState): GroupState
     fun toDAOProposalTimer(proposalTimer: ProposalTimer): ProposalTimerEntity
     fun toApiModel(access: Conversation.Access): ConversationAccessDTO
     fun toApiModel(accessRole: Conversation.AccessRole): ConversationAccessRoleDTO
@@ -93,11 +92,8 @@ internal interface ConversationMapper {
     fun fromMigrationModel(conversation: Conversation): ConversationEntity
     fun fromFailedGroupConversationToEntity(conversationId: NetworkQualifiedId): ConversationEntity
     fun verificationStatusToEntity(verificationStatus: Conversation.VerificationStatus): ConversationEntity.VerificationStatus
-    fun verificationStatusFromEntity(verificationStatus: ConversationEntity.VerificationStatus): Conversation.VerificationStatus
     fun legalHoldStatusToEntity(legalHoldStatus: Conversation.LegalHoldStatus): ConversationEntity.LegalHoldStatus
     fun legalHoldStatusFromEntity(legalHoldStatus: ConversationEntity.LegalHoldStatus): Conversation.LegalHoldStatus
-
-    fun fromConversationEntityType(type: ConversationEntity.Type): Conversation.Type
 
     fun fromModelToDAOAccess(accessList: Set<Conversation.Access>): List<ConversationEntity.Access>
     fun fromModelToDAOAccessRole(accessRoleList: Set<Conversation.AccessRole>): List<ConversationEntity.AccessRole>
@@ -125,35 +121,6 @@ internal class ConversationMapperImpl(
         selfUserTeamId: TeamId?,
     ): ConversationEntity = ConversationResponseMapper(selfUserId, idMapper, conversationStatusMapper, receiptModeMapper)
         .fromApiModelToDaoModel(apiModel, mlsGroupState, selfUserTeamId)
-
-    private fun fromConversationViewToEntity(daoModel: ConversationViewEntity): Conversation = with(daoModel) {
-        val lastReadDateEntity = if (type == ConversationEntity.Type.CONNECTION_PENDING) Instant.UNIX_FIRST_DATE
-        else lastReadDate
-        Conversation(
-            id = id.toModel(),
-            name = name,
-            type = type.fromDaoModelToType(),
-            teamId = teamId?.let { TeamId(it) },
-            protocol = protocolInfoMapper.fromEntity(protocolInfo),
-            mutedStatus = conversationStatusMapper.fromMutedStatusDaoModel(mutedStatus),
-            removedBy = removedBy?.let { conversationStatusMapper.fromRemovedByToLogicModel(it) },
-            lastNotificationDate = lastNotificationDate,
-            lastModifiedDate = lastModifiedDate,
-            lastReadDate = lastReadDateEntity,
-            access = accessList.map { it.toDAO() },
-            accessRole = accessRoleList.map { it.toDAO() },
-            creatorId = creatorId,
-            receiptMode = receiptModeMapper.fromEntityToModel(receiptMode),
-            messageTimer = messageTimer?.toDuration(DurationUnit.MILLISECONDS),
-            userMessageTimer = userMessageTimer?.toDuration(DurationUnit.MILLISECONDS),
-            archived = archived,
-            archivedDateTime = archivedDateTime,
-            mlsVerificationStatus = verificationStatusFromEntity(mlsVerificationStatus),
-            proteusVerificationStatus = verificationStatusFromEntity(proteusVerificationStatus),
-            legalHoldStatus = legalHoldStatusFromEntity(legalHoldStatus),
-            adminlessGroupDeletionTimestamp = adminlessGroupDeletionTimestamp,
-        )
-    }
 
     override fun fromApiModel(mlsPublicKeysDTO: MLSPublicKeysDTO?) = mlsPublicKeysDTO?.let {
         MLSPublicKeys(
@@ -184,8 +151,8 @@ internal class ConversationMapperImpl(
             userMessageTimer = userMessageTimer?.toDuration(DurationUnit.MILLISECONDS),
             archived = archived,
             archivedDateTime = archivedDateTime,
-            mlsVerificationStatus = verificationStatusFromEntity(mlsVerificationStatus),
-            proteusVerificationStatus = verificationStatusFromEntity(proteusVerificationStatus),
+            mlsVerificationStatus = mlsVerificationStatus.toModel(),
+            proteusVerificationStatus = proteusVerificationStatus.toModel(),
             legalHoldStatus = legalHoldStatusFromEntity(legalHoldStatus),
             adminlessGroupDeletionTimestamp = adminlessGroupDeletionTimestamp,
         )
@@ -213,8 +180,8 @@ internal class ConversationMapperImpl(
             userMessageTimer = userMessageTimer?.toDuration(DurationUnit.MILLISECONDS),
             archived = archived,
             archivedDateTime = archivedInstant,
-            mlsVerificationStatus = verificationStatusFromEntity(mlsVerificationStatus),
-            proteusVerificationStatus = verificationStatusFromEntity(proteusVerificationStatus),
+            mlsVerificationStatus = mlsVerificationStatus.toModel(),
+            proteusVerificationStatus = proteusVerificationStatus.toModel(),
             legalHoldStatus = legalHoldStatusFromEntity(legalHoldStatus)
         )
     }
@@ -224,12 +191,12 @@ internal class ConversationMapperImpl(
         with(daoModel) {
             when (val conversationType = type) {
                 ConversationEntity.Type.SELF -> {
-                    ConversationDetails.Self(fromConversationViewToEntity(daoModel))
+                    ConversationDetails.Self(fromDaoModel(daoModel))
                 }
 
                 ConversationEntity.Type.ONE_ON_ONE -> {
                     ConversationDetails.OneOne(
-                        conversation = fromConversationViewToEntity(daoModel),
+                        conversation = fromDaoModel(daoModel),
                         otherUser = OtherUser(
                             id = (otherUserId ?: id).toModel(),
                             name = name,
@@ -256,7 +223,7 @@ internal class ConversationMapperImpl(
                 }
 
                 ConversationEntity.Type.CHANNEL -> ConversationDetails.Group.Channel(
-                    conversation = fromConversationViewToEntity(daoModel),
+                    conversation = fromDaoModel(daoModel),
                     isSelfUserMember = isMember,
                     selfRole = selfRole?.let { conversationRoleMapper.fromDAO(it) },
                     isFavorite = isFavorite,
@@ -271,7 +238,7 @@ internal class ConversationMapperImpl(
                 )
 
                 ConversationEntity.Type.MEETING -> ConversationDetails.Group.Meeting(
-                    conversation = fromConversationViewToEntity(daoModel),
+                    conversation = fromDaoModel(daoModel),
                     isSelfUserMember = isMember,
                     selfRole = selfRole?.let { conversationRoleMapper.fromDAO(it) },
                     isFavorite = isFavorite,
@@ -280,7 +247,7 @@ internal class ConversationMapperImpl(
                 )
 
                 ConversationEntity.Type.GROUP -> ConversationDetails.Group.Regular(
-                    conversation = fromConversationViewToEntity(daoModel),
+                    conversation = fromDaoModel(daoModel),
                     isSelfUserMember = isMember,
                     selfRole = selfRole?.let { conversationRoleMapper.fromDAO(it) },
                     isFavorite = isFavorite,
@@ -425,15 +392,6 @@ internal class ConversationMapperImpl(
             }
         }
 
-    override fun toDAOGroupState(groupState: Conversation.ProtocolInfo.MLSCapable.GroupState): GroupState =
-        when (groupState) {
-            Conversation.ProtocolInfo.MLSCapable.GroupState.ESTABLISHED -> GroupState.ESTABLISHED
-            Conversation.ProtocolInfo.MLSCapable.GroupState.PENDING_JOIN -> GroupState.PENDING_JOIN
-            Conversation.ProtocolInfo.MLSCapable.GroupState.PENDING_WELCOME_MESSAGE -> GroupState.PENDING_WELCOME_MESSAGE
-            Conversation.ProtocolInfo.MLSCapable.GroupState.PENDING_CREATION -> GroupState.PENDING_CREATION
-            Conversation.ProtocolInfo.MLSCapable.GroupState.PENDING_AFTER_RESET -> GroupState.PENDING_AFTER_RESET
-        }
-
     override fun toDAOProposalTimer(proposalTimer: ProposalTimer): ProposalTimerEntity =
         ProposalTimerEntity(idMapper.toGroupIDEntity(proposalTimer.groupID), proposalTimer.timestamp)
 
@@ -553,9 +511,6 @@ internal class ConversationMapperImpl(
         historySharingRetentionSeconds = 0, // We can have no history sharing when they're failed.
     )
 
-    override fun verificationStatusFromEntity(verificationStatus: ConversationEntity.VerificationStatus) =
-        Conversation.VerificationStatus.valueOf(verificationStatus.name)
-
     override fun verificationStatusToEntity(verificationStatus: Conversation.VerificationStatus) =
         ConversationEntity.VerificationStatus.valueOf(verificationStatus.name)
 
@@ -572,10 +527,6 @@ internal class ConversationMapperImpl(
             ConversationEntity.LegalHoldStatus.DEGRADED -> Conversation.LegalHoldStatus.DEGRADED
             ConversationEntity.LegalHoldStatus.DISABLED -> Conversation.LegalHoldStatus.DISABLED
         }
-
-    override fun fromConversationEntityType(type: ConversationEntity.Type): Conversation.Type {
-        return type.fromDaoModelToType()
-    }
 
     override fun fromModelToDAOAccess(accessList: Set<Conversation.Access>): List<ConversationEntity.Access> =
         accessList.map { it.toDAO() }

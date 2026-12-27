@@ -55,9 +55,6 @@ internal class TypingIndicatorSenderHandlerImpl(
     private val outgoingStoppedQueueTypingEvents = mutableMapOf<ConversationId, Unit>()
     private val typingIndicatorTimeoutInSeconds = 10.toDuration(DurationUnit.SECONDS)
 
-    /**
-     * Sends a stopping event and removes it from the 'queue'.
-     */
     override fun sendStoppingEvent(conversationId: ConversationId) {
         launch {
             outgoingStoppedQueueTypingEventsMutex.withLock {
@@ -70,9 +67,6 @@ internal class TypingIndicatorSenderHandlerImpl(
         }
     }
 
-    /**
-     * Sends a started event and enqueues a stopping event if sent successfully.
-     */
     override fun sendStartedAndEnqueueStoppingEvent(conversationId: ConversationId) {
         launch {
             val (_, isStartedSent) = outgoingStoppedQueueTypingEventsMutex.withLock {

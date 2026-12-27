@@ -27,7 +27,6 @@ import com.wire.kalium.logic.data.session.SessionRepository
  *
  * @see [GetAllSessionsResult.Success.sessions]
  */
-// todo(interface). extract interface for use case
 public class GetSessionsUseCase internal constructor(
     private val sessionRepository: SessionRepository
 ) {

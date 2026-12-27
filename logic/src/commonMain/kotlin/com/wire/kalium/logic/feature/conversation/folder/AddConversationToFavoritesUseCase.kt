@@ -32,7 +32,6 @@ import kotlinx.coroutines.withContext
  */
 public interface AddConversationToFavoritesUseCase {
     /**
-     * @param conversationId the id of the conversation
      * @return the [Result] indicating a successful operation, otherwise a [CoreFailure]
      */
     public suspend operator fun invoke(conversationId: ConversationId): Result

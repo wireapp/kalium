@@ -26,10 +26,6 @@ import kotlinx.coroutines.flow.Flow
  * This use case is responsible for retrieving the current user and his/her team.
  */
 public interface ObserveSelfUserWithTeamUseCase {
-
-    /**
-     * @return a [Flow] of Pair, where [Pair.first] is the current user [SelfUser] and [Pair.second] is the Team of the current User [Team]
-     */
     public suspend operator fun invoke(): Flow<Pair<SelfUser, Team?>>
 
 }

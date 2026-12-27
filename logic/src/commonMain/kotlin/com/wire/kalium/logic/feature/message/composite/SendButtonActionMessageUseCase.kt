@@ -32,7 +32,6 @@ import com.wire.kalium.messaging.sending.MessageSender
 import kotlin.time.Clock
 import kotlin.uuid.Uuid
 
-// todo(interface). extract interface for use case
 public class SendButtonActionMessageUseCase internal constructor(
     private val messageSender: MessageSender,
     private val compositeMessageRepository: CompositeMessageRepository,

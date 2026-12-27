@@ -41,7 +41,6 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
-// TODO(testing): create unit test
 internal class OnSFTRequest(
     private val handle: Deferred<Handle>,
     private val calling: Calling,

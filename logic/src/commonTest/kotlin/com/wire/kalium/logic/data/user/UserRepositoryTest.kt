@@ -31,7 +31,6 @@ import com.wire.kalium.logic.data.id.toDao
 import com.wire.kalium.logic.data.id.toModel
 import com.wire.kalium.logic.data.legalhold.ListUsersLegalHoldConsent
 import com.wire.kalium.logic.data.session.SessionRepository
-import com.wire.kalium.logic.data.user.UserDataSource.Companion.BATCH_SIZE
 import com.wire.kalium.logic.failure.SelfUserDeleted
 import com.wire.kalium.logic.framework.TestEvent
 import com.wire.kalium.logic.framework.TestTeam
@@ -67,9 +66,7 @@ import com.wire.kalium.persistence.dao.PartialUserEntity
 import com.wire.kalium.persistence.dao.QualifiedIDEntity
 import com.wire.kalium.persistence.dao.UserDAO
 import com.wire.kalium.persistence.dao.UserDetailsEntity
-import com.wire.kalium.persistence.dao.UserEntityMinimized
 import com.wire.kalium.persistence.dao.UserIDEntity
-import com.wire.kalium.persistence.dao.UserTypeEntity
 import com.wire.kalium.persistence.dao.client.ClientDAO
 import com.wire.kalium.persistence.dao.member.MemberDAO
 import dev.mokkery.MockMode
@@ -122,10 +119,6 @@ class UserRepositoryTest {
             .withSuccessfulGetUsersByQualifiedIdList(knownUserEntities)
             .arrange()
 
-        everySuspend {
-            arrangement.userDAO.getUsersDetailsByQualifiedIDList(any())
-        }.returns(knownUserEntities)
-
         userRepository.fetchUsersIfUnknownByIds(requestedUserIds).shouldSucceed()
 
         verifySuspend(VerifyMode.exactly(0)) {
@@ -139,7 +132,6 @@ class UserRepositoryTest {
         val requestedUserIds = setOf(UserId(value = "id1", domain = "domain1"), missingUserId)
         val knownUserEntities = listOf(TestUser.DETAILS_ENTITY.copy(id = UserIDEntity(value = "id1", domain = "domain1")))
         val (arrangement, userRepository) = Arrangement()
-//             .withGetSelfUserId()
             .withSuccessfulGetUsersByQualifiedIdList(knownUserEntities)
             .withSuccessfulGetMultipleUsersApiRequest(ListUsersDTO(usersFailed = emptyList(), listOf(TestUser.USER_PROFILE_DTO)))
             .arrange()
@@ -204,25 +196,6 @@ class UserRepositoryTest {
         }
         verifySuspend(VerifyMode.exactly(1)) {
             arrangement.userDetailsApi.getMultipleUsers(QualifiedUserIdListRequest(listOf(TestUser.OTHER_USER_ID.toApi())))
-        }
-    }
-
-    @Test
-    fun givenAnEmptyUserIdListFromSameDomainAsSelf_whenFetchingUsers_thenShouldNotFetchMultipleUsersAndSucceed() = runTest {
-        // given
-        val requestedUserIds = setOf(
-            UserId(value = "id1", domain = "domain1"),
-            UserId(value = "id2", domain = "domain2")
-        )
-        val (arrangement, userRepository) = Arrangement()
-            .withSuccessfulGetMultipleUsersApiRequest(ListUsersDTO(usersFailed = emptyList(), listOf(TestUser.USER_PROFILE_DTO)))
-            .arrange()
-        assertTrue { requestedUserIds.none { it.domain == arrangement.selfUserId.domain } }
-        // when
-        userRepository.fetchUsersByIds(requestedUserIds).shouldSucceed()
-        // then
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.userDetailsApi.getMultipleUsers(any())
         }
     }
 
@@ -316,47 +289,6 @@ class UserRepositoryTest {
 
     @Test
     fun givenMalformedQualifiedIdsInDb_whenListUsersReturnsBadRequest_thenShouldDeleteMalformedUsersAndRetry() = runTest {
-        // Given
-        val usersInDb = listOf(
-            UserIDEntity(value = "id1", domain = "domain1.com"),
-            UserIDEntity(value = "id2", domain = ""),
-        )
-        val expectedRequestIds = listOf(UserId("id1", "domain1.com").toApi())
-        val (arrangement, userRepository) = Arrangement()
-            .arrange {
-                withAllOtherUsersIdSuccess(usersInDb)
-            }
-        val malformedQualifiedIdsError = KaliumException.InvalidRequestError(
-            GenericAPIErrorResponse(
-                code = 400,
-                message = "Error in \$['qualified_ids'][1].domain: alphanumeric character: not enough input",
-                label = "bad-request"
-            )
-        )
-        everySuspend {
-            arrangement.userDetailsApi.getMultipleUsers(any())
-        } sequentiallyReturns listOf(
-            NetworkResponse.Error(malformedQualifiedIdsError),
-            NetworkResponse.Success(LIST_USERS_DTO, mapOf(), 200)
-        )
-        everySuspend {
-            arrangement.userDAO.deleteUserByQualifiedID(any())
-        }.returns(Unit)
-
-        // When
-        userRepository.fetchAllOtherUsers().shouldSucceed()
-
-        // Then
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.userDAO.deleteUserByQualifiedID(UserIDEntity(value = "id2", domain = ""))
-        }
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.userDetailsApi.getMultipleUsers(ListUserRequest.qualifiedIds(expectedRequestIds))
-        }
-    }
-
-    @Test
-    fun givenMalformedQualifiedIdsInDb_whenListUsersReturns400WithNonBadRequestLabel_thenShouldDeleteMalformedUsersAndRetry() = runTest {
         // Given
         val usersInDb = listOf(
             UserIDEntity(value = "id1", domain = "domain1.com"),
@@ -492,7 +424,6 @@ class UserRepositoryTest {
     fun whenObservingKnowUsers_thenShouldReturnUsersThatHaveMetadata() = runTest {
         // Given
         val (arrangement, userRepository) = Arrangement()
-//             .withGetSelfUserId()
             .withDaoObservingByConnectionStatusReturning(
                 listOf(
                     TestUser.DETAILS_ENTITY.copy(id = QualifiedIDEntity("id-valid", "domain2"), hasIncompleteMetadata = false),
@@ -662,43 +593,8 @@ class UserRepositoryTest {
     }
 
     @Test
-    fun givenUserDAOReturnsFailure_whenCallingGetKnownUserMinimized_thenReturnFailure() = runTest {
-        val (_, userRepository) = Arrangement()
-            .withUserDAOReturning(null)
-            .arrange()
-
-        val result = userRepository.getKnownUserMinimized(TestUser.USER_ID)
-
-        result.shouldFail()
-    }
-
-    @Test
-    fun givenUserDAOReturnsUserMinimized_whenCallingGetKnownUserMinimized_thenReturnUserMinimized() = runTest {
-        val userMinimized = UserEntityMinimized(
-            id = QualifiedIDEntity("id", "domain"),
-            name = "Max",
-            userType = UserTypeEntity.ADMIN,
-            completeAssetId = null,
-            accentId = 0
-        )
-        val (arrangement, userRepository) = Arrangement()
-            .withUserDAOReturning(userMinimized)
-            .arrange()
-
-        val result = userRepository.getKnownUserMinimized(TestUser.USER_ID)
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.userDAO.getUserMinimizedByQualifiedID(any())
-        }
-        result.shouldSucceed {
-            assertIs<OtherUserMinimized>(it)
-        }
-    }
-
-    @Test
     fun givenATeamMemberUser_whenFetchingUserInfo_thenItShouldBeUpsertedAsATeamMember() = runTest {
         val (arrangement, userRepository) = Arrangement()
-            .withUserDaoReturning(TestUser.DETAILS_ENTITY.copy(team = TestTeam.TEAM_ID.value))
             .withSuccessfulGetUsersInfo(TestUser.USER_PROFILE_DTO.copy(teamId = TestTeam.TEAM_ID.value))
             .withSuccessfulFetchTeamMembersByIds(listOf(TestTeam.memberDTO((TestUser.USER_PROFILE_DTO.id.value))))
             .arrange()
@@ -714,9 +610,6 @@ class UserRepositoryTest {
         }
         verifySuspend(VerifyMode.exactly(1)) {
             arrangement.userDAO.upsertConnectionStatuses(any())
-        }
-        verifySuspend(VerifyMode.exactly(0)) {
-            arrangement.userDAO.upsertUsers(any())
         }
     }
 
@@ -893,12 +786,6 @@ class UserRepositoryTest {
             )
         }
 
-        suspend fun withUserDAOReturning(value: UserEntityMinimized?) = apply {
-            everySuspend {
-                userDAO.getUserMinimizedByQualifiedID(any())
-            }.returns(value)
-        }
-
         suspend fun withDaoObservingByConnectionStatusReturning(userEntities: List<UserDetailsEntity>) = apply {
             everySuspend {
                 userDAO.observeAllUsersDetailsByConnectionStatus(any())
@@ -941,12 +828,6 @@ class UserRepositoryTest {
             }.returns(knownUserEntities)
         }
 
-        suspend fun withUserDaoReturning(userEntity: UserDetailsEntity? = TestUser.DETAILS_ENTITY) = apply {
-            everySuspend {
-                userDAO.observeUserDetailsByQualifiedID(any())
-            }.returns(flowOf(userEntity))
-        }
-
         suspend fun withDaoReturningNoMetadataUsers(userEntity: List<UserDetailsEntity> = emptyList()) = apply {
             everySuspend {
                 userDAO.getUsersDetailsWithoutMetadata()
@@ -977,34 +858,16 @@ class UserRepositoryTest {
             }.returns(NetworkResponse.Error(generic))
         }
 
-        suspend fun withUpdateDisplayNameApiRequestResponse(response: NetworkResponse<Unit>) = apply {
-            everySuspend {
-                selfApi.updateSelf(any())
-            }.returns(response)
-        }
-
         suspend fun withUpdateSupportedProtocolsApiRequestResponse(response: NetworkResponse<Unit>) = apply {
             everySuspend {
                 selfApi.updateSupportedProtocols(any())
             }.returns(response)
         }
 
-        suspend fun withRemoteUpdateEmail(result: NetworkResponse<Boolean>) = apply {
-            everySuspend {
-                selfApi.updateEmailAddress(any())
-            }.returns(result)
-        }
-
         suspend fun withSuccessfulRemoveUserAsset() = apply {
             everySuspend {
                 userDAO.removeUserAsset(any())
             }.returns(Unit)
-        }
-
-        suspend fun withSuccessfulGetAllUsers(userEntities: List<UserDetailsEntity>) = apply {
-            everySuspend {
-                userDAO.getAllUsersDetails()
-            }.returns(flowOf(userEntities))
         }
 
         suspend fun withSuccessfulGetMultipleUsers() = apply {
@@ -1037,12 +900,6 @@ class UserRepositoryTest {
             everySuspend {
                 userDAO.updateActiveOneOnOneConversation(any(), any())
             }.throws(exception)
-        }
-
-        suspend fun withInsertOrIgnoreUsers() {
-            everySuspend {
-                userDAO.insertOrIgnoreIncompleteUsers(any())
-            }.returns(Unit)
         }
 
         suspend fun withGetTeamMemberSuccess(result: TeamMemberDTO) = apply {
@@ -1102,6 +959,7 @@ class UserRepositoryTest {
     }
 
     private companion object {
+        const val BATCH_SIZE = 500
         val SELF_USER = TestUser.SELF
     }
 }

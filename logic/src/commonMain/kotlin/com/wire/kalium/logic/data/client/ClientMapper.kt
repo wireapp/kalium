@@ -124,23 +124,6 @@ internal class ClientMapper(
     internal fun toInsertClientParam(client: ClientDTO, userIdDTO: UserIdDTO): InsertClientParam =
         client.selfClientParameters(UserId(userIdDTO.value, userIdDTO.domain))
 
-    internal fun toInsertClientParam(userId: UserId, clientId: List<ClientId>): List<InsertClientParam> =
-        clientId.map {
-            InsertClientParam(
-                userId = userId.toDao(),
-                id = it.value,
-                deviceType = null,
-                clientType = null,
-                label = null,
-                model = null,
-                registrationDate = null,
-                lastActive = null,
-                mlsPublicKeys = null,
-                isMLSCapable = false,
-                isAsyncNotificationsCapable = false
-            )
-        }
-
     internal fun toInsertClientParam(userId: UserId, event: Event.User.NewClient): InsertClientParam =
         event.client.newClientParameters(userId)
 
@@ -162,17 +145,6 @@ internal class ClientMapper(
         is ClientCapability.Unknown -> ClientCapabilityDTO.Unknown(clientCapability.name)
     }
 
-    private fun fromClientCapabilityDTO(clientCapabilityDTO: ClientCapabilityDTO): ClientCapability = when (clientCapabilityDTO) {
-        ClientCapabilityDTO.LegalHoldImplicitConsent -> ClientCapability.LegalHoldImplicitConsent
-        ClientCapabilityDTO.ConsumableNotifications -> ClientCapability.ConsumableNotifications
-        is ClientCapabilityDTO.Unknown -> ClientCapability.Unknown(clientCapabilityDTO.name)
-    }
-
-    internal fun fromOtherUsersClientsDTO(otherUsersClients: List<ClientEntity>): List<OtherUserClient> =
-        otherUsersClients.map {
-            OtherUserClient(fromDeviceTypeEntity(it.deviceType), it.id, it.isValid, it.isProteusVerified)
-        }
-
     private fun toDeviceTypeDTO(deviceType: DeviceType): DeviceTypeDTO = when (deviceType) {
         DeviceType.Phone -> DeviceTypeDTO.Phone
         DeviceType.Tablet -> DeviceTypeDTO.Tablet
@@ -189,8 +161,6 @@ internal class ClientMapper(
         DeviceTypeEntity.Unknown, null -> DeviceType.Unknown
     }
 
-    internal fun toDeviceTypeEntity(deviceTypeEntity: DeviceType): DeviceTypeEntity = deviceTypeEntity.toDeviceEntity()
-
     internal fun toDeviceTypeEntity(deviceTypeDTO: DeviceTypeDTO): DeviceTypeEntity = when (deviceTypeDTO) {
         DeviceTypeDTO.Phone -> DeviceTypeEntity.Phone
         DeviceTypeDTO.Tablet -> DeviceTypeEntity.Tablet
@@ -198,13 +168,4 @@ internal class ClientMapper(
         DeviceTypeDTO.LegalHold -> DeviceTypeEntity.LegalHold
         DeviceTypeDTO.Unknown -> DeviceTypeEntity.Unknown
     }
-
-    internal fun toClientTypeEntity(clientTypeDTO: ClientTypeDTO): ClientTypeEntity = when (clientTypeDTO) {
-        ClientTypeDTO.Temporary -> ClientTypeEntity.Temporary
-        ClientTypeDTO.Permanent -> ClientTypeEntity.Permanent
-        ClientTypeDTO.LegalHold -> ClientTypeEntity.LegalHold
-    }
-
-    internal fun toClientTypeEntity(clientType: ClientType): ClientTypeEntity = clientType.toClientEntity()
-
 }

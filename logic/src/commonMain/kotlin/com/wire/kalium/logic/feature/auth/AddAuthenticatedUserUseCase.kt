@@ -37,7 +37,6 @@ import com.wire.kalium.persistence.daokaliumdb.ServerConfigurationDAO
  * Adds an authenticated user to the session
  * In case of the new session having a different server configurations, the new session should not be added
  */
-// todo(interface). extract interface for use case
 public class AddAuthenticatedUserUseCase internal constructor(
     private val sessionRepository: SessionRepository,
     private val serverConfigurationDAO: ServerConfigurationDAO,

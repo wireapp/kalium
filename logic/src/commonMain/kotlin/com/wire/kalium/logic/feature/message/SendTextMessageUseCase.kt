@@ -64,7 +64,6 @@ import kotlin.uuid.Uuid
  * @sample samples.logic.MessageUseCases.sendingBasicTextMessage
  * @sample samples.logic.MessageUseCases.sendingTextMessageWithMentions
  */
-// todo(interface). extract interface for use case
 @Suppress("LongParameterList")
 public class SendTextMessageUseCase internal constructor(
     private val persistMessage: PersistMessageUseCase,

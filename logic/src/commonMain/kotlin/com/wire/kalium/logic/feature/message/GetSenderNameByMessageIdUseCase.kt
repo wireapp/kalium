@@ -30,7 +30,6 @@ import kotlinx.coroutines.withContext
  * Provides a way to get a name of user that sent a message
  * using its [ConversationId] and message ID coordinates.
  */
-// todo(interface). extract interface for use case
 public class GetSenderNameByMessageIdUseCase internal constructor(
     private val messageRepository: MessageRepository,
     private val dispatchers: KaliumDispatcher = KaliumDispatcherImpl

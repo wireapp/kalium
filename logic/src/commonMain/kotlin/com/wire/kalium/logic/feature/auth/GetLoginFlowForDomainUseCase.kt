@@ -50,8 +50,7 @@ public interface GetLoginFlowForDomainUseCase {
 internal fun GetLoginFlowForDomainUseCase(
     loginRepository: LoginRepository,
     ssoLoginRepository: SSOLoginRepository,
-    customServerConfigRepository: CustomServerConfigRepository,
-    mapper: LoginRedirectMapper = LoginRedirectMapperImpl
+    customServerConfigRepository: CustomServerConfigRepository
 ) = object : GetLoginFlowForDomainUseCase {
     override suspend fun invoke(email: String): EnterpriseLoginResult {
         logger.d("Get SSO code by email")
@@ -108,15 +107,16 @@ internal fun GetLoginFlowForDomainUseCase(
 
     private suspend fun LoginDomainPath.mapLoginPathToResult(): EnterpriseLoginResult {
         return when (this) {
-            is LoginDomainPath.Default,
-            is LoginDomainPath.ExistingAccountWithClaimedDomain,
-            is LoginDomainPath.NoRegistration,
-            is LoginDomainPath.SSO -> EnterpriseLoginResult.Success(mapper.fromModelToResult(this))
+            is LoginDomainPath.Default -> EnterpriseLoginResult.Success(LoginRedirectPath.Default)
+            is LoginDomainPath.ExistingAccountWithClaimedDomain ->
+                EnterpriseLoginResult.Success(LoginRedirectPath.ExistingAccountWithClaimedDomain(domain))
+            is LoginDomainPath.NoRegistration -> EnterpriseLoginResult.Success(LoginRedirectPath.NoRegistration)
+            is LoginDomainPath.SSO -> EnterpriseLoginResult.Success(LoginRedirectPath.SSO(ssoCode))
 
             is LoginDomainPath.CustomBackend -> {
                 loginRepository.fetchDomainRedirectCustomBackendConfig(backendConfigUrl)
                     .flatMap {
-                        customServerConfigRepository.fetchRemoteConfig(it.configJsonUrl)
+                        customServerConfigRepository.fetchRemoteConfig(it)
                     }.fold({
                         it.mapFailure().also {
                             logger.logStructuredJson(
@@ -126,7 +126,7 @@ internal fun GetLoginFlowForDomainUseCase(
                             )
                         }
                     }, {
-                        EnterpriseLoginResult.Success(mapper.fromModelToCustomBackendResult(this, it))
+                        EnterpriseLoginResult.Success(LoginRedirectPath.CustomBackend(it))
                     })
             }
         }
@@ -170,10 +170,6 @@ private sealed interface SSOCodeLoginFlowResult {
     data object FallbackToDomainRegistration : SSOCodeLoginFlowResult
 }
 
-/**
- * Result of the [GetLoginFlowForDomainUseCase].
- * Indicating error cases or the actual login path for the domain.
- */
 public sealed interface EnterpriseLoginResult {
     public sealed class Failure : EnterpriseLoginResult {
 
@@ -188,9 +184,6 @@ public sealed interface EnterpriseLoginResult {
             }
         }
 
-        /**
-         * Generic failure case.
-         */
         public data class Generic(val coreFailure: CoreFailure) : Failure() {
             override fun toLogString(): String {
                 return "Generic"
@@ -198,9 +191,6 @@ public sealed interface EnterpriseLoginResult {
         }
     }
 
-    /**
-     * Enterprise Login is supported for the domain.
-     */
     public data class Success(val loginRedirectPath: LoginRedirectPath) : EnterpriseLoginResult
 }
 

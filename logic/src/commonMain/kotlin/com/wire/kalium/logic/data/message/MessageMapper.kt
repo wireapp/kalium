@@ -21,11 +21,8 @@ package com.wire.kalium.logic.data.message
 import com.wire.kalium.logic.data.notification.NotificationMessageKind
 import com.wire.kalium.logic.data.notification.classifyNotificationMessage
 import com.wire.kalium.logic.data.asset.AssetMessage
-import com.wire.kalium.logic.data.asset.toDao
 import com.wire.kalium.logic.data.asset.toModel
-import com.wire.kalium.logic.data.conversation.toDao
 import com.wire.kalium.logic.data.conversation.toModel
-import com.wire.kalium.logic.data.id.toDao
 import com.wire.kalium.logic.data.id.toModel
 import com.wire.kalium.logic.data.message.attachment.MessageAttachmentMapper
 import com.wire.kalium.logic.data.message.attachment.toModel
@@ -338,14 +335,6 @@ internal fun AssetTypeEntity.toModel(): AssetType = when (this) {
     AssetTypeEntity.VIDEO -> AssetType.VIDEO
     AssetTypeEntity.AUDIO -> AssetType.AUDIO
     AssetTypeEntity.GENERIC_ASSET -> AssetType.GENERIC_ASSET
-}
-
-internal fun MessageAssetStatus.toDao(): MessageAssetStatusEntity {
-    return MessageAssetStatusEntity(
-        id = id,
-        conversationId = conversationId.toDao(),
-        transferStatus = transferStatus.toDao()
-    )
 }
 
 internal fun MessageAssetStatusEntity.toModel(): MessageAssetStatus {

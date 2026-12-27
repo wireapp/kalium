@@ -46,7 +46,6 @@ import kotlin.uuid.Uuid
 /**
  * Edits a multipart message
  */
-// todo(interface). extract interface for use case
 @Suppress("LongParameterList")
 public class SendEditMultipartMessageUseCase internal constructor(
     private val messageRepository: MessageRepository,

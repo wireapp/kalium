@@ -23,11 +23,9 @@ import com.wire.kalium.logic.configuration.server.ApiVersionMapperImpl
 import com.wire.kalium.logic.configuration.server.ServerConfigMapper
 import com.wire.kalium.logic.configuration.server.ServerConfigMapperImpl
 import com.wire.kalium.logic.data.app.AppMapper
-import com.wire.kalium.logic.data.app.AppMapperImpl
 import com.wire.kalium.logic.data.asset.AssetMapper
 import com.wire.kalium.logic.data.asset.AssetMapperImpl
 import com.wire.kalium.logic.data.auth.DomainRegistrationMapper
-import com.wire.kalium.logic.data.auth.DomainRegistrationMapperImpl
 import com.wire.kalium.logic.data.call.mapper.CallMapper
 import com.wire.kalium.logic.data.call.mapper.CallMapperImpl
 import com.wire.kalium.logic.data.client.ClientMapper
@@ -41,8 +39,6 @@ import com.wire.kalium.logic.data.conversation.ConversationRoleMapper
 import com.wire.kalium.logic.data.conversation.ConversationRoleMapperImpl
 import com.wire.kalium.logic.data.conversation.ConversationStatusMapper
 import com.wire.kalium.logic.data.conversation.ConversationStatusMapperImpl
-import com.wire.kalium.logic.data.conversation.LegalHoldStatusMapper
-import com.wire.kalium.logic.data.conversation.LegalHoldStatusMapperImpl
 import com.wire.kalium.logic.data.conversation.MLSCommitBundleMapper
 import com.wire.kalium.logic.data.conversation.MLSCommitBundleMapperImpl
 import com.wire.kalium.logic.data.conversation.MemberMapper
@@ -82,8 +78,6 @@ import com.wire.kalium.logic.data.message.receipt.ReceiptsMapperImpl
 import com.wire.kalium.logic.data.mlspublickeys.MLSPublicKeysMapper
 import com.wire.kalium.logic.data.mlspublickeys.MLSPublicKeysMapperImpl
 import com.wire.kalium.logic.data.notification.LocalNotificationMessageMapper
-import com.wire.kalium.logic.data.notification.LocalNotificationMessageMapperImpl
-import com.wire.kalium.logic.data.prekey.PreKeyListMapper
 import com.wire.kalium.logic.data.prekey.PreKeyMapper
 import com.wire.kalium.logic.data.prekey.PreKeyMapperImpl
 import com.wire.kalium.logic.data.service.ServiceMapper
@@ -91,11 +85,8 @@ import com.wire.kalium.logic.data.session.SessionMapper
 import com.wire.kalium.logic.data.session.SessionMapperImpl
 import com.wire.kalium.logic.data.session.SessionRepository
 import com.wire.kalium.logic.data.team.TeamMapper
-import com.wire.kalium.logic.data.team.TeamMapperImpl
 import com.wire.kalium.logic.data.user.AvailabilityStatusMapper
 import com.wire.kalium.logic.data.user.AvailabilityStatusMapperImpl
-import com.wire.kalium.logic.data.user.ConnectionStateMapper
-import com.wire.kalium.logic.data.user.ConnectionStateMapperImpl
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.data.user.UserMapper
 import com.wire.kalium.logic.data.user.UserMapperImpl
@@ -111,19 +102,18 @@ internal object MapperProvider {
     fun serverConfigMapper(): ServerConfigMapper = ServerConfigMapperImpl(apiVersionMapper())
     fun sessionMapper(): SessionMapper = SessionMapperImpl()
     fun availabilityStatusMapper(): AvailabilityStatusMapper = AvailabilityStatusMapperImpl()
-    fun connectionStateMapper(): ConnectionStateMapper = ConnectionStateMapperImpl()
     fun userMapper(): UserMapper = UserMapperImpl()
 
     fun userTypeMapper(): DomainUserTypeMapper = DomainUserTypeMapperImpl()
     fun reactionsMapper(): ReactionsMapper = ReactionsMapperImpl(domainUserTypeMapper = userTypeMapper())
     fun receiptsMapper(): ReceiptsMapper = ReceiptsMapperImpl(domainUserTypeMapper = userTypeMapper())
-    fun teamMapper(): TeamMapper = TeamMapperImpl()
+    fun teamMapper(): TeamMapper = TeamMapper()
     fun messageMapper(selfUserId: UserId): MessageMapper = MessageMapperImpl(
         selfUserId = selfUserId
     )
 
     fun memberMapper(): MemberMapper = MemberMapperImpl(idMapper(), conversationRoleMapper())
-    fun appMapper(): AppMapper = AppMapperImpl()
+    fun appMapper(): AppMapper = AppMapper()
     fun conversationMapper(selfUserId: UserId): ConversationMapper =
         ConversationMapperImpl(
             selfUserId,
@@ -154,7 +144,6 @@ internal object MapperProvider {
     fun attachmentsMapper(): MessageAttachmentMapper = MessageAttachmentMapperImpl()
 
     fun preyKeyMapper(): PreKeyMapper = PreKeyMapperImpl()
-    fun preKeyListMapper(): PreKeyListMapper = PreKeyListMapper(preyKeyMapper())
     fun clientMapper(): ClientMapper = ClientMapper(preyKeyMapper())
     fun conversationStatusMapper(): ConversationStatusMapper = ConversationStatusMapperImpl(idMapper())
     fun protoContentMapper(selfUserId: UserId): ProtoContentMapper = ProtoContentMapperImpl(selfUserId = selfUserId)
@@ -162,7 +151,7 @@ internal object MapperProvider {
     fun callMapper(selfUserId: UserId): CallMapper = CallMapperImpl(qualifiedIdMapper(selfUserId))
     fun connectionStatusMapper(): ConnectionStatusMapper = ConnectionStatusMapperImpl()
     fun featureConfigMapper(): FeatureConfigMapper = FeatureConfigMapperImpl()
-    fun localNotificationMessageMapper(): LocalNotificationMessageMapper = LocalNotificationMessageMapperImpl()
+    fun localNotificationMessageMapper(): LocalNotificationMessageMapper = LocalNotificationMessageMapper()
     fun connectionMapper(): ConnectionMapper = ConnectionMapperImpl()
     fun userTypeEntityMapper(): UserEntityTypeMapper = UserEntityTypeMapperImpl()
     fun federatedIdMapper(
@@ -179,7 +168,6 @@ internal object MapperProvider {
     fun receiptModeMapper(): ReceiptModeMapper = ReceiptModeMapperImpl()
     fun sendMessagePartialFailureMapper(): SendMessagePartialFailureMapper = SendMessagePartialFailureMapperImpl()
     fun serviceMapper(): ServiceMapper = ServiceMapper()
-    fun legalHoldStatusMapper(): LegalHoldStatusMapper = LegalHoldStatusMapperImpl
-    fun domainRegistrationMapper(): DomainRegistrationMapper = DomainRegistrationMapperImpl
+    fun domainRegistrationMapper(): DomainRegistrationMapper = DomainRegistrationMapper
     fun meetingMapper(): MeetingMapper = MeetingMapperImpl(idMapper())
 }
