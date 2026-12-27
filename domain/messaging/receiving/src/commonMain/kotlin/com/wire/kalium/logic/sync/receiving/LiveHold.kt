@@ -41,11 +41,9 @@ data class HeldResult<T>(val value: T, val started: CatchUpOutcome, val closed: 
  * Keeps a short-lived process's account live while it works (ADR 12), for example while a share
  * extension sends. The WebSocket stays open and stores the events it receives while the work runs; the
  * backend sends no push for them, so the holder must process them and present what they owe before it
- * releases the account. As in the app's incremental sync, the work needs the socket: pages are fetched only
- * once it is open, so no event falls between a page and the socket, and when it does not reach live the
- * work learns so and must not send. Like the Android app's one-shot sync, nothing is paged after the socket
- * closes: a frame it delivered but had not stored got no push and is not alerted until the next sync
- * stores it (ADR 11). The host must hold the account and must not run other sync on it.
+ * releases the account. When the socket does not reach live, the work learns so and must not send. Paging
+ * and frames lost at close are as in [NotificationCatchUp]. The host must hold the account and must not run
+ * other sync on it.
  */
 class LiveHold(
     private val ingestion: EventIngestion,

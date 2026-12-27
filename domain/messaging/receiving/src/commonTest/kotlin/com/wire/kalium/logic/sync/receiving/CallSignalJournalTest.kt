@@ -589,17 +589,7 @@ class CallSignalJournalTest {
         }
     }
 
-    private fun conversation() = ConversationEntity(
-        id = CONVERSATION, name = "Conversation", type = ConversationEntity.Type.ONE_ON_ONE,
-        teamId = null, protocolInfo = ConversationEntity.ProtocolInfo.Proteus, creatorId = SENDER.value,
-        lastNotificationDate = null, lastModifiedDate = Instant.DISTANT_PAST, lastReadDate = Instant.DISTANT_PAST,
-        access = emptyList(), accessRole = emptyList(), receiptMode = ConversationEntity.ReceiptMode.DISABLED,
-        messageTimer = null, userMessageTimer = null, archived = false, archivedInstant = null,
-        mlsVerificationStatus = ConversationEntity.VerificationStatus.NOT_VERIFIED,
-        proteusVerificationStatus = ConversationEntity.VerificationStatus.NOT_VERIFIED,
-        legalHoldStatus = ConversationEntity.LegalHoldStatus.DISABLED, channelAccess = null, channelAddPermission = null,
-        wireCell = null, historySharingRetentionSeconds = 0,
-    )
+    private fun conversation() = testConversation(CONVERSATION, creatorId = SENDER.value)
 
     private companion object {
         val SELF = QualifiedIDEntity("self", "example.com")

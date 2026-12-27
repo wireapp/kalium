@@ -36,7 +36,7 @@ import kotlin.test.assertTrue
 class RenameNodeUseCaseTest {
 
     @Test
-    fun givenRepository_whenUseCaseIsCalled_thenInvokeMoveNodeWithSpecificParamsForRenamingOnce() = runTest {
+    fun givenRepository_whenRenameIsSuccess_thenNodeIsRenamedOnceAndRemotePathInDatabaseIsUpdated() = runTest {
         val (arrangement, useCase) = Arrangement()
             .withSuccessPreCheck()
             .withSuccessRename()
@@ -55,21 +55,6 @@ class RenameNodeUseCaseTest {
                 targetPath = ("somePath/newName.jpg")
             )
         }
-    }
-
-    @Test
-    fun givenRepository_whenRenameIsSuccess_thenRemotePathInDatabaseIsUpdated() = runTest {
-        val (arrangement, useCase) = Arrangement()
-            .withSuccessPreCheck()
-            .withSuccessRename()
-            .arrange()
-
-        useCase.invoke(
-            uuid = "uuid",
-            path = "somePath/someFile.txt",
-            newName = "newName.jpg"
-        )
-
         verifySuspend(VerifyMode.exactly(1)) {
             arrangement.attachmentsRepository.updateAssetPath(
                 assetId = ("uuid"),

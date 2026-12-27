@@ -185,21 +185,6 @@ class ShareOutboxTest {
     }
 
     @Test
-    fun aConversationTheAppNoLongerSendsToStoresNothing() = runTest {
-        withDatabase { database ->
-            seed(database)
-            val id = outbox.handOff(request(PHOTO, conversation = "left"), listOf(file("photo")))
-
-            val sending = RecordingSending(database)
-            server(database, sending).importShares()
-
-            assertEquals(emptyList(), sending.stored)
-            assertEquals(FINISHED, state(id))
-            assertEquals(listOf(ShareBlock.UNAVAILABLE.name), refusals)
-        }
-    }
-
-    @Test
     fun anImportThatFailsEndsWithWhatItStored() = runTest {
         withDatabase { database ->
             seed(database)
@@ -309,15 +294,18 @@ class ShareOutboxTest {
     fun theAppTellsTheUserOfEveryShareItDidNotStore() = runTest {
         withDatabase { database ->
             seed(database)
-            outbox.handOff(request(PHOTO, conversation = "left"), listOf(file("photo")))
+            val refused = outbox.handOff(request(PHOTO, conversation = "left"), listOf(file("photo")))
             outbox.handOff(request(textMessageId = "t2"), emptyList())
+            val sending = RecordingSending(database)
             val reports = mutableListOf<Triple<ConversationId, String?, String>>()
 
-            server(database, RecordingSending(database)) { conversation, name, reason -> reports += Triple(conversation, name, reason) }
+            server(database, sending) { conversation, name, reason -> reports += Triple(conversation, name, reason) }
                 .importShares()
 
             val expected = Triple<ConversationId, String?, String>(ConversationId("left", DOMAIN), "left", ShareBlock.UNAVAILABLE.name)
             assertEquals(listOf(expected), reports)
+            assertEquals(listOf("Hello as t2"), sending.stored)
+            assertEquals(FINISHED, state(refused))
         }
     }
 

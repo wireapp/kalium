@@ -10,7 +10,6 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import platform.CoreFoundation.CFRunLoopRunInMode
 import platform.CoreFoundation.kCFRunLoopDefaultMode
-import platform.Foundation.NSLock
 import kotlin.test.Test
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
@@ -28,7 +27,7 @@ class AppleAvsIncomingLifecycleTest {
                     val self = "${Uuid.random()}@example.com"
                     val peer = "${Uuid.random()}@example.com"
                     val conversation = "11111111-1111-4111-8111-111111111111@example.com"
-                    val callbacks = RecordingCallbacks()
+                    val callbacks = IncomingCallCallbacks()
                     // Exercise real signaling without unrelated asynchronous iOS audio teardown.
                     val handle = assertNotNull(signalingUserHandle(self, "abcd", callbacks))
                     try {
@@ -91,32 +90,10 @@ class AppleAvsIncomingLifecycleTest {
     private fun signal(type: String, response: Boolean = false, session: String = "call"): String =
         """{"version":"3.0","type":"$type","sessid":"$session","resp":$response,"sdp":"v=0", "props":{"videosend":"false"},"sft_url":"https://sft.invalid","secret":"YWJjZA==","timestamp":"1","seqno":"1"}"""
 
-    private class RecordingCallbacks : AppleAvsCallbacks {
+    private class IncomingCallCallbacks : AppleAvsCallbacks by AppleAvsHandleTeardownTest.RecordingCallbacks() {
         val ready = CompletableDeferred<Unit>()
         val events = kotlinx.coroutines.channels.Channel<String>(kotlinx.coroutines.channels.Channel.UNLIMITED)
-        private val lock = NSLock()
-        private var logCalls = 0
-        fun logCount(): Int {
-            lock.lock()
-            return try { logCalls } finally { lock.unlock() }
-        }
         override fun onReady(version: Int) { ready.complete(Unit) }
-        override fun onLog(level: Int, message: String) {
-            lock.lock()
-            try { logCalls++ } finally { lock.unlock() }
-        }
-        override fun onSend(
-            context: COpaquePointer?,
-            conversationId: String?,
-            selfUserId: String?,
-            selfClientId: String?,
-            targetRecipientsJson: String?,
-            clientIdDestination: String?,
-            data: ByteArray,
-            transient: Boolean,
-            myClientsOnly: Boolean
-        ): Int = 0
-        override fun onSftRequest(context: COpaquePointer?, url: String?, data: ByteArray): Int = 0
         override fun onIncomingCall(
             conversationId: String?,
             messageTime: UInt,
@@ -126,22 +103,10 @@ class AppleAvsIncomingLifecycleTest {
             shouldRing: Boolean,
             conversationType: Int
         ) { events.trySend("incoming:$shouldRing") }
-        override fun onMissedCall(conversationId: String?, messageTime: UInt, userId: String?, video: Boolean) = Unit
-        override fun onAnsweredCall(conversationId: String?) = Unit
-        override fun onEstablishedCall(conversationId: String?, userId: String?, clientId: String?) = Unit
         override fun onClosedCall(reason: Int, conversationId: String?, messageTime: UInt, userId: String?, clientId: String?) { events.trySend("closed:$reason") }
-        override fun onMetrics(conversationId: String?, metricsJson: String?) = Unit
         override fun onConfigRequest(handle: UInt, context: COpaquePointer?): Int {
             AppleAvs.bridge.updateConfig(handle, 0, """{"ice_servers":[{"urls":["stun:127.0.0.1:9"]}],"sft_servers":[{"urls":["https://sft.invalid"]}],"ttl":3600}""")
             return 0
         }
-        override fun onAudioCbrChanged(userId: String?, clientId: String?, enabled: Boolean) = Unit
-        override fun onVideoStateChanged(conversationId: String?, userId: String?, clientId: String?, state: Int) = Unit
-        override fun onParticipantChanged(conversationId: String?, data: String?) = Unit
-        override fun onNetworkQualityChanged(conversationId: String?, userId: String?, clientId: String?, qualityInfoJson: String?) = Unit
-        override fun onRequestNewEpoch(handle: UInt, conversationId: String?) = Unit
-        override fun onClientsRequest(handle: UInt, conversationId: String?) = Unit
-        override fun onActiveSpeakersChanged(handle: UInt, conversationId: String?, data: String?) = Unit
-        override fun onMuteStateChanged(isMuted: Boolean) = Unit
     }
 }

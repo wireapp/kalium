@@ -171,8 +171,6 @@ private class AppleAvsCallNotificationNativeGateway(
     }.getOrElse {
         it.toNativeFailure(AvsCallNotificationNativeOperation.End)
     }
-
-    override fun close() = Unit
 }
 
 private class FailedAvsCallNotificationProcessor(

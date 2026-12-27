@@ -20,92 +20,21 @@ package com.wire.kalium.cells.util
 import com.wire.kalium.persistence.dao.QualifiedIDEntity
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNull
 
 class IdMapperTest {
 
     @Test
-    fun given_ValidQualifiedId_whenInvoked_thenReturnQualifiedIdEntity() {
-        // Given
-        val qualifiedIdString = "user123@wire.com"
-
-        // When
-        val result = qualifiedIdString.toQualifiedIdOrNull()
-
-        // Then
-        assertEquals(QualifiedIDEntity(value = "user123", domain = "wire.com"), result)
-    }
-
-    @Test
-    fun given_QualifiedIdWithoutDomain_whenInvoked_thenReturnQualifiedIdWithEmptyDomain() {
-        // Given
-        val qualifiedIdString = "user123"
-
-        // When
-        val result = qualifiedIdString.toQualifiedIdOrNull()
-
-        // Then
-        assertEquals(QualifiedIDEntity(value = "user123", domain = ""), result)
-    }
-
-    @Test
-    fun given_NullString_whenInvoked_thenReturnNull() {
-        // Given
-        val qualifiedIdString: String? = null
-
-        // When
-        val result = qualifiedIdString.toQualifiedIdOrNull()
-
-        // Then
-        assertNull(result)
-    }
-
-    @Test
-    fun given_EmptyString_whenInvoked_thenReturnNull() {
-        // Given
-        val qualifiedIdString = ""
-
-        // When
-        val result = qualifiedIdString.toQualifiedIdOrNull()
-
-        // Then
-        assertNull(result)
-    }
-
-    @Test
-    fun given_WhitespaceOnlyString_whenInvoked_thenReturnNull() {
-        // Given
-        val qualifiedIdString = "   "
-
-        // When
-        val result = qualifiedIdString.toQualifiedIdOrNull()
-
-        // Then
-        assertNull(result)
-    }
-
-    @Test
-    fun given_StringWithWhitespace_whenInvoked_thenTrimAndParse() {
-        // Given
-        val qualifiedIdString = "  user456@example.com  "
-
-        // When
-        val result = qualifiedIdString.toQualifiedIdOrNull()
-
-        // Then
-        assertEquals(QualifiedIDEntity(value = "user456", domain = "example.com"), result)
-    }
-
-    @Test
-    fun given_StringWithMultipleAtSymbols_whenInvoked_thenParseCorrectly() {
-        // Given
-        val qualifiedIdString = "user@subdomain@example.com"
-
-        // When
-        val result = qualifiedIdString.toQualifiedIdOrNull()
-
-        // Then
-        assertEquals(QualifiedIDEntity(value = "user", domain = "subdomain@example.com"), result)
+    fun givenString_whenMappedToQualifiedId_thenTrimmedAndSplitAtFirstAtSign() {
+        mapOf(
+            "user123@wire.com" to QualifiedIDEntity(value = "user123", domain = "wire.com"),
+            "user123" to QualifiedIDEntity(value = "user123", domain = ""),
+            null to null,
+            "" to null,
+            "   " to null,
+            "  user456@example.com  " to QualifiedIDEntity(value = "user456", domain = "example.com"),
+            "user@subdomain@example.com" to QualifiedIDEntity(value = "user", domain = "subdomain@example.com"),
+        ).forEach { (input, expected) ->
+            assertEquals(expected, input.toQualifiedIdOrNull(), "Wrong result for '$input'")
+        }
     }
 }
-

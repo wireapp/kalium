@@ -29,20 +29,11 @@ import kotlinx.coroutines.job
 import kotlin.test.assertNotNull
 import app.cash.turbine.test
 import com.wire.kalium.cells.data.CellUploadManagerImpl
-import com.wire.kalium.cells.data.FileFilters
-import com.wire.kalium.cells.data.SortingSpec
 import com.wire.kalium.cells.domain.model.AttachmentDraft
 import com.wire.kalium.cells.domain.model.AttachmentUploadStatus
 import com.wire.kalium.cells.domain.model.CellNode
-import com.wire.kalium.cells.domain.model.NodeIdAndVersion
-import com.wire.kalium.cells.domain.model.NodeLocator
-import com.wire.kalium.cells.domain.model.NodePreview
-import com.wire.kalium.cells.domain.model.NodeVersion
-import com.wire.kalium.cells.domain.model.PaginatedList
 import com.wire.kalium.cells.domain.model.PreCheckResult
-import com.wire.kalium.cells.domain.model.PublicLink
 import com.wire.kalium.common.error.NetworkFailure
-import com.wire.kalium.common.error.StorageFailure
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.functional.getOrFail
 import com.wire.kalium.common.functional.getOrNull
@@ -145,7 +136,7 @@ class NodeUploadManagerTest {
 
         val node = uploadManager.upload(assetPath, assetSize, destNodePath).getOrFail { error("") }
 
-        uploadManager.observeUpload(node.uuid)?.test {
+        assertNotNull(uploadManager.observeUpload(node.uuid)).test {
             val uploadEvent = awaitItem()
             assertEquals(CellUploadEvent.UploadCompleted, uploadEvent)
         }
@@ -176,7 +167,7 @@ class NodeUploadManagerTest {
 
         val node = uploadManager.upload(assetPath, assetSize, destNodePath).getOrFail { error("") }
 
-        uploadManager.observeUpload(node.uuid)?.test {
+        assertNotNull(uploadManager.observeUpload(node.uuid)).test {
             val uploadEvent = awaitItem()
             assertEquals(CellUploadEvent.UploadError, uploadEvent)
         }
@@ -205,7 +196,7 @@ class NodeUploadManagerTest {
 
         val node = uploadManager.upload(assetPath, assetSize, destNodePath).getOrFail { error("") }
 
-        uploadManager.observeUpload(node.uuid)?.test {
+        assertNotNull(uploadManager.observeUpload(node.uuid)).test {
             val uploadEvent = awaitItem()
             assertEquals(CellUploadEvent.UploadProgress(0.5f), uploadEvent)
         }
@@ -242,7 +233,7 @@ class NodeUploadManagerTest {
 
         val node = uploadManager.upload(assetPath, assetSize, destNodePath).getOrFail { error("") }
 
-        uploadManager.observeUpload(node.uuid)?.test {
+        assertNotNull(uploadManager.observeUpload(node.uuid)).test {
             skipItems(1)
             uploadManager.retryUpload(node.uuid)
             assertTrue { awaitItem() is CellUploadEvent.UploadError }
@@ -275,12 +266,7 @@ class NodeUploadManagerTest {
         val (_, manager) = Arrangement().withPreCheckSuccess().withUploadSuccess().withFileExists(assetPath).arrange()
         val node = manager.upload(assetPath, assetSize, destNodePath).getOrFail { error("precheck failed") }
         manager.cancelUpload(node.uuid)
-        val draft = AttachmentDraft(
-            uuid = node.uuid, versionId = node.versionId, fileName = "file", remoteFilePath = node.path,
-            localFilePath = assetPath.toString(), fileSize = assetSize, uploadStatus = AttachmentUploadStatus.FAILED,
-            mimeType = "application/octet-stream", assetWidth = null, assetHeight = null, assetDuration = null,
-        )
-        assertTrue(manager.retryDraftUpload(draft))
+        assertTrue(manager.retryDraftUpload(failedDraft(node)))
         assertTrue(manager.isUploading(node.uuid))
         advanceTimeBy(1)
         assertEquals(CellUploadEvent.UploadCompleted, manager.consumeUploadOutcome(node.uuid))
@@ -293,12 +279,7 @@ class NodeUploadManagerTest {
         val node = manager.upload(assetPath, assetSize, destNodePath).getOrFail { error("precheck failed") }
         val original = requireNotNull(manager.captureUploadAttempt(node.uuid))
         advanceTimeBy(101)
-        val draft = AttachmentDraft(
-            uuid = node.uuid, versionId = node.versionId, fileName = "file", remoteFilePath = node.path,
-            localFilePath = assetPath.toString(), fileSize = assetSize, uploadStatus = AttachmentUploadStatus.FAILED,
-            mimeType = "application/octet-stream", assetWidth = null, assetHeight = null, assetDuration = null,
-        )
-        assertTrue(manager.retryDraftUpload(draft))
+        assertTrue(manager.retryDraftUpload(failedDraft(node)))
         original.awaitStopped()
         original.cancelAndAwait()
         assertTrue(manager.isUploading(node.uuid))
@@ -315,13 +296,8 @@ class NodeUploadManagerTest {
             .withFileExists(assetPath).arrange()
         val node = manager.upload(assetPath, assetSize, destNodePath).getOrFail { error("upload") }
         assertEquals(true, manager.getUploadInfo(node.uuid)?.uploadFailed)
-        val draft = AttachmentDraft(
-            uuid = node.uuid, versionId = node.versionId, fileName = fileName, remoteFilePath = destNodePath,
-            localFilePath = assetPath.toString(), fileSize = assetSize, uploadStatus = AttachmentUploadStatus.FAILED,
-            mimeType = "text/plain", assetWidth = null, assetHeight = null, assetDuration = null,
-        )
         arrangement.withUploadSuccess()
-        assertTrue(manager.retryDraftUpload(draft))
+        assertTrue(manager.retryDraftUpload(failedDraft(node)))
         assertEquals(CellUploadEvent.UploadCompleted, manager.consumeUploadOutcome(node.uuid))
         assertFalse(manager.isUploading(node.uuid))
         verifySuspend(VerifyMode.exactly(2)) { arrangement.repository.uploadFile(any(), any(), any()) }
@@ -330,10 +306,11 @@ class NodeUploadManagerTest {
     @Test
     fun concurrentUploadsKeepBothDraftsUntilTheirTransfersComplete() = runTest {
         // Real workers exercise the registration race hidden by a single-threaded test dispatcher.
+        val testRepository = TestRepository()
         repeat(5000) { iteration ->
             val finishNetwork = CompletableDeferred<Unit>()
             val uploadScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-            val repository = object : CellsRepository by TestRepository() {
+            val repository = object : CellsRepository by testRepository {
                 override suspend fun uploadFile(
                     path: Path, node: CellNode, onProgressUpdate: (Long) -> Unit
                 ): Either<NetworkFailure, Unit> {
@@ -373,6 +350,12 @@ class NodeUploadManagerTest {
             }
         }
     }
+
+    private fun failedDraft(node: CellNode) = AttachmentDraft(
+        uuid = node.uuid, versionId = node.versionId, fileName = fileName, remoteFilePath = node.path,
+        localFilePath = assetPath.toString(), fileSize = assetSize, uploadStatus = AttachmentUploadStatus.FAILED,
+        mimeType = "application/octet-stream", assetWidth = null, assetHeight = null, assetDuration = null,
+    )
 
     private class Arrangement(val uploadScope: CoroutineScope) {
 
@@ -426,7 +409,7 @@ class NodeUploadManagerTest {
     private fun TestScope.Arrangement() = Arrangement(this.backgroundScope)
 }
 
-private class TestRepository : CellsRepository {
+private class TestRepository : CellsRepository by mock<CellsRepository>() {
 
     override suspend fun uploadFile(
         path: Path,
@@ -438,100 +421,5 @@ private class TestRepository : CellsRepository {
         return Unit.right()
     }
 
-    override suspend fun getPaginatedNodes(
-        path: String?,
-        query: String,
-        limit: Int,
-        offset: Int,
-        fileFilters: FileFilters,
-        sortingSpec: SortingSpec,
-        isRecursive: Boolean
-    ): Either<NetworkFailure, PaginatedList<CellNode>> = PaginatedList<CellNode>(
-        data = emptyList(),
-        pagination = null
-    ).right()
-
-    override suspend fun getNodesByPath(
-        query: String,
-        path: String,
-        fileFilters: FileFilters,
-        sortingSpec: SortingSpec
-    ): Either<NetworkFailure, List<CellNode>> {
-        TODO("Not yet implemented")
-    }
-
-    override suspend fun deleteFile(nodeUuid: String, permanentDelete: Boolean) = Unit.right()
-    override suspend fun preCheck(nodePath: String) = PreCheckResult.Success.right()
-    override suspend fun downloadFile(
-        out: Path,
-        cellPath: String,
-        onProgressUpdate: (Long) -> Unit
-    ) = Unit.right()
-
-    override suspend fun cancelDraft(nodeUuid: String, versionUuid: String) = Unit.right()
-    override suspend fun publishDrafts(nodes: List<NodeIdAndVersion>) = Unit.right()
-    override suspend fun getPreviews(nodeUuid: String) = emptyList<NodePreview>().right()
-    override suspend fun getNode(nodeUuid: String) = CellNode(
-        uuid = nodeUuid,
-        versionId = "versionId",
-        path = "path",
-        size = 1000,
-    ).right()
-
-    override suspend fun deleteFiles(paths: List<String>, permanentDelete: Boolean): Either<NetworkFailure, Unit> =
-        Unit.right()
-
-    override suspend fun deleteNodes(uuids: List<String>, permanentDelete: Boolean): Either<NetworkFailure, Unit> =
-        Unit.right()
-
-    override suspend fun createPublicLink(nodeUuid: String, fileName: String) =
-        PublicLink("", "").right()
-
-    override suspend fun getPublicLink(linkUuid: String) = PublicLink(
-        uuid = "",
-        url = ""
-    ).right()
-
-    override suspend fun deletePublicLink(linkUuid: String) = Unit.right()
-    override suspend fun createPublicLinkPassword(
-        linkUuid: String,
-        password: String
-    ): Either<NetworkFailure, Unit> = Unit.right()
-
-    override suspend fun updatePublicLinkPassword(
-        linkUuid: String,
-        password: String
-    ): Either<NetworkFailure, Unit> = Unit.right()
-
-    override suspend fun removePublicLinkPassword(linkUuid: String): Either<NetworkFailure, Unit> = Unit.right()
-
-    override suspend fun createFolder(folderName: String): Either<NetworkFailure, List<CellNode>> = listOf<CellNode>().right()
-
-    override suspend fun createFile(
-        folderName: String,
-        contentType: String,
-        templateUuid: String
-    ): Either<NetworkFailure, List<CellNode>> {
-        TODO("Not yet implemented")
-    }
-
-    override suspend fun moveNode(uuid: String, path: String, targetPath: String): Either<NetworkFailure, Unit> = Unit.right()
-    override suspend fun moveNodes(nodes: List<NodeLocator>, targetPath: String): Either<NetworkFailure, Unit> = Unit.right()
-    override suspend fun renameNode(uuid: String, path: String, targetPath: String): Either<NetworkFailure, Unit> = Unit.right()
-    override suspend fun restoreNode(uuid: String): Either<NetworkFailure, Unit> = Unit.right()
-    override suspend fun getAllTags(): Either<NetworkFailure, List<String>> = listOf<String>().right()
-    override suspend fun updateNodeTags(uuid: String, tags: List<String>): Either<NetworkFailure, Unit> = Unit.right()
-    override suspend fun removeNodeTags(uuid: String): Either<NetworkFailure, Unit> = Unit.right()
-    override suspend fun getPublicLinkPassword(linkUuid: String): Either<StorageFailure, String?> = null.right()
-    override suspend fun savePublicLinkPassword(linkUuid: String, password: String) {}
-    override suspend fun clearPublicLinkPassword(linkUuid: String) {}
-    override suspend fun setPublicLinkExpiration(linkUuid: String, expiresAt: Long?) = Unit.right()
-    override suspend fun getNodeVersions(uuid: String) = listOf<NodeVersion>().right()
-    override suspend fun getEditorUrl(nodeUuid: String, urlKey: String) = "".right()
-    override suspend fun restoreNodeVersion(
-        uuid: String,
-        versionId: String
-    ): Either<NetworkFailure, Unit> = Unit.right()
-
-    override suspend fun restoreNodes(uuids: List<String>): Either<NetworkFailure, Unit> = Unit.right()
+    override suspend fun preCheck(nodePath: String): Either<NetworkFailure, PreCheckResult> = PreCheckResult.Success.right()
 }

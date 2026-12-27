@@ -35,147 +35,58 @@ class XChaChaPoly1305EncryptedStreamTest {
         testCorrectDecryptionOfMessage(messageToEncrypt.encodeToByteArray())
     }
 
-    private suspend fun testCorrectDecryptionOfMessage(messageToEncrypt: ByteArray) {
-        val originalBuffer = Buffer()
-        originalBuffer.write(messageToEncrypt)
-        val originalBufferData = originalBuffer.peek().readByteArray()
-
-        val encryptedBuffer = Buffer()
-        val passphrase = "password"
-        val salt = XChaChaPoly1305AuthenticationData.newSalt()
-        val additionalData = "additionalData".encodeToByteArray().toUByteArray()
-        val authenticationData = XChaChaPoly1305AuthenticationData(passphrase, salt, additionalData)
-        stream.encrypt(
-            originalBuffer,
-            encryptedBuffer,
-            authenticationData
-        )
-
-        val decryptedBuffer = Buffer()
-        val result = stream.decrypt(encryptedBuffer, decryptedBuffer, authenticationData)
-        assertEquals(DecryptionResult.Success, result)
-        assertContentEquals(originalBufferData, decryptedBuffer.readByteArray())
-    }
-
-    private suspend fun testWithRandomMessageOfSpecificSize(size: Int) {
-        val message = Random.Default.nextBytes(size)
-        testCorrectDecryptionOfMessage(message)
-    }
-
     @Test
-    fun givenEncryptedMessagesOfSizeOneAndCorrectAuthentication_whenDecrypting_thenShouldReturnOriginalMessage() = runTest {
-        testWithRandomMessageOfSpecificSize(1)
-    }
-
-    @Test
-    fun givenEncryptedMessageOfSizeSmallerThanAPageAndCorrectAuthentication_whenDecrypting_thenShouldReturnOriginalMessage() = runTest {
-        testWithRandomMessageOfSpecificSize(4095)
-    }
-
-    @Test
-    fun givenEncryptedMessageWithExactlyOnePageOfSizeAndCorrectAuthentication_whenDecrypting_thenShouldReturnOriginalMessage() = runTest {
-        testWithRandomMessageOfSpecificSize(4096)
-    }
-
-    @Test
-    fun givenEncryptedMessageSlightlyBiggerThanAPageAndCorrectAuthentication_whenDecrypting_thenShouldReturnOriginalMessage() = runTest {
-        testWithRandomMessageOfSpecificSize(4097)
-    }
-
-    @Test
-    fun givenEncryptedMessageSmallerThanTwoPagesAndCorrectAuthentication_whenDecrypting_thenShouldReturnOriginalMessage() = runTest {
-        testWithRandomMessageOfSpecificSize(8191)
-    }
-
-    @Test
-    fun givenEncryptedMessageExactlyTwoPagesLongAndCorrectAuthentication_whenDecrypting_thenShouldReturnOriginalMessage() = runTest {
-        testWithRandomMessageOfSpecificSize(8192)
-    }
-
-    @Test
-    fun givenEncryptedMessageBiggerThanTwoPagesAndCorrectAuthentication_whenDecrypting_thenShouldReturnOriginalMessage() = runTest {
-        testWithRandomMessageOfSpecificSize(8193)
+    fun givenEncryptedMessagesOfSizesAroundPageLimits_whenDecrypting_thenShouldReturnOriginalMessage() = runTest {
+        listOf(1, 4095, 4096, 4097, 8191, 8192, 8193).forEach { size ->
+            testCorrectDecryptionOfMessage(Random.Default.nextBytes(size))
+        }
     }
 
     @Test
     fun givenEncryptedMessageAndWrongAdditionalData_whenDecrypting_thenShouldFailDecryption() = runTest {
-        val originalBuffer = Buffer()
-        originalBuffer.writeUtf8("Hello Alice!")
-
-        val encryptedBuffer = Buffer()
-        val passphrase = "password"
-        val salt = XChaChaPoly1305AuthenticationData.newSalt()
-        val additionalData = "additionalData".encodeToByteArray().toUByteArray()
-        val authenticationData = XChaChaPoly1305AuthenticationData(passphrase, salt, additionalData)
-        stream.encrypt(
-            originalBuffer,
-            encryptedBuffer,
-            authenticationData
-        )
-
-        val result = stream.decrypt(
-            source = encryptedBuffer,
-            outputSink = Buffer(),
-            authenticationData = authenticationData.copy(
-                additionalData = "INCORRECT".encodeToByteArray().toUByteArray(),
-            ),
-        )
-        assertEquals(DecryptionResult.Failure.AuthenticationFailure, result)
+        testFailedDecryptionWith { it.copy(additionalData = "INCORRECT".encodeToByteArray().toUByteArray()) }
     }
 
     @Test
     fun givenEncryptedMessageAndWrongSalt_whenDecrypting_thenShouldFailDecryption() = runTest {
-        val originalBuffer = Buffer()
-        originalBuffer.writeUtf8("Hello Alice!")
-
-        val encryptedBuffer = Buffer()
-        val passphrase = "password"
-        val salt = XChaChaPoly1305AuthenticationData.newSalt()
-        val additionalData = "additionalData".encodeToByteArray().toUByteArray()
-        val authenticationData = XChaChaPoly1305AuthenticationData(passphrase, salt, additionalData)
-        stream.encrypt(
-            originalBuffer,
-            encryptedBuffer,
-            authenticationData
-        )
-
-        val wrongSalt = UByteArray(crypto_pwhash_SALTBYTES)
-        for (i in wrongSalt.indices) {
-            wrongSalt[i] = 42U
-        }
-        val result = stream.decrypt(
-            source = encryptedBuffer,
-            outputSink = Buffer(),
-            authenticationData = authenticationData.copy(
-                salt = wrongSalt,
-            ),
-        )
-        assertEquals(DecryptionResult.Failure.AuthenticationFailure, result)
+        testFailedDecryptionWith { it.copy(salt = UByteArray(crypto_pwhash_SALTBYTES) { 42U }) }
     }
 
     @Test
     fun givenEncryptedMessageAndWrongPassword_whenDecrypting_thenShouldFailDecryption() = runTest {
-        val originalBuffer = Buffer()
-        originalBuffer.writeUtf8("Hello Alice!")
+        testFailedDecryptionWith { it.copy(passphrase = "WRONG PASSWORD") }
+    }
 
-        val encryptedBuffer = Buffer()
-        val passphrase = "password"
-        val salt = XChaChaPoly1305AuthenticationData.newSalt()
-        val additionalData = "additionalData".encodeToByteArray().toUByteArray()
-        val authenticationData = XChaChaPoly1305AuthenticationData(passphrase, salt, additionalData)
-        stream.encrypt(
-            originalBuffer,
-            encryptedBuffer,
-            authenticationData
-        )
+    private suspend fun testCorrectDecryptionOfMessage(message: ByteArray) {
+        val authenticationData = newAuthenticationData()
+        val decryptedBuffer = Buffer()
 
-        val result = stream.decrypt(
-            source = encryptedBuffer,
-            outputSink = Buffer(),
-            authenticationData = authenticationData.copy(
-                passphrase = "WRONG PASSWORD",
-            ),
-        )
+        val result = stream.decrypt(encrypt(message, authenticationData), decryptedBuffer, authenticationData)
+
+        assertEquals(DecryptionResult.Success, result, "Message size: ${message.size}")
+        assertContentEquals(message, decryptedBuffer.readByteArray(), "Message size: ${message.size}")
+    }
+
+    private suspend fun testFailedDecryptionWith(
+        changeAuthentication: (XChaChaPoly1305AuthenticationData) -> XChaChaPoly1305AuthenticationData
+    ) {
+        val authenticationData = newAuthenticationData()
+        val encryptedBuffer = encrypt("Hello Alice!".encodeToByteArray(), authenticationData)
+
+        val result = stream.decrypt(encryptedBuffer, Buffer(), changeAuthentication(authenticationData))
+
         assertEquals(DecryptionResult.Failure.AuthenticationFailure, result)
     }
+
+    private suspend fun encrypt(message: ByteArray, authenticationData: XChaChaPoly1305AuthenticationData): Buffer {
+        val encryptedBuffer = Buffer()
+        stream.encrypt(Buffer().write(message), encryptedBuffer, authenticationData)
+        return encryptedBuffer
+    }
+
+    private fun newAuthenticationData() = XChaChaPoly1305AuthenticationData(
+        passphrase = "password",
+        salt = XChaChaPoly1305AuthenticationData.newSalt(),
+        additionalData = "additionalData".encodeToByteArray().toUByteArray()
+    )
 }

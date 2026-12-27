@@ -50,9 +50,8 @@ internal class DefaultAvsCallNotificationProcessor(
         return processFailure
     }
 
-    override fun close() {
-        gateway.close()
-    }
+    // AVS event handles live until the process exits, so there is nothing to release.
+    override fun close() = Unit
 }
 
 private fun List<AvsCallNotification>.validationFailure(): AvsCallNotificationProcessingFailure? {
@@ -68,7 +67,6 @@ internal interface AvsCallNotificationNativeGateway {
     fun start(): AvsCallNotificationNativeResult
     fun process(notification: AvsCallNotification, notificationIndex: Int): AvsCallNotificationNativeResult
     fun end(): AvsCallNotificationNativeResult
-    fun close()
 }
 
 internal sealed interface AvsCallNotificationNativeResult {
