@@ -45,26 +45,17 @@ internal class DataTransferEventHandlerImpl(
     ) {
         // DataTransfer from another user or null tracking identifier shouldn't happen,
         // If it happens, it's unnecessary, and we can squish some performance by skipping it completely
-        if (message.senderUserId != selfUserId || messageContent.trackingIdentifier == null) return
+        if (message.senderUserId != selfUserId) return
+        val receivedIdentifier = messageContent.trackingIdentifier?.identifier ?: return
 
         val currentTrackingIdentifier = userConfigRepository.getCurrentTrackingIdentifier()
-        val isCurrentDifferentThanReceived = currentTrackingIdentifier != messageContent
-            .trackingIdentifier!!
-            .identifier
-
-        if (isCurrentDifferentThanReceived) {
+        if (currentTrackingIdentifier != receivedIdentifier) {
             currentTrackingIdentifier?.let {
                 userConfigRepository.setPreviousTrackingIdentifier(identifier = currentTrackingIdentifier)
                 logger.d("$TAG Moved Current Tracking Identifier to Previous")
             }
 
-            userConfigRepository.setCurrentTrackingIdentifier(
-                newIdentifier = requireNotNull(
-                    messageContent
-                        .trackingIdentifier
-                        ?.identifier
-                )
-            )
+            userConfigRepository.setCurrentTrackingIdentifier(newIdentifier = receivedIdentifier)
             logger.d("$TAG Tracking Identifier Updated")
         }
     }

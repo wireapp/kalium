@@ -26,15 +26,12 @@ import com.wire.kalium.logic.feature.LocalVideoPreviewAttachment
 import com.wire.kalium.logic.feature.LocalVideoPreviewAttachmentOwner
 import com.wire.kalium.logic.feature.RemoteVideoViewAttachment
 import com.wire.kalium.logic.feature.RemoteVideoViewAttachmentOwner
-import com.wire.kalium.logic.util.PlatformContext
 import com.wire.kalium.logic.util.PlatformRotation
 import com.wire.kalium.logic.util.PlatformView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-internal actual open class FlowManagerServiceImpl(
-    appContext: PlatformContext
-) : FlowManagerService {
+internal actual open class FlowManagerServiceImpl : FlowManagerService {
     private val flowManager by lazy {
         AppleAvsFlowManager()
     }

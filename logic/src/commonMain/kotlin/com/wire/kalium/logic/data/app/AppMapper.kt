@@ -20,7 +20,6 @@ package com.wire.kalium.logic.data.app
 import com.wire.kalium.logic.data.id.toModel
 import com.wire.kalium.logic.data.service.ServiceDetails
 import com.wire.kalium.logic.data.service.ServiceId
-import com.wire.kalium.logic.data.user.UserAssetId
 import com.wire.kalium.logic.data.user.toAppEntity
 import com.wire.kalium.network.api.model.UserProfileDTO
 import com.wire.kalium.persistence.dao.AppEntity
@@ -29,27 +28,16 @@ internal class AppMapper {
 
     fun fromUserProfileToAppEntity(userProfileDTO: UserProfileDTO): AppEntity = userProfileDTO.toAppEntity()
 
-    fun fromDaoToModel(appEntity: AppEntity, creator: String? = null): AppDetails = with(appEntity) {
+    fun fromDaoToModel(appEntity: AppEntity, creator: String? = null): AppDetails =
         AppDetails(
             id = appEntity.id.toModel(),
             name = appEntity.name,
             description = appEntity.description,
             category = appEntity.category,
             creator = creator,
-            previewAssetId = appEntity.previewAssetId?.let { asset ->
-                UserAssetId(
-                    value = asset.value,
-                    domain = asset.domain
-                )
-            },
-            completeAssetId = appEntity.completeAssetId?.let { asset ->
-                UserAssetId(
-                    value = asset.value,
-                    domain = asset.domain
-                )
-            }
+            previewAssetId = appEntity.previewAssetId?.toModel(),
+            completeAssetId = appEntity.completeAssetId?.toModel()
         )
-    }
 
     fun toServiceDetails(appDetails: AppDetails): ServiceDetails =
         ServiceDetails(

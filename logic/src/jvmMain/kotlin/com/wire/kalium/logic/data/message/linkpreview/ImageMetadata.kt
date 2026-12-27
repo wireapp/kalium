@@ -20,11 +20,10 @@ package com.wire.kalium.logic.data.message.linkpreview
 import java.io.ByteArrayInputStream
 import javax.imageio.ImageIO
 
-internal actual fun readImageMetadata(bytes: ByteArray, fallbackMimeType: String): ImageMetadata? {
+internal actual fun readImageMetadata(bytes: ByteArray): ImageMetadata? {
     val image = ByteArrayInputStream(bytes).use(ImageIO::read) ?: return null
     return ImageMetadata(
         width = image.width,
-        height = image.height,
-        mimeType = fallbackMimeType
+        height = image.height
     )
 }

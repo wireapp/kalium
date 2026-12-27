@@ -78,7 +78,6 @@ import com.wire.kalium.logic.feature.call.usecase.EpochInfoUpdater
 import com.wire.kalium.logic.feature.call.usecase.GetCallConversationTypeProvider
 import com.wire.kalium.logic.featureFlags.KaliumConfigs
 import com.wire.kalium.logic.util.ServerTimeHandler
-import com.wire.kalium.logic.util.ServerTimeHandlerImpl
 import com.wire.kalium.logic.util.toInt
 import com.wire.kalium.messaging.sending.MessageSender
 import com.wire.kalium.network.NetworkStateObserver
@@ -120,7 +119,7 @@ internal class CallManagerImpl internal constructor(
     private val flowManagerService: FlowManagerService,
     private val createAndPersistRecentlyEndedCallMetadata: CreateAndPersistRecentlyEndedCallMetadataUseCase,
     private val selfUserId: UserId,
-    private val serverTimeHandler: ServerTimeHandler = ServerTimeHandlerImpl(),
+    private val serverTimeHandler: ServerTimeHandler = ServerTimeHandler(),
     kaliumDispatchers: KaliumDispatcher = KaliumDispatcherImpl,
     private val jsonDecoder: Json = KtxSerializer.json
 ) : CallManager {

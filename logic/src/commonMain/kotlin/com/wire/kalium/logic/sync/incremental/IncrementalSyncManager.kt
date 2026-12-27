@@ -72,9 +72,8 @@ import kotlin.uuid.Uuid
  * too long, SlowSync will be invalidated and [SlowSyncManager] should
  * perform a fresh SlowSync.
  *
- * This Manager retries automatically in case of failures,
- * but still doesn't actively monitor connectivity changes in general,
- * like when a mobile phone changes from Wi-Fi to Mobile Data, etc.
+ * This Manager retries automatically in case of failures. Network changes,
+ * like from Wi-Fi to Mobile Data, are only observed while waiting to retry.
  *
  * @see Event
  * @see SlowSyncManager

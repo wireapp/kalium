@@ -20,13 +20,10 @@ package com.wire.kalium.logic.network
 import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.common.error.NetworkFailure
 import com.wire.kalium.common.error.StorageFailure
-import com.wire.kalium.logic.configuration.server.ServerConfig
 import com.wire.kalium.logic.configuration.server.ServerConfigMapper
-import com.wire.kalium.logic.data.auth.Account
 import com.wire.kalium.logic.data.auth.AccountTokens
 import com.wire.kalium.logic.data.logout.LogoutReason
 import com.wire.kalium.logic.data.session.SessionRepository
-import com.wire.kalium.logic.di.MapperProvider
 import com.wire.kalium.logic.feature.session.token.AccessTokenRefresher
 import com.wire.kalium.logic.feature.session.token.AccessTokenRefresherFactory
 import com.wire.kalium.logic.framework.TestUser
@@ -250,8 +247,6 @@ class SessionManagerTest {
         private val logout = { reason: LogoutReason -> logoutReasons += reason }
         private val serverConfigMapper = mock<ServerConfigMapper>()
 
-        private val sessionMapper = MapperProvider.sessionMapper()
-
         var currentClientIdResponse: Either<CoreFailure, ClientId> = Either.Right(ClientId("testClientId"))
 
         suspend fun arrange(): Pair<Arrangement, SessionManager> = run {
@@ -264,7 +259,6 @@ class SessionManagerTest {
                 tokenStorage = tokenStorage,
                 logout = logout,
                 serverConfigMapper = serverConfigMapper,
-                sessionMapper = sessionMapper,
                 coroutineContext = EmptyCoroutineContext
             )
         }
@@ -283,18 +277,6 @@ class SessionManagerTest {
             every {
                 tokenStorage.getToken(any())
             } calls { invocation -> block(invocation.args.toTypedArray()) }
-        }
-
-        suspend fun withFullAccountInfoReturning(block: (args: Array<Any?>) -> Either<StorageFailure, Account>) = apply {
-            everySuspend {
-                sessionRepository.fullAccountInfo(any())
-            } calls { invocation -> block(invocation.args.toTypedArray()) }
-        }
-
-        fun withServerConfigDTO(serverConfig: ServerConfig) = apply {
-            every {
-                serverConfigMapper.toDTO(serverConfig)
-            }.returns(MapperProvider.serverConfigMapper().toDTO(serverConfig))
         }
     }
 

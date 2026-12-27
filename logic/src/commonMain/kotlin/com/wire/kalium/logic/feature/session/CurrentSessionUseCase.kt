@@ -20,6 +20,7 @@ package com.wire.kalium.logic.feature.session
 
 import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.common.error.StorageFailure
+import com.wire.kalium.common.functional.Either
 import com.wire.kalium.logic.data.session.SessionRepository
 import com.wire.kalium.logic.data.auth.AccountInfo
 import com.wire.kalium.common.functional.fold
@@ -41,12 +42,14 @@ public sealed class CurrentSessionResult {
  */
 public class CurrentSessionUseCase internal constructor(private val sessionRepository: SessionRepository) {
     public suspend operator fun invoke(): CurrentSessionResult =
-        sessionRepository.currentSession().fold({
-            when (it) {
-                StorageFailure.DataNotFound -> CurrentSessionResult.Failure.SessionNotFound
-                is StorageFailure.Generic -> CurrentSessionResult.Failure.Generic(it)
-            }
-        }, { authSession ->
-            CurrentSessionResult.Success(authSession)
-        })
+        sessionRepository.currentSession().toCurrentSessionResult()
 }
+
+internal fun Either<StorageFailure, AccountInfo>.toCurrentSessionResult(): CurrentSessionResult = fold({
+    when (it) {
+        StorageFailure.DataNotFound -> CurrentSessionResult.Failure.SessionNotFound
+        is StorageFailure.Generic -> CurrentSessionResult.Failure.Generic(it)
+    }
+}, {
+    CurrentSessionResult.Success(it)
+})

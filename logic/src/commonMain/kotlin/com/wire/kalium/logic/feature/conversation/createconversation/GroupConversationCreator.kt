@@ -26,8 +26,6 @@ import com.wire.kalium.common.error.wrapStorageRequest
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.functional.flatMap
 import com.wire.kalium.common.functional.fold
-import com.wire.kalium.common.functional.map
-import com.wire.kalium.common.functional.onSuccess
 import com.wire.kalium.common.logger.kaliumLogger
 import com.wire.kalium.logic.data.client.CryptoTransactionProvider
 import com.wire.kalium.logic.data.conversation.Conversation
@@ -41,6 +39,7 @@ import com.wire.kalium.logic.data.conversation.mls.PendingActionsRepository
 import com.wire.kalium.logic.data.id.CurrentClientIdProvider
 import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.user.UserId
+import com.wire.kalium.logic.feature.conversation.mls.isMLSEstablished
 import com.wire.kalium.logic.feature.publicuser.RefreshUsersWithoutMetadataUseCase
 import com.wire.kalium.logic.sync.SyncStateObserver
 import com.wire.kalium.network.exceptions.KaliumException
@@ -115,8 +114,7 @@ internal class GroupConversationCreatorImpl(
         syncManager.waitUntilLiveOrFailure().flatMap {
             conversationRepository.getConversationById(conversationId)
         }.flatMap { conversation ->
-            val groupState = (conversation.protocol as? Conversation.ProtocolInfo.MLSCapable)?.groupState
-            if (groupState == Conversation.ProtocolInfo.MLSCapable.GroupState.ESTABLISHED) {
+            if (conversation.isMLSEstablished()) {
                 Either.Right(conversation)
             } else {
                 transactionProvider.transaction("retryPendingMLSGroupCreation") { transactionContext ->
@@ -155,24 +153,17 @@ internal class GroupConversationCreatorImpl(
         }.fold({ false }, { wasDeleted })
     }
 
-    private fun Conversation.isMLSEstablished(): Boolean {
-        val mlsProtocol = protocol as? Conversation.ProtocolInfo.MLSCapable
-        return mlsProtocol?.groupState == Conversation.ProtocolInfo.MLSCapable.GroupState.ESTABLISHED
+    private suspend fun finishSuccessfulCreation(conversation: Conversation): ConversationCreationResult {
+        refreshUsersWithoutMetadata()
+        // TODO(qol): this can be done in one query, e.g. pass current time when inserting
+        return conversationRepository.updateConversationModifiedDate(conversation.id, DateTimeUtil.currentInstant()).fold(
+            { failure -> failure.toCreationFailure() },
+            {
+                newGroupConversationSystemMessagesCreator.conversationReadReceiptStatus(conversation)
+                ConversationCreationResult.Success(conversation)
+            }
+        )
     }
-
-    private suspend fun finishSuccessfulCreation(conversation: Conversation): ConversationCreationResult =
-        Either.Right(conversation).onSuccess {
-            refreshUsersWithoutMetadata()
-        }.flatMap { conversation ->
-            // TODO(qol): this can be done in one query, e.g. pass current time when inserting
-            conversationRepository.updateConversationModifiedDate(conversation.id, DateTimeUtil.currentInstant())
-                .map { conversation }
-        }.fold({ failure ->
-            failure.toCreationFailure()
-        }, { createdConversation ->
-            newGroupConversationSystemMessagesCreator.conversationReadReceiptStatus(createdConversation)
-            ConversationCreationResult.Success(createdConversation)
-        })
 
     private suspend fun CoreFailure.toCreationFailureWithTerminalCleanup(
         conversationId: ConversationId? = null,

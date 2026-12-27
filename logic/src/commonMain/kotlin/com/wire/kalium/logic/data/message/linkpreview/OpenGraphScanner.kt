@@ -29,13 +29,7 @@ import com.fleeksoft.ksoup.nodes.Element
  */
 internal object OpenGraphScanner {
 
-    /**
-     * Parses HTML head section and extracts Open Graph data.
-     *
-     * @param htmlHead The HTML head section (can be partial or full).
-     * @param originalUrl The original URL (used as fallback for og:url).
-     * @return OpenGraphData with extracted metadata, or null if critical fields are missing.
-     */
+    /** Falls back to [originalUrl] when og:url is missing. Returns null when there is no title. */
     fun scan(htmlHead: String, originalUrl: String): OpenGraphData? {
         return try {
             val document = Ksoup.parse(htmlHead)

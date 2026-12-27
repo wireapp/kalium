@@ -53,7 +53,7 @@ class SessionMapperTest {
                 )
             }
 
-        val expectedValue: SessionDTO = sessionMapper.toSessionDTO(authSession)
+        val expectedValue: SessionDTO = authSession.toSessionDTO()
         assertEquals(expectedValue, acuteValue)
     }
 

@@ -18,8 +18,6 @@
 
 package com.wire.kalium.logic.feature.session
 
-import com.wire.kalium.common.error.StorageFailure
-import com.wire.kalium.common.functional.fold
 import com.wire.kalium.logic.data.session.SessionRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -33,17 +31,5 @@ public class ObserveSessionsUseCase internal constructor(
     private val sessionRepository: SessionRepository
 ) {
     public suspend operator fun invoke(): Flow<GetAllSessionsResult> = sessionRepository.allValidSessionsFlow()
-        .map {
-            it.fold(
-                { failure ->
-                    when (failure) {
-                        StorageFailure.DataNotFound -> GetAllSessionsResult.Failure.NoSessionFound
-                        is StorageFailure.Generic -> GetAllSessionsResult.Failure.Generic(failure)
-                    }
-                },
-                { sessions ->
-                    GetAllSessionsResult.Success(sessions)
-                }
-            )
-        }
+        .map { it.toGetAllSessionsResult() }
 }

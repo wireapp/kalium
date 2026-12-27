@@ -17,9 +17,9 @@
  */
 package com.wire.kalium.logic.feature.notificationToken
 
+import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.common.functional.fold
-import com.wire.kalium.common.functional.getOrNull
-import com.wire.kalium.common.functional.nullableFold
+import com.wire.kalium.common.functional.getOrElse
 import com.wire.kalium.logic.configuration.notification.NotificationTokenRepository
 import com.wire.kalium.logic.data.client.ClientRepository
 import com.wire.kalium.logic.data.id.CurrentClientIdProvider
@@ -51,47 +51,23 @@ internal class SendFCMTokenToAPIUseCaseImpl internal constructor(
     private val notificationTokenRepository: NotificationTokenRepository,
 ) : SendFCMTokenUseCase {
 
+    @Suppress("ReturnCount")
     override suspend fun invoke(): SendFCMTokenResult {
-        val clientIdResult = currentClientIdProvider()
-        val notificationTokenResult = notificationTokenRepository.getNotificationToken()
-
-        val error: SendFCMTokenError? = clientIdResult.nullableFold(
-            { SendFCMTokenError(SendFCMTokenError.Reason.CANT_GET_CLIENT_ID, it.toString()) },
-            {
-                notificationTokenResult.nullableFold(
-                    {
-                        SendFCMTokenError(
-                            SendFCMTokenError.Reason.CANT_GET_NOTIFICATION_TOKEN,
-                            it.toString()
-                        )
-                    },
-                    { null }
-                )
-            }
-        )
-
-        if (error != null) {
-            return SendFCMTokenResult.Failure(error)
-        }
-
-        val clientId = clientIdResult.getOrNull()!!.value
-        val notificationToken = notificationTokenResult.getOrNull()!!
+        val clientId = currentClientIdProvider().getOrElse { return failure(SendFCMTokenError.Reason.CANT_GET_CLIENT_ID, it) }
+        val notificationToken = notificationTokenRepository.getNotificationToken()
+            .getOrElse { return failure(SendFCMTokenError.Reason.CANT_GET_NOTIFICATION_TOKEN, it) }
 
         return clientRepository.registerToken(
             senderId = notificationToken.applicationId,
-            client = clientId,
+            client = clientId.value,
             token = notificationToken.token,
             transport = notificationToken.transport
         ).fold(
-            {
-                SendFCMTokenResult.Failure(
-                    SendFCMTokenError(
-                        SendFCMTokenError.Reason.CANT_REGISTER_TOKEN,
-                        it.toString()
-                    )
-                )
-            },
+            { failure(SendFCMTokenError.Reason.CANT_REGISTER_TOKEN, it) },
             { SendFCMTokenResult.Success }
         )
     }
+
+    private fun failure(reason: SendFCMTokenError.Reason, cause: CoreFailure) =
+        SendFCMTokenResult.Failure(SendFCMTokenError(reason, cause.toString()))
 }

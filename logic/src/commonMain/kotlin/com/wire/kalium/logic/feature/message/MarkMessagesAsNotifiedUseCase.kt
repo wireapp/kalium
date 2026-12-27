@@ -39,17 +39,10 @@ public class MarkMessagesAsNotifiedUseCase internal constructor(
         when (conversationsToUpdate) {
             UpdateTarget.AllConversations -> conversationRepository.updateAllConversationsNotificationDate()
 
-            is UpdateTarget.SingleConversation -> {
-                val notifiedDate = conversationsToUpdate.notifiedDate
-                if (notifiedDate != null) {
-                    conversationRepository.updateConversationNotificationDate(
-                        conversationsToUpdate.conversationId,
-                        notifiedDate
-                    )
-                } else {
-                    conversationRepository.updateConversationNotificationDate(conversationsToUpdate.conversationId)
-                }
-            }
+            is UpdateTarget.SingleConversation -> conversationRepository.updateConversationNotificationDate(
+                conversationsToUpdate.conversationId,
+                conversationsToUpdate.notifiedDate
+            )
         }.fold({ Result.Failure(it) }) { Result.Success }
 
     /**

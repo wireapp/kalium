@@ -23,8 +23,7 @@ import com.wire.kalium.common.error.wrapApiRequest
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.functional.map
 import com.wire.kalium.logic.data.auth.AccountTokens
-import com.wire.kalium.logic.data.session.SessionMapper
-import com.wire.kalium.logic.di.MapperProvider
+import com.wire.kalium.logic.data.session.toSessionDTO
 import com.wire.kalium.network.api.model.SessionDTO
 import com.wire.kalium.network.networkContainer.TransientAuthenticatedNetworkContainer
 import kotlinx.coroutines.CancellationException
@@ -35,11 +34,10 @@ internal fun interface PendingLoginSystemSettingsRepository {
 
 internal class PendingLoginSystemSettingsRepositoryImpl(
     private val containerFactory: (SessionDTO) -> TransientAuthenticatedNetworkContainer,
-    private val sessionMapper: SessionMapper = MapperProvider.sessionMapper(),
 ) : PendingLoginSystemSettingsRepository {
     @Suppress("TooGenericExceptionCaught")
     override suspend fun isIdpChangeDetectionEnabled(accountTokens: AccountTokens): Either<CoreFailure, Boolean> = try {
-        val container = containerFactory(sessionMapper.toSessionDTO(accountTokens))
+        val container = containerFactory(accountTokens.toSessionDTO())
         try {
             wrapApiRequest { container.systemSettingsApi.settings() }.map {
                 it.ssoIdpChangeDetectionEnabled == true

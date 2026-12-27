@@ -28,27 +28,7 @@ import okio.SYSTEM
 
 internal interface BackupImporter {
     suspend fun peekBackupFile(pathToBackupFile: String): BackupPeekResult
-    suspend fun importFromFile(multiplatformBackupFilePath: String, passphrase: String?): ImportResult
-}
-
-internal sealed class ImportResult {
-    internal class Success(val pager: ImportResultPager) : ImportResult()
-    internal sealed class Failure : ImportResult() {
-        internal data object ParsingFailure : Failure()
-        internal data object MissingOrWrongPassphrase : Failure()
-        internal data class UnzippingError(val message: String) : Failure()
-        internal data class UnknownError(val message: String) : Failure()
-    }
-}
-
-private fun BackupImportResult.toImportResult() = when (this) {
-    is BackupImportResult.Success -> ImportResult.Success(pager)
-    is BackupImportResult.Failure -> when (this) {
-        is BackupImportResult.Failure.ParsingFailure -> ImportResult.Failure.ParsingFailure
-        is BackupImportResult.Failure.MissingOrWrongPassphrase -> ImportResult.Failure.MissingOrWrongPassphrase
-        is BackupImportResult.Failure.UnzippingError -> ImportResult.Failure.UnzippingError(message)
-        is BackupImportResult.Failure.UnknownError -> ImportResult.Failure.UnknownError(message)
-    }
+    suspend fun importFromFile(multiplatformBackupFilePath: String, passphrase: String?): BackupImportResult
 }
 
 internal interface MPBackupImporterProvider {
@@ -67,32 +47,25 @@ internal class MPBackupImporterProviderImpl(
     override fun provideImporter(
         pathToWorkDirectory: String,
         backupFileUnzipper: BackupFileUnzipper,
-    ): BackupImporter {
-        val importer = MPBackupImporter(
-            pathToWorkDirectory = pathToWorkDirectory,
-            backupFileUnzipper = backupFileUnzipper,
-        )
+    ): BackupImporter = MPBackupImporter(
+        pathToWorkDirectory = pathToWorkDirectory,
+        backupFileUnzipper = backupFileUnzipper,
+    ).asBackupImporter()
 
-        return object : BackupImporter {
-            override suspend fun peekBackupFile(pathToBackupFile: String) = importer.peekBackupFile(pathToBackupFile)
+    override fun providePeekImporter(): BackupImporter = MPBackupImporter(
+        pathToWorkDirectory = "",
+        backupFileUnzipper = { error("Not used for backup file verification") },
+        fileSystem = fileSystem,
+    ).asBackupImporter()
+}
 
-            override suspend fun importFromFile(multiplatformBackupFilePath: String, passphrase: String?) =
-                importer.importFromFile(multiplatformBackupFilePath, passphrase).toImportResult()
-        }
-    }
+private fun MPBackupImporter.asBackupImporter(): BackupImporter {
+    val importer = this
+    return object : BackupImporter {
+        override suspend fun peekBackupFile(pathToBackupFile: String) = importer.peekBackupFile(pathToBackupFile)
 
-    override fun providePeekImporter(): BackupImporter {
-        val importer = MPBackupImporter(
-            pathToWorkDirectory = "",
-            backupFileUnzipper = { error("Not used for backup file verification") },
-            fileSystem = fileSystem,
-        )
-        return object : BackupImporter {
-            override suspend fun peekBackupFile(pathToBackupFile: String) = importer.peekBackupFile(pathToBackupFile)
-
-            override suspend fun importFromFile(multiplatformBackupFilePath: String, passphrase: String?) =
-                importer.importFromFile(multiplatformBackupFilePath, passphrase).toImportResult()
-        }
+        override suspend fun importFromFile(multiplatformBackupFilePath: String, passphrase: String?) =
+            importer.importFromFile(multiplatformBackupFilePath, passphrase)
     }
 }
 

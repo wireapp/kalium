@@ -58,6 +58,7 @@ import com.wire.kalium.logic.data.id.QualifiedID
 import com.wire.kalium.logic.data.id.QualifiedIdMapper
 import com.wire.kalium.logic.data.id.SubconversationId
 import com.wire.kalium.logic.data.id.toCrypto
+import com.wire.kalium.logic.data.id.toDao
 import com.wire.kalium.logic.data.message.Message
 import com.wire.kalium.logic.data.message.MessageContent
 import com.wire.kalium.logic.data.message.PersistMessageUseCase
@@ -424,9 +425,7 @@ internal class CallDataSource(
         wrapStorageRequest {
             callDAO.updateLastCallStatusByConversationId(
                 status = callMapper.toCallEntityStatus(callStatus = status),
-                conversationId = callMapper.fromConversationIdToQualifiedIDEntity(
-                    conversationId = conversationId
-                )
+                conversationId = conversationId.toDao()
             )
             callingLogger.i(
                 "[CallRepository][UpdateCallStatusById] ->" +
@@ -442,7 +441,7 @@ internal class CallDataSource(
             "[CallRepository] -> Persisting Missed Call for conversation : conversationId: " +
                     conversationId.toLogString()
         )
-        val qualifiedIDEntity = callMapper.fromConversationIdToQualifiedIDEntity(conversationId = conversationId)
+        val qualifiedIDEntity = conversationId.toDao()
         callDAO.getCallerIdByConversationId(conversationId = qualifiedIDEntity)?.let { callerId ->
             val qualifiedUserId = qualifiedIdMapper.fromStringToQualifiedID(callerId)
 
@@ -625,9 +624,7 @@ internal class CallDataSource(
 
     override fun getLastClosedCallCreatedByConversationId(conversationId: ConversationId): Flow<String?> =
         callDAO.getLastClosedCallByConversationId(
-            conversationId = callMapper.fromConversationIdToQualifiedIDEntity(
-                conversationId = conversationId
-            )
+            conversationId = conversationId.toDao()
         )
 
     override fun setStaleOpenCallsCleanupFinished() {

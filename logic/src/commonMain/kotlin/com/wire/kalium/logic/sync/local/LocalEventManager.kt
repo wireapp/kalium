@@ -17,7 +17,8 @@
  */
 package com.wire.kalium.logic.sync.local
 
-import com.wire.kalium.common.functional.Either
+import com.wire.kalium.common.functional.onFailure
+import com.wire.kalium.common.functional.onSuccess
 import com.wire.kalium.common.logger.kaliumLogger
 import com.wire.kalium.logic.data.client.CryptoTransactionProvider
 import com.wire.kalium.logic.data.event.EventEnvelope
@@ -54,20 +55,13 @@ internal class LocalEventManagerImpl(
 
     private suspend fun processEvent(eventEnvelope: EventEnvelope) {
         transactionProvider.transaction("LocalEventManager") {
-            when (val result = eventProcessor.processEvent(it, eventEnvelope)) {
-                is Either.Right -> {
+            eventProcessor.processEvent(it, eventEnvelope)
+                .onSuccess {
                     kaliumLogger.i("Event processed successfully: ${eventEnvelope.event.id}", tag = LOCAL_EVENT)
-                    result
                 }
-
-                is Either.Left -> {
-                    kaliumLogger.w(
-                        "Failed to process event: ${eventEnvelope.event.id}, error: ${result.value}",
-                        tag = LOCAL_EVENT
-                    )
-                    result
+                .onFailure { failure ->
+                    kaliumLogger.w("Failed to process event: ${eventEnvelope.event.id}, error: $failure", tag = LOCAL_EVENT)
                 }
-            }
         }
     }
 

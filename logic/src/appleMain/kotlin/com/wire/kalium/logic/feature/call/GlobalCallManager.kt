@@ -59,8 +59,8 @@ internal actual class GlobalCallManager actual constructor(
     platformContext: PlatformContext
 ) : CallNetworkChangeManager(scope, networkStateObserver) {
 
-    internal val flowManagerService by lazy { FlowManagerServiceImpl(platformContext) }
-    private val mediaManagerService by lazy { MediaManagerServiceImpl(platformContext) }
+    internal val flowManagerService by lazy { FlowManagerServiceImpl() }
+    private val mediaManagerService by lazy { MediaManagerServiceImpl() }
     private var hasEnabledCallingClient = false
 
     @Suppress("LongParameterList")
@@ -110,9 +110,8 @@ internal actual class GlobalCallManager actual constructor(
         )
     }
 
-    actual suspend fun removeInMemoryCallingManagerForUser(userId: UserId) {
-        kaliumLogger.w("Calls not supported on iOS: removeInMemoryCallingManagerForUser ignored")
-    }
+    // Nothing is kept per user here: the user session scope releases its call manager in cancelJobs().
+    actual suspend fun removeInMemoryCallingManagerForUser(userId: UserId) = Unit
 
     actual fun getFlowManager(): FlowManagerService {
         return flowManagerService

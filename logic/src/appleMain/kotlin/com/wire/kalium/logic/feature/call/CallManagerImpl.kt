@@ -76,7 +76,6 @@ import com.wire.kalium.logic.sync.receiving.missedCallSource
 import com.wire.kalium.logic.sync.receiving.incomingCallSource
 import com.wire.kalium.logic.sync.receiving.IncomingCallReference
 import com.wire.kalium.logic.util.ServerTimeHandler
-import com.wire.kalium.logic.util.ServerTimeHandlerImpl
 import com.wire.kalium.messaging.sending.MessageSender
 import com.wire.kalium.messaging.sending.MessageTarget
 import com.wire.kalium.network.NetworkState
@@ -124,7 +123,7 @@ internal class CallManagerImpl internal constructor(
     private val flowManagerService: FlowManagerService,
     private val createAndPersistRecentlyEndedCallMetadata: CreateAndPersistRecentlyEndedCallMetadataUseCase,
     private val selfUserId: UserId,
-    private val serverTimeHandler: ServerTimeHandler = ServerTimeHandlerImpl(),
+    private val serverTimeHandler: ServerTimeHandler = ServerTimeHandler(),
     kaliumDispatchers: KaliumDispatcher = KaliumDispatcherImpl,
     private val jsonDecoder: Json = KtxSerializer.json,
     private val avs: AppleAvsBridge = AppleAvs.bridge,

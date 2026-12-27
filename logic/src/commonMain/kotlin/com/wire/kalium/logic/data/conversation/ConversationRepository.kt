@@ -268,9 +268,6 @@ internal interface ConversationRepository : SendingConversations {
         channelAddPermission: ChannelAddPermission
     ): Either<NetworkFailure, UpdateChannelAddPermissionResponse>
 
-    /**
-     * Deletes all conversation messages
-     */
     suspend fun clearContent(conversationId: ConversationId): Either<CoreFailure, Unit>
     fun observeIsUserMember(conversationId: ConversationId, userId: UserId): Flow<Either<CoreFailure, Boolean>>
     suspend fun whoDeletedMe(conversationId: ConversationId): Either<CoreFailure, UserId?>
@@ -330,13 +327,10 @@ internal interface ConversationRepository : SendingConversations {
     ): Either<CoreFailure, ConversationProtocolUpdateStatus>
 
     /**
-     * Update a conversation's protocol locally.
+     * Fetches the group ID and cipher suite from the backend, then stores the protocol.
+     * If the fetch fails, the protocol change is not persisted.
      *
-     * This also fetches the newly assigned `groupID` from the backend, if this operation fails the whole
-     * operation is cancelled and protocol change is not persisted.
-     *
-     * @return [ConversationProtocolUpdateStatus] with hasUpdated **true** if the protocol was changed
-     * or **false** if the protocol was unchanged.
+     * @return `hasUpdated` is false if the protocol was unchanged.
      */
     @ConversationPersistenceApi
     suspend fun updateProtocolLocally(
@@ -472,7 +466,6 @@ internal class ConversationDataSource internal constructor(
             }
                 .onFailure {
                     kaliumLogger.withFeatureId(CONVERSATIONS).e("Error fetching conversation ids $it")
-                    Either.Left(it)
                 }
         }
     }
@@ -760,9 +753,7 @@ internal class ConversationDataSource internal constructor(
     override suspend fun updateConversationReadDate(qualifiedID: QualifiedID, date: Instant): Either<StorageFailure, Unit> =
         wrapStorageRequest { conversationDAO.updateConversationReadDate(qualifiedID.toDao(), date) }
 
-    /**
-     * Fetches a list of all recipients for a given conversation including this very client
-     */
+    /** The recipients include this very client. */
     override suspend fun getConversationRecipients(conversationId: ConversationId): Either<CoreFailure, List<Recipient>> =
         wrapStorageRequest {
             clientDAO.conversationRecipient(conversationId.toDao())
@@ -775,9 +766,7 @@ internal class ConversationDataSource internal constructor(
         clientDAO.recipientsIfTheyArePartOfConversation(conversationId.toDao(), userIDList.map(UserId::toDao).toSet())
     }.map(memberMapper::fromMapOfClientsEntityToRecipients)
 
-    /**
-     * Fetches a list of all recipients for a given conversation including this very client
-     */
+    /** Unlike [getConversationRecipients], this asks the backend for the clients of the members. Includes this very client. */
     override suspend fun getConversationRecipientsForCalling(conversationId: ConversationId): Either<CoreFailure, List<Recipient>> =
         getConversationMembers(conversationId).map { it.map { userId -> userId.toApi() } }.flatMap {
             wrapApiRequest { clientApi.listClientsOfUsers(it) }.map { memberMapper.fromMapOfClientsResponseToRecipients(it) }
@@ -846,9 +835,6 @@ internal class ConversationDataSource internal constructor(
         )
     }
 
-    /**
-     * Updates the conversation member role, both remotely and local
-     */
     override suspend fun updateConversationMemberRole(
         conversationId: ConversationId,
         userId: UserId,
