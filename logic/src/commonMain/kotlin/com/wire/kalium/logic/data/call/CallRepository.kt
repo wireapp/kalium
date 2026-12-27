@@ -80,7 +80,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -477,7 +479,7 @@ internal class CallDataSource(
     }
 
     override suspend fun updateIsCbrEnabled(isCbrEnabled: Boolean) {
-        val conversationId = establishedCallsFlow().first().firstOrNull()?.conversationId ?: return
+        val conversationId = establishedCallConversationId() ?: return
         _callMetadataProfile.update(conversationId) { callMetadata ->
             callMetadata.copy(isCbrEnabled = isCbrEnabled)
         }
@@ -640,11 +642,12 @@ internal class CallDataSource(
     }
     override fun observeStaleOpenCallsCleanupFinished(): Flow<Boolean> = staleOpenCallsCleanupFinishedFlow
 
-    override suspend fun establishedCallConversationId(): ConversationId? =
-        establishedCallsFlow()
-            .first()
-            .firstOrNull()
-            ?.conversationId
+    override suspend fun establishedCallConversationId(): ConversationId? {
+        currentCoroutineContext().ensureActive()
+        return _callMetadataProfile.value.entries.firstOrNull { (_, metadata) ->
+            metadata.callStatus == CallStatus.ANSWERED || metadata.callStatus == CallStatus.ESTABLISHED
+        }?.key
+    }
 
     private fun callMetadataProfileFlow(vararg statuses: CallStatus): Flow<List<Call>> =
         callMetadataProfileMapFlow(*statuses)

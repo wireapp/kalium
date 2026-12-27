@@ -751,6 +751,10 @@ internal class ConversationDAOImpl internal constructor(
             conversationQueries.upsertLegalHoldStatusChangeNotified(conversationId, notified).await() > 0
         }
 
+    override suspend fun getLegalHoldStatus(conversationId: QualifiedIDEntity) = withContext(readDispatcher.value) {
+        conversationQueries.selectLegalHoldStatus(conversationId).awaitAsOneOrNull() ?: ConversationEntity.LegalHoldStatus.DISABLED
+    }
+
     override fun observeLegalHoldStatus(conversationId: QualifiedIDEntity) =
         conversationQueries.selectLegalHoldStatus(conversationId)
             .asFlow()

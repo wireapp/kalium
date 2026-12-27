@@ -61,7 +61,7 @@ class CallManagerIncomingLifecycleTest {
                             """{"ice_servers":[{"urls":["stun:127.0.0.1:9"]}],"sft_servers":[{"urls":["https://sft.invalid"]}],"ttl":3600}""".right()
                         var metadata: CallMetadata? = null
                         every { repository.getCallMetadata(any()) } calls { metadata }
-                        every { repository.establishedCallsFlow() } returns kotlinx.coroutines.flow.flowOf(emptyList())
+                        everySuspend { repository.establishedCallConversationId() } returns null
                         everySuspend { repository.createCall(any(), any(), any(), any(), any(), any(), any()) } calls {
                             metadata = TestCall.oneOnOneCallMetadata().copy(
                                 callerId = peer,
