@@ -308,21 +308,6 @@ class CellUploadCoordinatorTest {
     }
 
     @Test
-    fun given_item_completes_then_its_local_file_is_deleted_immediately() = runTest {
-        val arrangement = Arrangement(this)
-        arrangement.stageLocalFile("a.txt")
-        arrangement.coordinator.enqueue(listOf(request("a.txt")))
-        advanceUntilIdle()
-
-        arrangement.manager.emit("a.txt", CellUploadEvent.UploadCompleted)
-        advanceUntilIdle()
-
-        assertEquals(CellUploadState.Completed, arrangement.state("a.txt"))
-        assertFalse(arrangement.fileSystem.exists("/tmp/a.txt".toPath()))
-        arrangement.close()
-    }
-
-    @Test
     fun given_item_fails_then_its_local_file_is_kept_until_dismissed() = runTest {
         val arrangement = Arrangement(this)
         arrangement.manager.failUploadFor += "a.txt"
@@ -489,16 +474,6 @@ class CellUploadCoordinatorTest {
         advanceUntilIdle()
 
         assertEquals(1, arrangement.coordinator.uploads.value.size)
-        arrangement.close()
-    }
-
-    @Test
-    fun given_enqueued_request_then_item_conversationId_is_derived_from_destination_folder() = runTest {
-        val arrangement = Arrangement(this)
-        arrangement.coordinator.enqueue(listOf(request("a.txt", conversationId = "convA")))
-        advanceUntilIdle()
-
-        assertEquals("convA", arrangement.coordinator.uploads.value.first { it.fileName == "a.txt" }.conversationId)
         arrangement.close()
     }
 

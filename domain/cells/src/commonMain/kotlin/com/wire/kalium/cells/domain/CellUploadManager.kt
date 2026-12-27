@@ -35,17 +35,9 @@ public interface CellUploadManager {
      */
     public suspend fun upload(assetPath: Path, assetSize: Long, destNodePath: String): Either<NetworkFailure, CellNode>
 
-    /**
-     * Observe upload events for the node with [nodeUuid].
-     * @param nodeUuid UUID of the node to observe
-     * @return [Flow] of [CellUploadEvent] or null if the node is not being uploaded
-     */
+    /** Returns null if the node is not being uploaded. */
     public fun observeUpload(nodeUuid: String): Flow<CellUploadEvent>?
 
-    /**
-     * Retry failed upload for node with [nodeUuid].
-     * @param nodeUuid UUID of the node to upload
-     */
     public fun retryUpload(nodeUuid: String)
 
     /** Explicit user retry; reconstructs an expired/cancelled draft from its persisted identity when needed. */
@@ -55,17 +47,9 @@ public interface CellUploadManager {
         return retained
     }
 
-    /**
-     * Cancel upload of the node with [nodeUuid].
-     * @param nodeUuid UUID of the node to cancel
-     */
     public suspend fun cancelUpload(nodeUuid: String)
 
-    /**
-     * Get upload info for the node with [nodeUuid].
-     * @param nodeUuid UUID of the node to get info for
-     * @return [CellUploadInfo] or null if the node is not being uploaded
-     */
+    /** Returns null if the node is not being uploaded. */
     public fun getUploadInfo(nodeUuid: String): CellUploadInfo?
 
     /**
@@ -77,11 +61,6 @@ public interface CellUploadManager {
     /** Captures this attempt's transfer barrier; later retries with the same node ID are independent. */
     public fun captureUploadAttempt(nodeUuid: String): CellUploadAttempt? = null
 
-    /**
-     * Check if the node with [nodeUuid] is being uploaded.
-     * @param nodeUuid UUID of the node to check
-     * @return true if the node is being uploaded
-     */
     public fun isUploading(nodeUuid: String): Boolean
 }
 

@@ -35,6 +35,7 @@ import com.wire.kalium.logic.data.asset.AssetTransferStatus
 import com.wire.kalium.logic.data.asset.toDao
 import com.wire.kalium.logic.data.conversation.ClientId
 import com.wire.kalium.logic.data.conversation.Conversation
+import com.wire.kalium.logic.data.conversation.ReceiptModeMapperImpl
 import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.id.GroupID
 import com.wire.kalium.logic.data.id.toCrypto
@@ -244,7 +245,8 @@ internal class ShareSending(
             timer = conversation.shareSelfDeletionTimer(config.getTeamSettingsSelfDeletionStatus().getOrNull()?.enforcedSelfDeletionTimer),
             expectsReadConfirmation = config.isReadReceiptsEnabled().first().getOrNull() ?: false,
             // The app stores the group's receipt mode and sends the user's own choice.
-            groupReceiptMode = database.messageDAO.getReceiptModeFromGroupConversationByQualifiedID(conversationId.toDao())?.toModel(),
+            groupReceiptMode = database.messageDAO.getReceiptModeFromGroupConversationByQualifiedID(conversationId.toDao())
+                ?.let { ReceiptModeMapperImpl().fromEntityToModel(it) },
         )
     }
 
@@ -330,11 +332,6 @@ internal class ShareSending(
     private suspend fun degradedSinceAcknowledged(conversationId: ConversationId): Boolean =
         database.conversationDAO.getConversationDetailsById(conversationId.toDao())
             ?.let { database.unacknowledgedDegradation(it) } == true
-
-    private fun ConversationEntity.ReceiptMode.toModel() = when (this) {
-        ConversationEntity.ReceiptMode.ENABLED -> Conversation.ReceiptMode.ENABLED
-        ConversationEntity.ReceiptMode.DISABLED -> Conversation.ReceiptMode.DISABLED
-    }
 
     private suspend fun legalHoldStatus(conversationId: ConversationId): Either<StorageFailure, Conversation.LegalHoldStatus> =
         wrapStorageRequest {

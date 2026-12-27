@@ -25,7 +25,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration
-import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
 /** How a bounded catch-up ended. Stored events are processed in every case, but only [LIVE] caught up. */
@@ -90,7 +89,6 @@ class NotificationCatchUp(
      * Stores and acknowledges each event on this session until the backend confirms its marker.
      * Later events stay unacknowledged and are delivered again; there is no REST stream to page.
      */
-    @OptIn(ExperimentalUuidApi::class)
     @Suppress("TooGenericExceptionCaught") // Any connection failure leaves stored events to process.
     private suspend fun consume(budget: Duration): CatchUpOutcome {
         val outcome = try {

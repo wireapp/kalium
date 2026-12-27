@@ -32,7 +32,6 @@ import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.message.AssetContent
 import com.wire.kalium.logic.data.message.hasValidRemoteData
 import com.wire.kalium.logic.data.message.MessageEncryptionAlgorithm
-import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.featureFlags.BuildFileRestrictionState
 import com.wire.kalium.network.api.authenticated.asset.AssetMetadataRequest
 import com.wire.kalium.network.api.authenticated.asset.AssetResponse
@@ -42,21 +41,13 @@ import com.wire.kalium.network.api.model.QualifiedID
 import com.wire.kalium.network.exceptions.KaliumException
 import com.wire.kalium.network.utils.NetworkResponse
 import com.wire.kalium.persistence.dao.ConnectionEntity
-import com.wire.kalium.persistence.dao.QualifiedIDEntity
-import com.wire.kalium.persistence.dao.SupportedProtocolEntity
-import com.wire.kalium.persistence.dao.UserAvailabilityStatusEntity
-import com.wire.kalium.persistence.dao.UserEntity
-import com.wire.kalium.persistence.dao.UserTypeEntity
 import com.wire.kalium.persistence.config.WireCellsConfigEntity
 import com.wire.kalium.persistence.dao.conversation.ConversationEntity
-import com.wire.kalium.persistence.db.UserDatabaseBuilder
-import com.wire.kalium.persistence.withTestUserDatabase
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import okio.FileSystem
 import okio.Path
@@ -235,6 +226,7 @@ class ShareFilesTest {
     @Test
     fun theAccountsFileRulesFollowItsTeamAndFileSharingSetting() = runTest {
         withDatabase { database ->
+            database.userDAO.upsertUsers(listOf(user(SELF, ConnectionEntity.State.ACCEPTED)))
             val config = UserConfigDataSource(database.userPrefsDAO, database.userConfigDAO, lazy { BuildFileRestrictionState.NoRestriction })
 
             assertNull(database.sharePolicy(SELF, BuildFileRestrictionState.NoRestriction), "An unread setting counts as disabled")
@@ -249,7 +241,7 @@ class ShareFilesTest {
                 database.sharePolicy(SELF, BuildFileRestrictionState.AllowSome(listOf("pdf")))
             )
 
-            database.userDAO.upsertUsers(listOf(self(team = "team")))
+            database.userDAO.upsertUsers(listOf(user(SELF, ConnectionEntity.State.ACCEPTED).copy(team = "team")))
             assertEquals(SharePolicy.TEAM_SIZE_LIMIT_BYTES, database.sharePolicy(SELF, BuildFileRestrictionState.NoRestriction)?.fileSizeLimitBytes)
 
             config.setFileSharingStatus(status = false, isStatusChanged = false)
@@ -263,7 +255,7 @@ class ShareFilesTest {
             val restriction = BuildFileRestrictionState.NoRestriction
             UserConfigDataSource(database.userPrefsDAO, database.userConfigDAO, lazy { restriction })
                 .setFileSharingStatus(status = true, isStatusChanged = false)
-            database.userDAO.upsertUsers(listOf(user(OTHER, ConnectionEntity.State.ACCEPTED)))
+            database.userDAO.upsertUsers(listOf(user(SELF, ConnectionEntity.State.ACCEPTED), user(OTHER, ConnectionEntity.State.ACCEPTED)))
             conversation(database, "group", ConversationEntity.Type.GROUP, T2)
             conversation(database, "cells", ConversationEntity.Type.GROUP, T2) { copy(wireCell = "cell") }
             database.userConfigDAO.setCellsEnabled(true)
@@ -363,12 +355,6 @@ class ShareFilesTest {
         return ShareUploads(api, auditLog, temporary, fileSystem, newKey = { key })
     }
 
-    private suspend fun TestScope.withDatabase(block: suspend (UserDatabaseBuilder) -> Unit) =
-        withTestUserDatabase(QualifiedIDEntity(SELF.value, SELF.domain)) {
-            it.builder.userDAO.upsertUsers(listOf(self(team = null)))
-            block(it.builder)
-        }
-
     /** Records what each upload sends; reading the source fully, as the transport does. */
     private class RecordingAssetApi(private val failWith: KaliumException? = null) : AssetApi {
         val metadata = mutableListOf<AssetMetadataRequest>()
@@ -396,28 +382,6 @@ class ShareFilesTest {
     }
 
     private companion object {
-        val SELF = UserId("self", "wire.com")
         val CONVERSATION = ConversationId("conversation", "wire.com")
-
-        fun self(team: String?) = UserEntity(
-            id = QualifiedIDEntity(SELF.value, SELF.domain),
-            name = "Self",
-            handle = "self",
-            email = null,
-            phone = null,
-            accentId = 1,
-            team = team,
-            connectionStatus = ConnectionEntity.State.ACCEPTED,
-            previewAssetId = null,
-            completeAssetId = null,
-            availabilityStatus = UserAvailabilityStatusEntity.NONE,
-            userType = UserTypeEntity.STANDARD,
-            botService = null,
-            deleted = false,
-            expiresAt = null,
-            defederated = false,
-            supportedProtocols = setOf(SupportedProtocolEntity.PROTEUS),
-            activeOneOnOneConversationId = null,
-        )
     }
 }

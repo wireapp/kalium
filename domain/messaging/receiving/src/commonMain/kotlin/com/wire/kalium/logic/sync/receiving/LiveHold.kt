@@ -29,7 +29,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration
-import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
 /**
@@ -93,7 +92,6 @@ class LiveHold(
     }
 
     /** Collects the socket until it ends, completing [opened] once it is live; returns why it ended otherwise. */
-    @OptIn(ExperimentalUuidApi::class)
     @Suppress("TooGenericExceptionCaught") // Any socket failure means the hold is not live.
     private suspend fun listen(consumable: Boolean, opened: CompletableDeferred<CatchUpOutcome>): CatchUpOutcome = try {
         val connection = if (consumable) {

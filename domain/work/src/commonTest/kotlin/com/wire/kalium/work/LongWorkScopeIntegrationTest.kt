@@ -19,7 +19,6 @@ package com.wire.kalium.work
 
 import app.cash.turbine.test
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.consumeAsFlow
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test

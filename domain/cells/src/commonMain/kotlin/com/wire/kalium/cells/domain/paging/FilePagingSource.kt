@@ -60,7 +60,7 @@ internal class FilePagingSource(
             },
             { files ->
                 LoadResult.Page(
-                    data = files.data.removeDuplicates(),
+                    data = files.data.filter { nodeUuids.add(it.uuid) },
                     prevKey = null,
                     nextKey = files.pagination?.nextOffset
                 )
@@ -72,17 +72,6 @@ internal class FilePagingSource(
             val anchorPage = state.closestPageToPosition(anchorPosition)
             anchorPage?.prevKey?.plus(1) ?: anchorPage?.nextKey?.minus(1)
         }
-    }
-
-    private fun List<Node>.removeDuplicates(): List<Node> {
-        val uniqueNodes = mutableListOf<Node>()
-        for (node in this) {
-            if (node.uuid !in nodeUuids) {
-                nodeUuids.add(node.uuid)
-                uniqueNodes.add(node)
-            }
-        }
-        return uniqueNodes
     }
 }
 

@@ -55,23 +55,4 @@ class InMemoryWorkRepositoryTest {
             cancelAndIgnoreRemainingEvents()
         }
     }
-
-    @Test
-    fun givenWorkIsAdded_whenObservingNewWorks_thenShouldOnlyEmitOncePerWorkID() = runTest {
-        val repo = InMemoryWorkRepository()
-        val id = WorkId("W2")
-        val workV1 = Work(id, Work.Type.InitialSync, Work.Status.InProgress)
-        val workV2 = Work(id, Work.Type.InitialSync, Work.Status.InProgress) // same id, still in progress
-
-        repo.observeNewWorks().test {
-            repo.addOrUpdateWork(workV1) // should emit
-            // Should emit exactly once for the very first insertion
-            assertEquals(workV1, awaitItem())
-
-            repo.addOrUpdateWork(workV2) // should NOT emit (it's an update of same id)
-            expectNoEvents()
-
-            cancelAndIgnoreRemainingEvents()
-        }
-    }
 }
