@@ -120,7 +120,6 @@ interface Calling : Library {
         arg: Pointer?
     ): Int
 
-    @Suppress("FunctionNaming")
     fun wcall_request_video_streams(
         inst: Handle,
         conversationId: String,
@@ -142,7 +141,6 @@ interface Calling : Library {
         arg: Pointer?
     )
 
-    @Suppress("FunctionNaming")
     fun wcall_set_video_send_state(inst: Handle, conversationId: String, state: Int)
 
     @Suppress("FunctionNaming", "FunctionParameterNaming")
@@ -151,14 +149,12 @@ interface Calling : Library {
         wcall_req_clients_h: ClientsRequestHandler
     )
 
-    @Suppress("FunctionNaming")
     fun wcall_set_clients_for_conv(
         inst: Handle,
         convId: String,
         clientsJson: String
     )
 
-    @Suppress("FunctionNaming")
     fun wcall_set_active_speaker_handler(
         inst: Handle,
         activeSpeakersHandler: ActiveSpeakersHandler
@@ -173,32 +169,27 @@ interface Calling : Library {
         keyData: String,
     ): Int
 
-    @Suppress("FunctionNaming")
     fun wcall_set_req_new_epoch_handler(
         inst: Handle,
         requestNewEpochHandler: RequestNewEpochHandler
     )
 
-    @Suppress("FunctionNaming")
     fun wcall_set_mute_handler(
         inst: Handle,
         selfUserMuteHandler: SelfUserMuteHandler,
         arg: Pointer?
     )
 
-    @Suppress("FunctionNaming")
     fun wcall_process_notifications(
         inst: Handle,
         isStarted: Boolean,
     )
 
-    @Suppress("FunctionNaming")
     fun wcall_set_background(
         inst: Handle,
         isInBackground: Boolean,
     )
 
-    @Suppress("FunctionNaming")
     fun wcall_network_changed()
 
     fun kcall_init(env: Int)

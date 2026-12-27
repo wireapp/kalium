@@ -49,7 +49,6 @@ internal interface EncryptedStream<AuthenticationData> {
     /**
      * Encrypts the [source] data using the provided [authenticationData].
      * The result is fed into the [outputSink].
-     * @return a [UByteArray] containing the extra data that might be needed for decryption depending on the implementation.
      * @see decrypt
      */
     suspend fun encrypt(source: Source, outputSink: Sink, authenticationData: AuthenticationData)

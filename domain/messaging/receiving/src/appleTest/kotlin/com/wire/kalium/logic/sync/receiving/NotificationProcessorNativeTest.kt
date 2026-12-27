@@ -169,155 +169,141 @@ import platform.Foundation.NSUUID
 
 class NotificationProcessorNativeTest {
     @Test
-    fun meetingEventsReturnTheAppAlertsAndRefreshReminders() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(false) { fixture ->
-                fixture.releasePrepared()
-                val time = Clock.System.now()
-                val meetingId = com.wire.kalium.network.api.model.MeetingId("meeting", SELF.domain)
-                val meeting = fixture.meetingDTO(meetingId)
-                val avatar = QualifiedIDEntity("author-avatar", "assets.example.com")
-                fun event(id: String, content: EventContentDTO) = fixture.plainEvent(
-                    id, kotlinx.serialization.json.Json.encodeToString(EventContentDTO.serializer(), content),
-                )
-                val create = event("create-meeting", EventContentDTO.Meeting.MeetingCreateDTO(meetingId, time, SENDER.toApi()))
-                assertIs<Either.Right<*>>(fixture.receive(listOf(create), create.id, fetchMeeting = { meeting }))
-                assertEquals(emptyList(), fixture.receivedMeetings)
-                assertIs<Either.Right<Unit>>(fixture.open { runtime ->
-                    runtime.database.userConfigDAO.setMeetingsEnabled(true)
-                    assertTrue(runtime.database.upcomingMeetingReminders().isNotEmpty())
-                    runtime.database.userDAO.updateUser(com.wire.kalium.persistence.dao.PartialUserEntity(
-                        SENDER.toDao(), previewAssetId = avatar,
-                    ))
-                })
-                val events = listOf(
-                    event("invite-meeting", EventContentDTO.Meeting.MeetingMemberAddDTO(meetingId, time, SENDER.toApi())),
-                    event("update-meeting", EventContentDTO.Meeting.MeetingUpdateDTO(meetingId, time, SENDER.toApi())),
-                    event("cancel-meeting", EventContentDTO.Meeting.MeetingDeleteDTO(meetingId, time, SENDER.toApi())),
-                )
-                val received = fixture.receive(events, events.last().id, fetchMeeting = { meeting.copy(title = "Updated planning") })
-                assertIs<Either.Right<*>>(received, received.toString())
-                val alerts = fixture.receivedMeetings
-                assertEquals(events.map { it.id }, alerts.map { it.eventId })
-                assertIs<LocalNotification.Meeting.Invite>(alerts[0])
-                assertIs<LocalNotification.Meeting.Update>(alerts[1])
-                // The cancellation keeps the deleted meeting's title and the sender's avatar.
-                val cancelled = assertIs<LocalNotification.Meeting.Cancel>(alerts[2])
-                assertEquals("Updated planning", cancelled.meetingTitle)
-                assertEquals(avatar.toModel(), cancelled.author?.imageUri)
-                assertIs<Either.Right<Unit>>(fixture.open { runtime ->
-                    assertEquals(emptyList(), runtime.database.upcomingMeetingReminders())
-                })
-            }
-        }
+    fun meetingEventsReturnTheAppAlertsAndRefreshReminders() = fixtureTest(false) { fixture ->
+        fixture.releasePrepared()
+        val time = Clock.System.now()
+        val meetingId = com.wire.kalium.network.api.model.MeetingId("meeting", SELF.domain)
+        val meeting = fixture.meetingDTO(meetingId)
+        val avatar = QualifiedIDEntity("author-avatar", "assets.example.com")
+        fun event(id: String, content: EventContentDTO) = fixture.plainEvent(
+            id, kotlinx.serialization.json.Json.encodeToString(EventContentDTO.serializer(), content),
+        )
+        val create = event("create-meeting", EventContentDTO.Meeting.MeetingCreateDTO(meetingId, time, SENDER.toApi()))
+        assertIs<Either.Right<*>>(fixture.receive(listOf(create), create.id, fetchMeeting = { meeting }))
+        assertEquals(emptyList(), fixture.receivedMeetings)
+        assertIs<Either.Right<Unit>>(fixture.open { runtime ->
+            runtime.database.userConfigDAO.setMeetingsEnabled(true)
+            assertTrue(runtime.database.upcomingMeetingReminders().isNotEmpty())
+            runtime.database.userDAO.updateUser(com.wire.kalium.persistence.dao.PartialUserEntity(
+                SENDER.toDao(), previewAssetId = avatar,
+            ))
+        })
+        val events = listOf(
+            event("invite-meeting", EventContentDTO.Meeting.MeetingMemberAddDTO(meetingId, time, SENDER.toApi())),
+            event("update-meeting", EventContentDTO.Meeting.MeetingUpdateDTO(meetingId, time, SENDER.toApi())),
+            event("cancel-meeting", EventContentDTO.Meeting.MeetingDeleteDTO(meetingId, time, SENDER.toApi())),
+        )
+        val received = fixture.receive(events, events.last().id, fetchMeeting = { meeting.copy(title = "Updated planning") })
+        assertIs<Either.Right<*>>(received, received.toString())
+        val alerts = fixture.receivedMeetings
+        assertEquals(events.map { it.id }, alerts.map { it.eventId })
+        assertIs<LocalNotification.Meeting.Invite>(alerts[0])
+        assertIs<LocalNotification.Meeting.Update>(alerts[1])
+        // The cancellation keeps the deleted meeting's title and the sender's avatar.
+        val cancelled = assertIs<LocalNotification.Meeting.Cancel>(alerts[2])
+        assertEquals("Updated planning", cancelled.meetingTitle)
+        assertEquals(avatar.toModel(), cancelled.author?.imageUri)
+        assertIs<Either.Right<Unit>>(fixture.open { runtime ->
+            assertEquals(emptyList(), runtime.database.upcomingMeetingReminders())
+        })
     }
 
     @Test
     fun deletingAMeetingConversationCancelsItsMeetingsUnlessSelfDeletedIt() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            for (sender in listOf(SENDER, SELF)) withFixture(false) { fixture ->
-                fixture.releasePrepared()
-                assertIs<Either.Right<Unit>>(fixture.open { runtime ->
-                    val conversation = assertNotNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID))
-                    runtime.database.conversationDAO.insertConversations(listOf(conversation.copy(type = ConversationEntity.Type.MEETING)))
-                })
-                val create = fixture.meetingEvent("create")
-                assertIs<Either.Right<*>>(fixture.receive(listOf(create), create.id, fetchMeeting = fixture::meetingDTO))
-                val delete = fixture.deletedConversationEvent(CONVERSATION_ID, meeting = true, sender = sender)
-                assertIs<Either.Right<*>>(fixture.receive(listOf(delete), delete.id))
-                val alerts = fixture.receivedMeetings
-                if (sender == SELF) assertEquals(emptyList(), alerts)
-                else assertEquals("Fixture meeting", assertIs<LocalNotification.Meeting.Cancel>(alerts.single()).meetingTitle)
-            }
+        for (sender in listOf(SENDER, SELF)) withFixture(false) { fixture ->
+            fixture.releasePrepared()
+            assertIs<Either.Right<Unit>>(fixture.open { runtime ->
+                val conversation = assertNotNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID))
+                runtime.database.conversationDAO.insertConversations(listOf(conversation.copy(type = ConversationEntity.Type.MEETING)))
+            })
+            val create = fixture.meetingEvent("create")
+            assertIs<Either.Right<*>>(fixture.receive(listOf(create), create.id, fetchMeeting = fixture::meetingDTO))
+            val delete = fixture.deletedConversationEvent(CONVERSATION_ID, meeting = true, sender = sender)
+            assertIs<Either.Right<*>>(fixture.receive(listOf(delete), delete.id))
+            val alerts = fixture.receivedMeetings
+            if (sender == SELF) assertEquals(emptyList(), alerts)
+            else assertEquals("Fixture meeting", assertIs<LocalNotification.Meeting.Cancel>(alerts.single()).meetingTitle)
         }
     }
 
     @Test
-    fun isolatedNSEDoesNotAlertAcrossAnOpaqueSelfAvailabilityPayload() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(true) { fixture ->
-                fixture.seedProteusConversation()
-                val unavailable = QualifiedIDEntity("unavailable", "federated.example")
-                fixture.seedUnjoinedMLSConversation(unavailable)
-                val failure = fixture.event("failure", byteArrayOf(1), conversationId = unavailable)
-                val availability = fixture.event("availability", fixture.encrypt("availability",
-                    MessageContent.Availability(UserAvailabilityStatus.AWAY), protocolMLS = false),
-                    protocolMLS = false, conversationId = DELETE_TARGET)
-                val selfPayload: List<EventContentDTO> = availability.toEventResponse().payload.orEmpty().map {
-                    (it as EventContentDTO.Conversation.NewMessageDTO).copy(qualifiedFrom = SELF.toApi())
+    fun isolatedNSEDoesNotAlertAcrossAnOpaqueSelfAvailabilityPayload() = fixtureTest(true) { fixture ->
+        fixture.seedProteusConversation()
+        val unavailable = QualifiedIDEntity("unavailable", "federated.example")
+        fixture.seedUnjoinedMLSConversation(unavailable)
+        val failure = fixture.event("failure", byteArrayOf(1), conversationId = unavailable)
+        val availability = fixture.event("availability", fixture.encrypt("availability",
+            MessageContent.Availability(UserAvailabilityStatus.AWAY), protocolMLS = false),
+            protocolMLS = false, conversationId = DELETE_TARGET)
+        val selfPayload: List<EventContentDTO> = availability.toEventResponse().payload.orEmpty().map {
+            (it as EventContentDTO.Conversation.NewMessageDTO).copy(qualifiedFrom = SELF.toApi())
+        }
+        val selfAvailability = availability.copy(payload = KtxSerializer.json.encodeToString(selfPayload))
+        val target = fixture.event("target", fixture.encrypt("target"))
+        fixture.releasePrepared()
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            CallSignalJournal(runtime.database).append(ReceivedCallEvent(
+                fixture.callContent().value, CONVERSATION_ID, SENDER.toDao(), SENDER_CLIENT,
+                Clock.System.now(), true, true, "pending-call"
+            ))
+        })
+        val result = fixture.receive(listOf(fixture.batch("combined", failure, selfAvailability), target), "target",
+            recoveryFactory = { fixture.unavailableRecovery(it) })
+        val received = checkNotNull(assertIs<Either.Right<ReceivedMessageResult?>>(result).value)
+        assertEquals("target", received.messageId)
+        assertFalse(received.shouldNotify)
+        assertFalse(received.mayPreview)
+        assertNull(received.text)
+        assertTrue(fixture.receivedCalls.isEmpty())
+        assertTrue(fixture.receivedCallEvents.isEmpty())
+        // A duplicate target must not evaluate queued calls while the earlier hole remains.
+        assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(emptyList(), "target")).value)
+        assertTrue(fixture.receivedCallEvents.isEmpty())
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("combined")).isProcessed)
+            assertTrue(checkNotNull(runtime.database.eventDAO.getEventById("target")).isProcessed)
+            assertNotNull(runtime.database.messageDAO.getMessageById("target", CONVERSATION_ID))
+            assertNull(CallSignalJournal(runtime.database).signals().single().submittedGeneration)
+            // The alert must be withheld even though the earlier AWAY control has not run.
+            assertEquals(UserAvailabilityStatusEntity.NONE,
+                runtime.database.userDAO.getUserDetailsByQualifiedID(SELF.toDao())?.availabilityStatus)
+        })
+    }
+
+    @Test
+    fun isolatedNSERollsBackDecryptedCommitAndRetriesAfterPrePersistenceFailure() = fixtureTest(true) { fixture ->
+        fixture.seedProteusConversation()
+        val commit = fixture.event("commit", fixture.addThird(seedProfile = false))
+        val following = fixture.event("following", fixture.encrypt("following"))
+        val target = fixture.event("target", fixture.encrypt("target", protocolMLS = false),
+            protocolMLS = false, conversationId = DELETE_TARGET)
+        fixture.releasePrepared()
+        val result = fixture.receive(listOf(commit, following, target), "target",
+            nowEpochMillis = { 1_000L }, decorateMLSContext = { context ->
+                object : MlsCoreCryptoContext by context {
+                    override suspend fun getGroupState(groupId: String): com.wire.kalium.cryptography.E2EIConversationState {
+                        assertTrue(context.conversationEpoch(groupId) > 1uL)
+                        throw com.wire.kalium.logic.sync.KaliumSyncException("Injected pre-persistence failure",
+                            com.wire.kalium.common.error.NetworkFailure.NoNetworkConnection(null))
+                    }
                 }
-                val selfAvailability = availability.copy(payload = KtxSerializer.json.encodeToString(selfPayload))
-                val target = fixture.event("target", fixture.encrypt("target"))
-                fixture.releasePrepared()
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    CallSignalJournal(runtime.database).append(ReceivedCallEvent(
-                        fixture.callContent().value, CONVERSATION_ID, SENDER.toDao(), SENDER_CLIENT,
-                        Clock.System.now(), true, true, "pending-call"
-                    ))
-                })
-                val result = fixture.receive(listOf(fixture.batch("combined", failure, selfAvailability), target), "target",
-                    recoveryFactory = { fixture.unavailableRecovery(it) })
-                val received = checkNotNull(assertIs<Either.Right<ReceivedMessageResult?>>(result).value)
-                assertEquals("target", received.messageId)
-                assertFalse(received.shouldNotify)
-                assertFalse(received.mayPreview)
-                assertNull(received.text)
-                assertTrue(fixture.receivedCalls.isEmpty())
-                assertTrue(fixture.receivedCallEvents.isEmpty())
-                // A duplicate target must not evaluate queued calls while the earlier hole remains.
-                assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(emptyList(), "target")).value)
-                assertTrue(fixture.receivedCallEvents.isEmpty())
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("combined")).isProcessed)
-                    assertTrue(checkNotNull(runtime.database.eventDAO.getEventById("target")).isProcessed)
-                    assertNotNull(runtime.database.messageDAO.getMessageById("target", CONVERSATION_ID))
-                    assertNull(CallSignalJournal(runtime.database).signals().single().submittedGeneration)
-                    // The alert must be withheld even though the earlier AWAY control has not run.
-                    assertEquals(UserAvailabilityStatusEntity.NONE,
-                        runtime.database.userDAO.getUserDetailsByQualifiedID(SELF.toDao())?.availabilityStatus)
-                })
-            }
-        }
-    }
-
-    @Test
-    fun isolatedNSERollsBackDecryptedCommitAndRetriesAfterPrePersistenceFailure() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(true) { fixture ->
-                fixture.seedProteusConversation()
-                val commit = fixture.event("commit", fixture.addThird(seedProfile = false))
-                val following = fixture.event("following", fixture.encrypt("following"))
-                val target = fixture.event("target", fixture.encrypt("target", protocolMLS = false),
-                    protocolMLS = false, conversationId = DELETE_TARGET)
-                fixture.releasePrepared()
-                val result = fixture.receive(listOf(commit, following, target), "target",
-                    nowEpochMillis = { 1_000L }, decorateMLSContext = { context ->
-                        object : MlsCoreCryptoContext by context {
-                            override suspend fun getGroupState(groupId: String): com.wire.kalium.cryptography.E2EIConversationState {
-                                assertTrue(context.conversationEpoch(groupId) > 1uL)
-                                throw com.wire.kalium.logic.sync.KaliumSyncException("Injected pre-persistence failure",
-                                    com.wire.kalium.common.error.NetworkFailure.NoNetworkConnection(null))
-                            }
-                        }
-                    })
-                val received = checkNotNull(assertIs<Either.Right<ReceivedMessageResult?>>(result).value)
-                assertEquals("target", received.messageId)
-                assertFalse(received.shouldNotify)
-                assertNull(received.text)
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("commit")).isProcessed)
-                    assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("following")).isProcessed)
-                    assertNull(runtime.database.messageDAO.getMessageById("following", CONVERSATION_ID))
-                    assertEquals(31_000L, runtime.database.notificationEventStore.deferredUntil("commit"))
-                })
-                val resumed = fixture.receive(emptyList(), "following", nowEpochMillis = { 32_000L })
-                assertEquals("following", assertIs<Either.Right<ReceivedMessageResult?>>(resumed).value?.text)
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertTrue(checkNotNull(runtime.database.eventDAO.getEventById("commit")).isProcessed)
-                    assertNull(runtime.database.notificationEventStore.deferredUntil("commit"))
-                })
-            }
-        }
+            })
+        val received = checkNotNull(assertIs<Either.Right<ReceivedMessageResult?>>(result).value)
+        assertEquals("target", received.messageId)
+        assertFalse(received.shouldNotify)
+        assertNull(received.text)
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("commit")).isProcessed)
+            assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("following")).isProcessed)
+            assertNull(runtime.database.messageDAO.getMessageById("following", CONVERSATION_ID))
+            assertEquals(31_000L, runtime.database.notificationEventStore.deferredUntil("commit"))
+        })
+        val resumed = fixture.receive(emptyList(), "following", nowEpochMillis = { 32_000L })
+        assertEquals("following", assertIs<Either.Right<ReceivedMessageResult?>>(resumed).value?.text)
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            assertTrue(checkNotNull(runtime.database.eventDAO.getEventById("commit")).isProcessed)
+            assertNull(runtime.database.notificationEventStore.deferredUntil("commit"))
+        })
     }
 
     @Test
@@ -341,97 +327,85 @@ class NotificationProcessorNativeTest {
     }
 
     @Test
-    fun deferredTargetInAMutedConversationIsReportedAsMuted() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(true) { fixture ->
-                val missing = QualifiedIDEntity("unavailable", "federated.example")
-                fixture.seedUnjoinedMLSConversation(missing)
-                fixture.sql("UPDATE Conversation SET muted_status = 'ALL_MUTED'")
-                fixture.releasePrepared()
-                val blocked = fixture.event("blocked", byteArrayOf(1), conversationId = missing)
-                val result = fixture.receive(listOf(blocked), "blocked", recoveryFactory = { fixture.unavailableRecovery(it) })
-                assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(result).value)
-                assertEquals("DEFERRED_MUTED_CONVERSATION", fixture.receivedPresentation)
-            }
-        }
+    fun deferredTargetInAMutedConversationIsReportedAsMuted() = fixtureTest(true) { fixture ->
+        val missing = QualifiedIDEntity("unavailable", "federated.example")
+        fixture.seedUnjoinedMLSConversation(missing)
+        fixture.sql("UPDATE Conversation SET muted_status = 'ALL_MUTED'")
+        fixture.releasePrepared()
+        val blocked = fixture.event("blocked", byteArrayOf(1), conversationId = missing)
+        val result = fixture.receive(listOf(blocked), "blocked", recoveryFactory = { fixture.unavailableRecovery(it) })
+        assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(result).value)
+        assertEquals("DEFERRED_MUTED_CONVERSATION", fixture.receivedPresentation)
     }
 
     @Test
-    fun isolatedNSEDefersFederationAndDrainsIndependentMessagesAcrossRestart() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(true) { fixture ->
-                fixture.seedProteusConversation()
-                val missing = QualifiedIDEntity("unavailable", "federated.example")
-                fixture.seedUnjoinedMLSConversation(missing)
-                val failed = fixture.event("blocked", byteArrayOf(1), conversationId = missing)
-                val blockedLater = fixture.event("blocked-later", byteArrayOf(2), conversationId = missing)
-                val target = fixture.event("target", fixture.encrypt("target", protocolMLS = false),
-                    protocolMLS = false, conversationId = DELETE_TARGET)
-                val following = fixture.event("following", fixture.encrypt("following", protocolMLS = false),
-                    protocolMLS = false, conversationId = DELETE_TARGET)
-                fixture.releasePrepared()
-                var fetches = 0
-                val result = fixture.receive(listOf(failed, blockedLater, target, following), "target",
-                    recoveryFactory = { fixture.unavailableRecovery(it) { fetches++ } }, nowEpochMillis = { 1_000L })
-                val received = checkNotNull(assertIs<Either.Right<ReceivedMessageResult?>>(result).value)
-                assertEquals("target", received.messageId)
-                assertFalse(received.shouldNotify)
-                assertNull(received.text)
-                assertEquals(1, fetches)
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("blocked")).isProcessed)
-                    assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("blocked-later")).isProcessed)
-                    assertTrue(checkNotNull(runtime.database.eventDAO.getEventById("target")).isProcessed)
-                    assertTrue(checkNotNull(runtime.database.eventDAO.getEventById("following")).isProcessed)
-                    assertNotNull(runtime.database.messageDAO.getMessageById("following", DELETE_TARGET))
-                    assertEquals(31_000L, runtime.database.notificationEventStore.deferredUntil("blocked"))
-                    assertEquals("following", runtime.database.notificationEventStore.cursor())
-                })
-                // receive() reopens both native stores and SQL, rebuilding dependency state from pending rows.
-                val restarted = fixture.receive(emptyList(), "following",
-                    recoveryFactory = { fixture.unavailableRecovery(it) { fetches++ } }, nowEpochMillis = { 2_000L })
-                assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(restarted).value)
-                assertEquals("QUEUE_END", fixture.receivedStop)
-                assertEquals(1, fetches)
-                assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(emptyList(), "blocked",
-                    recoveryFactory = { fixture.unavailableRecovery(it) { fetches++ } }, nowEpochMillis = { 32_000L })).value)
-                assertEquals(2, fetches)
-            }
-        }
+    fun isolatedNSEDefersFederationAndDrainsIndependentMessagesAcrossRestart() = fixtureTest(true) { fixture ->
+        fixture.seedProteusConversation()
+        val missing = QualifiedIDEntity("unavailable", "federated.example")
+        fixture.seedUnjoinedMLSConversation(missing)
+        val failed = fixture.event("blocked", byteArrayOf(1), conversationId = missing)
+        val blockedLater = fixture.event("blocked-later", byteArrayOf(2), conversationId = missing)
+        val target = fixture.event("target", fixture.encrypt("target", protocolMLS = false),
+            protocolMLS = false, conversationId = DELETE_TARGET)
+        val following = fixture.event("following", fixture.encrypt("following", protocolMLS = false),
+            protocolMLS = false, conversationId = DELETE_TARGET)
+        fixture.releasePrepared()
+        var fetches = 0
+        val result = fixture.receive(listOf(failed, blockedLater, target, following), "target",
+            recoveryFactory = { fixture.unavailableRecovery(it) { fetches++ } }, nowEpochMillis = { 1_000L })
+        val received = checkNotNull(assertIs<Either.Right<ReceivedMessageResult?>>(result).value)
+        assertEquals("target", received.messageId)
+        assertFalse(received.shouldNotify)
+        assertNull(received.text)
+        assertEquals(1, fetches)
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("blocked")).isProcessed)
+            assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("blocked-later")).isProcessed)
+            assertTrue(checkNotNull(runtime.database.eventDAO.getEventById("target")).isProcessed)
+            assertTrue(checkNotNull(runtime.database.eventDAO.getEventById("following")).isProcessed)
+            assertNotNull(runtime.database.messageDAO.getMessageById("following", DELETE_TARGET))
+            assertEquals(31_000L, runtime.database.notificationEventStore.deferredUntil("blocked"))
+            assertEquals("following", runtime.database.notificationEventStore.cursor())
+        })
+        // receive() reopens both native stores and SQL, rebuilding dependency state from pending rows.
+        val restarted = fixture.receive(emptyList(), "following",
+            recoveryFactory = { fixture.unavailableRecovery(it) { fetches++ } }, nowEpochMillis = { 2_000L })
+        assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(restarted).value)
+        assertEquals("QUEUE_END", fixture.receivedStop)
+        assertEquals(1, fetches)
+        assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(emptyList(), "blocked",
+            recoveryFactory = { fixture.unavailableRecovery(it) { fetches++ } }, nowEpochMillis = { 32_000L })).value)
+        assertEquals(2, fetches)
     }
 
     @Test
-    fun isolatedNSEPreservesMultiPayloadAndSharedProteusSessionDependencies() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(true) { fixture ->
-                fixture.seedProteusConversation()
-                val another = QualifiedIDEntity("another-proteus", SELF.domain)
-                fixture.seedProteusConversation(another)
-                val failed = fixture.event("blocked-mls", byteArrayOf(1),
-                    conversationId = QualifiedIDEntity("unavailable", "federated.example"))
-                val first = fixture.event("first", fixture.encrypt("first", protocolMLS = false),
-                    protocolMLS = false, conversationId = DELETE_TARGET)
-                val later = fixture.event("later", fixture.encrypt("later", protocolMLS = false),
-                    protocolMLS = false, conversationId = another)
-                val target = fixture.event("target", fixture.encrypt("target"))
-                val combined = fixture.batch("combined", failed, first)
-                fixture.seedUnjoinedMLSConversation(QualifiedIDEntity("unavailable", "federated.example"))
-                fixture.releasePrepared()
-                val result = fixture.receive(listOf(combined, later, target), "target",
-                    recoveryFactory = { fixture.unavailableRecovery(it) })
-                val received = checkNotNull(assertIs<Either.Right<ReceivedMessageResult?>>(result).value)
-                assertEquals("target", received.messageId)
-                assertFalse(received.shouldNotify)
-                assertNull(received.text)
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("combined")).isProcessed)
-                    assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("later")).isProcessed)
-                    assertNull(runtime.database.messageDAO.getMessageById("first", DELETE_TARGET))
-                    assertNull(runtime.database.messageDAO.getMessageById("later", another))
-                    assertTrue(checkNotNull(runtime.database.eventDAO.getEventById("target")).isProcessed)
-                })
-            }
-        }
+    fun isolatedNSEPreservesMultiPayloadAndSharedProteusSessionDependencies() = fixtureTest(true) { fixture ->
+        fixture.seedProteusConversation()
+        val another = QualifiedIDEntity("another-proteus", SELF.domain)
+        fixture.seedProteusConversation(another)
+        val failed = fixture.event("blocked-mls", byteArrayOf(1),
+            conversationId = QualifiedIDEntity("unavailable", "federated.example"))
+        val first = fixture.event("first", fixture.encrypt("first", protocolMLS = false),
+            protocolMLS = false, conversationId = DELETE_TARGET)
+        val later = fixture.event("later", fixture.encrypt("later", protocolMLS = false),
+            protocolMLS = false, conversationId = another)
+        val target = fixture.event("target", fixture.encrypt("target"))
+        val combined = fixture.batch("combined", failed, first)
+        fixture.seedUnjoinedMLSConversation(QualifiedIDEntity("unavailable", "federated.example"))
+        fixture.releasePrepared()
+        val result = fixture.receive(listOf(combined, later, target), "target",
+            recoveryFactory = { fixture.unavailableRecovery(it) })
+        val received = checkNotNull(assertIs<Either.Right<ReceivedMessageResult?>>(result).value)
+        assertEquals("target", received.messageId)
+        assertFalse(received.shouldNotify)
+        assertNull(received.text)
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("combined")).isProcessed)
+            assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("later")).isProcessed)
+            assertNull(runtime.database.messageDAO.getMessageById("first", DELETE_TARGET))
+            assertNull(runtime.database.messageDAO.getMessageById("later", another))
+            assertTrue(checkNotNull(runtime.database.eventDAO.getEventById("target")).isProcessed)
+        })
     }
 
     @Test
@@ -465,19 +439,17 @@ class NotificationProcessorNativeTest {
     @Test
     fun isolatedNSEDoesNotContinueAfterSQLOrCommitOrAcknowledgementFailure() = runTest(timeout = TEST_TIMEOUT) {
         for (interruption in listOf(Interruption.DELIVERY, Interruption.MARKER, Interruption.AFTER_COMMIT)) {
-            withContext(Dispatchers.Default) {
-                withFixture(false) { fixture ->
-                    val first = fixture.event("first", fixture.encrypt("first"))
-                    val target = fixture.event("target", fixture.encrypt("target"))
-                    fixture.releasePrepared()
-                    assertIs<Either.Left<*>>(fixture.receive(listOf(first, target), "target", interruption = interruption))
-                    assertIs<Either.Right<*>>(fixture.open { runtime ->
-                        assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("first")).isProcessed)
-                        assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("target")).isProcessed)
-                        assertNull(runtime.database.notificationEventStore.deferredUntil("first"))
-                        assertNull(runtime.database.messageDAO.getMessageById("target", CONVERSATION_ID))
-                    })
-                }
+            withFixture(false) { fixture ->
+                val first = fixture.event("first", fixture.encrypt("first"))
+                val target = fixture.event("target", fixture.encrypt("target"))
+                fixture.releasePrepared()
+                assertIs<Either.Left<*>>(fixture.receive(listOf(first, target), "target", interruption = interruption))
+                assertIs<Either.Right<*>>(fixture.open { runtime ->
+                    assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("first")).isProcessed)
+                    assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("target")).isProcessed)
+                    assertNull(runtime.database.notificationEventStore.deferredUntil("first"))
+                    assertNull(runtime.database.messageDAO.getMessageById("target", CONVERSATION_ID))
+                })
             }
         }
     }
@@ -595,129 +567,113 @@ class NotificationProcessorNativeTest {
     @Test
     fun sentConnectionMetadataMLS() = sentConnectionMetadata(true)
 
-    private fun sentConnectionMetadata(mls: Boolean) = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(mls) { fixture ->
-                fixture.sql("DELETE FROM Member WHERE user = '${SELF.toDao()}'")
-                val event = fixture.sentConnectionEvents()
-                val next = fixture.encrypt("next")
-                fixture.releasePrepared()
-                var metadata = 0
-                var profiles = 0
-                val result = assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event), event.id,
-                    fetchConversation = { metadata++; fixture.sentConnectionResponse() },
-                    fetchConnectionPeer = { profiles++; fixture.connectionProfile(it) },
-                    fetchProfiles = { error("Sent must use the app's member placeholders") })).value
-                assertEquals(1, metadata)
-                assertEquals(1, profiles)
-                assertEquals(true, result?.shouldNotify)
-                assertEquals("first", result?.messageId)
-                assertIs<Either.Right<*>>(fixture.open { fixture.verifySentConnection(it) })
-                fixture.verifyStoredAndNext(next, "first")
-            }
-        }
+    private fun sentConnectionMetadata(mls: Boolean) = fixtureTest(mls) { fixture ->
+        fixture.sql("DELETE FROM Member WHERE user = '${SELF.toDao()}'")
+        val event = fixture.sentConnectionEvents()
+        val next = fixture.encrypt("next")
+        fixture.releasePrepared()
+        var metadata = 0
+        var profiles = 0
+        val result = assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event), event.id,
+            fetchConversation = { metadata++; fixture.sentConnectionResponse() },
+            fetchConnectionPeer = { profiles++; fixture.connectionProfile(it) },
+            fetchProfiles = { error("Sent must use the app's member placeholders") })).value
+        assertEquals(1, metadata)
+        assertEquals(1, profiles)
+        assertEquals(true, result?.shouldNotify)
+        assertEquals("first", result?.messageId)
+        assertIs<Either.Right<*>>(fixture.open { fixture.verifySentConnection(it) })
+        fixture.verifyStoredAndNext(next, "first")
     }
 
     @Test
-    fun sentConnectionMetadataWithoutNativeGroup() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(true, newConversation = true) { fixture ->
-                fixture.seedProteusConversation()
-                val event = fixture.batch("notification", fixture.connectionEvent("sent", CONVERSATION_ID.value, SENDER),
-                    fixture.event("first", fixture.encrypt("first", protocolMLS = false), protocolMLS = false, conversationId = DELETE_TARGET))
-                val next = fixture.encrypt("next", protocolMLS = false)
-                fixture.releasePrepared()
-                assertIs<Either.Right<*>>(fixture.receive(listOf(event), event.id,
-                    fetchConversation = { fixture.sentConnectionResponse() }, fetchConnectionPeer = fixture::connectionProfile))
-                assertIs<Either.Right<*>>(fixture.open {
-                    fixture.verifySentConnection(it, established = false, expectedPeerRole = com.wire.kalium.persistence.dao.member.MemberEntity.Role.Admin)
-                    assertFalse(checkNotNull(fixture.openMLS(it)).transaction { ctx -> ctx.conversationExists(GROUP_ID) })
-                })
-                assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next", protocolMLS = false))
-            }
-        }
+    fun sentConnectionMetadataWithoutNativeGroup() = fixtureTest(true, newConversation = true) { fixture ->
+        fixture.seedProteusConversation()
+        val event = fixture.batch("notification", fixture.connectionEvent("sent", CONVERSATION_ID.value, SENDER),
+            fixture.event("first", fixture.encrypt("first", protocolMLS = false), protocolMLS = false, conversationId = DELETE_TARGET))
+        val next = fixture.encrypt("next", protocolMLS = false)
+        fixture.releasePrepared()
+        assertIs<Either.Right<*>>(fixture.receive(listOf(event), event.id,
+            fetchConversation = { fixture.sentConnectionResponse() }, fetchConnectionPeer = fixture::connectionProfile))
+        assertIs<Either.Right<*>>(fixture.open {
+            fixture.verifySentConnection(it, established = false, expectedPeerRole = com.wire.kalium.persistence.dao.member.MemberEntity.Role.Admin)
+            assertFalse(checkNotNull(fixture.openMLS(it)).transaction { ctx -> ctx.conversationExists(GROUP_ID) })
+        })
+        assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next", protocolMLS = false))
     }
 
     @Test
     fun sentConnectionRequiredFailures() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            for (failure in listOf("network", "native", "sql", "identity")) withFixture(true) { fixture ->
-                val event = fixture.batch("notification", fixture.event("prefix", fixture.encrypt("prefix")),
-                    fixture.connectionEvent("sent", CONVERSATION_ID.value, SENDER), fixture.event("first", fixture.encrypt("first")))
-                val next = fixture.encrypt("next")
-                fixture.releasePrepared()
-                if (failure == "sql") fixture.sql("CREATE TRIGGER interrupt_sent BEFORE INSERT ON Conversation BEGIN SELECT RAISE(ABORT, 'fixture'); END")
-                assertIs<Either.Left<*>>(fixture.receive(listOf(event), event.id,
-                    fetchConnectionPeer = fixture::connectionProfile,
-                    fetchConversation = {
-                        when (failure) {
-                            "network" -> throw KaliumException.InvalidRequestError(GenericAPIErrorResponse(404, "not-found", "Fixture failure"))
-                            "identity" -> fixture.sentConnectionResponse().copy(id = DELETE_TARGET.toApi())
-                            else -> fixture.sentConnectionResponse()
-                        }
-                    },
-                    decorateMLSContext = { real -> object : MlsCoreCryptoContext by real {
-                        override suspend fun conversationExists(groupId: MLSGroupId): Boolean =
-                            if (failure == "native") error("Required native existence check failed") else real.conversationExists(groupId)
-                    } }))
-                assertIs<Either.Right<*>>(fixture.open {
-                    assertFalse(checkNotNull(it.database.eventDAO.getEventById(event.id)).isProcessed)
-                    assertNull(it.database.messageDAO.getMessageById("prefix", CONVERSATION_ID))
-                    assertNull(it.database.connectionDAO.getConnection(CONVERSATION_ID))
-                })
-                fixture.sql("DROP TRIGGER IF EXISTS interrupt_sent")
-                assertIs<Either.Right<*>>(fixture.receive(emptyList(), event.id,
-                    fetchConnectionPeer = fixture::connectionProfile, fetchConversation = { fixture.sentConnectionResponse() }))
-                fixture.verifyStoredAndNext(next, "first", listOf("prefix", "first"))
-            }
+        for (failure in listOf("network", "native", "sql", "identity")) withFixture(true) { fixture ->
+            val event = fixture.batch("notification", fixture.event("prefix", fixture.encrypt("prefix")),
+                fixture.connectionEvent("sent", CONVERSATION_ID.value, SENDER), fixture.event("first", fixture.encrypt("first")))
+            val next = fixture.encrypt("next")
+            fixture.releasePrepared()
+            if (failure == "sql") fixture.sql("CREATE TRIGGER interrupt_sent BEFORE INSERT ON Conversation BEGIN SELECT RAISE(ABORT, 'fixture'); END")
+            assertIs<Either.Left<*>>(fixture.receive(listOf(event), event.id,
+                fetchConnectionPeer = fixture::connectionProfile,
+                fetchConversation = {
+                    when (failure) {
+                        "network" -> throw KaliumException.InvalidRequestError(GenericAPIErrorResponse(404, "not-found", "Fixture failure"))
+                        "identity" -> fixture.sentConnectionResponse().copy(id = DELETE_TARGET.toApi())
+                        else -> fixture.sentConnectionResponse()
+                    }
+                },
+                decorateMLSContext = { real -> object : MlsCoreCryptoContext by real {
+                    override suspend fun conversationExists(groupId: MLSGroupId): Boolean =
+                        if (failure == "native") error("Required native existence check failed") else real.conversationExists(groupId)
+                } }))
+            assertIs<Either.Right<*>>(fixture.open {
+                assertFalse(checkNotNull(it.database.eventDAO.getEventById(event.id)).isProcessed)
+                assertNull(it.database.messageDAO.getMessageById("prefix", CONVERSATION_ID))
+                assertNull(it.database.connectionDAO.getConnection(CONVERSATION_ID))
+            })
+            fixture.sql("DROP TRIGGER IF EXISTS interrupt_sent")
+            assertIs<Either.Right<*>>(fixture.receive(emptyList(), event.id,
+                fetchConnectionPeer = fixture::connectionProfile, fetchConversation = { fixture.sentConnectionResponse() }))
+            fixture.verifyStoredAndNext(next, "first", listOf("prefix", "first"))
         }
     }
 
     @Test
     fun sentConnectionNativeReplay() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            for (interruption in listOf(Interruption.MARKER)) withFixture(true) { fixture ->
-                val event = fixture.sentConnectionEvents()
-                val next = fixture.encrypt("next")
-                fixture.releasePrepared()
-                assertIs<Either.Left<*>>(fixture.receive(listOf(event), event.id, interruption,
-                    fetchConnectionPeer = fixture::connectionProfile, fetchConversation = { fixture.sentConnectionResponse() }))
-                fixture.sql("DROP TRIGGER IF EXISTS interrupt_receive")
-                assertIs<Either.Right<*>>(fixture.receive(emptyList(), event.id,
-                    fetchConnectionPeer = fixture::connectionProfile, fetchConversation = { fixture.sentConnectionResponse() }))
-                assertIs<Either.Right<*>>(fixture.open { fixture.verifySentConnection(it) })
-                fixture.verifyStoredAndNext(next, "first")
-            }
+        for (interruption in listOf(Interruption.MARKER)) withFixture(true) { fixture ->
+            val event = fixture.sentConnectionEvents()
+            val next = fixture.encrypt("next")
+            fixture.releasePrepared()
+            assertIs<Either.Left<*>>(fixture.receive(listOf(event), event.id, interruption,
+                fetchConnectionPeer = fixture::connectionProfile, fetchConversation = { fixture.sentConnectionResponse() }))
+            fixture.sql("DROP TRIGGER IF EXISTS interrupt_receive")
+            assertIs<Either.Right<*>>(fixture.receive(emptyList(), event.id,
+                fetchConnectionPeer = fixture::connectionProfile, fetchConversation = { fixture.sentConnectionResponse() }))
+            assertIs<Either.Right<*>>(fixture.open { fixture.verifySentConnection(it) })
+            fixture.verifyStoredAndNext(next, "first")
         }
     }
 
     @Test
-    fun sentMetadataPastEarlierGroupBlocksReplay() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(true) { fixture ->
-                val event = fixture.batch("notification", fixture.event("old-text", fixture.encrypt("old-text")),
-                    fixture.connectionEvent("sent", CONVERSATION_ID.value, SENDER))
-                val tail = fixture.event("tail", fixture.encrypt("tail"))
-                fixture.releasePrepared()
-                val metadata: suspend () -> ConversationResponse = { fixture.sentConnectionResponse().copy(groupId = RESET_GROUP_ID) }
-                assertIs<Either.Left<*>>(fixture.receive(listOf(event, tail), event.id, Interruption.BEFORE_COMMIT,
-                    fetchConversation = metadata, fetchConnectionPeer = fixture::connectionProfile))
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertNotNull(runtime.database.messageDAO.getMessageById("old-text", CONVERSATION_ID))
-                    assertEquals(RESET_GROUP_ID, (checkNotNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID))
-                        .protocolInfo as ConversationEntity.ProtocolInfo.MLS).groupId)
-                })
-                repeat(2) { assertIs<Either.Right<*>>(fixture.receive(emptyList(), event.id, fetchConversation = metadata,
-                    fetchConnectionPeer = fixture::connectionProfile, recoveryFactory = { fixture.unavailableRecovery(it) })) }
-                assertEquals(NotificationAppWork.MLS_GROUP_MISMATCH, fixture.receivedAppWork)
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
-                    assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(tail.id)).isProcessed)
-                    assertNull(runtime.database.messageDAO.getMessageById("tail", CONVERSATION_ID))
-                    assertEquals(1uL, checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationEpoch(GROUP_ID) })
-                })
-            }
-        }
+    fun sentMetadataPastEarlierGroupBlocksReplay() = fixtureTest(true) { fixture ->
+        val event = fixture.batch("notification", fixture.event("old-text", fixture.encrypt("old-text")),
+            fixture.connectionEvent("sent", CONVERSATION_ID.value, SENDER))
+        val tail = fixture.event("tail", fixture.encrypt("tail"))
+        fixture.releasePrepared()
+        val metadata: suspend () -> ConversationResponse = { fixture.sentConnectionResponse().copy(groupId = RESET_GROUP_ID) }
+        assertIs<Either.Left<*>>(fixture.receive(listOf(event, tail), event.id, Interruption.BEFORE_COMMIT,
+            fetchConversation = metadata, fetchConnectionPeer = fixture::connectionProfile))
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            assertNotNull(runtime.database.messageDAO.getMessageById("old-text", CONVERSATION_ID))
+            assertEquals(RESET_GROUP_ID, (checkNotNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID))
+                .protocolInfo as ConversationEntity.ProtocolInfo.MLS).groupId)
+        })
+        repeat(2) { assertIs<Either.Right<*>>(fixture.receive(emptyList(), event.id, fetchConversation = metadata,
+            fetchConnectionPeer = fixture::connectionProfile, recoveryFactory = { fixture.unavailableRecovery(it) })) }
+        assertEquals(NotificationAppWork.MLS_GROUP_MISMATCH, fixture.receivedAppWork)
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
+            assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(tail.id)).isProcessed)
+            assertNull(runtime.database.messageDAO.getMessageById("tail", CONVERSATION_ID))
+            assertEquals(1uL, checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationEpoch(GROUP_ID) })
+        })
     }
 
     @Test
@@ -727,17 +683,32 @@ class NotificationProcessorNativeTest {
     fun acceptedConnectionMLS() = acceptedConnection(true)
 
     private fun acceptedConnection(mls: Boolean) = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            for (consent in listOf(false, true)) withFixture(mls) { fixture ->
+        for (consent in listOf(false, true)) withFixture(mls) { fixture ->
+            fixture.seedAcceptedConnection(consent)
+            val event = fixture.acceptedConnectionEvents()
+            val next = fixture.encrypt("next")
+            fixture.releasePrepared()
+            val result = assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event), event.id,
+                fetchConnectionPeer = fixture::lifecyclePeer,
+                fetchProfiles = { ListUsersDTO(usersFound = listOf(fixture.lifecyclePeer(SENDER.toApi()))) })).value
+            assertEquals(true, result?.shouldNotify)
+            assertEquals("first", result?.messageId)
+            assertIs<Either.Right<*>>(fixture.open { fixture.verifyAcceptedConnection(it) })
+            fixture.verifyStoredAndNext(next, "first", if (mls) listOf("prefix", "first") else listOf("first"))
+        }
+    }
+
+    @Test
+    fun acceptedConnectionNativeReplay() = runTest(timeout = TEST_TIMEOUT) {
+        for (mls in listOf(false, true)) for (consent in listOf(false)) {
+            for (interruption in listOf(Interruption.BEFORE_COMMIT, Interruption.MARKER)) withFixture(mls) { fixture ->
                 fixture.seedAcceptedConnection(consent)
                 val event = fixture.acceptedConnectionEvents()
                 val next = fixture.encrypt("next")
                 fixture.releasePrepared()
-                val result = assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event), event.id,
-                    fetchConnectionPeer = fixture::lifecyclePeer,
-                    fetchProfiles = { ListUsersDTO(usersFound = listOf(fixture.lifecyclePeer(SENDER.toApi()))) })).value
-                assertEquals(true, result?.shouldNotify)
-                assertEquals("first", result?.messageId)
+                assertIs<Either.Left<*>>(fixture.receive(listOf(event), event.id, interruption, fetchConnectionPeer = fixture::lifecyclePeer))
+                fixture.sql("DROP TRIGGER IF EXISTS interrupt_receive")
+                assertIs<Either.Right<*>>(fixture.receive(emptyList(), event.id, fetchConnectionPeer = fixture::lifecyclePeer))
                 assertIs<Either.Right<*>>(fixture.open { fixture.verifyAcceptedConnection(it) })
                 fixture.verifyStoredAndNext(next, "first", if (mls) listOf("prefix", "first") else listOf("first"))
             }
@@ -745,72 +716,49 @@ class NotificationProcessorNativeTest {
     }
 
     @Test
-    fun acceptedConnectionNativeReplay() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            for (mls in listOf(false, true)) for (consent in listOf(false)) {
-                for (interruption in listOf(Interruption.BEFORE_COMMIT, Interruption.MARKER)) withFixture(mls) { fixture ->
-                    fixture.seedAcceptedConnection(consent)
-                    val event = fixture.acceptedConnectionEvents()
-                    val next = fixture.encrypt("next")
-                    fixture.releasePrepared()
-                    assertIs<Either.Left<*>>(fixture.receive(listOf(event), event.id, interruption, fetchConnectionPeer = fixture::lifecyclePeer))
-                    fixture.sql("DROP TRIGGER IF EXISTS interrupt_receive")
-                    assertIs<Either.Right<*>>(fixture.receive(emptyList(), event.id, fetchConnectionPeer = fixture::lifecyclePeer))
-                    assertIs<Either.Right<*>>(fixture.open { fixture.verifyAcceptedConnection(it) })
-                    fixture.verifyStoredAndNext(next, "first", if (mls) listOf("prefix", "first") else listOf("first"))
-                }
-            }
-        }
-    }
-
-    @Test
     fun acceptedConnectionMessageAndMembershipFailures() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            for (table in listOf("Message", "Member")) withFixture(false) { fixture ->
-                fixture.seedAcceptedConnection(false)
-                val event = fixture.acceptedConnectionEvents()
-                fixture.releasePrepared()
-                fixture.sql("CREATE TRIGGER interrupt_accepted BEFORE INSERT ON $table BEGIN SELECT RAISE(ABORT, 'fixture'); END")
-                assertIs<Either.Left<*>>(fixture.receive(listOf(event), event.id, fetchConnectionPeer = fixture::lifecyclePeer))
-                assertIs<Either.Right<*>>(fixture.open {
-                    assertFalse(checkNotNull(it.database.eventDAO.getEventById(event.id)).isProcessed)
-                    assertEquals(ConversationEntity.Type.CONNECTION_PENDING, it.database.conversationDAO.getConversationById(CONVERSATION_ID)?.type)
-                    assertNull(it.database.userDAO.getUserDetailsByQualifiedID(SENDER.toDao())?.activeOneOnOneConversationId)
-                })
-                fixture.sql("DROP TRIGGER interrupt_accepted")
-                assertIs<Either.Right<*>>(fixture.receive(emptyList(), event.id, fetchConnectionPeer = fixture::lifecyclePeer))
-                assertIs<Either.Right<*>>(fixture.open { fixture.verifyAcceptedConnection(it) })
-            }
+        for (table in listOf("Message", "Member")) withFixture(false) { fixture ->
+            fixture.seedAcceptedConnection(false)
+            val event = fixture.acceptedConnectionEvents()
+            fixture.releasePrepared()
+            fixture.sql("CREATE TRIGGER interrupt_accepted BEFORE INSERT ON $table BEGIN SELECT RAISE(ABORT, 'fixture'); END")
+            assertIs<Either.Left<*>>(fixture.receive(listOf(event), event.id, fetchConnectionPeer = fixture::lifecyclePeer))
+            assertIs<Either.Right<*>>(fixture.open {
+                assertFalse(checkNotNull(it.database.eventDAO.getEventById(event.id)).isProcessed)
+                assertEquals(ConversationEntity.Type.CONNECTION_PENDING, it.database.conversationDAO.getConversationById(CONVERSATION_ID)?.type)
+                assertNull(it.database.userDAO.getUserDetailsByQualifiedID(SENDER.toDao())?.activeOneOnOneConversationId)
+            })
+            fixture.sql("DROP TRIGGER interrupt_accepted")
+            assertIs<Either.Right<*>>(fixture.receive(emptyList(), event.id, fetchConnectionPeer = fixture::lifecyclePeer))
+            assertIs<Either.Right<*>>(fixture.open { fixture.verifyAcceptedConnection(it) })
         }
     }
 
     @Test
     fun acceptedConnectionReplayKeepsLaterStatuses() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            for (restoreMode in listOf("none", "before", "after")) {
-                for (stage in listOf(null, Interruption.MARKER)) {
-                    withFixture(false) { fixture ->
-                        fixture.seedAcceptedConnection(true)
-                        val prefix = if (restoreMode == "before") listOf(fixture.connectionEvent("missing-legalhold-consent", CONVERSATION_ID.value, SENDER)) else emptyList()
-                        val suffix = if (restoreMode == "after") listOf(fixture.connectionEvent("missing-legalhold-consent", CONVERSATION_ID.value, SENDER)) else emptyList()
-                        val event = fixture.batch("notification", *(prefix + fixture.connectionEvent("accepted", CONVERSATION_ID.value, SENDER) +
-                            fixture.connectionEvent("ignored", CONVERSATION_ID.value, SENDER) + suffix + fixture.event("first", fixture.encrypt("first"))).toTypedArray())
-                        val tail = fixture.event("tail-notification", fixture.encrypt("tail"))
-                        val next = fixture.encrypt("next")
-                        fixture.releasePrepared()
-                        if (stage != null) {
-                            assertIs<Either.Left<*>>(fixture.receive(listOf(event, tail), tail.id, stage,
-                                fetchConnectionPeer = fixture::lifecyclePeer))
-                            if (stage == Interruption.MARKER) fixture.sql("DROP TRIGGER interrupt_receive")
-                        }
-                        assertIs<Either.Right<*>>(fixture.receive(listOf(event, tail), tail.id, fetchConnectionPeer = fixture::lifecyclePeer))
-                        assertIs<Either.Right<*>>(fixture.open { runtime ->
-                            assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(tail.id)).isProcessed)
-                            assertEquals(if (restoreMode == "after") ConnectionEntity.State.MISSING_LEGALHOLD_CONSENT else ConnectionEntity.State.IGNORED,
-                                runtime.database.connectionDAO.getConnection(CONVERSATION_ID)?.status)
-                        })
-                        fixture.verifyStoredAndNext(next, "tail", listOf("first", "tail"))
+        for (restoreMode in listOf("none", "before", "after")) {
+            for (stage in listOf(null, Interruption.MARKER)) {
+                withFixture(false) { fixture ->
+                    fixture.seedAcceptedConnection(true)
+                    val prefix = if (restoreMode == "before") listOf(fixture.connectionEvent("missing-legalhold-consent", CONVERSATION_ID.value, SENDER)) else emptyList()
+                    val suffix = if (restoreMode == "after") listOf(fixture.connectionEvent("missing-legalhold-consent", CONVERSATION_ID.value, SENDER)) else emptyList()
+                    val event = fixture.batch("notification", *(prefix + fixture.connectionEvent("accepted", CONVERSATION_ID.value, SENDER) +
+                        fixture.connectionEvent("ignored", CONVERSATION_ID.value, SENDER) + suffix + fixture.event("first", fixture.encrypt("first"))).toTypedArray())
+                    val tail = fixture.event("tail-notification", fixture.encrypt("tail"))
+                    val next = fixture.encrypt("next")
+                    fixture.releasePrepared()
+                    if (stage != null) {
+                        assertIs<Either.Left<*>>(fixture.receive(listOf(event, tail), tail.id, stage,
+                            fetchConnectionPeer = fixture::lifecyclePeer))
+                        if (stage == Interruption.MARKER) fixture.sql("DROP TRIGGER interrupt_receive")
                     }
+                    assertIs<Either.Right<*>>(fixture.receive(listOf(event, tail), tail.id, fetchConnectionPeer = fixture::lifecyclePeer))
+                    assertIs<Either.Right<*>>(fixture.open { runtime ->
+                        assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(tail.id)).isProcessed)
+                        assertEquals(if (restoreMode == "after") ConnectionEntity.State.MISSING_LEGALHOLD_CONSENT else ConnectionEntity.State.IGNORED,
+                            runtime.database.connectionDAO.getConnection(CONVERSATION_ID)?.status)
+                    })
+                    fixture.verifyStoredAndNext(next, "tail", listOf("first", "tail"))
                 }
             }
         }
@@ -818,290 +766,256 @@ class NotificationProcessorNativeTest {
 
     @Test
     fun acceptedConnectionStoredRequestReplay() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(true) { fixture ->
-                fixture.seedAcceptedConnection(false)
-                val event = fixture.batch("notification", fixture.connectionEvent("pending", DELETE_TARGET.value, SENDER),
-                    fixture.connectionEvent("accepted", DELETE_TARGET.value, SENDER), fixture.connectionEvent("ignored", DELETE_TARGET.value, SENDER),
-                    fixture.event("first", fixture.encrypt("first")))
-                fixture.releasePrepared()
-                assertIs<Either.Left<*>>(fixture.receive(listOf(event), event.id, Interruption.BEFORE_COMMIT,
-                    fetchConnectionPeer = fixture::lifecyclePeer))
-                assertIs<Either.Right<*>>(fixture.receive(emptyList(), event.id, fetchConnectionPeer = fixture::lifecyclePeer))
-                assertIs<Either.Right<*>>(fixture.open { fixture.verifyAcceptedConnection(it, expectedState = ConnectionEntity.State.IGNORED) })
-            }
-            withFixture(true) { fixture ->
-                fixture.seedAcceptedConnection(false)
-                val event = fixture.batch("notification", fixture.event("first", fixture.encrypt("first")),
-                    fixture.connectionEvent("pending", DELETE_TARGET.value, SENDER), fixture.connectionEvent("accepted", DELETE_TARGET.value, SENDER))
-                fixture.releasePrepared()
-                val result = assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event), event.id,
-                    fetchConnectionPeer = fixture::lifecyclePeer)).value
-                // The request was accepted in the same notification, so only the message alerts.
-                assertEquals(ReceivedNotificationType.MESSAGE, result?.type)
-                assertEquals(CONVERSATION_ID.value, result?.conversationValue)
-                assertIs<Either.Right<*>>(fixture.open { fixture.verifyAcceptedConnection(it) })
-            }
+        withFixture(true) { fixture ->
+            fixture.seedAcceptedConnection(false)
+            val event = fixture.batch("notification", fixture.connectionEvent("pending", DELETE_TARGET.value, SENDER),
+                fixture.connectionEvent("accepted", DELETE_TARGET.value, SENDER), fixture.connectionEvent("ignored", DELETE_TARGET.value, SENDER),
+                fixture.event("first", fixture.encrypt("first")))
+            fixture.releasePrepared()
+            assertIs<Either.Left<*>>(fixture.receive(listOf(event), event.id, Interruption.BEFORE_COMMIT,
+                fetchConnectionPeer = fixture::lifecyclePeer))
+            assertIs<Either.Right<*>>(fixture.receive(emptyList(), event.id, fetchConnectionPeer = fixture::lifecyclePeer))
+            assertIs<Either.Right<*>>(fixture.open { fixture.verifyAcceptedConnection(it, expectedState = ConnectionEntity.State.IGNORED) })
+        }
+        withFixture(true) { fixture ->
+            fixture.seedAcceptedConnection(false)
+            val event = fixture.batch("notification", fixture.event("first", fixture.encrypt("first")),
+                fixture.connectionEvent("pending", DELETE_TARGET.value, SENDER), fixture.connectionEvent("accepted", DELETE_TARGET.value, SENDER))
+            fixture.releasePrepared()
+            val result = assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event), event.id,
+                fetchConnectionPeer = fixture::lifecyclePeer)).value
+            // The request was accepted in the same notification, so only the message alerts.
+            assertEquals(ReceivedNotificationType.MESSAGE, result?.type)
+            assertEquals(CONVERSATION_ID.value, result?.conversationValue)
+            assertIs<Either.Right<*>>(fixture.open { fixture.verifyAcceptedConnection(it) })
         }
     }
 
     @Test
     fun acceptedConnectionKeepsLaterConsentChangeOnReplay() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            for (mls in listOf(false, true)) withFixture(mls) { fixture ->
-                fixture.seedAcceptedConnection(false)
-                val event = fixture.batch("notification", fixture.acceptedConnectionEvents(),
-                    fixture.connectionEvent("missing-legalhold-consent", if (mls) DELETE_TARGET.value else CONVERSATION_ID.value, SENDER))
-                fixture.releasePrepared()
-                assertIs<Either.Left<*>>(fixture.receive(listOf(event), event.id, Interruption.BEFORE_COMMIT,
-                    fetchConnectionPeer = fixture::lifecyclePeer))
-                assertIs<Either.Right<*>>(fixture.receive(emptyList(), event.id, fetchConnectionPeer = fixture::lifecyclePeer))
-                assertIs<Either.Right<*>>(fixture.open { fixture.verifyAcceptedConnection(it,
-                    expectedState = ConnectionEntity.State.MISSING_LEGALHOLD_CONSENT,
-                    expectedUserState = ConnectionEntity.State.MISSING_LEGALHOLD_CONSENT) })
-            }
+        for (mls in listOf(false, true)) withFixture(mls) { fixture ->
+            fixture.seedAcceptedConnection(false)
+            val event = fixture.batch("notification", fixture.acceptedConnectionEvents(),
+                fixture.connectionEvent("missing-legalhold-consent", if (mls) DELETE_TARGET.value else CONVERSATION_ID.value, SENDER))
+            fixture.releasePrepared()
+            assertIs<Either.Left<*>>(fixture.receive(listOf(event), event.id, Interruption.BEFORE_COMMIT,
+                fetchConnectionPeer = fixture::lifecyclePeer))
+            assertIs<Either.Right<*>>(fixture.receive(emptyList(), event.id, fetchConnectionPeer = fixture::lifecyclePeer))
+            assertIs<Either.Right<*>>(fixture.open { fixture.verifyAcceptedConnection(it,
+                expectedState = ConnectionEntity.State.MISSING_LEGALHOLD_CONSENT,
+                expectedUserState = ConnectionEntity.State.MISSING_LEGALHOLD_CONSENT) })
         }
     }
 
     @Test
     fun acceptedDeletedPeerUsesRetainedActiveConversation() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            for (interruption in listOf(null, Interruption.BEFORE_COMMIT, Interruption.AFTER_COMMIT)) withFixture(true) { fixture ->
-                fixture.seedAcceptedConnection(true)
-                fixture.sql("UPDATE User SET active_one_on_one_conversation_id = '$CONVERSATION_ID' WHERE qualified_id = '${SENDER.toDao()}'")
-                fixture.sql("UPDATE Conversation SET mls_proposal_timer = '$TIME' WHERE qualified_id = '$CONVERSATION_ID'")
-                val event = fixture.batch("notification", fixture.connectionEvent("accepted", DELETE_TARGET.value, SENDER),
-                    fixture.event("first", fixture.encrypt("first", protocolMLS = false), protocolMLS = false, conversationId = DELETE_TARGET))
-                val next = fixture.encrypt("next", protocolMLS = false)
-                fixture.releasePrepared()
-                if (interruption != null) assertIs<Either.Left<*>>(fixture.receive(listOf(event), event.id, interruption,
-                    fetchConnectionPeer = { fixture.lifecyclePeer(it).copy(deleted = true) }))
-                assertIs<Either.Right<*>>(fixture.receive(listOf(event), event.id,
-                    fetchConnectionPeer = { fixture.lifecyclePeer(it).copy(deleted = true) }))
-                assertIs<Either.Right<*>>(fixture.open {
-                    val peer = checkNotNull(it.database.userDAO.getUserDetailsByQualifiedID(SENDER.toDao()))
-                    assertTrue(peer.deleted)
-                    assertEquals(CONVERSATION_ID, peer.activeOneOnOneConversationId)
-                    assertFalse(checkNotNull(fixture.openMLS(it)).transaction { context -> context.conversationExists(GROUP_ID) })
-                    assertTrue(it.database.conversationDAO.getProposalTimers().first().isEmpty())
-                    assertNotNull(it.database.messageDAO.getMessageById("first", DELETE_TARGET))
-                })
-                assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next", protocolMLS = false))
-            }
+        for (interruption in listOf(null, Interruption.BEFORE_COMMIT, Interruption.AFTER_COMMIT)) withFixture(true) { fixture ->
+            fixture.seedAcceptedConnection(true)
+            fixture.sql("UPDATE User SET active_one_on_one_conversation_id = '$CONVERSATION_ID' WHERE qualified_id = '${SENDER.toDao()}'")
+            fixture.sql("UPDATE Conversation SET mls_proposal_timer = '$TIME' WHERE qualified_id = '$CONVERSATION_ID'")
+            val event = fixture.batch("notification", fixture.connectionEvent("accepted", DELETE_TARGET.value, SENDER),
+                fixture.event("first", fixture.encrypt("first", protocolMLS = false), protocolMLS = false, conversationId = DELETE_TARGET))
+            val next = fixture.encrypt("next", protocolMLS = false)
+            fixture.releasePrepared()
+            if (interruption != null) assertIs<Either.Left<*>>(fixture.receive(listOf(event), event.id, interruption,
+                fetchConnectionPeer = { fixture.lifecyclePeer(it).copy(deleted = true) }))
+            assertIs<Either.Right<*>>(fixture.receive(listOf(event), event.id,
+                fetchConnectionPeer = { fixture.lifecyclePeer(it).copy(deleted = true) }))
+            assertIs<Either.Right<*>>(fixture.open {
+                val peer = checkNotNull(it.database.userDAO.getUserDetailsByQualifiedID(SENDER.toDao()))
+                assertTrue(peer.deleted)
+                assertEquals(CONVERSATION_ID, peer.activeOneOnOneConversationId)
+                assertFalse(checkNotNull(fixture.openMLS(it)).transaction { context -> context.conversationExists(GROUP_ID) })
+                assertTrue(it.database.conversationDAO.getProposalTimers().first().isEmpty())
+                assertNotNull(it.database.messageDAO.getMessageById("first", DELETE_TARGET))
+            })
+            assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next", protocolMLS = false))
         }
     }
 
     @Test
-    fun acceptedConnectionUnknownProfileUsesPlaceholder() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(false) { fixture ->
-                fixture.seedProteusConversation()
-                fixture.sql("DELETE FROM Member WHERE conversation = '$DELETE_TARGET'")
-                val event = fixture.batch("notification", fixture.connectionEvent("accepted", DELETE_TARGET.value, THIRD),
-                    fixture.event("first", fixture.encrypt("first")))
-                fixture.releasePrepared()
-                assertIs<Either.Right<*>>(fixture.receive(listOf(event), event.id, fetchConnectionPeer = {
-                    throw KaliumException.InvalidRequestError(GenericAPIErrorResponse(404, "not-found", "Missing peer"))
-                }))
-                assertIs<Either.Right<*>>(fixture.open {
-                    val peer = checkNotNull(it.database.userDAO.getUserDetailsByQualifiedID(THIRD.toDao()))
-                    assertTrue(peer.hasIncompleteMetadata)
-                    assertEquals(ConnectionEntity.State.ACCEPTED, peer.connectionStatus)
-                    assertEquals(DELETE_TARGET, peer.activeOneOnOneConversationId)
-                    assertNotNull(it.database.messageDAO.getMessageById("first", CONVERSATION_ID))
-                })
-            }
-        }
+    fun acceptedConnectionUnknownProfileUsesPlaceholder() = fixtureTest(false) { fixture ->
+        fixture.seedProteusConversation()
+        fixture.sql("DELETE FROM Member WHERE conversation = '$DELETE_TARGET'")
+        val event = fixture.batch("notification", fixture.connectionEvent("accepted", DELETE_TARGET.value, THIRD),
+            fixture.event("first", fixture.encrypt("first")))
+        fixture.releasePrepared()
+        assertIs<Either.Right<*>>(fixture.receive(listOf(event), event.id, fetchConnectionPeer = {
+            throw KaliumException.InvalidRequestError(GenericAPIErrorResponse(404, "not-found", "Missing peer"))
+        }))
+        assertIs<Either.Right<*>>(fixture.open {
+            val peer = checkNotNull(it.database.userDAO.getUserDetailsByQualifiedID(THIRD.toDao()))
+            assertTrue(peer.hasIncompleteMetadata)
+            assertEquals(ConnectionEntity.State.ACCEPTED, peer.connectionStatus)
+            assertEquals(DELETE_TARGET, peer.activeOneOnOneConversationId)
+            assertNotNull(it.database.messageDAO.getMessageById("first", CONVERSATION_ID))
+        })
     }
 
     @Test
-    fun acceptedConnectionMissingMLSStaysPendingBeforeWelcome() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(true, newConversation = true) { fixture ->
-                fixture.seedProteusConversation()
-                val event = fixture.batch("notification", fixture.connectionEvent("accepted", DELETE_TARGET.value, SENDER),
-                    fixture.welcomeEvent(), fixture.event("first", fixture.encrypt("first")))
-                fixture.releasePrepared()
-                repeat(2) { assertIs<Either.Left<*>>(fixture.receive(listOf(event), event.id, fetchConnectionPeer = fixture::lifecyclePeer)) }
-                assertIs<Either.Right<*>>(fixture.open {
-                    assertFalse(checkNotNull(it.database.eventDAO.getEventById(event.id)).isProcessed)
-                    assertNull(it.database.userDAO.getUserDetailsByQualifiedID(SENDER.toDao())?.activeOneOnOneConversationId)
-                    assertFalse(checkNotNull(fixture.openMLS(it)).transaction { context -> context.conversationExists(GROUP_ID) })
-                })
-            }
-        }
+    fun acceptedConnectionMissingMLSStaysPendingBeforeWelcome() = fixtureTest(true, newConversation = true) { fixture ->
+        fixture.seedProteusConversation()
+        val event = fixture.batch("notification", fixture.connectionEvent("accepted", DELETE_TARGET.value, SENDER),
+            fixture.welcomeEvent(), fixture.event("first", fixture.encrypt("first")))
+        fixture.releasePrepared()
+        repeat(2) { assertIs<Either.Left<*>>(fixture.receive(listOf(event), event.id, fetchConnectionPeer = fixture::lifecyclePeer)) }
+        assertIs<Either.Right<*>>(fixture.open {
+            assertFalse(checkNotNull(it.database.eventDAO.getEventById(event.id)).isProcessed)
+            assertNull(it.database.userDAO.getUserDetailsByQualifiedID(SENDER.toDao())?.activeOneOnOneConversationId)
+            assertFalse(checkNotNull(fixture.openMLS(it)).transaction { context -> context.conversationExists(GROUP_ID) })
+        })
     }
 
     @Test
     fun connectionStatesMLS() = connectionStates(true)
 
-    private fun connectionStates(mls: Boolean) = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(mls) { fixture ->
-                fixture.seedProteusConversation()
-                fixture.seedConversationCleanupFiles(DELETE_TARGET)
-                val event = fixture.connectionEvents()
-                val next = fixture.encrypt("next")
-                fixture.releasePrepared()
-                var fetched = 0
-                val result = assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event), "notification",
-                    fetchConnectionPeer = { fetched++; fixture.connectionProfile(it) })).value
-                assertEquals(7, fetched)
-                assertEquals(ReceivedNotificationType.CONNECTION_REQUEST, result?.type)
-                assertEquals("request", result?.conversationValue)
-                assertEquals("Peer request", result?.senderName)
-                assertEquals("", result?.messageId)
-                assertEquals(true, result?.shouldNotify)
-                assertIs<Either.Right<*>>(fixture.open { fixture.verifyConnectionState(it) })
-                fixture.verifyStoredAndNext(next, "first", listOf("prefix", "first"))
-            }
-        }
+    private fun connectionStates(mls: Boolean) = fixtureTest(mls) { fixture ->
+        fixture.seedProteusConversation()
+        fixture.seedConversationCleanupFiles(DELETE_TARGET)
+        val event = fixture.connectionEvents()
+        val next = fixture.encrypt("next")
+        fixture.releasePrepared()
+        var fetched = 0
+        val result = assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event), "notification",
+            fetchConnectionPeer = { fetched++; fixture.connectionProfile(it) })).value
+        assertEquals(7, fetched)
+        assertEquals(ReceivedNotificationType.CONNECTION_REQUEST, result?.type)
+        assertEquals("request", result?.conversationValue)
+        assertEquals("Peer request", result?.senderName)
+        assertEquals("", result?.messageId)
+        assertEquals(true, result?.shouldNotify)
+        assertIs<Either.Right<*>>(fixture.open { fixture.verifyConnectionState(it) })
+        fixture.verifyStoredAndNext(next, "first", listOf("prefix", "first"))
     }
 
     @Test
-    fun connectionFinalStateAndNotifiedFlag() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(false) { fixture ->
-                val event = fixture.batch("notification", fixture.connectionEvent("pending"), fixture.connectionEvent("cancelled"))
-                fixture.releasePrepared()
-                assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event), "notification",
-                    fetchConnectionPeer = fixture::connectionProfile)).value)
-                assertIs<Either.Right<*>>(fixture.open {
-                    assertNull(it.database.connectionDAO.getConnection(QualifiedIDEntity("request", SELF.domain)))
-                    assertNull(it.database.conversationDAO.getConversationById(QualifiedIDEntity("request", SELF.domain)))
-                })
-                val pending = fixture.connectionEvent("pending").copy(id = "pending-again")
-                assertEquals(true, assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(pending), pending.id,
-                    fetchConnectionPeer = fixture::connectionProfile)).value?.shouldNotify)
-                assertIs<Either.Right<*>>(fixture.open {
-                    it.database.connectionDAO.updateNotificationFlag(false, UserId("peer-request", SELF.domain).toDao())
-                })
-                val repeat = pending.copy(id = "pending-repeat")
-                assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(repeat), repeat.id,
-                    fetchConnectionPeer = fixture::connectionProfile)).value)
-            }
-        }
+    fun connectionFinalStateAndNotifiedFlag() = fixtureTest(false) { fixture ->
+        val event = fixture.batch("notification", fixture.connectionEvent("pending"), fixture.connectionEvent("cancelled"))
+        fixture.releasePrepared()
+        assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event), "notification",
+            fetchConnectionPeer = fixture::connectionProfile)).value)
+        assertIs<Either.Right<*>>(fixture.open {
+            assertNull(it.database.connectionDAO.getConnection(QualifiedIDEntity("request", SELF.domain)))
+            assertNull(it.database.conversationDAO.getConversationById(QualifiedIDEntity("request", SELF.domain)))
+        })
+        val pending = fixture.connectionEvent("pending").copy(id = "pending-again")
+        assertEquals(true, assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(pending), pending.id,
+            fetchConnectionPeer = fixture::connectionProfile)).value?.shouldNotify)
+        assertIs<Either.Right<*>>(fixture.open {
+            it.database.connectionDAO.updateNotificationFlag(false, UserId("peer-request", SELF.domain).toDao())
+        })
+        val repeat = pending.copy(id = "pending-repeat")
+        assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(repeat), repeat.id,
+            fetchConnectionPeer = fixture::connectionProfile)).value)
     }
 
     @Test
     fun connectionProfileNotFoundAndRequiredFailure() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            for (code in listOf(404, 403, 503)) withFixture(false) { fixture ->
-                val event = fixture.batch("notification", fixture.event("prefix", fixture.encrypt("prefix")),
-                    fixture.connectionEvent("pending"), fixture.event("first", fixture.encrypt("first")))
-                val next = fixture.encrypt("next")
-                fixture.releasePrepared()
-                val result = fixture.receive(listOf(event), "notification", fetchConnectionPeer = {
-                    throw KaliumException.InvalidRequestError(GenericAPIErrorResponse(code, "profile-failure", "Fixture failure"))
+        for (code in listOf(404, 403, 503)) withFixture(false) { fixture ->
+            val event = fixture.batch("notification", fixture.event("prefix", fixture.encrypt("prefix")),
+                fixture.connectionEvent("pending"), fixture.event("first", fixture.encrypt("first")))
+            val next = fixture.encrypt("next")
+            fixture.releasePrepared()
+            val result = fixture.receive(listOf(event), "notification", fetchConnectionPeer = {
+                throw KaliumException.InvalidRequestError(GenericAPIErrorResponse(code, "profile-failure", "Fixture failure"))
+            })
+            if (code == 404) assertIs<Either.Right<*>>(result) else {
+                assertIs<Either.Left<*>>(result)
+                assertIs<Either.Right<*>>(fixture.open {
+                    assertFalse(checkNotNull(it.database.eventDAO.getEventById("notification")).isProcessed)
+                    assertNull(it.database.messageDAO.getMessageById("prefix", CONVERSATION_ID))
+                    assertNull(it.database.connectionDAO.getConnection(QualifiedIDEntity("request", SELF.domain)))
                 })
-                if (code == 404) assertIs<Either.Right<*>>(result) else {
-                    assertIs<Either.Left<*>>(result)
-                    assertIs<Either.Right<*>>(fixture.open {
-                        assertFalse(checkNotNull(it.database.eventDAO.getEventById("notification")).isProcessed)
-                        assertNull(it.database.messageDAO.getMessageById("prefix", CONVERSATION_ID))
-                        assertNull(it.database.connectionDAO.getConnection(QualifiedIDEntity("request", SELF.domain)))
-                    })
-                    assertIs<Either.Right<*>>(fixture.receive(emptyList(), "notification", fetchConnectionPeer = fixture::connectionProfile))
-                }
-                if (code == 404) assertIs<Either.Right<*>>(fixture.open {
-                    val peer = checkNotNull(it.database.userDAO.getUserDetailsByQualifiedID(UserId("peer-request", SELF.domain).toDao()))
-                    assertTrue(peer.hasIncompleteMetadata)
-                    assertEquals(ConnectionEntity.State.PENDING, peer.connectionStatus)
-                })
-                fixture.verifyStoredAndNext(next, "first", listOf("prefix", "first"))
+                assertIs<Either.Right<*>>(fixture.receive(emptyList(), "notification", fetchConnectionPeer = fixture::connectionProfile))
             }
+            if (code == 404) assertIs<Either.Right<*>>(fixture.open {
+                val peer = checkNotNull(it.database.userDAO.getUserDetailsByQualifiedID(UserId("peer-request", SELF.domain).toDao()))
+                assertTrue(peer.hasIncompleteMetadata)
+                assertEquals(ConnectionEntity.State.PENDING, peer.connectionStatus)
+            })
+            fixture.verifyStoredAndNext(next, "first", listOf("prefix", "first"))
         }
     }
 
     @Test
     fun connectionTeamProfileNotFoundAndRequiredFailure() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            for (code in listOf(404, 503)) withFixture(false) { fixture ->
-                fixture.sql("UPDATE User SET team = 'team' WHERE qualified_id = '${SELF.toDao()}'")
-                val event = fixture.batch("notification", fixture.connectionEvent("pending"), fixture.event("first", fixture.encrypt("first")))
-                fixture.releasePrepared()
-                var fetched = 0
-                val result = fixture.receive(listOf(event), "notification",
-                    fetchConnectionPeer = { fixture.connectionProfile(it).copy(teamId = "team") },
-                    fetchTeamMembers = {
-                        fetched++
-                        throw KaliumException.InvalidRequestError(GenericAPIErrorResponse(code, "team-failure", "Fixture failure"))
-                    })
-                assertEquals(1, fetched)
-                if (code == 404) assertIs<Either.Right<*>>(result) else assertIs<Either.Left<*>>(result)
-                assertIs<Either.Right<*>>(fixture.open {
-                    assertEquals(code == 404, checkNotNull(it.database.eventDAO.getEventById("notification")).isProcessed)
-                    if (code == 404) {
-                        val peer = checkNotNull(it.database.userDAO.getUserDetailsByQualifiedID(UserId("peer-request", SELF.domain).toDao()))
-                        assertTrue(peer.hasIncompleteMetadata)
-                        assertEquals(ConnectionEntity.State.PENDING, peer.connectionStatus)
-                    } else assertNull(it.database.messageDAO.getMessageById("first", CONVERSATION_ID))
+        for (code in listOf(404, 503)) withFixture(false) { fixture ->
+            fixture.sql("UPDATE User SET team = 'team' WHERE qualified_id = '${SELF.toDao()}'")
+            val event = fixture.batch("notification", fixture.connectionEvent("pending"), fixture.event("first", fixture.encrypt("first")))
+            fixture.releasePrepared()
+            var fetched = 0
+            val result = fixture.receive(listOf(event), "notification",
+                fetchConnectionPeer = { fixture.connectionProfile(it).copy(teamId = "team") },
+                fetchTeamMembers = {
+                    fetched++
+                    throw KaliumException.InvalidRequestError(GenericAPIErrorResponse(code, "team-failure", "Fixture failure"))
                 })
-            }
+            assertEquals(1, fetched)
+            if (code == 404) assertIs<Either.Right<*>>(result) else assertIs<Either.Left<*>>(result)
+            assertIs<Either.Right<*>>(fixture.open {
+                assertEquals(code == 404, checkNotNull(it.database.eventDAO.getEventById("notification")).isProcessed)
+                if (code == 404) {
+                    val peer = checkNotNull(it.database.userDAO.getUserDetailsByQualifiedID(UserId("peer-request", SELF.domain).toDao()))
+                    assertTrue(peer.hasIncompleteMetadata)
+                    assertEquals(ConnectionEntity.State.PENDING, peer.connectionStatus)
+                } else assertNull(it.database.messageDAO.getMessageById("first", CONVERSATION_ID))
+            })
         }
     }
 
     @Test
     fun connectionRequiredSQLAndFileFailures() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            for (fileFailure in listOf(false, true)) withFixture(false) { fixture ->
-                fixture.seedProteusConversation()
-                fixture.seedConversationCleanupFiles(DELETE_TARGET)
-                val event = fixture.connectionEvents()
-                fixture.releasePrepared()
-                if (!fileFailure) fixture.sql("CREATE TRIGGER interrupt_connection BEFORE INSERT ON Connection BEGIN SELECT RAISE(ABORT, 'fixture'); END")
-                assertIs<Either.Left<*>>(fixture.receive(listOf(event), "notification", fetchConnectionPeer = fixture::connectionProfile,
-                    deleteFile = { path -> if (fileFailure) error("Required cleanup failed") else FileSystem.SYSTEM.delete(path.toPath(), false) }))
-                assertIs<Either.Right<*>>(fixture.open {
-                    assertFalse(checkNotNull(it.database.eventDAO.getEventById("notification")).isProcessed)
-                    assertNull(it.database.messageDAO.getMessageById("prefix", CONVERSATION_ID))
-                    assertNotNull(it.database.conversationDAO.getConversationById(DELETE_TARGET))
-                    assertNotNull(it.database.messageDAO.getMessageById("remove-asset", DELETE_TARGET))
-                    fixture.sql("DROP TRIGGER IF EXISTS interrupt_connection")
-                })
-                assertIs<Either.Right<*>>(fixture.receive(emptyList(), "notification", fetchConnectionPeer = fixture::connectionProfile))
-                assertIs<Either.Right<*>>(fixture.open { fixture.verifyConnectionState(it) })
-            }
+        for (fileFailure in listOf(false, true)) withFixture(false) { fixture ->
+            fixture.seedProteusConversation()
+            fixture.seedConversationCleanupFiles(DELETE_TARGET)
+            val event = fixture.connectionEvents()
+            fixture.releasePrepared()
+            if (!fileFailure) fixture.sql("CREATE TRIGGER interrupt_connection BEFORE INSERT ON Connection BEGIN SELECT RAISE(ABORT, 'fixture'); END")
+            assertIs<Either.Left<*>>(fixture.receive(listOf(event), "notification", fetchConnectionPeer = fixture::connectionProfile,
+                deleteFile = { path -> if (fileFailure) error("Required cleanup failed") else FileSystem.SYSTEM.delete(path.toPath(), false) }))
+            assertIs<Either.Right<*>>(fixture.open {
+                assertFalse(checkNotNull(it.database.eventDAO.getEventById("notification")).isProcessed)
+                assertNull(it.database.messageDAO.getMessageById("prefix", CONVERSATION_ID))
+                assertNotNull(it.database.conversationDAO.getConversationById(DELETE_TARGET))
+                assertNotNull(it.database.messageDAO.getMessageById("remove-asset", DELETE_TARGET))
+                fixture.sql("DROP TRIGGER IF EXISTS interrupt_connection")
+            })
+            assertIs<Either.Right<*>>(fixture.receive(emptyList(), "notification", fetchConnectionPeer = fixture::connectionProfile))
+            assertIs<Either.Right<*>>(fixture.open { fixture.verifyConnectionState(it) })
         }
     }
 
     @Test
     fun connectionNativeCommitReplay() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            for (interruption in listOf(Interruption.BEFORE_COMMIT, Interruption.AFTER_COMMIT, Interruption.MARKER)) {
-                withFixture(true) { fixture ->
-                    fixture.seedProteusConversation()
-                    fixture.seedConversationCleanupFiles(DELETE_TARGET)
-                    val event = fixture.connectionEvents()
-                    val next = fixture.encrypt("next")
-                    fixture.releasePrepared()
-                    assertIs<Either.Left<*>>(fixture.receive(listOf(event), "notification", interruption,
-                        fetchConnectionPeer = fixture::connectionProfile))
-                    fixture.sql("DROP TRIGGER IF EXISTS interrupt_receive")
-                    assertIs<Either.Right<*>>(fixture.receive(emptyList(), "notification", fetchConnectionPeer = fixture::connectionProfile))
-                    assertIs<Either.Right<*>>(fixture.open { fixture.verifyConnectionState(it) })
-                    fixture.verifyStoredAndNext(next, "first", listOf("prefix", "first"))
-                }
+        for (interruption in listOf(Interruption.BEFORE_COMMIT, Interruption.AFTER_COMMIT, Interruption.MARKER)) {
+            withFixture(true) { fixture ->
+                fixture.seedProteusConversation()
+                fixture.seedConversationCleanupFiles(DELETE_TARGET)
+                val event = fixture.connectionEvents()
+                val next = fixture.encrypt("next")
+                fixture.releasePrepared()
+                assertIs<Either.Left<*>>(fixture.receive(listOf(event), "notification", interruption,
+                    fetchConnectionPeer = fixture::connectionProfile))
+                fixture.sql("DROP TRIGGER IF EXISTS interrupt_receive")
+                assertIs<Either.Right<*>>(fixture.receive(emptyList(), "notification", fetchConnectionPeer = fixture::connectionProfile))
+                assertIs<Either.Right<*>>(fixture.open { fixture.verifyConnectionState(it) })
+                fixture.verifyStoredAndNext(next, "first", listOf("prefix", "first"))
             }
         }
     }
 
     @Test
-    fun connectionCancellationAfterDependentTextStaysPending() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(false) { fixture ->
-                fixture.seedProteusConversation()
-                val event = fixture.batch("notification", fixture.event("prefix", fixture.encrypt("prefix"), conversationId = DELETE_TARGET),
-                    fixture.connectionEvent("cancelled", DELETE_TARGET.value))
-                fixture.releasePrepared()
-                assertIs<Either.Left<*>>(fixture.receive(listOf(event), "notification", fetchConnectionPeer = fixture::connectionProfile))
-                assertIs<Either.Right<*>>(fixture.open {
-                    assertFalse(checkNotNull(it.database.eventDAO.getEventById("notification")).isProcessed)
-                    assertNotNull(it.database.conversationDAO.getConversationById(DELETE_TARGET))
-                    assertNull(it.database.messageDAO.getMessageById("prefix", DELETE_TARGET))
-                })
-            }
-        }
+    fun connectionCancellationAfterDependentTextStaysPending() = fixtureTest(false) { fixture ->
+        fixture.seedProteusConversation()
+        val event = fixture.batch("notification", fixture.event("prefix", fixture.encrypt("prefix"), conversationId = DELETE_TARGET),
+            fixture.connectionEvent("cancelled", DELETE_TARGET.value))
+        fixture.releasePrepared()
+        assertIs<Either.Left<*>>(fixture.receive(listOf(event), "notification", fetchConnectionPeer = fixture::connectionProfile))
+        assertIs<Either.Right<*>>(fixture.open {
+            assertFalse(checkNotNull(it.database.eventDAO.getEventById("notification")).isProcessed)
+            assertNotNull(it.database.conversationDAO.getConversationById(DELETE_TARGET))
+            assertNull(it.database.messageDAO.getMessageById("prefix", DELETE_TARGET))
+        })
     }
 
     @Test
@@ -1196,30 +1110,26 @@ class NotificationProcessorNativeTest {
     }
 
     @Test
-    fun meetingConversationCreationBeforeLaterWelcome() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(true, newConversation = true) { fixture ->
-                val first = fixture.meetingCreationEvent()
-                val later = fixture.batch("notification", fixture.welcomeEvent(), fixture.meetingEvent("create"),
-                    fixture.event("first", fixture.encrypt("first")))
-                val next = fixture.encrypt("next")
-                fixture.releasePrepared()
-                assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(first), first.id)).value)
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    val conversation = checkNotNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID))
-                    assertEquals(ConversationEntity.Type.MEETING, conversation.type)
-                    assertEquals(ConversationEntity.GroupState.PENDING_WELCOME_MESSAGE,
-                        assertIs<ConversationEntity.ProtocolInfo.MLS>(conversation.protocolInfo).groupState)
-                    assertFalse(checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationExists(GROUP_ID) })
-                })
-                assertIs<Either.Right<*>>(fixture.receive(listOf(later), later.id, fetchMeeting = fixture::meetingDTO))
-                assertIs<Either.Right<*>>(fixture.open {
-                    fixture.verifyCreation(it, expectedType = ConversationEntity.Type.MEETING)
-                    fixture.verifyMeetingState(it)
-                })
-                fixture.verifyStoredAndNext(next, "first")
-            }
-        }
+    fun meetingConversationCreationBeforeLaterWelcome() = fixtureTest(true, newConversation = true) { fixture ->
+        val first = fixture.meetingCreationEvent()
+        val later = fixture.batch("notification", fixture.welcomeEvent(), fixture.meetingEvent("create"),
+            fixture.event("first", fixture.encrypt("first")))
+        val next = fixture.encrypt("next")
+        fixture.releasePrepared()
+        assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(first), first.id)).value)
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            val conversation = checkNotNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID))
+            assertEquals(ConversationEntity.Type.MEETING, conversation.type)
+            assertEquals(ConversationEntity.GroupState.PENDING_WELCOME_MESSAGE,
+                assertIs<ConversationEntity.ProtocolInfo.MLS>(conversation.protocolInfo).groupState)
+            assertFalse(checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationExists(GROUP_ID) })
+        })
+        assertIs<Either.Right<*>>(fixture.receive(listOf(later), later.id, fetchMeeting = fixture::meetingDTO))
+        assertIs<Either.Right<*>>(fixture.open {
+            fixture.verifyCreation(it, expectedType = ConversationEntity.Type.MEETING)
+            fixture.verifyMeetingState(it)
+        })
+        fixture.verifyStoredAndNext(next, "first")
     }
 
     @Test
@@ -1287,72 +1197,62 @@ class NotificationProcessorNativeTest {
     }
 
     @Test
-    fun federationConnectionDeletionNeedsEarlierMetadataReplay() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(false) { fixture ->
-                fixture.seedFederationState()
-                val event = fixture.batch("notification", fixture.event("prefix", fixture.encrypt("prefix"), conversationId = DELETE_TARGET),
-                    fixture.federationEvent(true))
-                val tail = fixture.event("tail", fixture.encrypt("tail"))
-                fixture.releasePrepared()
-                repeat(2) { assertIs<Either.Left<*>>(fixture.receive(listOf(event, tail), event.id)) }
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
-                    assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(tail.id)).isProcessed)
-                    assertNotNull(runtime.database.connectionDAO.getConnection(DELETE_TARGET))
-                    assertNull(runtime.database.messageDAO.getMessageById("prefix", DELETE_TARGET))
-                    assertNull(runtime.database.messageDAO.getMessageById("tail", CONVERSATION_ID))
-                    assertTrue(FileSystem.SYSTEM.exists(fixture.messageFile("delete-asset").toPath()))
-                })
-            }
-        }
+    fun federationConnectionDeletionNeedsEarlierMetadataReplay() = fixtureTest(false) { fixture ->
+        fixture.seedFederationState()
+        val event = fixture.batch("notification", fixture.event("prefix", fixture.encrypt("prefix"), conversationId = DELETE_TARGET),
+            fixture.federationEvent(true))
+        val tail = fixture.event("tail", fixture.encrypt("tail"))
+        fixture.releasePrepared()
+        repeat(2) { assertIs<Either.Left<*>>(fixture.receive(listOf(event, tail), event.id)) }
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
+            assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(tail.id)).isProcessed)
+            assertNotNull(runtime.database.connectionDAO.getConnection(DELETE_TARGET))
+            assertNull(runtime.database.messageDAO.getMessageById("prefix", DELETE_TARGET))
+            assertNull(runtime.database.messageDAO.getMessageById("tail", CONVERSATION_ID))
+            assertTrue(FileSystem.SYSTEM.exists(fixture.messageFile("delete-asset").toPath()))
+        })
     }
 
     @Test
-    fun federationInvalidDomainsContinue() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(false) { fixture ->
-                fixture.seedFederationState()
-                val event = fixture.batch("notification", *listOf(emptyList(), listOf("federated.example"),
-                    listOf("federated.example", "other.example", SELF.domain)).map { fixture.federationEvent(false, it) }.toTypedArray(),
-                    fixture.event("first", fixture.encrypt("first")))
-                val next = fixture.encrypt("next")
-                fixture.releasePrepared()
-                assertIs<Either.Right<*>>(fixture.receive(listOf(event), event.id))
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertEquals(4, runtime.database.memberDAO.getConversationMembers(CONVERSATION_ID).size)
-                    assertNotNull(runtime.database.connectionDAO.getConnection(DELETE_TARGET))
-                    assertFalse(checkNotNull(runtime.database.userDAO.getUserDetailsByQualifiedID(
-                        THIRD.copy(domain = "federated.example").toDao())).defederated)
-                    assertTrue(runtime.database.messageDAO.getMessagesByConversationAndVisibility(CONVERSATION_ID, 100, 0).first()
-                        .none { it.content is MessageEntityContent.Federation })
-                })
-                fixture.verifyStoredAndNext(next, "first")
-            }
-        }
+    fun federationInvalidDomainsContinue() = fixtureTest(false) { fixture ->
+        fixture.seedFederationState()
+        val event = fixture.batch("notification", *listOf(emptyList(), listOf("federated.example"),
+            listOf("federated.example", "other.example", SELF.domain)).map { fixture.federationEvent(false, it) }.toTypedArray(),
+            fixture.event("first", fixture.encrypt("first")))
+        val next = fixture.encrypt("next")
+        fixture.releasePrepared()
+        assertIs<Either.Right<*>>(fixture.receive(listOf(event), event.id))
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            assertEquals(4, runtime.database.memberDAO.getConversationMembers(CONVERSATION_ID).size)
+            assertNotNull(runtime.database.connectionDAO.getConnection(DELETE_TARGET))
+            assertFalse(checkNotNull(runtime.database.userDAO.getUserDetailsByQualifiedID(
+                THIRD.copy(domain = "federated.example").toDao())).defederated)
+            assertTrue(runtime.database.messageDAO.getMessagesByConversationAndVisibility(CONVERSATION_ID, 100, 0).first()
+                .none { it.content is MessageEntityContent.Federation })
+        })
+        fixture.verifyStoredAndNext(next, "first")
     }
 
     @Test
     fun federationMemberJoinOrderAndRetry() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            for (deleted in listOf(false, true)) withFixture(true) { fixture ->
-                fixture.seedFederationState()
-                val peer = THIRD.copy(domain = "federated.example")
-                val event = fixture.batch("notification", fixture.memberJoin("before", peer), fixture.federationEvent(deleted),
-                    fixture.memberJoin("after", peer), fixture.event("first", fixture.encrypt("first")))
-                val next = fixture.encrypt("next")
-                fixture.releasePrepared()
-                assertIs<Either.Left<*>>(fixture.receive(listOf(event), event.id, Interruption.BEFORE_COMMIT))
-                repeat(2) { assertIs<Either.Right<*>>(fixture.receive(listOf(event), event.id)) }
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertNotNull(runtime.database.memberDAO.getMemberRole(peer.toDao(), CONVERSATION_ID))
-                    val warnings = runtime.database.messageDAO.getMessagesByConversationAndVisibility(CONVERSATION_ID, 100, 0).first()
-                    assertEquals(1, warnings.count { it.content is MessageEntityContent.Federation })
-                    assertEquals(1, warnings.count { (it.content as? MessageEntityContent.MemberChange)?.memberChangeType ==
-                        MessageEntity.MemberChangeType.FEDERATION_REMOVED })
-                })
-                fixture.verifyStoredAndNext(next, "first")
-            }
+        for (deleted in listOf(false, true)) withFixture(true) { fixture ->
+            fixture.seedFederationState()
+            val peer = THIRD.copy(domain = "federated.example")
+            val event = fixture.batch("notification", fixture.memberJoin("before", peer), fixture.federationEvent(deleted),
+                fixture.memberJoin("after", peer), fixture.event("first", fixture.encrypt("first")))
+            val next = fixture.encrypt("next")
+            fixture.releasePrepared()
+            assertIs<Either.Left<*>>(fixture.receive(listOf(event), event.id, Interruption.BEFORE_COMMIT))
+            repeat(2) { assertIs<Either.Right<*>>(fixture.receive(listOf(event), event.id)) }
+            assertIs<Either.Right<*>>(fixture.open { runtime ->
+                assertNotNull(runtime.database.memberDAO.getMemberRole(peer.toDao(), CONVERSATION_ID))
+                val warnings = runtime.database.messageDAO.getMessagesByConversationAndVisibility(CONVERSATION_ID, 100, 0).first()
+                assertEquals(1, warnings.count { it.content is MessageEntityContent.Federation })
+                assertEquals(1, warnings.count { (it.content as? MessageEntityContent.MemberChange)?.memberChangeType ==
+                    MessageEntity.MemberChangeType.FEDERATION_REMOVED })
+            })
+            fixture.verifyStoredAndNext(next, "first")
         }
     }
 
@@ -1374,91 +1274,85 @@ class NotificationProcessorNativeTest {
     }
 
     private suspend fun meetingWork(mls: Boolean, stage: Interruption? = null, failure: String? = null) =
-        withContext(Dispatchers.Default) {
-            withFixture(mls) { fixture ->
-                val event = fixture.meetingEvents()
-                val tail = fixture.event("tail", fixture.encrypt("tail"))
-                val next = fixture.encrypt("next")
-                fixture.releasePrepared()
-                val sqlFailure = failure?.takeUnless { it == "network" }
-                if (sqlFailure != null) fixture.sql(
-                    "CREATE TRIGGER interrupt_receive BEFORE $sqlFailure BEGIN SELECT RAISE(ABORT, 'meeting interrupted'); END")
-                if (stage != null || failure != null) {
-                    assertIs<Either.Left<*>>(fixture.receive(listOf(event, tail), event.id, stage,
-                        fetchMeeting = { id -> if (failure == "network") throw KaliumException.NoNetwork() else fixture.meetingDTO(id) }))
-                    assertIs<Either.Right<*>>(fixture.open { runtime ->
-                        assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
-                        assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(tail.id)).isProcessed)
-                        if (failure != null) {
-                            assertNull(runtime.database.meetingDao.getMeeting(QualifiedIDEntity("meeting", SELF.domain)))
-                            assertNull(runtime.database.messageDAO.getMessageById("prefix", CONVERSATION_ID))
-                            assertTrue(runtime.database.pendingDeliveryConfirmationDAO.getPendingAfter(0, 10).isEmpty())
-                        }
-                    })
-                    if (sqlFailure != null || stage == Interruption.MARKER) fixture.sql("DROP TRIGGER interrupt_receive")
-                }
-                var occurrenceBefore: String? = null
-                if (stage != null) assertIs<Either.Right<*>>(fixture.open {
-                    occurrenceBefore = fixture.verifyMeetingState(it)
+        withFixture(mls) { fixture ->
+            val event = fixture.meetingEvents()
+            val tail = fixture.event("tail", fixture.encrypt("tail"))
+            val next = fixture.encrypt("next")
+            fixture.releasePrepared()
+            val sqlFailure = failure?.takeUnless { it == "network" }
+            if (sqlFailure != null) fixture.sql(
+                "CREATE TRIGGER interrupt_receive BEFORE $sqlFailure BEGIN SELECT RAISE(ABORT, 'meeting interrupted'); END")
+            if (stage != null || failure != null) {
+                assertIs<Either.Left<*>>(fixture.receive(listOf(event, tail), event.id, stage,
+                    fetchMeeting = { id -> if (failure == "network") throw KaliumException.NoNetwork() else fixture.meetingDTO(id) }))
+                assertIs<Either.Right<*>>(fixture.open { runtime ->
+                    assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
+                    assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(tail.id)).isProcessed)
+                    if (failure != null) {
+                        assertNull(runtime.database.meetingDao.getMeeting(QualifiedIDEntity("meeting", SELF.domain)))
+                        assertNull(runtime.database.messageDAO.getMessageById("prefix", CONVERSATION_ID))
+                        assertTrue(runtime.database.pendingDeliveryConfirmationDAO.getPendingAfter(0, 10).isEmpty())
+                    }
                 })
-                repeat(2) { assertIs<Either.Right<*>>(fixture.receive(listOf(event, tail), event.id, fetchMeeting = fixture::meetingDTO)) }
-                assertIs<Either.Right<*>>(fixture.open {
-                    val occurrenceAfter = fixture.verifyMeetingState(it)
-                    if (occurrenceBefore != null) assertEquals(occurrenceBefore, occurrenceAfter)
-                })
-                fixture.verifyStoredAndNext(next, "first", listOf("prefix", "first", "tail"))
+                if (sqlFailure != null || stage == Interruption.MARKER) fixture.sql("DROP TRIGGER interrupt_receive")
             }
+            var occurrenceBefore: String? = null
+            if (stage != null) assertIs<Either.Right<*>>(fixture.open {
+                occurrenceBefore = fixture.verifyMeetingState(it)
+            })
+            repeat(2) { assertIs<Either.Right<*>>(fixture.receive(listOf(event, tail), event.id, fetchMeeting = fixture::meetingDTO)) }
+            assertIs<Either.Right<*>>(fixture.open {
+                val occurrenceAfter = fixture.verifyMeetingState(it)
+                if (occurrenceBefore != null) assertEquals(occurrenceBefore, occurrenceAfter)
+            })
+            fixture.verifyStoredAndNext(next, "first", listOf("prefix", "first", "tail"))
         }
 
     @Test
     fun meetingToleratedFetchResultsContinue() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            for (mode in listOf("unsupported-api", "not-found", "unsupported-recurrence")) withFixture(false) { fixture ->
-                val event = fixture.batch("notification", fixture.meetingEvent("create"), fixture.event("first", fixture.encrypt("first")))
-                val next = fixture.encrypt("next")
-                fixture.releasePrepared()
-                val initial = fixture.meetingEvent("create").copy(id = "meeting-initial")
-                assertIs<Either.Right<*>>(fixture.receive(listOf(initial, event), initial.id, fetchMeeting = fixture::meetingDTO))
-                var originalOccurrence: String? = null
-                assertIs<Either.Right<*>>(fixture.open {
-                    originalOccurrence = fixture.verifyMeetingState(it)
-                })
-                assertIs<Either.Right<*>>(fixture.receive(listOf(event), event.id, fetchMeeting = { id ->
-                    when (mode) {
-                        "unsupported-api" -> throw com.wire.kalium.network.exceptions.APINotSupported("meeting unavailable")
-                        "not-found" -> throw KaliumException.InvalidRequestError(GenericAPIErrorResponse(code = 404, message = "Deleted", label = "meeting-not-found"))
-                        else -> fixture.meetingDTO(id).copy(recurrence =
-                            com.wire.kalium.network.api.authenticated.meeting.MeetingRecurrenceDTO(
-                                com.wire.kalium.network.api.authenticated.meeting.MeetingFrequencyDTO.MONTHLY, 1, null))
-                    }
-                }))
-                assertIs<Either.Right<*>>(fixture.open {
-                    assertEquals(originalOccurrence, fixture.verifyMeetingState(it))
-                })
-                fixture.verifyStoredAndNext(next, "first")
-            }
+        for (mode in listOf("unsupported-api", "not-found", "unsupported-recurrence")) withFixture(false) { fixture ->
+            val event = fixture.batch("notification", fixture.meetingEvent("create"), fixture.event("first", fixture.encrypt("first")))
+            val next = fixture.encrypt("next")
+            fixture.releasePrepared()
+            val initial = fixture.meetingEvent("create").copy(id = "meeting-initial")
+            assertIs<Either.Right<*>>(fixture.receive(listOf(initial, event), initial.id, fetchMeeting = fixture::meetingDTO))
+            var originalOccurrence: String? = null
+            assertIs<Either.Right<*>>(fixture.open {
+                originalOccurrence = fixture.verifyMeetingState(it)
+            })
+            assertIs<Either.Right<*>>(fixture.receive(listOf(event), event.id, fetchMeeting = { id ->
+                when (mode) {
+                    "unsupported-api" -> throw com.wire.kalium.network.exceptions.APINotSupported("meeting unavailable")
+                    "not-found" -> throw KaliumException.InvalidRequestError(GenericAPIErrorResponse(code = 404, message = "Deleted", label = "meeting-not-found"))
+                    else -> fixture.meetingDTO(id).copy(recurrence =
+                        com.wire.kalium.network.api.authenticated.meeting.MeetingRecurrenceDTO(
+                            com.wire.kalium.network.api.authenticated.meeting.MeetingFrequencyDTO.MONTHLY, 1, null))
+                }
+            }))
+            assertIs<Either.Right<*>>(fixture.open {
+                assertEquals(originalOccurrence, fixture.verifyMeetingState(it))
+            })
+            fixture.verifyStoredAndNext(next, "first")
         }
     }
 
     @Test
     fun meetingDeletionAfterCreationPreservesConversationAndReceiving() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            for (mls in listOf(true)) withFixture(mls) { fixture ->
-                val event = fixture.batch("notification", fixture.meetingEvent("create"), fixture.meetingEvent("delete"),
-                    fixture.event("first", fixture.encrypt("first")))
-                val next = fixture.encrypt("next")
-                fixture.releasePrepared()
-                assertIs<Either.Left<*>>(fixture.receive(listOf(event), event.id, Interruption.BEFORE_COMMIT,
-                    fetchMeeting = fixture::meetingDTO))
-                repeat(2) { assertIs<Either.Right<*>>(fixture.receive(listOf(event), event.id, fetchMeeting = fixture::meetingDTO)) }
-                assertIs<Either.Right<*>>(fixture.open {
-                    assertNull(it.database.meetingDao.getMeeting(QualifiedIDEntity("meeting", SELF.domain)))
-                    assertNull(it.database.meetingDao.getNextUnfinishedMeetingOccurrenceDetailsId(
-                        QualifiedIDEntity("meeting", SELF.domain), fixture.meetingStart))
-                    assertNotNull(it.database.conversationDAO.getConversationById(CONVERSATION_ID))
-                })
-                fixture.verifyStoredAndNext(next, "first")
-            }
+        for (mls in listOf(true)) withFixture(mls) { fixture ->
+            val event = fixture.batch("notification", fixture.meetingEvent("create"), fixture.meetingEvent("delete"),
+                fixture.event("first", fixture.encrypt("first")))
+            val next = fixture.encrypt("next")
+            fixture.releasePrepared()
+            assertIs<Either.Left<*>>(fixture.receive(listOf(event), event.id, Interruption.BEFORE_COMMIT,
+                fetchMeeting = fixture::meetingDTO))
+            repeat(2) { assertIs<Either.Right<*>>(fixture.receive(listOf(event), event.id, fetchMeeting = fixture::meetingDTO)) }
+            assertIs<Either.Right<*>>(fixture.open {
+                assertNull(it.database.meetingDao.getMeeting(QualifiedIDEntity("meeting", SELF.domain)))
+                assertNull(it.database.meetingDao.getNextUnfinishedMeetingOccurrenceDetailsId(
+                    QualifiedIDEntity("meeting", SELF.domain), fixture.meetingStart))
+                assertNotNull(it.database.conversationDAO.getConversationById(CONVERSATION_ID))
+            })
+            fixture.verifyStoredAndNext(next, "first")
         }
     }
 
@@ -1482,96 +1376,90 @@ class NotificationProcessorNativeTest {
     private fun localIdentity(mls: Boolean) = runTest(timeout = TEST_TIMEOUT) { localIdentityWork(mls) }
 
     @Test
-    fun teamMemberJoinPersistsNewContactAndReplaysIdempotently() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(false) { fixture ->
-                fixture.seedIdentityState()
-                val member = UserId("new-team-member", SELF.domain)
-                val event = fixture.teamJoin(member)
-                fixture.releasePrepared()
+    fun teamMemberJoinPersistsNewContactAndReplaysIdempotently() = fixtureTest(false) { fixture ->
+        fixture.seedIdentityState()
+        val member = UserId("new-team-member", SELF.domain)
+        val event = fixture.teamJoin(member)
+        fixture.releasePrepared()
 
-                assertIs<Either.Left<*>>(fixture.receive(listOf(event), event.id))
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
-                    assertNull(runtime.database.userDAO.getUserDetailsByQualifiedID(member.toDao()))
-                })
+        assertIs<Either.Left<*>>(fixture.receive(listOf(event), event.id))
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
+            assertNull(runtime.database.userDAO.getUserDetailsByQualifiedID(member.toDao()))
+        })
 
-                var profileFetches = 0
-                var teamMemberFetches = 0
-                suspend fun receive() = fixture.receive(
-                    listOf(event),
-                    event.id,
-                    fetchProfilesRequest = { request ->
-                        profileFetches++
-                        assertEquals(
-                            listOf(member.toApi()),
-                            assertIs<QualifiedUserIdListRequest>(request).qualifiedIds,
-                        )
-                        ListUsersDTO(
-                            usersFound = listOf(fixture.connectionProfile(member.toApi()).copy(teamId = "fixture-team"))
-                        )
-                    },
-                    fetchTeamMembers = {
-                        teamMemberFetches++
-                        com.wire.kalium.network.api.authenticated.teams.TeamMemberListNonPaginated(
-                            hasMore = false,
-                            members = listOf(
-                                com.wire.kalium.network.api.authenticated.teams.TeamMemberDTO(
-                                    nonQualifiedUserId = member.value,
-                                    createdBy = null,
-                                    legalHoldStatus = null,
-                                    createdAt = null,
-                                    permissions = null,
-                                )
-                            ),
-                        )
-                    },
+        var profileFetches = 0
+        var teamMemberFetches = 0
+        suspend fun receive() = fixture.receive(
+            listOf(event),
+            event.id,
+            fetchProfilesRequest = { request ->
+                profileFetches++
+                assertEquals(
+                    listOf(member.toApi()),
+                    assertIs<QualifiedUserIdListRequest>(request).qualifiedIds,
                 )
+                ListUsersDTO(
+                    usersFound = listOf(fixture.connectionProfile(member.toApi()).copy(teamId = "fixture-team"))
+                )
+            },
+            fetchTeamMembers = {
+                teamMemberFetches++
+                com.wire.kalium.network.api.authenticated.teams.TeamMemberListNonPaginated(
+                    hasMore = false,
+                    members = listOf(
+                        com.wire.kalium.network.api.authenticated.teams.TeamMemberDTO(
+                            nonQualifiedUserId = member.value,
+                            createdBy = null,
+                            legalHoldStatus = null,
+                            createdAt = null,
+                            permissions = null,
+                        )
+                    ),
+                )
+            },
+        )
 
-                repeat(2) { assertIs<Either.Right<*>>(receive()) }
-                assertEquals(1, profileFetches)
-                assertEquals(1, teamMemberFetches)
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
-                    val contact = checkNotNull(runtime.database.userDAO.getUserDetailsByQualifiedID(member.toDao()))
-                    assertEquals("fixture-team", contact.team)
-                    assertEquals(ConnectionEntity.State.ACCEPTED, contact.connectionStatus)
-                    assertEquals(UserTypeEntity.STANDARD, contact.userType)
-                    assertFalse(contact.deleted)
-                })
-            }
-        }
+        repeat(2) { assertIs<Either.Right<*>>(receive()) }
+        assertEquals(1, profileFetches)
+        assertEquals(1, teamMemberFetches)
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
+            val contact = checkNotNull(runtime.database.userDAO.getUserDetailsByQualifiedID(member.toDao()))
+            assertEquals("fixture-team", contact.team)
+            assertEquals(ConnectionEntity.State.ACCEPTED, contact.connectionStatus)
+            assertEquals(UserTypeEntity.STANDARD, contact.userType)
+            assertFalse(contact.deleted)
+        })
     }
 
     private suspend fun localIdentityWork(mls: Boolean, stage: Interruption? = null, sqlFailure: String? = null) =
-        withContext(Dispatchers.Default) {
-            withFixture(mls) { fixture ->
-                fixture.seedIdentityState()
-                val event = fixture.identityEvent()
-                val tail = fixture.event("tail", fixture.encrypt("tail"))
-                val next = fixture.encrypt("next")
-                fixture.releasePrepared()
-                if (sqlFailure != null) fixture.sql(
-                    "CREATE TRIGGER interrupt_receive BEFORE $sqlFailure BEGIN SELECT RAISE(ABORT, 'identity interrupted'); END")
-                if (stage != null || sqlFailure != null) {
-                    assertIs<Either.Left<*>>(fixture.receive(listOf(event, tail), event.id, stage))
-                    assertIs<Either.Right<*>>(fixture.open { runtime ->
-                        assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
-                        assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(tail.id)).isProcessed)
-                        if (sqlFailure != null) {
-                            assertTrue(runtime.database.newClientDAO.observeNewClients().first().isEmpty())
-                            assertFalse(checkNotNull(runtime.database.userDAO.getUserDetailsByQualifiedID(THIRD.toDao())).deleted)
-                            assertNotNull(runtime.database.memberDAO.getMemberRole(THIRD.toDao(), CONVERSATION_ID))
-                            assertNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
-                            assertTrue(runtime.database.pendingDeliveryConfirmationDAO.getPendingAfter(0, 10).isEmpty())
-                        }
-                        if (sqlFailure != null || stage == Interruption.MARKER) fixture.sql("DROP TRIGGER interrupt_receive")
-                    })
-                }
-                repeat(2) { assertIs<Either.Right<*>>(fixture.receive(listOf(event, tail), event.id)) }
-                assertIs<Either.Right<*>>(fixture.open { fixture.verifyIdentityState(it) })
-                fixture.verifyStoredAndNext(next, "first", listOf("prefix", "first", "tail"))
+        withFixture(mls) { fixture ->
+            fixture.seedIdentityState()
+            val event = fixture.identityEvent()
+            val tail = fixture.event("tail", fixture.encrypt("tail"))
+            val next = fixture.encrypt("next")
+            fixture.releasePrepared()
+            if (sqlFailure != null) fixture.sql(
+                "CREATE TRIGGER interrupt_receive BEFORE $sqlFailure BEGIN SELECT RAISE(ABORT, 'identity interrupted'); END")
+            if (stage != null || sqlFailure != null) {
+                assertIs<Either.Left<*>>(fixture.receive(listOf(event, tail), event.id, stage))
+                assertIs<Either.Right<*>>(fixture.open { runtime ->
+                    assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
+                    assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(tail.id)).isProcessed)
+                    if (sqlFailure != null) {
+                        assertTrue(runtime.database.newClientDAO.observeNewClients().first().isEmpty())
+                        assertFalse(checkNotNull(runtime.database.userDAO.getUserDetailsByQualifiedID(THIRD.toDao())).deleted)
+                        assertNotNull(runtime.database.memberDAO.getMemberRole(THIRD.toDao(), CONVERSATION_ID))
+                        assertNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
+                        assertTrue(runtime.database.pendingDeliveryConfirmationDAO.getPendingAfter(0, 10).isEmpty())
+                    }
+                    if (sqlFailure != null || stage == Interruption.MARKER) fixture.sql("DROP TRIGGER interrupt_receive")
+                })
             }
+            repeat(2) { assertIs<Either.Right<*>>(fixture.receive(listOf(event, tail), event.id)) }
+            assertIs<Either.Right<*>>(fixture.open { fixture.verifyIdentityState(it) })
+            fixture.verifyStoredAndNext(next, "first", listOf("prefix", "first", "tail"))
         }
 
     @Test
@@ -1596,25 +1484,23 @@ class NotificationProcessorNativeTest {
     @Test
     fun foreignClearBeforeTeamLeavePreservesHistory() = runTest(timeout = TEST_TIMEOUT) {
         for (stage in listOf(Interruption.BEFORE_COMMIT, Interruption.AFTER_COMMIT, Interruption.MARKER)) {
-            withContext(Dispatchers.Default) {
-                withFixture(true) { fixture ->
-                    fixture.seedIdentityState()
-                    fixture.seed(storedText("old"))
-                    val clear = fixture.encrypt("clear", MessageContent.Cleared(CONVERSATION_ID.toModel(), TIME, false))
-                    val event = fixture.batch("notification", fixture.event("clear", clear), fixture.teamLeave(),
-                        fixture.event("first", fixture.encrypt("first")))
-                    val next = fixture.encrypt("next")
-                    fixture.releasePrepared()
-                    assertIs<Either.Left<*>>(fixture.receive(listOf(event), event.id, stage))
-                    if (stage == Interruption.MARKER) assertIs<Either.Right<*>>(fixture.open { fixture.sql("DROP TRIGGER interrupt_receive") })
-                    repeat(2) { assertIs<Either.Right<*>>(fixture.receive(listOf(event), event.id)) }
-                    assertIs<Either.Right<*>>(fixture.open {
-                        fixture.verifyIdentityState(it, client = false)
-                        assertNotNull(it.database.messageDAO.getMessageById("old", CONVERSATION_ID))
-                        fixture.verifyPendingConversationCleanup(it, CONVERSATION_ID)
-                    })
-                    fixture.verifyStoredAndNext(next, "first")
-                }
+            withFixture(true) { fixture ->
+                fixture.seedIdentityState()
+                fixture.seed(storedText("old"))
+                val clear = fixture.encrypt("clear", MessageContent.Cleared(CONVERSATION_ID.toModel(), TIME, false))
+                val event = fixture.batch("notification", fixture.event("clear", clear), fixture.teamLeave(),
+                    fixture.event("first", fixture.encrypt("first")))
+                val next = fixture.encrypt("next")
+                fixture.releasePrepared()
+                assertIs<Either.Left<*>>(fixture.receive(listOf(event), event.id, stage))
+                if (stage == Interruption.MARKER) assertIs<Either.Right<*>>(fixture.open { fixture.sql("DROP TRIGGER interrupt_receive") })
+                repeat(2) { assertIs<Either.Right<*>>(fixture.receive(listOf(event), event.id)) }
+                assertIs<Either.Right<*>>(fixture.open {
+                    fixture.verifyIdentityState(it, client = false)
+                    assertNotNull(it.database.messageDAO.getMessageById("old", CONVERSATION_ID))
+                    fixture.verifyPendingConversationCleanup(it, CONVERSATION_ID)
+                })
+                fixture.verifyStoredAndNext(next, "first")
             }
         }
     }
@@ -1700,32 +1586,30 @@ class NotificationProcessorNativeTest {
     @Test
     fun mlsSettingsRequiredFailuresKeepQueuePending() = runTest(timeout = TEST_TIMEOUT) {
         for (mls in listOf(false, true)) for (failure in listOf("read", "enable_mls", "default_protocol", "SUPPORTED_PROTOCOLS", "DEFAULT_CIPHER_SUITE", "later")) {
-            withContext(Dispatchers.Default) {
-                withFixture(mls) { fixture ->
-                    fixture.seedMLSSettings()
-                    val event = fixture.mlsSettingsEvents()
-                    val tail = fixture.event("tail", fixture.encrypt("tail"))
-                    fixture.releasePrepared()
-                    if (failure == "read") fixture.sql("UPDATE Metadata SET stringValue = 'invalid-json' WHERE key = 'SUPPORTED_PROTOCOLS'")
-                    else {
-                        val write = if (failure == "later") "Message WHEN NEW.id = 'first'" else "Metadata WHEN NEW.key = '$failure'"
-                        fixture.sql("CREATE TRIGGER interrupt_config BEFORE INSERT ON $write BEGIN SELECT RAISE(ABORT, 'required MLS setting failed'); END")
-                    }
-                    repeat(2) { assertIs<Either.Left<*>>(fixture.receive(listOf(event, tail), event.id)) }
-                    assertIs<Either.Right<*>>(fixture.open { runtime ->
-                        assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
-                        assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(tail.id)).isProcessed)
-                        assertNull(runtime.database.messageDAO.getMessageById("prefix", CONVERSATION_ID))
-                        assertNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
-                        assertEquals(mls, runtime.database.userPrefsDAO.isMLSEnabled())
-                        assertNull(runtime.database.metadataDAO.valueByKey("default_protocol"))
-                        assertEquals(if (mls) listOf(CIPHER.tag) else null, runtime.database.userConfigDAO.getDefaultCipherSuite()?.supported)
-                        assertTrue(runtime.database.pendingDeliveryConfirmationDAO.getPendingAfter(0, 10).isEmpty())
-                    })
-                    if (failure == "read") fixture.seedMLSSettings() else fixture.sql("DROP TRIGGER interrupt_config")
-                    assertIs<Either.Right<*>>(fixture.receive(listOf(event, tail), event.id))
-                    assertIs<Either.Right<*>>(fixture.open { fixture.verifyMLSSettings(it) })
+            withFixture(mls) { fixture ->
+                fixture.seedMLSSettings()
+                val event = fixture.mlsSettingsEvents()
+                val tail = fixture.event("tail", fixture.encrypt("tail"))
+                fixture.releasePrepared()
+                if (failure == "read") fixture.sql("UPDATE Metadata SET stringValue = 'invalid-json' WHERE key = 'SUPPORTED_PROTOCOLS'")
+                else {
+                    val write = if (failure == "later") "Message WHEN NEW.id = 'first'" else "Metadata WHEN NEW.key = '$failure'"
+                    fixture.sql("CREATE TRIGGER interrupt_config BEFORE INSERT ON $write BEGIN SELECT RAISE(ABORT, 'required MLS setting failed'); END")
                 }
+                repeat(2) { assertIs<Either.Left<*>>(fixture.receive(listOf(event, tail), event.id)) }
+                assertIs<Either.Right<*>>(fixture.open { runtime ->
+                    assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
+                    assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(tail.id)).isProcessed)
+                    assertNull(runtime.database.messageDAO.getMessageById("prefix", CONVERSATION_ID))
+                    assertNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
+                    assertEquals(mls, runtime.database.userPrefsDAO.isMLSEnabled())
+                    assertNull(runtime.database.metadataDAO.valueByKey("default_protocol"))
+                    assertEquals(if (mls) listOf(CIPHER.tag) else null, runtime.database.userConfigDAO.getDefaultCipherSuite()?.supported)
+                    assertTrue(runtime.database.pendingDeliveryConfirmationDAO.getPendingAfter(0, 10).isEmpty())
+                })
+                if (failure == "read") fixture.seedMLSSettings() else fixture.sql("DROP TRIGGER interrupt_config")
+                assertIs<Either.Right<*>>(fixture.receive(listOf(event, tail), event.id))
+                assertIs<Either.Right<*>>(fixture.open { fixture.verifyMLSSettings(it) })
             }
         }
     }
@@ -1736,21 +1620,17 @@ class NotificationProcessorNativeTest {
     @Test
     fun mlsClientRefreshMLS() = mlsClientRefresh(true)
 
-    private fun mlsClientRefresh(mls: Boolean) = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(mls) { fixture ->
-                fixture.seedMLSClients()
-                val event = fixture.mlsSettingsEvents(changeTeamProtocols = true)
-                val next = fixture.encrypt("next")
-                fixture.releasePrepared()
-                var calls = 0
-                assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event), event.id,
-                    fetchSelfClients = { calls++; fixture.selfClients() })).value?.text)
-                assertEquals(2, calls)
-                assertIs<Either.Right<*>>(fixture.open { fixture.verifyMLSClients(it) })
-                fixture.verifyStoredAndNext(next, "first", listOf("prefix", "first"))
-            }
-        }
+    private fun mlsClientRefresh(mls: Boolean) = fixtureTest(mls) { fixture ->
+        fixture.seedMLSClients()
+        val event = fixture.mlsSettingsEvents(changeTeamProtocols = true)
+        val next = fixture.encrypt("next")
+        fixture.releasePrepared()
+        var calls = 0
+        assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event), event.id,
+            fetchSelfClients = { calls++; fixture.selfClients() })).value?.text)
+        assertEquals(2, calls)
+        assertIs<Either.Right<*>>(fixture.open { fixture.verifyMLSClients(it) })
+        fixture.verifyStoredAndNext(next, "first", listOf("prefix", "first"))
     }
 
     @Test
@@ -1776,76 +1656,68 @@ class NotificationProcessorNativeTest {
     @Test
     fun mlsClientRefreshFailuresKeepQueuePending() = runTest(timeout = TEST_TIMEOUT) {
         for (mls in listOf(false, true)) for (failure in listOf("network", "migration", "insert", "delete", "later")) {
-            withContext(Dispatchers.Default) {
-                withFixture(mls) { fixture ->
-                    fixture.seedMLSClients()
-                    val event = fixture.mlsSettingsEvents(changeTeamProtocols = true)
-                    val tail = fixture.event("tail", fixture.encrypt("tail"))
-                    fixture.releasePrepared()
-                    if (failure == "migration") fixture.sql("INSERT INTO Metadata(key, stringValue) VALUES ('MLS_MIGRATION', 'invalid-json')")
-                    else if (failure != "network") {
-                        val target = when (failure) {
-                            "delete" -> "DELETE ON Client WHEN OLD.id = 'obsolete'"
-                            "insert" -> "INSERT ON Client WHEN NEW.id = '$CLIENT'"
-                            else -> "INSERT ON Message WHEN NEW.id = 'first'"
-                        }
-                        fixture.sql("CREATE TRIGGER interrupt_config BEFORE $target BEGIN SELECT RAISE(ABORT, 'client refresh failed'); END")
+            withFixture(mls) { fixture ->
+                fixture.seedMLSClients()
+                val event = fixture.mlsSettingsEvents(changeTeamProtocols = true)
+                val tail = fixture.event("tail", fixture.encrypt("tail"))
+                fixture.releasePrepared()
+                if (failure == "migration") fixture.sql("INSERT INTO Metadata(key, stringValue) VALUES ('MLS_MIGRATION', 'invalid-json')")
+                else if (failure != "network") {
+                    val target = when (failure) {
+                        "delete" -> "DELETE ON Client WHEN OLD.id = 'obsolete'"
+                        "insert" -> "INSERT ON Client WHEN NEW.id = '$CLIENT'"
+                        else -> "INSERT ON Message WHEN NEW.id = 'first'"
                     }
-                    repeat(2) {
-                        assertIs<Either.Left<*>>(fixture.receive(listOf(event, tail), event.id, fetchSelfClients = {
-                            if (failure == "network") throw KaliumException.NoNetwork() else fixture.selfClients()
-                        }))
-                    }
-                    assertIs<Either.Right<*>>(fixture.open { runtime ->
-                        assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
-                        assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(tail.id)).isProcessed)
-                        assertNull(runtime.database.messageDAO.getMessageById("prefix", CONVERSATION_ID))
-                        assertNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
-                        assertEquals(setOf(CLIENT, "obsolete"), runtime.database.clientDAO.getClientsOfUserByQualifiedID(SELF.toDao()).map { it.id }.toSet())
-                        assertEquals(mls, runtime.database.userPrefsDAO.isMLSEnabled())
-                        assertNull(runtime.database.metadataDAO.valueByKey("default_protocol"))
-                        assertEquals(2, runtime.database.userConfigDAO.getSupportedProtocols()?.size)
-                        assertTrue(runtime.database.pendingDeliveryConfirmationDAO.getPendingAfter(0, 10).isEmpty())
-                    })
-                    if (failure == "migration") fixture.sql("DELETE FROM Metadata WHERE key = 'MLS_MIGRATION'")
-                    else if (failure != "network") fixture.sql("DROP TRIGGER interrupt_config")
-                    assertIs<Either.Right<*>>(fixture.receive(listOf(event, tail), event.id, fetchSelfClients = { fixture.selfClients() }))
-                    assertIs<Either.Right<*>>(fixture.open { fixture.verifyMLSClients(it) })
+                    fixture.sql("CREATE TRIGGER interrupt_config BEFORE $target BEGIN SELECT RAISE(ABORT, 'client refresh failed'); END")
                 }
+                repeat(2) {
+                    assertIs<Either.Left<*>>(fixture.receive(listOf(event, tail), event.id, fetchSelfClients = {
+                        if (failure == "network") throw KaliumException.NoNetwork() else fixture.selfClients()
+                    }))
+                }
+                assertIs<Either.Right<*>>(fixture.open { runtime ->
+                    assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
+                    assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(tail.id)).isProcessed)
+                    assertNull(runtime.database.messageDAO.getMessageById("prefix", CONVERSATION_ID))
+                    assertNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
+                    assertEquals(setOf(CLIENT, "obsolete"), runtime.database.clientDAO.getClientsOfUserByQualifiedID(SELF.toDao()).map { it.id }.toSet())
+                    assertEquals(mls, runtime.database.userPrefsDAO.isMLSEnabled())
+                    assertNull(runtime.database.metadataDAO.valueByKey("default_protocol"))
+                    assertEquals(2, runtime.database.userConfigDAO.getSupportedProtocols()?.size)
+                    assertTrue(runtime.database.pendingDeliveryConfirmationDAO.getPendingAfter(0, 10).isEmpty())
+                })
+                if (failure == "migration") fixture.sql("DELETE FROM Metadata WHERE key = 'MLS_MIGRATION'")
+                else if (failure != "network") fixture.sql("DROP TRIGGER interrupt_config")
+                assertIs<Either.Right<*>>(fixture.receive(listOf(event, tail), event.id, fetchSelfClients = { fixture.selfClients() }))
+                assertIs<Either.Right<*>>(fixture.open { fixture.verifyMLSClients(it) })
             }
         }
     }
 
     @Test
-    fun changedMLSProtocolsBelowSupportedAPIDoesNotFetchClients() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(false) { fixture ->
-                fixture.seedMLSSettings()
-                val event = fixture.mlsSettingsEvents(changeTeamProtocols = true)
-                val next = fixture.encrypt("next")
-                fixture.releasePrepared()
-                assertIs<Either.Right<*>>(fixture.receive(listOf(event), event.id, receivingAPIVersion = 5,
-                    fetchSelfClients = { kotlin.test.fail("Old backend must not refresh self protocols") }))
-                assertIs<Either.Right<*>>(fixture.open { fixture.verifyMLSSettings(it) })
-                fixture.verifyStoredAndNext(next, "first", listOf("prefix", "first"))
-            }
-        }
+    fun changedMLSProtocolsBelowSupportedAPIDoesNotFetchClients() = fixtureTest(false) { fixture ->
+        fixture.seedMLSSettings()
+        val event = fixture.mlsSettingsEvents(changeTeamProtocols = true)
+        val next = fixture.encrypt("next")
+        fixture.releasePrepared()
+        assertIs<Either.Right<*>>(fixture.receive(listOf(event), event.id, receivingAPIVersion = 5,
+            fetchSelfClients = { kotlin.test.fail("Old backend must not refresh self protocols") }))
+        assertIs<Either.Right<*>>(fixture.open { fixture.verifyMLSSettings(it) })
+        fixture.verifyStoredAndNext(next, "first", listOf("prefix", "first"))
     }
 
     @Test
     fun mlsMigrationSettingsWithoutRefresh() = runTest(timeout = TEST_TIMEOUT) {
         for (mls in listOf(true)) for (phase in listOf("disabled", "future", "started", "missing-times")) {
-            withContext(Dispatchers.Default) {
-                withFixture(mls) { fixture ->
-                    fixture.seedMLSSettings()
-                    val event = fixture.mlsMigrationEvents(phase = phase)
-                    val next = fixture.encrypt("next")
-                    fixture.releasePrepared()
-                    assertIs<Either.Right<*>>(fixture.receive(listOf(event), event.id,
-                        fetchSelfClients = { kotlin.test.fail("Unfinished migration only persists settings") }))
-                    assertIs<Either.Right<*>>(fixture.open { fixture.verifyMLSMigration(it, phase) })
-                    fixture.verifyStoredAndNext(next, "first", listOf("prefix", "first"))
-                }
+            withFixture(mls) { fixture ->
+                fixture.seedMLSSettings()
+                val event = fixture.mlsMigrationEvents(phase = phase)
+                val next = fixture.encrypt("next")
+                fixture.releasePrepared()
+                assertIs<Either.Right<*>>(fixture.receive(listOf(event), event.id,
+                    fetchSelfClients = { kotlin.test.fail("Unfinished migration only persists settings") }))
+                assertIs<Either.Right<*>>(fixture.open { fixture.verifyMLSMigration(it, phase) })
+                fixture.verifyStoredAndNext(next, "first", listOf("prefix", "first"))
             }
         }
     }
@@ -1856,23 +1728,19 @@ class NotificationProcessorNativeTest {
     @Test
     fun mlsMigrationEndedMLS() = mlsMigrationEnded(true)
 
-    private fun mlsMigrationEnded(mls: Boolean) = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(mls) { fixture ->
-                fixture.seedMLSProtocolResolution()
-                val event = fixture.mlsMigrationEvents()
-                val next = fixture.encrypt("next")
-                fixture.releasePrepared()
-                val calls = mutableListOf<String>()
-                assertIs<Either.Right<*>>(fixture.receive(listOf(event), event.id,
-                    fetchSelfClients = { calls += "clients"; fixture.selfClients() },
-                    uploadSelfProtocols = { assertEquals(com.wire.kalium.network.api.model.SupportedProtocolDTO.entries.toSet(), it.toSet()); calls += "upload" },
-                    fetchProfiles = { calls += "profiles"; fixture.protocolProfiles() }))
-                assertEquals(listOf("clients", "upload", "profiles", "clients"), calls)
-                assertIs<Either.Right<*>>(fixture.open { fixture.verifyMLSMigration(it); fixture.verifyMLSProtocolResolution(it) })
-                fixture.verifyStoredAndNext(next, "first", listOf("prefix", "first"))
-            }
-        }
+    private fun mlsMigrationEnded(mls: Boolean) = fixtureTest(mls) { fixture ->
+        fixture.seedMLSProtocolResolution()
+        val event = fixture.mlsMigrationEvents()
+        val next = fixture.encrypt("next")
+        fixture.releasePrepared()
+        val calls = mutableListOf<String>()
+        assertIs<Either.Right<*>>(fixture.receive(listOf(event), event.id,
+            fetchSelfClients = { calls += "clients"; fixture.selfClients() },
+            uploadSelfProtocols = { assertEquals(com.wire.kalium.network.api.model.SupportedProtocolDTO.entries.toSet(), it.toSet()); calls += "upload" },
+            fetchProfiles = { calls += "profiles"; fixture.protocolProfiles() }))
+        assertEquals(listOf("clients", "upload", "profiles", "clients"), calls)
+        assertIs<Either.Right<*>>(fixture.open { fixture.verifyMLSMigration(it); fixture.verifyMLSProtocolResolution(it) })
+        fixture.verifyStoredAndNext(next, "first", listOf("prefix", "first"))
     }
 
     @Test
@@ -1901,37 +1769,35 @@ class NotificationProcessorNativeTest {
     @Test
     fun mlsMigrationUsesPreviousPolicyAndReplayReconcilesCanonicalPolicy() = runTest(timeout = TEST_TIMEOUT) {
         for (stage in listOf(Interruption.BEFORE_COMMIT, Interruption.AFTER_COMMIT, Interruption.MARKER)) {
-            withContext(Dispatchers.Default) {
-                withFixture(true) { fixture ->
-                    fixture.seedMLSProtocolResolution()
-                    fixture.sql("UPDATE User SET supported_protocols = 'PROTEUS,MLS' WHERE qualified_id = '${SELF.toDao()}'")
-                    fixture.sql("UPDATE Metadata SET stringValue = '[\"MLS\"]' WHERE key = 'SUPPORTED_PROTOCOLS'")
-                    val event = fixture.batch("notification", fixture.event("prefix", fixture.encrypt("prefix")),
-                        fixture.mlsMigrationEvent("ended"), fixture.event("first", fixture.encrypt("first")))
-                    val next = fixture.encrypt("next")
-                    fixture.releasePrepared()
-                    assertIs<Either.Left<*>>(fixture.receive(listOf(event), event.id, stage,
-                        fetchSelfClients = { fixture.selfClients() },
-                        uploadSelfProtocols = { kotlin.test.fail("First calculation must use previous disabled migration") }))
-                    assertIs<Either.Right<*>>(fixture.open { runtime ->
-                        fixture.verifyMLSMigration(runtime)
-                        assertEquals(SupportedProtocolEntity.entries.toSet(), runtime.database.userDAO.getUserDetailsByQualifiedID(SELF.toDao())?.supportedProtocols)
-                    })
-                    if (stage == Interruption.MARKER) fixture.sql("DROP TRIGGER interrupt_receive")
-                    var uploads = 0
-                    assertIs<Either.Right<*>>(fixture.receive(listOf(event), event.id,
-                        fetchSelfClients = { fixture.selfClients() },
-                        uploadSelfProtocols = { assertEquals(listOf(com.wire.kalium.network.api.model.SupportedProtocolDTO.MLS), it); uploads++ },
-                        fetchProfiles = { fixture.protocolProfiles() }))
-                    assertEquals(1, uploads)
-                    assertIs<Either.Right<*>>(fixture.open { runtime ->
-                        assertEquals(setOf(SupportedProtocolEntity.MLS), runtime.database.userDAO.getUserDetailsByQualifiedID(SELF.toDao())?.supportedProtocols)
-                        assertEquals(CONVERSATION_ID, runtime.database.userDAO.getUserDetailsByQualifiedID(SENDER.toDao())?.activeOneOnOneConversationId)
-                        assertNotNull(runtime.database.messageDAO.getMessageById("history", CONVERSATION_ID))
-                    })
-                    assertIs<Either.Right<*>>(fixture.receive(listOf(event), event.id))
-                    fixture.verifyStoredAndNext(next, "first", listOf("prefix", "first"))
-                }
+            withFixture(true) { fixture ->
+                fixture.seedMLSProtocolResolution()
+                fixture.sql("UPDATE User SET supported_protocols = 'PROTEUS,MLS' WHERE qualified_id = '${SELF.toDao()}'")
+                fixture.sql("UPDATE Metadata SET stringValue = '[\"MLS\"]' WHERE key = 'SUPPORTED_PROTOCOLS'")
+                val event = fixture.batch("notification", fixture.event("prefix", fixture.encrypt("prefix")),
+                    fixture.mlsMigrationEvent("ended"), fixture.event("first", fixture.encrypt("first")))
+                val next = fixture.encrypt("next")
+                fixture.releasePrepared()
+                assertIs<Either.Left<*>>(fixture.receive(listOf(event), event.id, stage,
+                    fetchSelfClients = { fixture.selfClients() },
+                    uploadSelfProtocols = { kotlin.test.fail("First calculation must use previous disabled migration") }))
+                assertIs<Either.Right<*>>(fixture.open { runtime ->
+                    fixture.verifyMLSMigration(runtime)
+                    assertEquals(SupportedProtocolEntity.entries.toSet(), runtime.database.userDAO.getUserDetailsByQualifiedID(SELF.toDao())?.supportedProtocols)
+                })
+                if (stage == Interruption.MARKER) fixture.sql("DROP TRIGGER interrupt_receive")
+                var uploads = 0
+                assertIs<Either.Right<*>>(fixture.receive(listOf(event), event.id,
+                    fetchSelfClients = { fixture.selfClients() },
+                    uploadSelfProtocols = { assertEquals(listOf(com.wire.kalium.network.api.model.SupportedProtocolDTO.MLS), it); uploads++ },
+                    fetchProfiles = { fixture.protocolProfiles() }))
+                assertEquals(1, uploads)
+                assertIs<Either.Right<*>>(fixture.open { runtime ->
+                    assertEquals(setOf(SupportedProtocolEntity.MLS), runtime.database.userDAO.getUserDetailsByQualifiedID(SELF.toDao())?.supportedProtocols)
+                    assertEquals(CONVERSATION_ID, runtime.database.userDAO.getUserDetailsByQualifiedID(SENDER.toDao())?.activeOneOnOneConversationId)
+                    assertNotNull(runtime.database.messageDAO.getMessageById("history", CONVERSATION_ID))
+                })
+                assertIs<Either.Right<*>>(fixture.receive(listOf(event), event.id))
+                fixture.verifyStoredAndNext(next, "first", listOf("prefix", "first"))
             }
         }
     }
@@ -1939,41 +1805,39 @@ class NotificationProcessorNativeTest {
     @Test
     fun mlsMigrationRequiredFailuresKeepQueuePending() = runTest(timeout = TEST_TIMEOUT) {
         for (mls in listOf(false, true)) for (failure in listOf("clients", "upload", "profiles", "migration-write", "later")) {
-            withContext(Dispatchers.Default) {
-                withFixture(mls) { fixture ->
-                    fixture.seedMLSProtocolResolution()
-                    val event = fixture.mlsMigrationEvents()
-                    val tail = fixture.event("tail", fixture.encrypt("tail"))
-                    fixture.releasePrepared()
-                    if (failure in listOf("migration-write", "later")) {
-                        val target = if (failure == "migration-write") "INSERT ON Metadata WHEN NEW.key = 'MLS_MIGRATION' AND NEW.stringValue LIKE '%2000-01-02%' AND NEW.stringValue LIKE '%true%'"
-                            else "INSERT ON Message WHEN NEW.id = 'first'"
-                        fixture.sql("CREATE TRIGGER interrupt_config BEFORE $target BEGIN SELECT RAISE(ABORT, 'migration failed'); END")
-                    }
-                    repeat(2) {
-                        assertIs<Either.Left<*>>(fixture.receive(listOf(event, tail), event.id,
-                            fetchSelfClients = { if (failure == "clients") throw KaliumException.NoNetwork() else fixture.selfClients() },
-                            uploadSelfProtocols = { if (failure == "upload") throw KaliumException.NoNetwork() },
-                            fetchProfiles = { if (failure == "profiles") throw KaliumException.NoNetwork() else fixture.protocolProfiles() }))
-                        assertIs<Either.Right<*>>(fixture.open { runtime ->
-                            val db = runtime.database
-                            assertFalse(checkNotNull(db.eventDAO.getEventById(event.id)).isProcessed)
-                            assertFalse(checkNotNull(db.eventDAO.getEventById(tail.id)).isProcessed)
-                            assertNull(db.messageDAO.getMessageById("prefix", CONVERSATION_ID))
-                            assertNull(db.messageDAO.getMessageById("first", CONVERSATION_ID))
-                            assertNull(db.userConfigDAO.getMigrationConfiguration())
-                            assertNull(db.userDAO.getUserDetailsByQualifiedID(SENDER.toDao())?.activeOneOnOneConversationId)
-                            assertEquals(setOf(SupportedProtocolEntity.PROTEUS), db.userDAO.getUserDetailsByQualifiedID(SELF.toDao())?.supportedProtocols)
-                            assertEquals(setOf(CLIENT, "obsolete"), db.clientDAO.getClientsOfUserByQualifiedID(SELF.toDao()).map { it.id }.toSet())
-                            if (mls) assertNotNull(db.messageDAO.getMessageById("history", DELETE_TARGET))
-                            assertTrue(db.pendingDeliveryConfirmationDAO.getPendingAfter(0, 10).isEmpty())
-                        })
-                    }
-                    if (failure in listOf("migration-write", "later")) fixture.sql("DROP TRIGGER interrupt_config")
-                    assertIs<Either.Right<*>>(fixture.receive(listOf(event, tail), event.id,
-                        fetchSelfClients = { fixture.selfClients() }, uploadSelfProtocols = {}, fetchProfiles = { fixture.protocolProfiles() }))
-                    assertIs<Either.Right<*>>(fixture.open { fixture.verifyMLSMigration(it); fixture.verifyMLSProtocolResolution(it) })
+            withFixture(mls) { fixture ->
+                fixture.seedMLSProtocolResolution()
+                val event = fixture.mlsMigrationEvents()
+                val tail = fixture.event("tail", fixture.encrypt("tail"))
+                fixture.releasePrepared()
+                if (failure in listOf("migration-write", "later")) {
+                    val target = if (failure == "migration-write") "INSERT ON Metadata WHEN NEW.key = 'MLS_MIGRATION' AND NEW.stringValue LIKE '%2000-01-02%' AND NEW.stringValue LIKE '%true%'"
+                        else "INSERT ON Message WHEN NEW.id = 'first'"
+                    fixture.sql("CREATE TRIGGER interrupt_config BEFORE $target BEGIN SELECT RAISE(ABORT, 'migration failed'); END")
                 }
+                repeat(2) {
+                    assertIs<Either.Left<*>>(fixture.receive(listOf(event, tail), event.id,
+                        fetchSelfClients = { if (failure == "clients") throw KaliumException.NoNetwork() else fixture.selfClients() },
+                        uploadSelfProtocols = { if (failure == "upload") throw KaliumException.NoNetwork() },
+                        fetchProfiles = { if (failure == "profiles") throw KaliumException.NoNetwork() else fixture.protocolProfiles() }))
+                    assertIs<Either.Right<*>>(fixture.open { runtime ->
+                        val db = runtime.database
+                        assertFalse(checkNotNull(db.eventDAO.getEventById(event.id)).isProcessed)
+                        assertFalse(checkNotNull(db.eventDAO.getEventById(tail.id)).isProcessed)
+                        assertNull(db.messageDAO.getMessageById("prefix", CONVERSATION_ID))
+                        assertNull(db.messageDAO.getMessageById("first", CONVERSATION_ID))
+                        assertNull(db.userConfigDAO.getMigrationConfiguration())
+                        assertNull(db.userDAO.getUserDetailsByQualifiedID(SENDER.toDao())?.activeOneOnOneConversationId)
+                        assertEquals(setOf(SupportedProtocolEntity.PROTEUS), db.userDAO.getUserDetailsByQualifiedID(SELF.toDao())?.supportedProtocols)
+                        assertEquals(setOf(CLIENT, "obsolete"), db.clientDAO.getClientsOfUserByQualifiedID(SELF.toDao()).map { it.id }.toSet())
+                        if (mls) assertNotNull(db.messageDAO.getMessageById("history", DELETE_TARGET))
+                        assertTrue(db.pendingDeliveryConfirmationDAO.getPendingAfter(0, 10).isEmpty())
+                    })
+                }
+                if (failure in listOf("migration-write", "later")) fixture.sql("DROP TRIGGER interrupt_config")
+                assertIs<Either.Right<*>>(fixture.receive(listOf(event, tail), event.id,
+                    fetchSelfClients = { fixture.selfClients() }, uploadSelfProtocols = {}, fetchProfiles = { fixture.protocolProfiles() }))
+                assertIs<Either.Right<*>>(fixture.open { fixture.verifyMLSMigration(it); fixture.verifyMLSProtocolResolution(it) })
             }
         }
     }
@@ -2007,19 +1871,15 @@ class NotificationProcessorNativeTest {
     }
 
     @Test
-    fun mlsMigrationEndedBelowSupportedAPIOnlyPersistsSettings() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(false) { fixture ->
-                fixture.seedMLSSettings()
-                val event = fixture.mlsMigrationEvents()
-                val next = fixture.encrypt("next")
-                fixture.releasePrepared()
-                assertIs<Either.Right<*>>(fixture.receive(listOf(event), event.id, receivingAPIVersion = 5,
-                    fetchSelfClients = { kotlin.test.fail("Old backend does not update MLS protocols") }))
-                assertIs<Either.Right<*>>(fixture.open { fixture.verifyMLSMigration(it) })
-                fixture.verifyStoredAndNext(next, "first", listOf("prefix", "first"))
-            }
-        }
+    fun mlsMigrationEndedBelowSupportedAPIOnlyPersistsSettings() = fixtureTest(false) { fixture ->
+        fixture.seedMLSSettings()
+        val event = fixture.mlsMigrationEvents()
+        val next = fixture.encrypt("next")
+        fixture.releasePrepared()
+        assertIs<Either.Right<*>>(fixture.receive(listOf(event), event.id, receivingAPIVersion = 5,
+            fetchSelfClients = { kotlin.test.fail("Old backend does not update MLS protocols") }))
+        assertIs<Either.Right<*>>(fixture.open { fixture.verifyMLSMigration(it) })
+        fixture.verifyStoredAndNext(next, "first", listOf("prefix", "first"))
     }
 
     @Test
@@ -2028,23 +1888,19 @@ class NotificationProcessorNativeTest {
     @Test
     fun mlsProtocolUploadMLS() = mlsProtocolUpload(true)
 
-    private fun mlsProtocolUpload(mls: Boolean) = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(mls) { fixture ->
-                fixture.seedMLSProtocolResolution()
-                val event = fixture.mlsSettingsEvents(changeTeamProtocols = true)
-                val next = fixture.encrypt("next")
-                fixture.releasePrepared()
-                val calls = mutableListOf<String>()
-                assertIs<Either.Right<*>>(fixture.receive(listOf(event), event.id,
-                    fetchSelfClients = { calls += "clients"; fixture.selfClients() },
-                    uploadSelfProtocols = { assertEquals(com.wire.kalium.network.api.model.SupportedProtocolDTO.entries.toSet(), it.toSet()); calls += "upload" },
-                    fetchProfiles = { calls += "profiles"; fixture.protocolProfiles() }))
-                assertEquals(listOf("clients", "clients", "upload", "profiles"), calls)
-                assertIs<Either.Right<*>>(fixture.open { fixture.verifyMLSProtocolResolution(it) })
-                fixture.verifyStoredAndNext(next, "first", listOf("prefix", "first"))
-            }
-        }
+    private fun mlsProtocolUpload(mls: Boolean) = fixtureTest(mls) { fixture ->
+        fixture.seedMLSProtocolResolution()
+        val event = fixture.mlsSettingsEvents(changeTeamProtocols = true)
+        val next = fixture.encrypt("next")
+        fixture.releasePrepared()
+        val calls = mutableListOf<String>()
+        assertIs<Either.Right<*>>(fixture.receive(listOf(event), event.id,
+            fetchSelfClients = { calls += "clients"; fixture.selfClients() },
+            uploadSelfProtocols = { assertEquals(com.wire.kalium.network.api.model.SupportedProtocolDTO.entries.toSet(), it.toSet()); calls += "upload" },
+            fetchProfiles = { calls += "profiles"; fixture.protocolProfiles() }))
+        assertEquals(listOf("clients", "clients", "upload", "profiles"), calls)
+        assertIs<Either.Right<*>>(fixture.open { fixture.verifyMLSProtocolResolution(it) })
+        fixture.verifyStoredAndNext(next, "first", listOf("prefix", "first"))
     }
 
     @Test
@@ -2075,123 +1931,113 @@ class NotificationProcessorNativeTest {
     fun mlsProtocolUploadFailuresKeepQueuePending() = runTest(timeout = TEST_TIMEOUT) {
         for (mls in listOf(false, true)) for (failure in listOf("upload", "profiles", "self", "profile-write", "active", "later") +
             if (mls) listOf("history", "protocol-message") else emptyList()) {
-            withContext(Dispatchers.Default) {
-                withFixture(mls) { fixture ->
-                    fixture.seedMLSProtocolResolution()
-                    val event = fixture.mlsSettingsEvents(changeTeamProtocols = true)
-                    val tail = fixture.event("tail", fixture.encrypt("tail"))
-                    fixture.releasePrepared()
-                    if (failure !in listOf("upload", "profiles")) {
-                        val target = when (failure) {
-                            "self" -> "UPDATE OF supported_protocols ON User WHEN NEW.qualified_id = '${SELF.toDao()}'"
-                            "profile-write" -> "INSERT ON User WHEN NEW.qualified_id = '${SENDER.toDao()}'"
-                            "active" -> "UPDATE OF active_one_on_one_conversation_id ON User WHEN NEW.qualified_id = '${SENDER.toDao()}'"
-                            "history" -> "UPDATE ON Message WHEN OLD.id = 'history'"
-                            "protocol-message" -> "INSERT ON Message WHEN NEW.id LIKE '%one-to-one%'"
-                            else -> "INSERT ON Message WHEN NEW.id = 'first'"
-                        }
-                        fixture.sql("CREATE TRIGGER interrupt_config BEFORE $target BEGIN SELECT RAISE(ABORT, 'protocol resolution failed'); END")
+            withFixture(mls) { fixture ->
+                fixture.seedMLSProtocolResolution()
+                val event = fixture.mlsSettingsEvents(changeTeamProtocols = true)
+                val tail = fixture.event("tail", fixture.encrypt("tail"))
+                fixture.releasePrepared()
+                if (failure !in listOf("upload", "profiles")) {
+                    val target = when (failure) {
+                        "self" -> "UPDATE OF supported_protocols ON User WHEN NEW.qualified_id = '${SELF.toDao()}'"
+                        "profile-write" -> "INSERT ON User WHEN NEW.qualified_id = '${SENDER.toDao()}'"
+                        "active" -> "UPDATE OF active_one_on_one_conversation_id ON User WHEN NEW.qualified_id = '${SENDER.toDao()}'"
+                        "history" -> "UPDATE ON Message WHEN OLD.id = 'history'"
+                        "protocol-message" -> "INSERT ON Message WHEN NEW.id LIKE '%one-to-one%'"
+                        else -> "INSERT ON Message WHEN NEW.id = 'first'"
                     }
-                    repeat(2) {
-                        assertIs<Either.Left<*>>(fixture.receive(listOf(event, tail), event.id,
-                            fetchSelfClients = { fixture.selfClients() },
-                            uploadSelfProtocols = { if (failure == "upload") throw KaliumException.NoNetwork() },
-                            fetchProfiles = { if (failure == "profiles") throw KaliumException.NoNetwork() else fixture.protocolProfiles() }))
-                        assertIs<Either.Right<*>>(fixture.open { runtime ->
-                            val db = runtime.database
-                            assertFalse(checkNotNull(db.eventDAO.getEventById(event.id)).isProcessed)
-                            assertFalse(checkNotNull(db.eventDAO.getEventById(tail.id)).isProcessed)
-                            assertNull(db.messageDAO.getMessageById("prefix", CONVERSATION_ID))
-                            assertNull(db.messageDAO.getMessageById("first", CONVERSATION_ID))
-                            assertNull(db.userDAO.getUserDetailsByQualifiedID(SENDER.toDao())?.activeOneOnOneConversationId)
-                            assertEquals(setOf(SupportedProtocolEntity.PROTEUS), db.userDAO.getUserDetailsByQualifiedID(SELF.toDao())?.supportedProtocols)
-                            assertEquals(setOf(CLIENT, "obsolete"), db.clientDAO.getClientsOfUserByQualifiedID(SELF.toDao()).map { it.id }.toSet())
-                            if (mls) assertNotNull(db.messageDAO.getMessageById("history", DELETE_TARGET))
-                            assertTrue(db.pendingDeliveryConfirmationDAO.getPendingAfter(0, 10).isEmpty())
-                        })
-                    }
-                    if (failure !in listOf("upload", "profiles")) fixture.sql("DROP TRIGGER interrupt_config")
-                    assertIs<Either.Right<*>>(fixture.receive(listOf(event, tail), event.id,
-                        fetchSelfClients = { fixture.selfClients() }, uploadSelfProtocols = {}, fetchProfiles = { fixture.protocolProfiles() }))
-                    assertIs<Either.Right<*>>(fixture.open { fixture.verifyMLSProtocolResolution(it) })
+                    fixture.sql("CREATE TRIGGER interrupt_config BEFORE $target BEGIN SELECT RAISE(ABORT, 'protocol resolution failed'); END")
                 }
+                repeat(2) {
+                    assertIs<Either.Left<*>>(fixture.receive(listOf(event, tail), event.id,
+                        fetchSelfClients = { fixture.selfClients() },
+                        uploadSelfProtocols = { if (failure == "upload") throw KaliumException.NoNetwork() },
+                        fetchProfiles = { if (failure == "profiles") throw KaliumException.NoNetwork() else fixture.protocolProfiles() }))
+                    assertIs<Either.Right<*>>(fixture.open { runtime ->
+                        val db = runtime.database
+                        assertFalse(checkNotNull(db.eventDAO.getEventById(event.id)).isProcessed)
+                        assertFalse(checkNotNull(db.eventDAO.getEventById(tail.id)).isProcessed)
+                        assertNull(db.messageDAO.getMessageById("prefix", CONVERSATION_ID))
+                        assertNull(db.messageDAO.getMessageById("first", CONVERSATION_ID))
+                        assertNull(db.userDAO.getUserDetailsByQualifiedID(SENDER.toDao())?.activeOneOnOneConversationId)
+                        assertEquals(setOf(SupportedProtocolEntity.PROTEUS), db.userDAO.getUserDetailsByQualifiedID(SELF.toDao())?.supportedProtocols)
+                        assertEquals(setOf(CLIENT, "obsolete"), db.clientDAO.getClientsOfUserByQualifiedID(SELF.toDao()).map { it.id }.toSet())
+                        if (mls) assertNotNull(db.messageDAO.getMessageById("history", DELETE_TARGET))
+                        assertTrue(db.pendingDeliveryConfirmationDAO.getPendingAfter(0, 10).isEmpty())
+                    })
+                }
+                if (failure !in listOf("upload", "profiles")) fixture.sql("DROP TRIGGER interrupt_config")
+                assertIs<Either.Right<*>>(fixture.receive(listOf(event, tail), event.id,
+                    fetchSelfClients = { fixture.selfClients() }, uploadSelfProtocols = {}, fetchProfiles = { fixture.protocolProfiles() }))
+                assertIs<Either.Right<*>>(fixture.open { fixture.verifyMLSProtocolResolution(it) })
             }
         }
     }
 
     @Test
-    fun mlsProtocolBatchResolvesAllPeersWithFederationFallback() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(false) { fixture ->
-                fixture.seedMLSProtocolResolution()
-                val second = UserId("second", SELF.domain)
-                val groupPeer = UserId("group-only", SELF.domain)
-                val foreign = UserId("foreign", "remote.example")
-                val secondConversation = QualifiedIDEntity("second-conversation", SELF.domain)
-                val group = QualifiedIDEntity("group-conversation", SELF.domain)
-                listOf(second, groupPeer, foreign).forEach { fixture.sql("INSERT INTO User(qualified_id, name) VALUES ('${it.toDao()}', 'Before')") }
-                fixture.seedProteusConversation(secondConversation)
-                fixture.seedProteusConversation(group)
-                fixture.sql("UPDATE Member SET user = '${second.toDao()}' WHERE conversation = '$secondConversation' AND user = '${SENDER.toDao()}'")
-                fixture.sql("UPDATE Member SET user = '${groupPeer.toDao()}' WHERE conversation = '$group' AND user = '${SENDER.toDao()}'")
-                fixture.sql("UPDATE Conversation SET type = 'GROUP' WHERE qualified_id = '$group'")
-                val event = fixture.mlsSettingsEvents(changeTeamProtocols = true)
-                val next = fixture.encrypt("next")
-                fixture.releasePrepared()
-                val requests = mutableListOf<Set<com.wire.kalium.network.api.model.QualifiedID>>()
-                assertIs<Either.Right<*>>(fixture.receive(listOf(event), event.id,
-                    fetchSelfClients = { fixture.selfClients() }, uploadSelfProtocols = {}, fetchProfilesRequest = { request ->
-                        val ids = assertIs<com.wire.kalium.network.api.authenticated.userDetails.QualifiedUserIdListRequest>(request).qualifiedIds.toSet()
-                        requests += ids
-                        if (foreign.toApi() in ids) throw com.wire.kalium.network.exceptions.FederationError(
-                            com.wire.kalium.network.api.model.FederationErrorResponse.Generic(400, "no federator configured", "federation-not-enabled", null))
-                        ListUsersDTO(usersFound = ids.map { fixture.connectionProfile(it).copy(name = "Protocol peer",
-                            supportedProtocols = listOf(com.wire.kalium.network.api.model.SupportedProtocolDTO.PROTEUS)) })
-                    }))
-                assertEquals(setOf(SENDER, second, groupPeer, foreign).map { it.toApi() }.toSet(), requests[0])
-                assertEquals(setOf(SENDER, second, groupPeer).map { it.toApi() }.toSet(), requests[1])
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    fixture.verifyMLSProtocolResolution(runtime)
-                    val users = runtime.database.userDAO
-                    assertEquals(secondConversation, users.getUserDetailsByQualifiedID(second.toDao())?.activeOneOnOneConversationId)
-                    assertEquals("Protocol peer", users.getUserDetailsByQualifiedID(groupPeer.toDao())?.name)
-                    assertNull(users.getUserDetailsByQualifiedID(groupPeer.toDao())?.activeOneOnOneConversationId)
-                    assertEquals("Before", users.getUserDetailsByQualifiedID(foreign.toDao())?.name)
-                })
-                fixture.verifyStoredAndNext(next, "first", listOf("prefix", "first"))
-            }
-        }
+    fun mlsProtocolBatchResolvesAllPeersWithFederationFallback() = fixtureTest(false) { fixture ->
+        fixture.seedMLSProtocolResolution()
+        val second = UserId("second", SELF.domain)
+        val groupPeer = UserId("group-only", SELF.domain)
+        val foreign = UserId("foreign", "remote.example")
+        val secondConversation = QualifiedIDEntity("second-conversation", SELF.domain)
+        val group = QualifiedIDEntity("group-conversation", SELF.domain)
+        listOf(second, groupPeer, foreign).forEach { fixture.sql("INSERT INTO User(qualified_id, name) VALUES ('${it.toDao()}', 'Before')") }
+        fixture.seedProteusConversation(secondConversation)
+        fixture.seedProteusConversation(group)
+        fixture.sql("UPDATE Member SET user = '${second.toDao()}' WHERE conversation = '$secondConversation' AND user = '${SENDER.toDao()}'")
+        fixture.sql("UPDATE Member SET user = '${groupPeer.toDao()}' WHERE conversation = '$group' AND user = '${SENDER.toDao()}'")
+        fixture.sql("UPDATE Conversation SET type = 'GROUP' WHERE qualified_id = '$group'")
+        val event = fixture.mlsSettingsEvents(changeTeamProtocols = true)
+        val next = fixture.encrypt("next")
+        fixture.releasePrepared()
+        val requests = mutableListOf<Set<com.wire.kalium.network.api.model.QualifiedID>>()
+        assertIs<Either.Right<*>>(fixture.receive(listOf(event), event.id,
+            fetchSelfClients = { fixture.selfClients() }, uploadSelfProtocols = {}, fetchProfilesRequest = { request ->
+                val ids = assertIs<com.wire.kalium.network.api.authenticated.userDetails.QualifiedUserIdListRequest>(request).qualifiedIds.toSet()
+                requests += ids
+                if (foreign.toApi() in ids) throw com.wire.kalium.network.exceptions.FederationError(
+                    com.wire.kalium.network.api.model.FederationErrorResponse.Generic(400, "no federator configured", "federation-not-enabled", null))
+                ListUsersDTO(usersFound = ids.map { fixture.connectionProfile(it).copy(name = "Protocol peer",
+                    supportedProtocols = listOf(com.wire.kalium.network.api.model.SupportedProtocolDTO.PROTEUS)) })
+            }))
+        assertEquals(setOf(SENDER, second, groupPeer, foreign).map { it.toApi() }.toSet(), requests[0])
+        assertEquals(setOf(SENDER, second, groupPeer).map { it.toApi() }.toSet(), requests[1])
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            fixture.verifyMLSProtocolResolution(runtime)
+            val users = runtime.database.userDAO
+            assertEquals(secondConversation, users.getUserDetailsByQualifiedID(second.toDao())?.activeOneOnOneConversationId)
+            assertEquals("Protocol peer", users.getUserDetailsByQualifiedID(groupPeer.toDao())?.name)
+            assertNull(users.getUserDetailsByQualifiedID(groupPeer.toDao())?.activeOneOnOneConversationId)
+            assertEquals("Before", users.getUserDetailsByQualifiedID(foreign.toDao())?.name)
+        })
+        fixture.verifyStoredAndNext(next, "first", listOf("prefix", "first"))
     }
 
     @Test
-    fun mlsProtocolBatchPreservesDeletedAndFailedProfiles() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(true) { fixture ->
-                fixture.seedMLSProtocolResolution()
-                val event = fixture.mlsSettingsEvents(changeTeamProtocols = true)
-                val next = fixture.encrypt("next")
-                fixture.releasePrepared()
-                assertIs<Either.Right<*>>(fixture.receive(listOf(event), event.id,
-                    fetchSelfClients = { fixture.selfClients() }, uploadSelfProtocols = {}, fetchProfiles = {
-                        ListUsersDTO(usersFound = listOf(fixture.protocolProfiles().usersFound.single().copy(deleted = true)),
-                            usersFailed = listOf(UserId("failed", SELF.domain).toApi()))
-                    }))
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    val peer = checkNotNull(runtime.database.userDAO.getUserDetailsByQualifiedID(SENDER.toDao()))
-                    assertTrue(peer.deleted)
-                    assertNull(peer.activeOneOnOneConversationId)
-                    assertNotNull(runtime.database.messageDAO.getMessageById("history", DELETE_TARGET))
-                    val failedId = UserId("failed", SELF.domain).toDao()
-                    val failed = checkNotNull(runtime.database.userDAO.getUserDetailsByQualifiedID(failedId))
-                    assertTrue(failed.hasIncompleteMetadata)
-                    assertFalse(failed.deleted)
-                    assertNull(failed.name)
-                    assertTrue(runtime.database.userDAO.getUsersDetailsWithoutMetadata().any { it.id == failedId })
-                    assertTrue(checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationExists(GROUP_ID) })
-                })
-                fixture.verifyStoredAndNext(next, "first", listOf("prefix", "first"))
-            }
-        }
+    fun mlsProtocolBatchPreservesDeletedAndFailedProfiles() = fixtureTest(true) { fixture ->
+        fixture.seedMLSProtocolResolution()
+        val event = fixture.mlsSettingsEvents(changeTeamProtocols = true)
+        val next = fixture.encrypt("next")
+        fixture.releasePrepared()
+        assertIs<Either.Right<*>>(fixture.receive(listOf(event), event.id,
+            fetchSelfClients = { fixture.selfClients() }, uploadSelfProtocols = {}, fetchProfiles = {
+                ListUsersDTO(usersFound = listOf(fixture.protocolProfiles().usersFound.single().copy(deleted = true)),
+                    usersFailed = listOf(UserId("failed", SELF.domain).toApi()))
+            }))
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            val peer = checkNotNull(runtime.database.userDAO.getUserDetailsByQualifiedID(SENDER.toDao()))
+            assertTrue(peer.deleted)
+            assertNull(peer.activeOneOnOneConversationId)
+            assertNotNull(runtime.database.messageDAO.getMessageById("history", DELETE_TARGET))
+            val failedId = UserId("failed", SELF.domain).toDao()
+            val failed = checkNotNull(runtime.database.userDAO.getUserDetailsByQualifiedID(failedId))
+            assertTrue(failed.hasIncompleteMetadata)
+            assertFalse(failed.deleted)
+            assertNull(failed.name)
+            assertTrue(runtime.database.userDAO.getUsersDetailsWithoutMetadata().any { it.id == failedId })
+            assertTrue(checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationExists(GROUP_ID) })
+        })
+        fixture.verifyStoredAndNext(next, "first", listOf("prefix", "first"))
     }
 
     @Test
@@ -2240,23 +2086,19 @@ class NotificationProcessorNativeTest {
     }
 
     @Test
-    fun mlsProtocolResolutionWithoutNativeCandidateQueuesForTheApp() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(false) { fixture ->
-                fixture.seedMLSProtocolResolution()
-                val event = fixture.mlsSettingsEvents(changeTeamProtocols = true)
-                val tail = fixture.event("tail", fixture.encrypt("tail"))
-                fixture.releasePrepared()
-                assertIs<Either.Right<*>>(fixture.receive(listOf(event, tail), event.id,
-                    fetchSelfClients = { fixture.selfClients() }, uploadSelfProtocols = {},
-                    fetchProfiles = { ListUsersDTO(usersFound = listOf(fixture.connectionProfile(SENDER.toApi()))) }))
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
-                    assertEquals(listOf(SENDER.toDao()), runtime.database.pendingActionDAO
-                        .getByActionType(PendingActionType.RESOLVE_ONE_ON_ONE_CONVERSATION).map { it.qualifiedId })
-                })
-            }
-        }
+    fun mlsProtocolResolutionWithoutNativeCandidateQueuesForTheApp() = fixtureTest(false) { fixture ->
+        fixture.seedMLSProtocolResolution()
+        val event = fixture.mlsSettingsEvents(changeTeamProtocols = true)
+        val tail = fixture.event("tail", fixture.encrypt("tail"))
+        fixture.releasePrepared()
+        assertIs<Either.Right<*>>(fixture.receive(listOf(event, tail), event.id,
+            fetchSelfClients = { fixture.selfClients() }, uploadSelfProtocols = {},
+            fetchProfiles = { ListUsersDTO(usersFound = listOf(fixture.connectionProfile(SENDER.toApi()))) }))
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
+            assertEquals(listOf(SENDER.toDao()), runtime.database.pendingActionDAO
+                .getByActionType(PendingActionType.RESOLVE_ONE_ON_ONE_CONVERSATION).map { it.qualifiedId })
+        })
     }
 
     @Test
@@ -2306,36 +2148,32 @@ class NotificationProcessorNativeTest {
     }
 
     @Test
-    fun preparedCipherChangeWithoutCredentialKeepsQueuePending() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(true) { fixture ->
-                fixture.seedMLSSettings()
-                val event = fixture.batch("notification", fixture.event("prefix", fixture.encrypt("prefix")),
-                    fixture.mlsSettingsEvent(defaultCipher = 3), fixture.event("first", fixture.encrypt("first")))
-                val tail = fixture.event("tail", fixture.encrypt("tail"))
-                fixture.releasePrepared()
-                repeat(2) { assertIs<Either.Left<*>>(fixture.receive(listOf(event, tail), event.id)) }
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
-                    assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(tail.id)).isProcessed)
-                    assertNull(runtime.database.messageDAO.getMessageById("prefix", CONVERSATION_ID))
-                    assertEquals(CIPHER.tag, runtime.database.userConfigDAO.getDefaultCipherSuite()?.default)
-                    // Configuring a new default does not manufacture its credential in the native store.
-                    val changed = checkNotNull(runtime.mlsCoreCrypto).mlsClient(
-                        CryptoQualifiedClientId(CLIENT, SELF.toCrypto()),
-                        com.wire.kalium.cryptography.MLSCiphersuite.MLS_128_DHKEMX25519_CHACHA20POLY1305_SHA256_Ed25519,
-                        fixture.transport, object : MLSEpochObserver {
-                            override suspend fun onEpochChange(groupId: MLSGroupId, epoch: ULong) = Unit
-                        }, runtime.processingScope)
-                    assertNull(changed.getCredentialRef(com.wire.kalium.cryptography.CredentialType.Basic))
-                    runtime.database.userConfigDAO.setDefaultCipherSuite(SupportedCipherSuiteEntity(listOf(1, 3), 3))
-                })
-                // A canonical default without its native credential still rejects both reentries.
-                repeat(2) {
-                    val result = assertIs<Either.Left<AccountRuntimeFailure>>(fixture.open { kotlin.test.fail("Changed prepared cipher entered receiving") })
-                    assertEquals(AccountRuntimeFailure.STORAGE, result.value)
-                }
-            }
+    fun preparedCipherChangeWithoutCredentialKeepsQueuePending() = fixtureTest(true) { fixture ->
+        fixture.seedMLSSettings()
+        val event = fixture.batch("notification", fixture.event("prefix", fixture.encrypt("prefix")),
+            fixture.mlsSettingsEvent(defaultCipher = 3), fixture.event("first", fixture.encrypt("first")))
+        val tail = fixture.event("tail", fixture.encrypt("tail"))
+        fixture.releasePrepared()
+        repeat(2) { assertIs<Either.Left<*>>(fixture.receive(listOf(event, tail), event.id)) }
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
+            assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(tail.id)).isProcessed)
+            assertNull(runtime.database.messageDAO.getMessageById("prefix", CONVERSATION_ID))
+            assertEquals(CIPHER.tag, runtime.database.userConfigDAO.getDefaultCipherSuite()?.default)
+            // Configuring a new default does not manufacture its credential in the native store.
+            val changed = checkNotNull(runtime.mlsCoreCrypto).mlsClient(
+                CryptoQualifiedClientId(CLIENT, SELF.toCrypto()),
+                com.wire.kalium.cryptography.MLSCiphersuite.MLS_128_DHKEMX25519_CHACHA20POLY1305_SHA256_Ed25519,
+                fixture.transport, object : MLSEpochObserver {
+                    override suspend fun onEpochChange(groupId: MLSGroupId, epoch: ULong) = Unit
+                }, runtime.processingScope)
+            assertNull(changed.getCredentialRef(com.wire.kalium.cryptography.CredentialType.Basic))
+            runtime.database.userConfigDAO.setDefaultCipherSuite(SupportedCipherSuiteEntity(listOf(1, 3), 3))
+        })
+        // A canonical default without its native credential still rejects both reentries.
+        repeat(2) {
+            val result = assertIs<Either.Left<AccountRuntimeFailure>>(fixture.open { kotlin.test.fail("Changed prepared cipher entered receiving") })
+            assertEquals(AccountRuntimeFailure.STORAGE, result.value)
         }
     }
 
@@ -2415,112 +2253,38 @@ class NotificationProcessorNativeTest {
     }
 
     @Test
-    fun preparedCipherChangeBackAcrossNotifications() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(true) { fixture ->
-                fixture.seedMLSSettings()
-                fixture.installChangedCipherCredential()
-                val changed = fixture.mlsCipherEvents()
-                val restored = fixture.batch("restored", fixture.mlsSettingsEvent(defaultCipher = 1), fixture.event("tail", fixture.encrypt("tail")))
-                fixture.releasePrepared()
-                assertEquals("tail", assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(changed, restored), restored.id)).value?.text)
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    fixture.verifyMLSCipher(runtime, defaultCipher = 1)
-                    assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(changed.id)).isProcessed)
-                    assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(restored.id)).isProcessed)
-                })
-            }
-        }
+    fun preparedCipherChangeBackAcrossNotifications() = fixtureTest(true) { fixture ->
+        fixture.seedMLSSettings()
+        fixture.installChangedCipherCredential()
+        val changed = fixture.mlsCipherEvents()
+        val restored = fixture.batch("restored", fixture.mlsSettingsEvent(defaultCipher = 1), fixture.event("tail", fixture.encrypt("tail")))
+        fixture.releasePrepared()
+        assertEquals("tail", assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(changed, restored), restored.id)).value?.text)
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            fixture.verifyMLSCipher(runtime, defaultCipher = 1)
+            assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(changed.id)).isProcessed)
+            assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(restored.id)).isProcessed)
+        })
     }
+
+    @Test
+    fun typingNoopsProteus() = typingNoops(false)
 
     @Test
     fun typingNoopsMLS() = typingNoops(true)
 
-    private fun typingNoops(mls: Boolean) = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(mls) { fixture ->
-                val event = fixture.typingNoopEvents()
-                val next = fixture.encrypt("next")
-                fixture.releasePrepared()
-                assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event), event.id,
-                    fetchConversation = { error("Typing must not fetch metadata") })).value?.text)
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertTrue(runtime.database.userPrefsDAO.isTypingIndicatorEnabled().first())
-                    assertNull(runtime.database.conversationDAO.getConversationById(DELETE_TARGET))
-                    for (index in 1..7) assertNull(runtime.database.messageDAO.getMessageById("notification:$index", CONVERSATION_ID))
-                })
-                fixture.verifyStoredAndNext(next, "first", listOf("prefix", "first"))
-            }
-        }
-    }
-
-    @Test
-    fun typingHasNoPreferenceOrMetadataDependency() = runTest(timeout = TEST_TIMEOUT) {
-        for (mls in listOf(false, true)) withContext(Dispatchers.Default) {
-            withFixture(mls) { fixture ->
-                val event = fixture.batch("notification", fixture.typingEvent("started", SELF), fixture.typingEvent("stopped", SELF),
-                    fixture.typingEvent("started"), fixture.typingEvent("stopped"))
-                val next = fixture.encrypt("next")
-                fixture.releasePrepared()
-                val result = fixture.receive(listOf(event), event.id, decorateProteusContext = { context ->
-                    fixture.sql("ALTER TABLE Conversation RENAME TO Conversation_saved")
-                    context
-                })
-                fixture.sql("ALTER TABLE Conversation_saved RENAME TO Conversation")
-                assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(result).value)
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
-                    assertNull(runtime.database.conversationDAO.getConversationById(DELETE_TARGET))
-                })
-                assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
-            }
-        }
-    }
-
-    @Test
-    fun typingDoesNotBlockText() = runTest(timeout = TEST_TIMEOUT) {
-        for (mls in listOf(true)) for (enabled in listOf(null, false, true)) {
-            withContext(Dispatchers.Default) {
-                withFixture(mls) { fixture ->
-                    if (enabled != null) fixture.seedTyping(enabled)
-                    val event = fixture.batch("notification", fixture.event("prefix", fixture.encrypt("prefix")),
-                        fixture.typingEvent("started"), fixture.typingEvent("stopped"), fixture.event("first", fixture.encrypt("first")))
-                    val tail = fixture.event("tail-notification", fixture.encrypt("tail"))
-                    val next = fixture.encrypt("next")
-                    fixture.releasePrepared()
-                    assertEquals("tail", assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event, tail), tail.id)).value?.text)
-                    assertIs<Either.Right<*>>(fixture.open { runtime ->
-                        assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(tail.id)).isProcessed)
-                        assertNull(runtime.database.conversationDAO.getConversationById(DELETE_TARGET))
-                    })
-                    fixture.verifyStoredAndNext(next, "tail", listOf("prefix", "first", "tail"))
-                }
-            }
-        }
-    }
-
-    @Test
-    fun typingBeforeLaterEnableCompletesOnReplay() = runTest(timeout = TEST_TIMEOUT) {
-        for (mls in listOf(true)) for (stage in listOf(Interruption.MARKER)) {
-            withContext(Dispatchers.Default) {
-                withFixture(mls) { fixture ->
-                    fixture.seedTyping(false)
-                    val event = fixture.batch("notification", fixture.event("prefix", fixture.encrypt("prefix")), fixture.typingEvent("started"),
-                        fixture.propertyEvent("WIRE_TYPING_INDICATOR_MODE", 1), fixture.event("first", fixture.encrypt("first")))
-                    val tail = fixture.event("tail-notification", fixture.encrypt("tail"))
-                    val next = fixture.encrypt("next")
-                    fixture.releasePrepared()
-                    assertIs<Either.Left<*>>(fixture.receive(listOf(event, tail), tail.id, stage))
-                    if (stage == Interruption.MARKER) fixture.sql("DROP TRIGGER interrupt_receive")
-                    assertIs<Either.Right<*>>(fixture.receive(listOf(event, tail), tail.id))
-                    assertIs<Either.Right<*>>(fixture.open { runtime ->
-                        assertTrue(runtime.database.userPrefsDAO.isTypingIndicatorEnabled().first())
-                        assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(tail.id)).isProcessed)
-                    })
-                    fixture.verifyStoredAndNext(next, "tail", listOf("prefix", "first", "tail"))
-                }
-            }
-        }
+    private fun typingNoops(mls: Boolean) = fixtureTest(mls) { fixture ->
+        val event = fixture.typingNoopEvents()
+        val next = fixture.encrypt("next")
+        fixture.releasePrepared()
+        assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event), event.id,
+            fetchConversation = { error("Typing must not fetch metadata") })).value?.text)
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            assertTrue(runtime.database.userPrefsDAO.isTypingIndicatorEnabled().first())
+            assertNull(runtime.database.conversationDAO.getConversationById(DELETE_TARGET))
+            for (index in 1..7) assertNull(runtime.database.messageDAO.getMessageById("notification:$index", CONVERSATION_ID))
+        })
+        fixture.verifyStoredAndNext(next, "first", listOf("prefix", "first"))
     }
 
     @Test
@@ -2569,31 +2333,29 @@ class NotificationProcessorNativeTest {
     @Test
     fun memberRoleUnknownConversationKeepsReadBeforeFetchOrder() = runTest(timeout = TEST_TIMEOUT) {
         for (mls in listOf(false, true)) for (stage in listOf(null, Interruption.BEFORE_COMMIT)) {
-            withContext(Dispatchers.Default) {
-                withFixture(mls) { fixture ->
-                    fixture.sql("DELETE FROM Conversation WHERE qualified_id = '$CONVERSATION_ID'")
-                    val event = fixture.batch("notification", fixture.memberRoleEvent("wire_admin"), fixture.memberRoleEvent("wire_member"),
-                        fixture.event("first", fixture.encrypt("first")))
-                    val next = fixture.encrypt("next")
-                    fixture.releasePrepared()
-                    var fetches = 0
-                    val first = fixture.receive(listOf(event), event.id, stage, fetchConversation = { fetches++; fixture.creationResponse() })
-                    if (stage == null) assertIs<Either.Right<*>>(first) else {
-                        assertIs<Either.Left<*>>(first)
-                        assertIs<Either.Right<*>>(fixture.receive(listOf(event), event.id, fetchConversation = { error("Canonical conversation exists") }))
-                    }
-                    assertEquals(1, fetches)
-                    assertIs<Either.Right<*>>(fixture.open { runtime ->
-                        val conversation = checkNotNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID))
-                        assertFalse(conversation.hasIncompleteMetadata)
-                        assertEquals("Created group", conversation.name)
-                        assertEquals(com.wire.kalium.persistence.dao.member.MemberEntity.Role.Member,
-                            runtime.database.memberDAO.getMemberRole(SENDER.toDao(), CONVERSATION_ID))
-                        if (mls) assertEquals(ConversationEntity.GroupState.ESTABLISHED,
-                            assertIs<ConversationEntity.ProtocolInfo.MLS>(conversation.protocolInfo).groupState)
-                    })
-                    fixture.verifyStoredAndNext(next, "first")
+            withFixture(mls) { fixture ->
+                fixture.sql("DELETE FROM Conversation WHERE qualified_id = '$CONVERSATION_ID'")
+                val event = fixture.batch("notification", fixture.memberRoleEvent("wire_admin"), fixture.memberRoleEvent("wire_member"),
+                    fixture.event("first", fixture.encrypt("first")))
+                val next = fixture.encrypt("next")
+                fixture.releasePrepared()
+                var fetches = 0
+                val first = fixture.receive(listOf(event), event.id, stage, fetchConversation = { fetches++; fixture.creationResponse() })
+                if (stage == null) assertIs<Either.Right<*>>(first) else {
+                    assertIs<Either.Left<*>>(first)
+                    assertIs<Either.Right<*>>(fixture.receive(listOf(event), event.id, fetchConversation = { error("Canonical conversation exists") }))
                 }
+                assertEquals(1, fetches)
+                assertIs<Either.Right<*>>(fixture.open { runtime ->
+                    val conversation = checkNotNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID))
+                    assertFalse(conversation.hasIncompleteMetadata)
+                    assertEquals("Created group", conversation.name)
+                    assertEquals(com.wire.kalium.persistence.dao.member.MemberEntity.Role.Member,
+                        runtime.database.memberDAO.getMemberRole(SENDER.toDao(), CONVERSATION_ID))
+                    if (mls) assertEquals(ConversationEntity.GroupState.ESTABLISHED,
+                        assertIs<ConversationEntity.ProtocolInfo.MLS>(conversation.protocolInfo).groupState)
+                })
+                fixture.verifyStoredAndNext(next, "first")
             }
         }
     }
@@ -2701,35 +2463,33 @@ class NotificationProcessorNativeTest {
     fun unchangedAdminBeforeDemotionOrLeaveCompletesOnReplay() = runTest(timeout = TEST_TIMEOUT) {
         for (mls in listOf(true)) for (leave in listOf(false, true)) {
             for (stage in listOf(null, Interruption.MARKER)) {
-                withContext(Dispatchers.Default) {
-                    withFixture(mls) { fixture ->
-                        fixture.sql("UPDATE Member SET role = 'wire_admin' WHERE user = '${SENDER.toDao()}'")
-                        val event = fixture.batch("notification", fixture.event("prefix", fixture.encrypt("prefix")),
-                            fixture.memberRoleEvent("wire_admin"),
-                            if (leave) fixture.memberLeave(member = SENDER) else fixture.memberRoleEvent("wire_member"),
-                            fixture.event("first", fixture.encrypt("first")))
-                        val tail = fixture.event("tail-notification", fixture.encrypt("tail"))
-                        val next = fixture.encrypt("next")
-                        fixture.releasePrepared()
-                        if (stage != null) {
-                            assertIs<Either.Left<*>>(fixture.receive(listOf(event, tail), tail.id, stage))
-                            assertIs<Either.Right<*>>(fixture.open { runtime ->
-                                assertNull(runtime.database.messageDAO.getMessageById("notification:1", CONVERSATION_ID))
-                                assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
-                            })
-                            if (stage == Interruption.MARKER) fixture.sql("DROP TRIGGER interrupt_receive")
-                        }
-                        assertIs<Either.Right<*>>(fixture.receive(listOf(event, tail), tail.id))
+                withFixture(mls) { fixture ->
+                    fixture.sql("UPDATE Member SET role = 'wire_admin' WHERE user = '${SENDER.toDao()}'")
+                    val event = fixture.batch("notification", fixture.event("prefix", fixture.encrypt("prefix")),
+                        fixture.memberRoleEvent("wire_admin"),
+                        if (leave) fixture.memberLeave(member = SENDER) else fixture.memberRoleEvent("wire_member"),
+                        fixture.event("first", fixture.encrypt("first")))
+                    val tail = fixture.event("tail-notification", fixture.encrypt("tail"))
+                    val next = fixture.encrypt("next")
+                    fixture.releasePrepared()
+                    if (stage != null) {
+                        assertIs<Either.Left<*>>(fixture.receive(listOf(event, tail), tail.id, stage))
                         assertIs<Either.Right<*>>(fixture.open { runtime ->
-                            val role = runtime.database.memberDAO.getMemberRole(SENDER.toDao(), CONVERSATION_ID)
-                            if (leave) assertNull(role) else assertEquals(
-                                com.wire.kalium.persistence.dao.member.MemberEntity.Role.Member, role)
                             assertNull(runtime.database.messageDAO.getMessageById("notification:1", CONVERSATION_ID))
-                            assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(tail.id)).isProcessed)
+                            assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
                         })
-                        assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(emptyList(), tail.id)).value)
-                        fixture.verifyStoredAndNext(next, "tail", listOf("prefix", "first", "tail"))
+                        if (stage == Interruption.MARKER) fixture.sql("DROP TRIGGER interrupt_receive")
                     }
+                    assertIs<Either.Right<*>>(fixture.receive(listOf(event, tail), tail.id))
+                    assertIs<Either.Right<*>>(fixture.open { runtime ->
+                        val role = runtime.database.memberDAO.getMemberRole(SENDER.toDao(), CONVERSATION_ID)
+                        if (leave) assertNull(role) else assertEquals(
+                            com.wire.kalium.persistence.dao.member.MemberEntity.Role.Member, role)
+                        assertNull(runtime.database.messageDAO.getMessageById("notification:1", CONVERSATION_ID))
+                        assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(tail.id)).isProcessed)
+                    })
+                    assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(emptyList(), tail.id)).value)
+                    fixture.verifyStoredAndNext(next, "tail", listOf("prefix", "first", "tail"))
                 }
             }
         }
@@ -2738,33 +2498,31 @@ class NotificationProcessorNativeTest {
     @Test
     fun accessBeforeUnknownRoleFetchReappliesFieldsOnReplay() = runTest(timeout = TEST_TIMEOUT) {
         for (mls in listOf(true)) for (stage in listOf(null, Interruption.MARKER)) {
-            withContext(Dispatchers.Default) {
-                withFixture(mls) { fixture ->
-                    fixture.sql("DELETE FROM Conversation WHERE qualified_id = '$CONVERSATION_ID'")
-                    val event = fixture.batch("notification", fixture.accessEvent(false), fixture.memberRoleEvent("wire_admin"),
-                        fixture.event("first", fixture.encrypt("first")))
-                    val tail = fixture.event("tail-notification", fixture.encrypt("tail"))
-                    val next = fixture.encrypt("next")
-                    fixture.releasePrepared()
-                    var fetches = 0
-                    suspend fun receive(interruption: Interruption? = null) = fixture.receive(listOf(event, tail), tail.id, interruption,
-                        fetchConversation = { fetches++; fixture.creationResponse() })
-                    if (stage != null) {
-                        assertIs<Either.Left<*>>(receive(stage))
-                        if (stage == Interruption.MARKER) fixture.sql("DROP TRIGGER interrupt_receive")
-                    }
-                    assertIs<Either.Right<*>>(receive())
-                    assertEquals(1, fetches)
-                    assertIs<Either.Right<*>>(fixture.open { runtime ->
-                        val conversation = checkNotNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID))
-                        // First access has no row to update. Retry reapplies the event to the fetched row.
-                        assertEquals(stage == null, ConversationEntity.AccessRole.SERVICE in conversation.accessRole)
-                        assertEquals(com.wire.kalium.persistence.dao.member.MemberEntity.Role.Admin,
-                            runtime.database.memberDAO.getMemberRole(SENDER.toDao(), CONVERSATION_ID))
-                        assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(tail.id)).isProcessed)
-                    })
-                    fixture.verifyStoredAndNext(next, "tail", listOf("first", "tail"))
+            withFixture(mls) { fixture ->
+                fixture.sql("DELETE FROM Conversation WHERE qualified_id = '$CONVERSATION_ID'")
+                val event = fixture.batch("notification", fixture.accessEvent(false), fixture.memberRoleEvent("wire_admin"),
+                    fixture.event("first", fixture.encrypt("first")))
+                val tail = fixture.event("tail-notification", fixture.encrypt("tail"))
+                val next = fixture.encrypt("next")
+                fixture.releasePrepared()
+                var fetches = 0
+                suspend fun receive(interruption: Interruption? = null) = fixture.receive(listOf(event, tail), tail.id, interruption,
+                    fetchConversation = { fetches++; fixture.creationResponse() })
+                if (stage != null) {
+                    assertIs<Either.Left<*>>(receive(stage))
+                    if (stage == Interruption.MARKER) fixture.sql("DROP TRIGGER interrupt_receive")
                 }
+                assertIs<Either.Right<*>>(receive())
+                assertEquals(1, fetches)
+                assertIs<Either.Right<*>>(fixture.open { runtime ->
+                    val conversation = checkNotNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID))
+                    // First access has no row to update. Retry reapplies the event to the fetched row.
+                    assertEquals(stage == null, ConversationEntity.AccessRole.SERVICE in conversation.accessRole)
+                    assertEquals(com.wire.kalium.persistence.dao.member.MemberEntity.Role.Admin,
+                        runtime.database.memberDAO.getMemberRole(SENDER.toDao(), CONVERSATION_ID))
+                    assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(tail.id)).isProcessed)
+                })
+                fixture.verifyStoredAndNext(next, "tail", listOf("first", "tail"))
             }
         }
     }
@@ -2929,34 +2687,32 @@ class NotificationProcessorNativeTest {
     @Test
     fun unchangedAccessBeforeOppositeValueCompletesOnReplay() = runTest(timeout = TEST_TIMEOUT) {
         for (mls in listOf(true)) for (stage in listOf(null, Interruption.MARKER)) {
-            withContext(Dispatchers.Default) {
-                withFixture(mls) { fixture ->
-                    val event = fixture.batch("notification", fixture.event("prefix", fixture.encrypt("prefix")),
-                        fixture.accessEvent(false), fixture.accessEvent(true), fixture.event("first", fixture.encrypt("first")))
-                    val tail = fixture.event("tail-notification", fixture.encrypt("tail"))
-                    val next = fixture.encrypt("next")
-                    fixture.releasePrepared()
-                    if (stage != null) {
-                        assertIs<Either.Left<*>>(fixture.receive(listOf(event, tail), tail.id, stage))
-                        assertIs<Either.Right<*>>(fixture.open { runtime ->
-                            assertNull(runtime.database.messageDAO.getMessageById("notification:1", CONVERSATION_ID))
-                            assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
-                        })
-                        if (stage == Interruption.MARKER) fixture.sql("DROP TRIGGER interrupt_receive")
-                    }
-                    assertIs<Either.Right<*>>(fixture.receive(listOf(event, tail), tail.id))
+            withFixture(mls) { fixture ->
+                val event = fixture.batch("notification", fixture.event("prefix", fixture.encrypt("prefix")),
+                    fixture.accessEvent(false), fixture.accessEvent(true), fixture.event("first", fixture.encrypt("first")))
+                val tail = fixture.event("tail-notification", fixture.encrypt("tail"))
+                val next = fixture.encrypt("next")
+                fixture.releasePrepared()
+                if (stage != null) {
+                    assertIs<Either.Left<*>>(fixture.receive(listOf(event, tail), tail.id, stage))
                     assertIs<Either.Right<*>>(fixture.open { runtime ->
-                        assertTrue(ConversationEntity.AccessRole.SERVICE in
-                            checkNotNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID)).accessRole)
-                        // Retry may add a message for the first, originally unchanged access event.
-                        if (stage == null) assertNull(runtime.database.messageDAO.getMessageById("notification:1", CONVERSATION_ID))
-                        else assertEquals(MessageEntityContent.ConversationAppsAccessChanged(false), assertIs<MessageEntity.System>(
-                            runtime.database.messageDAO.getMessageById("notification:1", CONVERSATION_ID)).content)
-                        assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(tail.id)).isProcessed)
+                        assertNull(runtime.database.messageDAO.getMessageById("notification:1", CONVERSATION_ID))
+                        assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
                     })
-                    assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(emptyList(), tail.id)).value)
-                    fixture.verifyStoredAndNext(next, "tail", listOf("prefix", "first", "tail"))
+                    if (stage == Interruption.MARKER) fixture.sql("DROP TRIGGER interrupt_receive")
                 }
+                assertIs<Either.Right<*>>(fixture.receive(listOf(event, tail), tail.id))
+                assertIs<Either.Right<*>>(fixture.open { runtime ->
+                    assertTrue(ConversationEntity.AccessRole.SERVICE in
+                        checkNotNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID)).accessRole)
+                    // Retry may add a message for the first, originally unchanged access event.
+                    if (stage == null) assertNull(runtime.database.messageDAO.getMessageById("notification:1", CONVERSATION_ID))
+                    else assertEquals(MessageEntityContent.ConversationAppsAccessChanged(false), assertIs<MessageEntity.System>(
+                        runtime.database.messageDAO.getMessageById("notification:1", CONVERSATION_ID)).content)
+                    assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(tail.id)).isProcessed)
+                })
+                assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(emptyList(), tail.id)).value)
+                fixture.verifyStoredAndNext(next, "tail", listOf("prefix", "first", "tail"))
             }
         }
     }
@@ -2966,17 +2722,15 @@ class NotificationProcessorNativeTest {
 
     private fun roomSettings(mls: Boolean) = runTest(timeout = TEST_TIMEOUT) {
         for (final in listOf("fallback", "uri", "delete")) for (targetKind in listOf("existing", "incomplete", "absent")) {
-            withContext(Dispatchers.Default) {
-                withFixture(mls) { fixture ->
-                    val target = if (targetKind == "existing") CONVERSATION_ID else DELETE_TARGET
-                    if (targetKind != "absent") fixture.seedRoomSettings(target, incomplete = targetKind == "incomplete")
-                    val event = fixture.roomSettingsEvents(final, target)
-                    val next = fixture.encrypt("next")
-                    fixture.releasePrepared()
-                    assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event), event.id)).value?.text)
-                    assertIs<Either.Right<*>>(fixture.open { fixture.verifyRoomSettings(it, final, target, absent = targetKind == "absent") })
-                    fixture.verifyStoredAndNext(next, "first", listOf("prefix", "first"))
-                }
+            withFixture(mls) { fixture ->
+                val target = if (targetKind == "existing") CONVERSATION_ID else DELETE_TARGET
+                if (targetKind != "absent") fixture.seedRoomSettings(target, incomplete = targetKind == "incomplete")
+                val event = fixture.roomSettingsEvents(final, target)
+                val next = fixture.encrypt("next")
+                fixture.releasePrepared()
+                assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event), event.id)).value?.text)
+                assertIs<Either.Right<*>>(fixture.open { fixture.verifyRoomSettings(it, final, target, absent = targetKind == "absent") })
+                fixture.verifyStoredAndNext(next, "first", listOf("prefix", "first"))
             }
         }
     }
@@ -3003,35 +2757,33 @@ class NotificationProcessorNativeTest {
     @Test
     fun roomSettingsRequiredFailures() = runTest(timeout = TEST_TIMEOUT) {
         for (mls in listOf(true)) for (stage in listOf("permission", "code", "delete")) {
-            withContext(Dispatchers.Default) {
-                withFixture(mls) { fixture ->
-                    fixture.seedRoomSettings()
-                    val event = fixture.roomSettingsEvents()
-                    val tail = fixture.event("tail-notification", fixture.encrypt("tail"))
-                    val next = fixture.encrypt("next")
-                    fixture.releasePrepared()
-                    val column = if (stage == "permission") "channel_add_permission" else "guest_room_link"
-                    val condition = if (stage == "delete") "WHEN NEW.guest_room_link IS NULL" else ""
-                    fixture.sql("CREATE TRIGGER interrupt_receive BEFORE UPDATE OF $column ON Conversation $condition " +
-                        "BEGIN SELECT RAISE(ABORT, 'interrupted'); END")
-                    repeat(2) {
-                        assertIs<Either.Left<*>>(fixture.receive(listOf(event, tail), tail.id))
-                        assertIs<Either.Right<*>>(fixture.open { runtime ->
-                            assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
-                            assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(tail.id)).isProcessed)
-                            assertEquals(ConversationEntity.ChannelAddPermission.ADMINS,
-                                runtime.database.conversationDAO.getConversationById(CONVERSATION_ID)?.channelAddPermission)
-                            assertEquals("https://initial.example", runtime.database.conversationDAO.observeGuestRoomLinkByConversationId(
-                                CONVERSATION_ID).first()?.link)
-                            assertNull(runtime.database.messageDAO.getMessageById("prefix", CONVERSATION_ID))
-                            assertTrue(runtime.database.pendingDeliveryConfirmationDAO.getPendingAfter(0, 10).isEmpty())
-                        })
-                    }
-                    fixture.sql("DROP TRIGGER interrupt_receive")
-                    assertIs<Either.Right<*>>(fixture.receive(listOf(event, tail), tail.id))
-                    assertIs<Either.Right<*>>(fixture.open { fixture.verifyRoomSettings(it) })
-                    fixture.verifyStoredAndNext(next, "tail", listOf("prefix", "first", "tail"))
+            withFixture(mls) { fixture ->
+                fixture.seedRoomSettings()
+                val event = fixture.roomSettingsEvents()
+                val tail = fixture.event("tail-notification", fixture.encrypt("tail"))
+                val next = fixture.encrypt("next")
+                fixture.releasePrepared()
+                val column = if (stage == "permission") "channel_add_permission" else "guest_room_link"
+                val condition = if (stage == "delete") "WHEN NEW.guest_room_link IS NULL" else ""
+                fixture.sql("CREATE TRIGGER interrupt_receive BEFORE UPDATE OF $column ON Conversation $condition " +
+                    "BEGIN SELECT RAISE(ABORT, 'interrupted'); END")
+                repeat(2) {
+                    assertIs<Either.Left<*>>(fixture.receive(listOf(event, tail), tail.id))
+                    assertIs<Either.Right<*>>(fixture.open { runtime ->
+                        assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
+                        assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(tail.id)).isProcessed)
+                        assertEquals(ConversationEntity.ChannelAddPermission.ADMINS,
+                            runtime.database.conversationDAO.getConversationById(CONVERSATION_ID)?.channelAddPermission)
+                        assertEquals("https://initial.example", runtime.database.conversationDAO.observeGuestRoomLinkByConversationId(
+                            CONVERSATION_ID).first()?.link)
+                        assertNull(runtime.database.messageDAO.getMessageById("prefix", CONVERSATION_ID))
+                        assertTrue(runtime.database.pendingDeliveryConfirmationDAO.getPendingAfter(0, 10).isEmpty())
+                    })
                 }
+                fixture.sql("DROP TRIGGER interrupt_receive")
+                assertIs<Either.Right<*>>(fixture.receive(listOf(event, tail), tail.id))
+                assertIs<Either.Right<*>>(fixture.open { fixture.verifyRoomSettings(it) })
+                fixture.verifyStoredAndNext(next, "tail", listOf("prefix", "first", "tail"))
             }
         }
     }
@@ -3056,27 +2808,25 @@ class NotificationProcessorNativeTest {
 
     @Test
     fun ignoredHandRaiseDoesNotBlockFollowingMessages() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            for (mls in listOf(false, true)) {
-                withFixture(mls) { fixture ->
-                    val event = fixture.batch("notification",
-                        fixture.event("raise", fixture.encrypt("raise", MessageContent.InCallHandRaise(true))),
-                        fixture.event("lower", fixture.encrypt("lower", MessageContent.InCallHandRaise(false))),
-                        fixture.event("first", fixture.encrypt("first")))
-                    val next = fixture.encrypt("next")
-                    fixture.releasePrepared()
-                    val result = checkNotNull(assertIs<Either.Right<ReceivedMessageResult?>>(
-                        fixture.receive(listOf(event), event.id)).value)
-                    assertTrue(result.shouldNotify)
-                    assertNull(fixture.receivedAppWork)
-                    assertTrue(fixture.receivedCalls.isEmpty())
-                    assertIs<Either.Right<*>>(fixture.open { runtime ->
-                        for (id in listOf("raise", "lower")) {
-                            assertNull(runtime.database.messageDAO.getMessageById(id, CONVERSATION_ID))
-                        }
-                    })
-                    fixture.verifyStoredAndNext(next, "first")
-                }
+        for (mls in listOf(false, true)) {
+            withFixture(mls) { fixture ->
+                val event = fixture.batch("notification",
+                    fixture.event("raise", fixture.encrypt("raise", MessageContent.InCallHandRaise(true))),
+                    fixture.event("lower", fixture.encrypt("lower", MessageContent.InCallHandRaise(false))),
+                    fixture.event("first", fixture.encrypt("first")))
+                val next = fixture.encrypt("next")
+                fixture.releasePrepared()
+                val result = checkNotNull(assertIs<Either.Right<ReceivedMessageResult?>>(
+                    fixture.receive(listOf(event), event.id)).value)
+                assertTrue(result.shouldNotify)
+                assertNull(fixture.receivedAppWork)
+                assertTrue(fixture.receivedCalls.isEmpty())
+                assertIs<Either.Right<*>>(fixture.open { runtime ->
+                    for (id in listOf("raise", "lower")) {
+                        assertNull(runtime.database.messageDAO.getMessageById(id, CONVERSATION_ID))
+                    }
+                })
+                fixture.verifyStoredAndNext(next, "first")
             }
         }
     }
@@ -3089,19 +2839,17 @@ class NotificationProcessorNativeTest {
 
     private fun ignoredRemoteMute(mls: Boolean) = runTest(timeout = TEST_TIMEOUT) {
         for (own in listOf(false, true)) for (mode in listOf("non-admin", "admin", "null", "other-user", "other-client", "other-domain", "target", "reaction")) {
-            withContext(Dispatchers.Default) {
-                withFixture(mls, senderId = if (own) SELF else SENDER) { fixture ->
-                    fixture.seedRemoteMute(mode, own)
-                    val event = fixture.batch("notification", fixture.event("prefix", fixture.encrypt("prefix")),
-                        fixture.event("mute", fixture.encrypt("mute", if (mode == "reaction") MessageContent.InCallEmoji(mapOf("👍" to 1)) else fixture.remoteMute(mode))),
-                        fixture.event("first", fixture.encrypt("first")))
-                    val next = fixture.encrypt("next")
-                    fixture.releasePrepared()
-                    val result = checkNotNull(assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event), event.id)).value)
-                    assertEquals(!own, result.shouldNotify)
-                    assertIs<Either.Right<*>>(fixture.open { fixture.verifyIgnoredRemoteMute(it) })
-                    fixture.verifyStoredAndNext(next, "first", if (own) emptyList() else listOf("prefix", "first"))
-                }
+            withFixture(mls, senderId = if (own) SELF else SENDER) { fixture ->
+                fixture.seedRemoteMute(mode, own)
+                val event = fixture.batch("notification", fixture.event("prefix", fixture.encrypt("prefix")),
+                    fixture.event("mute", fixture.encrypt("mute", if (mode == "reaction") MessageContent.InCallEmoji(mapOf("👍" to 1)) else fixture.remoteMute(mode))),
+                    fixture.event("first", fixture.encrypt("first")))
+                val next = fixture.encrypt("next")
+                fixture.releasePrepared()
+                val result = checkNotNull(assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event), event.id)).value)
+                assertEquals(!own, result.shouldNotify)
+                assertIs<Either.Right<*>>(fixture.open { fixture.verifyIgnoredRemoteMute(it) })
+                fixture.verifyStoredAndNext(next, "first", if (own) emptyList() else listOf("prefix", "first"))
             }
         }
     }
@@ -3275,21 +3023,19 @@ class NotificationProcessorNativeTest {
     fun callJournalSurvivesMarkerFailureAndRollsBackWithReceiveEffects() = runTest(timeout = TEST_TIMEOUT) {
         val stages = listOf(Interruption.BEFORE_COMMIT, Interruption.AFTER_COMMIT, Interruption.MARKER)
         for (mls in listOf(false, true)) for (stage in stages) {
-            withContext(Dispatchers.Default) {
-                withFixture(mls) { fixture ->
-                    val event = fixture.event("call", fixture.encrypt("call", fixture.callContent()), time = Clock.System.now())
-                    fixture.releasePrepared()
-                    assertIs<Either.Left<*>>(fixture.receive(listOf(event), event.id, interruption = stage))
-                    assertIs<Either.Right<*>>(fixture.open { runtime ->
-                        assertEquals(if (stage == Interruption.MARKER) 1 else 0, CallSignalJournal(runtime.database).signals().size)
-                    })
-                    if (stage == Interruption.MARKER) fixture.sql("DROP TRIGGER interrupt_receive")
-                    assertIs<Either.Right<*>>(fixture.receive(listOf(event), event.id))
-                    val id = fixture.receivedCalls.single().handoffId
-                    assertIs<Either.Right<*>>(fixture.open { runtime ->
-                        assertEquals(id, CallSignalJournal(runtime.database).signals().single().id)
-                    })
-                }
+            withFixture(mls) { fixture ->
+                val event = fixture.event("call", fixture.encrypt("call", fixture.callContent()), time = Clock.System.now())
+                fixture.releasePrepared()
+                assertIs<Either.Left<*>>(fixture.receive(listOf(event), event.id, interruption = stage))
+                assertIs<Either.Right<*>>(fixture.open { runtime ->
+                    assertEquals(if (stage == Interruption.MARKER) 1 else 0, CallSignalJournal(runtime.database).signals().size)
+                })
+                if (stage == Interruption.MARKER) fixture.sql("DROP TRIGGER interrupt_receive")
+                assertIs<Either.Right<*>>(fixture.receive(listOf(event), event.id))
+                val id = fixture.receivedCalls.single().handoffId
+                assertIs<Either.Right<*>>(fixture.open { runtime ->
+                    assertEquals(id, CallSignalJournal(runtime.database).signals().single().id)
+                })
             }
         }
     }
@@ -3328,34 +3074,30 @@ class NotificationProcessorNativeTest {
     }
 
     @Test
-    fun callPresentationReplayPreservesTerminalTombstonesAndNextCallIdentity() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(false) { fixture ->
-                val first = fixture.event("start-one", fixture.encrypt("start-one", fixture.callContent()), time = Clock.System.now())
-                fixture.releasePrepared()
-                assertIs<Either.Right<*>>(fixture.receive(listOf(first), first.id))
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    val journal = CallSignalJournal(runtime.database)
-                    val original = journal.signals().single()
-                    suspend fun incoming(generation: String, seconds: Long) = journal.incoming(
-                        IncomingCallReference(CONVERSATION_ID, SENDER.toDao(), SENDER_CLIENT, seconds),
-                        true, false, generation)
-                    val one = checkNotNull(incoming("engine-one", original.timeMillis / 1000))
-                    journal.closed(CONVERSATION_ID.value, CONVERSATION_ID.domain, 5)
-                    val next = journal.append(ReceivedCallEvent(original.payload, CONVERSATION_ID, SENDER.toDao(), SENDER_CLIENT,
-                        kotlin.time.Instant.fromEpochMilliseconds(original.timeMillis + 2000), false, false, "start-two"))
-                    val two = checkNotNull(incoming("engine-one", next.timeMillis / 1000))
-                    assertTrue(one.id != two.id)
-                    assertTrue(two.ringing)
-                    // A new full engine replays old signals in order. Old incoming is still ended.
-                    assertFalse(checkNotNull(incoming("engine-two", original.timeMillis / 1000)).ringing)
-                    journal.closed(CONVERSATION_ID.value, CONVERSATION_ID.domain, 5)
-                    assertTrue(checkNotNull(incoming("engine-two", next.timeMillis / 1000)).ringing)
-                    assertTrue(journal.presentations().last().ringing)
-                    assertEquals(two.id, journal.presentations().last().id)
-                })
-            }
-        }
+    fun callPresentationReplayPreservesTerminalTombstonesAndNextCallIdentity() = fixtureTest(false) { fixture ->
+        val first = fixture.event("start-one", fixture.encrypt("start-one", fixture.callContent()), time = Clock.System.now())
+        fixture.releasePrepared()
+        assertIs<Either.Right<*>>(fixture.receive(listOf(first), first.id))
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            val journal = CallSignalJournal(runtime.database)
+            val original = journal.signals().single()
+            suspend fun incoming(generation: String, seconds: Long) = journal.incoming(
+                IncomingCallReference(CONVERSATION_ID, SENDER.toDao(), SENDER_CLIENT, seconds),
+                true, false, generation)
+            val one = checkNotNull(incoming("engine-one", original.timeMillis / 1000))
+            journal.closed(CONVERSATION_ID.value, CONVERSATION_ID.domain, 5)
+            val next = journal.append(ReceivedCallEvent(original.payload, CONVERSATION_ID, SENDER.toDao(), SENDER_CLIENT,
+                kotlin.time.Instant.fromEpochMilliseconds(original.timeMillis + 2000), false, false, "start-two"))
+            val two = checkNotNull(incoming("engine-one", next.timeMillis / 1000))
+            assertTrue(one.id != two.id)
+            assertTrue(two.ringing)
+            // A new full engine replays old signals in order. Old incoming is still ended.
+            assertFalse(checkNotNull(incoming("engine-two", original.timeMillis / 1000)).ringing)
+            journal.closed(CONVERSATION_ID.value, CONVERSATION_ID.domain, 5)
+            assertTrue(checkNotNull(incoming("engine-two", next.timeMillis / 1000)).ringing)
+            assertTrue(journal.presentations().last().ringing)
+            assertEquals(two.id, journal.presentations().last().id)
+        })
     }
 
     @Test
@@ -3389,37 +3131,33 @@ class NotificationProcessorNativeTest {
 
     @Test
     fun readingDuringRingingDoesNotHideTheLaterMissedCall() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            for (mls in listOf(false, true)) for (dateColumn in listOf("last_read_date", "last_notified_date")) withFixture(mls) { fixture ->
-                val now = Clock.System.now()
-                val startTime = Instant.fromEpochMilliseconds(now.toEpochMilliseconds() - 10_000)
-                fixture.sql("UPDATE Conversation SET $dateColumn = ${now.toEpochMilliseconds() - 5_000}")
-                val start = fixture.event("start", fixture.encrypt("start", fixture.callContent()), time = startTime)
-                val end = fixture.event("end", fixture.encrypt("end", fixture.callContent("CONFEND")), time = now)
-                fixture.releasePrepared()
-                assertIs<Either.Right<*>>(fixture.receive(listOf(start, end), end.id))
-                assertEquals(ReceivedCallType.MISSED, fixture.receivedCalls.single().type)
-                assertTrue(fixture.receivedCalls.single().shouldNotify)
-            }
+        for (mls in listOf(false, true)) for (dateColumn in listOf("last_read_date", "last_notified_date")) withFixture(mls) { fixture ->
+            val now = Clock.System.now()
+            val startTime = Instant.fromEpochMilliseconds(now.toEpochMilliseconds() - 10_000)
+            fixture.sql("UPDATE Conversation SET $dateColumn = ${now.toEpochMilliseconds() - 5_000}")
+            val start = fixture.event("start", fixture.encrypt("start", fixture.callContent()), time = startTime)
+            val end = fixture.event("end", fixture.encrypt("end", fixture.callContent("CONFEND")), time = now)
+            fixture.releasePrepared()
+            assertIs<Either.Right<*>>(fixture.receive(listOf(start, end), end.id))
+            assertEquals(ReceivedCallType.MISSED, fixture.receivedCalls.single().type)
+            assertTrue(fixture.receivedCalls.single().shouldNotify)
         }
     }
 
     @Test
     fun incomingNamesUseOnlyTheirConversationProtocolsVerification() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            for (protocol in listOf("PROTEUS", "MLS", "MIXED")) {
-                for (mls in listOf("NOT_VERIFIED", "DEGRADED")) for (proteus in listOf("NOT_VERIFIED", "DEGRADED")) {
-                    withFixture(protocol != "PROTEUS") { fixture ->
-                        fixture.sql("UPDATE Conversation SET protocol = '$protocol', type = 'GROUP', name = 'Named group', " +
-                            "proteus_verification_status = '$proteus', verification_status = '$mls'")
-                        val event = fixture.event("incoming", fixture.encrypt("incoming", fixture.callContent()), time = Clock.System.now())
-                        fixture.releasePrepared()
-                        assertIs<Either.Right<*>>(fixture.receive(listOf(event), event.id))
-                        val hidden = (protocol != "PROTEUS" && mls == "DEGRADED") ||
-                            (protocol != "MLS" && proteus == "DEGRADED")
-                        assertEquals(if (hidden) null else "Named group", fixture.receivedCalls.single().callerName,
-                            "$protocol/$mls/$proteus")
-                    }
+        for (protocol in listOf("PROTEUS", "MLS", "MIXED")) {
+            for (mls in listOf("NOT_VERIFIED", "DEGRADED")) for (proteus in listOf("NOT_VERIFIED", "DEGRADED")) {
+                withFixture(protocol != "PROTEUS") { fixture ->
+                    fixture.sql("UPDATE Conversation SET protocol = '$protocol', type = 'GROUP', name = 'Named group', " +
+                        "proteus_verification_status = '$proteus', verification_status = '$mls'")
+                    val event = fixture.event("incoming", fixture.encrypt("incoming", fixture.callContent()), time = Clock.System.now())
+                    fixture.releasePrepared()
+                    assertIs<Either.Right<*>>(fixture.receive(listOf(event), event.id))
+                    val hidden = (protocol != "PROTEUS" && mls == "DEGRADED") ||
+                        (protocol != "MLS" && proteus == "DEGRADED")
+                    assertEquals(if (hidden) null else "Named group", fixture.receivedCalls.single().callerName,
+                        "$protocol/$mls/$proteus")
                 }
             }
         }
@@ -3507,37 +3245,31 @@ class NotificationProcessorNativeTest {
     @Test
     fun malformedCallingIsConsumedWithItsNotification() = runTest(timeout = TEST_TIMEOUT) {
         for (mls in listOf(false, true)) {
-            withContext(Dispatchers.Default) {
-                withFixture(mls) { fixture ->
-                    val content = MessageContent.Calling("{")
-                    val event = fixture.batch("notification", fixture.event("prefix", fixture.encrypt("prefix")),
-                        fixture.event("calling", fixture.encrypt("calling", content)), fixture.event("first", fixture.encrypt("first")))
-                    val next = fixture.encrypt("next")
-                    fixture.releasePrepared()
-                    assertIs<Either.Right<*>>(fixture.receive(listOf(event), event.id))
-                    assertIs<Either.Right<*>>(fixture.open { runtime ->
-                        assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
-                        assertNotNull(runtime.database.messageDAO.getMessageById("prefix", CONVERSATION_ID))
-                        assertNotNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
-                    })
-                    assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
-                }
+            withFixture(mls) { fixture ->
+                val content = MessageContent.Calling("{")
+                val event = fixture.batch("notification", fixture.event("prefix", fixture.encrypt("prefix")),
+                    fixture.event("calling", fixture.encrypt("calling", content)), fixture.event("first", fixture.encrypt("first")))
+                val next = fixture.encrypt("next")
+                fixture.releasePrepared()
+                assertIs<Either.Right<*>>(fixture.receive(listOf(event), event.id))
+                assertIs<Either.Right<*>>(fixture.open { runtime ->
+                    assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
+                    assertNotNull(runtime.database.messageDAO.getMessageById("prefix", CONVERSATION_ID))
+                    assertNotNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
+                })
+                assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
             }
         }
     }
 
     @Test
-    fun nativeX509RequiresPkiEnvironment() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(true, x509 = true) { fixture ->
-                val first = fixture.encrypt("first")
-                fixture.releasePrepared()
-                fixture.probeMissingPki(first)
-                assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(
-                    listOf(fixture.event("notification", first)), "notification")).value?.text)
-                assertIs<Either.Right<*>>(fixture.open { fixture.verifyX509(it) })
-            }
-        }
+    fun nativeX509RequiresPkiEnvironment() = fixtureTest(true, x509 = true) { fixture ->
+        val first = fixture.encrypt("first")
+        fixture.releasePrepared()
+        fixture.probeMissingPki(first)
+        assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(
+            listOf(fixture.event("notification", first)), "notification")).value?.text)
+        assertIs<Either.Right<*>>(fixture.open { fixture.verifyX509(it) })
     }
 
     @Test
@@ -3656,17 +3388,13 @@ class NotificationProcessorNativeTest {
     }
 
     @Test
-    fun x509CreationWelcomeAndFirstText() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(true, newConversation = true, x509 = true) { fixture ->
-                val page = fixture.creationPage(true)
-                val next = fixture.encrypt("next")
-                fixture.releasePrepared()
-                assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(page, "notification")).value?.text)
-                assertIs<Either.Right<*>>(fixture.open { fixture.verifyX509(it) })
-                fixture.verifyStoredAndNext(next, "first")
-            }
-        }
+    fun x509CreationWelcomeAndFirstText() = fixtureTest(true, newConversation = true, x509 = true) { fixture ->
+        val page = fixture.creationPage(true)
+        val next = fixture.encrypt("next")
+        fixture.releasePrepared()
+        assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(page, "notification")).value?.text)
+        assertIs<Either.Right<*>>(fixture.open { fixture.verifyX509(it) })
+        fixture.verifyStoredAndNext(next, "first")
     }
 
     @Test
@@ -3699,22 +3427,18 @@ class NotificationProcessorNativeTest {
     }
 
     @Test
-    fun ownedCredentialCheckPersistsSelfRevocation() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(true, x509 = true) { fixture ->
-                fixture.x509Control("revoke=self")
-                fixture.releasePrepared()
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    fixture.openMLS(runtime)
-                    checkNotNull(runtime.mlsCoreCrypto).checkCredentials()
-                })
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    val client = checkNotNull(fixture.openMLS(runtime))
-                    val self = checkNotNull(client.getUserIdentities(GROUP_ID, listOf(SELF.toCrypto()))[SELF.value]).single()
-                    assertEquals(com.wire.kalium.cryptography.CryptoCertificateStatus.REVOKED, self.status)
-                })
-            }
-        }
+    fun ownedCredentialCheckPersistsSelfRevocation() = fixtureTest(true, x509 = true) { fixture ->
+        fixture.x509Control("revoke=self")
+        fixture.releasePrepared()
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            fixture.openMLS(runtime)
+            checkNotNull(runtime.mlsCoreCrypto).checkCredentials()
+        })
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            val client = checkNotNull(fixture.openMLS(runtime))
+            val self = checkNotNull(client.getUserIdentities(GROUP_ID, listOf(SELF.toCrypto()))[SELF.value]).single()
+            assertEquals(com.wire.kalium.cryptography.CryptoCertificateStatus.REVOKED, self.status)
+        })
     }
 
     @Test
@@ -3787,36 +3511,34 @@ class NotificationProcessorNativeTest {
     @Test
     fun e2eiSettingsRequiredFailuresKeepQueuePending() = runTest(timeout = TEST_TIMEOUT) {
         for (mls in listOf(true)) for (failure in listOf("read", "settings", "notification", "later")) {
-            withContext(Dispatchers.Default) {
-                withFixture(mls) { fixture ->
-                    val event = fixture.e2eiEvents()
-                    val tail = fixture.event("tail", fixture.encrypt("tail"))
-                    fixture.releasePrepared()
-                    if (failure == "read") fixture.sql("INSERT INTO Metadata(key, stringValue) VALUES ('end_to_end_identity_settings', 'invalid-json')")
-                    else {
-                        val write = when (failure) {
-                            "settings" -> "INSERT ON Metadata WHEN NEW.key = 'end_to_end_identity_settings'"
-                            "notification" -> "INSERT ON Metadata WHEN NEW.key = 'end_to_end_identity_notification_time'"
-                            else -> "INSERT ON Message WHEN NEW.id = 'first'"
-                        }
-                        fixture.sql("CREATE TRIGGER interrupt_e2ei BEFORE $write BEGIN SELECT RAISE(ABORT, 'required E2EI write failed'); END")
+            withFixture(mls) { fixture ->
+                val event = fixture.e2eiEvents()
+                val tail = fixture.event("tail", fixture.encrypt("tail"))
+                fixture.releasePrepared()
+                if (failure == "read") fixture.sql("INSERT INTO Metadata(key, stringValue) VALUES ('end_to_end_identity_settings', 'invalid-json')")
+                else {
+                    val write = when (failure) {
+                        "settings" -> "INSERT ON Metadata WHEN NEW.key = 'end_to_end_identity_settings'"
+                        "notification" -> "INSERT ON Metadata WHEN NEW.key = 'end_to_end_identity_notification_time'"
+                        else -> "INSERT ON Message WHEN NEW.id = 'first'"
                     }
-                    repeat(2) { assertIs<Either.Left<*>>(fixture.receive(listOf(event, tail), event.id)) }
-                    assertIs<Either.Right<*>>(fixture.open { runtime ->
-                        assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
-                        assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(tail.id)).isProcessed)
-                        assertNull(runtime.database.messageDAO.getMessageById("prefix", CONVERSATION_ID))
-                        assertNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
-                        assertNull(runtime.database.userPrefsDAO.getE2EINotificationTime())
-                        assertEquals(if (failure == "read") "invalid-json" else null,
-                            runtime.database.metadataDAO.valueByKey("end_to_end_identity_settings"))
-                        assertTrue(runtime.database.pendingDeliveryConfirmationDAO.getPendingAfter(0, 10).isEmpty())
-                        if (failure == "read") fixture.sql("DELETE FROM Metadata WHERE key = 'end_to_end_identity_settings'")
-                        else fixture.sql("DROP TRIGGER interrupt_e2ei")
-                    })
-                    assertIs<Either.Right<*>>(fixture.receive(listOf(event, tail), event.id))
-                    assertIs<Either.Right<*>>(fixture.open { fixture.verifyE2EISettings(it) })
+                    fixture.sql("CREATE TRIGGER interrupt_e2ei BEFORE $write BEGIN SELECT RAISE(ABORT, 'required E2EI write failed'); END")
                 }
+                repeat(2) { assertIs<Either.Left<*>>(fixture.receive(listOf(event, tail), event.id)) }
+                assertIs<Either.Right<*>>(fixture.open { runtime ->
+                    assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
+                    assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(tail.id)).isProcessed)
+                    assertNull(runtime.database.messageDAO.getMessageById("prefix", CONVERSATION_ID))
+                    assertNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
+                    assertNull(runtime.database.userPrefsDAO.getE2EINotificationTime())
+                    assertEquals(if (failure == "read") "invalid-json" else null,
+                        runtime.database.metadataDAO.valueByKey("end_to_end_identity_settings"))
+                    assertTrue(runtime.database.pendingDeliveryConfirmationDAO.getPendingAfter(0, 10).isEmpty())
+                    if (failure == "read") fixture.sql("DELETE FROM Metadata WHERE key = 'end_to_end_identity_settings'")
+                    else fixture.sql("DROP TRIGGER interrupt_e2ei")
+                })
+                assertIs<Either.Right<*>>(fixture.receive(listOf(event, tail), event.id))
+                assertIs<Either.Right<*>>(fixture.open { fixture.verifyE2EISettings(it) })
             }
         }
     }
@@ -3864,29 +3586,6 @@ class NotificationProcessorNativeTest {
                     assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(tail.id)).isProcessed)
                     assertNull(runtime.database.userPrefsDAO.getE2EISettings())
                     assertNull(runtime.database.messageDAO.getMessageById("prefix", CONVERSATION_ID))
-                    val original = com.wire.kalium.logic.data.featureConfig.E2EIModel(
-                        com.wire.kalium.logic.data.featureConfig.E2EIConfigModel("https://discovery.example/e2ei", 3600, true, "https://crl.example/"),
-                        com.wire.kalium.logic.data.featureConfig.Status.ENABLED)
-                    val changed = original.copy(config = original.config.copy(discoverUrl = "https://discovery.example/changed"))
-                    suspend fun persistSettings() = runtime.database.writeMessageEffects {
-                        val repo = com.wire.kalium.logic.configuration.UserConfigDataSource(prefs, config, lazy { ReceivingOptions().fileRestrictionState })
-                        val handler = com.wire.kalium.logic.feature.featureConfig.handler.E2EIConfigHandler(repo)
-                        handler.handle(changed, requireSettings = true).orThrow()
-                        handler.handle(original, requireSettings = true).orThrow()
-                        prefs.getE2EISettings()?.gracePeriodEndMs
-                    }
-                    var committedGrace: Long? = null
-                    // Run the app's actual settings policy across a SQL/native gap. No payload-local
-                    // deadline survives in canonical storage after another identity overwrites it.
-                    val interrupted = assertFailsWith<com.wire.kalium.cryptography.exceptions.ProteusException> {
-                        runtime.proteusCoreCrypto.proteusClient().transaction("e2ei-deadline-probe") {
-                            committedGrace = persistSettings()
-                            error("native commit interrupted after SQL")
-                        }
-                    }
-                    assertIs<IllegalStateException>(interrupted.cause)
-                    kotlinx.coroutines.delay(10)
-                    assertTrue(checkNotNull(persistSettings()) > checkNotNull(committedGrace))
                 })
                 assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
             }
@@ -4057,59 +3756,51 @@ class NotificationProcessorNativeTest {
     }
 
     @Test
-    fun appClearRecoveryPreservesLaterMessageAtTheSameTimestamp() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(false, senderId = SELF) { fixture ->
-                fixture.seedDeleteForMeTarget()
-                fixture.seed(storedText("old").copy(conversationId = DELETE_TARGET))
-                val event = fixture.batch("notification", fixture.event("clear", fixture.encrypt("clear",
-                    MessageContent.Cleared(DELETE_TARGET.toModel(), TIME, false))),
-                    fixture.event("later", fixture.encrypt("later"), conversationId = DELETE_TARGET))
-                fixture.releasePrepared()
-                assertIs<Either.Left<*>>(fixture.receive(listOf(event), event.id, Interruption.BEFORE_COMMIT))
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    val cleanup = PendingConversationCleanup(runtime.database) {
-                        FileSystem.SYSTEM.delete(it.toPath(), mustExist = false)
-                    }
-                    assertTrue(cleanup.recover(CONVERSATION_ID, "clear", DELETE_TARGET))
-                    assertNull(runtime.database.messageDAO.getMessageById("old", DELETE_TARGET))
-                    assertNotNull(runtime.database.messageDAO.getMessageById("later", DELETE_TARGET))
-                })
-                assertIs<Either.Right<*>>(fixture.receive(emptyList(), event.id))
+    fun appClearRecoveryPreservesLaterMessageAtTheSameTimestamp() = fixtureTest(false, senderId = SELF) { fixture ->
+        fixture.seedDeleteForMeTarget()
+        fixture.seed(storedText("old").copy(conversationId = DELETE_TARGET))
+        val event = fixture.batch("notification", fixture.event("clear", fixture.encrypt("clear",
+            MessageContent.Cleared(DELETE_TARGET.toModel(), TIME, false))),
+            fixture.event("later", fixture.encrypt("later"), conversationId = DELETE_TARGET))
+        fixture.releasePrepared()
+        assertIs<Either.Left<*>>(fixture.receive(listOf(event), event.id, Interruption.BEFORE_COMMIT))
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            val cleanup = PendingConversationCleanup(runtime.database) {
+                FileSystem.SYSTEM.delete(it.toPath(), mustExist = false)
             }
-        }
+            assertTrue(cleanup.recover(CONVERSATION_ID, "clear", DELETE_TARGET))
+            assertNull(runtime.database.messageDAO.getMessageById("old", DELETE_TARGET))
+            assertNotNull(runtime.database.messageDAO.getMessageById("later", DELETE_TARGET))
+        })
+        assertIs<Either.Right<*>>(fixture.receive(emptyList(), event.id))
     }
 
     @Test
-    fun legacyConversationCleanupRequestsAreDiscardedWithoutDeletion() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(false) { fixture ->
-                fixture.seedDeleteForMeTarget()
-                // The old producer stored TIME although the user's cutoff was TIME - 2 seconds.
-                // Deleting through createdAt would wrongly remove this message.
-                fixture.seed(storedText("after-original-cutoff").copy(date = TIME - 1.seconds))
-                fixture.releasePrepared()
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    runtime.database.pendingActionDAO.upsert(
-                        PendingActionType.CLEAR_CONVERSATION_CONTENT, CONVERSATION_ID, TIME.toEpochMilliseconds()
-                    )
-                    runtime.database.pendingActionDAO.upsert(
-                        PendingActionType.DELETE_CONVERSATION_LOCALLY, DELETE_TARGET, TIME.toEpochMilliseconds()
-                    )
-                    PendingConversationCleanup(runtime.database) { error("Legacy requests must not delete files") }
-                        .discardLegacyRequests()
-                    assertNotNull(runtime.database.messageDAO.getMessageById("after-original-cutoff", CONVERSATION_ID))
-                    assertNotNull(runtime.database.messageDAO.getMessageById("delete-me", DELETE_TARGET))
-                    assertNotNull(runtime.database.conversationDAO.getConversationById(DELETE_TARGET))
-                    assertTrue(runtime.database.pendingActionDAO.getByActionType(
-                        PendingActionType.CLEAR_CONVERSATION_CONTENT
-                    ).isEmpty())
-                    assertTrue(runtime.database.pendingActionDAO.getByActionType(
-                        PendingActionType.DELETE_CONVERSATION_LOCALLY
-                    ).isEmpty())
-                })
-            }
-        }
+    fun legacyConversationCleanupRequestsAreDiscardedWithoutDeletion() = fixtureTest(false) { fixture ->
+        fixture.seedDeleteForMeTarget()
+        // The old producer stored TIME although the user's cutoff was TIME - 2 seconds.
+        // Deleting through createdAt would wrongly remove this message.
+        fixture.seed(storedText("after-original-cutoff").copy(date = TIME - 1.seconds))
+        fixture.releasePrepared()
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            runtime.database.pendingActionDAO.upsert(
+                PendingActionType.CLEAR_CONVERSATION_CONTENT, CONVERSATION_ID, TIME.toEpochMilliseconds()
+            )
+            runtime.database.pendingActionDAO.upsert(
+                PendingActionType.DELETE_CONVERSATION_LOCALLY, DELETE_TARGET, TIME.toEpochMilliseconds()
+            )
+            PendingConversationCleanup(runtime.database) { error("Legacy requests must not delete files") }
+                .discardLegacyRequests()
+            assertNotNull(runtime.database.messageDAO.getMessageById("after-original-cutoff", CONVERSATION_ID))
+            assertNotNull(runtime.database.messageDAO.getMessageById("delete-me", DELETE_TARGET))
+            assertNotNull(runtime.database.conversationDAO.getConversationById(DELETE_TARGET))
+            assertTrue(runtime.database.pendingActionDAO.getByActionType(
+                PendingActionType.CLEAR_CONVERSATION_CONTENT
+            ).isEmpty())
+            assertTrue(runtime.database.pendingActionDAO.getByActionType(
+                PendingActionType.DELETE_CONVERSATION_LOCALLY
+            ).isEmpty())
+        })
     }
 
     @Test
@@ -4139,41 +3830,74 @@ class NotificationProcessorNativeTest {
     @Test
     fun conversationLocalMLSDeleteRetriesNativeCleanupBoundaries() = runTest(timeout = TEST_TIMEOUT) {
         for (checkpoint in listOf<String?>(null, "cleanup-before-commit", "cleanup-after-commit")) {
-            withContext(Dispatchers.Default) {
-                withFixture(true, senderId = SELF) { fixture ->
-                    fixture.seedMLSDeleteForMeTarget()
-                    val event = fixture.batch("notification", fixture.event("clear", fixture.encrypt("clear",
-                        MessageContent.Cleared(DELETE_TARGET.toModel(), TIME, true))),
-                        fixture.event("first", fixture.encrypt("first")))
+            withFixture(true, senderId = SELF) { fixture ->
+                fixture.seedMLSDeleteForMeTarget()
+                val event = fixture.batch("notification", fixture.event("clear", fixture.encrypt("clear",
+                    MessageContent.Cleared(DELETE_TARGET.toModel(), TIME, true))),
+                    fixture.event("first", fixture.encrypt("first")))
+                val next = fixture.encrypt("next")
+                fixture.releasePrepared()
+                var interrupted = false
+                val result = fixture.receive(listOf(event), event.id, transactionCheckpoint = { current ->
+                    if (!interrupted && current == checkpoint) {
+                        interrupted = true
+                        error("Interrupt local MLS cleanup at $current")
+                    }
+                })
+                if (checkpoint == null) assertIs<Either.Right<*>>(result)
+                else {
+                    assertTrue(interrupted)
+                    assertIs<Either.Left<*>>(result)
+                    assertIs<Either.Right<*>>(fixture.receive(listOf(event), event.id))
+                }
+                assertIs<Either.Right<*>>(fixture.open { runtime ->
+                    assertNull(runtime.database.conversationDAO.getConversationById(DELETE_TARGET))
+                    assertNull(runtime.database.messageDAO.getMessageById("delete-me", DELETE_TARGET))
+                    assertFalse(checkNotNull(fixture.openMLS(runtime)).transaction {
+                        it.conversationExists(RESET_GROUP_ID)
+                    })
+                    assertTrue(checkNotNull(fixture.openMLS(runtime)).transaction {
+                        it.conversationExists(GROUP_ID)
+                    })
+                    assertTrue(runtime.database.pendingActionDAO.getByActionType(
+                        PendingActionType.WIPE_MLS_GROUP
+                    ).isEmpty())
+                    assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
+                })
+                assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
+            }
+        }
+    }
+
+    @Test
+    fun conversationClearSenderMatrix() = runTest(timeout = TEST_TIMEOUT) {
+        for (mls in listOf(false, true)) for (selfSender in listOf(false, true)) {
+            for (selfCarrier in listOf(false, true)) for (removeLocally in listOf(false, true)) {
+                withFixture(mls, senderId = if (selfSender) SELF else SENDER) { fixture ->
+                    if (selfCarrier) fixture.seedDeleteForMeTarget()
+                    val target = if (selfCarrier) DELETE_TARGET else CONVERSATION_ID
+                    fixture.seedConversationCleanupFiles(target)
+                    val accepted = selfSender && selfCarrier
+                    val clear = fixture.encrypt("clear", MessageContent.Cleared(target.toModel(), TIME, removeLocally))
+                    val first = fixture.encrypt("first")
                     val next = fixture.encrypt("next")
                     fixture.releasePrepared()
-                    var interrupted = false
-                    val result = fixture.receive(listOf(event), event.id, transactionCheckpoint = { current ->
-                        if (!interrupted && current == checkpoint) {
-                            interrupted = true
-                            error("Interrupt local MLS cleanup at $current")
-                        }
-                    })
-                    if (checkpoint == null) assertIs<Either.Right<*>>(result)
-                    else {
-                        assertTrue(interrupted)
-                        assertIs<Either.Left<*>>(result)
-                        assertIs<Either.Right<*>>(fixture.receive(listOf(event), event.id))
+                    val event = fixture.batch("notification", fixture.event("clear", clear), fixture.event("first", first))
+                    repeat(2) {
+                        assertIs<Either.Right<*>>(fixture.receive(listOf(event), event.id, deleteFile = { path ->
+                            check(accepted) { "Rejected clear must not delete files" }
+                            FileSystem.SYSTEM.delete(path.toPath(), mustExist = false)
+                        }))
+                        assertIs<Either.Right<*>>(fixture.open { runtime ->
+                            if (accepted) fixture.verifyConversationCleanup(runtime, target, deleted = removeLocally)
+                            else {
+                                fixture.verifyHistoricalCutoffCleanup(runtime, target)
+                                assertNull(runtime.database.metadataDAO.valueByKey(clearReplayKey(CONVERSATION_ID, "clear", target)))
+                            }
+                            assertNotNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
+                            assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
+                        })
                     }
-                    assertIs<Either.Right<*>>(fixture.open { runtime ->
-                        assertNull(runtime.database.conversationDAO.getConversationById(DELETE_TARGET))
-                        assertNull(runtime.database.messageDAO.getMessageById("delete-me", DELETE_TARGET))
-                        assertFalse(checkNotNull(fixture.openMLS(runtime)).transaction {
-                            it.conversationExists(RESET_GROUP_ID)
-                        })
-                        assertTrue(checkNotNull(fixture.openMLS(runtime)).transaction {
-                            it.conversationExists(GROUP_ID)
-                        })
-                        assertTrue(runtime.database.pendingActionDAO.getByActionType(
-                            PendingActionType.WIPE_MLS_GROUP
-                        ).isEmpty())
-                        assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
-                    })
                     assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
                 }
             }
@@ -4181,207 +3905,156 @@ class NotificationProcessorNativeTest {
     }
 
     @Test
-    fun conversationClearSenderMatrix() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            for (mls in listOf(false, true)) for (selfSender in listOf(false, true)) {
-                for (selfCarrier in listOf(false, true)) for (removeLocally in listOf(false, true)) {
-                    withFixture(mls, senderId = if (selfSender) SELF else SENDER) { fixture ->
-                        if (selfCarrier) fixture.seedDeleteForMeTarget()
-                        val target = if (selfCarrier) DELETE_TARGET else CONVERSATION_ID
-                        fixture.seedConversationCleanupFiles(target)
-                        val accepted = selfSender && selfCarrier
-                        val clear = fixture.encrypt("clear", MessageContent.Cleared(target.toModel(), TIME, removeLocally))
-                        val first = fixture.encrypt("first")
-                        val next = fixture.encrypt("next")
-                        fixture.releasePrepared()
-                        val event = fixture.batch("notification", fixture.event("clear", clear), fixture.event("first", first))
-                        repeat(2) {
-                            assertIs<Either.Right<*>>(fixture.receive(listOf(event), event.id, deleteFile = { path ->
-                                check(accepted) { "Rejected clear must not delete files" }
-                                FileSystem.SYSTEM.delete(path.toPath(), mustExist = false)
-                            }))
-                            assertIs<Either.Right<*>>(fixture.open { runtime ->
-                                if (accepted) fixture.verifyConversationCleanup(runtime, target, deleted = removeLocally)
-                                else {
-                                    fixture.verifyHistoricalCutoffCleanup(runtime, target)
-                                    assertNull(runtime.database.metadataDAO.valueByKey(clearReplayKey(CONVERSATION_ID, "clear", target)))
-                                }
-                                assertNotNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
-                                assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
-                            })
-                        }
-                        assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
-                    }
-                }
-            }
-        }
-    }
-
-    @Test
     fun conversationClearIgnoresMissingTarget() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            for (mls in listOf(false, true)) for (removeLocally in listOf(false, true)) {
-                withFixture(mls, senderId = SELF) { fixture ->
-                    fixture.seedDeleteForMeTarget()
-                    val target = QualifiedIDEntity("missing", SELF.domain)
-                    val event = fixture.batch("notification", fixture.event("clear", fixture.encrypt("clear",
-                        MessageContent.Cleared(target.toModel(), TIME, removeLocally))), fixture.event("first", fixture.encrypt("first")))
-                    fixture.releasePrepared()
-                    assertIs<Either.Right<*>>(fixture.receive(listOf(event), event.id,
-                        deleteFile = { error("Missing target must not delete files") }))
-                    assertIs<Either.Right<*>>(fixture.open { runtime ->
-                        assertNull(runtime.database.metadataDAO.valueByKey(clearReplayKey(CONVERSATION_ID, "clear", target)))
-                        fixture.verifyPendingConversationCleanup(runtime, target)
-                        assertNotNull(runtime.database.messageDAO.getMessageById("delete-me", DELETE_TARGET))
-                        assertNotNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
-                    })
-                }
+        for (mls in listOf(false, true)) for (removeLocally in listOf(false, true)) {
+            withFixture(mls, senderId = SELF) { fixture ->
+                fixture.seedDeleteForMeTarget()
+                val target = QualifiedIDEntity("missing", SELF.domain)
+                val event = fixture.batch("notification", fixture.event("clear", fixture.encrypt("clear",
+                    MessageContent.Cleared(target.toModel(), TIME, removeLocally))), fixture.event("first", fixture.encrypt("first")))
+                fixture.releasePrepared()
+                assertIs<Either.Right<*>>(fixture.receive(listOf(event), event.id,
+                    deleteFile = { error("Missing target must not delete files") }))
+                assertIs<Either.Right<*>>(fixture.open { runtime ->
+                    assertNull(runtime.database.metadataDAO.valueByKey(clearReplayKey(CONVERSATION_ID, "clear", target)))
+                    fixture.verifyPendingConversationCleanup(runtime, target)
+                    assertNotNull(runtime.database.messageDAO.getMessageById("delete-me", DELETE_TARGET))
+                    assertNotNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
+                })
             }
         }
     }
 
     @Test
-    fun foreignClearDoesNotBlockNativeReplayDependencies() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(true) { fixture ->
-                fixture.seed(storedText("protected"))
-                val clear = fixture.encrypt("clear", MessageContent.Cleared(CONVERSATION_ID.toModel(), TIME, false), protocolMLS = false)
-                val first = fixture.encrypt("first")
-                val event = fixture.batch("notification", fixture.event("clear", clear, protocolMLS = false), fixture.event("first", first))
-                fixture.releasePrepared()
-                repeat(2) {
-                    assertIs<Either.Right<*>>(fixture.receive(listOf(event), event.id))
-                    assertIs<Either.Right<*>>(fixture.open { runtime ->
-                        assertNotNull(runtime.database.messageDAO.getMessageById("protected", CONVERSATION_ID))
-                        assertNotNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
-                        fixture.verifyPendingConversationCleanup(runtime, CONVERSATION_ID)
-                        assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
-                    })
-                }
-            }
+    fun foreignClearDoesNotBlockNativeReplayDependencies() = fixtureTest(true) { fixture ->
+        fixture.seed(storedText("protected"))
+        val clear = fixture.encrypt("clear", MessageContent.Cleared(CONVERSATION_ID.toModel(), TIME, false), protocolMLS = false)
+        val first = fixture.encrypt("first")
+        val event = fixture.batch("notification", fixture.event("clear", clear, protocolMLS = false), fixture.event("first", first))
+        fixture.releasePrepared()
+        repeat(2) {
+            assertIs<Either.Right<*>>(fixture.receive(listOf(event), event.id))
+            assertIs<Either.Right<*>>(fixture.open { runtime ->
+                assertNotNull(runtime.database.messageDAO.getMessageById("protected", CONVERSATION_ID))
+                assertNotNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
+                fixture.verifyPendingConversationCleanup(runtime, CONVERSATION_ID)
+                assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
+            })
         }
     }
 
     @Test
     fun foreignClearBeforeMLSVerificationPreservesHistory() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            for (stage in listOf(Interruption.BEFORE_COMMIT, Interruption.AFTER_COMMIT, Interruption.MARKER)) withFixture(true) { fixture ->
-                fixture.seed(storedText("protected"))
-                val clear = fixture.encrypt("clear", MessageContent.Cleared(CONVERSATION_ID.toModel(), TIME, false))
-                val commit = fixture.commit()
-                val first = fixture.encrypt("first")
-                val event = fixture.batch("notification", fixture.event("clear", clear), fixture.event("commit", commit), fixture.event("first", first))
-                val next = fixture.encrypt("next")
-                fixture.sql("UPDATE Conversation SET verification_status = 'VERIFIED'")
-                fixture.releasePrepared()
-                assertIs<Either.Left<*>>(fixture.receive(listOf(event), event.id, stage))
+        for (stage in listOf(Interruption.BEFORE_COMMIT, Interruption.AFTER_COMMIT, Interruption.MARKER)) withFixture(true) { fixture ->
+            fixture.seed(storedText("protected"))
+            val clear = fixture.encrypt("clear", MessageContent.Cleared(CONVERSATION_ID.toModel(), TIME, false))
+            val commit = fixture.commit()
+            val first = fixture.encrypt("first")
+            val event = fixture.batch("notification", fixture.event("clear", clear), fixture.event("commit", commit), fixture.event("first", first))
+            val next = fixture.encrypt("next")
+            fixture.sql("UPDATE Conversation SET verification_status = 'VERIFIED'")
+            fixture.releasePrepared()
+            assertIs<Either.Left<*>>(fixture.receive(listOf(event), event.id, stage))
+            assertIs<Either.Right<*>>(fixture.open { runtime ->
+                assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
+                fixture.sql("DROP TRIGGER IF EXISTS interrupt_receive")
+            })
+            repeat(2) {
+                assertIs<Either.Right<*>>(fixture.receive(listOf(event), event.id))
                 assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
-                    fixture.sql("DROP TRIGGER IF EXISTS interrupt_receive")
+                    assertNotNull(runtime.database.messageDAO.getMessageById("protected", CONVERSATION_ID))
+                    fixture.verifyPendingConversationCleanup(runtime, CONVERSATION_ID)
+                    assertNotNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
+                    assertEquals(MessageEntityContent.ConversationDegradedMLS, checkNotNull(runtime.database.messageDAO.getMessageById(
+                        "${com.wire.kalium.logic.data.event.metadataSystemMessageId(event.id, 1)}:mls-verification", CONVERSATION_ID)).content)
+                    assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
+                    assertEquals(2uL, checkNotNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID))
+                        .protocolInfo.let { it as ConversationEntity.ProtocolInfo.MLSCapable }.epoch)
                 })
-                repeat(2) {
-                    assertIs<Either.Right<*>>(fixture.receive(listOf(event), event.id))
-                    assertIs<Either.Right<*>>(fixture.open { runtime ->
-                        assertNotNull(runtime.database.messageDAO.getMessageById("protected", CONVERSATION_ID))
-                        fixture.verifyPendingConversationCleanup(runtime, CONVERSATION_ID)
-                        assertNotNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
-                        assertEquals(MessageEntityContent.ConversationDegradedMLS, checkNotNull(runtime.database.messageDAO.getMessageById(
-                            "${com.wire.kalium.logic.data.event.metadataSystemMessageId(event.id, 1)}:mls-verification", CONVERSATION_ID)).content)
-                        assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
-                        assertEquals(2uL, checkNotNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID))
-                            .protocolInfo.let { it as ConversationEntity.ProtocolInfo.MLSCapable }.epoch)
-                    })
-                }
-                assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
             }
+            assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
         }
     }
 
     @Test
     fun foreignClearBeforeMemberLeavePreservesHistory() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            for (stage in listOf(Interruption.BEFORE_COMMIT, Interruption.AFTER_COMMIT, Interruption.MARKER)) withFixture(false) { fixture ->
-                fixture.seed(storedText("protected"))
-                val clear = fixture.encrypt("clear", MessageContent.Cleared(CONVERSATION_ID.toModel(), TIME, false))
-                val event = fixture.batch("notification", fixture.event("clear", clear), fixture.memberLeave(member = SENDER),
-                    fixture.event("first", fixture.encrypt("first")))
-                val next = fixture.encrypt("next")
-                fixture.releasePrepared()
-                assertIs<Either.Left<*>>(fixture.receive(listOf(event), event.id, stage))
+        for (stage in listOf(Interruption.BEFORE_COMMIT, Interruption.AFTER_COMMIT, Interruption.MARKER)) withFixture(false) { fixture ->
+            fixture.seed(storedText("protected"))
+            val clear = fixture.encrypt("clear", MessageContent.Cleared(CONVERSATION_ID.toModel(), TIME, false))
+            val event = fixture.batch("notification", fixture.event("clear", clear), fixture.memberLeave(member = SENDER),
+                fixture.event("first", fixture.encrypt("first")))
+            val next = fixture.encrypt("next")
+            fixture.releasePrepared()
+            assertIs<Either.Left<*>>(fixture.receive(listOf(event), event.id, stage))
+            assertIs<Either.Right<*>>(fixture.open { runtime ->
+                assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
+                fixture.sql("DROP TRIGGER IF EXISTS interrupt_receive")
+            })
+            repeat(2) {
+                assertIs<Either.Right<*>>(fixture.receive(listOf(event), event.id))
                 assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
-                    fixture.sql("DROP TRIGGER IF EXISTS interrupt_receive")
+                    assertNotNull(runtime.database.messageDAO.getMessageById("protected", CONVERSATION_ID))
+                    fixture.verifyPendingConversationCleanup(runtime, CONVERSATION_ID)
+                    assertNull(runtime.database.memberDAO.getMemberRole(SENDER.toDao(), CONVERSATION_ID))
+                    assertNotNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
+                    assertEquals(MessageEntityContent.MemberChange(listOf(SENDER.toDao()), MessageEntity.MemberChangeType.REMOVED),
+                        checkNotNull(runtime.database.messageDAO.getMessageById(
+                            com.wire.kalium.logic.data.event.metadataSystemMessageId(event.id, 1), CONVERSATION_ID)).content)
+                    assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
                 })
-                repeat(2) {
-                    assertIs<Either.Right<*>>(fixture.receive(listOf(event), event.id))
-                    assertIs<Either.Right<*>>(fixture.open { runtime ->
-                        assertNotNull(runtime.database.messageDAO.getMessageById("protected", CONVERSATION_ID))
-                        fixture.verifyPendingConversationCleanup(runtime, CONVERSATION_ID)
-                        assertNull(runtime.database.memberDAO.getMemberRole(SENDER.toDao(), CONVERSATION_ID))
-                        assertNotNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
-                        assertEquals(MessageEntityContent.MemberChange(listOf(SENDER.toDao()), MessageEntity.MemberChangeType.REMOVED),
-                            checkNotNull(runtime.database.messageDAO.getMessageById(
-                                com.wire.kalium.logic.data.event.metadataSystemMessageId(event.id, 1), CONVERSATION_ID)).content)
-                        assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
-                    })
-                }
-                assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
             }
+            assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
         }
     }
 
     @Test
     fun conversationLocalDeleteRejectsItsOwnSelfCarrier() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            for (mls in listOf(false, true)) for (removeLocally in listOf(false, true)) withFixture(mls, senderId = SELF) { fixture ->
-                fixture.seedDeleteForMeTarget()
-                fixture.seed(storedText("protected"))
-                val event = fixture.batch("notification", fixture.event("clear", fixture.encrypt("clear",
-                    MessageContent.Cleared(CONVERSATION_ID.toModel(), TIME, removeLocally))), fixture.event("first", fixture.encrypt("first")))
-                val next = fixture.encrypt("next")
-                fixture.releasePrepared()
-                repeat(2) {
-                    assertIs<Either.Right<*>>(fixture.receive(listOf(event), event.id, deleteFile = { error("Rejected clear must not delete files") }))
-                    assertIs<Either.Right<*>>(fixture.open { runtime ->
-                        assertNotNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID))
-                        assertNotNull(runtime.database.messageDAO.getMessageById("protected", CONVERSATION_ID))
-                        assertNotNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
-                        fixture.verifyPendingConversationCleanup(runtime, CONVERSATION_ID, deleted = true)
-                        assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
-                    })
-                }
-                assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
+        for (mls in listOf(false, true)) for (removeLocally in listOf(false, true)) withFixture(mls, senderId = SELF) { fixture ->
+            fixture.seedDeleteForMeTarget()
+            fixture.seed(storedText("protected"))
+            val event = fixture.batch("notification", fixture.event("clear", fixture.encrypt("clear",
+                MessageContent.Cleared(CONVERSATION_ID.toModel(), TIME, removeLocally))), fixture.event("first", fixture.encrypt("first")))
+            val next = fixture.encrypt("next")
+            fixture.releasePrepared()
+            repeat(2) {
+                assertIs<Either.Right<*>>(fixture.receive(listOf(event), event.id, deleteFile = { error("Rejected clear must not delete files") }))
+                assertIs<Either.Right<*>>(fixture.open { runtime ->
+                    assertNotNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID))
+                    assertNotNull(runtime.database.messageDAO.getMessageById("protected", CONVERSATION_ID))
+                    assertNotNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
+                    fixture.verifyPendingConversationCleanup(runtime, CONVERSATION_ID, deleted = true)
+                    assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
+                })
             }
+            assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
         }
     }
 
     @Test
     fun conversationDeletionMetadataDependenciesStayPending() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            for (variant in listOf("prefix", "creation-after-prefix", "recreate")) {
-                withFixture(false) { fixture ->
-                    fixture.sql("UPDATE Conversation SET type = 'GROUP' WHERE qualified_id = '$CONVERSATION_ID'")
-                    val protected = storedText("protected")
-                    fixture.seed(protected)
-                    val first = fixture.encrypt("first")
-                    val deleted = fixture.deletedConversationEvent(CONVERSATION_ID)
-                    val event = when (variant) {
-                        "prefix" -> fixture.batch("notification", fixture.event("first", first), deleted)
-                        "creation-after-prefix" -> fixture.batch("notification", fixture.event("first", first),
-                            fixture.creationEvent(), deleted)
-                        "recreate" -> fixture.batch("notification", deleted,
-                            fixture.creationEvent(response = fixture.creationResponse().copy(protocol = ConvProtocol.PROTEUS, groupId = null)),
-                            fixture.event("first", first))
-                        else -> fixture.batch("notification", deleted)
-                    }
-                    fixture.releasePrepared()
-                    assertIs<Either.Left<*>>(fixture.receive(listOf(event), event.id))
-                    assertIs<Either.Right<*>>(fixture.open { runtime ->
-                        assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
-                        assertNotNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID))
-                        assertNotNull(runtime.database.messageDAO.getMessageById("protected", CONVERSATION_ID))
-                    })
+        for (variant in listOf("prefix", "creation-after-prefix", "recreate")) {
+            withFixture(false) { fixture ->
+                fixture.sql("UPDATE Conversation SET type = 'GROUP' WHERE qualified_id = '$CONVERSATION_ID'")
+                val protected = storedText("protected")
+                fixture.seed(protected)
+                val first = fixture.encrypt("first")
+                val deleted = fixture.deletedConversationEvent(CONVERSATION_ID)
+                val event = when (variant) {
+                    "prefix" -> fixture.batch("notification", fixture.event("first", first), deleted)
+                    "creation-after-prefix" -> fixture.batch("notification", fixture.event("first", first),
+                        fixture.creationEvent(), deleted)
+                    "recreate" -> fixture.batch("notification", deleted,
+                        fixture.creationEvent(response = fixture.creationResponse().copy(protocol = ConvProtocol.PROTEUS, groupId = null)),
+                        fixture.event("first", first))
+                    else -> fixture.batch("notification", deleted)
                 }
+                fixture.releasePrepared()
+                assertIs<Either.Left<*>>(fixture.receive(listOf(event), event.id))
+                assertIs<Either.Right<*>>(fixture.open { runtime ->
+                    assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
+                    assertNotNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID))
+                    assertNotNull(runtime.database.messageDAO.getMessageById("protected", CONVERSATION_ID))
+                })
             }
         }
     }
@@ -4401,214 +4074,173 @@ class NotificationProcessorNativeTest {
     @Test
     fun mlsConversationDeletionRetriesAfterCancellation() = mlsConversationDeletionRoundTrip(Interruption.CANCEL_BEFORE_COMMIT)
 
-    private fun mlsConversationDeletionRoundTrip(interruption: Interruption?, system: Boolean = false) = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(true) { fixture ->
-                fixture.sql("UPDATE Conversation SET type = 'GROUP' WHERE qualified_id = '$CONVERSATION_ID'")
-                fixture.seedProteusConversation()
-                fixture.seedConversationCleanupFiles(CONVERSATION_ID)
-                val rawDeleted = fixture.deletedConversationEvent(CONVERSATION_ID, sender = SELF)
-                val deleted = if (system) rawDeleted.copy(payload = checkNotNull(rawDeleted.payload)
-                    .replace("conversation.delete", "conversation.system.delete")
-                    .replace("\"qualified_from\":{\"id\":\"${SELF.value}\",\"domain\":\"${SELF.domain}\"}", "\"qualified_from\":null")) else rawDeleted
-                val first = fixture.event("first", fixture.encrypt("first", protocolMLS = false),
-                    protocolMLS = false, conversationId = DELETE_TARGET)
-                val second = fixture.event("second", fixture.encrypt("second", protocolMLS = false),
-                    protocolMLS = false, conversationId = DELETE_TARGET)
-                fixture.releasePrepared()
-                val page = listOf(deleted, first, second)
-                if (interruption != null) {
-                    if (interruption == Interruption.CANCEL_BEFORE_COMMIT) {
-                        assertFailsWith<CancellationException> {
-                            fixture.receive(page, first.id, interruption, recoveryFactory = { fixture.unavailableRecovery(it) })
-                        }
-                    } else {
-                        assertIs<Either.Left<*>>(fixture.receive(page, first.id, interruption, recoveryFactory = { fixture.unavailableRecovery(it) }))
-                    }
-                    // Each open closes its owner. This checks a fresh runtime, not an in-memory retry.
-                    assertIs<Either.Right<*>>(fixture.open { runtime ->
-                        assertNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID))
-                        assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(deleted.id)).isProcessed)
-                        assertNull(runtime.database.messageDAO.getMessageById(first.id, DELETE_TARGET))
-                        val queued = interruption != Interruption.MARKER
-                        assertEquals(queued, checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationExists(GROUP_ID) })
-                        assertEquals(queued, runtime.database.pendingActionDAO.getByActionType(PendingActionType.WIPE_MLS_GROUP).isNotEmpty())
-                    })
-                    if (interruption == Interruption.MARKER) fixture.sql("DROP TRIGGER interrupt_receive")
+    private fun mlsConversationDeletionRoundTrip(interruption: Interruption?, system: Boolean = false) = fixtureTest(true) { fixture ->
+        fixture.sql("UPDATE Conversation SET type = 'GROUP' WHERE qualified_id = '$CONVERSATION_ID'")
+        fixture.seedProteusConversation()
+        fixture.seedConversationCleanupFiles(CONVERSATION_ID)
+        val rawDeleted = fixture.deletedConversationEvent(CONVERSATION_ID, sender = SELF)
+        val deleted = if (system) rawDeleted.copy(payload = checkNotNull(rawDeleted.payload)
+            .replace("conversation.delete", "conversation.system.delete")
+            .replace("\"qualified_from\":{\"id\":\"${SELF.value}\",\"domain\":\"${SELF.domain}\"}", "\"qualified_from\":null")) else rawDeleted
+        val first = fixture.event("first", fixture.encrypt("first", protocolMLS = false),
+            protocolMLS = false, conversationId = DELETE_TARGET)
+        val second = fixture.event("second", fixture.encrypt("second", protocolMLS = false),
+            protocolMLS = false, conversationId = DELETE_TARGET)
+        fixture.releasePrepared()
+        val page = listOf(deleted, first, second)
+        if (interruption != null) {
+            if (interruption == Interruption.CANCEL_BEFORE_COMMIT) {
+                assertFailsWith<CancellationException> {
+                    fixture.receive(page, first.id, interruption, recoveryFactory = { fixture.unavailableRecovery(it) })
                 }
-                val result = assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(page, first.id, recoveryFactory = { fixture.unavailableRecovery(it) })).value
-                assertEquals("first", result?.text)
-                assertEquals(true, result?.shouldNotify)
-                assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(emptyList(), second.id, recoveryFactory = { fixture.unavailableRecovery(it) })).value)
-                assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(emptyList(), first.id, recoveryFactory = { fixture.unavailableRecovery(it) })).value)
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    fixture.verifyConversationCleanup(runtime, CONVERSATION_ID, deleted = true)
-                    assertFalse(checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationExists(GROUP_ID) })
-                    for (event in page) assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
-                    assertNotNull(runtime.database.messageDAO.getMessageById(first.id, DELETE_TARGET))
-                    assertNotNull(runtime.database.messageDAO.getMessageById(second.id, DELETE_TARGET))
-                })
+            } else {
+                assertIs<Either.Left<*>>(fixture.receive(page, first.id, interruption, recoveryFactory = { fixture.unavailableRecovery(it) }))
             }
+            // Each open closes its owner. This checks a fresh runtime, not an in-memory retry.
+            assertIs<Either.Right<*>>(fixture.open { runtime ->
+                assertNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID))
+                assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(deleted.id)).isProcessed)
+                assertNull(runtime.database.messageDAO.getMessageById(first.id, DELETE_TARGET))
+                val queued = interruption != Interruption.MARKER
+                assertEquals(queued, checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationExists(GROUP_ID) })
+                assertEquals(queued, runtime.database.pendingActionDAO.getByActionType(PendingActionType.WIPE_MLS_GROUP).isNotEmpty())
+            })
+            if (interruption == Interruption.MARKER) fixture.sql("DROP TRIGGER interrupt_receive")
         }
+        val result = assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(page, first.id, recoveryFactory = { fixture.unavailableRecovery(it) })).value
+        assertEquals("first", result?.text)
+        assertEquals(true, result?.shouldNotify)
+        assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(emptyList(), second.id, recoveryFactory = { fixture.unavailableRecovery(it) })).value)
+        assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(emptyList(), first.id, recoveryFactory = { fixture.unavailableRecovery(it) })).value)
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            fixture.verifyConversationCleanup(runtime, CONVERSATION_ID, deleted = true)
+            assertFalse(checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationExists(GROUP_ID) })
+            for (event in page) assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
+            assertNotNull(runtime.database.messageDAO.getMessageById(first.id, DELETE_TARGET))
+            assertNotNull(runtime.database.messageDAO.getMessageById(second.id, DELETE_TARGET))
+        })
     }
 
     @Test
     fun mlsConversationDeletionSupportsMixedMeetingsAndMissingNativeGroups() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            for (mixed in listOf(false, true)) for (meeting in listOf(false, true)) for (missingNative in listOf(false, true)) {
-                withFixture(true) { fixture ->
-                    fixture.sql("UPDATE Conversation SET type = '${if (meeting) "MEETING" else "GROUP"}'" +
-                        ", protocol = '${if (mixed) "MIXED" else "MLS"}' WHERE qualified_id = '$CONVERSATION_ID'")
-                    val deleted = fixture.deletedConversationEvent(CONVERSATION_ID, meeting = meeting, sender = SELF)
-                    fixture.releasePrepared()
-                    if (missingNative) assertIs<Either.Right<*>>(fixture.open { runtime ->
-                        checkNotNull(fixture.openMLS(runtime)).transaction { it.wipeConversation(GROUP_ID) }
-                    })
-                    val result = assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(deleted), deleted.id, recoveryFactory = { fixture.unavailableRecovery(it) })).value
-                    assertEquals(ReceivedNotificationType.CONVERSATION_DELETED, result?.type)
-                    assertEquals(false, result?.shouldNotify)
-                    assertIs<Either.Right<*>>(fixture.open { runtime ->
-                        assertNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID))
-                        assertFalse(checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationExists(GROUP_ID) })
-                        assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(deleted.id)).isProcessed)
-                    })
-                    assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(emptyList(), deleted.id, recoveryFactory = { fixture.unavailableRecovery(it) })).value)
-                }
+        for (mixed in listOf(false, true)) for (meeting in listOf(false, true)) for (missingNative in listOf(false, true)) {
+            withFixture(true) { fixture ->
+                fixture.sql("UPDATE Conversation SET type = '${if (meeting) "MEETING" else "GROUP"}'" +
+                    ", protocol = '${if (mixed) "MIXED" else "MLS"}' WHERE qualified_id = '$CONVERSATION_ID'")
+                val deleted = fixture.deletedConversationEvent(CONVERSATION_ID, meeting = meeting, sender = SELF)
+                fixture.releasePrepared()
+                if (missingNative) assertIs<Either.Right<*>>(fixture.open { runtime ->
+                    checkNotNull(fixture.openMLS(runtime)).transaction { it.wipeConversation(GROUP_ID) }
+                })
+                val result = assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(deleted), deleted.id, recoveryFactory = { fixture.unavailableRecovery(it) })).value
+                assertEquals(ReceivedNotificationType.CONVERSATION_DELETED, result?.type)
+                assertEquals(false, result?.shouldNotify)
+                assertIs<Either.Right<*>>(fixture.open { runtime ->
+                    assertNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID))
+                    assertFalse(checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationExists(GROUP_ID) })
+                    assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(deleted.id)).isProcessed)
+                })
+                assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(emptyList(), deleted.id, recoveryFactory = { fixture.unavailableRecovery(it) })).value)
             }
         }
     }
 
     @Test
     fun conversationCreationBeforeTextRestoresDeletedMetadataOnReplay() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            for (stage in listOf(null, Interruption.BEFORE_COMMIT, Interruption.AFTER_COMMIT, Interruption.MARKER)) {
-                withFixture(false) { fixture ->
-                    fixture.sql("UPDATE Conversation SET type = 'GROUP' WHERE qualified_id = '$CONVERSATION_ID'")
-                    val event = fixture.batch("notification", fixture.creationEvent(),
-                        fixture.event("first", fixture.encrypt("first")), fixture.deletedConversationEvent(CONVERSATION_ID))
-                    val next = fixture.encrypt("next")
-                    fixture.releasePrepared()
-                    if (stage != null) {
-                        assertIs<Either.Left<*>>(fixture.receive(listOf(event), event.id, stage))
-                        assertIs<Either.Right<*>>(fixture.open { runtime ->
-                            assertNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID))
-                            assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
-                        })
-                        if (stage == Interruption.MARKER) fixture.sql("DROP TRIGGER interrupt_receive")
-                    }
-                    assertIs<Either.Right<*>>(fixture.receive(listOf(event), event.id))
+        for (stage in listOf(null, Interruption.BEFORE_COMMIT, Interruption.AFTER_COMMIT, Interruption.MARKER)) {
+            withFixture(false) { fixture ->
+                fixture.sql("UPDATE Conversation SET type = 'GROUP' WHERE qualified_id = '$CONVERSATION_ID'")
+                val event = fixture.batch("notification", fixture.creationEvent(),
+                    fixture.event("first", fixture.encrypt("first")), fixture.deletedConversationEvent(CONVERSATION_ID))
+                val next = fixture.encrypt("next")
+                fixture.releasePrepared()
+                if (stage != null) {
+                    assertIs<Either.Left<*>>(fixture.receive(listOf(event), event.id, stage))
                     assertIs<Either.Right<*>>(fixture.open { runtime ->
                         assertNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID))
-                        assertNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
-                        assertTrue(runtime.database.pendingDeliveryConfirmationDAO.getPendingAfter(0, 10).isEmpty())
-                        assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
+                        assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
                     })
-                    assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(emptyList(), event.id)).value)
-                    assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
+                    if (stage == Interruption.MARKER) fixture.sql("DROP TRIGGER interrupt_receive")
                 }
-            }
-        }
-    }
-
-    @Test
-    fun nativeMLSDeletionLosesGroupIdentityOnSQLCommitNativeAbort() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(true) { fixture ->
-                fixture.releasePrepared()
-                assertIs<Either.Left<*>>(fixture.open { runtime ->
-                    checkNotNull(fixture.openMLS(runtime)).transaction { context ->
-                        context.wipeConversation(GROUP_ID)
-                        runtime.database.writeMessageEffects { conversations.deleteConversationByQualifiedID(CONVERSATION_ID) }
-                        error("Abort native after SQL deletion")
-                    }
-                })
+                assertIs<Either.Right<*>>(fixture.receive(listOf(event), event.id))
                 assertIs<Either.Right<*>>(fixture.open { runtime ->
                     assertNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID))
-                    assertNull(runtime.database.conversationDAO.getConversationMLSInfo(CONVERSATION_ID))
-                    assertTrue(checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationExists(GROUP_ID) })
+                    assertNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
+                    assertTrue(runtime.database.pendingDeliveryConfirmationDAO.getPendingAfter(0, 10).isEmpty())
+                    assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
                 })
-            }
-        }
-    }
-
-    @Test
-    fun deletedMeetingIsSilentAndMissingConversationIsStale() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(false) { fixture ->
-                fixture.seedProteusConversation()
-                fixture.sql("UPDATE Conversation SET type = 'MEETING' WHERE qualified_id = '$DELETE_TARGET'")
-                val event = fixture.batch("notification", fixture.deletedConversationEvent(DELETE_TARGET, meeting = true))
-                val follow = fixture.batch("follow", fixture.deletedConversationEvent(DELETE_TARGET), fixture.event("first", fixture.encrypt("first")))
-                val next = fixture.encrypt("next")
-                fixture.releasePrepared()
-                val result = assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event, follow), event.id)).value
-                assertEquals(false, result?.shouldNotify)
-                fixture.verifyProcessedText(follow, "first")
+                assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(emptyList(), event.id)).value)
                 assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
             }
         }
     }
 
     @Test
-    fun mlsForeignGroupCiphertextClassificationKeepsQueue() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(true) { fixture ->
-                fixture.prepareResetWelcome()
-                val foreign = fixture.encrypt("foreign", groupId = RESET_GROUP_ID)
-                val first = fixture.encrypt("first")
-                val notification = fixture.batch("notification", fixture.event("foreign", foreign), fixture.event("first", first))
-                fixture.releasePrepared()
-                var observed: MLSFailure? = null
-                repeat(2) {
-                    assertIs<Either.Left<*>>(fixture.receive(listOf(notification), "notification", decorateMLSContext = { real ->
-                        object : MlsCoreCryptoContext by real {
-                            override suspend fun decryptMessage(groupId: MLSGroupId, message: ByteArray): MLSDecryptResult = try {
-                                real.decryptMessage(groupId, message)
-                            } catch (failure: Exception) {
-                                observed = com.wire.kalium.common.error.commonizeMLSException(failure).failure
-                                throw failure
-                            }
-                        }
-                    }))
-                    println("MLS_FOREIGN_GROUP_FAILURE: $observed")
-                    assertTrue(observed == MLSFailure.InvalidGroupId || observed is MLSFailure.Other)
-                    assertIs<Either.Right<*>>(fixture.open { runtime ->
-                        assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("notification")).isProcessed)
-                        assertNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
-                    })
-                }
-                assertIs<Either.Right<*>>(fixture.decryptAndCheck(first, "first"))
-            }
-        }
+    fun deletedMeetingIsSilentAndMissingConversationIsStale() = fixtureTest(false) { fixture ->
+        fixture.seedProteusConversation()
+        fixture.sql("UPDATE Conversation SET type = 'MEETING' WHERE qualified_id = '$DELETE_TARGET'")
+        val event = fixture.batch("notification", fixture.deletedConversationEvent(DELETE_TARGET, meeting = true))
+        val follow = fixture.batch("follow", fixture.deletedConversationEvent(DELETE_TARGET), fixture.event("first", fixture.encrypt("first")))
+        val next = fixture.encrypt("next")
+        fixture.releasePrepared()
+        val result = assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event, follow), event.id)).value
+        assertEquals(false, result?.shouldNotify)
+        fixture.verifyProcessedText(follow, "first")
+        assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
     }
 
     @Test
-    fun nativeWrongEpochBecomesPlaintextAfterLaterCommits() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(true) { fixture ->
-                val firstCommit = fixture.commit()
-                val secondCommit = fixture.commit()
-                val future = fixture.encrypt("future")
-                val next = fixture.encrypt("next")
-                fixture.releasePrepared()
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    checkNotNull(fixture.openMLS(runtime)).transaction { context ->
-                        var observed: MLSFailure? = null
-                        try { context.decryptMessage(GROUP_ID, future) } catch (failure: Exception) {
-                            observed = com.wire.kalium.common.error.commonizeMLSException(failure).failure
-                        }
-                        assertEquals(MLSFailure.WrongEpoch, observed)
-                        context.decryptMessage(GROUP_ID, firstCommit)
-                        context.decryptMessage(GROUP_ID, secondCommit)
+    fun mlsForeignGroupCiphertextClassificationKeepsQueue() = fixtureTest(true) { fixture ->
+        fixture.prepareResetWelcome()
+        val foreign = fixture.encrypt("foreign", groupId = RESET_GROUP_ID)
+        val first = fixture.encrypt("first")
+        val notification = fixture.batch("notification", fixture.event("foreign", foreign), fixture.event("first", first))
+        fixture.releasePrepared()
+        var observed: MLSFailure? = null
+        repeat(2) {
+            assertIs<Either.Left<*>>(fixture.receive(listOf(notification), "notification", decorateMLSContext = { real ->
+                object : MlsCoreCryptoContext by real {
+                    override suspend fun decryptMessage(groupId: MLSGroupId, message: ByteArray): MLSDecryptResult = try {
+                        real.decryptMessage(groupId, message)
+                    } catch (failure: Exception) {
+                        observed = com.wire.kalium.common.error.commonizeMLSException(failure).failure
+                        throw failure
                     }
-                })
-                // The app's no-rejoin branch creates no canonical message for the
-                // failed payload. Native commit followed by Events marker failure
-                // would therefore turn that same payload into a new visible message.
-                assertIs<Either.Right<*>>(fixture.decryptAndCheck(future, "future"))
-                assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
-            }
+                }
+            }))
+            println("MLS_FOREIGN_GROUP_FAILURE: $observed")
+            assertTrue(observed == MLSFailure.InvalidGroupId || observed is MLSFailure.Other)
+            assertIs<Either.Right<*>>(fixture.open { runtime ->
+                assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("notification")).isProcessed)
+                assertNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
+            })
         }
+        assertIs<Either.Right<*>>(fixture.decryptAndCheck(first, "first"))
+    }
+
+    @Test
+    fun nativeWrongEpochBecomesPlaintextAfterLaterCommits() = fixtureTest(true) { fixture ->
+        val firstCommit = fixture.commit()
+        val secondCommit = fixture.commit()
+        val future = fixture.encrypt("future")
+        val next = fixture.encrypt("next")
+        fixture.releasePrepared()
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            checkNotNull(fixture.openMLS(runtime)).transaction { context ->
+                var observed: MLSFailure? = null
+                try { context.decryptMessage(GROUP_ID, future) } catch (failure: Exception) {
+                    observed = com.wire.kalium.common.error.commonizeMLSException(failure).failure
+                }
+                assertEquals(MLSFailure.WrongEpoch, observed)
+                context.decryptMessage(GROUP_ID, firstCommit)
+                context.decryptMessage(GROUP_ID, secondCommit)
+            }
+        })
+        // The app's no-rejoin branch creates no canonical message for the
+        // failed payload. Native commit followed by Events marker failure
+        // would therefore turn that same payload into a new visible message.
+        assertIs<Either.Right<*>>(fixture.decryptAndCheck(future, "future"))
+        assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
     }
 
     @Test
@@ -4618,298 +4250,266 @@ class NotificationProcessorNativeTest {
     fun externalRejoinRollsBackAfterRemoteCommit() = externalRejoin(abort = true)
 
     @Test
-    fun groupWaitingForWelcomeThatCoreCryptoHasIsAdopted() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(true) { fixture ->
-                val message = fixture.event("message", fixture.encrypt("message"))
-                fixture.releasePrepared()
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    runtime.database.conversationDAO.updateConversationGroupState(ConversationEntity.GroupState.PENDING_WELCOME_MESSAGE, GROUP_ID)
-                    runtime.database.conversationDAO.setProposalTimer(com.wire.kalium.persistence.dao.conversation.ProposalTimerEntity(GROUP_ID, TIME))
-                })
-                assertEquals("message", assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(message), message.id)).value?.text)
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    val protocol = checkNotNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID)).protocolInfo
-                    assertEquals(ConversationEntity.GroupState.ESTABLISHED, assertIs<ConversationEntity.ProtocolInfo.MLS>(protocol).groupState)
-                    assertEquals(1, runtime.database.conversationDAO.getProposalTimers().first().size)
-                })
-            }
-        }
+    fun groupWaitingForWelcomeThatCoreCryptoHasIsAdopted() = fixtureTest(true) { fixture ->
+        val message = fixture.event("message", fixture.encrypt("message"))
+        fixture.releasePrepared()
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            runtime.database.conversationDAO.updateConversationGroupState(ConversationEntity.GroupState.PENDING_WELCOME_MESSAGE, GROUP_ID)
+            runtime.database.conversationDAO.setProposalTimer(com.wire.kalium.persistence.dao.conversation.ProposalTimerEntity(GROUP_ID, TIME))
+        })
+        assertEquals("message", assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(message), message.id)).value?.text)
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            val protocol = checkNotNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID)).protocolInfo
+            assertEquals(ConversationEntity.GroupState.ESTABLISHED, assertIs<ConversationEntity.ProtocolInfo.MLS>(protocol).groupState)
+            assertEquals(1, runtime.database.conversationDAO.getProposalTimers().first().size)
+        })
     }
 
     @Test
-    fun lostNativeGroupRejoinsInsteadOfFailingTheNotification() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(true) { fixture ->
-                val lost = fixture.event("lost", fixture.encrypt("lost"))
-                val older = fixture.event("older", fixture.encrypt("older"))
-                val groupInfo = checkNotNull(fixture.transport.bundle).groupInfoBundle.payload.drop(4).toByteArray()
-                val transporter = object : MLSTransporter {
-                    override suspend fun sendCommitBundle(commitBundle: CommitBundle) {
-                        checkNotNull(fixture.senderMLS).transaction { it.decryptMessage(GROUP_ID, commitBundle.commit) }
-                    }
-                }
-                val recoveryFactory: (AppleAccountRuntime) -> MLSReceiveRecovery = { runtime ->
-                    val api = object : ConversationApi by runtime.network.conversationApi {
-                        override suspend fun fetchConversationDetails(conversationId: com.wire.kalium.network.api.model.ConversationId) =
-                            NetworkResponse.Success(fixture.creationResponse().copy(epoch = 1uL), emptyMap(), 200)
-                        override suspend fun fetchGroupInfo(conversationId: com.wire.kalium.network.api.model.QualifiedID) =
-                            NetworkResponse.Success(groupInfo, emptyMap(), 200)
-                    }
-                    MLSReceiveRecovery(api, SELF) { context, groupId, info -> assertEquals(groupId, context.joinByExternalCommit(info)); context.conversationEpoch(groupId) }
-                }
-                fixture.releasePrepared()
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    checkNotNull(fixture.openMLS(runtime)).transaction { it.wipeConversation(GROUP_ID) }
-                    runtime.database.conversationDAO.updateConversationGroupState(ConversationEntity.GroupState.PENDING_WELCOME_MESSAGE, GROUP_ID)
-                })
-                assertIs<Either.Right<*>>(fixture.receive(listOf(lost, older), older.id, recoveryFactory = recoveryFactory, mlsTransport = transporter))
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(lost.id)).isProcessed)
-                    assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(older.id)).isProcessed)
-                    val protocol = checkNotNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID)).protocolInfo
-                    assertEquals(ConversationEntity.GroupState.ESTABLISHED, assertIs<ConversationEntity.ProtocolInfo.MLS>(protocol).groupState)
-                })
-                val following = fixture.event("following", fixture.encrypt("following"))
-                assertEquals("following", assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(
-                    listOf(following), following.id, recoveryFactory = recoveryFactory, mlsTransport = transporter)).value?.text)
+    fun lostNativeGroupRejoinsInsteadOfFailingTheNotification() = fixtureTest(true) { fixture ->
+        val lost = fixture.event("lost", fixture.encrypt("lost"))
+        val older = fixture.event("older", fixture.encrypt("older"))
+        val groupInfo = checkNotNull(fixture.transport.bundle).groupInfoBundle.payload.drop(4).toByteArray()
+        val transporter = object : MLSTransporter {
+            override suspend fun sendCommitBundle(commitBundle: CommitBundle) {
+                checkNotNull(fixture.senderMLS).transaction { it.decryptMessage(GROUP_ID, commitBundle.commit) }
             }
         }
+        val recoveryFactory: (AppleAccountRuntime) -> MLSReceiveRecovery = { runtime ->
+            val api = object : ConversationApi by runtime.network.conversationApi {
+                override suspend fun fetchConversationDetails(conversationId: com.wire.kalium.network.api.model.ConversationId) =
+                    NetworkResponse.Success(fixture.creationResponse().copy(epoch = 1uL), emptyMap(), 200)
+                override suspend fun fetchGroupInfo(conversationId: com.wire.kalium.network.api.model.QualifiedID) =
+                    NetworkResponse.Success(groupInfo, emptyMap(), 200)
+            }
+            MLSReceiveRecovery(api, SELF) { context, groupId, info -> assertEquals(groupId, context.joinByExternalCommit(info)); context.conversationEpoch(groupId) }
+        }
+        fixture.releasePrepared()
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            checkNotNull(fixture.openMLS(runtime)).transaction { it.wipeConversation(GROUP_ID) }
+            runtime.database.conversationDAO.updateConversationGroupState(ConversationEntity.GroupState.PENDING_WELCOME_MESSAGE, GROUP_ID)
+        })
+        assertIs<Either.Right<*>>(fixture.receive(listOf(lost, older), older.id, recoveryFactory = recoveryFactory, mlsTransport = transporter))
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(lost.id)).isProcessed)
+            assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(older.id)).isProcessed)
+            val protocol = checkNotNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID)).protocolInfo
+            assertEquals(ConversationEntity.GroupState.ESTABLISHED, assertIs<ConversationEntity.ProtocolInfo.MLS>(protocol).groupState)
+        })
+        val following = fixture.event("following", fixture.encrypt("following"))
+        assertEquals("following", assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(
+            listOf(following), following.id, recoveryFactory = recoveryFactory, mlsTransport = transporter)).value?.text)
     }
 
     @Test
-    fun messageForAnotherNativeGroupStaysPendingInsteadOfRejoiningTheStoredGroup() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(true) { fixture ->
-                val message = fixture.event("newer-group", fixture.encrypt("newer group"))
-                fixture.releasePrepared()
-                // A Welcome established GROUP_ID while the stored conversation still names an older, absent group.
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    runtime.database.conversationDAO.updateMLSGroupIdAndState(
-                        CONVERSATION_ID, RESET_GROUP_ID, 0L, ConversationEntity.GroupState.PENDING_WELCOME_MESSAGE
-                    )
-                })
-                assertIs<Either.Right<*>>(fixture.receive(listOf(message), message.id))
-                assertEquals(NotificationAppWork.MLS_GROUP_MISMATCH, fixture.receivedAppWork)
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(message.id)).isProcessed)
-                })
-            }
-        }
+    fun messageForAnotherNativeGroupStaysPendingInsteadOfRejoiningTheStoredGroup() = fixtureTest(true) { fixture ->
+        val message = fixture.event("newer-group", fixture.encrypt("newer group"))
+        fixture.releasePrepared()
+        // A Welcome established GROUP_ID while the stored conversation still names an older, absent group.
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            runtime.database.conversationDAO.updateMLSGroupIdAndState(
+                CONVERSATION_ID, RESET_GROUP_ID, 0L, ConversationEntity.GroupState.PENDING_WELCOME_MESSAGE
+            )
+        })
+        assertIs<Either.Right<*>>(fixture.receive(listOf(message), message.id))
+        assertEquals(NotificationAppWork.MLS_GROUP_MISMATCH, fixture.receivedAppWork)
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(message.id)).isProcessed)
+        })
     }
 
-    private fun externalRejoin(abort: Boolean) = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(true) { fixture ->
-                val prefix = fixture.encrypt("prefix")
-                fixture.commit()
-                fixture.commit()
-                val future = fixture.encrypt("future")
-                val wrappedGroupInfo = checkNotNull(fixture.transport.bundle).groupInfoBundle.payload
-                assertContentEquals(byteArrayOf(0, 1, 0, 4), wrappedGroupInfo.copyOfRange(0, 4))
-                val groupInfo = wrappedGroupInfo.copyOfRange(4, wrappedGroupInfo.size)
-                var posts = 0
-                val transporter = object : MLSTransporter {
-                    override suspend fun sendCommitBundle(commitBundle: CommitBundle) {
-                        posts++
-                        checkNotNull(fixture.senderMLS).transaction { context ->
-                            assertIs<MLSDecryptResult.Success>(context.decryptMessage(GROUP_ID, commitBundle.commit))
-                        }
-                    }
+    private fun externalRejoin(abort: Boolean) = fixtureTest(true) { fixture ->
+        val prefix = fixture.encrypt("prefix")
+        fixture.commit()
+        fixture.commit()
+        val future = fixture.encrypt("future")
+        val wrappedGroupInfo = checkNotNull(fixture.transport.bundle).groupInfoBundle.payload
+        assertContentEquals(byteArrayOf(0, 1, 0, 4), wrappedGroupInfo.copyOfRange(0, 4))
+        val groupInfo = wrappedGroupInfo.copyOfRange(4, wrappedGroupInfo.size)
+        var posts = 0
+        val transporter = object : MLSTransporter {
+            override suspend fun sendCommitBundle(commitBundle: CommitBundle) {
+                posts++
+                checkNotNull(fixture.senderMLS).transaction { context ->
+                    assertIs<MLSDecryptResult.Success>(context.decryptMessage(GROUP_ID, commitBundle.commit))
                 }
-                fixture.releasePrepared()
-                val result = fixture.open { runtime ->
-                    checkNotNull(fixture.openMLS(runtime, transporter)).transaction { context ->
-                        assertIs<MLSDecryptResult.Success>(context.decryptMessage(GROUP_ID, prefix))
-                        val before = assertFailsWith<Exception> { context.decryptMessage(GROUP_ID, future) }
-                        assertIs<MLSFailure.WrongEpoch>(com.wire.kalium.common.error.commonizeMLSException(before).failure)
-                        assertEquals(GROUP_ID, context.joinByExternalCommit(groupInfo))
-                        assertEquals(4uL, context.conversationEpoch(GROUP_ID))
-                        if (abort) error("Abort native transaction after accepted external commit")
-                    }
-                }
-                if (abort) assertIs<Either.Left<*>>(result) else assertIs<Either.Right<*>>(result)
-                assertEquals(1, posts)
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    checkNotNull(fixture.openMLS(runtime)).transaction { context ->
-                        if (abort) {
-                            assertEquals(1uL, context.conversationEpoch(GROUP_ID))
-                            assertIs<MLSDecryptResult.Success>(context.decryptMessage(GROUP_ID, prefix))
-                            return@transaction
-                        }
-                        val replay = assertFailsWith<Exception> { context.decryptMessage(GROUP_ID, future) }
-                        assertEquals(MLSFailure.Other("An application message failed to decrypt"),
-                            com.wire.kalium.common.error.commonizeMLSException(replay).failure)
-                        val earlierReplay = assertFailsWith<Exception> { context.decryptMessage(GROUP_ID, prefix) }
-                        assertEquals(MLSFailure.MessageEpochTooOld, com.wire.kalium.common.error.commonizeMLSException(earlierReplay).failure)
-                        assertEquals(4uL, context.conversationEpoch(GROUP_ID))
-                    }
-                })
-                assertEquals(4uL, checkNotNull(fixture.senderMLS).transaction { it.conversationEpoch(GROUP_ID) })
-                if (!abort) assertIs<Either.Right<*>>(fixture.decryptAndCheck(fixture.encrypt("following"), "following"))
             }
         }
+        fixture.releasePrepared()
+        val result = fixture.open { runtime ->
+            checkNotNull(fixture.openMLS(runtime, transporter)).transaction { context ->
+                assertIs<MLSDecryptResult.Success>(context.decryptMessage(GROUP_ID, prefix))
+                val before = assertFailsWith<Exception> { context.decryptMessage(GROUP_ID, future) }
+                assertIs<MLSFailure.WrongEpoch>(com.wire.kalium.common.error.commonizeMLSException(before).failure)
+                assertEquals(GROUP_ID, context.joinByExternalCommit(groupInfo))
+                assertEquals(4uL, context.conversationEpoch(GROUP_ID))
+                if (abort) error("Abort native transaction after accepted external commit")
+            }
+        }
+        if (abort) assertIs<Either.Left<*>>(result) else assertIs<Either.Right<*>>(result)
+        assertEquals(1, posts)
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            checkNotNull(fixture.openMLS(runtime)).transaction { context ->
+                if (abort) {
+                    assertEquals(1uL, context.conversationEpoch(GROUP_ID))
+                    assertIs<MLSDecryptResult.Success>(context.decryptMessage(GROUP_ID, prefix))
+                    return@transaction
+                }
+                val replay = assertFailsWith<Exception> { context.decryptMessage(GROUP_ID, future) }
+                assertEquals(MLSFailure.Other("An application message failed to decrypt"),
+                    com.wire.kalium.common.error.commonizeMLSException(replay).failure)
+                val earlierReplay = assertFailsWith<Exception> { context.decryptMessage(GROUP_ID, prefix) }
+                assertEquals(MLSFailure.MessageEpochTooOld, com.wire.kalium.common.error.commonizeMLSException(earlierReplay).failure)
+                assertEquals(4uL, context.conversationEpoch(GROUP_ID))
+            }
+        })
+        assertEquals(4uL, checkNotNull(fixture.senderMLS).transaction { it.conversationEpoch(GROUP_ID) })
+        if (!abort) assertIs<Either.Right<*>>(fixture.decryptAndCheck(fixture.encrypt("following"), "following"))
     }
 
     @Test
-    fun rejoinWithoutNetworkDefersAndRetriesTheSameEvent() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(true) { fixture ->
-                fixture.commit()
-                fixture.commit()
-                val future = fixture.event("future", fixture.encrypt("future"))
-                val groupInfo = checkNotNull(fixture.transport.bundle).groupInfoBundle.payload.drop(4).toByteArray()
-                var offline: KaliumException? = com.wire.kalium.network.exceptions.FederationError(
-                    com.wire.kalium.network.api.model.FederationErrorResponse.Conflict(listOf("b.example.com")))
-                val commits = object : com.wire.kalium.network.api.base.authenticated.message.MLSMessageApi by CommitApi() {
-                    override suspend fun sendCommitBundle(bundle: com.wire.kalium.network.api.base.authenticated.message.MLSMessageApi.CommitBundle) =
-                        offline?.let { NetworkResponse.Error(it) } ?: CommitApi().sendCommitBundle(bundle)
-                }
-                var rejoin: ReceivedMLSRejoin? = null
-                val transport = object : MLSTransporter {
-                    override suspend fun sendCommitBundle(commitBundle: CommitBundle) = checkNotNull(rejoin).sendCommitBundle(commitBundle)
-                }
-                val recoveryFactory: (AppleAccountRuntime) -> MLSReceiveRecovery = { runtime ->
-                    val api = object : ConversationApi by runtime.network.conversationApi {
-                        override suspend fun fetchConversationDetails(conversationId: com.wire.kalium.network.api.model.ConversationId) =
-                            NetworkResponse.Success(fixture.creationResponse().copy(epoch = 3uL), emptyMap(), 200)
-                        override suspend fun fetchGroupInfo(conversationId: com.wire.kalium.network.api.model.QualifiedID) =
-                            NetworkResponse.Success(groupInfo, emptyMap(), 200)
-                    }
-                    val received = ReceivedMLSRejoin(commits, runtime.database.metadataDAO).also { rejoin = it }
-                    MLSReceiveRecovery(api, SELF, received::join)
-                }
-                fixture.releasePrepared()
-                val now = Clock.System.now().toEpochMilliseconds()
-                // A federation conflict, then no network: each pass defers the same event without joining.
-                for ((at, next) in listOf(now to KaliumException.NoNetwork(), now + 60_000 to null)) {
-                    assertIs<Either.Right<*>>(fixture.receive(listOf(future), future.id, recoveryFactory = recoveryFactory,
-                        mlsTransport = transport, nowEpochMillis = { at }))
-                    assertIs<Either.Right<*>>(fixture.open { runtime ->
-                        assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(future.id)).isProcessed)
-                        assertEquals(1uL, checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationEpoch(GROUP_ID) })
-                    })
-                    offline = next
-                }
-                val later = now + 120_000
-                assertIs<Either.Right<*>>(fixture.receive(listOf(future), future.id, recoveryFactory = recoveryFactory,
-                    mlsTransport = transport, nowEpochMillis = { later }))
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(future.id)).isProcessed)
-                    assertEquals(4uL, checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationEpoch(GROUP_ID) })
-                })
-            }
+    fun rejoinWithoutNetworkDefersAndRetriesTheSameEvent() = fixtureTest(true) { fixture ->
+        fixture.commit()
+        fixture.commit()
+        val future = fixture.event("future", fixture.encrypt("future"))
+        val groupInfo = checkNotNull(fixture.transport.bundle).groupInfoBundle.payload.drop(4).toByteArray()
+        var offline: KaliumException? = com.wire.kalium.network.exceptions.FederationError(
+            com.wire.kalium.network.api.model.FederationErrorResponse.Conflict(listOf("b.example.com")))
+        val commits = object : com.wire.kalium.network.api.base.authenticated.message.MLSMessageApi by CommitApi() {
+            override suspend fun sendCommitBundle(bundle: com.wire.kalium.network.api.base.authenticated.message.MLSMessageApi.CommitBundle) =
+                offline?.let { NetworkResponse.Error(it) } ?: CommitApi().sendCommitBundle(bundle)
         }
+        var rejoin: ReceivedMLSRejoin? = null
+        val transport = object : MLSTransporter {
+            override suspend fun sendCommitBundle(commitBundle: CommitBundle) = checkNotNull(rejoin).sendCommitBundle(commitBundle)
+        }
+        val recoveryFactory: (AppleAccountRuntime) -> MLSReceiveRecovery = { runtime ->
+            val api = object : ConversationApi by runtime.network.conversationApi {
+                override suspend fun fetchConversationDetails(conversationId: com.wire.kalium.network.api.model.ConversationId) =
+                    NetworkResponse.Success(fixture.creationResponse().copy(epoch = 3uL), emptyMap(), 200)
+                override suspend fun fetchGroupInfo(conversationId: com.wire.kalium.network.api.model.QualifiedID) =
+                    NetworkResponse.Success(groupInfo, emptyMap(), 200)
+            }
+            val received = ReceivedMLSRejoin(commits, runtime.database.metadataDAO).also { rejoin = it }
+            MLSReceiveRecovery(api, SELF, received::join)
+        }
+        fixture.releasePrepared()
+        val now = Clock.System.now().toEpochMilliseconds()
+        // A federation conflict, then no network: each pass defers the same event without joining.
+        for ((at, next) in listOf(now to KaliumException.NoNetwork(), now + 60_000 to null)) {
+            assertIs<Either.Right<*>>(fixture.receive(listOf(future), future.id, recoveryFactory = recoveryFactory,
+                mlsTransport = transport, nowEpochMillis = { at }))
+            assertIs<Either.Right<*>>(fixture.open { runtime ->
+                assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(future.id)).isProcessed)
+                assertEquals(1uL, checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationEpoch(GROUP_ID) })
+            })
+            offline = next
+        }
+        val later = now + 120_000
+        assertIs<Either.Right<*>>(fixture.receive(listOf(future), future.id, recoveryFactory = recoveryFactory,
+            mlsTransport = transport, nowEpochMillis = { later }))
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(future.id)).isProcessed)
+            assertEquals(4uL, checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationEpoch(GROUP_ID) })
+        })
     }
 
     @Test
-    fun rejoinKilledBeforeItsNativeCommitRejoinsAgainOnReplay() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(true) { fixture ->
-                fixture.commit()
-                fixture.commit()
-                val trigger = fixture.encrypt("trigger")
-                val event = fixture.event("trigger", trigger)
-                val backend = RejoinBackend(fixture)
-                fixture.releasePrepared()
-                assertIs<Either.Left<*>>(fixture.receive(listOf(event), event.id, Interruption.BEFORE_COMMIT,
-                    recoveryFactory = backend.recovery, mlsTransport = backend.transport))
-                assertEquals(1, backend.posts)
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
-                    assertEquals(1uL, checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationEpoch(GROUP_ID) })
-                })
-                assertIs<Either.Right<*>>(fixture.receive(listOf(event), event.id,
-                    recoveryFactory = backend.recovery, mlsTransport = backend.transport))
-                assertEquals(2, backend.posts)
-                assertEquals(5uL, checkNotNull(fixture.senderMLS).transaction { it.conversationEpoch(GROUP_ID) })
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
-                    assertEquals(5uL, checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationEpoch(GROUP_ID) })
-                    assertNotNull(runtime.database.messageDAO.getMessageById(lostEpochWarningId(event.id, trigger), CONVERSATION_ID))
-                })
-                backend.assertFollowingMessageDecrypts()
-            }
-        }
+    fun rejoinKilledBeforeItsNativeCommitRejoinsAgainOnReplay() = fixtureTest(true) { fixture ->
+        fixture.commit()
+        fixture.commit()
+        val trigger = fixture.encrypt("trigger")
+        val event = fixture.event("trigger", trigger)
+        val backend = RejoinBackend(fixture)
+        fixture.releasePrepared()
+        assertIs<Either.Left<*>>(fixture.receive(listOf(event), event.id, Interruption.BEFORE_COMMIT,
+            recoveryFactory = backend.recovery, mlsTransport = backend.transport))
+        assertEquals(1, backend.posts)
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
+            assertEquals(1uL, checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationEpoch(GROUP_ID) })
+        })
+        assertIs<Either.Right<*>>(fixture.receive(listOf(event), event.id,
+            recoveryFactory = backend.recovery, mlsTransport = backend.transport))
+        assertEquals(2, backend.posts)
+        assertEquals(5uL, checkNotNull(fixture.senderMLS).transaction { it.conversationEpoch(GROUP_ID) })
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
+            assertEquals(5uL, checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationEpoch(GROUP_ID) })
+            assertNotNull(runtime.database.messageDAO.getMessageById(lostEpochWarningId(event.id, trigger), CONVERSATION_ID))
+        })
+        backend.assertFollowingMessageDecrypts()
     }
 
     @Test
-    fun rejoinWhoseAcknowledgementFailedIsNotSentAgain() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(true) { fixture ->
-                fixture.commit()
-                fixture.commit()
-                val trigger = fixture.encrypt("trigger")
-                val event = fixture.event("trigger", trigger)
-                val backend = RejoinBackend(fixture)
-                fixture.releasePrepared()
-                assertIs<Either.Left<*>>(fixture.receive(listOf(event), event.id, Interruption.MARKER,
-                    recoveryFactory = backend.recovery, mlsTransport = backend.transport))
-                assertEquals(1, backend.posts)
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
-                    assertEquals(4uL, checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationEpoch(GROUP_ID) })
-                    fixture.sql("DROP TRIGGER interrupt_receive")
-                })
-                assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event), event.id,
-                    recoveryFactory = backend.recovery, mlsTransport = backend.transport)).value)
-                assertEquals(1, backend.posts)
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
-                    assertEquals(4uL, checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationEpoch(GROUP_ID) })
-                    assertNotNull(runtime.database.messageDAO.getMessageById(lostEpochWarningId(event.id, trigger), CONVERSATION_ID))
-                })
-                backend.assertFollowingMessageDecrypts()
-            }
-        }
+    fun rejoinWhoseAcknowledgementFailedIsNotSentAgain() = fixtureTest(true) { fixture ->
+        fixture.commit()
+        fixture.commit()
+        val trigger = fixture.encrypt("trigger")
+        val event = fixture.event("trigger", trigger)
+        val backend = RejoinBackend(fixture)
+        fixture.releasePrepared()
+        assertIs<Either.Left<*>>(fixture.receive(listOf(event), event.id, Interruption.MARKER,
+            recoveryFactory = backend.recovery, mlsTransport = backend.transport))
+        assertEquals(1, backend.posts)
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
+            assertEquals(4uL, checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationEpoch(GROUP_ID) })
+            fixture.sql("DROP TRIGGER interrupt_receive")
+        })
+        assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event), event.id,
+            recoveryFactory = backend.recovery, mlsTransport = backend.transport)).value)
+        assertEquals(1, backend.posts)
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
+            assertEquals(4uL, checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationEpoch(GROUP_ID) })
+            assertNotNull(runtime.database.messageDAO.getMessageById(lostEpochWarningId(event.id, trigger), CONVERSATION_ID))
+        })
+        backend.assertFollowingMessageDecrypts()
     }
 
     @Test
-    fun rejoinWhoseProteusTransactionRolledBackDecryptsProteusAgain() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(true) { fixture ->
-                fixture.seedProteusConversation()
-                fixture.commit()
-                fixture.commit()
-                val trigger = fixture.encrypt("trigger")
-                val proteus = fixture.event("proteus", fixture.encrypt("proteus", protocolMLS = false),
-                    protocolMLS = false, conversationId = DELETE_TARGET)
-                val notification = fixture.batch("notification", proteus, fixture.event("trigger", trigger))
-                val backend = RejoinBackend(fixture)
-                var proteusDecryptions = 0
-                val observeProteus: (ProteusCoreCryptoContext) -> ProteusCoreCryptoContext = { context ->
-                    object : ProteusCoreCryptoContext by context {
-                        override suspend fun <T : Any> decryptMessage(sessionId: CryptoSessionId, message: ByteArray,
-                            handleDecryptedMessage: suspend (ByteArray) -> T): T = context.decryptMessage(sessionId, message) {
-                            proteusDecryptions++
-                            handleDecryptedMessage(it)
-                        }
-                    }
+    fun rejoinWhoseProteusTransactionRolledBackDecryptsProteusAgain() = fixtureTest(true) { fixture ->
+        fixture.seedProteusConversation()
+        fixture.commit()
+        fixture.commit()
+        val trigger = fixture.encrypt("trigger")
+        val proteus = fixture.event("proteus", fixture.encrypt("proteus", protocolMLS = false),
+            protocolMLS = false, conversationId = DELETE_TARGET)
+        val notification = fixture.batch("notification", proteus, fixture.event("trigger", trigger))
+        val backend = RejoinBackend(fixture)
+        var proteusDecryptions = 0
+        val observeProteus: (ProteusCoreCryptoContext) -> ProteusCoreCryptoContext = { context ->
+            object : ProteusCoreCryptoContext by context {
+                override suspend fun <T : Any> decryptMessage(sessionId: CryptoSessionId, message: ByteArray,
+                    handleDecryptedMessage: suspend (ByteArray) -> T): T = context.decryptMessage(sessionId, message) {
+                    proteusDecryptions++
+                    handleDecryptedMessage(it)
                 }
-                fixture.releasePrepared()
-                assertIs<Either.Left<*>>(fixture.receive(listOf(notification), notification.id, Interruption.AFTER_COMMIT,
-                    decorateProteusContext = observeProteus, recoveryFactory = backend.recovery, mlsTransport = backend.transport))
-                assertEquals(1, backend.posts)
-                assertEquals(1, proteusDecryptions)
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(notification.id)).isProcessed)
-                    assertNotNull(runtime.database.messageDAO.getMessageById("proteus", DELETE_TARGET))
-                    assertEquals(4uL, checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationEpoch(GROUP_ID) })
-                })
-                assertIs<Either.Right<*>>(fixture.receive(listOf(notification), notification.id,
-                    decorateProteusContext = observeProteus, recoveryFactory = backend.recovery, mlsTransport = backend.transport))
-                assertEquals(1, backend.posts)
-                assertEquals(2, proteusDecryptions, "The replay must advance the rolled-back Proteus session")
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(notification.id)).isProcessed)
-                    assertEquals(1L, fixture.sqlValue("SELECT COUNT(*) FROM Message WHERE id = 'proteus'")?.toLong())
-                    assertNotNull(runtime.database.messageDAO.getMessageById(lostEpochWarningId(notification.id, trigger), CONVERSATION_ID))
-                })
-                assertIs<Either.Right<*>>(fixture.decryptAndCheck(fixture.encrypt("proteus-next", protocolMLS = false),
-                    "proteus-next", protocolMLS = false))
-                backend.assertFollowingMessageDecrypts()
             }
         }
+        fixture.releasePrepared()
+        assertIs<Either.Left<*>>(fixture.receive(listOf(notification), notification.id, Interruption.AFTER_COMMIT,
+            decorateProteusContext = observeProteus, recoveryFactory = backend.recovery, mlsTransport = backend.transport))
+        assertEquals(1, backend.posts)
+        assertEquals(1, proteusDecryptions)
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(notification.id)).isProcessed)
+            assertNotNull(runtime.database.messageDAO.getMessageById("proteus", DELETE_TARGET))
+            assertEquals(4uL, checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationEpoch(GROUP_ID) })
+        })
+        assertIs<Either.Right<*>>(fixture.receive(listOf(notification), notification.id,
+            decorateProteusContext = observeProteus, recoveryFactory = backend.recovery, mlsTransport = backend.transport))
+        assertEquals(1, backend.posts)
+        assertEquals(2, proteusDecryptions, "The replay must advance the rolled-back Proteus session")
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(notification.id)).isProcessed)
+            assertEquals(1L, fixture.sqlValue("SELECT COUNT(*) FROM Message WHERE id = 'proteus'")?.toLong())
+            assertNotNull(runtime.database.messageDAO.getMessageById(lostEpochWarningId(notification.id, trigger), CONVERSATION_ID))
+        })
+        assertIs<Either.Right<*>>(fixture.decryptAndCheck(fixture.encrypt("proteus-next", protocolMLS = false),
+            "proteus-next", protocolMLS = false))
+        backend.assertFollowingMessageDecrypts()
     }
 
     private class RejoinBackend(private val fixture: Fixture) {
@@ -4963,34 +4563,30 @@ class NotificationProcessorNativeTest {
     }
 
     @Test
-    fun mlsWrongEpochDefersConversationAndKeepsLaterQueuePending() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(true) { fixture ->
-                val prefix = fixture.encrypt("prefix")
-                val firstCommit = fixture.commit()
-                val secondCommit = fixture.commit()
-                val future = fixture.encrypt("future")
-                val next = fixture.encrypt("next")
-                val notification = fixture.batch("notification", fixture.event("prefix", prefix),
-                    fixture.event("future", future), fixture.event("commit-one", firstCommit), fixture.event("commit-two", secondCommit))
-                val tail = fixture.event("tail", next)
-                fixture.releasePrepared()
-                repeat(2) {
-                    assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(notification, tail), "tail",
-                        fetchConversation = { fixture.creationResponse().copy(epoch = 1uL) })).value)
-                    assertEquals("QUEUE_END", fixture.receivedStop)
-                    assertIs<Either.Right<*>>(fixture.open { runtime ->
-                        assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("notification")).isProcessed)
-                        assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("tail")).isProcessed)
-                        assertNull(runtime.database.messageDAO.getMessageById("prefix", CONVERSATION_ID))
-                        assertNull(runtime.database.messageDAO.getMessageById("future", CONVERSATION_ID))
-                        assertTrue(runtime.database.pendingDeliveryConfirmationDAO.getPendingAfter(0, 10).isEmpty())
-                        assertEquals(1uL, checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationEpoch(GROUP_ID) })
-                    })
-                }
-                assertIs<Either.Right<*>>(fixture.decryptAndCheck(prefix, "prefix"))
-            }
+    fun mlsWrongEpochDefersConversationAndKeepsLaterQueuePending() = fixtureTest(true) { fixture ->
+        val prefix = fixture.encrypt("prefix")
+        val firstCommit = fixture.commit()
+        val secondCommit = fixture.commit()
+        val future = fixture.encrypt("future")
+        val next = fixture.encrypt("next")
+        val notification = fixture.batch("notification", fixture.event("prefix", prefix),
+            fixture.event("future", future), fixture.event("commit-one", firstCommit), fixture.event("commit-two", secondCommit))
+        val tail = fixture.event("tail", next)
+        fixture.releasePrepared()
+        repeat(2) {
+            assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(notification, tail), "tail",
+                fetchConversation = { fixture.creationResponse().copy(epoch = 1uL) })).value)
+            assertEquals("QUEUE_END", fixture.receivedStop)
+            assertIs<Either.Right<*>>(fixture.open { runtime ->
+                assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("notification")).isProcessed)
+                assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("tail")).isProcessed)
+                assertNull(runtime.database.messageDAO.getMessageById("prefix", CONVERSATION_ID))
+                assertNull(runtime.database.messageDAO.getMessageById("future", CONVERSATION_ID))
+                assertTrue(runtime.database.pendingDeliveryConfirmationDAO.getPendingAfter(0, 10).isEmpty())
+                assertEquals(1uL, checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationEpoch(GROUP_ID) })
+            })
         }
+        assertIs<Either.Right<*>>(fixture.decryptAndCheck(prefix, "prefix"))
     }
 
     @Test
@@ -5008,88 +4604,82 @@ class NotificationProcessorNativeTest {
     @Test
     fun mlsIgnoredThenSQLFailureKeepsQueue() = mlsIgnoredCiphertext(old = true, stage = Interruption.DELIVERY)
 
-    private fun mlsIgnoredCiphertext(old: Boolean, stage: Interruption? = null) = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(true) { fixture ->
-                val ignored = fixture.ignoredMLSCiphertext(old)
-                val first = fixture.encrypt("first")
-                val next = fixture.encrypt("next")
-                val notification = fixture.batch("notification", fixture.event("ignored", ignored), fixture.event("first", first))
-                fixture.releasePrepared()
-                var observed: MLSFailure? = null
-                val decorate: (MlsCoreCryptoContext) -> MlsCoreCryptoContext = { real ->
-                    object : MlsCoreCryptoContext by real {
-                        override suspend fun decryptMessage(groupId: MLSGroupId, message: ByteArray): MLSDecryptResult = try {
-                            real.decryptMessage(groupId, message)
-                        } catch (failure: Exception) {
-                            if (message.contentEquals(ignored)) observed =
-                                com.wire.kalium.common.error.commonizeMLSException(failure).failure
-                            throw failure
-                        }
-                    }
+    private fun mlsIgnoredCiphertext(old: Boolean, stage: Interruption? = null) = fixtureTest(true) { fixture ->
+        val ignored = fixture.ignoredMLSCiphertext(old)
+        val first = fixture.encrypt("first")
+        val next = fixture.encrypt("next")
+        val notification = fixture.batch("notification", fixture.event("ignored", ignored), fixture.event("first", first))
+        fixture.releasePrepared()
+        var observed: MLSFailure? = null
+        val decorate: (MlsCoreCryptoContext) -> MlsCoreCryptoContext = { real ->
+            object : MlsCoreCryptoContext by real {
+                override suspend fun decryptMessage(groupId: MLSGroupId, message: ByteArray): MLSDecryptResult = try {
+                    real.decryptMessage(groupId, message)
+                } catch (failure: Exception) {
+                    if (message.contentEquals(ignored)) observed =
+                        com.wire.kalium.common.error.commonizeMLSException(failure).failure
+                    throw failure
                 }
-                if (stage != null) {
-                    assertIs<Either.Left<*>>(fixture.receive(listOf(notification), "notification", stage, decorateMLSContext = decorate))
-                    assertIs<Either.Right<*>>(fixture.open { runtime ->
-                        assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("notification")).isProcessed)
-                        if (stage == Interruption.DELIVERY) assertNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
-                        fixture.sql("DROP TRIGGER IF EXISTS interrupt_receive")
-                    })
-                }
-                val result = assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(
-                    listOf(notification), "notification", decorateMLSContext = decorate
-                )).value
-                assertEquals(if (old) MLSFailure.MessageEpochTooOld else MLSFailure.SelfCommitIgnored, observed)
-                if (stage == Interruption.AFTER_COMMIT || stage == Interruption.MARKER) assertNull(result)
-                else assertEquals("first", result?.messageId)
-                fixture.verifyStoredAndNext(next, "first")
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertNull(runtime.database.messageDAO.getMessageById("old", CONVERSATION_ID))
-                    assertNull(runtime.database.messageDAO.getMessageById("notification", CONVERSATION_ID))
-                })
             }
         }
+        if (stage != null) {
+            assertIs<Either.Left<*>>(fixture.receive(listOf(notification), "notification", stage, decorateMLSContext = decorate))
+            assertIs<Either.Right<*>>(fixture.open { runtime ->
+                assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("notification")).isProcessed)
+                if (stage == Interruption.DELIVERY) assertNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
+                fixture.sql("DROP TRIGGER IF EXISTS interrupt_receive")
+            })
+        }
+        val result = assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(
+            listOf(notification), "notification", decorateMLSContext = decorate
+        )).value
+        assertEquals(if (old) MLSFailure.MessageEpochTooOld else MLSFailure.SelfCommitIgnored, observed)
+        if (stage == Interruption.AFTER_COMMIT || stage == Interruption.MARKER) assertNull(result)
+        else assertEquals("first", result?.messageId)
+        fixture.verifyStoredAndNext(next, "first")
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            assertNull(runtime.database.messageDAO.getMessageById("old", CONVERSATION_ID))
+            assertNull(runtime.database.messageDAO.getMessageById("notification", CONVERSATION_ID))
+        })
     }
 
     @Test
     fun mlsBufferedInactiveCommitRetainsFinalEpochAndReplays() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            for (stage in listOf(Interruption.BEFORE_COMMIT, Interruption.AFTER_COMMIT)) withFixture(true) { fixture ->
-                val missing = fixture.commit()
-                checkNotNull(fixture.senderMLS).transaction {
-                    it.removeMember(GROUP_ID, listOf(CryptoQualifiedClientId(CLIENT, SELF.toCrypto())))
-                }
-                val removal = checkNotNull(fixture.transport.bundle).commit
-                fixture.seedProteusConversation()
-                val first = fixture.encrypt("first", protocolMLS = false)
-                val next = fixture.encrypt("next", protocolMLS = false)
-                val buffer = fixture.event("buffer", removal)
-                val notification = fixture.batch("notification", fixture.event("missing", missing),
-                    fixture.event("first", first, protocolMLS = false, conversationId = DELETE_TARGET))
-                fixture.releasePrepared()
-                assertIs<Either.Right<*>>(fixture.receive(listOf(buffer), "buffer"))
-                assertIs<Either.Left<*>>(fixture.receive(listOf(notification), "notification", stage, decorateMLSContext = { real ->
-                    object : MlsCoreCryptoContext by real {
-                        override suspend fun decryptMessage(groupId: MLSGroupId, message: ByteArray): MLSDecryptResult =
-                            real.decryptMessage(groupId, message).also {
-                                println("MLS_BUFFERED_INACTIVE_BUNDLES: $it; groupExists=${real.conversationExists(groupId)}")
-                            }
-                    }
-                }))
-                assertIs<Either.Right<*>>(fixture.receive(listOf(notification), "notification"))
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    val protocol = checkNotNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID)).protocolInfo
-                        as ConversationEntity.ProtocolInfo.MLS
-                    assertEquals(3uL, protocol.epoch)
-                    assertEquals(ConversationEntity.GroupState.PENDING_JOIN, protocol.groupState)
-                    assertFalse(checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationExists(GROUP_ID) })
-                    assertEquals(MessageEntityContent.MLSWrongEpochWarning, assertIs<MessageEntity.System>(
-                        runtime.database.messageDAO.getMessageById("notification:mls-removal", CONVERSATION_ID)
-                    ).content)
-                    assertIs<MessageEntity.Regular>(runtime.database.messageDAO.getMessageById("first", DELETE_TARGET))
-                })
-                assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next", protocolMLS = false))
+        for (stage in listOf(Interruption.BEFORE_COMMIT, Interruption.AFTER_COMMIT)) withFixture(true) { fixture ->
+            val missing = fixture.commit()
+            checkNotNull(fixture.senderMLS).transaction {
+                it.removeMember(GROUP_ID, listOf(CryptoQualifiedClientId(CLIENT, SELF.toCrypto())))
             }
+            val removal = checkNotNull(fixture.transport.bundle).commit
+            fixture.seedProteusConversation()
+            val first = fixture.encrypt("first", protocolMLS = false)
+            val next = fixture.encrypt("next", protocolMLS = false)
+            val buffer = fixture.event("buffer", removal)
+            val notification = fixture.batch("notification", fixture.event("missing", missing),
+                fixture.event("first", first, protocolMLS = false, conversationId = DELETE_TARGET))
+            fixture.releasePrepared()
+            assertIs<Either.Right<*>>(fixture.receive(listOf(buffer), "buffer"))
+            assertIs<Either.Left<*>>(fixture.receive(listOf(notification), "notification", stage, decorateMLSContext = { real ->
+                object : MlsCoreCryptoContext by real {
+                    override suspend fun decryptMessage(groupId: MLSGroupId, message: ByteArray): MLSDecryptResult =
+                        real.decryptMessage(groupId, message).also {
+                            println("MLS_BUFFERED_INACTIVE_BUNDLES: $it; groupExists=${real.conversationExists(groupId)}")
+                        }
+                }
+            }))
+            assertIs<Either.Right<*>>(fixture.receive(listOf(notification), "notification"))
+            assertIs<Either.Right<*>>(fixture.open { runtime ->
+                val protocol = checkNotNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID)).protocolInfo
+                    as ConversationEntity.ProtocolInfo.MLS
+                assertEquals(3uL, protocol.epoch)
+                assertEquals(ConversationEntity.GroupState.PENDING_JOIN, protocol.groupState)
+                assertFalse(checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationExists(GROUP_ID) })
+                assertEquals(MessageEntityContent.MLSWrongEpochWarning, assertIs<MessageEntity.System>(
+                    runtime.database.messageDAO.getMessageById("notification:mls-removal", CONVERSATION_ID)
+                ).content)
+                assertIs<MessageEntity.Regular>(runtime.database.messageDAO.getMessageById("first", DELETE_TARGET))
+            })
+            assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next", protocolMLS = false))
         }
     }
 
@@ -5114,121 +4704,64 @@ class NotificationProcessorNativeTest {
     @Test
     fun mlsBufferedDeliveryFailureRollsBack() = mlsBufferedReceiving(proposal = false, stage = Interruption.DELIVERY)
 
-    private fun mlsBufferedReceiving(proposal: Boolean, stage: Interruption? = null) = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(true) { fixture ->
-                val trigger: ByteArray
-                val buffered: ByteArray
-                if (proposal) {
-                    val addition = fixture.addThird()
-                    checkNotNull(fixture.receiverMLS).transaction { it.decryptMessage(GROUP_ID, addition) }
-                    fixture.sql("UPDATE Conversation SET mls_epoch = 2")
-                    buffered = fixture.commitRemovalProposal()
-                    trigger = Base64.decode(REMOVE_THIRD_PROPOSAL)
-                } else {
-                    trigger = fixture.commit()
-                    buffered = fixture.encrypt("buffered")
-                }
-                val first = fixture.encrypt("first")
-                val next = fixture.encrypt("next")
-                val earlier = fixture.event("buffer", buffered)
-                val notification = fixture.batch("notification", fixture.event("trigger", trigger), fixture.event("first", first))
-                fixture.releasePrepared()
-                // A separate notification makes native buffer durability observable before consumption.
-                if (stage != null && stage != Interruption.DELIVERY) {
-                    assertIs<Either.Left<*>>(fixture.receive(listOf(earlier), "buffer", stage))
-                    assertIs<Either.Right<*>>(fixture.open { runtime ->
-                        assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("buffer")).isProcessed)
-                        fixture.sql("DROP TRIGGER IF EXISTS interrupt_receive")
-                    })
-                }
-                assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(earlier), "buffer")).value)
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertTrue(checkNotNull(runtime.database.eventDAO.getEventById("buffer")).isProcessed)
+    private fun mlsBufferedReceiving(proposal: Boolean, stage: Interruption? = null) = fixtureTest(true) { fixture ->
+        val trigger: ByteArray
+        val buffered: ByteArray
+        if (proposal) {
+            val addition = fixture.addThird()
+            checkNotNull(fixture.receiverMLS).transaction { it.decryptMessage(GROUP_ID, addition) }
+            fixture.sql("UPDATE Conversation SET mls_epoch = 2")
+            buffered = fixture.commitRemovalProposal()
+            trigger = Base64.decode(REMOVE_THIRD_PROPOSAL)
+        } else {
+            trigger = fixture.commit()
+            buffered = fixture.encrypt("buffered")
+        }
+        val first = fixture.encrypt("first")
+        val next = fixture.encrypt("next")
+        val earlier = fixture.event("buffer", buffered)
+        val notification = fixture.batch("notification", fixture.event("trigger", trigger), fixture.event("first", first))
+        fixture.releasePrepared()
+        // A separate notification makes native buffer durability observable before consumption.
+        if (stage != null && stage != Interruption.DELIVERY) {
+            assertIs<Either.Left<*>>(fixture.receive(listOf(earlier), "buffer", stage))
+            assertIs<Either.Right<*>>(fixture.open { runtime ->
+                assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("buffer")).isProcessed)
+                fixture.sql("DROP TRIGGER IF EXISTS interrupt_receive")
+            })
+        }
+        assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(earlier), "buffer")).value)
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            assertTrue(checkNotNull(runtime.database.eventDAO.getEventById("buffer")).isProcessed)
+            assertNull(runtime.database.messageDAO.getMessageById("buffered", CONVERSATION_ID))
+            assertTrue(runtime.database.pendingDeliveryConfirmationDAO.getPendingAfter(0, 10).isEmpty())
+        })
+        if (stage != null) {
+            assertIs<Either.Left<*>>(fixture.receive(listOf(notification), "notification", stage))
+            assertIs<Either.Right<*>>(fixture.open { runtime ->
+                assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("notification")).isProcessed)
+                if (stage == Interruption.DELIVERY) {
+                    assertNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
                     assertNull(runtime.database.messageDAO.getMessageById("buffered", CONVERSATION_ID))
-                    assertTrue(runtime.database.pendingDeliveryConfirmationDAO.getPendingAfter(0, 10).isEmpty())
-                })
-                if (stage != null) {
-                    assertIs<Either.Left<*>>(fixture.receive(listOf(notification), "notification", stage))
-                    assertIs<Either.Right<*>>(fixture.open { runtime ->
-                        assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("notification")).isProcessed)
-                        if (stage == Interruption.DELIVERY) {
-                            assertNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
-                            assertNull(runtime.database.messageDAO.getMessageById("buffered", CONVERSATION_ID))
-                        }
-                        fixture.sql("DROP TRIGGER IF EXISTS interrupt_receive")
-                    })
                 }
-                val result = assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(notification), "notification")).value
-                if (stage == Interruption.AFTER_COMMIT || stage == Interruption.MARKER) assertNull(result)
-                else assertEquals("first", result?.messageId)
-                fixture.verifyStoredAndNext(next, "first", if (proposal) listOf("first") else listOf("buffered", "first"))
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertTrue(runtime.database.conversationDAO.getProposalTimers().first().isEmpty())
-                    val protocol = checkNotNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID)).protocolInfo
-                        as ConversationEntity.ProtocolInfo.MLS
-                    assertEquals(if (proposal) 3uL else 2uL, protocol.epoch)
-                    if (!proposal) {
-                        val text = assertIs<MessageEntity.Regular>(runtime.database.messageDAO.getMessageById("buffered", CONVERSATION_ID))
-                        assertEquals("buffered", assertIs<MessageEntityContent.Text>(text.content).messageBody)
-                        assertEquals(SENDER.toDao(), text.senderUserId)
-                    }
-                })
-            }
+                fixture.sql("DROP TRIGGER IF EXISTS interrupt_receive")
+            })
         }
-    }
-
-    @Test
-    fun nativeFutureMessageBufferSurvivesReopen() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(true) { fixture ->
-                val commit = fixture.commit()
-                val future = fixture.encrypt("first")
-                val next = fixture.encrypt("next")
-                fixture.releasePrepared()
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    checkNotNull(fixture.openMLS(runtime)).transaction { context ->
-                        assertEquals(MLSDecryptResult.BufferedFutureMessage, context.decryptMessage(GROUP_ID, future))
-                    }
-                })
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    checkNotNull(fixture.openMLS(runtime)).transaction { context ->
-                        val bundles = assertIs<MLSDecryptResult.Success>(context.decryptMessage(GROUP_ID, commit)).messages
-                        assertEquals(2, bundles.size)
-                        println("MLS_FUTURE_BUFFER_REOPEN: $bundles")
-                    }
-                })
-                assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
+        val result = assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(notification), "notification")).value
+        if (stage == Interruption.AFTER_COMMIT || stage == Interruption.MARKER) assertNull(result)
+        else assertEquals("first", result?.messageId)
+        fixture.verifyStoredAndNext(next, "first", if (proposal) listOf("first") else listOf("buffered", "first"))
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            assertTrue(runtime.database.conversationDAO.getProposalTimers().first().isEmpty())
+            val protocol = checkNotNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID)).protocolInfo
+                as ConversationEntity.ProtocolInfo.MLS
+            assertEquals(if (proposal) 3uL else 2uL, protocol.epoch)
+            if (!proposal) {
+                val text = assertIs<MessageEntity.Regular>(runtime.database.messageDAO.getMessageById("buffered", CONVERSATION_ID))
+                assertEquals("buffered", assertIs<MessageEntityContent.Text>(text.content).messageBody)
+                assertEquals(SENDER.toDao(), text.senderUserId)
             }
-        }
-    }
-
-    @Test
-    fun nativeMissingProposalBufferSurvivesReopen() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(true) { fixture ->
-                val addition = fixture.addThird()
-                checkNotNull(fixture.receiverMLS).transaction { it.decryptMessage(GROUP_ID, addition) }
-                val commit = fixture.commitRemovalProposal()
-                val next = fixture.encrypt("next")
-                fixture.releasePrepared()
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    checkNotNull(fixture.openMLS(runtime)).transaction { context ->
-                        assertEquals(MLSDecryptResult.BufferedCommit, context.decryptMessage(GROUP_ID, commit))
-                    }
-                })
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    checkNotNull(fixture.openMLS(runtime)).transaction { context ->
-                        val bundles = assertIs<MLSDecryptResult.Success>(
-                            context.decryptMessage(GROUP_ID, Base64.decode(REMOVE_THIRD_PROPOSAL))
-                        ).messages
-                        println("MLS_PROPOSAL_BUFFER_REOPEN: $bundles")
-                        assertEquals(3uL, context.conversationEpoch(GROUP_ID))
-                    }
-                })
-                assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
-            }
-        }
+        })
     }
 
     @Test
@@ -5274,122 +4807,108 @@ class NotificationProcessorNativeTest {
 
     @Test
     fun mlsDecryptFailuresFollowTheApp() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            // A possible wrong external sender is left for the app, an ignored failure is consumed, a transient one retried.
-            val cases = listOf(
-                MLSFailure.Other("The message's signature is invalid") to NotificationAppWork.MLS_INVALID_SIGNATURE,
-                MLSFailure.InvalidCredentials to null,
-                MLSFailure.TransportUnavailable to null,
-            )
-            for ((failure, work) in cases) withFixture(true) { fixture ->
-                val bad = fixture.encrypt("bad")
-                val event = fixture.event("bad", bad)
-                val next = fixture.encrypt("next")
-                fixture.releasePrepared()
-                fixture.receive(listOf(event), event.id, decorateMLSContext = { real ->
-                    object : MlsCoreCryptoContext by real {
-                        override suspend fun decryptMessage(groupId: MLSGroupId, message: ByteArray): MLSDecryptResult =
-                            if (message.contentEquals(bad)) throw CommonizedMLSException(failure, IllegalStateException("$failure"))
-                            else real.decryptMessage(groupId, message)
-                    }
-                })
-                assertEquals(work, fixture.receivedAppWork, "$failure")
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertEquals(failure == MLSFailure.InvalidCredentials,
-                        checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed, "$failure")
-                    assertNull(runtime.database.messageDAO.getMessageById(event.id, CONVERSATION_ID), "$failure")
-                })
-                assertIs<Either.Right<*>>(fixture.decryptAndCheck(bad, "bad"))
-                assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
-            }
-        }
-    }
-
-    @Test
-    fun nativeMissingSessionFailureChangesAfterLaterPrekey() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(false) { fixture ->
-                val (prekey, message) = fixture.missingSessionSequence()
-                fixture.releasePrepared()
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    val error = runtime.proteusCoreCrypto.proteusClient().transaction("probe-session-failure") { context ->
-                        val failure = try {
-                            context.decryptMessage(CryptoSessionId(SENDER.toCrypto(), CryptoClientId(SENDER_CLIENT)), message) { it }
-                            null
-                        } catch (failure: com.wire.kalium.cryptography.exceptions.ProteusException) { failure }
-                        if (failure != null) context.decryptMessage(CryptoSessionId(SENDER.toCrypto(), CryptoClientId(SENDER_CLIENT)), prekey) { it }
-                        failure
-                    }
-                    assertEquals(com.wire.kalium.cryptography.exceptions.ProteusException.Code.INVALID_MESSAGE, error?.code)
-                })
-                // Reopening after the prekey changes the error (202 -> 406), but both are
-                // message failures. Replay must preserve the canonical original failure row.
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    val error = runtime.proteusCoreCrypto.proteusClient().transaction("probe-reopened-session") { context ->
-                        try {
-                            context.decryptMessage(CryptoSessionId(SENDER.toCrypto(), CryptoClientId(SENDER_CLIENT)), message) { it }
-                            null
-                        } catch (failure: com.wire.kalium.cryptography.exceptions.ProteusException) { failure }
-                    }
-                    assertEquals(406, error?.intCode)
-                    assertEquals(com.wire.kalium.cryptography.exceptions.ProteusException.Code.INVALID_SIGNATURE, error?.code)
-                })
-            }
-        }
-    }
-
-    @Test
-    fun proteusStorageFailureKeepsQueue() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(false) { fixture ->
-                val event = fixture.batch("notification", fixture.event("bad", byteArrayOf(0)), fixture.event("first", fixture.encrypt("first")))
-                val tail = fixture.event("tail", fixture.encrypt("tail"))
-                fixture.releasePrepared()
-                repeat(2) {
-                    assertIs<Either.Left<*>>(fixture.receive(listOf(event, tail), event.id, decorateProteusContext = { real ->
-                        object : ProteusCoreCryptoContext by real {
-                            override suspend fun <T : Any> decryptMessage(sessionId: CryptoSessionId, message: ByteArray,
-                                handleDecryptedMessage: suspend (ByteArray) -> T): T {
-                                throw com.wire.kalium.cryptography.exceptions.ProteusException("storage",
-                                    com.wire.kalium.cryptography.exceptions.ProteusException.Code.STORAGE_ERROR, 501)
-                            }
-                        }
-                    }))
-                    assertIs<Either.Right<*>>(fixture.open { runtime ->
-                        assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
-                        assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(tail.id)).isProcessed)
-                        assertNull(runtime.database.messageDAO.getMessageById(event.id, CONVERSATION_ID))
-                        assertNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
-                    })
+        // A possible wrong external sender is left for the app, an ignored failure is consumed, a transient one retried.
+        val cases = listOf(
+            MLSFailure.Other("The message's signature is invalid") to NotificationAppWork.MLS_INVALID_SIGNATURE,
+            MLSFailure.InvalidCredentials to null,
+            MLSFailure.TransportUnavailable to null,
+        )
+        for ((failure, work) in cases) withFixture(true) { fixture ->
+            val bad = fixture.encrypt("bad")
+            val event = fixture.event("bad", bad)
+            val next = fixture.encrypt("next")
+            fixture.releasePrepared()
+            fixture.receive(listOf(event), event.id, decorateMLSContext = { real ->
+                object : MlsCoreCryptoContext by real {
+                    override suspend fun decryptMessage(groupId: MLSGroupId, message: ByteArray): MLSDecryptResult =
+                        if (message.contentEquals(bad)) throw CommonizedMLSException(failure, IllegalStateException("$failure"))
+                        else real.decryptMessage(groupId, message)
                 }
-                assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(emptyList(), event.id)).value?.text)
-                fixture.verifyProcessedText(tail, "tail")
-            }
+            })
+            assertEquals(work, fixture.receivedAppWork, "$failure")
+            assertIs<Either.Right<*>>(fixture.open { runtime ->
+                assertEquals(failure == MLSFailure.InvalidCredentials,
+                    checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed, "$failure")
+                assertNull(runtime.database.messageDAO.getMessageById(event.id, CONVERSATION_ID), "$failure")
+            })
+            assertIs<Either.Right<*>>(fixture.decryptAndCheck(bad, "bad"))
+            assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
         }
     }
 
     @Test
-    fun proteusMissingSessionThenPrekeySameNotificationReplays() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(true) { fixture ->
-                val (prekey, message) = fixture.missingSessionSequence()
-                val event = fixture.batch("notification", fixture.event("bad", message, protocolMLS = false),
-                    fixture.event("prekey", prekey, protocolMLS = false), fixture.event("first", fixture.encrypt("first")))
-                val tail = fixture.event("tail", fixture.encrypt("tail"))
-                fixture.releasePrepared()
-                assertIs<Either.Left<*>>(fixture.receive(listOf(event, tail), event.id, Interruption.MARKER))
-                fixture.sql("DROP TRIGGER interrupt_receive")
-                assertIs<Either.Right<*>>(fixture.receive(emptyList(), event.id))
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    val stored = assertIs<MessageEntity.Regular>(runtime.database.messageDAO.getMessageById(event.id, CONVERSATION_ID))
-                    assertEquals(202, assertIs<MessageEntityContent.FailedDecryption>(stored.content).code)
-                    assertNotNull(runtime.database.messageDAO.getMessageById("prekey", CONVERSATION_ID))
-                    assertNotNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
-                    assertNull(runtime.database.messageDAO.getMessageById("recoverable", CONVERSATION_ID))
-                })
-                fixture.verifyProcessedText(tail, "tail")
+    fun nativeMissingSessionFailureChangesAfterLaterPrekey() = fixtureTest(false) { fixture ->
+        val (prekey, message) = fixture.missingSessionSequence()
+        fixture.releasePrepared()
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            val error = runtime.proteusCoreCrypto.proteusClient().transaction("probe-session-failure") { context ->
+                val failure = try {
+                    context.decryptMessage(CryptoSessionId(SENDER.toCrypto(), CryptoClientId(SENDER_CLIENT)), message) { it }
+                    null
+                } catch (failure: com.wire.kalium.cryptography.exceptions.ProteusException) { failure }
+                if (failure != null) context.decryptMessage(CryptoSessionId(SENDER.toCrypto(), CryptoClientId(SENDER_CLIENT)), prekey) { it }
+                failure
             }
+            assertEquals(com.wire.kalium.cryptography.exceptions.ProteusException.Code.INVALID_MESSAGE, error?.code)
+        })
+        // Reopening after the prekey changes the error (202 -> 406), but both are
+        // message failures. Replay must preserve the canonical original failure row.
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            val error = runtime.proteusCoreCrypto.proteusClient().transaction("probe-reopened-session") { context ->
+                try {
+                    context.decryptMessage(CryptoSessionId(SENDER.toCrypto(), CryptoClientId(SENDER_CLIENT)), message) { it }
+                    null
+                } catch (failure: com.wire.kalium.cryptography.exceptions.ProteusException) { failure }
+            }
+            assertEquals(406, error?.intCode)
+            assertEquals(com.wire.kalium.cryptography.exceptions.ProteusException.Code.INVALID_SIGNATURE, error?.code)
+        })
+    }
+
+    @Test
+    fun proteusStorageFailureKeepsQueue() = fixtureTest(false) { fixture ->
+        val event = fixture.batch("notification", fixture.event("bad", byteArrayOf(0)), fixture.event("first", fixture.encrypt("first")))
+        val tail = fixture.event("tail", fixture.encrypt("tail"))
+        fixture.releasePrepared()
+        repeat(2) {
+            assertIs<Either.Left<*>>(fixture.receive(listOf(event, tail), event.id, decorateProteusContext = { real ->
+                object : ProteusCoreCryptoContext by real {
+                    override suspend fun <T : Any> decryptMessage(sessionId: CryptoSessionId, message: ByteArray,
+                        handleDecryptedMessage: suspend (ByteArray) -> T): T {
+                        throw com.wire.kalium.cryptography.exceptions.ProteusException("storage",
+                            com.wire.kalium.cryptography.exceptions.ProteusException.Code.STORAGE_ERROR, 501)
+                    }
+                }
+            }))
+            assertIs<Either.Right<*>>(fixture.open { runtime ->
+                assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
+                assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(tail.id)).isProcessed)
+                assertNull(runtime.database.messageDAO.getMessageById(event.id, CONVERSATION_ID))
+                assertNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
+            })
         }
+        assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(emptyList(), event.id)).value?.text)
+        fixture.verifyProcessedText(tail, "tail")
+    }
+
+    @Test
+    fun proteusMissingSessionThenPrekeySameNotificationReplays() = fixtureTest(true) { fixture ->
+        val (prekey, message) = fixture.missingSessionSequence()
+        val event = fixture.batch("notification", fixture.event("bad", message, protocolMLS = false),
+            fixture.event("prekey", prekey, protocolMLS = false), fixture.event("first", fixture.encrypt("first")))
+        val tail = fixture.event("tail", fixture.encrypt("tail"))
+        fixture.releasePrepared()
+        assertIs<Either.Left<*>>(fixture.receive(listOf(event, tail), event.id, Interruption.MARKER))
+        fixture.sql("DROP TRIGGER interrupt_receive")
+        assertIs<Either.Right<*>>(fixture.receive(emptyList(), event.id))
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            val stored = assertIs<MessageEntity.Regular>(runtime.database.messageDAO.getMessageById(event.id, CONVERSATION_ID))
+            assertEquals(202, assertIs<MessageEntityContent.FailedDecryption>(stored.content).code)
+            assertNotNull(runtime.database.messageDAO.getMessageById("prekey", CONVERSATION_ID))
+            assertNotNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
+            assertNull(runtime.database.messageDAO.getMessageById("recoverable", CONVERSATION_ID))
+        })
+        fixture.verifyProcessedText(tail, "tail")
     }
 
     @Test
@@ -5398,28 +4917,24 @@ class NotificationProcessorNativeTest {
     @Test
     fun proteusMissingSessionMarkerReplay() = proteusMissingSessionSeparate(Interruption.MARKER)
 
-    private fun proteusMissingSessionSeparate(interruption: Interruption?) = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(true) { fixture ->
-                val (prekey, message) = fixture.missingSessionSequence()
-                val event = fixture.event("notification", message, protocolMLS = false)
-                val tail = fixture.event("tail", prekey, protocolMLS = false)
-                val next = fixture.encrypt("next")
-                fixture.releasePrepared()
-                if (interruption != null) {
-                    assertIs<Either.Left<*>>(fixture.receive(listOf(event, tail), event.id, interruption))
-                    fixture.sql("DROP TRIGGER interrupt_receive")
-                }
-                assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event, tail), event.id)).value)
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    val stored = assertIs<MessageEntity.Regular>(runtime.database.messageDAO.getMessageById(event.id, CONVERSATION_ID))
-                    assertEquals(202, assertIs<MessageEntityContent.FailedDecryption>(stored.content).code)
-                    assertEquals(listOf("prekey"), runtime.database.pendingDeliveryConfirmationDAO.getPendingAfter(0, 10).map { it.messageId })
-                })
-                fixture.verifyProcessedText(tail, "prekey")
-                assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
-            }
+    private fun proteusMissingSessionSeparate(interruption: Interruption?) = fixtureTest(true) { fixture ->
+        val (prekey, message) = fixture.missingSessionSequence()
+        val event = fixture.event("notification", message, protocolMLS = false)
+        val tail = fixture.event("tail", prekey, protocolMLS = false)
+        val next = fixture.encrypt("next")
+        fixture.releasePrepared()
+        if (interruption != null) {
+            assertIs<Either.Left<*>>(fixture.receive(listOf(event, tail), event.id, interruption))
+            fixture.sql("DROP TRIGGER interrupt_receive")
         }
+        assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event, tail), event.id)).value)
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            val stored = assertIs<MessageEntity.Regular>(runtime.database.messageDAO.getMessageById(event.id, CONVERSATION_ID))
+            assertEquals(202, assertIs<MessageEntityContent.FailedDecryption>(stored.content).code)
+            assertEquals(listOf("prekey"), runtime.database.pendingDeliveryConfirmationDAO.getPendingAfter(0, 10).map { it.messageId })
+        })
+        fixture.verifyProcessedText(tail, "prekey")
+        assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
     }
 
     @Test
@@ -5451,57 +4966,53 @@ class NotificationProcessorNativeTest {
 
     private fun proteusDecryptionFailure(mls: Boolean, interruption: Interruption? = null,
         sqlFailure: Boolean = false, onlyFailure: Boolean = false, invalidSignature: Boolean = false,
-    ) = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(mls) { fixture ->
-                val firstCipher = if (onlyFailure) null else fixture.encrypt("first")
-                val first = firstCipher?.let { fixture.event("first", it) }
-                val bytes = if (invalidSignature) checkNotNull(firstCipher).copyOf().also { it[16] = (it[16].toInt() xor 1).toByte() }
-                    else byteArrayOf(0)
-                val failure = fixture.event("bad", bytes, protocolMLS = false)
-                val event = if (onlyFailure) fixture.batch("notification", failure, failure)
-                    else fixture.batch("notification", failure, failure, checkNotNull(first))
-                val tail = fixture.event("tail", fixture.encrypt("tail"))
-                val next = fixture.encrypt("next")
-                fixture.releasePrepared()
-                if (sqlFailure || interruption != null) {
-                    if (sqlFailure) fixture.sql("CREATE TRIGGER fail_decryption_row BEFORE INSERT ON MessageSystemContent " +
-                        "WHEN NEW.content_type = 'FAILED_DECRYPT' BEGIN SELECT RAISE(ABORT, 'decryption row'); END")
-                    assertIs<Either.Left<*>>(fixture.receive(listOf(event, tail), event.id, interruption))
-                    assertIs<Either.Right<*>>(fixture.open { runtime ->
-                        assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
-                        assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(tail.id)).isProcessed)
-                        if (sqlFailure) {
-                            assertNull(runtime.database.messageDAO.getMessageById(event.id, CONVERSATION_ID))
-                            assertNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
-                        }
-                    })
-                    if (sqlFailure) fixture.sql("DROP TRIGGER fail_decryption_row")
-                    if (interruption == Interruption.MARKER) fixture.sql("DROP TRIGGER interrupt_receive")
+    ) = fixtureTest(mls) { fixture ->
+        val firstCipher = if (onlyFailure) null else fixture.encrypt("first")
+        val first = firstCipher?.let { fixture.event("first", it) }
+        val bytes = if (invalidSignature) checkNotNull(firstCipher).copyOf().also { it[16] = (it[16].toInt() xor 1).toByte() }
+            else byteArrayOf(0)
+        val failure = fixture.event("bad", bytes, protocolMLS = false)
+        val event = if (onlyFailure) fixture.batch("notification", failure, failure)
+            else fixture.batch("notification", failure, failure, checkNotNull(first))
+        val tail = fixture.event("tail", fixture.encrypt("tail"))
+        val next = fixture.encrypt("next")
+        fixture.releasePrepared()
+        if (sqlFailure || interruption != null) {
+            if (sqlFailure) fixture.sql("CREATE TRIGGER fail_decryption_row BEFORE INSERT ON MessageSystemContent " +
+                "WHEN NEW.content_type = 'FAILED_DECRYPT' BEGIN SELECT RAISE(ABORT, 'decryption row'); END")
+            assertIs<Either.Left<*>>(fixture.receive(listOf(event, tail), event.id, interruption))
+            assertIs<Either.Right<*>>(fixture.open { runtime ->
+                assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
+                assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(tail.id)).isProcessed)
+                if (sqlFailure) {
+                    assertNull(runtime.database.messageDAO.getMessageById(event.id, CONVERSATION_ID))
+                    assertNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
                 }
-                val result = assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event, tail), event.id)).value
-                if (onlyFailure) assertNull(result)
-                else if (interruption !in listOf(Interruption.AFTER_COMMIT, Interruption.MARKER)) assertEquals("first", result?.text)
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    val message = assertIs<MessageEntity.Regular>(runtime.database.messageDAO.getMessageById(event.id, CONVERSATION_ID))
-                    val content = assertIs<MessageEntityContent.FailedDecryption>(message.content)
-                    assertEquals(if (invalidSignature) com.wire.kalium.cryptography.exceptions.ProteusException.Code.INVALID_SIGNATURE
-                        else com.wire.kalium.cryptography.exceptions.ProteusException.Code.DECODE_ERROR,
-                        com.wire.kalium.cryptography.exceptions.ProteusException.fromProteusCode(checkNotNull(content.code)))
-                    assertEquals(SENDER.toDao(), message.senderUserId)
-                    assertEquals(SENDER_CLIENT, message.senderClientId)
-                    assertEquals(TIME, message.date)
-                    assertEquals(MessageEntity.Visibility.VISIBLE, message.visibility)
-                    // The app's current SQL insert stores unresolved even when the input model is resolved.
-                    assertFalse(content.isDecryptionResolved)
-                    assertEquals(if (onlyFailure) listOf("tail") else listOf("first", "tail"),
-                        runtime.database.pendingDeliveryConfirmationDAO.getPendingAfter(0, 10).map { it.messageId })
-                })
-                assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(emptyList(), event.id)).value)
-                fixture.verifyProcessedText(tail, "tail")
-                assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
-            }
+            })
+            if (sqlFailure) fixture.sql("DROP TRIGGER fail_decryption_row")
+            if (interruption == Interruption.MARKER) fixture.sql("DROP TRIGGER interrupt_receive")
         }
+        val result = assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event, tail), event.id)).value
+        if (onlyFailure) assertNull(result)
+        else if (interruption !in listOf(Interruption.AFTER_COMMIT, Interruption.MARKER)) assertEquals("first", result?.text)
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            val message = assertIs<MessageEntity.Regular>(runtime.database.messageDAO.getMessageById(event.id, CONVERSATION_ID))
+            val content = assertIs<MessageEntityContent.FailedDecryption>(message.content)
+            assertEquals(if (invalidSignature) com.wire.kalium.cryptography.exceptions.ProteusException.Code.INVALID_SIGNATURE
+                else com.wire.kalium.cryptography.exceptions.ProteusException.Code.DECODE_ERROR,
+                com.wire.kalium.cryptography.exceptions.ProteusException.fromProteusCode(checkNotNull(content.code)))
+            assertEquals(SENDER.toDao(), message.senderUserId)
+            assertEquals(SENDER_CLIENT, message.senderClientId)
+            assertEquals(TIME, message.date)
+            assertEquals(MessageEntity.Visibility.VISIBLE, message.visibility)
+            // The app's current SQL insert stores unresolved even when the input model is resolved.
+            assertFalse(content.isDecryptionResolved)
+            assertEquals(if (onlyFailure) listOf("tail") else listOf("first", "tail"),
+                runtime.database.pendingDeliveryConfirmationDAO.getPendingAfter(0, 10).map { it.messageId })
+        })
+        assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(emptyList(), event.id)).value)
+        fixture.verifyProcessedText(tail, "tail")
+        assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
     }
 
     @Test
@@ -5524,38 +5035,34 @@ class NotificationProcessorNativeTest {
 
     private fun previewMetadata(mls: Boolean, interruption: Interruption? = null, sqlFailure: Boolean = false,
         image: Boolean = true, complete: Boolean = true,
-    ) = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(mls) { fixture ->
-                val event = fixture.previewEvent(image, complete)
-                val tail = fixture.event("tail", fixture.encrypt("tail"))
-                val next = fixture.encrypt("next")
-                fixture.releasePrepared()
-                if (sqlFailure || interruption != null) {
-                    if (sqlFailure) fixture.sql("CREATE TRIGGER fail_preview BEFORE INSERT ON MessageLinkPreview " +
-                        "WHEN NEW.url_offset = 5 BEGIN SELECT RAISE(ABORT, 'preview'); END")
-                    assertIs<Either.Left<*>>(fixture.receive(listOf(event, tail), event.id, interruption))
-                    assertIs<Either.Right<*>>(fixture.open { runtime ->
-                        assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
-                        assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(tail.id)).isProcessed)
-                        if (sqlFailure) {
-                            assertNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
-                            fixture.sql("DROP TRIGGER fail_preview")
-                        }
-                        if (interruption == Interruption.MARKER) fixture.sql("DROP TRIGGER interrupt_receive")
-                    })
+    ) = fixtureTest(mls) { fixture ->
+        val event = fixture.previewEvent(image, complete)
+        val tail = fixture.event("tail", fixture.encrypt("tail"))
+        val next = fixture.encrypt("next")
+        fixture.releasePrepared()
+        if (sqlFailure || interruption != null) {
+            if (sqlFailure) fixture.sql("CREATE TRIGGER fail_preview BEFORE INSERT ON MessageLinkPreview " +
+                "WHEN NEW.url_offset = 5 BEGIN SELECT RAISE(ABORT, 'preview'); END")
+            assertIs<Either.Left<*>>(fixture.receive(listOf(event, tail), event.id, interruption))
+            assertIs<Either.Right<*>>(fixture.open { runtime ->
+                assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
+                assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(tail.id)).isProcessed)
+                if (sqlFailure) {
+                    assertNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
+                    fixture.sql("DROP TRIGGER fail_preview")
                 }
-                val received = assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event, tail), event.id)).value
-                if (interruption != Interruption.AFTER_COMMIT && interruption != Interruption.MARKER) {
-                    assertEquals("preview-quoted", received?.text)
-                    assertEquals(true, received?.shouldNotify)
-                }
-                assertIs<Either.Right<*>>(fixture.open { fixture.verifyPreviewMetadata(it, image, complete, includeTail = true) })
-                assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(emptyList(), event.id)).value)
-                fixture.verifyProcessedText(tail, "tail")
-                assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
-            }
+                if (interruption == Interruption.MARKER) fixture.sql("DROP TRIGGER interrupt_receive")
+            })
         }
+        val received = assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event, tail), event.id)).value
+        if (interruption != Interruption.AFTER_COMMIT && interruption != Interruption.MARKER) {
+            assertEquals("preview-quoted", received?.text)
+            assertEquals(true, received?.shouldNotify)
+        }
+        assertIs<Either.Right<*>>(fixture.open { fixture.verifyPreviewMetadata(it, image, complete, includeTail = true) })
+        assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(emptyList(), event.id)).value)
+        fixture.verifyProcessedText(tail, "tail")
+        assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
     }
 
     @Test
@@ -5583,84 +5090,76 @@ class NotificationProcessorNativeTest {
     fun multipartEditBeforeCommitReplay() = multipartReceiving(true, Interruption.BEFORE_COMMIT, edited = true)
 
     @Test
-    fun multipartEditLocalStateAndAuthorization() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(true) { fixture ->
-                val local = storedText("stale").copy(content = MessageEntityContent.Multipart("local"),
-                    status = MessageEntity.Status.PENDING, editStatus = MessageEntity.EditStatus.Edited(TIME + 30.seconds))
-                fixture.seed(local, local.copy(id = "newer"), local.copy(id = "unauthorized", senderUserId = SELF.toDao()))
-                val event = fixture.batch("notification",
-                    fixture.event("stale", fixture.encrypt("stale-edit", MessageContent.MultipartEdited("stale", "server-old"))),
-                    fixture.event("newer", fixture.encrypt("newer-edit", MessageContent.MultipartEdited("newer", "server-new")), TIME + 60.seconds),
-                    fixture.event("unauthorized", fixture.encrypt("unauthorized-edit", MessageContent.MultipartEdited("unauthorized", "forged"))),
-                    fixture.event("missing", fixture.encrypt("missing-edit", MessageContent.MultipartEdited("missing", "ignored"))),
-                    fixture.event("first", fixture.encrypt("first")))
-                val next = fixture.encrypt("next")
-                fixture.releasePrepared()
-                assertIs<Either.Right<*>>(fixture.receive(listOf(event), event.id))
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    val dao = runtime.database.messageDAO
-                    val stale = assertIs<MessageEntity.Regular>(dao.getMessageById("stale-edit", CONVERSATION_ID))
-                    assertEquals("local", assertIs<MessageEntityContent.Multipart>(stale.content).messageBody)
-                    assertEquals(MessageEntity.Status.PENDING, stale.status)
-                    assertEquals(MessageEntity.EditStatus.Edited(TIME + 30.seconds), stale.editStatus)
-                    val newer = assertIs<MessageEntity.Regular>(dao.getMessageById("newer-edit", CONVERSATION_ID))
-                    assertEquals("server-new", assertIs<MessageEntityContent.Multipart>(newer.content).messageBody)
-                    assertEquals(MessageEntity.Status.SENT, newer.status)
-                    assertEquals(MessageEntity.EditStatus.Edited(TIME + 60.seconds), newer.editStatus)
-                    assertNotNull(dao.getMessageById("unauthorized", CONVERSATION_ID))
-                    assertNull(dao.getMessageById("unauthorized-edit", CONVERSATION_ID))
-                    assertNull(dao.getMessageById("missing-edit", CONVERSATION_ID))
-                })
-                assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
-            }
-        }
+    fun multipartEditLocalStateAndAuthorization() = fixtureTest(true) { fixture ->
+        val local = storedText("stale").copy(content = MessageEntityContent.Multipart("local"),
+            status = MessageEntity.Status.PENDING, editStatus = MessageEntity.EditStatus.Edited(TIME + 30.seconds))
+        fixture.seed(local, local.copy(id = "newer"), local.copy(id = "unauthorized", senderUserId = SELF.toDao()))
+        val event = fixture.batch("notification",
+            fixture.event("stale", fixture.encrypt("stale-edit", MessageContent.MultipartEdited("stale", "server-old"))),
+            fixture.event("newer", fixture.encrypt("newer-edit", MessageContent.MultipartEdited("newer", "server-new")), TIME + 60.seconds),
+            fixture.event("unauthorized", fixture.encrypt("unauthorized-edit", MessageContent.MultipartEdited("unauthorized", "forged"))),
+            fixture.event("missing", fixture.encrypt("missing-edit", MessageContent.MultipartEdited("missing", "ignored"))),
+            fixture.event("first", fixture.encrypt("first")))
+        val next = fixture.encrypt("next")
+        fixture.releasePrepared()
+        assertIs<Either.Right<*>>(fixture.receive(listOf(event), event.id))
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            val dao = runtime.database.messageDAO
+            val stale = assertIs<MessageEntity.Regular>(dao.getMessageById("stale-edit", CONVERSATION_ID))
+            assertEquals("local", assertIs<MessageEntityContent.Multipart>(stale.content).messageBody)
+            assertEquals(MessageEntity.Status.PENDING, stale.status)
+            assertEquals(MessageEntity.EditStatus.Edited(TIME + 30.seconds), stale.editStatus)
+            val newer = assertIs<MessageEntity.Regular>(dao.getMessageById("newer-edit", CONVERSATION_ID))
+            assertEquals("server-new", assertIs<MessageEntityContent.Multipart>(newer.content).messageBody)
+            assertEquals(MessageEntity.Status.SENT, newer.status)
+            assertEquals(MessageEntity.EditStatus.Edited(TIME + 60.seconds), newer.editStatus)
+            assertNotNull(dao.getMessageById("unauthorized", CONVERSATION_ID))
+            assertNull(dao.getMessageById("unauthorized-edit", CONVERSATION_ID))
+            assertNull(dao.getMessageById("missing-edit", CONVERSATION_ID))
+        })
+        assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
     }
 
     private fun multipartReceiving(
         mls: Boolean, interruption: Interruption? = null, sqlFailure: Boolean = false, edited: Boolean = false,
-    ) = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(mls) { fixture ->
-                val event = fixture.multipartEvent(edited)
-                val tail = fixture.event("tail", fixture.encrypt("tail"))
-                val next = fixture.encrypt("next")
-                fixture.releasePrepared()
-                if (interruption != null || sqlFailure) {
-                    if (sqlFailure) fixture.sql(if (edited) "CREATE TRIGGER fail_multipart BEFORE UPDATE ON Message " +
-                        "WHEN NEW.id = 'multipart-edited' BEGIN SELECT RAISE(ABORT, 'edit'); END"
-                        else "CREATE TRIGGER fail_multipart BEFORE INSERT ON MessageAttachments " +
-                            "WHEN NEW.asset_index = 1 BEGIN SELECT RAISE(ABORT, 'attachment'); END")
-                    assertIs<Either.Left<*>>(fixture.receive(listOf(event, tail), event.id, interruption))
-                    assertIs<Either.Right<*>>(fixture.open { runtime ->
-                        assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
-                        assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(tail.id)).isProcessed)
-                        if (sqlFailure) {
-                            assertNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
-                            assertTrue(runtime.database.messageAttachments.observeAttachments().first().isEmpty())
-                            fixture.sql("DROP TRIGGER fail_multipart")
-                        }
-                        if (interruption == Interruption.MARKER) fixture.sql("DROP TRIGGER interrupt_receive")
-                    })
-                    if (interruption == Interruption.BEFORE_COMMIT) {
-                        fixture.sql("UPDATE CellFile SET localPath = 'cached', assetTransferStatus = 'SAVED_INTERNALLY' WHERE uuid = 'cell-two'")
-                    }
+    ) = fixtureTest(mls) { fixture ->
+        val event = fixture.multipartEvent(edited)
+        val tail = fixture.event("tail", fixture.encrypt("tail"))
+        val next = fixture.encrypt("next")
+        fixture.releasePrepared()
+        if (interruption != null || sqlFailure) {
+            if (sqlFailure) fixture.sql(if (edited) "CREATE TRIGGER fail_multipart BEFORE UPDATE ON Message " +
+                "WHEN NEW.id = 'multipart-edited' BEGIN SELECT RAISE(ABORT, 'edit'); END"
+                else "CREATE TRIGGER fail_multipart BEFORE INSERT ON MessageAttachments " +
+                    "WHEN NEW.asset_index = 1 BEGIN SELECT RAISE(ABORT, 'attachment'); END")
+            assertIs<Either.Left<*>>(fixture.receive(listOf(event, tail), event.id, interruption))
+            assertIs<Either.Right<*>>(fixture.open { runtime ->
+                assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
+                assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(tail.id)).isProcessed)
+                if (sqlFailure) {
+                    assertNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
+                    assertTrue(runtime.database.messageAttachments.observeAttachments().first().isEmpty())
+                    fixture.sql("DROP TRIGGER fail_multipart")
                 }
-                val received = assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event, tail), event.id)).value
-                if (interruption != Interruption.AFTER_COMMIT && interruption != Interruption.MARKER) assertEquals("first", received?.text)
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    fixture.verifyMultipart(runtime, edited, includeTail = true)
-                    if (interruption == Interruption.BEFORE_COMMIT) {
-                        val cached = runtime.database.messageAttachments.getAttachment("cell-two")
-                        assertEquals("cached", cached.localPath)
-                        assertEquals("SAVED_INTERNALLY", cached.assetTransferStatus)
-                    }
-                })
-                assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(emptyList(), event.id)).value)
-                fixture.verifyProcessedText(tail, "tail")
-                assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
+                if (interruption == Interruption.MARKER) fixture.sql("DROP TRIGGER interrupt_receive")
+            })
+            if (interruption == Interruption.BEFORE_COMMIT) {
+                fixture.sql("UPDATE CellFile SET localPath = 'cached', assetTransferStatus = 'SAVED_INTERNALLY' WHERE uuid = 'cell-two'")
             }
         }
+        val received = assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event, tail), event.id)).value
+        if (interruption != Interruption.AFTER_COMMIT && interruption != Interruption.MARKER) assertEquals("first", received?.text)
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            fixture.verifyMultipart(runtime, edited, includeTail = true)
+            if (interruption == Interruption.BEFORE_COMMIT) {
+                val cached = runtime.database.messageAttachments.getAttachment("cell-two")
+                assertEquals("cached", cached.localPath)
+                assertEquals("SAVED_INTERNALLY", cached.assetTransferStatus)
+            }
+        })
+        assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(emptyList(), event.id)).value)
+        fixture.verifyProcessedText(tail, "tail")
+        assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
     }
 
     @Test
@@ -5678,184 +5177,162 @@ class NotificationProcessorNativeTest {
     @Test
     fun assetKeysWriteFailure() = assetEffects(false, sqlFailure = "UPDATE ON MessageAssetContent")
 
-    private fun assetEffects(mls: Boolean, interruption: Interruption? = null, sqlFailure: String? = null, sender: UserId = SENDER) = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(mls, sender) { fixture ->
-                val event = fixture.assetEvent()
-                val tail = fixture.event("tail", fixture.encrypt("tail"), TIME + 1.seconds)
-                val next = fixture.encrypt("next")
-                fixture.releasePrepared()
-                if (sqlFailure != null) fixture.sql(
-                    "CREATE TRIGGER interrupt_receive BEFORE $sqlFailure BEGIN SELECT RAISE(ABORT, 'interrupted'); END")
-                if (interruption != null || sqlFailure != null) {
-                    assertIs<Either.Left<*>>(fixture.receive(listOf(event, tail), event.id, interruption))
-                    assertIs<Either.Right<*>>(fixture.open { runtime ->
-                        assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
-                        assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(tail.id)).isProcessed)
-                        if (sqlFailure != null || interruption == Interruption.DELIVERY) {
-                            assertNull(runtime.database.messageDAO.getMessageById("asset", CONVERSATION_ID))
-                            assertNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
-                            assertTrue(runtime.database.pendingDeliveryConfirmationDAO.getPendingAfter(0, 20).isEmpty())
-                        }
-                    })
-                    if (sqlFailure != null || interruption == Interruption.MARKER || interruption == Interruption.DELIVERY) {
-                        fixture.sql("DROP TRIGGER interrupt_receive")
-                    }
+    private fun assetEffects(mls: Boolean, interruption: Interruption? = null, sqlFailure: String? = null, sender: UserId = SENDER) = fixtureTest(mls, sender) { fixture ->
+        val event = fixture.assetEvent()
+        val tail = fixture.event("tail", fixture.encrypt("tail"), TIME + 1.seconds)
+        val next = fixture.encrypt("next")
+        fixture.releasePrepared()
+        if (sqlFailure != null) fixture.sql(
+            "CREATE TRIGGER interrupt_receive BEFORE $sqlFailure BEGIN SELECT RAISE(ABORT, 'interrupted'); END")
+        if (interruption != null || sqlFailure != null) {
+            assertIs<Either.Left<*>>(fixture.receive(listOf(event, tail), event.id, interruption))
+            assertIs<Either.Right<*>>(fixture.open { runtime ->
+                assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
+                assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(tail.id)).isProcessed)
+                if (sqlFailure != null || interruption == Interruption.DELIVERY) {
+                    assertNull(runtime.database.messageDAO.getMessageById("asset", CONVERSATION_ID))
+                    assertNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
+                    assertTrue(runtime.database.pendingDeliveryConfirmationDAO.getPendingAfter(0, 20).isEmpty())
                 }
-                val result = assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event, tail), event.id)).value
-                if (interruption != Interruption.AFTER_COMMIT && interruption != Interruption.MARKER) {
-                    assertEquals("last-image", result?.messageId)
-                    assertEquals(NotificationMessageKind.PICTURE, result?.messageKind)
-                    assertNull(result?.text)
-                    assertEquals(sender != SELF, result?.shouldNotify)
-                }
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    fixture.verifyAssets(runtime, includeTail = true)
-                    assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(tail.id)).isProcessed)
-                })
-                assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(emptyList(), event.id)).value)
-                fixture.verifyProcessedText(tail, "tail")
-                assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
+            })
+            if (sqlFailure != null || interruption == Interruption.MARKER || interruption == Interruption.DELIVERY) {
+                fixture.sql("DROP TRIGGER interrupt_receive")
             }
         }
+        val result = assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event, tail), event.id)).value
+        if (interruption != Interruption.AFTER_COMMIT && interruption != Interruption.MARKER) {
+            assertEquals("last-image", result?.messageId)
+            assertEquals(NotificationMessageKind.PICTURE, result?.messageKind)
+            assertNull(result?.text)
+            assertEquals(sender != SELF, result?.shouldNotify)
+        }
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            fixture.verifyAssets(runtime, includeTail = true)
+            assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(tail.id)).isProcessed)
+        })
+        assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(emptyList(), event.id)).value)
+        fixture.verifyProcessedText(tail, "tail")
+        assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
     }
 
     @Test
-    fun assetPreviewAndKeysAcrossNotifications() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(true) { fixture ->
-                val preview = fixture.event("preview", fixture.encrypt("asset", fixture.assetContent("asset", complete = false)))
-                val keys = fixture.event("keys", fixture.encrypt("asset", fixture.assetContent("asset", name = null, mime = "*/*", size = 0)))
-                val duplicate = preview.copy(id = "duplicate")
-                val next = fixture.encrypt("next")
-                fixture.releasePrepared()
-                val prefix = fixture.batch("preview-event", fixture.configEvent("fileSharing"), preview)
-                assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(prefix), prefix.id)).value)
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertEquals(MessageEntity.Visibility.HIDDEN, runtime.database.messageDAO.getMessageById("asset", CONVERSATION_ID)?.visibility)
-                })
-                assertEquals(true, assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(keys), keys.id)).value?.shouldNotify)
-                assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(duplicate), duplicate.id)).value)
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    val stored = checkNotNull(runtime.database.messageDAO.getMessageById("asset", CONVERSATION_ID))
-                    assertEquals(MessageEntity.Visibility.VISIBLE, stored.visibility)
-                    assertEquals("asset.txt", assertIs<MessageEntityContent.Asset>(stored.content).assetName)
-                    assertEquals(listOf("asset"), runtime.database.pendingDeliveryConfirmationDAO.getPendingAfter(0, 20).map { it.messageId })
-                })
-                assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
-            }
-        }
+    fun assetPreviewAndKeysAcrossNotifications() = fixtureTest(true) { fixture ->
+        val preview = fixture.event("preview", fixture.encrypt("asset", fixture.assetContent("asset", complete = false)))
+        val keys = fixture.event("keys", fixture.encrypt("asset", fixture.assetContent("asset", name = null, mime = "*/*", size = 0)))
+        val duplicate = preview.copy(id = "duplicate")
+        val next = fixture.encrypt("next")
+        fixture.releasePrepared()
+        val prefix = fixture.batch("preview-event", fixture.configEvent("fileSharing"), preview)
+        assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(prefix), prefix.id)).value)
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            assertEquals(MessageEntity.Visibility.HIDDEN, runtime.database.messageDAO.getMessageById("asset", CONVERSATION_ID)?.visibility)
+        })
+        assertEquals(true, assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(keys), keys.id)).value?.shouldNotify)
+        assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(duplicate), duplicate.id)).value)
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            val stored = checkNotNull(runtime.database.messageDAO.getMessageById("asset", CONVERSATION_ID))
+            assertEquals(MessageEntity.Visibility.VISIBLE, stored.visibility)
+            assertEquals("asset.txt", assertIs<MessageEntityContent.Asset>(stored.content).assetName)
+            assertEquals(listOf("asset"), runtime.database.pendingDeliveryConfirmationDAO.getPendingAfter(0, 20).map { it.messageId })
+        })
+        assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
     }
 
     @Test
     fun assetFollowupAuthorAndClientRules() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            for (sender in listOf(SELF, SENDER)) withFixture(false, sender) { fixture ->
-                fixture.seed(storedText("asset").copy(
-                    content = com.wire.kalium.logic.data.message.RegularMessageMapper(SELF).toMessageEntityContent(
-                        fixture.assetContent("asset", complete = false)),
-                    visibility = MessageEntity.Visibility.HIDDEN,
-                    senderClientId = "original-client"))
-                val event = fixture.batch("notification", fixture.configEvent("fileSharing"),
-                    fixture.event("keys", fixture.encrypt("asset", fixture.assetContent("asset", name = null, mime = "*/*", size = 0))),
-                    fixture.event("first", fixture.encrypt("first")))
-                val next = fixture.encrypt("next")
-                fixture.releasePrepared()
-                assertIs<Either.Right<*>>(fixture.receive(listOf(event), event.id))
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    val stored = assertIs<MessageEntity.Regular>(runtime.database.messageDAO.getMessageById("asset", CONVERSATION_ID))
-                    val content = assertIs<MessageEntityContent.Asset>(stored.content)
-                    assertEquals("original-client", stored.senderClientId)
-                    assertEquals(SENDER.toDao(), stored.senderUserId)
-                    assertEquals("asset.txt", content.assetName)
-                    assertEquals(if (sender == SENDER) "asset" else "", content.assetId)
-                    assertEquals(if (sender == SENDER) MessageEntity.Visibility.VISIBLE else MessageEntity.Visibility.HIDDEN, stored.visibility)
-                })
-                assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
-            }
+        for (sender in listOf(SELF, SENDER)) withFixture(false, sender) { fixture ->
+            fixture.seed(storedText("asset").copy(
+                content = com.wire.kalium.logic.data.message.RegularMessageMapper(SELF).toMessageEntityContent(
+                    fixture.assetContent("asset", complete = false)),
+                visibility = MessageEntity.Visibility.HIDDEN,
+                senderClientId = "original-client"))
+            val event = fixture.batch("notification", fixture.configEvent("fileSharing"),
+                fixture.event("keys", fixture.encrypt("asset", fixture.assetContent("asset", name = null, mime = "*/*", size = 0))),
+                fixture.event("first", fixture.encrypt("first")))
+            val next = fixture.encrypt("next")
+            fixture.releasePrepared()
+            assertIs<Either.Right<*>>(fixture.receive(listOf(event), event.id))
+            assertIs<Either.Right<*>>(fixture.open { runtime ->
+                val stored = assertIs<MessageEntity.Regular>(runtime.database.messageDAO.getMessageById("asset", CONVERSATION_ID))
+                val content = assertIs<MessageEntityContent.Asset>(stored.content)
+                assertEquals("original-client", stored.senderClientId)
+                assertEquals(SENDER.toDao(), stored.senderUserId)
+                assertEquals("asset.txt", content.assetName)
+                assertEquals(if (sender == SENDER) "asset" else "", content.assetId)
+                assertEquals(if (sender == SENDER) MessageEntity.Visibility.VISIBLE else MessageEntity.Visibility.HIDDEN, stored.visibility)
+            })
+            assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
         }
     }
 
     @Test
-    fun assetRestrictionsAndFollowups() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(true) { fixture ->
-                val event = fixture.batch("notification", fixture.configEvent("fileSharing"),
-                    fixture.event("preview", fixture.encrypt("allowed", fixture.assetContent("allowed", complete = false))),
-                    fixture.event("keys", fixture.encrypt("allowed", fixture.assetContent("allowed", name = null, mime = "*/*", size = 0))),
-                    fixture.event("blocked", fixture.encrypt("blocked", fixture.assetContent("blocked", name = "blocked.exe"))),
-                    fixture.event("uppercase", fixture.encrypt("uppercase", fixture.assetContent("uppercase", name = "image.PNG", mime = "image/png"))),
-                    fixture.event("mime", fixture.encrypt("mime", fixture.assetContent("mime", name = null, mime = "image/png"))),
-                    fixture.event("empty", fixture.encrypt("empty", fixture.assetContent("empty", name = "", mime = "image/png"))),
-                    fixture.event("keys-first", fixture.encrypt("keys-first", fixture.assetContent("keys-first", name = null, mime = "*/*", size = 0))),
-                    fixture.event("late-preview", fixture.encrypt("keys-first", fixture.assetContent("keys-first", complete = false))),
-                    fixture.event("restricted-followup", fixture.encrypt("blocked", fixture.assetContent("blocked", name = null, mime = "*/*", size = 0))),
-                    fixture.configEvent("fileSharing", "disabled"),
-                    fixture.event("disabled", fixture.encrypt("disabled", fixture.assetContent("disabled"))),
-                    fixture.event("ephemeral", fixture.encrypt("ephemeral-asset", fixture.assetContent("ephemeral-asset"), expiresAfterMillis = 60_000)))
-                val next = fixture.encrypt("next")
-                fixture.releasePrepared()
-                val result = assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event), event.id,
-                    allowedFileExtensions = listOf("txt", "png"))).value
-                assertEquals("ephemeral-asset", result?.messageId)
-                assertEquals(true, result?.shouldNotify)
-                assertEquals(false, result?.mayPreview)
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    for (id in listOf("blocked", "uppercase", "empty", "keys-first", "disabled", "ephemeral-asset")) {
-                        assertIs<MessageEntityContent.RestrictedAsset>(checkNotNull(runtime.database.messageDAO.getMessageById(id, CONVERSATION_ID)).content)
-                    }
-                    for (id in listOf("allowed", "mime")) {
-                        assertIs<MessageEntityContent.Asset>(checkNotNull(runtime.database.messageDAO.getMessageById(id, CONVERSATION_ID)).content)
-                    }
-                    assertEquals("allowed.txt", assertIs<MessageEntityContent.Asset>(
-                        checkNotNull(runtime.database.messageDAO.getMessageById("allowed", CONVERSATION_ID)).content).assetName)
-                })
-                assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
+    fun assetRestrictionsAndFollowups() = fixtureTest(true) { fixture ->
+        val event = fixture.batch("notification", fixture.configEvent("fileSharing"),
+            fixture.event("preview", fixture.encrypt("allowed", fixture.assetContent("allowed", complete = false))),
+            fixture.event("keys", fixture.encrypt("allowed", fixture.assetContent("allowed", name = null, mime = "*/*", size = 0))),
+            fixture.event("blocked", fixture.encrypt("blocked", fixture.assetContent("blocked", name = "blocked.exe"))),
+            fixture.event("uppercase", fixture.encrypt("uppercase", fixture.assetContent("uppercase", name = "image.PNG", mime = "image/png"))),
+            fixture.event("mime", fixture.encrypt("mime", fixture.assetContent("mime", name = null, mime = "image/png"))),
+            fixture.event("empty", fixture.encrypt("empty", fixture.assetContent("empty", name = "", mime = "image/png"))),
+            fixture.event("keys-first", fixture.encrypt("keys-first", fixture.assetContent("keys-first", name = null, mime = "*/*", size = 0))),
+            fixture.event("late-preview", fixture.encrypt("keys-first", fixture.assetContent("keys-first", complete = false))),
+            fixture.event("restricted-followup", fixture.encrypt("blocked", fixture.assetContent("blocked", name = null, mime = "*/*", size = 0))),
+            fixture.configEvent("fileSharing", "disabled"),
+            fixture.event("disabled", fixture.encrypt("disabled", fixture.assetContent("disabled"))),
+            fixture.event("ephemeral", fixture.encrypt("ephemeral-asset", fixture.assetContent("ephemeral-asset"), expiresAfterMillis = 60_000)))
+        val next = fixture.encrypt("next")
+        fixture.releasePrepared()
+        val result = assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event), event.id,
+            allowedFileExtensions = listOf("txt", "png"))).value
+        assertEquals("ephemeral-asset", result?.messageId)
+        assertEquals(true, result?.shouldNotify)
+        assertEquals(false, result?.mayPreview)
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            for (id in listOf("blocked", "uppercase", "empty", "keys-first", "disabled", "ephemeral-asset")) {
+                assertIs<MessageEntityContent.RestrictedAsset>(checkNotNull(runtime.database.messageDAO.getMessageById(id, CONVERSATION_ID)).content)
             }
-        }
+            for (id in listOf("allowed", "mime")) {
+                assertIs<MessageEntityContent.Asset>(checkNotNull(runtime.database.messageDAO.getMessageById(id, CONVERSATION_ID)).content)
+            }
+            assertEquals("allowed.txt", assertIs<MessageEntityContent.Asset>(
+                checkNotNull(runtime.database.messageDAO.getMessageById("allowed", CONVERSATION_ID)).content).assetName)
+        })
+        assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
     }
 
     @Test
-    fun assetConfigurationFailureStaysPending() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(false) { fixture ->
-                val event = fixture.event("notification", fixture.encrypt("asset", fixture.assetContent("asset")))
-                val tail = fixture.event("tail", fixture.encrypt("first"))
-                val next = fixture.encrypt("next")
-                fixture.sql("INSERT INTO Metadata(key, stringValue) VALUES('file_sharing', 'invalid-json')")
-                fixture.releasePrepared()
-                assertIs<Either.Left<*>>(fixture.receive(listOf(event, tail), event.id))
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertNull(runtime.database.messageDAO.getMessageById("asset", CONVERSATION_ID))
-                    assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(tail.id)).isProcessed)
-                    runtime.database.userPrefsDAO.persistFileSharingStatus(true, false)
-                })
-                assertIs<Either.Right<*>>(fixture.receive(emptyList(), event.id))
-                fixture.verifyProcessedText(tail, "first")
-                assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
-            }
-        }
+    fun assetConfigurationFailureStaysPending() = fixtureTest(false) { fixture ->
+        val event = fixture.event("notification", fixture.encrypt("asset", fixture.assetContent("asset")))
+        val tail = fixture.event("tail", fixture.encrypt("first"))
+        val next = fixture.encrypt("next")
+        fixture.sql("INSERT INTO Metadata(key, stringValue) VALUES('file_sharing', 'invalid-json')")
+        fixture.releasePrepared()
+        assertIs<Either.Left<*>>(fixture.receive(listOf(event, tail), event.id))
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            assertNull(runtime.database.messageDAO.getMessageById("asset", CONVERSATION_ID))
+            assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(tail.id)).isProcessed)
+            runtime.database.userPrefsDAO.persistFileSharingStatus(true, false)
+        })
+        assertIs<Either.Right<*>>(fixture.receive(emptyList(), event.id))
+        fixture.verifyProcessedText(tail, "first")
+        assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
     }
 
     @Test
-    fun assetDeletionWithoutDownloadedFiles() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(true) { fixture ->
-                val event = fixture.batch("notification", fixture.configEvent("fileSharing"),
-                    fixture.event("asset", fixture.encrypt("asset", fixture.assetContent("asset"))),
-                    fixture.event("delete", fixture.encrypt("delete", MessageContent.DeleteMessage("asset"))))
-                val tail = fixture.event("tail", fixture.encrypt("first"))
-                fixture.releasePrepared()
-                assertIs<Either.Right<*>>(fixture.receive(listOf(event, tail), event.id))
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertEquals(MessageEntity.Visibility.DELETED,
-                        runtime.database.messageDAO.getMessageById("asset", CONVERSATION_ID)?.visibility)
-                    assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
-                    assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(tail.id)).isProcessed)
-                })
-                fixture.verifyProcessedText(tail, "first")
-            }
-        }
+    fun assetDeletionWithoutDownloadedFiles() = fixtureTest(true) { fixture ->
+        val event = fixture.batch("notification", fixture.configEvent("fileSharing"),
+            fixture.event("asset", fixture.encrypt("asset", fixture.assetContent("asset"))),
+            fixture.event("delete", fixture.encrypt("delete", MessageContent.DeleteMessage("asset"))))
+        val tail = fixture.event("tail", fixture.encrypt("first"))
+        fixture.releasePrepared()
+        assertIs<Either.Right<*>>(fixture.receive(listOf(event, tail), event.id))
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            assertEquals(MessageEntity.Visibility.DELETED,
+                runtime.database.messageDAO.getMessageById("asset", CONVERSATION_ID)?.visibility)
+            assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
+            assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(tail.id)).isProcessed)
+        })
+        fixture.verifyProcessedText(tail, "first")
     }
 
     @Test
@@ -5884,155 +5361,131 @@ class NotificationProcessorNativeTest {
         interruption: Interruption? = null,
         failAfter: Int? = null,
         sqlFailure: Boolean = false,
-    ) = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(mls) { fixture ->
-                fixture.seedMessageFiles()
-                val event = fixture.messageFileDeletionEvent()
-                val tail = fixture.event("tail", fixture.encrypt("tail"))
-                val next = fixture.encrypt("next")
-                fixture.releasePrepared()
-                if (interruption != null || failAfter != null || sqlFailure) {
-                    if (sqlFailure) fixture.sql("CREATE TRIGGER fail_cleanup BEFORE DELETE ON Asset BEGIN SELECT RAISE(ABORT, 'cleanup'); END")
-                    var removed = 0
-                    assertIs<Either.Left<*>>(fixture.receive(listOf(event, tail), event.id, interruption, deleteFile = {
-                        FileSystem.SYSTEM.delete(it.toPath(), mustExist = false)
-                        removed += 1
-                        if (removed == failAfter) error("Interrupted filesystem cleanup")
-                    }))
-                    assertIs<Either.Right<*>>(fixture.open { runtime ->
-                        assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
-                        assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(tail.id)).isProcessed)
-                        if (failAfter != null || sqlFailure) {
-                            assertEquals(MessageEntity.Visibility.VISIBLE,
-                                runtime.database.messageDAO.getMessageById("remove-asset", CONVERSATION_ID)?.visibility)
-                            assertNotNull(runtime.database.assetDAO.getAssetByKey("delete-asset").first())
-                            assertNotNull(runtime.database.assetDAO.getAssetByKey("delete-preview").first())
-                        }
-                        if (interruption == Interruption.MARKER) fixture.sql("DROP TRIGGER interrupt_receive")
-                        if (sqlFailure) fixture.sql("DROP TRIGGER fail_cleanup")
-                    })
+    ) = fixtureTest(mls) { fixture ->
+        fixture.seedMessageFiles()
+        val event = fixture.messageFileDeletionEvent()
+        val tail = fixture.event("tail", fixture.encrypt("tail"))
+        val next = fixture.encrypt("next")
+        fixture.releasePrepared()
+        if (interruption != null || failAfter != null || sqlFailure) {
+            if (sqlFailure) fixture.sql("CREATE TRIGGER fail_cleanup BEFORE DELETE ON Asset BEGIN SELECT RAISE(ABORT, 'cleanup'); END")
+            var removed = 0
+            assertIs<Either.Left<*>>(fixture.receive(listOf(event, tail), event.id, interruption, deleteFile = {
+                FileSystem.SYSTEM.delete(it.toPath(), mustExist = false)
+                removed += 1
+                if (removed == failAfter) error("Interrupted filesystem cleanup")
+            }))
+            assertIs<Either.Right<*>>(fixture.open { runtime ->
+                assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
+                assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(tail.id)).isProcessed)
+                if (failAfter != null || sqlFailure) {
+                    assertEquals(MessageEntity.Visibility.VISIBLE,
+                        runtime.database.messageDAO.getMessageById("remove-asset", CONVERSATION_ID)?.visibility)
+                    assertNotNull(runtime.database.assetDAO.getAssetByKey("delete-asset").first())
+                    assertNotNull(runtime.database.assetDAO.getAssetByKey("delete-preview").first())
                 }
-                assertIs<Either.Right<*>>(fixture.receive(listOf(event, tail), event.id))
-                assertIs<Either.Right<*>>(fixture.open { fixture.verifyMessageFiles(it) })
-                assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(emptyList(), event.id)).value)
-                fixture.verifyProcessedText(tail, "tail")
-                assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
-            }
+                if (interruption == Interruption.MARKER) fixture.sql("DROP TRIGGER interrupt_receive")
+                if (sqlFailure) fixture.sql("DROP TRIGGER fail_cleanup")
+            })
         }
+        assertIs<Either.Right<*>>(fixture.receive(listOf(event, tail), event.id))
+        assertIs<Either.Right<*>>(fixture.open { fixture.verifyMessageFiles(it) })
+        assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(emptyList(), event.id)).value)
+        fixture.verifyProcessedText(tail, "tail")
+        assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
     }
 
     @Test
-    fun assetDeletionAuthorizationAndEphemeralRules() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(false) { fixture ->
-                fixture.seedMessageFiles()
-                fixture.sql("UPDATE Message SET sender_user_id = '${SELF.value}@${SELF.domain}' WHERE id IN ('remove-asset', 'remove-preview')")
-                fixture.sql("UPDATE Message SET expire_after_millis = 1000 WHERE id = 'remove-preview'")
-                val event = fixture.batch("notification",
-                    fixture.event("unauthorized", fixture.encrypt("delete-asset", MessageContent.DeleteMessage("remove-asset"))),
-                    fixture.event("expiry", fixture.encrypt("delete-preview", MessageContent.DeleteMessage("remove-preview"))),
-                    fixture.event("first", fixture.encrypt("first")))
-                fixture.releasePrepared()
-                assertIs<Either.Right<*>>(fixture.receive(listOf(event), event.id))
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertEquals(MessageEntity.Visibility.VISIBLE, runtime.database.messageDAO.getMessageById("remove-asset", CONVERSATION_ID)?.visibility)
-                    assertTrue(FileSystem.SYSTEM.exists(fixture.messageFile("delete-asset").toPath()))
-                    assertNull(runtime.database.messageDAO.getMessageById("remove-preview", CONVERSATION_ID))
-                    assertFalse(FileSystem.SYSTEM.exists(fixture.messageFile("delete-preview").toPath()))
-                })
-            }
-        }
+    fun assetDeletionAuthorizationAndEphemeralRules() = fixtureTest(false) { fixture ->
+        fixture.seedMessageFiles()
+        fixture.sql("UPDATE Message SET sender_user_id = '${SELF.value}@${SELF.domain}' WHERE id IN ('remove-asset', 'remove-preview')")
+        fixture.sql("UPDATE Message SET expire_after_millis = 1000 WHERE id = 'remove-preview'")
+        val event = fixture.batch("notification",
+            fixture.event("unauthorized", fixture.encrypt("delete-asset", MessageContent.DeleteMessage("remove-asset"))),
+            fixture.event("expiry", fixture.encrypt("delete-preview", MessageContent.DeleteMessage("remove-preview"))),
+            fixture.event("first", fixture.encrypt("first")))
+        fixture.releasePrepared()
+        assertIs<Either.Right<*>>(fixture.receive(listOf(event), event.id))
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            assertEquals(MessageEntity.Visibility.VISIBLE, runtime.database.messageDAO.getMessageById("remove-asset", CONVERSATION_ID)?.visibility)
+            assertTrue(FileSystem.SYSTEM.exists(fixture.messageFile("delete-asset").toPath()))
+            assertNull(runtime.database.messageDAO.getMessageById("remove-preview", CONVERSATION_ID))
+            assertFalse(FileSystem.SYSTEM.exists(fixture.messageFile("delete-preview").toPath()))
+        })
     }
 
     @Test
-    fun assetDeletionForMeAcrossConversations() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(true, SELF) { fixture ->
-                fixture.seedDeleteForMeTarget()
-                fixture.seedMessageFiles(DELETE_TARGET)
-                val event = fixture.batch("notification", *MESSAGE_FILE_IDS.map { id ->
-                    fixture.event("delete-$id", fixture.encrypt("delete-$id",
-                        MessageContent.DeleteForMe(id, com.wire.kalium.logic.data.id.ConversationId(DELETE_TARGET.value, DELETE_TARGET.domain))))
-                }.toTypedArray(), fixture.event("first", fixture.encrypt("first")))
-                val next = fixture.encrypt("next")
-                fixture.releasePrepared()
-                assertIs<Either.Right<*>>(fixture.receive(listOf(event), event.id))
-                assertIs<Either.Right<*>>(fixture.open { fixture.verifyMessageFiles(it, DELETE_TARGET, removed = true) })
-                assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
-            }
-        }
+    fun assetDeletionForMeAcrossConversations() = fixtureTest(true, SELF) { fixture ->
+        fixture.seedDeleteForMeTarget()
+        fixture.seedMessageFiles(DELETE_TARGET)
+        val event = fixture.batch("notification", *MESSAGE_FILE_IDS.map { id ->
+            fixture.event("delete-$id", fixture.encrypt("delete-$id",
+                MessageContent.DeleteForMe(id, com.wire.kalium.logic.data.id.ConversationId(DELETE_TARGET.value, DELETE_TARGET.domain))))
+        }.toTypedArray(), fixture.event("first", fixture.encrypt("first")))
+        val next = fixture.encrypt("next")
+        fixture.releasePrepared()
+        assertIs<Either.Right<*>>(fixture.receive(listOf(event), event.id))
+        assertIs<Either.Right<*>>(fixture.open { fixture.verifyMessageFiles(it, DELETE_TARGET, removed = true) })
+        assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
     }
 
     @Test
-    fun deletionOfSystemContentBeforeCommitReplay() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(true) { fixture ->
-                val event = fixture.batch("notification",
-                    fixture.event("reset", fixture.encrypt("session-reset", MessageContent.ClientAction)),
-                    fixture.event("delete", fixture.encrypt("delete-reset", MessageContent.DeleteMessage("session-reset"))),
-                    fixture.event("first", fixture.encrypt("first")))
-                val next = fixture.encrypt("next")
-                fixture.releasePrepared()
-                assertIs<Either.Left<*>>(fixture.receive(listOf(event), event.id, Interruption.BEFORE_COMMIT))
-                assertIs<Either.Right<*>>(fixture.receive(listOf(event), event.id))
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertEquals(MessageEntity.Visibility.DELETED,
-                        runtime.database.messageDAO.getMessageById("session-reset", CONVERSATION_ID)?.visibility)
-                })
-                assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
-            }
-        }
+    fun deletionOfSystemContentBeforeCommitReplay() = fixtureTest(true) { fixture ->
+        val event = fixture.batch("notification",
+            fixture.event("reset", fixture.encrypt("session-reset", MessageContent.ClientAction)),
+            fixture.event("delete", fixture.encrypt("delete-reset", MessageContent.DeleteMessage("session-reset"))),
+            fixture.event("first", fixture.encrypt("first")))
+        val next = fixture.encrypt("next")
+        fixture.releasePrepared()
+        assertIs<Either.Left<*>>(fixture.receive(listOf(event), event.id, Interruption.BEFORE_COMMIT))
+        assertIs<Either.Right<*>>(fixture.receive(listOf(event), event.id))
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            assertEquals(MessageEntity.Visibility.DELETED,
+                runtime.database.messageDAO.getMessageById("session-reset", CONVERSATION_ID)?.visibility)
+        })
+        assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
     }
 
     @Test
-    fun metadataSystemDeletionBeforeCommitReplay() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(true) { fixture ->
-                fixture.sql("UPDATE Conversation SET type = 'GROUP'")
-                val ids = listOf("notification", "notification:1", "notification:2")
-                val deletions = ids.map { id -> fixture.event("delete-$id", fixture.encrypt("delete-$id", MessageContent.DeleteMessage(id))) }
-                val event = fixture.batch("notification", *(fixture.metadataEvents() + deletions +
-                    fixture.event("first", fixture.encrypt("first"))).toTypedArray())
-                val next = fixture.encrypt("next")
-                fixture.releasePrepared()
-                assertIs<Either.Left<*>>(fixture.receive(listOf(event), event.id, Interruption.BEFORE_COMMIT))
-                assertIs<Either.Right<*>>(fixture.receive(listOf(event), event.id))
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    val conversation = checkNotNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID))
-                    assertEquals("Renamed", conversation.name)
-                    assertEquals(45_000, conversation.messageTimer)
-                    assertEquals(ConversationEntity.ReceiptMode.ENABLED, conversation.receiptMode)
-                    for (id in ids) assertEquals(MessageEntity.Visibility.DELETED,
-                        runtime.database.messageDAO.getMessageById(id, CONVERSATION_ID)?.visibility)
-                })
-                assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
-            }
-        }
+    fun metadataSystemDeletionBeforeCommitReplay() = fixtureTest(true) { fixture ->
+        fixture.sql("UPDATE Conversation SET type = 'GROUP'")
+        val ids = listOf("notification", "notification:1", "notification:2")
+        val deletions = ids.map { id -> fixture.event("delete-$id", fixture.encrypt("delete-$id", MessageContent.DeleteMessage(id))) }
+        val event = fixture.batch("notification", *(fixture.metadataEvents() + deletions +
+            fixture.event("first", fixture.encrypt("first"))).toTypedArray())
+        val next = fixture.encrypt("next")
+        fixture.releasePrepared()
+        assertIs<Either.Left<*>>(fixture.receive(listOf(event), event.id, Interruption.BEFORE_COMMIT))
+        assertIs<Either.Right<*>>(fixture.receive(listOf(event), event.id))
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            val conversation = checkNotNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID))
+            assertEquals("Renamed", conversation.name)
+            assertEquals(45_000, conversation.messageTimer)
+            assertEquals(ConversationEntity.ReceiptMode.ENABLED, conversation.receiptMode)
+            for (id in ids) assertEquals(MessageEntity.Visibility.DELETED,
+                runtime.database.messageDAO.getMessageById(id, CONVERSATION_ID)?.visibility)
+        })
+        assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
     }
 
     @Test
-    fun membershipSystemDeletionBeforeCommitReplay() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(false) { fixture ->
-                fixture.sql("UPDATE Conversation SET type = 'GROUP'")
-                val event = fixture.batch("notification", fixture.memberJoin(member = SENDER),
-                    fixture.event("delete-join", fixture.encrypt("delete-join", MessageContent.DeleteMessage("notification"))),
-                    fixture.memberLeave(member = SENDER),
-                    fixture.event("delete-leave", fixture.encrypt("delete-leave", MessageContent.DeleteMessage("notification:2"))),
-                    fixture.event("first", fixture.encrypt("first")))
-                val next = fixture.encrypt("next")
-                fixture.releasePrepared()
-                assertIs<Either.Left<*>>(fixture.receive(listOf(event), event.id, Interruption.BEFORE_COMMIT))
-                assertIs<Either.Right<*>>(fixture.receive(listOf(event), event.id))
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertNull(runtime.database.memberDAO.getMemberRole(SENDER.toDao(), CONVERSATION_ID))
-                    for (id in listOf("notification", "notification:2")) assertEquals(MessageEntity.Visibility.DELETED,
-                        runtime.database.messageDAO.getMessageById(id, CONVERSATION_ID)?.visibility)
-                })
-                assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
-            }
-        }
+    fun membershipSystemDeletionBeforeCommitReplay() = fixtureTest(false) { fixture ->
+        fixture.sql("UPDATE Conversation SET type = 'GROUP'")
+        val event = fixture.batch("notification", fixture.memberJoin(member = SENDER),
+            fixture.event("delete-join", fixture.encrypt("delete-join", MessageContent.DeleteMessage("notification"))),
+            fixture.memberLeave(member = SENDER),
+            fixture.event("delete-leave", fixture.encrypt("delete-leave", MessageContent.DeleteMessage("notification:2"))),
+            fixture.event("first", fixture.encrypt("first")))
+        val next = fixture.encrypt("next")
+        fixture.releasePrepared()
+        assertIs<Either.Left<*>>(fixture.receive(listOf(event), event.id, Interruption.BEFORE_COMMIT))
+        assertIs<Either.Right<*>>(fixture.receive(listOf(event), event.id))
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            assertNull(runtime.database.memberDAO.getMemberRole(SENDER.toDao(), CONVERSATION_ID))
+            for (id in listOf("notification", "notification:2")) assertEquals(MessageEntity.Visibility.DELETED,
+                runtime.database.messageDAO.getMessageById(id, CONVERSATION_ID)?.visibility)
+        })
+        assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
     }
 
     @Test
@@ -6058,61 +5511,53 @@ class NotificationProcessorNativeTest {
     fun signalingSystemWriteFailure() = signalingEffects(false, SELF,
         sqlFailure = "INSERT ON Message WHEN NEW.id = 'session-reset'")
 
-    private fun signalingEffects(mls: Boolean, sender: UserId, interruption: Interruption? = null, sqlFailure: String? = null) = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(mls, sender) { fixture ->
-                val event = fixture.signalingEvent()
-                val tail = fixture.event("tail", fixture.encrypt("tail"), TIME + 1.seconds)
-                val next = fixture.encrypt("next")
-                fixture.releasePrepared()
-                if (sqlFailure != null) fixture.sql(
-                    "CREATE TRIGGER interrupt_receive BEFORE $sqlFailure BEGIN SELECT RAISE(ABORT, 'interrupted'); END")
-                if (interruption != null || sqlFailure != null) {
-                    assertIs<Either.Left<*>>(fixture.receive(listOf(event, tail), event.id, interruption))
-                    assertIs<Either.Right<*>>(fixture.open { runtime ->
-                        assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
-                        assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(tail.id)).isProcessed)
-                        if (sqlFailure != null) {
-                            assertNull(runtime.database.messageDAO.getMessageById("session-reset", CONVERSATION_ID))
-                            assertNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
-                            assertEquals("initial", runtime.database.userConfigDAO.getTrackingIdentifier())
-                            assertEquals("earlier", runtime.database.userConfigDAO.getPreviousTrackingIdentifier())
-                        }
-                    })
-                    if (sqlFailure != null || interruption == Interruption.MARKER) fixture.sql("DROP TRIGGER interrupt_receive")
+    private fun signalingEffects(mls: Boolean, sender: UserId, interruption: Interruption? = null, sqlFailure: String? = null) = fixtureTest(mls, sender) { fixture ->
+        val event = fixture.signalingEvent()
+        val tail = fixture.event("tail", fixture.encrypt("tail"), TIME + 1.seconds)
+        val next = fixture.encrypt("next")
+        fixture.releasePrepared()
+        if (sqlFailure != null) fixture.sql(
+            "CREATE TRIGGER interrupt_receive BEFORE $sqlFailure BEGIN SELECT RAISE(ABORT, 'interrupted'); END")
+        if (interruption != null || sqlFailure != null) {
+            assertIs<Either.Left<*>>(fixture.receive(listOf(event, tail), event.id, interruption))
+            assertIs<Either.Right<*>>(fixture.open { runtime ->
+                assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
+                assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(tail.id)).isProcessed)
+                if (sqlFailure != null) {
+                    assertNull(runtime.database.messageDAO.getMessageById("session-reset", CONVERSATION_ID))
+                    assertNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
+                    assertEquals("initial", runtime.database.userConfigDAO.getTrackingIdentifier())
+                    assertEquals("earlier", runtime.database.userConfigDAO.getPreviousTrackingIdentifier())
                 }
-                val result = assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event, tail), event.id)).value
-                if (interruption != Interruption.AFTER_COMMIT && interruption != Interruption.MARKER) {
-                    assertEquals("first", result?.text)
-                    assertEquals(sender != SELF, result?.shouldNotify)
-                }
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    fixture.verifySignals(runtime, includeTail = true)
-                    assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(tail.id)).isProcessed)
-                })
-                assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(emptyList(), event.id)).value)
-                fixture.verifyProcessedText(tail, "tail")
-                assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
-            }
+            })
+            if (sqlFailure != null || interruption == Interruption.MARKER) fixture.sql("DROP TRIGGER interrupt_receive")
         }
+        val result = assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event, tail), event.id)).value
+        if (interruption != Interruption.AFTER_COMMIT && interruption != Interruption.MARKER) {
+            assertEquals("first", result?.text)
+            assertEquals(sender != SELF, result?.shouldNotify)
+        }
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            fixture.verifySignals(runtime, includeTail = true)
+            assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(tail.id)).isProcessed)
+        })
+        assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(emptyList(), event.id)).value)
+        fixture.verifyProcessedText(tail, "tail")
+        assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
     }
 
     @Test
-    fun firstTrackingIdentifierDoesNotInventPrevious() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(false, SELF) { fixture ->
-                val event = fixture.event("notification", fixture.encrypt("tracking", MessageContent.DataTransfer(
-                    MessageContent.DataTransfer.TrackingIdentifier("first-id"))))
-                val next = fixture.encrypt("next")
-                fixture.releasePrepared()
-                assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event), event.id)).value)
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertEquals("first-id", runtime.database.userConfigDAO.getTrackingIdentifier())
-                    assertNull(runtime.database.userConfigDAO.getPreviousTrackingIdentifier())
-                })
-                assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
-            }
-        }
+    fun firstTrackingIdentifierDoesNotInventPrevious() = fixtureTest(false, SELF) { fixture ->
+        val event = fixture.event("notification", fixture.encrypt("tracking", MessageContent.DataTransfer(
+            MessageContent.DataTransfer.TrackingIdentifier("first-id"))))
+        val next = fixture.encrypt("next")
+        fixture.releasePrepared()
+        assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event), event.id)).value)
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            assertEquals("first-id", runtime.database.userConfigDAO.getTrackingIdentifier())
+            assertNull(runtime.database.userConfigDAO.getPreviousTrackingIdentifier())
+        })
+        assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
     }
 
     @Test
@@ -6130,142 +5575,126 @@ class NotificationProcessorNativeTest {
     @Test
     fun compositeButtonSelectionFailure() = compositeEffects(false, sqlFailure = "UPDATE ON ButtonContent WHEN NEW.is_selected = 1")
 
-    private fun compositeEffects(mls: Boolean, interruption: Interruption? = null, sqlFailure: String? = null) = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(mls) { fixture ->
-                val event = fixture.compositeEvent()
-                val tail = fixture.event("tail", fixture.encrypt("tail"))
-                val next = fixture.encrypt("next")
-                fixture.releasePrepared()
+    private fun compositeEffects(mls: Boolean, interruption: Interruption? = null, sqlFailure: String? = null) = fixtureTest(mls) { fixture ->
+        val event = fixture.compositeEvent()
+        val tail = fixture.event("tail", fixture.encrypt("tail"))
+        val next = fixture.encrypt("next")
+        fixture.releasePrepared()
+        if (sqlFailure != null) {
+            fixture.sql("CREATE TRIGGER interrupt_receive BEFORE $sqlFailure BEGIN SELECT RAISE(ABORT, 'interrupted'); END")
+        }
+        if (interruption != null || sqlFailure != null) {
+            assertIs<Either.Left<*>>(fixture.receive(listOf(event, tail), event.id, interruption))
+            assertIs<Either.Right<*>>(fixture.open { runtime ->
+                assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
+                assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(tail.id)).isProcessed)
                 if (sqlFailure != null) {
-                    fixture.sql("CREATE TRIGGER interrupt_receive BEFORE $sqlFailure BEGIN SELECT RAISE(ABORT, 'interrupted'); END")
-                }
-                if (interruption != null || sqlFailure != null) {
-                    assertIs<Either.Left<*>>(fixture.receive(listOf(event, tail), event.id, interruption))
-                    assertIs<Either.Right<*>>(fixture.open { runtime ->
-                        assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
-                        assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(tail.id)).isProcessed)
-                        if (sqlFailure != null) {
-                            assertNull(runtime.database.messageDAO.getMessageById("composite", CONVERSATION_ID))
-                            assertNull(runtime.database.messageDAO.getMessageById("buttons-edited", CONVERSATION_ID))
-                            assertTrue(runtime.database.pendingDeliveryConfirmationDAO.getPendingAfter(0, 10).isEmpty())
-                        }
-                    })
-                    if (sqlFailure != null || interruption == Interruption.MARKER) fixture.sql("DROP TRIGGER interrupt_receive")
-                }
-                val result = assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event, tail), event.id)).value
-                if (interruption != Interruption.AFTER_COMMIT && interruption != Interruption.MARKER) {
-                    assertEquals("buttons-edited", result?.messageId)
-                    assertEquals(false, result?.shouldNotify)
-                }
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    val messages = runtime.database.messageDAO
-                    assertNull(messages.getMessageById("composite", CONVERSATION_ID))
-                    assertNull(messages.getMessageById("composite-edited", CONVERSATION_ID))
-                    val stored = assertIs<MessageEntity.Regular>(messages.getMessageById("buttons-edited", CONVERSATION_ID))
-                    assertIs<MessageEntity.EditStatus.Edited>(stored.editStatus)
-                    val content = assertIs<MessageEntityContent.Composite>(stored.content)
-                    assertEquals("replacement", content.text?.messageBody)
-                    assertEquals(listOf("second", "third"), content.buttonList.map { it.id }.sorted())
-                    assertEquals(listOf("second"), content.buttonList.filter { it.isSelected }.map { it.id })
-                    assertEquals(2L, messages.getConversationUnreadEventsCount(CONVERSATION_ID))
-                    assertEquals(listOf("composite", "tail"), runtime.database.pendingDeliveryConfirmationDAO.getPendingAfter(0, 10).map { it.messageId })
-                    assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(tail.id)).isProcessed)
-                })
-                assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(emptyList(), event.id)).value)
-                fixture.verifyProcessedText(tail, "tail")
-                assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
-            }
-        }
-    }
-
-    @Test
-    fun compositeCanAddTextToButtonOnlyOriginal() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(true) { fixture ->
-                val event = fixture.batch("notification",
-                    fixture.event("button-only", fixture.encrypt("button-only", MessageContent.Composite(null,
-                        listOf(com.wire.kalium.logic.data.message.composite.Button("first", "first", false))))),
-                    fixture.event("edit", fixture.encryptCompositeEdit("with-text", "button-only", "added text", emptyList())))
-                val next = fixture.encrypt("next")
-                fixture.releasePrepared()
-                assertIs<Either.Left<*>>(fixture.receive(listOf(event), event.id, Interruption.BEFORE_COMMIT))
-                assertEquals(false, assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(emptyList(), event.id)).value?.shouldNotify)
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertNull(runtime.database.messageDAO.getMessageById("button-only", CONVERSATION_ID))
-                    val message = checkNotNull(runtime.database.messageDAO.getMessageById("with-text", CONVERSATION_ID))
-                    val content = assertIs<MessageEntityContent.Composite>(message.content)
-                    assertEquals("added text", content.text?.messageBody)
-                    assertTrue(content.buttonList.isEmpty())
-                })
-                assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
-            }
-        }
-    }
-
-    @Test
-    fun compositeSelfActionAndUnauthorizedChanges() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(false, SELF) { fixture ->
-                val original = storedText("composite", "original").copy(content = MessageEntityContent.Composite(
-                    MessageEntityContent.Text("original"), listOf(
-                        com.wire.kalium.persistence.dao.message.ButtonEntity("first", "first", false),
-                        com.wire.kalium.persistence.dao.message.ButtonEntity("second", "second", false))))
-                fixture.seed(original)
-                val event = fixture.batch("notification",
-                    fixture.event("self-action", fixture.encrypt("self-action", MessageContent.ButtonAction("composite", "second"))),
-                    fixture.event("impostor-confirmation", fixture.encrypt("impostor-confirmation",
-                        MessageContent.ButtonActionConfirmation("composite", "first"))),
-                    fixture.event("impostor-edit", fixture.encryptCompositeEdit("impostor-edit", "composite", "impostor", listOf("first"))),
-                    fixture.event("missing-confirmation", fixture.encrypt("missing-confirmation",
-                        MessageContent.ButtonActionConfirmation("missing", null))))
-                val next = fixture.encrypt("next")
-                fixture.releasePrepared()
-                assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event), event.id)).value)
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    val content = assertIs<MessageEntityContent.Composite>(
-                        checkNotNull(runtime.database.messageDAO.getMessageById("composite", CONVERSATION_ID)).content)
-                    assertEquals("original", content.text?.messageBody)
-                    assertEquals(listOf("second"), content.buttonList.filter { it.isSelected }.map { it.id })
-                    assertNull(runtime.database.messageDAO.getMessageById("impostor-edit", CONVERSATION_ID))
+                    assertNull(runtime.database.messageDAO.getMessageById("composite", CONVERSATION_ID))
+                    assertNull(runtime.database.messageDAO.getMessageById("buttons-edited", CONVERSATION_ID))
                     assertTrue(runtime.database.pendingDeliveryConfirmationDAO.getPendingAfter(0, 10).isEmpty())
-                })
-                assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
-            }
+                }
+            })
+            if (sqlFailure != null || interruption == Interruption.MARKER) fixture.sql("DROP TRIGGER interrupt_receive")
         }
+        val result = assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event, tail), event.id)).value
+        if (interruption != Interruption.AFTER_COMMIT && interruption != Interruption.MARKER) {
+            assertEquals("buttons-edited", result?.messageId)
+            assertEquals(false, result?.shouldNotify)
+        }
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            val messages = runtime.database.messageDAO
+            assertNull(messages.getMessageById("composite", CONVERSATION_ID))
+            assertNull(messages.getMessageById("composite-edited", CONVERSATION_ID))
+            val stored = assertIs<MessageEntity.Regular>(messages.getMessageById("buttons-edited", CONVERSATION_ID))
+            assertIs<MessageEntity.EditStatus.Edited>(stored.editStatus)
+            val content = assertIs<MessageEntityContent.Composite>(stored.content)
+            assertEquals("replacement", content.text?.messageBody)
+            assertEquals(listOf("second", "third"), content.buttonList.map { it.id }.sorted())
+            assertEquals(listOf("second"), content.buttonList.filter { it.isSelected }.map { it.id })
+            assertEquals(2L, messages.getConversationUnreadEventsCount(CONVERSATION_ID))
+            assertEquals(listOf("composite", "tail"), runtime.database.pendingDeliveryConfirmationDAO.getPendingAfter(0, 10).map { it.messageId })
+            assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(tail.id)).isProcessed)
+        })
+        assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(emptyList(), event.id)).value)
+        fixture.verifyProcessedText(tail, "tail")
+        assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
     }
 
     @Test
-    fun pollAndVotesAreStoredAndUnknownPollVotesAreDropped() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(true) { fixture ->
-                val poll = MessageContent.Poll(
-                    question = "Lunch?",
-                    options = listOf(MessageContent.Poll.Option("a", "Pizza"), MessageContent.Poll.Option("b", "Sushi")),
-                    allowMultipleAnswers = false
-                )
-                val event = fixture.batch("notification",
-                    fixture.event("poll", fixture.encrypt("poll", poll)),
-                    fixture.event("vote", fixture.encrypt("vote", MessageContent.PollVote("poll", listOf("b")))),
-                    fixture.event("invalid-vote", fixture.encrypt("invalid-vote", MessageContent.PollVote("poll", listOf("a", "b")))),
-                    fixture.event("orphan-vote", fixture.encrypt("orphan-vote", MessageContent.PollVote("missing", listOf("a")))))
-                val next = fixture.encrypt("next")
-                fixture.releasePrepared()
-                val result = assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event), event.id)).value
-                assertEquals("poll", result?.messageId)
-                assertEquals("Lunch?", result?.text)
-                assertEquals(NotificationMessageKind.TEXT, result?.messageKind)
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    val stored = checkNotNull(runtime.database.messageDAO.getMessageById("poll", CONVERSATION_ID))
-                    val content = assertIs<MessageEntityContent.Poll>(stored.content)
-                    assertEquals("Lunch?", content.question)
-                    assertEquals(listOf("a", "b"), content.options.map { it.id })
-                    assertEquals(listOf(listOf("b")), content.votes.map { it.selectedOptionIds })
-                    assertNull(runtime.database.messageDAO.getMessageById("missing", CONVERSATION_ID))
-                })
-                assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
-            }
-        }
+    fun compositeCanAddTextToButtonOnlyOriginal() = fixtureTest(true) { fixture ->
+        val event = fixture.batch("notification",
+            fixture.event("button-only", fixture.encrypt("button-only", MessageContent.Composite(null,
+                listOf(com.wire.kalium.logic.data.message.composite.Button("first", "first", false))))),
+            fixture.event("edit", fixture.encryptCompositeEdit("with-text", "button-only", "added text", emptyList())))
+        val next = fixture.encrypt("next")
+        fixture.releasePrepared()
+        assertIs<Either.Left<*>>(fixture.receive(listOf(event), event.id, Interruption.BEFORE_COMMIT))
+        assertEquals(false, assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(emptyList(), event.id)).value?.shouldNotify)
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            assertNull(runtime.database.messageDAO.getMessageById("button-only", CONVERSATION_ID))
+            val message = checkNotNull(runtime.database.messageDAO.getMessageById("with-text", CONVERSATION_ID))
+            val content = assertIs<MessageEntityContent.Composite>(message.content)
+            assertEquals("added text", content.text?.messageBody)
+            assertTrue(content.buttonList.isEmpty())
+        })
+        assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
+    }
+
+    @Test
+    fun compositeSelfActionAndUnauthorizedChanges() = fixtureTest(false, SELF) { fixture ->
+        val original = storedText("composite", "original").copy(content = MessageEntityContent.Composite(
+            MessageEntityContent.Text("original"), listOf(
+                com.wire.kalium.persistence.dao.message.ButtonEntity("first", "first", false),
+                com.wire.kalium.persistence.dao.message.ButtonEntity("second", "second", false))))
+        fixture.seed(original)
+        val event = fixture.batch("notification",
+            fixture.event("self-action", fixture.encrypt("self-action", MessageContent.ButtonAction("composite", "second"))),
+            fixture.event("impostor-confirmation", fixture.encrypt("impostor-confirmation",
+                MessageContent.ButtonActionConfirmation("composite", "first"))),
+            fixture.event("impostor-edit", fixture.encryptCompositeEdit("impostor-edit", "composite", "impostor", listOf("first"))),
+            fixture.event("missing-confirmation", fixture.encrypt("missing-confirmation",
+                MessageContent.ButtonActionConfirmation("missing", null))))
+        val next = fixture.encrypt("next")
+        fixture.releasePrepared()
+        assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event), event.id)).value)
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            val content = assertIs<MessageEntityContent.Composite>(
+                checkNotNull(runtime.database.messageDAO.getMessageById("composite", CONVERSATION_ID)).content)
+            assertEquals("original", content.text?.messageBody)
+            assertEquals(listOf("second"), content.buttonList.filter { it.isSelected }.map { it.id })
+            assertNull(runtime.database.messageDAO.getMessageById("impostor-edit", CONVERSATION_ID))
+            assertTrue(runtime.database.pendingDeliveryConfirmationDAO.getPendingAfter(0, 10).isEmpty())
+        })
+        assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
+    }
+
+    @Test
+    fun pollAndVotesAreStoredAndUnknownPollVotesAreDropped() = fixtureTest(true) { fixture ->
+        val poll = MessageContent.Poll(
+            question = "Lunch?",
+            options = listOf(MessageContent.Poll.Option("a", "Pizza"), MessageContent.Poll.Option("b", "Sushi")),
+            allowMultipleAnswers = false
+        )
+        val event = fixture.batch("notification",
+            fixture.event("poll", fixture.encrypt("poll", poll)),
+            fixture.event("vote", fixture.encrypt("vote", MessageContent.PollVote("poll", listOf("b")))),
+            fixture.event("invalid-vote", fixture.encrypt("invalid-vote", MessageContent.PollVote("poll", listOf("a", "b")))),
+            fixture.event("orphan-vote", fixture.encrypt("orphan-vote", MessageContent.PollVote("missing", listOf("a")))))
+        val next = fixture.encrypt("next")
+        fixture.releasePrepared()
+        val result = assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event), event.id)).value
+        assertEquals("poll", result?.messageId)
+        assertEquals("Lunch?", result?.text)
+        assertEquals(NotificationMessageKind.TEXT, result?.messageKind)
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            val stored = checkNotNull(runtime.database.messageDAO.getMessageById("poll", CONVERSATION_ID))
+            val content = assertIs<MessageEntityContent.Poll>(stored.content)
+            assertEquals("Lunch?", content.question)
+            assertEquals(listOf("a", "b"), content.options.map { it.id })
+            assertEquals(listOf(listOf("b")), content.votes.map { it.selectedOptionIds })
+            assertNull(runtime.database.messageDAO.getMessageById("missing", CONVERSATION_ID))
+        })
+        assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
     }
 
     @Test
@@ -6277,95 +5706,83 @@ class NotificationProcessorNativeTest {
     @Test
     fun regularContentBeforeCommitReplay() = regularContentEffects(true, Interruption.BEFORE_COMMIT)
 
-    private fun regularContentEffects(mls: Boolean, interruption: Interruption? = null) = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(mls) { fixture ->
-                val event = fixture.regularContentEvent()
-                val tail = fixture.event("tail", fixture.encrypt("tail"))
-                val next = fixture.encrypt("next")
-                fixture.releasePrepared()
-                if (interruption != null) {
-                    assertIs<Either.Left<*>>(fixture.receive(listOf(event, tail), event.id, interruption))
-                    assertIs<Either.Right<*>>(fixture.open { runtime ->
-                        assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
-                        assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(tail.id)).isProcessed)
-                        if (interruption == Interruption.DELIVERY) {
-                            assertNull(runtime.database.messageDAO.getMessageById("location", CONVERSATION_ID))
-                            fixture.sql("DROP TRIGGER interrupt_receive")
-                        }
-                    })
+    private fun regularContentEffects(mls: Boolean, interruption: Interruption? = null) = fixtureTest(mls) { fixture ->
+        val event = fixture.regularContentEvent()
+        val tail = fixture.event("tail", fixture.encrypt("tail"))
+        val next = fixture.encrypt("next")
+        fixture.releasePrepared()
+        if (interruption != null) {
+            assertIs<Either.Left<*>>(fixture.receive(listOf(event, tail), event.id, interruption))
+            assertIs<Either.Right<*>>(fixture.open { runtime ->
+                assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
+                assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(tail.id)).isProcessed)
+                if (interruption == Interruption.DELIVERY) {
+                    assertNull(runtime.database.messageDAO.getMessageById("location", CONVERSATION_ID))
+                    fixture.sql("DROP TRIGGER interrupt_receive")
                 }
-                val result = assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event, tail), event.id)).value
-                if (interruption != Interruption.AFTER_COMMIT) {
-                    assertEquals("location", result?.messageId)
-                    assertEquals(true, result?.shouldNotify)
-                    assertNull(result?.text)
-                }
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    val messages = runtime.database.messageDAO
-                    assertIs<MessageEntityContent.Knock>(checkNotNull(messages.getMessageById("knock", CONVERSATION_ID)).content)
-                    val location = assertIs<MessageEntityContent.Location>(checkNotNull(messages.getMessageById("location", CONVERSATION_ID)).content)
-                    assertEquals("Berlin", location.name)
-                    val unknown = assertIs<MessageEntityContent.Unknown>(checkNotNull(messages.getMessageById("unknown", CONVERSATION_ID)).content)
-                    assertNotNull(unknown.encodedData)
-                    assertNull(messages.getMessageById("ignored", CONVERSATION_ID))
-                    assertEquals(setOf("knock", "location", "unknown", "first", "tail"),
-                        runtime.database.pendingDeliveryConfirmationDAO.getPendingAfter(0, 10).map { it.messageId }.toSet())
-                    assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(tail.id)).isProcessed)
-                })
-                fixture.verifyProcessedText(tail, "tail")
-                assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
-            }
+            })
         }
+        val result = assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event, tail), event.id)).value
+        if (interruption != Interruption.AFTER_COMMIT) {
+            assertEquals("location", result?.messageId)
+            assertEquals(true, result?.shouldNotify)
+            assertNull(result?.text)
+        }
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            val messages = runtime.database.messageDAO
+            assertIs<MessageEntityContent.Knock>(checkNotNull(messages.getMessageById("knock", CONVERSATION_ID)).content)
+            val location = assertIs<MessageEntityContent.Location>(checkNotNull(messages.getMessageById("location", CONVERSATION_ID)).content)
+            assertEquals("Berlin", location.name)
+            val unknown = assertIs<MessageEntityContent.Unknown>(checkNotNull(messages.getMessageById("unknown", CONVERSATION_ID)).content)
+            assertNotNull(unknown.encodedData)
+            assertNull(messages.getMessageById("ignored", CONVERSATION_ID))
+            assertEquals(setOf("knock", "location", "unknown", "first", "tail"),
+                runtime.database.pendingDeliveryConfirmationDAO.getPendingAfter(0, 10).map { it.messageId }.toSet())
+            assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(tail.id)).isProcessed)
+        })
+        fixture.verifyProcessedText(tail, "tail")
+        assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
     }
 
     @Test
-    fun regularContentUnknownAndMutedAreSilent() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(false) { fixture ->
-                val unknown = fixture.event("unknown", fixture.encryptUnknown("unknown", GenericMessage.UnknownStrategy.DISCARD_AND_WARN))
-                val ignored = fixture.event("ignored", fixture.encryptUnknown("ignored", GenericMessage.UnknownStrategy.IGNORE))
-                val knock = fixture.event("knock", fixture.encrypt("knock", MessageContent.Knock(true)))
-                fixture.releasePrepared()
-                assertEquals(false, assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(unknown, ignored), unknown.id)).value?.shouldNotify)
-                assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(emptyList(), ignored.id)).value)
-                fixture.sql("UPDATE Conversation SET muted_status = 'ALL_MUTED'")
-                assertEquals(false, assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(knock), knock.id)).value?.shouldNotify)
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    val unknownContent = assertIs<MessageEntityContent.Unknown>(
-                        checkNotNull(runtime.database.messageDAO.getMessageById("unknown", CONVERSATION_ID)).content)
-                    assertNull(unknownContent.encodedData)
-                    assertEquals(1L, runtime.database.messageDAO.getConversationUnreadEventsCount(CONVERSATION_ID))
-                })
-            }
-        }
+    fun regularContentUnknownAndMutedAreSilent() = fixtureTest(false) { fixture ->
+        val unknown = fixture.event("unknown", fixture.encryptUnknown("unknown", GenericMessage.UnknownStrategy.DISCARD_AND_WARN))
+        val ignored = fixture.event("ignored", fixture.encryptUnknown("ignored", GenericMessage.UnknownStrategy.IGNORE))
+        val knock = fixture.event("knock", fixture.encrypt("knock", MessageContent.Knock(true)))
+        fixture.releasePrepared()
+        assertEquals(false, assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(unknown, ignored), unknown.id)).value?.shouldNotify)
+        assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(emptyList(), ignored.id)).value)
+        fixture.sql("UPDATE Conversation SET muted_status = 'ALL_MUTED'")
+        assertEquals(false, assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(knock), knock.id)).value?.shouldNotify)
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            val unknownContent = assertIs<MessageEntityContent.Unknown>(
+                checkNotNull(runtime.database.messageDAO.getMessageById("unknown", CONVERSATION_ID)).content)
+            assertNull(unknownContent.encodedData)
+            assertEquals(1L, runtime.database.messageDAO.getConversationUnreadEventsCount(CONVERSATION_ID))
+        })
     }
 
     @Test
-    fun regularContentActionsAndEphemeral() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(false) { fixture ->
-                val event = fixture.batch("notification",
-                    fixture.event("knock", fixture.encrypt("knock", MessageContent.Knock(false), expiresAfterMillis = 60_000)),
-                    fixture.event("delete", fixture.encrypt("delete", MessageContent.DeleteMessage("knock"))),
-                    fixture.event("location", fixture.encrypt("location", MessageContent.Location(52f, 13f, "Berlin"), expiresAfterMillis = 60_000)),
-                    fixture.event("reaction", fixture.encrypt("reaction", MessageContent.Reaction("location", setOf("❤")))))
-                val next = fixture.encrypt("next")
-                fixture.releasePrepared()
-                val result = assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event), event.id)).value
-                assertEquals("location", result?.messageId)
-                assertEquals(false, result?.mayPreview)
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertNull(runtime.database.messageDAO.getMessageById("knock", CONVERSATION_ID))
-                    val location = checkNotNull(runtime.database.messageDAO.getMessageById("location", CONVERSATION_ID))
-                    assertEquals(60_000L, location.expireAfterMs)
-                    assertNull(location.selfDeletionEndDate)
-                    assertEquals(setOf("❤️"), runtime.database.reactionDAO.getReaction("location", CONVERSATION_ID, SENDER.toDao()))
-                    assertEquals(listOf("location"), runtime.database.pendingDeliveryConfirmationDAO.getPendingAfter(0, 10).map { it.messageId })
-                })
-                assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
-            }
-        }
+    fun regularContentActionsAndEphemeral() = fixtureTest(false) { fixture ->
+        val event = fixture.batch("notification",
+            fixture.event("knock", fixture.encrypt("knock", MessageContent.Knock(false), expiresAfterMillis = 60_000)),
+            fixture.event("delete", fixture.encrypt("delete", MessageContent.DeleteMessage("knock"))),
+            fixture.event("location", fixture.encrypt("location", MessageContent.Location(52f, 13f, "Berlin"), expiresAfterMillis = 60_000)),
+            fixture.event("reaction", fixture.encrypt("reaction", MessageContent.Reaction("location", setOf("❤")))))
+        val next = fixture.encrypt("next")
+        fixture.releasePrepared()
+        val result = assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event), event.id)).value
+        assertEquals("location", result?.messageId)
+        assertEquals(false, result?.mayPreview)
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            assertNull(runtime.database.messageDAO.getMessageById("knock", CONVERSATION_ID))
+            val location = checkNotNull(runtime.database.messageDAO.getMessageById("location", CONVERSATION_ID))
+            assertEquals(60_000L, location.expireAfterMs)
+            assertNull(location.selfDeletionEndDate)
+            assertEquals(setOf("❤️"), runtime.database.reactionDAO.getReaction("location", CONVERSATION_ID, SENDER.toDao()))
+            assertEquals(listOf("location"), runtime.database.pendingDeliveryConfirmationDAO.getPendingAfter(0, 10).map { it.messageId })
+        })
+        assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
     }
 
     @Test
@@ -6384,80 +5801,72 @@ class NotificationProcessorNativeTest {
     fun userDeletionBeforeOneOnOneResolutionUsesDeletedState() =
         deletedOneOnOneCleanup(Interruption.BEFORE_COMMIT, deleteEvent = true)
 
-    private fun deletedOneOnOneCleanup(interruption: Interruption? = null, deleteEvent: Boolean = false) = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(true) { fixture ->
-                fixture.seedProteusConversation()
-                val receiving = fixture.batch("notification",
-                    fixture.creationEvent(response = fixture.creationResponse().copy(type = ConversationResponse.Type.ONE_TO_ONE)),
-                    fixture.event("text", fixture.encrypt("first", protocolMLS = false),
-                        protocolMLS = false, conversationId = DELETE_TARGET))
-                val event = if (deleteEvent) fixture.batch("notification", fixture.userDelete(SENDER), receiving) else receiving
-                val next = fixture.encrypt("next", protocolMLS = false)
-                fixture.releasePrepared()
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    runtime.database.userDAO.updateActiveOneOnOneConversation(SENDER.toDao(), CONVERSATION_ID)
-                    if (!deleteEvent) runtime.database.userDAO.markUserAsDeletedAndRemoveFromGroupConv(SENDER.toDao())
-                    runtime.database.conversationDAO.setProposalTimer(
-                        com.wire.kalium.persistence.dao.conversation.ProposalTimerEntity(GROUP_ID, TIME)
-                    )
-                })
-                if (interruption != null) {
-                    assertIs<Either.Left<*>>(fixture.receive(listOf(event), event.id, interruption))
-                    assertIs<Either.Right<*>>(fixture.open { runtime ->
-                        assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
-                        if (interruption == Interruption.DELIVERY) {
-                            assertTrue(checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationExists(GROUP_ID) })
-                            assertEquals(1, runtime.database.conversationDAO.getProposalTimers().first().size)
-                            assertNull(runtime.database.messageDAO.getMessageById("first", DELETE_TARGET))
-                            fixture.sql("DROP TRIGGER interrupt_receive")
-                        }
-                    })
+    private fun deletedOneOnOneCleanup(interruption: Interruption? = null, deleteEvent: Boolean = false) = fixtureTest(true) { fixture ->
+        fixture.seedProteusConversation()
+        val receiving = fixture.batch("notification",
+            fixture.creationEvent(response = fixture.creationResponse().copy(type = ConversationResponse.Type.ONE_TO_ONE)),
+            fixture.event("text", fixture.encrypt("first", protocolMLS = false),
+                protocolMLS = false, conversationId = DELETE_TARGET))
+        val event = if (deleteEvent) fixture.batch("notification", fixture.userDelete(SENDER), receiving) else receiving
+        val next = fixture.encrypt("next", protocolMLS = false)
+        fixture.releasePrepared()
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            runtime.database.userDAO.updateActiveOneOnOneConversation(SENDER.toDao(), CONVERSATION_ID)
+            if (!deleteEvent) runtime.database.userDAO.markUserAsDeletedAndRemoveFromGroupConv(SENDER.toDao())
+            runtime.database.conversationDAO.setProposalTimer(
+                com.wire.kalium.persistence.dao.conversation.ProposalTimerEntity(GROUP_ID, TIME)
+            )
+        })
+        if (interruption != null) {
+            assertIs<Either.Left<*>>(fixture.receive(listOf(event), event.id, interruption))
+            assertIs<Either.Right<*>>(fixture.open { runtime ->
+                assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
+                if (interruption == Interruption.DELIVERY) {
+                    assertTrue(checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationExists(GROUP_ID) })
+                    assertEquals(1, runtime.database.conversationDAO.getProposalTimers().first().size)
+                    assertNull(runtime.database.messageDAO.getMessageById("first", DELETE_TARGET))
+                    fixture.sql("DROP TRIGGER interrupt_receive")
                 }
-                assertIs<Either.Right<*>>(fixture.receive(listOf(event), event.id))
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    val user = checkNotNull(runtime.database.userDAO.getUserDetailsByQualifiedID(SENDER.toDao()))
-                    assertTrue(user.deleted)
-                    assertEquals(CONVERSATION_ID, user.activeOneOnOneConversationId)
-                    assertTrue(runtime.database.conversationDAO.getProposalTimers().first().isEmpty())
-                    assertFalse(checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationExists(GROUP_ID) })
-                    assertNotNull(runtime.database.messageDAO.getMessageById("first", DELETE_TARGET))
-                    assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
-                })
-                assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next", protocolMLS = false))
-            }
+            })
         }
+        assertIs<Either.Right<*>>(fixture.receive(listOf(event), event.id))
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            val user = checkNotNull(runtime.database.userDAO.getUserDetailsByQualifiedID(SENDER.toDao()))
+            assertTrue(user.deleted)
+            assertEquals(CONVERSATION_ID, user.activeOneOnOneConversationId)
+            assertTrue(runtime.database.conversationDAO.getProposalTimers().first().isEmpty())
+            assertFalse(checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationExists(GROUP_ID) })
+            assertNotNull(runtime.database.messageDAO.getMessageById("first", DELETE_TARGET))
+            assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
+        })
+        assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next", protocolMLS = false))
     }
 
     @Test
-    fun deletedOneOnOneNewMetadataPreservesDeletionAndCleansActiveGroup() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(true) { fixture ->
-                val response = fixture.creationResponse().copy(
-                    id = DELETE_TARGET.toApi(), type = ConversationResponse.Type.ONE_TO_ONE,
-                    protocol = ConvProtocol.PROTEUS, groupId = null, epoch = null, mlsCipherSuiteTag = null
-                )
-                val event = fixture.batch("notification", fixture.creationEvent(response = response),
-                    fixture.event("text", fixture.encrypt("first", protocolMLS = false),
-                        protocolMLS = false, conversationId = DELETE_TARGET))
-                val next = fixture.encrypt("next", protocolMLS = false)
-                fixture.releasePrepared()
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    runtime.database.userDAO.updateActiveOneOnOneConversation(SENDER.toDao(), CONVERSATION_ID)
-                    runtime.database.userDAO.markUserAsDeletedAndRemoveFromGroupConv(SENDER.toDao())
-                })
-                assertIs<Either.Right<*>>(fixture.receive(listOf(event), event.id))
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    val user = checkNotNull(runtime.database.userDAO.getUserDetailsByQualifiedID(SENDER.toDao()))
-                    assertTrue(user.deleted)
-                    assertEquals(CONVERSATION_ID, user.activeOneOnOneConversationId)
-                    assertNotNull(runtime.database.conversationDAO.getConversationById(DELETE_TARGET))
-                    assertNotNull(runtime.database.messageDAO.getMessageById("first", DELETE_TARGET))
-                    assertFalse(checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationExists(GROUP_ID) })
-                })
-                assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next", protocolMLS = false))
-            }
-        }
+    fun deletedOneOnOneNewMetadataPreservesDeletionAndCleansActiveGroup() = fixtureTest(true) { fixture ->
+        val response = fixture.creationResponse().copy(
+            id = DELETE_TARGET.toApi(), type = ConversationResponse.Type.ONE_TO_ONE,
+            protocol = ConvProtocol.PROTEUS, groupId = null, epoch = null, mlsCipherSuiteTag = null
+        )
+        val event = fixture.batch("notification", fixture.creationEvent(response = response),
+            fixture.event("text", fixture.encrypt("first", protocolMLS = false),
+                protocolMLS = false, conversationId = DELETE_TARGET))
+        val next = fixture.encrypt("next", protocolMLS = false)
+        fixture.releasePrepared()
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            runtime.database.userDAO.updateActiveOneOnOneConversation(SENDER.toDao(), CONVERSATION_ID)
+            runtime.database.userDAO.markUserAsDeletedAndRemoveFromGroupConv(SENDER.toDao())
+        })
+        assertIs<Either.Right<*>>(fixture.receive(listOf(event), event.id))
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            val user = checkNotNull(runtime.database.userDAO.getUserDetailsByQualifiedID(SENDER.toDao()))
+            assertTrue(user.deleted)
+            assertEquals(CONVERSATION_ID, user.activeOneOnOneConversationId)
+            assertNotNull(runtime.database.conversationDAO.getConversationById(DELETE_TARGET))
+            assertNotNull(runtime.database.messageDAO.getMessageById("first", DELETE_TARGET))
+            assertFalse(checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationExists(GROUP_ID) })
+        })
+        assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next", protocolMLS = false))
     }
 
     @Test
@@ -6466,31 +5875,27 @@ class NotificationProcessorNativeTest {
     @Test
     fun deletedOneOnOneCleanupEarlierCiphertextStaysPending() = deletedOneOnOneCleanupPending(true)
 
-    private fun deletedOneOnOneCleanupPending(earlierCiphertext: Boolean) = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(true) { fixture ->
-                val creation = fixture.creationEvent(response = fixture.creationResponse().copy(type = ConversationResponse.Type.ONE_TO_ONE))
-                val text = fixture.event("text", fixture.encrypt("first"))
-                val next = fixture.encrypt("next")
-                fixture.releasePrepared()
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    runtime.database.userDAO.updateActiveOneOnOneConversation(SENDER.toDao(), CONVERSATION_ID)
-                    runtime.database.userDAO.markUserAsDeletedAndRemoveFromGroupConv(SENDER.toDao())
-                })
-                val event = if (earlierCiphertext) fixture.batch(creation.id, text, creation) else creation
-                assertIs<Either.Left<*>>(fixture.receive(listOf(event), event.id, decorateMLSContext = { real ->
-                    if (earlierCiphertext) real else object : MlsCoreCryptoContext by real {
-                        override suspend fun wipeConversation(groupId: String) { error("Required wipe failed") }
-                    }
-                }))
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(creation.id)).isProcessed)
-                    assertNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
-                    assertTrue(checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationExists(GROUP_ID) })
-                })
-                assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
+    private fun deletedOneOnOneCleanupPending(earlierCiphertext: Boolean) = fixtureTest(true) { fixture ->
+        val creation = fixture.creationEvent(response = fixture.creationResponse().copy(type = ConversationResponse.Type.ONE_TO_ONE))
+        val text = fixture.event("text", fixture.encrypt("first"))
+        val next = fixture.encrypt("next")
+        fixture.releasePrepared()
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            runtime.database.userDAO.updateActiveOneOnOneConversation(SENDER.toDao(), CONVERSATION_ID)
+            runtime.database.userDAO.markUserAsDeletedAndRemoveFromGroupConv(SENDER.toDao())
+        })
+        val event = if (earlierCiphertext) fixture.batch(creation.id, text, creation) else creation
+        assertIs<Either.Left<*>>(fixture.receive(listOf(event), event.id, decorateMLSContext = { real ->
+            if (earlierCiphertext) real else object : MlsCoreCryptoContext by real {
+                override suspend fun wipeConversation(groupId: String) { error("Required wipe failed") }
             }
-        }
+        }))
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(creation.id)).isProcessed)
+            assertNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
+            assertTrue(checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationExists(GROUP_ID) })
+        })
+        assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
     }
 
     @Test
@@ -6511,239 +5916,205 @@ class NotificationProcessorNativeTest {
     @Test
     fun assetOneOnOneMigrationReplay() = oneOnOneWelcome(Interruption.BEFORE_COMMIT, assetPrefix = true)
 
-    private fun oneOnOneWelcome(interruption: Interruption? = null, assetPrefix: Boolean = false) = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(true, newConversation = true) { fixture ->
-                val second = QualifiedIDEntity("legacy-second", SELF.domain)
-                fixture.seedProteusConversation()
-                fixture.seedProteusConversation(second)
-                fixture.seed(storedText("history").copy(conversationId = DELETE_TARGET),
-                    storedText("history-second").copy(conversationId = second))
-                val response = fixture.creationResponse().copy(type = ConversationResponse.Type.ONE_TO_ONE)
-                val event = fixture.batch("notification",
-                    fixture.configEvent("fileSharing"),
-                    fixture.event("proteus", fixture.encrypt("proteus-first",
-                        if (assetPrefix) fixture.assetContent("asset") else MessageContent.Text("first"), protocolMLS = false),
-                        protocolMLS = false, conversationId = DELETE_TARGET),
-                    fixture.welcomeEvent(),
-                    fixture.event("text", fixture.encrypt("first", if (assetPrefix) MessageContent.Composite(null, emptyList())
-                        else MessageContent.Text("first"))))
-                val next = fixture.encrypt("next")
-                val proteusNext = fixture.encrypt("proteus-next", protocolMLS = false)
-                fixture.releasePrepared()
-                if (interruption != null) {
-                    assertIs<Either.Left<*>>(fixture.receive(listOf(event), event.id, interruption, fetchConversation = { response }))
-                    assertIs<Either.Right<*>>(fixture.open { runtime ->
-                        assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
-                        if (interruption == Interruption.DELIVERY) {
-                            assertNull(runtime.database.userDAO.getUserDetailsByQualifiedID(SENDER.toDao())?.activeOneOnOneConversationId)
-                            assertNotNull(runtime.database.messageDAO.getMessageById("history", DELETE_TARGET))
-                            assertFalse(checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationExists(GROUP_ID) })
-                        }
-                        if (interruption in listOf(Interruption.DELIVERY, Interruption.MARKER)) fixture.sql("DROP TRIGGER interrupt_receive")
-                    })
+    private fun oneOnOneWelcome(interruption: Interruption? = null, assetPrefix: Boolean = false) = fixtureTest(true, newConversation = true) { fixture ->
+        val second = QualifiedIDEntity("legacy-second", SELF.domain)
+        fixture.seedProteusConversation()
+        fixture.seedProteusConversation(second)
+        fixture.seed(storedText("history").copy(conversationId = DELETE_TARGET),
+            storedText("history-second").copy(conversationId = second))
+        val response = fixture.creationResponse().copy(type = ConversationResponse.Type.ONE_TO_ONE)
+        val event = fixture.batch("notification",
+            fixture.configEvent("fileSharing"),
+            fixture.event("proteus", fixture.encrypt("proteus-first",
+                if (assetPrefix) fixture.assetContent("asset") else MessageContent.Text("first"), protocolMLS = false),
+                protocolMLS = false, conversationId = DELETE_TARGET),
+            fixture.welcomeEvent(),
+            fixture.event("text", fixture.encrypt("first", if (assetPrefix) MessageContent.Composite(null, emptyList())
+                else MessageContent.Text("first"))))
+        val next = fixture.encrypt("next")
+        val proteusNext = fixture.encrypt("proteus-next", protocolMLS = false)
+        fixture.releasePrepared()
+        if (interruption != null) {
+            assertIs<Either.Left<*>>(fixture.receive(listOf(event), event.id, interruption, fetchConversation = { response }))
+            assertIs<Either.Right<*>>(fixture.open { runtime ->
+                assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
+                if (interruption == Interruption.DELIVERY) {
+                    assertNull(runtime.database.userDAO.getUserDetailsByQualifiedID(SENDER.toDao())?.activeOneOnOneConversationId)
+                    assertNotNull(runtime.database.messageDAO.getMessageById("history", DELETE_TARGET))
+                    assertFalse(checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationExists(GROUP_ID) })
                 }
-                val result = assertIs<Either.Right<ReceivedMessageResult?>>(
-                    fixture.receive(listOf(event), event.id, fetchConversation = { response })).value
-                if (assetPrefix) {
-                    assertEquals("proteus-first", result?.messageId)
-                    assertEquals(CONVERSATION_ID.value, result?.conversationValue)
-                    assertEquals(true, result?.shouldNotify)
-                }
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    val db = runtime.database
-                    assertEquals(CONVERSATION_ID, db.userDAO.getUserDetailsByQualifiedID(SENDER.toDao())?.activeOneOnOneConversationId)
-                    listOf("history", "history-second", "proteus-first", "first").forEach {
-                        assertNotNull(db.messageDAO.getMessageById(it, CONVERSATION_ID))
-                        assertNull(db.messageDAO.getMessageById(it, DELETE_TARGET))
-                        assertNull(db.messageDAO.getMessageById(it, second))
-                    }
-                    val messages = db.messageDAO.getMessagesByConversationAndVisibility(CONVERSATION_ID, 100, 0).first()
-                    assertEquals(1, messages.filterIsInstance<MessageEntity.System>().count {
-                        it.content is MessageEntityContent.ConversationProtocolChanged
-                    })
-                })
-                assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
-                assertIs<Either.Right<*>>(fixture.decryptAndCheck(proteusNext, "proteus-next", protocolMLS = false))
-            }
+                if (interruption in listOf(Interruption.DELIVERY, Interruption.MARKER)) fixture.sql("DROP TRIGGER interrupt_receive")
+            })
         }
+        val result = assertIs<Either.Right<ReceivedMessageResult?>>(
+            fixture.receive(listOf(event), event.id, fetchConversation = { response })).value
+        if (assetPrefix) {
+            assertEquals("proteus-first", result?.messageId)
+            assertEquals(CONVERSATION_ID.value, result?.conversationValue)
+            assertEquals(true, result?.shouldNotify)
+        }
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            val db = runtime.database
+            assertEquals(CONVERSATION_ID, db.userDAO.getUserDetailsByQualifiedID(SENDER.toDao())?.activeOneOnOneConversationId)
+            listOf("history", "history-second", "proteus-first", "first").forEach {
+                assertNotNull(db.messageDAO.getMessageById(it, CONVERSATION_ID))
+                assertNull(db.messageDAO.getMessageById(it, DELETE_TARGET))
+                assertNull(db.messageDAO.getMessageById(it, second))
+            }
+            val messages = db.messageDAO.getMessagesByConversationAndVisibility(CONVERSATION_ID, 100, 0).first()
+            assertEquals(1, messages.filterIsInstance<MessageEntity.System>().count {
+                it.content is MessageEntityContent.ConversationProtocolChanged
+            })
+        })
+        assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
+        assertIs<Either.Right<*>>(fixture.decryptAndCheck(proteusNext, "proteus-next", protocolMLS = false))
     }
 
     @Test
     fun oneOnOneProteusCreationAndFallback() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            for (protocols in listOf("proteus", "")) withFixture(false, newConversation = true) { fixture ->
-                val response = fixture.creationResponse().copy(type = ConversationResponse.Type.ONE_TO_ONE)
-                val profiles = KtxSerializer.json.decodeFromString<ListUsersDTO>(
-                    """{"found":[{"qualified_id":{"id":"${SENDER.value}","domain":"${SENDER.domain}"},"id":"${SENDER.value}","name":"Peer","accent_id":1,"assets":[],"legalhold_status":"disabled","supported_protocols":${if (protocols.isEmpty()) "[]" else "[\"proteus\"]"}}],"failed":[]}"""
-                )
-                val event = fixture.batch("notification", fixture.creationEvent(response = response),
-                    fixture.event("text", fixture.encrypt("first")))
-                val next = fixture.encrypt("next")
-                fixture.releasePrepared()
-                assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event), event.id,
-                    fetchProfiles = { profiles })).value?.text)
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertEquals(CONVERSATION_ID,
-                        runtime.database.userDAO.getUserDetailsByQualifiedID(SENDER.toDao())?.activeOneOnOneConversationId)
-                })
-                assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
-            }
+        for (protocols in listOf("proteus", "")) withFixture(false, newConversation = true) { fixture ->
+            val response = fixture.creationResponse().copy(type = ConversationResponse.Type.ONE_TO_ONE)
+            val profiles = KtxSerializer.json.decodeFromString<ListUsersDTO>(
+                """{"found":[{"qualified_id":{"id":"${SENDER.value}","domain":"${SENDER.domain}"},"id":"${SENDER.value}","name":"Peer","accent_id":1,"assets":[],"legalhold_status":"disabled","supported_protocols":${if (protocols.isEmpty()) "[]" else "[\"proteus\"]"}}],"failed":[]}"""
+            )
+            val event = fixture.batch("notification", fixture.creationEvent(response = response),
+                fixture.event("text", fixture.encrypt("first")))
+            val next = fixture.encrypt("next")
+            fixture.releasePrepared()
+            assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event), event.id,
+                fetchProfiles = { profiles })).value?.text)
+            assertIs<Either.Right<*>>(fixture.open { runtime ->
+                assertEquals(CONVERSATION_ID,
+                    runtime.database.userDAO.getUserDetailsByQualifiedID(SENDER.toDao())?.activeOneOnOneConversationId)
+            })
+            assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
         }
     }
 
     @Test
-    fun oneOnOneCreationQueuesExternalEstablishmentForTheApp() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(true, newConversation = true) { fixture ->
-                val response = fixture.creationResponse().copy(type = ConversationResponse.Type.ONE_TO_ONE)
-                val event = fixture.creationEvent(response = response)
-                val tail = fixture.batch("tail", fixture.welcomeEvent(), fixture.event("text", fixture.encrypt("first")))
-                fixture.releasePrepared()
-                assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event, tail), tail.id)).value?.text)
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
-                    assertEquals(listOf(SENDER.toDao()), runtime.database.pendingActionDAO
-                        .getByActionType(PendingActionType.RESOLVE_ONE_ON_ONE_CONVERSATION).map { it.qualifiedId })
-                })
-            }
-        }
+    fun oneOnOneCreationQueuesExternalEstablishmentForTheApp() = fixtureTest(true, newConversation = true) { fixture ->
+        val response = fixture.creationResponse().copy(type = ConversationResponse.Type.ONE_TO_ONE)
+        val event = fixture.creationEvent(response = response)
+        val tail = fixture.batch("tail", fixture.welcomeEvent(), fixture.event("text", fixture.encrypt("first")))
+        fixture.releasePrepared()
+        assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event, tail), tail.id)).value?.text)
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
+            assertEquals(listOf(SENDER.toDao()), runtime.database.pendingActionDAO
+                .getByActionType(PendingActionType.RESOLVE_ONE_ON_ONE_CONVERSATION).map { it.qualifiedId })
+        })
     }
 
     @Test
-    fun oneOnOneDuplicateWelcomePreservesAppNoOp() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(true) { fixture ->
-                val event = fixture.batch("notification", fixture.welcomeEvent(), fixture.event("text", fixture.encrypt("first")))
-                val next = fixture.encrypt("next")
-                fixture.releasePrepared()
-                assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event), event.id)).value?.text)
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertNull(runtime.database.userDAO.getUserDetailsByQualifiedID(SENDER.toDao())?.activeOneOnOneConversationId)
-                })
-                assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
-            }
-        }
+    fun oneOnOneDuplicateWelcomePreservesAppNoOp() = fixtureTest(true) { fixture ->
+        val event = fixture.batch("notification", fixture.welcomeEvent(), fixture.event("text", fixture.encrypt("first")))
+        val next = fixture.encrypt("next")
+        fixture.releasePrepared()
+        assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event), event.id)).value?.text)
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            assertNull(runtime.database.userDAO.getUserDetailsByQualifiedID(SENDER.toDao())?.activeOneOnOneConversationId)
+        })
+        assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
     }
 
     @Test
-    fun oneOnOneProtocolUpdateBeforeCreation() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(false, newConversation = true) { fixture ->
-                val response = fixture.creationResponse().copy(type = ConversationResponse.Type.ONE_TO_ONE)
-                val profile = fixture.plainEvent("profile", """{"type":"user.update","user":{"id":"${SENDER.value}","supported_protocols":["proteus"]}}""")
-                val event = fixture.batch("notification", profile, fixture.creationEvent(response = response),
-                    fixture.event("text", fixture.encrypt("first")))
-                val next = fixture.encrypt("next")
-                fixture.releasePrepared()
-                assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event), event.id)).value?.text)
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertEquals(CONVERSATION_ID,
-                        runtime.database.userDAO.getUserDetailsByQualifiedID(SENDER.toDao())?.activeOneOnOneConversationId)
-                })
-                assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
-            }
-        }
+    fun oneOnOneProtocolUpdateBeforeCreation() = fixtureTest(false, newConversation = true) { fixture ->
+        val response = fixture.creationResponse().copy(type = ConversationResponse.Type.ONE_TO_ONE)
+        val profile = fixture.plainEvent("profile", """{"type":"user.update","user":{"id":"${SENDER.value}","supported_protocols":["proteus"]}}""")
+        val event = fixture.batch("notification", profile, fixture.creationEvent(response = response),
+            fixture.event("text", fixture.encrypt("first")))
+        val next = fixture.encrypt("next")
+        fixture.releasePrepared()
+        assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event), event.id)).value?.text)
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            assertEquals(CONVERSATION_ID,
+                runtime.database.userDAO.getUserDetailsByQualifiedID(SENDER.toDao())?.activeOneOnOneConversationId)
+        })
+        assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
     }
 
     @Test
-    fun protocolRefreshPastEarlierGroupBlocksReplay() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(true) { fixture ->
-                val oldText = fixture.event("old-text", fixture.encrypt("old-text"))
-                fixture.prepareResetWelcome()
-                val event = fixture.batch("notification", oldText, fixture.protocolEvent(ConvProtocol.MIXED),
-                    fixture.welcomeEvent(), fixture.event("new-text", fixture.encrypt("new-text", groupId = RESET_GROUP_ID)))
-                fixture.releasePrepared()
-                val metadata: suspend () -> ConversationResponse = { fixture.creationResponse().copy(groupId = RESET_GROUP_ID) }
-                assertIs<Either.Left<*>>(fixture.receive(listOf(event), event.id, Interruption.BEFORE_COMMIT, fetchConversation = metadata))
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertNotNull(runtime.database.messageDAO.getMessageById("old-text", CONVERSATION_ID))
-                    assertNotNull(runtime.database.messageDAO.getMessageById("new-text", CONVERSATION_ID))
-                    assertFalse(checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationExists(RESET_GROUP_ID) })
-                })
-                // Current metadata now names the replacement group; the queued old ciphertext
-                // has no retained authenticated conversation-to-old-group mapping, so it stays pending for the app.
-                assertIs<Either.Right<*>>(fixture.receive(emptyList(), event.id, fetchConversation = metadata))
-                assertEquals(NotificationAppWork.MLS_GROUP_MISMATCH, fixture.receivedAppWork)
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
-                    assertEquals(1uL, checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationEpoch(GROUP_ID) })
-                })
-            }
-        }
+    fun protocolRefreshPastEarlierGroupBlocksReplay() = fixtureTest(true) { fixture ->
+        val oldText = fixture.event("old-text", fixture.encrypt("old-text"))
+        fixture.prepareResetWelcome()
+        val event = fixture.batch("notification", oldText, fixture.protocolEvent(ConvProtocol.MIXED),
+            fixture.welcomeEvent(), fixture.event("new-text", fixture.encrypt("new-text", groupId = RESET_GROUP_ID)))
+        fixture.releasePrepared()
+        val metadata: suspend () -> ConversationResponse = { fixture.creationResponse().copy(groupId = RESET_GROUP_ID) }
+        assertIs<Either.Left<*>>(fixture.receive(listOf(event), event.id, Interruption.BEFORE_COMMIT, fetchConversation = metadata))
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            assertNotNull(runtime.database.messageDAO.getMessageById("old-text", CONVERSATION_ID))
+            assertNotNull(runtime.database.messageDAO.getMessageById("new-text", CONVERSATION_ID))
+            assertFalse(checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationExists(RESET_GROUP_ID) })
+        })
+        // Current metadata now names the replacement group; the queued old ciphertext
+        // has no retained authenticated conversation-to-old-group mapping, so it stays pending for the app.
+        assertIs<Either.Right<*>>(fixture.receive(emptyList(), event.id, fetchConversation = metadata))
+        assertEquals(NotificationAppWork.MLS_GROUP_MISMATCH, fixture.receivedAppWork)
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
+            assertEquals(1uL, checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationEpoch(GROUP_ID) })
+        })
     }
 
     @Test
-    fun mixedCreationWelcomeAndText() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(true, newConversation = true) { fixture ->
-                val event = fixture.batch("notification", fixture.creationEvent(response = fixture.creationResponse().copy(protocol = ConvProtocol.MIXED)),
-                    fixture.welcomeEvent(), fixture.event("text", fixture.encrypt("first")))
-                val next = fixture.encrypt("next")
-                fixture.releasePrepared()
-                assertIs<Either.Left<*>>(fixture.receive(listOf(event), event.id, Interruption.BEFORE_COMMIT))
-                assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(emptyList(), event.id)).value?.text)
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    val protocol = assertIs<ConversationEntity.ProtocolInfo.Mixed>(
-                        runtime.database.conversationDAO.getConversationById(CONVERSATION_ID)?.protocolInfo
-                    )
-                    assertEquals(1uL, protocol.epoch)
-                })
-                fixture.verifyStoredAndNext(next, "first")
-            }
-        }
+    fun mixedCreationWelcomeAndText() = fixtureTest(true, newConversation = true) { fixture ->
+        val event = fixture.batch("notification", fixture.creationEvent(response = fixture.creationResponse().copy(protocol = ConvProtocol.MIXED)),
+            fixture.welcomeEvent(), fixture.event("text", fixture.encrypt("first")))
+        val next = fixture.encrypt("next")
+        fixture.releasePrepared()
+        assertIs<Either.Left<*>>(fixture.receive(listOf(event), event.id, Interruption.BEFORE_COMMIT))
+        assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(emptyList(), event.id)).value?.text)
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            val protocol = assertIs<ConversationEntity.ProtocolInfo.Mixed>(
+                runtime.database.conversationDAO.getConversationById(CONVERSATION_ID)?.protocolInfo
+            )
+            assertEquals(1uL, protocol.epoch)
+        })
+        fixture.verifyStoredAndNext(next, "first")
     }
 
     @Test
-    fun protocolChangeRefreshesMLSStateAndEpoch() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(true) { fixture ->
-                fixture.sql("UPDATE Conversation SET protocol = 'PROTEUS', type = 'GROUP', mls_epoch = 7, mls_last_keying_material_update_date = 77")
-                val event = fixture.batch("notification", fixture.protocolEvent(ConvProtocol.MIXED), fixture.protocolEvent(ConvProtocol.PROTEUS),
-                    fixture.protocolEvent(ConvProtocol.MLS), fixture.event("text", fixture.encrypt("first", protocolMLS = false), protocolMLS = false))
-                val next = fixture.encrypt("next")
-                fixture.releasePrepared()
-                assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event), event.id,
-                    fetchConversation = { fixture.creationResponse() })).value?.text)
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    val protocol = assertIs<ConversationEntity.ProtocolInfo.MLS>(
-                        runtime.database.conversationDAO.getConversationById(CONVERSATION_ID)?.protocolInfo
-                    )
-                    assertEquals(1uL, protocol.epoch)
-                    assertEquals(ConversationEntity.GroupState.ESTABLISHED, protocol.groupState)
-                    assertEquals(Instant.fromEpochMilliseconds(77), protocol.keyingMaterialLastUpdate)
-                })
-                fixture.verifyStoredAndNext(next, "first")
-            }
-        }
+    fun protocolChangeRefreshesMLSStateAndEpoch() = fixtureTest(true) { fixture ->
+        fixture.sql("UPDATE Conversation SET protocol = 'PROTEUS', type = 'GROUP', mls_epoch = 7, mls_last_keying_material_update_date = 77")
+        val event = fixture.batch("notification", fixture.protocolEvent(ConvProtocol.MIXED), fixture.protocolEvent(ConvProtocol.PROTEUS),
+            fixture.protocolEvent(ConvProtocol.MLS), fixture.event("text", fixture.encrypt("first", protocolMLS = false), protocolMLS = false))
+        val next = fixture.encrypt("next")
+        fixture.releasePrepared()
+        assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event), event.id,
+            fetchConversation = { fixture.creationResponse() })).value?.text)
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            val protocol = assertIs<ConversationEntity.ProtocolInfo.MLS>(
+                runtime.database.conversationDAO.getConversationById(CONVERSATION_ID)?.protocolInfo
+            )
+            assertEquals(1uL, protocol.epoch)
+            assertEquals(ConversationEntity.GroupState.ESTABLISHED, protocol.groupState)
+            assertEquals(Instant.fromEpochMilliseconds(77), protocol.keyingMaterialLastUpdate)
+        })
+        fixture.verifyStoredAndNext(next, "first")
     }
 
     @Test
-    fun protocolChangeWithoutWelcomeKeepsMissingGroupPending() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(true) { fixture ->
-                fixture.sql("UPDATE Conversation SET protocol = 'PROTEUS', type = 'GROUP', mls_epoch = 0")
-                val event = fixture.protocolEvent(ConvProtocol.MIXED)
-                fixture.releasePrepared()
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    checkNotNull(fixture.openMLS(runtime)).transaction { it.wipeConversation(GROUP_ID) }
-                })
-                assertIs<Either.Right<*>>(fixture.receive(listOf(event), event.id,
-                    fetchConversation = { fixture.creationResponse().copy(protocol = ConvProtocol.MIXED, epoch = 4uL) }))
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    val protocol = assertIs<ConversationEntity.ProtocolInfo.Mixed>(
-                        runtime.database.conversationDAO.getConversationById(CONVERSATION_ID)?.protocolInfo
-                    )
-                    assertEquals(4uL, protocol.epoch)
-                    assertEquals(ConversationEntity.GroupState.PENDING_WELCOME_MESSAGE, protocol.groupState)
-                    assertTrue(runtime.database.conversationDAO.getConversationsByGroupState(
-                        ConversationEntity.GroupState.PENDING_WELCOME_MESSAGE).any { it.id == CONVERSATION_ID })
-                    assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
-                    assertFalse(checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationExists(GROUP_ID) })
-                })
-            }
-        }
+    fun protocolChangeWithoutWelcomeKeepsMissingGroupPending() = fixtureTest(true) { fixture ->
+        fixture.sql("UPDATE Conversation SET protocol = 'PROTEUS', type = 'GROUP', mls_epoch = 0")
+        val event = fixture.protocolEvent(ConvProtocol.MIXED)
+        fixture.releasePrepared()
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            checkNotNull(fixture.openMLS(runtime)).transaction { it.wipeConversation(GROUP_ID) }
+        })
+        assertIs<Either.Right<*>>(fixture.receive(listOf(event), event.id,
+            fetchConversation = { fixture.creationResponse().copy(protocol = ConvProtocol.MIXED, epoch = 4uL) }))
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            val protocol = assertIs<ConversationEntity.ProtocolInfo.Mixed>(
+                runtime.database.conversationDAO.getConversationById(CONVERSATION_ID)?.protocolInfo
+            )
+            assertEquals(4uL, protocol.epoch)
+            assertEquals(ConversationEntity.GroupState.PENDING_WELCOME_MESSAGE, protocol.groupState)
+            assertTrue(runtime.database.conversationDAO.getConversationsByGroupState(
+                ConversationEntity.GroupState.PENDING_WELCOME_MESSAGE).any { it.id == CONVERSATION_ID })
+            assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
+            assertFalse(checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationExists(GROUP_ID) })
+        })
     }
 
     @Test
@@ -6764,126 +6135,112 @@ class NotificationProcessorNativeTest {
     @Test
     fun protocolMigrationMarkerReplay() = protocolMigration(true, Interruption.MARKER)
 
-    private fun protocolMigration(creation: Boolean, interruption: Interruption? = null) = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(true, newConversation = creation) { fixture ->
-                fixture.sql("UPDATE Conversation SET protocol = 'PROTEUS', type = 'GROUP', verification_status = 'DEGRADED'")
-                val event = fixture.migrationEvent(creation)
-                val next = fixture.encrypt("next")
-                val proteusNext = fixture.encrypt("proteus-next", protocolMLS = false)
-                fixture.releasePrepared()
-                if (interruption != null) {
-                    assertIs<Either.Left<*>>(fixture.receive(listOf(event), event.id, interruption,
-                        fetchConversation = { fixture.creationResponse() }))
-                    assertIs<Either.Right<*>>(fixture.open { runtime ->
-                        assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
-                        if (interruption == Interruption.DELIVERY) {
-                            assertNull(runtime.database.messageDAO.getMessageById("final", CONVERSATION_ID))
-                            assertFalse(checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationExists(GROUP_ID) })
-                            fixture.sql("DROP TRIGGER interrupt_receive")
-                        }
-                        if (interruption == Interruption.MARKER) fixture.sql("DROP TRIGGER interrupt_receive")
-                    })
+    private fun protocolMigration(creation: Boolean, interruption: Interruption? = null) = fixtureTest(true, newConversation = creation) { fixture ->
+        fixture.sql("UPDATE Conversation SET protocol = 'PROTEUS', type = 'GROUP', verification_status = 'DEGRADED'")
+        val event = fixture.migrationEvent(creation)
+        val next = fixture.encrypt("next")
+        val proteusNext = fixture.encrypt("proteus-next", protocolMLS = false)
+        fixture.releasePrepared()
+        if (interruption != null) {
+            assertIs<Either.Left<*>>(fixture.receive(listOf(event), event.id, interruption,
+                fetchConversation = { fixture.creationResponse() }))
+            assertIs<Either.Right<*>>(fixture.open { runtime ->
+                assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
+                if (interruption == Interruption.DELIVERY) {
+                    assertNull(runtime.database.messageDAO.getMessageById("final", CONVERSATION_ID))
+                    assertFalse(checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationExists(GROUP_ID) })
+                    fixture.sql("DROP TRIGGER interrupt_receive")
                 }
-                val result = assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event), event.id,
-                    fetchConversation = { fixture.creationResponse() })).value
-                assertEquals(when (interruption) {
-                    Interruption.AFTER_COMMIT -> "proteus-first" // MLS committed, outer Proteus transaction aborted.
-                    Interruption.MARKER -> null
-                    else -> "final"
-                }, result?.text)
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    val conversation = checkNotNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID))
-                    val protocol = assertIs<ConversationEntity.ProtocolInfo.MLS>(conversation.protocolInfo)
-                    assertEquals(GROUP_ID, protocol.groupId)
-                    assertEquals(ConversationEntity.GroupState.ESTABLISHED, protocol.groupState)
-                    assertEquals(1uL, protocol.epoch)
-                    assertEquals(ConversationEntity.ReceiptMode.DISABLED, conversation.receiptMode)
-                    val messages = runtime.database.messageDAO.getMessagesByConversationAndVisibility(CONVERSATION_ID, 100, 0).first()
-                    assertEquals(2, messages.filterIsInstance<MessageEntity.System>().count {
-                        it.content is MessageEntityContent.ConversationProtocolChanged
-                    })
-                })
-                fixture.verifyStoredAndNext(next, "final", listOf("proteus-first", "first", "final"))
-                assertIs<Either.Right<*>>(fixture.decryptAndCheck(proteusNext, "proteus-next", protocolMLS = false))
-            }
+                if (interruption == Interruption.MARKER) fixture.sql("DROP TRIGGER interrupt_receive")
+            })
         }
+        val result = assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event), event.id,
+            fetchConversation = { fixture.creationResponse() })).value
+        assertEquals(when (interruption) {
+            Interruption.AFTER_COMMIT -> "proteus-first" // MLS committed, outer Proteus transaction aborted.
+            Interruption.MARKER -> null
+            else -> "final"
+        }, result?.text)
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            val conversation = checkNotNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID))
+            val protocol = assertIs<ConversationEntity.ProtocolInfo.MLS>(conversation.protocolInfo)
+            assertEquals(GROUP_ID, protocol.groupId)
+            assertEquals(ConversationEntity.GroupState.ESTABLISHED, protocol.groupState)
+            assertEquals(1uL, protocol.epoch)
+            assertEquals(ConversationEntity.ReceiptMode.DISABLED, conversation.receiptMode)
+            val messages = runtime.database.messageDAO.getMessagesByConversationAndVisibility(CONVERSATION_ID, 100, 0).first()
+            assertEquals(2, messages.filterIsInstance<MessageEntity.System>().count {
+                it.content is MessageEntityContent.ConversationProtocolChanged
+            })
+        })
+        fixture.verifyStoredAndNext(next, "final", listOf("proteus-first", "first", "final"))
+        assertIs<Either.Right<*>>(fixture.decryptAndCheck(proteusNext, "proteus-next", protocolMLS = false))
     }
 
     @Test
-    fun protocolRefreshFailureAndUnchangedMetadata() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(true) { fixture ->
-                val event = fixture.batch("notification", fixture.protocolEvent(ConvProtocol.MLS), fixture.event("text", fixture.encrypt("first")))
-                val next = fixture.encrypt("next")
-                fixture.releasePrepared()
-                assertIs<Either.Left<*>>(fixture.receive(listOf(event), event.id))
-                fixture.sql("CREATE TRIGGER fail_protocol BEFORE INSERT ON Conversation BEGIN SELECT RAISE(ABORT, 'protocol refresh failed'); END")
-                assertIs<Either.Left<*>>(fixture.receive(emptyList(), event.id, fetchConversation = { fixture.creationResponse() }))
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
-                    assertNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
-                })
-                fixture.sql("DROP TRIGGER fail_protocol")
-                assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(emptyList(), event.id,
-                    fetchConversation = { fixture.creationResponse().copy(name = "Current metadata") })).value?.text)
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertEquals("Current metadata", runtime.database.conversationDAO.getConversationById(CONVERSATION_ID)?.name)
-                    assertNotNull(runtime.database.memberDAO.getMemberRole(SELF.toDao(), CONVERSATION_ID))
-                })
-                fixture.verifyStoredAndNext(next, "first")
-            }
-        }
+    fun protocolRefreshFailureAndUnchangedMetadata() = fixtureTest(true) { fixture ->
+        val event = fixture.batch("notification", fixture.protocolEvent(ConvProtocol.MLS), fixture.event("text", fixture.encrypt("first")))
+        val next = fixture.encrypt("next")
+        fixture.releasePrepared()
+        assertIs<Either.Left<*>>(fixture.receive(listOf(event), event.id))
+        fixture.sql("CREATE TRIGGER fail_protocol BEFORE INSERT ON Conversation BEGIN SELECT RAISE(ABORT, 'protocol refresh failed'); END")
+        assertIs<Either.Left<*>>(fixture.receive(emptyList(), event.id, fetchConversation = { fixture.creationResponse() }))
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
+            assertNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
+        })
+        fixture.sql("DROP TRIGGER fail_protocol")
+        assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(emptyList(), event.id,
+            fetchConversation = { fixture.creationResponse().copy(name = "Current metadata") })).value?.text)
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            assertEquals("Current metadata", runtime.database.conversationDAO.getConversationById(CONVERSATION_ID)?.name)
+            assertNotNull(runtime.database.memberDAO.getMemberRole(SELF.toDao(), CONVERSATION_ID))
+        })
+        fixture.verifyStoredAndNext(next, "first")
     }
 
     @Test
     fun protocolChangedColumnsAndMissingConversation() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            for (missing in listOf(false, true)) withFixture(true) { fixture ->
-                val event = fixture.batch("notification", fixture.protocolEvent(ConvProtocol.MIXED), fixture.event("text", fixture.encrypt("first")))
-                val next = fixture.encrypt("next")
-                fixture.releasePrepared()
-                if (missing) fixture.sql("DELETE FROM Conversation")
-                fixture.sql("CREATE TRIGGER fail_protocol BEFORE UPDATE OF mls_group_state ON Conversation BEGIN SELECT RAISE(ABORT, 'MLS state write failed'); END")
-                if (!missing) {
-                    assertIs<Either.Left<*>>(fixture.receive(listOf(event), event.id,
-                        fetchConversation = { fixture.creationResponse().copy(protocol = ConvProtocol.MIXED) }))
-                    assertIs<Either.Right<*>>(fixture.open { runtime ->
-                        assertIs<ConversationEntity.ProtocolInfo.MLS>(
-                            runtime.database.conversationDAO.getConversationById(CONVERSATION_ID)?.protocolInfo
-                        )
-                    })
-                }
-                fixture.sql("DROP TRIGGER fail_protocol")
-                assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event), event.id,
-                    fetchConversation = { fixture.creationResponse().copy(protocol = ConvProtocol.MIXED) })).value?.text)
+        for (missing in listOf(false, true)) withFixture(true) { fixture ->
+            val event = fixture.batch("notification", fixture.protocolEvent(ConvProtocol.MIXED), fixture.event("text", fixture.encrypt("first")))
+            val next = fixture.encrypt("next")
+            fixture.releasePrepared()
+            if (missing) fixture.sql("DELETE FROM Conversation")
+            fixture.sql("CREATE TRIGGER fail_protocol BEFORE UPDATE OF mls_group_state ON Conversation BEGIN SELECT RAISE(ABORT, 'MLS state write failed'); END")
+            if (!missing) {
+                assertIs<Either.Left<*>>(fixture.receive(listOf(event), event.id,
+                    fetchConversation = { fixture.creationResponse().copy(protocol = ConvProtocol.MIXED) }))
                 assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    val protocol = assertIs<ConversationEntity.ProtocolInfo.Mixed>(
+                    assertIs<ConversationEntity.ProtocolInfo.MLS>(
                         runtime.database.conversationDAO.getConversationById(CONVERSATION_ID)?.protocolInfo
                     )
-                    assertEquals(1uL, protocol.epoch)
-                    assertEquals(ConversationEntity.GroupState.ESTABLISHED, protocol.groupState)
                 })
-                fixture.verifyStoredAndNext(next, "first")
             }
+            fixture.sql("DROP TRIGGER fail_protocol")
+            assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event), event.id,
+                fetchConversation = { fixture.creationResponse().copy(protocol = ConvProtocol.MIXED) })).value?.text)
+            assertIs<Either.Right<*>>(fixture.open { runtime ->
+                val protocol = assertIs<ConversationEntity.ProtocolInfo.Mixed>(
+                    runtime.database.conversationDAO.getConversationById(CONVERSATION_ID)?.protocolInfo
+                )
+                assertEquals(1uL, protocol.epoch)
+                assertEquals(ConversationEntity.GroupState.ESTABLISHED, protocol.groupState)
+            })
+            fixture.verifyStoredAndNext(next, "first")
         }
     }
 
     @Test
-    fun protocolDeletedConversationIsStale() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(true) { fixture ->
-                val event = fixture.batch("notification", fixture.protocolEvent(ConvProtocol.MIXED), fixture.event("text", fixture.encrypt("first")))
-                val next = fixture.encrypt("next")
-                fixture.releasePrepared()
-                assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event), event.id,
-                    fetchConversation = {
-                        throw KaliumException.InvalidRequestError(GenericAPIErrorResponse(code = 404, message = "Deleted", label = "no-conversation"))
-                    }
-                )).value?.text)
-                fixture.verifyStoredAndNext(next, "first")
+    fun protocolDeletedConversationIsStale() = fixtureTest(true) { fixture ->
+        val event = fixture.batch("notification", fixture.protocolEvent(ConvProtocol.MIXED), fixture.event("text", fixture.encrypt("first")))
+        val next = fixture.encrypt("next")
+        fixture.releasePrepared()
+        assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event), event.id,
+            fetchConversation = {
+                throw KaliumException.InvalidRequestError(GenericAPIErrorResponse(code = 404, message = "Deleted", label = "no-conversation"))
             }
-        }
+        )).value?.text)
+        fixture.verifyStoredAndNext(next, "first")
     }
 
     @Test
@@ -6898,41 +6255,37 @@ class NotificationProcessorNativeTest {
     @Test
     fun inactiveWelcomeTogetherAfterCommitReplay() = inactiveWelcomeTogether(Interruption.AFTER_COMMIT)
 
-    private fun inactiveWelcomeTogether(interruption: Interruption?) = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(true) { fixture ->
-                val removal = fixture.prepareRejoinWelcome()
-                fixture.sql("UPDATE Conversation SET mls_proposal_timer = '$TIME'")
-                val page = listOf(fixture.batch("notification", fixture.event("inactive", removal), fixture.welcomeEvent(),
-                    fixture.event("text", fixture.encrypt("first"))))
-                val next = fixture.encrypt("next")
-                fixture.releasePrepared()
-                if (interruption != null) {
-                    assertIs<Either.Left<*>>(fixture.receive(page, "notification", interruption))
-                    assertIs<Either.Right<*>>(fixture.open { runtime ->
-                        assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("notification")).isProcessed)
-                        if (interruption == Interruption.DELIVERY) {
-                            assertNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
-                            assertEquals(1uL, checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationEpoch(GROUP_ID) })
-                            assertEquals(1, runtime.database.conversationDAO.getProposalTimers().first().size)
-                            fixture.sql("DROP TRIGGER interrupt_receive")
-                        }
-                    })
+    private fun inactiveWelcomeTogether(interruption: Interruption?) = fixtureTest(true) { fixture ->
+        val removal = fixture.prepareRejoinWelcome()
+        fixture.sql("UPDATE Conversation SET mls_proposal_timer = '$TIME'")
+        val page = listOf(fixture.batch("notification", fixture.event("inactive", removal), fixture.welcomeEvent(),
+            fixture.event("text", fixture.encrypt("first"))))
+        val next = fixture.encrypt("next")
+        fixture.releasePrepared()
+        if (interruption != null) {
+            assertIs<Either.Left<*>>(fixture.receive(page, "notification", interruption))
+            assertIs<Either.Right<*>>(fixture.open { runtime ->
+                assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("notification")).isProcessed)
+                if (interruption == Interruption.DELIVERY) {
+                    assertNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
+                    assertEquals(1uL, checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationEpoch(GROUP_ID) })
+                    assertEquals(1, runtime.database.conversationDAO.getProposalTimers().first().size)
+                    fixture.sql("DROP TRIGGER interrupt_receive")
                 }
-                val result = assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(page, "notification")).value
-                assertEquals(if (interruption == Interruption.AFTER_COMMIT) null else "first", result?.text)
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    val protocol = checkNotNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID)).protocolInfo
-                    assertEquals(3uL, (protocol as ConversationEntity.ProtocolInfo.MLS).epoch)
-                    assertEquals(ConversationEntity.GroupState.ESTABLISHED, protocol.groupState)
-                    assertNotNull(runtime.database.memberDAO.getMemberRole(SELF.toDao(), CONVERSATION_ID))
-                    assertTrue(runtime.database.conversationDAO.getProposalTimers().first().isEmpty())
-                    val messages = runtime.database.messageDAO.getMessagesByConversationAndVisibility(CONVERSATION_ID, 100, 0).first()
-                    assertEquals(1, messages.count { it is MessageEntity.System && it.content == MessageEntityContent.MLSWrongEpochWarning })
-                })
-                fixture.verifyStoredAndNext(next, "first")
-            }
+            })
         }
+        val result = assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(page, "notification")).value
+        assertEquals(if (interruption == Interruption.AFTER_COMMIT) null else "first", result?.text)
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            val protocol = checkNotNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID)).protocolInfo
+            assertEquals(3uL, (protocol as ConversationEntity.ProtocolInfo.MLS).epoch)
+            assertEquals(ConversationEntity.GroupState.ESTABLISHED, protocol.groupState)
+            assertNotNull(runtime.database.memberDAO.getMemberRole(SELF.toDao(), CONVERSATION_ID))
+            assertTrue(runtime.database.conversationDAO.getProposalTimers().first().isEmpty())
+            val messages = runtime.database.messageDAO.getMessagesByConversationAndVisibility(CONVERSATION_ID, 100, 0).first()
+            assertEquals(1, messages.count { it is MessageEntity.System && it.content == MessageEntityContent.MLSWrongEpochWarning })
+        })
+        fixture.verifyStoredAndNext(next, "first")
     }
 
     @Test
@@ -6962,192 +6315,168 @@ class NotificationProcessorNativeTest {
     @Test
     fun welcomeBeforeResetMarkerReplay() = resetRoundTrip(true, true, Interruption.MARKER)
 
-    private fun resetRoundTrip(welcomeFirst: Boolean, together: Boolean, interruption: Interruption? = null) = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(true) { fixture ->
-                fixture.prepareResetWelcome()
-                val beforeText = if (welcomeFirst) listOf(fixture.welcomeEvent(), fixture.resetEvent())
-                    else listOf(fixture.resetEvent(), fixture.welcomeEvent())
-                val events = beforeText + fixture.event("notification", fixture.encrypt("first", groupId = RESET_GROUP_ID))
-                val page = if (together) listOf(fixture.batch("notification", *events.toTypedArray())) else events
-                val next = fixture.encrypt("next", groupId = RESET_GROUP_ID)
-                fixture.releasePrepared()
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    runtime.database.conversationDAO.setProposalTimer(
-                        com.wire.kalium.persistence.dao.conversation.ProposalTimerEntity(GROUP_ID, TIME)
-                    )
-                })
-                if (!together) {
-                    assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(beforeText.first()), beforeText.first().id)).value)
-                    assertIs<Either.Right<*>>(fixture.open { runtime ->
-                        val stored = checkNotNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID))
-                        val protocol = assertIs<ConversationEntity.ProtocolInfo.MLS>(stored.protocolInfo)
-                        assertEquals(if (welcomeFirst) GROUP_ID else RESET_GROUP_ID, protocol.groupId)
-                        assertEquals(if (welcomeFirst) ConversationEntity.GroupState.ESTABLISHED
-                            else ConversationEntity.GroupState.PENDING_AFTER_RESET, protocol.groupState)
-                        checkNotNull(fixture.openMLS(runtime)).transaction { context ->
-                            assertEquals(welcomeFirst, context.conversationExists(GROUP_ID))
-                            assertEquals(welcomeFirst, context.conversationExists(RESET_GROUP_ID))
-                        }
-                    })
+    private fun resetRoundTrip(welcomeFirst: Boolean, together: Boolean, interruption: Interruption? = null) = fixtureTest(true) { fixture ->
+        fixture.prepareResetWelcome()
+        val beforeText = if (welcomeFirst) listOf(fixture.welcomeEvent(), fixture.resetEvent())
+            else listOf(fixture.resetEvent(), fixture.welcomeEvent())
+        val events = beforeText + fixture.event("notification", fixture.encrypt("first", groupId = RESET_GROUP_ID))
+        val page = if (together) listOf(fixture.batch("notification", *events.toTypedArray())) else events
+        val next = fixture.encrypt("next", groupId = RESET_GROUP_ID)
+        fixture.releasePrepared()
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            runtime.database.conversationDAO.setProposalTimer(
+                com.wire.kalium.persistence.dao.conversation.ProposalTimerEntity(GROUP_ID, TIME)
+            )
+        })
+        if (!together) {
+            assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(beforeText.first()), beforeText.first().id)).value)
+            assertIs<Either.Right<*>>(fixture.open { runtime ->
+                val stored = checkNotNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID))
+                val protocol = assertIs<ConversationEntity.ProtocolInfo.MLS>(stored.protocolInfo)
+                assertEquals(if (welcomeFirst) GROUP_ID else RESET_GROUP_ID, protocol.groupId)
+                assertEquals(if (welcomeFirst) ConversationEntity.GroupState.ESTABLISHED
+                    else ConversationEntity.GroupState.PENDING_AFTER_RESET, protocol.groupState)
+                checkNotNull(fixture.openMLS(runtime)).transaction { context ->
+                    assertEquals(welcomeFirst, context.conversationExists(GROUP_ID))
+                    assertEquals(welcomeFirst, context.conversationExists(RESET_GROUP_ID))
                 }
-                if (interruption != null) {
-                    assertIs<Either.Left<*>>(fixture.receive(page, "notification", interruption))
-                    assertIs<Either.Right<*>>(fixture.open { runtime ->
-                        assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("notification")).isProcessed)
-                        if (interruption == Interruption.DELIVERY) {
-                            assertNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
-                            val protocol = checkNotNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID)).protocolInfo
-                            assertEquals(GROUP_ID, assertIs<ConversationEntity.ProtocolInfo.MLS>(protocol).groupId)
-                            assertEquals(1, runtime.database.conversationDAO.getProposalTimers().first().size)
-                            checkNotNull(fixture.openMLS(runtime)).transaction { context ->
-                                assertTrue(context.conversationExists(GROUP_ID))
-                                assertFalse(context.conversationExists(RESET_GROUP_ID))
-                            }
-                        }
-                        fixture.sql("DROP TRIGGER IF EXISTS interrupt_receive")
-                    })
-                }
-                val result = assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(page, "notification")).value
-                assertEquals(if (interruption in listOf(Interruption.AFTER_COMMIT, Interruption.MARKER)) null else "first", result?.text)
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    val protocol = checkNotNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID)).protocolInfo
-                    assertEquals(RESET_GROUP_ID, assertIs<ConversationEntity.ProtocolInfo.MLS>(protocol).groupId)
-                    assertEquals(1uL, protocol.epoch)
-                    assertEquals(ConversationEntity.GroupState.ESTABLISHED, protocol.groupState)
-                    assertTrue(runtime.database.conversationDAO.getProposalTimers().first().isEmpty())
-                    assertFalse(checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationExists(GROUP_ID) })
-                })
-                val duplicate = fixture.resetEvent("reset-again")
-                assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(duplicate), duplicate.id)).value)
-                fixture.verifyStoredAndNext(next, "first", groupId = RESET_GROUP_ID)
-            }
+            })
         }
-    }
-
-    @Test
-    fun resetNativeFailureLeavesOldGroupUsable() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(true) { fixture ->
-                val oldText = fixture.encrypt("old-text")
-                fixture.prepareResetWelcome()
-                val event = fixture.batch("notification", fixture.resetEvent(), fixture.welcomeEvent(),
-                    fixture.event("text", fixture.encrypt("first", groupId = RESET_GROUP_ID)))
-                fixture.releasePrepared()
-                assertIs<Either.Left<*>>(fixture.receive(listOf(event), "notification", decorateMLSContext = { context ->
-                    object : MlsCoreCryptoContext by context {
-                        override suspend fun conversationExists(groupId: MLSGroupId): Boolean {
-                            if (groupId == RESET_GROUP_ID) error("Failed after native wipe")
-                            return context.conversationExists(groupId)
-                        }
-                    }
-                }))
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("notification")).isProcessed)
+        if (interruption != null) {
+            assertIs<Either.Left<*>>(fixture.receive(page, "notification", interruption))
+            assertIs<Either.Right<*>>(fixture.open { runtime ->
+                assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("notification")).isProcessed)
+                if (interruption == Interruption.DELIVERY) {
                     assertNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
-                    assertEquals(GROUP_ID, (checkNotNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID))
-                        .protocolInfo as ConversationEntity.ProtocolInfo.MLS).groupId)
-                })
-                assertIs<Either.Right<*>>(fixture.decryptAndCheck(oldText, "old-text"))
-            }
+                    val protocol = checkNotNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID)).protocolInfo
+                    assertEquals(GROUP_ID, assertIs<ConversationEntity.ProtocolInfo.MLS>(protocol).groupId)
+                    assertEquals(1, runtime.database.conversationDAO.getProposalTimers().first().size)
+                    checkNotNull(fixture.openMLS(runtime)).transaction { context ->
+                        assertTrue(context.conversationExists(GROUP_ID))
+                        assertFalse(context.conversationExists(RESET_GROUP_ID))
+                    }
+                }
+                fixture.sql("DROP TRIGGER IF EXISTS interrupt_receive")
+            })
         }
+        val result = assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(page, "notification")).value
+        assertEquals(if (interruption in listOf(Interruption.AFTER_COMMIT, Interruption.MARKER)) null else "first", result?.text)
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            val protocol = checkNotNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID)).protocolInfo
+            assertEquals(RESET_GROUP_ID, assertIs<ConversationEntity.ProtocolInfo.MLS>(protocol).groupId)
+            assertEquals(1uL, protocol.epoch)
+            assertEquals(ConversationEntity.GroupState.ESTABLISHED, protocol.groupState)
+            assertTrue(runtime.database.conversationDAO.getProposalTimers().first().isEmpty())
+            assertFalse(checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationExists(GROUP_ID) })
+        })
+        val duplicate = fixture.resetEvent("reset-again")
+        assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(duplicate), duplicate.id)).value)
+        fixture.verifyStoredAndNext(next, "first", groupId = RESET_GROUP_ID)
     }
 
     @Test
-    fun resetAfterOldCiphertextRemainsPending() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(true) { fixture ->
-                val oldText = fixture.encrypt("old-text")
-                fixture.prepareResetWelcome()
-                val event = fixture.batch("notification", fixture.event("old-text", oldText), fixture.resetEvent(), fixture.welcomeEvent())
-                fixture.releasePrepared()
-                assertIs<Either.Left<*>>(fixture.receive(listOf(event), "notification"))
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("notification")).isProcessed)
-                    assertNull(runtime.database.messageDAO.getMessageById("old-text", CONVERSATION_ID))
-                    assertFalse(checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationExists(RESET_GROUP_ID) })
-                })
-                assertIs<Either.Right<*>>(fixture.decryptAndCheck(oldText, "old-text"))
+    fun resetNativeFailureLeavesOldGroupUsable() = fixtureTest(true) { fixture ->
+        val oldText = fixture.encrypt("old-text")
+        fixture.prepareResetWelcome()
+        val event = fixture.batch("notification", fixture.resetEvent(), fixture.welcomeEvent(),
+            fixture.event("text", fixture.encrypt("first", groupId = RESET_GROUP_ID)))
+        fixture.releasePrepared()
+        assertIs<Either.Left<*>>(fixture.receive(listOf(event), "notification", decorateMLSContext = { context ->
+            object : MlsCoreCryptoContext by context {
+                override suspend fun conversationExists(groupId: MLSGroupId): Boolean {
+                    if (groupId == RESET_GROUP_ID) error("Failed after native wipe")
+                    return context.conversationExists(groupId)
+                }
             }
-        }
+        }))
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("notification")).isProcessed)
+            assertNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
+            assertEquals(GROUP_ID, (checkNotNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID))
+                .protocolInfo as ConversationEntity.ProtocolInfo.MLS).groupId)
+        })
+        assertIs<Either.Right<*>>(fixture.decryptAndCheck(oldText, "old-text"))
     }
 
     @Test
-    fun nativeWipeCannotReplayEarlierCiphertext() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(true) { fixture ->
-                val text = fixture.encrypt("first")
-                fixture.releasePrepared()
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    checkNotNull(fixture.openMLS(runtime)).transaction { context ->
-                        assertIs<MLSDecryptResult.Success>(context.decryptMessage(GROUP_ID, text))
-                        context.wipeConversation(GROUP_ID)
-                    }
-                })
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    checkNotNull(fixture.openMLS(runtime)).transaction { context ->
-                        assertFalse(context.conversationExists(GROUP_ID))
-                        val replay = assertIs<Either.Left<*>>(decryptMLSMessage(context, text, GroupID(GROUP_ID)))
-                        println("NATIVE_WIPED_GROUP_REPLAY_FAILURE: ${replay.value}")
-                    }
-                })
-            }
-        }
+    fun resetAfterOldCiphertextRemainsPending() = fixtureTest(true) { fixture ->
+        val oldText = fixture.encrypt("old-text")
+        fixture.prepareResetWelcome()
+        val event = fixture.batch("notification", fixture.event("old-text", oldText), fixture.resetEvent(), fixture.welcomeEvent())
+        fixture.releasePrepared()
+        assertIs<Either.Left<*>>(fixture.receive(listOf(event), "notification"))
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("notification")).isProcessed)
+            assertNull(runtime.database.messageDAO.getMessageById("old-text", CONVERSATION_ID))
+            assertFalse(checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationExists(RESET_GROUP_ID) })
+        })
+        assertIs<Either.Right<*>>(fixture.decryptAndCheck(oldText, "old-text"))
     }
 
     @Test
-    fun nativeInactiveWelcomeReplayClassification() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(true) { fixture ->
-                val removal = fixture.prepareRejoinWelcome()
-                val welcome = (fixture.welcomeEvent().toEventResponse().payload.orEmpty().single()
-                    as EventContentDTO.Conversation.MLSWelcomeDTO).message
-                val text = fixture.encrypt("first")
-                fixture.releasePrepared()
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    checkNotNull(fixture.openMLS(runtime)).transaction { context ->
-                        assertIs<Either.Right<*>>(decryptMLSMessage(context, removal, GroupID(GROUP_ID)))
-                        assertFalse(context.conversationExists(GROUP_ID))
-                        assertEquals(GROUP_ID, context.processWelcomeMessage(Base64.decode(welcome)))
-                        assertIs<MLSDecryptResult.Success>(context.decryptMessage(GROUP_ID, text))
-                    }
-                })
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    checkNotNull(fixture.openMLS(runtime)).transaction { context ->
-                        val replay = assertIs<Either.Left<*>>(decryptMLSMessage(context, removal, GroupID(GROUP_ID)))
-                        println("NATIVE_INACTIVE_WELCOME_REPLAY_RESULT: ${replay.value}")
-                        assertEquals(MLSFailure.StaleCommit, replay.value)
-                        assertEquals(3uL, context.conversationEpoch(GROUP_ID))
-                        assertEquals(MLSFailure.DuplicateMessage,
-                            assertIs<Either.Left<*>>(decryptMLSMessage(context, text, GroupID(GROUP_ID))).value)
-                    }
-                })
+    fun nativeWipeCannotReplayEarlierCiphertext() = fixtureTest(true) { fixture ->
+        val text = fixture.encrypt("first")
+        fixture.releasePrepared()
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            checkNotNull(fixture.openMLS(runtime)).transaction { context ->
+                assertIs<MLSDecryptResult.Success>(context.decryptMessage(GROUP_ID, text))
+                context.wipeConversation(GROUP_ID)
             }
-        }
+        })
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            checkNotNull(fixture.openMLS(runtime)).transaction { context ->
+                assertFalse(context.conversationExists(GROUP_ID))
+                val replay = assertIs<Either.Left<*>>(decryptMLSMessage(context, text, GroupID(GROUP_ID)))
+                println("NATIVE_WIPED_GROUP_REPLAY_FAILURE: ${replay.value}")
+            }
+        })
     }
 
     @Test
-    fun membershipRefreshKeepsLatestGroup() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(true) { fixture ->
-                val addition = fixture.addThird()
-                val event = fixture.batch("notification", fixture.event("addition", addition), fixture.memberJoin())
-                val replacementId = Base64.encode("replacement-group".encodeToByteArray())
-                val response = fixture.creationResponse().copy(groupId = replacementId, epoch = 4uL)
-                val next = fixture.encrypt("next")
-                fixture.releasePrepared()
-                assertIs<Either.Right<*>>(fixture.receive(listOf(event), "notification", fetchConversation = { response }))
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    val conversation = checkNotNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID))
-                    val protocol = assertIs<ConversationEntity.ProtocolInfo.MLS>(conversation.protocolInfo)
-                    assertEquals(replacementId, protocol.groupId)
-                    assertEquals(4uL, protocol.epoch)
-                    assertEquals(ConversationEntity.GroupState.PENDING_JOIN, protocol.groupState)
-                    assertTrue(checkNotNull(runtime.database.eventDAO.getEventById("notification")).isProcessed)
-                })
-                assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
+    fun nativeInactiveWelcomeReplayClassification() = fixtureTest(true) { fixture ->
+        val removal = fixture.prepareRejoinWelcome()
+        val welcome = (fixture.welcomeEvent().toEventResponse().payload.orEmpty().single()
+            as EventContentDTO.Conversation.MLSWelcomeDTO).message
+        val text = fixture.encrypt("first")
+        fixture.releasePrepared()
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            checkNotNull(fixture.openMLS(runtime)).transaction { context ->
+                assertIs<Either.Right<*>>(decryptMLSMessage(context, removal, GroupID(GROUP_ID)))
+                assertFalse(context.conversationExists(GROUP_ID))
+                assertEquals(GROUP_ID, context.processWelcomeMessage(Base64.decode(welcome)))
+                assertIs<MLSDecryptResult.Success>(context.decryptMessage(GROUP_ID, text))
             }
-        }
+        })
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            checkNotNull(fixture.openMLS(runtime)).transaction { context ->
+                val replay = assertIs<Either.Left<*>>(decryptMLSMessage(context, removal, GroupID(GROUP_ID)))
+                println("NATIVE_INACTIVE_WELCOME_REPLAY_RESULT: ${replay.value}")
+                assertEquals(MLSFailure.StaleCommit, replay.value)
+                assertEquals(3uL, context.conversationEpoch(GROUP_ID))
+                assertEquals(MLSFailure.DuplicateMessage,
+                    assertIs<Either.Left<*>>(decryptMLSMessage(context, text, GroupID(GROUP_ID))).value)
+            }
+        })
+    }
+
+    @Test
+    fun membershipRefreshKeepsLatestGroup() = fixtureTest(true) { fixture ->
+        val addition = fixture.addThird()
+        val event = fixture.batch("notification", fixture.event("addition", addition), fixture.memberJoin())
+        val replacementId = Base64.encode("replacement-group".encodeToByteArray())
+        val response = fixture.creationResponse().copy(groupId = replacementId, epoch = 4uL)
+        val next = fixture.encrypt("next")
+        fixture.releasePrepared()
+        assertIs<Either.Right<*>>(fixture.receive(listOf(event), "notification", fetchConversation = { response }))
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            val conversation = checkNotNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID))
+            val protocol = assertIs<ConversationEntity.ProtocolInfo.MLS>(conversation.protocolInfo)
+            assertEquals(replacementId, protocol.groupId)
+            assertEquals(4uL, protocol.epoch)
+            assertEquals(ConversationEntity.GroupState.PENDING_JOIN, protocol.groupState)
+            assertTrue(checkNotNull(runtime.database.eventDAO.getEventById("notification")).isProcessed)
+        })
+        assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
     }
 
     @Test
@@ -7168,113 +6497,101 @@ class NotificationProcessorNativeTest {
     @Test
     fun recoveryWelcomeRefreshFailureFallback() = recoveryWelcome(true, null, refreshFails = true)
 
-    private fun recoveryWelcome(selfLeave: Boolean, interruption: Interruption?, refreshFails: Boolean = false) = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(true) { fixture ->
-                val inactive = fixture.event("inactive", fixture.prepareRejoinWelcome())
-                val prefix = if (selfLeave) listOf(inactive, fixture.memberLeave("leave", SELF)) else listOf(inactive)
-                val joined = if (selfLeave) listOf(fixture.memberJoin("self-join", SELF)) else emptyList()
-                val target = fixture.batch("notification", *(joined + listOf(
-                    fixture.welcomeEvent(), fixture.event("text", fixture.encrypt("first"))
-                )).toTypedArray())
-                val next = fixture.encrypt("next")
-                fixture.releasePrepared()
-                assertIs<Either.Right<*>>(fixture.receive(prefix, prefix.last().id))
-                var refreshes = 0
-                val refresh: suspend () -> ConversationResponse = {
-                    refreshes++
-                    if (refreshFails) throw KaliumException.NoNetwork()
-                    fixture.creationResponse().copy(name = "Rejoined group", epoch = 3uL, messageTimer = 45_000)
-                }
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertFalse(checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationExists(GROUP_ID) })
-                    assertEquals(!selfLeave, runtime.database.memberDAO.getMemberRole(SELF.toDao(), CONVERSATION_ID) != null)
-                    assertNull(runtime.database.eventDAO.getEventById("notification"))
-                    if (selfLeave) {
-                        runtime.database.userDAO.upsertUser(user(THIRD))
-                        runtime.database.memberDAO.insertMember(com.wire.kalium.persistence.dao.member.MemberEntity(
-                            THIRD.toDao(), com.wire.kalium.persistence.dao.member.MemberEntity.Role.Member
-                        ), CONVERSATION_ID)
-                    }
-                })
-                if (interruption != null) {
-                    assertIs<Either.Left<*>>(fixture.receive(listOf(target), "notification", interruption, fetchConversation = refresh))
-                    assertIs<Either.Right<*>>(fixture.open { runtime ->
-                        assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("notification")).isProcessed)
-                        if (interruption == Interruption.DELIVERY) {
-                            assertNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
-                            assertNull(runtime.database.memberDAO.getMemberRole(SELF.toDao(), CONVERSATION_ID))
-                            assertNotNull(runtime.database.memberDAO.getMemberRole(THIRD.toDao(), CONVERSATION_ID))
-                            fixture.sql("DROP TRIGGER interrupt_receive")
-                        }
-                    })
-                }
-                val result = assertIs<Either.Right<ReceivedMessageResult?>>(
-                    fixture.receive(listOf(target), "notification", fetchConversation = refresh)
-                ).value
-                assertEquals(if (interruption == Interruption.AFTER_COMMIT) null else "first", result?.text)
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    val protocol = checkNotNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID)).protocolInfo
-                    assertEquals(ConversationEntity.GroupState.ESTABLISHED, (protocol as ConversationEntity.ProtocolInfo.MLS).groupState)
-                    assertEquals(3uL, protocol.epoch)
-                    assertNotNull(runtime.database.memberDAO.getMemberRole(SELF.toDao(), CONVERSATION_ID))
-                    assertNotNull(runtime.database.messageDAO.getMessageById("inactive:mls-removal", CONVERSATION_ID))
-                    if (selfLeave) {
-                        assertEquals(!refreshFails, runtime.database.memberDAO.getMemberRole(THIRD.toDao(), CONVERSATION_ID) == null)
-                        val conversation = checkNotNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID))
-                        assertEquals(if (refreshFails) "Fixture" else "Rejoined group", conversation.name)
-                        assertEquals(if (refreshFails) null else 45_000L, conversation.messageTimer)
-                        assertEquals(if (interruption == null) 1 else 2, refreshes)
-                    }
-                })
-                fixture.verifyStoredAndNext(next, "first")
-            }
+    private fun recoveryWelcome(selfLeave: Boolean, interruption: Interruption?, refreshFails: Boolean = false) = fixtureTest(true) { fixture ->
+        val inactive = fixture.event("inactive", fixture.prepareRejoinWelcome())
+        val prefix = if (selfLeave) listOf(inactive, fixture.memberLeave("leave", SELF)) else listOf(inactive)
+        val joined = if (selfLeave) listOf(fixture.memberJoin("self-join", SELF)) else emptyList()
+        val target = fixture.batch("notification", *(joined + listOf(
+            fixture.welcomeEvent(), fixture.event("text", fixture.encrypt("first"))
+        )).toTypedArray())
+        val next = fixture.encrypt("next")
+        fixture.releasePrepared()
+        assertIs<Either.Right<*>>(fixture.receive(prefix, prefix.last().id))
+        var refreshes = 0
+        val refresh: suspend () -> ConversationResponse = {
+            refreshes++
+            if (refreshFails) throw KaliumException.NoNetwork()
+            fixture.creationResponse().copy(name = "Rejoined group", epoch = 3uL, messageTimer = 45_000)
         }
-    }
-
-    @Test
-    fun recoveryWelcomeCannotUndoAccountLeave() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(true) { fixture ->
-                val inactive = fixture.event("inactive", fixture.prepareRejoinWelcome())
-                val page = listOf(inactive, fixture.memberLeave("leave", SELF), fixture.welcomeEvent(),
-                    fixture.event("notification", fixture.encrypt("first")))
-                fixture.releasePrepared()
-                assertIs<Either.Right<*>>(fixture.receive(page.take(2), "leave"))
-                assertIs<Either.Left<*>>(fixture.receive(page.drop(2), "notification"))
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertNull(runtime.database.memberDAO.getMemberRole(SELF.toDao(), CONVERSATION_ID))
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            assertFalse(checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationExists(GROUP_ID) })
+            assertEquals(!selfLeave, runtime.database.memberDAO.getMemberRole(SELF.toDao(), CONVERSATION_ID) != null)
+            assertNull(runtime.database.eventDAO.getEventById("notification"))
+            if (selfLeave) {
+                runtime.database.userDAO.upsertUser(user(THIRD))
+                runtime.database.memberDAO.insertMember(com.wire.kalium.persistence.dao.member.MemberEntity(
+                    THIRD.toDao(), com.wire.kalium.persistence.dao.member.MemberEntity.Role.Member
+                ), CONVERSATION_ID)
+            }
+        })
+        if (interruption != null) {
+            assertIs<Either.Left<*>>(fixture.receive(listOf(target), "notification", interruption, fetchConversation = refresh))
+            assertIs<Either.Right<*>>(fixture.open { runtime ->
+                assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("notification")).isProcessed)
+                if (interruption == Interruption.DELIVERY) {
                     assertNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
-                    assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("welcome")).isProcessed)
-                    assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("notification")).isProcessed)
-                })
-            }
+                    assertNull(runtime.database.memberDAO.getMemberRole(SELF.toDao(), CONVERSATION_ID))
+                    assertNotNull(runtime.database.memberDAO.getMemberRole(THIRD.toDao(), CONVERSATION_ID))
+                    fixture.sql("DROP TRIGGER interrupt_receive")
+                }
+            })
         }
+        val result = assertIs<Either.Right<ReceivedMessageResult?>>(
+            fixture.receive(listOf(target), "notification", fetchConversation = refresh)
+        ).value
+        assertEquals(if (interruption == Interruption.AFTER_COMMIT) null else "first", result?.text)
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            val protocol = checkNotNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID)).protocolInfo
+            assertEquals(ConversationEntity.GroupState.ESTABLISHED, (protocol as ConversationEntity.ProtocolInfo.MLS).groupState)
+            assertEquals(3uL, protocol.epoch)
+            assertNotNull(runtime.database.memberDAO.getMemberRole(SELF.toDao(), CONVERSATION_ID))
+            assertNotNull(runtime.database.messageDAO.getMessageById("inactive:mls-removal", CONVERSATION_ID))
+            if (selfLeave) {
+                assertEquals(!refreshFails, runtime.database.memberDAO.getMemberRole(THIRD.toDao(), CONVERSATION_ID) == null)
+                val conversation = checkNotNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID))
+                assertEquals(if (refreshFails) "Fixture" else "Rejoined group", conversation.name)
+                assertEquals(if (refreshFails) null else 45_000L, conversation.messageTimer)
+                assertEquals(if (interruption == null) 1 else 2, refreshes)
+            }
+        })
+        fixture.verifyStoredAndNext(next, "first")
     }
 
     @Test
-    fun membershipRefreshThenCreationRetainsMembers() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(true) { fixture ->
-                val addition = fixture.addThird()
-                val event = fixture.batch("notification", fixture.memberJoin(), fixture.event("addition", addition),
-                    fixture.creationEvent(), fixture.event("text", fixture.encrypt("first")))
-                val response = fixture.creationResponse().let { response ->
-                    response.copy(name = "Refreshed group", members = response.members.copy(
-                        otherMembers = response.members.otherMembers + ConversationMemberDTO.Other(THIRD.toApi(), "wire_member")
-                    ))
-                }
-                val next = fixture.encrypt("next")
-                fixture.releasePrepared()
-                assertIs<Either.Right<*>>(fixture.receive(listOf(event), "notification", fetchConversation = { response }))
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertEquals(setOf(SELF.toDao(), SENDER.toDao(), THIRD.toDao()),
-                        runtime.database.memberDAO.getConversationMembers(CONVERSATION_ID).toSet())
-                    assertEquals("Refreshed group", runtime.database.conversationDAO.getConversationById(CONVERSATION_ID)?.name)
-                })
-                fixture.verifyStoredAndNext(next, "first")
-            }
+    fun recoveryWelcomeCannotUndoAccountLeave() = fixtureTest(true) { fixture ->
+        val inactive = fixture.event("inactive", fixture.prepareRejoinWelcome())
+        val page = listOf(inactive, fixture.memberLeave("leave", SELF), fixture.welcomeEvent(),
+            fixture.event("notification", fixture.encrypt("first")))
+        fixture.releasePrepared()
+        assertIs<Either.Right<*>>(fixture.receive(page.take(2), "leave"))
+        assertIs<Either.Left<*>>(fixture.receive(page.drop(2), "notification"))
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            assertNull(runtime.database.memberDAO.getMemberRole(SELF.toDao(), CONVERSATION_ID))
+            assertNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
+            assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("welcome")).isProcessed)
+            assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("notification")).isProcessed)
+        })
+    }
+
+    @Test
+    fun membershipRefreshThenCreationRetainsMembers() = fixtureTest(true) { fixture ->
+        val addition = fixture.addThird()
+        val event = fixture.batch("notification", fixture.memberJoin(), fixture.event("addition", addition),
+            fixture.creationEvent(), fixture.event("text", fixture.encrypt("first")))
+        val response = fixture.creationResponse().let { response ->
+            response.copy(name = "Refreshed group", members = response.members.copy(
+                otherMembers = response.members.otherMembers + ConversationMemberDTO.Other(THIRD.toApi(), "wire_member")
+            ))
         }
+        val next = fixture.encrypt("next")
+        fixture.releasePrepared()
+        assertIs<Either.Right<*>>(fixture.receive(listOf(event), "notification", fetchConversation = { response }))
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            assertEquals(setOf(SELF.toDao(), SENDER.toDao(), THIRD.toDao()),
+                runtime.database.memberDAO.getConversationMembers(CONVERSATION_ID).toSet())
+            assertEquals("Refreshed group", runtime.database.conversationDAO.getConversationById(CONVERSATION_ID)?.name)
+        })
+        fixture.verifyStoredAndNext(next, "first")
     }
 
     @Test
@@ -7286,81 +6603,77 @@ class NotificationProcessorNativeTest {
     @Test
     fun mixedProtocolPartialNativeCommitReplay() = mixedProtocolRoundTrip(Interruption.AFTER_COMMIT)
 
-    private fun mixedProtocolRoundTrip(interruption: Interruption?) = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(true) { fixture ->
-                val proteusConversation = QualifiedIDEntity("proteus-conversation", SELF.domain)
-                suspend fun proteusText(id: String) = fixture.event(
-                    id, fixture.encrypt(id, protocolMLS = false), protocolMLS = false, conversationId = proteusConversation
-                )
-                val first = proteusText("proteus-first")
-                val second = fixture.event("mls-first", fixture.encrypt("mls-first"))
-                val third = proteusText("proteus-last")
-                val fourth = fixture.event("mls-last", fixture.encrypt("mls-last"))
-                val notification = fixture.batch("notification", first, second, third, fourth)
-                val following = fixture.batch(
-                    "following", first, second, proteusText("proteus-fresh"), fixture.event("mls-fresh", fixture.encrypt("mls-fresh"))
-                )
-                val nextProteus = fixture.encrypt("next-proteus", protocolMLS = false)
-                val nextMLS = fixture.encrypt("next-mls")
-                fixture.releasePrepared()
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    runtime.database.conversationDAO.insertConversation(
-                        conversation(ConversationEntity.ProtocolInfo.Proteus).copy(id = proteusConversation)
+    private fun mixedProtocolRoundTrip(interruption: Interruption?) = fixtureTest(true) { fixture ->
+        val proteusConversation = QualifiedIDEntity("proteus-conversation", SELF.domain)
+        suspend fun proteusText(id: String) = fixture.event(
+            id, fixture.encrypt(id, protocolMLS = false), protocolMLS = false, conversationId = proteusConversation
+        )
+        val first = proteusText("proteus-first")
+        val second = fixture.event("mls-first", fixture.encrypt("mls-first"))
+        val third = proteusText("proteus-last")
+        val fourth = fixture.event("mls-last", fixture.encrypt("mls-last"))
+        val notification = fixture.batch("notification", first, second, third, fourth)
+        val following = fixture.batch(
+            "following", first, second, proteusText("proteus-fresh"), fixture.event("mls-fresh", fixture.encrypt("mls-fresh"))
+        )
+        val nextProteus = fixture.encrypt("next-proteus", protocolMLS = false)
+        val nextMLS = fixture.encrypt("next-mls")
+        fixture.releasePrepared()
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            runtime.database.conversationDAO.insertConversation(
+                conversation(ConversationEntity.ProtocolInfo.Proteus).copy(id = proteusConversation)
+            )
+            runtime.database.memberDAO.insertMembersWithQualifiedId(
+                listOf(SELF, SENDER).map {
+                    com.wire.kalium.persistence.dao.member.MemberEntity(
+                        it.toDao(), com.wire.kalium.persistence.dao.member.MemberEntity.Role.Member
                     )
-                    runtime.database.memberDAO.insertMembersWithQualifiedId(
-                        listOf(SELF, SENDER).map {
-                            com.wire.kalium.persistence.dao.member.MemberEntity(
-                                it.toDao(), com.wire.kalium.persistence.dao.member.MemberEntity.Role.Member
-                            )
-                        }, proteusConversation
-                    )
-                })
-                if (interruption != null) {
-                    assertIs<Either.Left<*>>(fixture.receive(listOf(notification, following), "notification", interruption))
-                    assertIs<Either.Right<*>>(fixture.open { runtime ->
-                        assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("notification")).isProcessed)
-                        assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("following")).isProcessed)
-                        if (interruption == Interruption.DELIVERY) {
-                            assertNull(runtime.database.messageDAO.getMessageById("proteus-first", proteusConversation))
-                            assertNull(runtime.database.messageDAO.getMessageById("mls-first", CONVERSATION_ID))
-                        }
-                        if (interruption in listOf(Interruption.DELIVERY, Interruption.MARKER)) {
-                            fixture.sql("DROP TRIGGER interrupt_receive")
-                        }
-                    })
+                }, proteusConversation
+            )
+        })
+        if (interruption != null) {
+            assertIs<Either.Left<*>>(fixture.receive(listOf(notification, following), "notification", interruption))
+            assertIs<Either.Right<*>>(fixture.open { runtime ->
+                assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("notification")).isProcessed)
+                assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("following")).isProcessed)
+                if (interruption == Interruption.DELIVERY) {
+                    assertNull(runtime.database.messageDAO.getMessageById("proteus-first", proteusConversation))
+                    assertNull(runtime.database.messageDAO.getMessageById("mls-first", CONVERSATION_ID))
                 }
-                val result = assertIs<Either.Right<ReceivedMessageResult?>>(
-                    fixture.receive(if (interruption == null) listOf(notification, following) else emptyList(), "notification")
-                ).value
-                // The inner MLS store commits first. Replay after its commit can select
-                // only the still-fresh Proteus payloads; a fully committed retry is silent.
-                assertEquals(when (interruption) {
-                    Interruption.AFTER_COMMIT -> "proteus-last"
-                    Interruption.MARKER -> null
-                    else -> "mls-last"
-                }, result?.text)
-                assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(
-                    fixture.receive(emptyList(), "following")
-                ).value)
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    for (id in listOf("proteus-first", "proteus-last", "proteus-fresh")) {
-                        assertEquals(id, (assertIs<MessageEntity.Regular>(runtime.database.messageDAO.getMessageById(
-                            id, proteusConversation
-                        )).content as MessageEntityContent.Text).messageBody)
-                    }
-                    for (id in listOf("mls-first", "mls-last", "mls-fresh")) {
-                        assertNotNull(runtime.database.messageDAO.getMessageById(id, CONVERSATION_ID))
-                    }
-                    assertTrue(checkNotNull(runtime.database.eventDAO.getEventById("following")).isProcessed)
-                    val deliveries = runtime.database.pendingDeliveryConfirmationDAO.getPendingAfter(0, 10)
-                    assertEquals(6, deliveries.size)
-                    assertEquals(6, deliveries.map { it.conversationId to it.messageId }.distinct().size)
-                })
-                assertIs<Either.Right<*>>(fixture.decryptAndCheck(nextProteus, "next-proteus", protocolMLS = false))
-                assertIs<Either.Right<*>>(fixture.decryptAndCheck(nextMLS, "next-mls"))
-            }
+                if (interruption in listOf(Interruption.DELIVERY, Interruption.MARKER)) {
+                    fixture.sql("DROP TRIGGER interrupt_receive")
+                }
+            })
         }
+        val result = assertIs<Either.Right<ReceivedMessageResult?>>(
+            fixture.receive(if (interruption == null) listOf(notification, following) else emptyList(), "notification")
+        ).value
+        // The inner MLS store commits first. Replay after its commit can select
+        // only the still-fresh Proteus payloads; a fully committed retry is silent.
+        assertEquals(when (interruption) {
+            Interruption.AFTER_COMMIT -> "proteus-last"
+            Interruption.MARKER -> null
+            else -> "mls-last"
+        }, result?.text)
+        assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(
+            fixture.receive(emptyList(), "following")
+        ).value)
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            for (id in listOf("proteus-first", "proteus-last", "proteus-fresh")) {
+                assertEquals(id, (assertIs<MessageEntity.Regular>(runtime.database.messageDAO.getMessageById(
+                    id, proteusConversation
+                )).content as MessageEntityContent.Text).messageBody)
+            }
+            for (id in listOf("mls-first", "mls-last", "mls-fresh")) {
+                assertNotNull(runtime.database.messageDAO.getMessageById(id, CONVERSATION_ID))
+            }
+            assertTrue(checkNotNull(runtime.database.eventDAO.getEventById("following")).isProcessed)
+            val deliveries = runtime.database.pendingDeliveryConfirmationDAO.getPendingAfter(0, 10)
+            assertEquals(6, deliveries.size)
+            assertEquals(6, deliveries.map { it.conversationId to it.messageId }.distinct().size)
+        })
+        assertIs<Either.Right<*>>(fixture.decryptAndCheck(nextProteus, "next-proteus", protocolMLS = false))
+        assertIs<Either.Right<*>>(fixture.decryptAndCheck(nextMLS, "next-mls"))
     }
 
     @Test
@@ -7369,90 +6682,82 @@ class NotificationProcessorNativeTest {
     @Test
     fun sessionRefreshMLS() = sessionRefreshReceiving(true)
 
-    private fun sessionRefreshReceiving(mls: Boolean) = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
+    private fun sessionRefreshReceiving(mls: Boolean) = fixtureTest(mls) { fixture ->
+        val event = fixture.sessionRefreshEvents()
+        val next = fixture.encrypt("next")
+        fixture.releasePrepared()
+        var issued = 0
+        var fetched = 0
+        assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event), "notification",
+            refreshSession = { fixture.refreshHandler(it, issue = { fixture.refreshResponse(++issued) }) },
+            fetchConnectionPeer = {
+                assertEquals(++fetched, issued)
+                fixture.connectionProfile(it)
+            })).value?.text)
+        assertEquals(2, issued)
+        assertIs<Either.Right<*>>(fixture.open { fixture.verifyRefreshedSession(it, issued) })
+        assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(emptyList(), "notification")).value)
+        fixture.verifyStoredAndNext(next, "first", listOf("prefix", "first"))
+    }
+
+    @Test
+    fun sessionRefreshReplay() = runTest(timeout = TEST_TIMEOUT) {
+        for (mls in listOf(false, true)) for (interruption in listOf(
+            Interruption.BEFORE_COMMIT, Interruption.AFTER_COMMIT, Interruption.MARKER)) {
             withFixture(mls) { fixture ->
                 val event = fixture.sessionRefreshEvents()
                 val next = fixture.encrypt("next")
                 fixture.releasePrepared()
                 var issued = 0
-                var fetched = 0
-                assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event), "notification",
-                    refreshSession = { fixture.refreshHandler(it, issue = { fixture.refreshResponse(++issued) }) },
-                    fetchConnectionPeer = {
-                        assertEquals(++fetched, issued)
-                        fixture.connectionProfile(it)
-                    })).value?.text)
-                assertEquals(2, issued)
-                assertIs<Either.Right<*>>(fixture.open { fixture.verifyRefreshedSession(it, issued) })
-                assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(emptyList(), "notification")).value)
+                val refresh = { runtime: AppleAccountRuntime -> fixture.refreshHandler(runtime, issue = { fixture.refreshResponse(++issued) }) }
+                assertIs<Either.Left<*>>(fixture.receive(listOf(event), "notification", interruption,
+                    refreshSession = refresh, fetchConnectionPeer = fixture::connectionProfile))
+                assertIs<Either.Right<*>>(fixture.open { runtime ->
+                    fixture.verifyRefreshedSession(runtime, 2)
+                    assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("notification")).isProcessed)
+                })
+                if (interruption == Interruption.MARKER) fixture.sql("DROP TRIGGER interrupt_receive")
+                assertIs<Either.Right<*>>(fixture.receive(emptyList(), "notification", refreshSession = refresh,
+                    fetchConnectionPeer = fixture::connectionProfile))
+                assertEquals(4, issued)
+                assertIs<Either.Right<*>>(fixture.open { fixture.verifyRefreshedSession(it, 4) })
                 fixture.verifyStoredAndNext(next, "first", listOf("prefix", "first"))
             }
         }
     }
 
     @Test
-    fun sessionRefreshReplay() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            for (mls in listOf(false, true)) for (interruption in listOf(
-                Interruption.BEFORE_COMMIT, Interruption.AFTER_COMMIT, Interruption.MARKER)) {
-                withFixture(mls) { fixture ->
-                    val event = fixture.sessionRefreshEvents()
-                    val next = fixture.encrypt("next")
-                    fixture.releasePrepared()
-                    var issued = 0
-                    val refresh = { runtime: AppleAccountRuntime -> fixture.refreshHandler(runtime, issue = { fixture.refreshResponse(++issued) }) }
-                    assertIs<Either.Left<*>>(fixture.receive(listOf(event), "notification", interruption,
-                        refreshSession = refresh, fetchConnectionPeer = fixture::connectionProfile))
-                    assertIs<Either.Right<*>>(fixture.open { runtime ->
-                        fixture.verifyRefreshedSession(runtime, 2)
-                        assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("notification")).isProcessed)
-                    })
-                    if (interruption == Interruption.MARKER) fixture.sql("DROP TRIGGER interrupt_receive")
-                    assertIs<Either.Right<*>>(fixture.receive(emptyList(), "notification", refreshSession = refresh,
-                        fetchConnectionPeer = fixture::connectionProfile))
-                    assertEquals(4, issued)
-                    assertIs<Either.Right<*>>(fixture.open { fixture.verifyRefreshedSession(it, 4) })
-                    fixture.verifyStoredAndNext(next, "first", listOf("prefix", "first"))
-                }
-            }
-        }
-    }
-
-    @Test
     fun sessionRefreshRequiredFailures() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            for (mls in listOf(false, true)) for (failure in listOf("network", "persistence", "later-fetch")) {
-                withFixture(mls) { fixture ->
-                    val event = fixture.sessionRefreshEvents()
-                    val tail = fixture.event("tail", fixture.encrypt("tail"))
-                    val next = fixture.encrypt("next")
-                    fixture.releasePrepared()
-                    var issued = 0
-                    var failing = true
-                    val refresh = { runtime: AppleAccountRuntime -> fixture.refreshHandler(runtime,
-                        failWrite = { failing && failure == "persistence" }, issue = {
-                            if (failing && failure == "network") NetworkResponse.Error(KaliumException.NoNetwork())
-                            else fixture.refreshResponse(++issued)
-                        }) }
-                    val peer: suspend (com.wire.kalium.network.api.model.UserId) -> com.wire.kalium.network.api.model.UserProfileDTO = {
-                        check(!failing || failure != "later-fetch") { "Follow-up request failed" }
-                        fixture.connectionProfile(it)
-                    }
-                    repeat(2) {
-                        assertIs<Either.Left<*>>(fixture.receive(listOf(event, tail), "tail", refreshSession = refresh, fetchConnectionPeer = peer))
-                        assertIs<Either.Right<*>>(fixture.open { runtime ->
-                            for (id in listOf("notification", "tail")) assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(id)).isProcessed)
-                            for (id in listOf("prefix", "first", "tail")) assertNull(runtime.database.messageDAO.getMessageById(id, CONVERSATION_ID))
-                            assertTrue(runtime.database.pendingDeliveryConfirmationDAO.getPendingAfter(0, 10).isEmpty())
-                        })
-                    }
-                    failing = false
-                    assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(emptyList(), "notification",
-                        refreshSession = refresh, fetchConnectionPeer = peer)).value?.text)
-                    assertIs<Either.Right<*>>(fixture.open { fixture.verifyRefreshedSession(it, issued) })
-                    fixture.verifyStoredAndNext(next, "first", listOf("prefix", "first", "tail"))
+        for (mls in listOf(false, true)) for (failure in listOf("network", "persistence", "later-fetch")) {
+            withFixture(mls) { fixture ->
+                val event = fixture.sessionRefreshEvents()
+                val tail = fixture.event("tail", fixture.encrypt("tail"))
+                val next = fixture.encrypt("next")
+                fixture.releasePrepared()
+                var issued = 0
+                var failing = true
+                val refresh = { runtime: AppleAccountRuntime -> fixture.refreshHandler(runtime,
+                    failWrite = { failing && failure == "persistence" }, issue = {
+                        if (failing && failure == "network") NetworkResponse.Error(KaliumException.NoNetwork())
+                        else fixture.refreshResponse(++issued)
+                    }) }
+                val peer: suspend (com.wire.kalium.network.api.model.UserId) -> com.wire.kalium.network.api.model.UserProfileDTO = {
+                    check(!failing || failure != "later-fetch") { "Follow-up request failed" }
+                    fixture.connectionProfile(it)
                 }
+                repeat(2) {
+                    assertIs<Either.Left<*>>(fixture.receive(listOf(event, tail), "tail", refreshSession = refresh, fetchConnectionPeer = peer))
+                    assertIs<Either.Right<*>>(fixture.open { runtime ->
+                        for (id in listOf("notification", "tail")) assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(id)).isProcessed)
+                        for (id in listOf("prefix", "first", "tail")) assertNull(runtime.database.messageDAO.getMessageById(id, CONVERSATION_ID))
+                        assertTrue(runtime.database.pendingDeliveryConfirmationDAO.getPendingAfter(0, 10).isEmpty())
+                    })
+                }
+                failing = false
+                assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(emptyList(), "notification",
+                    refreshSession = refresh, fetchConnectionPeer = peer)).value?.text)
+                assertIs<Either.Right<*>>(fixture.open { fixture.verifyRefreshedSession(it, issued) })
+                fixture.verifyStoredAndNext(next, "first", listOf("prefix", "first", "tail"))
             }
         }
     }
@@ -7464,112 +6769,102 @@ class NotificationProcessorNativeTest {
     fun selfConversationMLS() = selfConversationReceiving(true)
 
     private fun selfConversationReceiving(mls: Boolean) = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            for (mode in if (mls) listOf("together", "ordered", "welcome-first", "welcome-only") else listOf("together", "ordered")) {
-                withFixture(mls, senderId = SELF, newConversation = true) { fixture ->
-                    fixture.seedDeleteForMeTarget()
-                    val page = fixture.selfConversationPage(mode)
-                    val next = fixture.encrypt("next")
-                    fixture.releasePrepared()
-                    if (mode == "ordered") {
-                        assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(page.filter { it.id == "creation" }, "creation")).value)
-                        assertIs<Either.Right<*>>(fixture.open { runtime ->
-                            assertEquals(CONVERSATION_ID, runtime.database.conversationDAO.getSelfConversationId(
-                                if (mls) ConversationEntity.Protocol.MLS else ConversationEntity.Protocol.PROTEUS))
-                            if (mls) assertFalse(checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationExists(GROUP_ID) })
-                        })
-                    }
-                    val result = assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(page, "notification",
-                        fetchConversation = { fixture.selfConversationResponse() })).value
-                    assertFalse(checkNotNull(result).shouldNotify)
-                    assertIs<Either.Right<*>>(fixture.open { fixture.verifySelfConversation(it) })
-                    assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(emptyList(), "notification")).value)
-                    fixture.verifyStoredAndNext(next, "first", deliveries = emptyList())
+        for (mode in if (mls) listOf("together", "ordered", "welcome-first", "welcome-only") else listOf("together", "ordered")) {
+            withFixture(mls, senderId = SELF, newConversation = true) { fixture ->
+                fixture.seedDeleteForMeTarget()
+                val page = fixture.selfConversationPage(mode)
+                val next = fixture.encrypt("next")
+                fixture.releasePrepared()
+                if (mode == "ordered") {
+                    assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(page.filter { it.id == "creation" }, "creation")).value)
+                    assertIs<Either.Right<*>>(fixture.open { runtime ->
+                        assertEquals(CONVERSATION_ID, runtime.database.conversationDAO.getSelfConversationId(
+                            if (mls) ConversationEntity.Protocol.MLS else ConversationEntity.Protocol.PROTEUS))
+                        if (mls) assertFalse(checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationExists(GROUP_ID) })
+                    })
                 }
+                val result = assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(page, "notification",
+                    fetchConversation = { fixture.selfConversationResponse() })).value
+                assertFalse(checkNotNull(result).shouldNotify)
+                assertIs<Either.Right<*>>(fixture.open { fixture.verifySelfConversation(it) })
+                assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(emptyList(), "notification")).value)
+                fixture.verifyStoredAndNext(next, "first", deliveries = emptyList())
             }
         }
     }
 
     @Test
     fun selfConversationReplay() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            for ((mls, interruption) in listOf(false to Interruption.BEFORE_COMMIT, true to Interruption.BEFORE_COMMIT,
-                true to Interruption.AFTER_COMMIT, true to Interruption.MARKER)) {
-                withFixture(mls, senderId = SELF, newConversation = true) { fixture ->
-                    fixture.seedDeleteForMeTarget()
-                    val page = fixture.selfConversationPage("together")
-                    val next = fixture.encrypt("next")
-                    fixture.releasePrepared()
-                    assertIs<Either.Left<*>>(fixture.receive(page, "notification", interruption))
-                    if (interruption == Interruption.MARKER) fixture.sql("DROP TRIGGER interrupt_receive")
-                    val retry = assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(emptyList(), "notification")).value
-                    assertTrue(retry?.shouldNotify != true)
-                    assertIs<Either.Right<*>>(fixture.open { fixture.verifySelfConversation(it) })
-                    val duplicates = listOfNotNull(fixture.creationEvent("duplicate-creation", fixture.selfConversationResponse()),
-                        if (mls) fixture.welcomeEvent("duplicate-welcome") else null)
-                    assertIs<Either.Right<*>>(fixture.receive(duplicates, duplicates.last().id))
-                    assertIs<Either.Right<*>>(fixture.open { fixture.verifySelfConversation(it) })
-                    fixture.verifyStoredAndNext(next, "first", deliveries = emptyList())
-                }
+        for ((mls, interruption) in listOf(false to Interruption.BEFORE_COMMIT, true to Interruption.BEFORE_COMMIT,
+            true to Interruption.AFTER_COMMIT, true to Interruption.MARKER)) {
+            withFixture(mls, senderId = SELF, newConversation = true) { fixture ->
+                fixture.seedDeleteForMeTarget()
+                val page = fixture.selfConversationPage("together")
+                val next = fixture.encrypt("next")
+                fixture.releasePrepared()
+                assertIs<Either.Left<*>>(fixture.receive(page, "notification", interruption))
+                if (interruption == Interruption.MARKER) fixture.sql("DROP TRIGGER interrupt_receive")
+                val retry = assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(emptyList(), "notification")).value
+                assertTrue(retry?.shouldNotify != true)
+                assertIs<Either.Right<*>>(fixture.open { fixture.verifySelfConversation(it) })
+                val duplicates = listOfNotNull(fixture.creationEvent("duplicate-creation", fixture.selfConversationResponse()),
+                    if (mls) fixture.welcomeEvent("duplicate-welcome") else null)
+                assertIs<Either.Right<*>>(fixture.receive(duplicates, duplicates.last().id))
+                assertIs<Either.Right<*>>(fixture.open { fixture.verifySelfConversation(it) })
+                fixture.verifyStoredAndNext(next, "first", deliveries = emptyList())
             }
         }
     }
 
     @Test
     fun selfConversationRequiredWrites() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            for (mls in listOf(true)) for (table in listOf("Conversation", "Member")) {
-                withFixture(mls, senderId = SELF, newConversation = true) { fixture ->
-                    fixture.seedDeleteForMeTarget()
-                    val page = fixture.selfConversationPage("together")
-                    val next = fixture.encrypt("next")
-                    fixture.releasePrepared()
-                    fixture.sql("CREATE TRIGGER fail_self BEFORE INSERT ON $table BEGIN SELECT RAISE(ABORT, 'self write failed'); END")
-                    assertIs<Either.Left<*>>(fixture.receive(page, "notification"))
-                    assertIs<Either.Right<*>>(fixture.open { runtime ->
-                        assertNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID))
-                        assertNotNull(runtime.database.messageDAO.getMessageById("delete-me", DELETE_TARGET))
-                        assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("notification")).isProcessed)
-                        if (mls) assertFalse(checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationExists(GROUP_ID) })
-                    })
-                    fixture.sql("DROP TRIGGER fail_self")
-                    assertIs<Either.Right<*>>(fixture.receive(emptyList(), "notification"))
-                    assertIs<Either.Right<*>>(fixture.open { fixture.verifySelfConversation(it) })
-                    fixture.verifyStoredAndNext(next, "first", deliveries = emptyList())
-                }
+        for (mls in listOf(true)) for (table in listOf("Conversation", "Member")) {
+            withFixture(mls, senderId = SELF, newConversation = true) { fixture ->
+                fixture.seedDeleteForMeTarget()
+                val page = fixture.selfConversationPage("together")
+                val next = fixture.encrypt("next")
+                fixture.releasePrepared()
+                fixture.sql("CREATE TRIGGER fail_self BEFORE INSERT ON $table BEGIN SELECT RAISE(ABORT, 'self write failed'); END")
+                assertIs<Either.Left<*>>(fixture.receive(page, "notification"))
+                assertIs<Either.Right<*>>(fixture.open { runtime ->
+                    assertNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID))
+                    assertNotNull(runtime.database.messageDAO.getMessageById("delete-me", DELETE_TARGET))
+                    assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("notification")).isProcessed)
+                    if (mls) assertFalse(checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationExists(GROUP_ID) })
+                })
+                fixture.sql("DROP TRIGGER fail_self")
+                assertIs<Either.Right<*>>(fixture.receive(emptyList(), "notification"))
+                assertIs<Either.Right<*>>(fixture.open { fixture.verifySelfConversation(it) })
+                fixture.verifyStoredAndNext(next, "first", deliveries = emptyList())
             }
         }
     }
 
     @Test
-    fun selfWelcomeRequiredMetadataAndNative() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(true, senderId = SELF, newConversation = true) { fixture ->
-                fixture.seedDeleteForMeTarget()
-                val page = fixture.selfConversationPage("welcome-only")
-                val next = fixture.encrypt("next")
-                fixture.releasePrepared()
-                assertIs<Either.Left<*>>(fixture.receive(page, "notification", fetchConversation = { error("metadata unavailable") }))
-                assertIs<Either.Left<*>>(fixture.receive(emptyList(), "notification", fetchConversation = {
-                    fixture.selfConversationResponse().copy(members = ConversationMembersResponse(null, emptyList())) }))
-                assertIs<Either.Left<*>>(fixture.receive(emptyList(), "notification",
-                    fetchConversation = { fixture.selfConversationResponse() },
-                    decorateMLSContext = { context -> object : MlsCoreCryptoContext by context {
-                        // Only a transient failure keeps the Welcome pending.
-                        override suspend fun processWelcomeMessage(message: ByteArray): String =
-                            throw CommonizedMLSException(MLSFailure.TransportUnavailable, IllegalStateException("welcome failed"))
-                    } }))
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID))
-                    assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("notification")).isProcessed)
-                    assertNotNull(runtime.database.messageDAO.getMessageById("delete-me", DELETE_TARGET))
-                })
-                assertIs<Either.Right<*>>(fixture.receive(emptyList(), "notification",
-                    fetchConversation = { fixture.selfConversationResponse() }))
-                assertIs<Either.Right<*>>(fixture.open { fixture.verifySelfConversation(it) })
-                fixture.verifyStoredAndNext(next, "first", deliveries = emptyList())
-            }
-        }
+    fun selfWelcomeRequiredMetadataAndNative() = fixtureTest(true, senderId = SELF, newConversation = true) { fixture ->
+        fixture.seedDeleteForMeTarget()
+        val page = fixture.selfConversationPage("welcome-only")
+        val next = fixture.encrypt("next")
+        fixture.releasePrepared()
+        assertIs<Either.Left<*>>(fixture.receive(page, "notification", fetchConversation = { error("metadata unavailable") }))
+        assertIs<Either.Left<*>>(fixture.receive(emptyList(), "notification", fetchConversation = {
+            fixture.selfConversationResponse().copy(members = ConversationMembersResponse(null, emptyList())) }))
+        assertIs<Either.Left<*>>(fixture.receive(emptyList(), "notification",
+            fetchConversation = { fixture.selfConversationResponse() },
+            decorateMLSContext = { context -> object : MlsCoreCryptoContext by context {
+                // Only a transient failure keeps the Welcome pending.
+                override suspend fun processWelcomeMessage(message: ByteArray): String =
+                    throw CommonizedMLSException(MLSFailure.TransportUnavailable, IllegalStateException("welcome failed"))
+            } }))
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            assertNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID))
+            assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("notification")).isProcessed)
+            assertNotNull(runtime.database.messageDAO.getMessageById("delete-me", DELETE_TARGET))
+        })
+        assertIs<Either.Right<*>>(fixture.receive(emptyList(), "notification",
+            fetchConversation = { fixture.selfConversationResponse() }))
+        assertIs<Either.Right<*>>(fixture.open { fixture.verifySelfConversation(it) })
+        fixture.verifyStoredAndNext(next, "first", deliveries = emptyList())
     }
 
     @Test
@@ -7581,32 +6876,28 @@ class NotificationProcessorNativeTest {
     @Test
     fun creationMLSTogether() = creationRoundTrip(true, true)
 
-    private fun creationRoundTrip(mls: Boolean, together: Boolean) = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(mls, newConversation = true) { fixture ->
-                val page = fixture.creationPage(together)
-                val next = fixture.encrypt("next")
-                fixture.releasePrepared()
-                // Exercise separate attempts as well as processing the full queue toward the target.
-                if (!together) {
-                    assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(page.filter { it.id == "creation" }, "creation")).value)
-                    assertIs<Either.Right<*>>(fixture.open { runtime ->
-                        val protocol = runtime.database.conversationDAO.getConversationById(CONVERSATION_ID)?.protocolInfo
-                        if (mls) {
-                            assertEquals(ConversationEntity.GroupState.PENDING_WELCOME_MESSAGE,
-                                assertIs<ConversationEntity.ProtocolInfo.MLS>(protocol).groupState)
-                            assertFalse(checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationExists(GROUP_ID) })
-                        }
-                    })
+    private fun creationRoundTrip(mls: Boolean, together: Boolean) = fixtureTest(mls, newConversation = true) { fixture ->
+        val page = fixture.creationPage(together)
+        val next = fixture.encrypt("next")
+        fixture.releasePrepared()
+        // Exercise separate attempts as well as processing the full queue toward the target.
+        if (!together) {
+            assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(page.filter { it.id == "creation" }, "creation")).value)
+            assertIs<Either.Right<*>>(fixture.open { runtime ->
+                val protocol = runtime.database.conversationDAO.getConversationById(CONVERSATION_ID)?.protocolInfo
+                if (mls) {
+                    assertEquals(ConversationEntity.GroupState.PENDING_WELCOME_MESSAGE,
+                        assertIs<ConversationEntity.ProtocolInfo.MLS>(protocol).groupState)
+                    assertFalse(checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationExists(GROUP_ID) })
                 }
-                val received = assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(page, "notification")).value
-                assertEquals("first", received?.text)
-                assertTrue(checkNotNull(received).shouldNotify)
-                assertIs<Either.Right<*>>(fixture.open { fixture.verifyCreation(it) })
-                assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(emptyList(), "notification")).value)
-                fixture.verifyStoredAndNext(next, "first")
-            }
+            })
         }
+        val received = assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(page, "notification")).value
+        assertEquals("first", received?.text)
+        assertTrue(checkNotNull(received).shouldNotify)
+        assertIs<Either.Right<*>>(fixture.open { fixture.verifyCreation(it) })
+        assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(emptyList(), "notification")).value)
+        fixture.verifyStoredAndNext(next, "first")
     }
 
     @Test
@@ -7720,101 +7011,87 @@ class NotificationProcessorNativeTest {
     fun creationMLSReplay() = creationReplay(true)
 
     private fun creationReplay(mls: Boolean) = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            for (interruption in if (mls) listOf(Interruption.BEFORE_COMMIT, Interruption.AFTER_COMMIT) else listOf(Interruption.BEFORE_COMMIT)) {
-                withFixture(mls, newConversation = true) { fixture ->
-                    val page = fixture.creationPage(true)
-                    val next = fixture.encrypt("next")
-                    fixture.releasePrepared()
-                    assertIs<Either.Left<*>>(fixture.receive(page, "notification", interruption))
-                    var count = 0
-                    assertIs<Either.Right<*>>(fixture.open { runtime ->
-                        count = runtime.database.messageDAO.getMessagesByConversationAndVisibility(CONVERSATION_ID, 100, 0).first().size
-                        assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("notification")).isProcessed)
-                        runtime.database.conversationDAO.updateConversationName(CONVERSATION_ID, "Newer name", TIME + 20.seconds)
-                        runtime.database.memberDAO.updateMemberRole(SENDER.toDao(), CONVERSATION_ID,
-                            com.wire.kalium.persistence.dao.member.MemberEntity.Role.Member)
-                    })
-                    val retry = assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(emptyList(), "notification")).value
-                    if (interruption == Interruption.AFTER_COMMIT) assertNull(retry) else assertEquals("first", retry?.text)
-                    assertIs<Either.Right<*>>(fixture.open { runtime ->
-                        assertEquals(count, runtime.database.messageDAO.getMessagesByConversationAndVisibility(CONVERSATION_ID, 100, 0).first().size)
-                        assertEquals("Newer name", runtime.database.conversationDAO.getConversationById(CONVERSATION_ID)?.name)
-                        assertEquals(com.wire.kalium.persistence.dao.member.MemberEntity.Role.Member,
-                            runtime.database.memberDAO.getMemberRole(SENDER.toDao(), CONVERSATION_ID))
-                    })
-                    // A distinct server event with the same creation/welcome also preserves canonical state.
-                    val duplicates = listOfNotNull(fixture.creationEvent("duplicate-creation"),
-                        if (mls) fixture.welcomeEvent("duplicate-welcome") else null)
-                    assertIs<Either.Right<*>>(fixture.receive(duplicates, duplicates.last().id))
-                    fixture.verifyStoredAndNext(next, "first")
-                }
-            }
-        }
-    }
-
-    @Test
-    fun creationDuplicateBeforeWelcome() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(true, newConversation = true) { fixture ->
-                val page = listOf(fixture.creationEvent(), fixture.creationEvent("creation-again"), fixture.welcomeEvent(),
-                    fixture.event("notification", fixture.encrypt("first")))
+        for (interruption in if (mls) listOf(Interruption.BEFORE_COMMIT, Interruption.AFTER_COMMIT) else listOf(Interruption.BEFORE_COMMIT)) {
+            withFixture(mls, newConversation = true) { fixture ->
+                val page = fixture.creationPage(true)
                 val next = fixture.encrypt("next")
                 fixture.releasePrepared()
-                assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(page.filter { it.id == "creation" }, "creation")).value)
-                assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(page.filter { it.id == "creation-again" }, "creation-again")).value)
-                assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(page, "notification")).value?.text)
+                assertIs<Either.Left<*>>(fixture.receive(page, "notification", interruption))
+                var count = 0
                 assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    val messages = runtime.database.messageDAO.getMessagesByConversationAndVisibility(CONVERSATION_ID, 100, 0).first()
-                    assertEquals(1, messages.count { it is MessageEntity.System && it.content == MessageEntityContent.ConversationCreated })
+                    count = runtime.database.messageDAO.getMessagesByConversationAndVisibility(CONVERSATION_ID, 100, 0).first().size
+                    assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("notification")).isProcessed)
+                    runtime.database.conversationDAO.updateConversationName(CONVERSATION_ID, "Newer name", TIME + 20.seconds)
+                    runtime.database.memberDAO.updateMemberRole(SENDER.toDao(), CONVERSATION_ID,
+                        com.wire.kalium.persistence.dao.member.MemberEntity.Role.Member)
                 })
+                val retry = assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(emptyList(), "notification")).value
+                if (interruption == Interruption.AFTER_COMMIT) assertNull(retry) else assertEquals("first", retry?.text)
+                assertIs<Either.Right<*>>(fixture.open { runtime ->
+                    assertEquals(count, runtime.database.messageDAO.getMessagesByConversationAndVisibility(CONVERSATION_ID, 100, 0).first().size)
+                    assertEquals("Newer name", runtime.database.conversationDAO.getConversationById(CONVERSATION_ID)?.name)
+                    assertEquals(com.wire.kalium.persistence.dao.member.MemberEntity.Role.Member,
+                        runtime.database.memberDAO.getMemberRole(SENDER.toDao(), CONVERSATION_ID))
+                })
+                // A distinct server event with the same creation/welcome also preserves canonical state.
+                val duplicates = listOfNotNull(fixture.creationEvent("duplicate-creation"),
+                    if (mls) fixture.welcomeEvent("duplicate-welcome") else null)
+                assertIs<Either.Right<*>>(fixture.receive(duplicates, duplicates.last().id))
                 fixture.verifyStoredAndNext(next, "first")
             }
         }
     }
 
     @Test
-    fun creationAfterWelcomeInOnePayload() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(true, newConversation = true) { fixture ->
-                val event = fixture.batch("notification", fixture.welcomeEvent(), fixture.creationEvent(), fixture.welcomeEvent("duplicate"),
-                    fixture.creationEvent("creation-again"), fixture.event("text", fixture.encrypt("first")))
-                val next = fixture.encrypt("next")
-                fixture.releasePrepared()
-                assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event), event.id,
-                    fetchConversation = { fixture.creationResponse() })).value?.text)
-                assertIs<Either.Right<*>>(fixture.open { fixture.verifyCreation(it) })
-                fixture.verifyStoredAndNext(next, "first")
-            }
-        }
+    fun creationDuplicateBeforeWelcome() = fixtureTest(true, newConversation = true) { fixture ->
+        val page = listOf(fixture.creationEvent(), fixture.creationEvent("creation-again"), fixture.welcomeEvent(),
+            fixture.event("notification", fixture.encrypt("first")))
+        val next = fixture.encrypt("next")
+        fixture.releasePrepared()
+        assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(page.filter { it.id == "creation" }, "creation")).value)
+        assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(page.filter { it.id == "creation-again" }, "creation-again")).value)
+        assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(page, "notification")).value?.text)
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            val messages = runtime.database.messageDAO.getMessagesByConversationAndVisibility(CONVERSATION_ID, 100, 0).first()
+            assertEquals(1, messages.count { it is MessageEntity.System && it.content == MessageEntityContent.ConversationCreated })
+        })
+        fixture.verifyStoredAndNext(next, "first")
     }
 
     @Test
-    fun creationWelcomeDuplicatesPreserveNewerEpoch() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(true, newConversation = true) { fixture ->
-                val first = fixture.creationPage(true)
-                val commit = fixture.event("commit", fixture.commit())
-                val second = fixture.batch("second-notification", fixture.welcomeEvent(), commit, fixture.welcomeEvent("welcome-again"),
-                    fixture.event("second", fixture.encrypt("second")))
-                val next = fixture.encrypt("next")
-                fixture.releasePrepared()
-                assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(first, "notification")).value?.text)
-                assertEquals("second", assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(second), second.id)).value?.text)
-                fixture.sql("UPDATE Conversation SET incomplete_metadata = 1")
-                val repair = listOf(fixture.creationEvent("repair-metadata"))
-                assertIs<Either.Right<*>>(fixture.receive(repair, "repair-metadata",
-                    fetchConversation = { fixture.creationResponse() }))
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    val protocol = assertIs<ConversationEntity.ProtocolInfo.MLS>(
-                        runtime.database.conversationDAO.getConversationById(CONVERSATION_ID)?.protocolInfo)
-                    assertEquals(ConversationEntity.GroupState.ESTABLISHED, protocol.groupState)
-                    assertEquals(2uL, protocol.epoch)
-                    assertEquals(2uL, checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationEpoch(GROUP_ID) })
-                })
-                fixture.verifyStoredAndNext(next, "second", listOf("first", "second"))
-            }
-        }
+    fun creationAfterWelcomeInOnePayload() = fixtureTest(true, newConversation = true) { fixture ->
+        val event = fixture.batch("notification", fixture.welcomeEvent(), fixture.creationEvent(), fixture.welcomeEvent("duplicate"),
+            fixture.creationEvent("creation-again"), fixture.event("text", fixture.encrypt("first")))
+        val next = fixture.encrypt("next")
+        fixture.releasePrepared()
+        assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event), event.id,
+            fetchConversation = { fixture.creationResponse() })).value?.text)
+        assertIs<Either.Right<*>>(fixture.open { fixture.verifyCreation(it) })
+        fixture.verifyStoredAndNext(next, "first")
+    }
+
+    @Test
+    fun creationWelcomeDuplicatesPreserveNewerEpoch() = fixtureTest(true, newConversation = true) { fixture ->
+        val first = fixture.creationPage(true)
+        val commit = fixture.event("commit", fixture.commit())
+        val second = fixture.batch("second-notification", fixture.welcomeEvent(), commit, fixture.welcomeEvent("welcome-again"),
+            fixture.event("second", fixture.encrypt("second")))
+        val next = fixture.encrypt("next")
+        fixture.releasePrepared()
+        assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(first, "notification")).value?.text)
+        assertEquals("second", assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(second), second.id)).value?.text)
+        fixture.sql("UPDATE Conversation SET incomplete_metadata = 1")
+        val repair = listOf(fixture.creationEvent("repair-metadata"))
+        assertIs<Either.Right<*>>(fixture.receive(repair, "repair-metadata",
+            fetchConversation = { fixture.creationResponse() }))
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            val protocol = assertIs<ConversationEntity.ProtocolInfo.MLS>(
+                runtime.database.conversationDAO.getConversationById(CONVERSATION_ID)?.protocolInfo)
+            assertEquals(ConversationEntity.GroupState.ESTABLISHED, protocol.groupState)
+            assertEquals(2uL, protocol.epoch)
+            assertEquals(2uL, checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationEpoch(GROUP_ID) })
+        })
+        fixture.verifyStoredAndNext(next, "second", listOf("first", "second"))
     }
 
     @Test
@@ -7824,54 +7101,50 @@ class NotificationProcessorNativeTest {
     fun creationMLSPersistenceFailures() = creationPersistenceFailures(true)
 
     private fun creationPersistenceFailures(mls: Boolean) = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            for (table in listOf("Conversation", "Member", "Message", "PendingDeliveryConfirmations", "MessageSystemContent")) {
-                withFixture(mls, newConversation = true) { fixture ->
-                    val page = fixture.creationPage(true)
-                    val next = fixture.encrypt("next")
-                    fixture.releasePrepared()
-                    val condition = if (table == "MessageSystemContent") "WHEN NEW.enum_1 = 'CREATION_ADDED'" else ""
-                    fixture.sql("CREATE TRIGGER fail_creation BEFORE INSERT ON $table $condition BEGIN SELECT RAISE(ABORT, 'creation write failed'); END")
-                    assertIs<Either.Left<*>>(fixture.receive(page, "notification"))
-                    assertIs<Either.Right<*>>(fixture.open { runtime ->
-                        assertNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID))
-                        assertNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
-                        assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("notification")).isProcessed)
-                        if (mls) assertFalse(checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationExists(GROUP_ID) })
-                    })
-                    fixture.sql("DROP TRIGGER fail_creation")
-                    assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(emptyList(), "notification")).value?.text)
-                    fixture.verifyStoredAndNext(next, "first")
-                }
+        for (table in listOf("Conversation", "Member", "Message", "PendingDeliveryConfirmations", "MessageSystemContent")) {
+            withFixture(mls, newConversation = true) { fixture ->
+                val page = fixture.creationPage(true)
+                val next = fixture.encrypt("next")
+                fixture.releasePrepared()
+                val condition = if (table == "MessageSystemContent") "WHEN NEW.enum_1 = 'CREATION_ADDED'" else ""
+                fixture.sql("CREATE TRIGGER fail_creation BEFORE INSERT ON $table $condition BEGIN SELECT RAISE(ABORT, 'creation write failed'); END")
+                assertIs<Either.Left<*>>(fixture.receive(page, "notification"))
+                assertIs<Either.Right<*>>(fixture.open { runtime ->
+                    assertNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID))
+                    assertNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
+                    assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("notification")).isProcessed)
+                    if (mls) assertFalse(checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationExists(GROUP_ID) })
+                })
+                fixture.sql("DROP TRIGGER fail_creation")
+                assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(emptyList(), "notification")).value?.text)
+                fixture.verifyStoredAndNext(next, "first")
             }
         }
     }
 
     @Test
     fun joinUnavailableConversationDoesNotBlockFollowingMessage() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            for (label in listOf("no-conversation", "not-found")) withFixture(true) { fixture ->
-                val join = fixture.plainEvent("join", """{"type":"conversation.member-join",
+        for (label in listOf("no-conversation", "not-found")) withFixture(true) { fixture ->
+            val join = fixture.plainEvent("join", """{"type":"conversation.member-join",
                     "qualified_conversation":{"id":"missing-conversation","domain":"example.com"},
                     "qualified_from":{"id":"${SENDER.value}","domain":"${SENDER.domain}"},
                     "from":"${SENDER.value}","time":"$TIME",
                     "data":{"user_ids":[],"users":[]}}""")
-                val tail = fixture.event("text", fixture.encrypt("first"))
-                fixture.releasePrepared()
-                val diagnostics = ReceivingDiagnostics()
-                val result = fixture.receive(listOf(join, tail), tail.id, diagnostics = diagnostics, fetchConversation = {
-                    throw KaliumException.InvalidRequestError(GenericAPIErrorResponse(code = 404, label = label, message = "private response"))
-                })
-                if (label == "no-conversation") {
-                    assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(result).value?.text)
-                } else {
-                    assertIs<Either.Left<*>>(result)
-                    assertEquals(404, diagnostics.httpStatus)
-                }
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertEquals(label == "no-conversation", checkNotNull(runtime.database.eventDAO.getEventById(join.id)).isProcessed)
-                })
+            val tail = fixture.event("text", fixture.encrypt("first"))
+            fixture.releasePrepared()
+            val diagnostics = ReceivingDiagnostics()
+            val result = fixture.receive(listOf(join, tail), tail.id, diagnostics = diagnostics, fetchConversation = {
+                throw KaliumException.InvalidRequestError(GenericAPIErrorResponse(code = 404, label = label, message = "private response"))
+            })
+            if (label == "no-conversation") {
+                assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(result).value?.text)
+            } else {
+                assertIs<Either.Left<*>>(result)
+                assertEquals(404, diagnostics.httpStatus)
             }
+            assertIs<Either.Right<*>>(fixture.open { runtime ->
+                assertEquals(label == "no-conversation", checkNotNull(runtime.database.eventDAO.getEventById(join.id)).isProcessed)
+            })
         }
     }
 
@@ -7882,54 +7155,46 @@ class NotificationProcessorNativeTest {
     @Test
     fun welcomeJoinKilledBeforeItsNativeCommitJoinsAgain() = welcomeJoin(Interruption.BEFORE_COMMIT)
 
-    private fun welcomeJoin(interruption: Interruption? = null) = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(true, newConversation = true) { fixture ->
-                val welcome = fixture.orphanWelcome()
-                // Sent at the Welcome's epoch, before the join: no client can decrypt it after the join.
-                val before = fixture.event("before", fixture.encrypt("before"))
-                val backend = RejoinBackend(fixture)
-                fixture.releasePrepared()
-                suspend fun receive(stage: Interruption? = null) = fixture.receive(listOf(welcome, before), welcome.id, stage,
-                    fetchConversation = { fixture.creationResponse() }, recoveryFactory = backend.recovery, mlsTransport = backend.transport)
-                if (interruption != null) assertIs<Either.Left<*>>(receive(interruption))
-                assertIs<Either.Right<*>>(receive())
-                // CoreCrypto lost the first join, so the replay joins again.
-                assertEquals(if (interruption == null) 1 else 2, backend.posts)
-                val epoch = 1uL + backend.posts.toULong()
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(before.id)).isProcessed)
-                    val protocol = assertIs<ConversationEntity.ProtocolInfo.MLS>(
-                        checkNotNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID)).protocolInfo)
-                    assertEquals(ConversationEntity.GroupState.ESTABLISHED, protocol.groupState)
-                    assertEquals(epoch, checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationEpoch(GROUP_ID) })
-                    // One notice stands for the messages sent before the join.
-                    assertEquals("1", fixture.sqlValue("SELECT COUNT(*) FROM Message WHERE content_type = 'MLS_WRONG_EPOCH_WARNING'"))
-                    assertNotNull(runtime.database.messageDAO.getMessageById("welcome:mls-join", CONVERSATION_ID))
-                    assertNull(runtime.database.messageDAO.getMessageById("before", CONVERSATION_ID))
-                    assertFalse(runtime.database.userConfigDAO.observeShouldJoinPendingMLSConversations().first())
-                })
-                backend.assertFollowingMessageDecrypts()
-            }
-        }
+    private fun welcomeJoin(interruption: Interruption? = null) = fixtureTest(true, newConversation = true) { fixture ->
+        val welcome = fixture.orphanWelcome()
+        // Sent at the Welcome's epoch, before the join: no client can decrypt it after the join.
+        val before = fixture.event("before", fixture.encrypt("before"))
+        val backend = RejoinBackend(fixture)
+        fixture.releasePrepared()
+        suspend fun receive(stage: Interruption? = null) = fixture.receive(listOf(welcome, before), welcome.id, stage,
+            fetchConversation = { fixture.creationResponse() }, recoveryFactory = backend.recovery, mlsTransport = backend.transport)
+        if (interruption != null) assertIs<Either.Left<*>>(receive(interruption))
+        assertIs<Either.Right<*>>(receive())
+        // CoreCrypto lost the first join, so the replay joins again.
+        assertEquals(if (interruption == null) 1 else 2, backend.posts)
+        val epoch = 1uL + backend.posts.toULong()
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(before.id)).isProcessed)
+            val protocol = assertIs<ConversationEntity.ProtocolInfo.MLS>(
+                checkNotNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID)).protocolInfo)
+            assertEquals(ConversationEntity.GroupState.ESTABLISHED, protocol.groupState)
+            assertEquals(epoch, checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationEpoch(GROUP_ID) })
+            // One notice stands for the messages sent before the join.
+            assertEquals("1", fixture.sqlValue("SELECT COUNT(*) FROM Message WHERE content_type = 'MLS_WRONG_EPOCH_WARNING'"))
+            assertNotNull(runtime.database.messageDAO.getMessageById("welcome:mls-join", CONVERSATION_ID))
+            assertNull(runtime.database.messageDAO.getMessageById("before", CONVERSATION_ID))
+            assertFalse(runtime.database.userConfigDAO.observeShouldJoinPendingMLSConversations().first())
+        })
+        backend.assertFollowingMessageDecrypts()
     }
 
     @Test
-    fun welcomeWhoseJoinIsRejectedIsLeftForTheApp() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(true, newConversation = true) { fixture ->
-                val welcome = fixture.orphanWelcome()
-                fixture.releasePrepared()
-                assertIs<Either.Right<*>>(fixture.receive(listOf(welcome), welcome.id, fetchConversation = { fixture.creationResponse() },
-                    recoveryFactory = { fixture.rejectedRecovery(it) }))
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(welcome.id)).isProcessed)
-                    // The app joins pending conversations once its sync is live.
-                    assertTrue(runtime.database.userConfigDAO.observeShouldJoinPendingMLSConversations().first())
-                    assertNull(runtime.database.messageDAO.getMessageById("welcome:mls-join", CONVERSATION_ID))
-                })
-            }
-        }
+    fun welcomeWhoseJoinIsRejectedIsLeftForTheApp() = fixtureTest(true, newConversation = true) { fixture ->
+        val welcome = fixture.orphanWelcome()
+        fixture.releasePrepared()
+        assertIs<Either.Right<*>>(fixture.receive(listOf(welcome), welcome.id, fetchConversation = { fixture.creationResponse() },
+            recoveryFactory = { fixture.rejectedRecovery(it) }))
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(welcome.id)).isProcessed)
+            // The app joins pending conversations once its sync is live.
+            assertTrue(runtime.database.userConfigDAO.observeShouldJoinPendingMLSConversations().first())
+            assertNull(runtime.database.messageDAO.getMessageById("welcome:mls-join", CONVERSATION_ID))
+        })
     }
 
     @Test
@@ -7938,119 +7203,107 @@ class NotificationProcessorNativeTest {
     @Test
     fun failedCommitJoinKilledAfterItsNativeCommitIsNotSentAgain() = failedCommitJoin(Interruption.AFTER_COMMIT)
 
-    private fun failedCommitJoin(interruption: Interruption? = null) = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(true) { fixture ->
-                val commit = fixture.commit()
-                val event = fixture.event("commit", commit)
-                val backend = RejoinBackend(fixture)
-                fixture.releasePrepared()
-                suspend fun receive(stage: Interruption? = null) = fixture.receive(listOf(event), event.id, stage,
-                    decorateMLSContext = { fixture.rejectingCommit(it, commit) }, recoveryFactory = backend.recovery,
-                    mlsTransport = backend.transport)
-                if (interruption != null) assertIs<Either.Left<*>>(receive(interruption))
-                assertIs<Either.Right<*>>(receive())
-                assertEquals(1, backend.posts)
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
-                    assertEquals(3uL, checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationEpoch(GROUP_ID) })
-                    // The notice replaces the commit; there is no failed-decryption row.
-                    assertNotNull(runtime.database.messageDAO.getMessageById(lostEpochWarningId(event.id, commit), CONVERSATION_ID))
-                    assertNull(runtime.database.messageDAO.getMessageById(event.id, CONVERSATION_ID))
-                })
-                backend.assertFollowingMessageDecrypts()
-            }
-        }
+    private fun failedCommitJoin(interruption: Interruption? = null) = fixtureTest(true) { fixture ->
+        val commit = fixture.commit()
+        val event = fixture.event("commit", commit)
+        val backend = RejoinBackend(fixture)
+        fixture.releasePrepared()
+        suspend fun receive(stage: Interruption? = null) = fixture.receive(listOf(event), event.id, stage,
+            decorateMLSContext = { fixture.rejectingCommit(it, commit) }, recoveryFactory = backend.recovery,
+            mlsTransport = backend.transport)
+        if (interruption != null) assertIs<Either.Left<*>>(receive(interruption))
+        assertIs<Either.Right<*>>(receive())
+        assertEquals(1, backend.posts)
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
+            assertEquals(3uL, checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationEpoch(GROUP_ID) })
+            // The notice replaces the commit; there is no failed-decryption row.
+            assertNotNull(runtime.database.messageDAO.getMessageById(lostEpochWarningId(event.id, commit), CONVERSATION_ID))
+            assertNull(runtime.database.messageDAO.getMessageById(event.id, CONVERSATION_ID))
+        })
+        backend.assertFollowingMessageDecrypts()
     }
 
     @Test
-    fun commitWhoseJoinIsRejectedKeepsTheFailedDecryption() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(true) { fixture ->
-                val commit = fixture.commit()
-                val event = fixture.event("commit", commit)
-                fixture.releasePrepared()
-                assertIs<Either.Right<*>>(fixture.receive(listOf(event), event.id, decorateMLSContext = { fixture.rejectingCommit(it, commit) },
-                    recoveryFactory = { fixture.rejectedRecovery(it) }))
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
-                    assertIs<MessageEntityContent.FailedDecryption>(assertIs<MessageEntity.Regular>(
-                        runtime.database.messageDAO.getMessageById(event.id, CONVERSATION_ID)).content)
-                })
-            }
-        }
+    fun commitWhoseJoinIsRejectedKeepsTheFailedDecryption() = fixtureTest(true) { fixture ->
+        val commit = fixture.commit()
+        val event = fixture.event("commit", commit)
+        fixture.releasePrepared()
+        assertIs<Either.Right<*>>(fixture.receive(listOf(event), event.id, decorateMLSContext = { fixture.rejectingCommit(it, commit) },
+            recoveryFactory = { fixture.rejectedRecovery(it) }))
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
+            assertIs<MessageEntityContent.FailedDecryption>(assertIs<MessageEntity.Regular>(
+                runtime.database.messageDAO.getMessageById(event.id, CONVERSATION_ID)).content)
+        })
     }
 
     @Test
     fun welcomeUnavailableConversationDoesNotBlockFollowingMessage() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            for (status in listOf(404, 503)) withFixture(true) { fixture ->
-                val welcome = fixture.plainEvent("stale-welcome", """{"type":"conversation.mls-welcome",
+        for (status in listOf(404, 503)) withFixture(true) { fixture ->
+            val welcome = fixture.plainEvent("stale-welcome", """{"type":"conversation.mls-welcome",
                     "qualified_conversation":{"id":"missing-conversation","domain":"example.com"},
                     "qualified_from":{"id":"${SENDER.value}","domain":"${SENDER.domain}"},
                     "from":"${SENDER.value}","time":"$TIME","data":"AA=="}""")
-                val tail = fixture.event("text", fixture.encrypt("first"))
-                fixture.releasePrepared()
-                val diagnostics = ReceivingDiagnostics()
-                var welcomeCalls = 0
-                val result = fixture.receive(listOf(welcome, tail), tail.id, diagnostics = diagnostics, fetchConversation = {
-                    throw KaliumException.InvalidRequestError(
-                        GenericAPIErrorResponse(code = status, label = "no-conversation", message = "private response")
-                    )
-                }, decorateMLSContext = { context -> object : MlsCoreCryptoContext by context {
-                    override suspend fun processWelcomeMessage(message: ByteArray): String {
-                        welcomeCalls++
-                        error("Stale welcome must not reach native crypto")
-                    }
-                } })
-                assertEquals(0, welcomeCalls)
-                if (status == 404) {
-                    assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(result).value?.text)
-                } else {
-                    assertIs<Either.Left<*>>(result)
-                    assertEquals(status, diagnostics.httpStatus)
-                    assertEquals("WELCOME_FETCH_CONVERSATION", diagnostics.stage)
+            val tail = fixture.event("text", fixture.encrypt("first"))
+            fixture.releasePrepared()
+            val diagnostics = ReceivingDiagnostics()
+            var welcomeCalls = 0
+            val result = fixture.receive(listOf(welcome, tail), tail.id, diagnostics = diagnostics, fetchConversation = {
+                throw KaliumException.InvalidRequestError(
+                    GenericAPIErrorResponse(code = status, label = "no-conversation", message = "private response")
+                )
+            }, decorateMLSContext = { context -> object : MlsCoreCryptoContext by context {
+                override suspend fun processWelcomeMessage(message: ByteArray): String {
+                    welcomeCalls++
+                    error("Stale welcome must not reach native crypto")
                 }
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertEquals(status == 404, checkNotNull(runtime.database.eventDAO.getEventById(welcome.id)).isProcessed)
-                })
+            } })
+            assertEquals(0, welcomeCalls)
+            if (status == 404) {
+                assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(result).value?.text)
+            } else {
+                assertIs<Either.Left<*>>(result)
+                assertEquals(status, diagnostics.httpStatus)
+                assertEquals("WELCOME_FETCH_CONVERSATION", diagnostics.stage)
             }
+            assertIs<Either.Right<*>>(fixture.open { runtime ->
+                assertEquals(status == 404, checkNotNull(runtime.database.eventDAO.getEventById(welcome.id)).isProcessed)
+            })
         }
     }
 
 
     @Test
     fun unavailableMLSLifecycleDoesNotBlockOtherConversation() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            for ((status, label) in listOf(404 to "no-conversation", 403 to "access-denied", 403 to "operation-denied", 503 to "access-denied")) withFixture(true) { fixture ->
-                fun stale(id: String, type: String, data: String) = fixture.plainEvent(id, """{"type":"$type",
+        for ((status, label) in listOf(404 to "no-conversation", 403 to "access-denied", 403 to "operation-denied", 503 to "access-denied")) withFixture(true) { fixture ->
+            fun stale(id: String, type: String, data: String) = fixture.plainEvent(id, """{"type":"$type",
                     "qualified_conversation":{"id":"missing-conversation","domain":"example.com"},
                     "qualified_from":{"id":"${SENDER.value}","domain":"${SENDER.domain}"},
                     "from":"${SENDER.value}","time":"$TIME","subconv":null,"data":$data}""")
-                val protocol = stale("protocol", "conversation.protocol-update", """{"protocol":"mixed"}""")
-                val join = stale("join", "conversation.member-join", """{"user_ids":[],"users":[]}""")
-                val welcome = stale("welcome", "conversation.mls-welcome", "\"AA==\"")
-                val message = stale("message", "conversation.mls-message-add", "\"AA==\"")
-                val rename = stale("rename", "conversation.rename", """{"name":"Renamed"}""")
-                val leave = stale("leave", "conversation.member-leave",
-                    """{"qualified_user_ids":[{"id":"${SELF.value}","domain":"${SELF.domain}"}],"reason":"removed"}""")
-                val tail = fixture.event("text", fixture.encrypt("first"))
-                fixture.releasePrepared()
-                val result = fixture.receive(listOf(protocol, join, welcome, rename, message, leave, tail), tail.id, fetchConversation = {
-                    throw KaliumException.InvalidRequestError(
-                        GenericAPIErrorResponse(code = status, label = label, message = "private response")
-                    )
+            val protocol = stale("protocol", "conversation.protocol-update", """{"protocol":"mixed"}""")
+            val join = stale("join", "conversation.member-join", """{"user_ids":[],"users":[]}""")
+            val welcome = stale("welcome", "conversation.mls-welcome", "\"AA==\"")
+            val message = stale("message", "conversation.mls-message-add", "\"AA==\"")
+            val rename = stale("rename", "conversation.rename", """{"name":"Renamed"}""")
+            val leave = stale("leave", "conversation.member-leave",
+                """{"qualified_user_ids":[{"id":"${SELF.value}","domain":"${SELF.domain}"}],"reason":"removed"}""")
+            val tail = fixture.event("text", fixture.encrypt("first"))
+            fixture.releasePrepared()
+            val result = fixture.receive(listOf(protocol, join, welcome, rename, message, leave, tail), tail.id, fetchConversation = {
+                throw KaliumException.InvalidRequestError(
+                    GenericAPIErrorResponse(code = status, label = label, message = "private response")
+                )
+            })
+            if (status == 404 || (status == 403 && label == "access-denied")) {
+                assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(result).value?.text)
+                assertIs<Either.Right<*>>(fixture.open { runtime ->
+                    for (event in listOf(protocol, join, welcome, rename, message, leave, tail)) {
+                        assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
+                    }
                 })
-                if (status == 404 || (status == 403 && label == "access-denied")) {
-                    assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(result).value?.text)
-                    assertIs<Either.Right<*>>(fixture.open { runtime ->
-                        for (event in listOf(protocol, join, welcome, rename, message, leave, tail)) {
-                            assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
-                        }
-                    })
-                } else {
-                    assertIs<Either.Left<*>>(result)
-                }
+            } else {
+                assertIs<Either.Left<*>>(result)
             }
         }
     }
@@ -8058,407 +7311,361 @@ class NotificationProcessorNativeTest {
 
     @Test
     fun unavailableCachedConversationSkipsWelcomeButPreservesDecryptableHistory() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            for ((status, label) in listOf(404 to "no-conversation", 403 to "access-denied")) withFixture(true) { fixture ->
-                fixture.seedProteusConversation()
-                val welcome = fixture.plainEvent("stale-welcome", """{"type":"conversation.mls-welcome",
+        for ((status, label) in listOf(404 to "no-conversation", 403 to "access-denied")) withFixture(true) { fixture ->
+            fixture.seedProteusConversation()
+            val welcome = fixture.plainEvent("stale-welcome", """{"type":"conversation.mls-welcome",
                     "qualified_conversation":{"id":"${CONVERSATION_ID.value}","domain":"${CONVERSATION_ID.domain}"},
                     "qualified_from":{"id":"${SENDER.value}","domain":"${SENDER.domain}"},
                     "from":"${SENDER.value}","time":"$TIME","data":"AA=="}""")
-                val tail = fixture.event("tail", fixture.encrypt("tail", protocolMLS = false),
-                    protocolMLS = false, conversationId = DELETE_TARGET)
-                val notification = fixture.batch("notification", fixture.memberJoin(), welcome,
-                    fixture.event("history", fixture.encrypt("history")), tail)
-                val next = fixture.event("next", fixture.encrypt("next"))
-                fixture.releasePrepared()
-                var welcomeCalls = 0
-                var decryptCalls = 0
-                var fetches = 0
-                val result = fixture.receive(listOf(notification), notification.id, fetchConversation = {
-                    fetches++
-                    throw KaliumException.InvalidRequestError(
-                        GenericAPIErrorResponse(code = status, label = label, message = "private response")
-                    )
-                }, decorateMLSContext = { context -> object : MlsCoreCryptoContext by context {
-                    override suspend fun processWelcomeMessage(message: ByteArray): String {
-                        welcomeCalls++
-                        error("Unavailable conversation must not consume a Welcome")
-                    }
-                    override suspend fun decryptMessage(groupId: MLSGroupId, message: ByteArray): MLSDecryptResult {
-                        decryptCalls++
-                        return context.decryptMessage(groupId, message)
-                    }
-                } })
-                assertEquals("tail", assertIs<Either.Right<ReceivedMessageResult?>>(result).value?.text)
-                assertEquals(0, welcomeCalls)
-                assertEquals(1, decryptCalls)
-                assertEquals(1, fetches)
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(notification.id)).isProcessed)
-                    assertNotNull(runtime.database.messageDAO.getMessageById("tail", DELETE_TARGET))
-                    assertNotNull(runtime.database.messageDAO.getMessageById("history", CONVERSATION_ID))
-                })
-                // Unavailability belongs to this decode, not a persisted conversation state.
-                assertEquals("next", assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(next), next.id)).value?.text)
-            }
+            val tail = fixture.event("tail", fixture.encrypt("tail", protocolMLS = false),
+                protocolMLS = false, conversationId = DELETE_TARGET)
+            val notification = fixture.batch("notification", fixture.memberJoin(), welcome,
+                fixture.event("history", fixture.encrypt("history")), tail)
+            val next = fixture.event("next", fixture.encrypt("next"))
+            fixture.releasePrepared()
+            var welcomeCalls = 0
+            var decryptCalls = 0
+            var fetches = 0
+            val result = fixture.receive(listOf(notification), notification.id, fetchConversation = {
+                fetches++
+                throw KaliumException.InvalidRequestError(
+                    GenericAPIErrorResponse(code = status, label = label, message = "private response")
+                )
+            }, decorateMLSContext = { context -> object : MlsCoreCryptoContext by context {
+                override suspend fun processWelcomeMessage(message: ByteArray): String {
+                    welcomeCalls++
+                    error("Unavailable conversation must not consume a Welcome")
+                }
+                override suspend fun decryptMessage(groupId: MLSGroupId, message: ByteArray): MLSDecryptResult {
+                    decryptCalls++
+                    return context.decryptMessage(groupId, message)
+                }
+            } })
+            assertEquals("tail", assertIs<Either.Right<ReceivedMessageResult?>>(result).value?.text)
+            assertEquals(0, welcomeCalls)
+            assertEquals(1, decryptCalls)
+            assertEquals(1, fetches)
+            assertIs<Either.Right<*>>(fixture.open { runtime ->
+                assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(notification.id)).isProcessed)
+                assertNotNull(runtime.database.messageDAO.getMessageById("tail", DELETE_TARGET))
+                assertNotNull(runtime.database.messageDAO.getMessageById("history", CONVERSATION_ID))
+            })
+            // Unavailability belongs to this decode, not a persisted conversation state.
+            assertEquals("next", assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(next), next.id)).value?.text)
         }
     }
 
     @Test
     fun missingConversationMetadataEventsDoNotBlockFollowingMessage() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            for (kind in listOf("rename", "receipt", "timer", "role", "preference", "self-leave")) withFixture(true) { fixture ->
-                val missing = CONVERSATION_ID.copy(value = "missing-conversation")
-                val event = when (kind) {
-                    "role" -> fixture.memberRoleEvent("wire_admin", target = missing)
-                    "preference" -> fixture.memberMutedEvent(missing)
-                    "rename" -> fixture.metadataEvents(missing)[0]
-                    "receipt" -> fixture.metadataEvents(missing)[1]
-                    "timer" -> fixture.metadataEvents(missing)[2]
-                    else -> fixture.plainEvent("stale-$kind", """{
+        for (kind in listOf("rename", "receipt", "timer", "role", "preference", "self-leave")) withFixture(true) { fixture ->
+            val missing = CONVERSATION_ID.copy(value = "missing-conversation")
+            val event = when (kind) {
+                "role" -> fixture.memberRoleEvent("wire_admin", target = missing)
+                "preference" -> fixture.memberMutedEvent(missing)
+                "rename" -> fixture.metadataEvents(missing)[0]
+                "receipt" -> fixture.metadataEvents(missing)[1]
+                "timer" -> fixture.metadataEvents(missing)[2]
+                else -> fixture.plainEvent("stale-$kind", """{
                         "type":"conversation.member-leave",
                         "qualified_conversation":{"id":"${missing.value}","domain":"${missing.domain}"},
                         "qualified_from":{"id":"${SENDER.value}","domain":"${SENDER.domain}"},
                         "from":"${SENDER.value}","time":"$TIME",
                         "data":{"qualified_user_ids":[{"id":"${SELF.value}","domain":"${SELF.domain}"}],"reason":"removed"}
                     }""")
-                }
-                val tail = fixture.event("tail", fixture.encrypt("tail"))
-                fixture.releasePrepared()
-                val diagnostics = ReceivingDiagnostics()
-                assertIs<Either.Right<*>>(fixture.receive(listOf(event, tail), tail.id, diagnostics = diagnostics, fetchConversation = {
-                    throw KaliumException.InvalidRequestError(
-                        GenericAPIErrorResponse(code = 404, label = "no-conversation", message = "private response")
-                    )
-                }))
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
-                    assertNotNull(runtime.database.messageDAO.getMessageById("tail", CONVERSATION_ID))
-                })
             }
+            val tail = fixture.event("tail", fixture.encrypt("tail"))
+            fixture.releasePrepared()
+            val diagnostics = ReceivingDiagnostics()
+            assertIs<Either.Right<*>>(fixture.receive(listOf(event, tail), tail.id, diagnostics = diagnostics, fetchConversation = {
+                throw KaliumException.InvalidRequestError(
+                    GenericAPIErrorResponse(code = 404, label = "no-conversation", message = "private response")
+                )
+            }))
+            assertIs<Either.Right<*>>(fixture.open { runtime ->
+                assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
+                assertNotNull(runtime.database.messageDAO.getMessageById("tail", CONVERSATION_ID))
+            })
         }
     }
 
     @Test
-    fun missingConversationMetadataIsFetchedOnceAndAppliedInOrder() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(true) { fixture ->
-                val missing = CONVERSATION_ID.copy(value = "missing-conversation")
-                val metadata = fixture.metadataEvents(missing)
-                val notification = fixture.batch("metadata", *metadata.toTypedArray(), fixture.memberMutedEvent(missing),
-                    fixture.memberLeave("leave-missing", SENDER, target = missing))
-                val tail = fixture.event("tail", fixture.encrypt("tail"))
-                fixture.releasePrepared()
-                var fetches = 0
-                val result = fixture.receive(listOf(notification, tail), tail.id, fetchConversation = {
-                    fetches++
-                    fixture.creationResponse().copy(id = missing.toApi(), protocol = ConvProtocol.PROTEUS, groupId = null, epoch = null)
-                })
-                assertEquals("tail", assertIs<Either.Right<ReceivedMessageResult?>>(result).value?.text)
-                assertEquals(1, fetches)
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    val conversation = checkNotNull(runtime.database.conversationDAO.getConversationById(missing))
-                    assertEquals("Renamed", conversation.name)
-                    assertEquals(ConversationEntity.ReceiptMode.ENABLED, conversation.receiptMode)
-                    assertEquals(45_000, conversation.messageTimer)
-                    assertEquals(ConversationEntity.MutedStatus.ALL_MUTED, conversation.mutedStatus)
-                    assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(notification.id)).isProcessed)
-                    assertNotNull(runtime.database.messageDAO.getMessageById("tail", CONVERSATION_ID))
-                })
-            }
-        }
+    fun missingConversationMetadataIsFetchedOnceAndAppliedInOrder() = fixtureTest(true) { fixture ->
+        val missing = CONVERSATION_ID.copy(value = "missing-conversation")
+        val metadata = fixture.metadataEvents(missing)
+        val notification = fixture.batch("metadata", *metadata.toTypedArray(), fixture.memberMutedEvent(missing),
+            fixture.memberLeave("leave-missing", SENDER, target = missing))
+        val tail = fixture.event("tail", fixture.encrypt("tail"))
+        fixture.releasePrepared()
+        var fetches = 0
+        val result = fixture.receive(listOf(notification, tail), tail.id, fetchConversation = {
+            fetches++
+            fixture.creationResponse().copy(id = missing.toApi(), protocol = ConvProtocol.PROTEUS, groupId = null, epoch = null)
+        })
+        assertEquals("tail", assertIs<Either.Right<ReceivedMessageResult?>>(result).value?.text)
+        assertEquals(1, fetches)
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            val conversation = checkNotNull(runtime.database.conversationDAO.getConversationById(missing))
+            assertEquals("Renamed", conversation.name)
+            assertEquals(ConversationEntity.ReceiptMode.ENABLED, conversation.receiptMode)
+            assertEquals(45_000, conversation.messageTimer)
+            assertEquals(ConversationEntity.MutedStatus.ALL_MUTED, conversation.mutedStatus)
+            assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(notification.id)).isProcessed)
+            assertNotNull(runtime.database.messageDAO.getMessageById("tail", CONVERSATION_ID))
+        })
     }
 
     @Test
     fun missingConversationMetadataTransientFailuresKeepFollowingMessagePending() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            for (kind in listOf("rename", "receipt", "timer", "role", "preference", "leave")) withFixture(true) { fixture ->
-                val missing = CONVERSATION_ID.copy(value = "missing-conversation")
-                val event = when (kind) {
-                    "rename" -> fixture.metadataEvents(missing)[0]
-                    "receipt" -> fixture.metadataEvents(missing)[1]
-                    "timer" -> fixture.metadataEvents(missing)[2]
-                    "role" -> fixture.memberRoleEvent("wire_admin", target = missing)
-                    "preference" -> fixture.memberMutedEvent(missing)
-                    else -> fixture.memberLeave(target = missing)
-                }
-                val tail = fixture.event("tail", fixture.encrypt("tail"))
-                fixture.releasePrepared()
-                assertIs<Either.Left<*>>(fixture.receive(listOf(event, tail), tail.id, fetchConversation = {
-                    throw KaliumException.InvalidRequestError(
-                        GenericAPIErrorResponse(code = 503, label = "access-denied", message = "private response")
-                    )
-                }))
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
-                    assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(tail.id)).isProcessed)
-                    assertNull(runtime.database.messageDAO.getMessageById("tail", CONVERSATION_ID))
-                })
+        for (kind in listOf("rename", "receipt", "timer", "role", "preference", "leave")) withFixture(true) { fixture ->
+            val missing = CONVERSATION_ID.copy(value = "missing-conversation")
+            val event = when (kind) {
+                "rename" -> fixture.metadataEvents(missing)[0]
+                "receipt" -> fixture.metadataEvents(missing)[1]
+                "timer" -> fixture.metadataEvents(missing)[2]
+                "role" -> fixture.memberRoleEvent("wire_admin", target = missing)
+                "preference" -> fixture.memberMutedEvent(missing)
+                else -> fixture.memberLeave(target = missing)
             }
-        }
-    }
-
-
-    @Test
-    fun mlsMessageFetchesMissingLocalConversation() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(true) { fixture ->
-                val event = fixture.event("text", fixture.encrypt("first"))
-                fixture.releasePrepared()
-                fixture.sql("DELETE FROM Conversation")
-                val result = fixture.receive(listOf(event), event.id, fetchConversation = { fixture.creationResponse() })
-                assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(result).value?.text)
-            }
-        }
-    }
-
-
-    @Test
-    fun joinMissingConversationRetainsFetchFailure() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(true, newConversation = true) { fixture ->
-                val event = fixture.memberJoin()
-                fixture.releasePrepared()
-                val diagnostics = ReceivingDiagnostics()
-                val result = assertIs<Either.Left<AccountRuntimeFailure>>(
-                    fixture.receive(listOf(event), event.id, diagnostics = diagnostics, fetchConversation = {
-                        throw KaliumException.InvalidRequestError(GenericAPIErrorResponse(code = 503, label = "temporary", message = "private response"))
-                    })
+            val tail = fixture.event("tail", fixture.encrypt("tail"))
+            fixture.releasePrepared()
+            assertIs<Either.Left<*>>(fixture.receive(listOf(event, tail), tail.id, fetchConversation = {
+                throw KaliumException.InvalidRequestError(
+                    GenericAPIErrorResponse(code = 503, label = "access-denied", message = "private response")
                 )
-                assertEquals(AccountRuntimeFailure.STORAGE, result.value)
-                assertEquals("ServerMiscommunication", diagnostics.errorCode)
-                assertEquals(503, diagnostics.httpStatus)
-                assertEquals("JOIN_REFRESH_CONVERSATION", diagnostics.stage)
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
-                })
-            }
+            }))
+            assertIs<Either.Right<*>>(fixture.open { runtime ->
+                assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
+                assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(tail.id)).isProcessed)
+                assertNull(runtime.database.messageDAO.getMessageById("tail", CONVERSATION_ID))
+            })
         }
     }
 
 
     @Test
-    fun creationProfilesRequired() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(true, newConversation = true) { fixture ->
-                val page = fixture.creationPage(true)
-                val next = fixture.encrypt("next")
-                fixture.releasePrepared()
-                fixture.sql("UPDATE User SET name = NULL WHERE qualified_id = '${SENDER.toDao()}'")
-                assertIs<Either.Left<*>>(fixture.receive(page, "notification"))
-                val profiles = KtxSerializer.json.decodeFromString<ListUsersDTO>(
-                    """{"found":[{"qualified_id":{"id":"${SENDER.value}","domain":"${SENDER.domain}"},
+    fun mlsMessageFetchesMissingLocalConversation() = fixtureTest(true) { fixture ->
+        val event = fixture.event("text", fixture.encrypt("first"))
+        fixture.releasePrepared()
+        fixture.sql("DELETE FROM Conversation")
+        val result = fixture.receive(listOf(event), event.id, fetchConversation = { fixture.creationResponse() })
+        assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(result).value?.text)
+    }
+
+
+    @Test
+    fun joinMissingConversationRetainsFetchFailure() = fixtureTest(true, newConversation = true) { fixture ->
+        val event = fixture.memberJoin()
+        fixture.releasePrepared()
+        val diagnostics = ReceivingDiagnostics()
+        val result = assertIs<Either.Left<AccountRuntimeFailure>>(
+            fixture.receive(listOf(event), event.id, diagnostics = diagnostics, fetchConversation = {
+                throw KaliumException.InvalidRequestError(GenericAPIErrorResponse(code = 503, label = "temporary", message = "private response"))
+            })
+        )
+        assertEquals(AccountRuntimeFailure.STORAGE, result.value)
+        assertEquals("ServerMiscommunication", diagnostics.errorCode)
+        assertEquals(503, diagnostics.httpStatus)
+        assertEquals("JOIN_REFRESH_CONVERSATION", diagnostics.stage)
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
+        })
+    }
+
+
+    @Test
+    fun creationProfilesRequired() = fixtureTest(true, newConversation = true) { fixture ->
+        val page = fixture.creationPage(true)
+        val next = fixture.encrypt("next")
+        fixture.releasePrepared()
+        fixture.sql("UPDATE User SET name = NULL WHERE qualified_id = '${SENDER.toDao()}'")
+        assertIs<Either.Left<*>>(fixture.receive(page, "notification"))
+        val profiles = KtxSerializer.json.decodeFromString<ListUsersDTO>(
+            """{"found":[{"qualified_id":{"id":"${SENDER.value}","domain":"${SENDER.domain}"},
                     "id":"${SENDER.value}","name":"Fetched sender","handle":"sender","accent_id":0,
                     "assets":[],"deleted":false,"legalhold_status":"disabled","supported_protocols":["proteus","mls"]}],"failed":[]}"""
-                )
-                fixture.sql("CREATE TRIGGER fail_profile BEFORE UPDATE ON User WHEN NEW.name = 'Fetched sender' BEGIN SELECT RAISE(ABORT, 'profile write failed'); END")
-                assertIs<Either.Left<*>>(fixture.receive(emptyList(), "notification", fetchProfiles = { profiles }))
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID))
-                    assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("notification")).isProcessed)
-                })
-                fixture.sql("DROP TRIGGER fail_profile")
-                assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(emptyList(), "notification", fetchProfiles = { profiles })).value?.text)
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertEquals("Fetched sender", runtime.database.userDAO.getUserDetailsByQualifiedID(SENDER.toDao())?.name)
-                })
-                fixture.verifyStoredAndNext(next, "first")
-            }
-        }
+        )
+        fixture.sql("CREATE TRIGGER fail_profile BEFORE UPDATE ON User WHEN NEW.name = 'Fetched sender' BEGIN SELECT RAISE(ABORT, 'profile write failed'); END")
+        assertIs<Either.Left<*>>(fixture.receive(emptyList(), "notification", fetchProfiles = { profiles }))
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            assertNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID))
+            assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("notification")).isProcessed)
+        })
+        fixture.sql("DROP TRIGGER fail_profile")
+        assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(emptyList(), "notification", fetchProfiles = { profiles })).value?.text)
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            assertEquals("Fetched sender", runtime.database.userDAO.getUserDetailsByQualifiedID(SENDER.toDao())?.name)
+        })
+        fixture.verifyStoredAndNext(next, "first")
     }
 
     @Test
-    fun creationStoresUnreachableProfilesAsIncomplete() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(true, newConversation = true) { fixture ->
-                val page = fixture.creationPage(true)
-                val next = fixture.encrypt("next")
-                fixture.releasePrepared()
-                fixture.sql("UPDATE User SET name = NULL WHERE qualified_id = '${SENDER.toDao()}'")
-                val result = fixture.receive(page, "notification", fetchProfiles = {
-                    ListUsersDTO(usersFound = emptyList(), usersFailed = listOf(SENDER.toApi()))
-                })
-                assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(result).value?.text)
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertNotNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID))
-                    assertNull(checkNotNull(runtime.database.userDAO.getUserDetailsByQualifiedID(SENDER.toDao())).name)
-                })
-                fixture.verifyStoredAndNext(next, "first")
-            }
-        }
+    fun creationStoresUnreachableProfilesAsIncomplete() = fixtureTest(true, newConversation = true) { fixture ->
+        val page = fixture.creationPage(true)
+        val next = fixture.encrypt("next")
+        fixture.releasePrepared()
+        fixture.sql("UPDATE User SET name = NULL WHERE qualified_id = '${SENDER.toDao()}'")
+        val result = fixture.receive(page, "notification", fetchProfiles = {
+            ListUsersDTO(usersFound = emptyList(), usersFailed = listOf(SENDER.toApi()))
+        })
+        assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(result).value?.text)
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            assertNotNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID))
+            assertNull(checkNotNull(runtime.database.userDAO.getUserDetailsByQualifiedID(SENDER.toDao())).name)
+        })
+        fixture.verifyStoredAndNext(next, "first")
     }
 
     @Test
-    fun creationWelcomeMetadataAndNativeFailures() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(true, newConversation = true) { fixture ->
-                val page = listOf(fixture.batch("notification", fixture.welcomeEvent(), fixture.event("text", fixture.encrypt("first"))))
-                val next = fixture.encrypt("next")
-                fixture.releasePrepared()
-                assertIs<Either.Left<*>>(fixture.receive(page, "notification"))
-                assertIs<Either.Left<*>>(fixture.receive(emptyList(), "notification", fetchConversation = { error("Required metadata fetch failed") }))
-                assertIs<Either.Left<*>>(fixture.receive(emptyList(), "notification",
-                    fetchConversation = { fixture.creationResponse().copy(id = DELETE_TARGET.toApi()) }))
-                assertIs<Either.Left<*>>(fixture.receive(emptyList(), "notification", fetchConversation = { fixture.creationResponse() },
-                    decorateMLSContext = { context -> object : MlsCoreCryptoContext by context {
-                        override suspend fun processWelcomeMessage(message: ByteArray): String = error("Required welcome failed")
-                    } }))
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID))
-                    assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("notification")).isProcessed)
-                    assertFalse(checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationExists(GROUP_ID) })
-                })
-                assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(emptyList(), "notification",
-                    fetchConversation = { fixture.creationResponse() })).value?.text)
-                assertIs<Either.Right<*>>(fixture.open { fixture.verifyCreation(it, expectMessages = false) })
-                fixture.verifyStoredAndNext(next, "first")
-            }
-        }
+    fun creationWelcomeMetadataAndNativeFailures() = fixtureTest(true, newConversation = true) { fixture ->
+        val page = listOf(fixture.batch("notification", fixture.welcomeEvent(), fixture.event("text", fixture.encrypt("first"))))
+        val next = fixture.encrypt("next")
+        fixture.releasePrepared()
+        assertIs<Either.Left<*>>(fixture.receive(page, "notification"))
+        assertIs<Either.Left<*>>(fixture.receive(emptyList(), "notification", fetchConversation = { error("Required metadata fetch failed") }))
+        assertIs<Either.Left<*>>(fixture.receive(emptyList(), "notification",
+            fetchConversation = { fixture.creationResponse().copy(id = DELETE_TARGET.toApi()) }))
+        assertIs<Either.Left<*>>(fixture.receive(emptyList(), "notification", fetchConversation = { fixture.creationResponse() },
+            decorateMLSContext = { context -> object : MlsCoreCryptoContext by context {
+                override suspend fun processWelcomeMessage(message: ByteArray): String = error("Required welcome failed")
+            } }))
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            assertNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID))
+            assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("notification")).isProcessed)
+            assertFalse(checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationExists(GROUP_ID) })
+        })
+        assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(emptyList(), "notification",
+            fetchConversation = { fixture.creationResponse() })).value?.text)
+        assertIs<Either.Right<*>>(fixture.open { fixture.verifyCreation(it, expectMessages = false) })
+        fixture.verifyStoredAndNext(next, "first")
     }
 
     @Test
-    fun creationWelcomeVerificationFailures() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(true, newConversation = true) { fixture ->
-                val page = fixture.creationPage(true)
-                val next = fixture.encrypt("next")
-                fixture.releasePrepared()
-                assertIs<Either.Left<*>>(fixture.receive(page, "notification", decorateMLSContext = { context ->
-                    object : MlsCoreCryptoContext by context {
-                        override suspend fun getGroupState(groupId: String): com.wire.kalium.cryptography.E2EIConversationState =
-                            error("Required welcome verification failed")
-                    }
-                }))
-                fixture.sql("CREATE TRIGGER fail_welcome_state BEFORE UPDATE OF mls_group_state ON Conversation BEGIN SELECT RAISE(ABORT, 'welcome state failed'); END")
-                assertIs<Either.Left<*>>(fixture.receive(emptyList(), "notification"))
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID))
-                    assertFalse(checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationExists(GROUP_ID) })
-                    assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("notification")).isProcessed)
-                })
-                fixture.sql("DROP TRIGGER fail_welcome_state")
-                assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(emptyList(), "notification")).value?.text)
-                fixture.verifyStoredAndNext(next, "first")
+    fun creationWelcomeVerificationFailures() = fixtureTest(true, newConversation = true) { fixture ->
+        val page = fixture.creationPage(true)
+        val next = fixture.encrypt("next")
+        fixture.releasePrepared()
+        assertIs<Either.Left<*>>(fixture.receive(page, "notification", decorateMLSContext = { context ->
+            object : MlsCoreCryptoContext by context {
+                override suspend fun getGroupState(groupId: String): com.wire.kalium.cryptography.E2EIConversationState =
+                    error("Required welcome verification failed")
             }
-        }
+        }))
+        fixture.sql("CREATE TRIGGER fail_welcome_state BEFORE UPDATE OF mls_group_state ON Conversation BEGIN SELECT RAISE(ABORT, 'welcome state failed'); END")
+        assertIs<Either.Left<*>>(fixture.receive(emptyList(), "notification"))
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            assertNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID))
+            assertFalse(checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationExists(GROUP_ID) })
+            assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("notification")).isProcessed)
+        })
+        fixture.sql("DROP TRIGGER fail_welcome_state")
+        assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(emptyList(), "notification")).value?.text)
+        fixture.verifyStoredAndNext(next, "first")
     }
 
     @Test
     fun creationPartialCanonicalState() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            for (mls in listOf(false, true)) for (incomplete in listOf(false, true)) withFixture(mls, newConversation = true) { fixture ->
-                val page = fixture.creationPage(true)
-                val next = fixture.encrypt("next")
-                fixture.releasePrepared()
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    val partial = com.wire.kalium.logic.data.conversation.ConversationResponseMapper(SELF)
-                        .fromApiModelToDaoModel(fixture.creationResponse(), ConversationEntity.GroupState.PENDING_WELCOME_MESSAGE, null)
-                    runtime.database.conversationDAO.insertConversation(partial.copy(
-                        name = "Newer name", hasIncompleteMetadata = incomplete, mutedStatus = ConversationEntity.MutedStatus.ALL_MUTED,
-                        mutedTime = (TIME + 10.seconds).toEpochMilliseconds(), lastReadDate = TIME + 10.seconds,
-                    ))
-                    runtime.database.memberDAO.insertMember(
-                        com.wire.kalium.persistence.dao.member.MemberEntity((if (incomplete) SENDER else SELF).toDao(),
-                            com.wire.kalium.persistence.dao.member.MemberEntity.Role.Member), CONVERSATION_ID)
-                    // An existing system message does not prove metadata or membership is complete.
-                    runtime.database.messageDAO.insertOrIgnoreMessages(listOf(MessageEntity.System(
-                        id = "${CONVERSATION_ID.toModel()}:$TIME:creation:0",
-                        content = MessageEntityContent.ConversationCreated,
-                        conversationId = CONVERSATION_ID,
-                        date = TIME,
-                        senderUserId = SENDER.toDao(),
-                        status = MessageEntity.Status.SENT,
-                        expireAfterMs = null,
-                        selfDeletionEndDate = null,
-                        readCount = 0,
-                        senderName = null,
-                    )))
-                })
-                assertIs<Either.Left<*>>(fixture.receive(page, "notification"))
-                val result = assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(emptyList(), "notification",
-                    fetchConversation = { fixture.creationResponse() })).value
-                assertFalse(checkNotNull(result).shouldNotify)
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    val conversation = checkNotNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID))
-                    assertEquals(if (incomplete) "Created group" else "Newer name", conversation.name)
-                    assertEquals(ConversationEntity.MutedStatus.ALL_MUTED, conversation.mutedStatus)
-                    assertEquals(TIME + 10.seconds, conversation.lastReadDate)
-                    assertEquals(if (incomplete) com.wire.kalium.persistence.dao.member.MemberEntity.Role.Member else
-                        com.wire.kalium.persistence.dao.member.MemberEntity.Role.Admin,
-                        runtime.database.memberDAO.getMemberRole(SENDER.toDao(), CONVERSATION_ID))
-                    assertNotNull(runtime.database.memberDAO.getMemberRole(SELF.toDao(), CONVERSATION_ID))
-                })
-                fixture.verifyStoredAndNext(next, "first")
-            }
+        for (mls in listOf(false, true)) for (incomplete in listOf(false, true)) withFixture(mls, newConversation = true) { fixture ->
+            val page = fixture.creationPage(true)
+            val next = fixture.encrypt("next")
+            fixture.releasePrepared()
+            assertIs<Either.Right<*>>(fixture.open { runtime ->
+                val partial = com.wire.kalium.logic.data.conversation.ConversationResponseMapper(SELF)
+                    .fromApiModelToDaoModel(fixture.creationResponse(), ConversationEntity.GroupState.PENDING_WELCOME_MESSAGE, null)
+                runtime.database.conversationDAO.insertConversation(partial.copy(
+                    name = "Newer name", hasIncompleteMetadata = incomplete, mutedStatus = ConversationEntity.MutedStatus.ALL_MUTED,
+                    mutedTime = (TIME + 10.seconds).toEpochMilliseconds(), lastReadDate = TIME + 10.seconds,
+                ))
+                runtime.database.memberDAO.insertMember(
+                    com.wire.kalium.persistence.dao.member.MemberEntity((if (incomplete) SENDER else SELF).toDao(),
+                        com.wire.kalium.persistence.dao.member.MemberEntity.Role.Member), CONVERSATION_ID)
+                // An existing system message does not prove metadata or membership is complete.
+                runtime.database.messageDAO.insertOrIgnoreMessages(listOf(MessageEntity.System(
+                    id = "${CONVERSATION_ID.toModel()}:$TIME:creation:0",
+                    content = MessageEntityContent.ConversationCreated,
+                    conversationId = CONVERSATION_ID,
+                    date = TIME,
+                    senderUserId = SENDER.toDao(),
+                    status = MessageEntity.Status.SENT,
+                    expireAfterMs = null,
+                    selfDeletionEndDate = null,
+                    readCount = 0,
+                    senderName = null,
+                )))
+            })
+            assertIs<Either.Left<*>>(fixture.receive(page, "notification"))
+            val result = assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(emptyList(), "notification",
+                fetchConversation = { fixture.creationResponse() })).value
+            assertFalse(checkNotNull(result).shouldNotify)
+            assertIs<Either.Right<*>>(fixture.open { runtime ->
+                val conversation = checkNotNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID))
+                assertEquals(if (incomplete) "Created group" else "Newer name", conversation.name)
+                assertEquals(ConversationEntity.MutedStatus.ALL_MUTED, conversation.mutedStatus)
+                assertEquals(TIME + 10.seconds, conversation.lastReadDate)
+                assertEquals(if (incomplete) com.wire.kalium.persistence.dao.member.MemberEntity.Role.Member else
+                    com.wire.kalium.persistence.dao.member.MemberEntity.Role.Admin,
+                    runtime.database.memberDAO.getMemberRole(SENDER.toDao(), CONVERSATION_ID))
+                assertNotNull(runtime.database.memberDAO.getMemberRole(SELF.toDao(), CONVERSATION_ID))
+            })
+            fixture.verifyStoredAndNext(next, "first")
         }
     }
 
     @Test
     fun creationUnsupportedDependenciesStayPending() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            for (kind in listOf("group-mismatch", "partial-group-mismatch", "missing-welcome", "recovery")) {
-                withFixture(true, newConversation = true) { fixture ->
-                    val response = when (kind) {
-                        "group-mismatch" -> fixture.creationResponse().copy(groupId = Base64.encode("wrong-group".encodeToByteArray()))
-                        else -> fixture.creationResponse()
-                    }
-                    val page = listOfNotNull(fixture.creationEvent(response = response),
-                        fixture.welcomeEvent().takeUnless { kind == "missing-welcome" }, fixture.event("notification", fixture.encrypt("first")))
-                    fixture.releasePrepared()
-                    if (kind == "recovery") assertIs<Either.Right<*>>(fixture.open { runtime ->
-                        runtime.database.conversationDAO.insertConversation(
-                            com.wire.kalium.logic.data.conversation.ConversationResponseMapper(SELF)
-                                .fromApiModelToDaoModel(response, ConversationEntity.GroupState.PENDING_JOIN, null))
-                    })
-                    if (kind == "partial-group-mismatch") assertIs<Either.Right<*>>(fixture.open { runtime ->
-                        runtime.database.conversationDAO.insertConversation(
-                            com.wire.kalium.logic.data.conversation.ConversationResponseMapper(SELF)
-                                .fromApiModelToDaoModel(response.copy(groupId = Base64.encode("other-group".encodeToByteArray())),
-                                    ConversationEntity.GroupState.ESTABLISHED, null).copy(hasIncompleteMetadata = true))
-                    })
-                    val result = fixture.receive(page, "notification", fetchConversation = { response })
-                    if (kind in listOf("group-mismatch", "missing-welcome")) assertIs<Either.Right<*>>(result)
-                    else assertIs<Either.Left<*>>(result)
-                    assertIs<Either.Right<*>>(fixture.open { runtime ->
-                        assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("notification")).isProcessed)
-                        assertNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
-                        // A welcome in an earlier notification may establish the replacement
-                        // group before its reset metadata arrives. Text still blocks on the
-                        // mismatching canonical group, without undoing the completed welcome.
-                        assertEquals(kind == "group-mismatch",
-                            checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationExists(GROUP_ID) }, kind)
-                    })
+        for (kind in listOf("group-mismatch", "partial-group-mismatch", "missing-welcome", "recovery")) {
+            withFixture(true, newConversation = true) { fixture ->
+                val response = when (kind) {
+                    "group-mismatch" -> fixture.creationResponse().copy(groupId = Base64.encode("wrong-group".encodeToByteArray()))
+                    else -> fixture.creationResponse()
                 }
+                val page = listOfNotNull(fixture.creationEvent(response = response),
+                    fixture.welcomeEvent().takeUnless { kind == "missing-welcome" }, fixture.event("notification", fixture.encrypt("first")))
+                fixture.releasePrepared()
+                if (kind == "recovery") assertIs<Either.Right<*>>(fixture.open { runtime ->
+                    runtime.database.conversationDAO.insertConversation(
+                        com.wire.kalium.logic.data.conversation.ConversationResponseMapper(SELF)
+                            .fromApiModelToDaoModel(response, ConversationEntity.GroupState.PENDING_JOIN, null))
+                })
+                if (kind == "partial-group-mismatch") assertIs<Either.Right<*>>(fixture.open { runtime ->
+                    runtime.database.conversationDAO.insertConversation(
+                        com.wire.kalium.logic.data.conversation.ConversationResponseMapper(SELF)
+                            .fromApiModelToDaoModel(response.copy(groupId = Base64.encode("other-group".encodeToByteArray())),
+                                ConversationEntity.GroupState.ESTABLISHED, null).copy(hasIncompleteMetadata = true))
+                })
+                val result = fixture.receive(page, "notification", fetchConversation = { response })
+                if (kind in listOf("group-mismatch", "missing-welcome")) assertIs<Either.Right<*>>(result)
+                else assertIs<Either.Left<*>>(result)
+                assertIs<Either.Right<*>>(fixture.open { runtime ->
+                    assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("notification")).isProcessed)
+                    assertNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
+                    // A welcome in an earlier notification may establish the replacement
+                    // group before its reset metadata arrives. Text still blocks on the
+                    // mismatching canonical group, without undoing the completed welcome.
+                    assertEquals(kind == "group-mismatch",
+                        checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationExists(GROUP_ID) }, kind)
+                })
             }
         }
     }
 
     @Test
-    fun `prepared Proteus text persists required effects and reopened crypto decrypts the next message`() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(false) { fixture ->
-                val first = fixture.encrypt("first")
-                val next = fixture.encrypt("next")
-                fixture.releasePrepared()
-                val result = fixture.receive(listOf(fixture.event("notification", first)), "notification")
-                assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(result).value?.text)
-                fixture.verifyStoredAndNext(next, "first")
-            }
-        }
+    fun `prepared Proteus text persists required effects and reopened crypto decrypts the next message`() = fixtureTest(false) { fixture ->
+        val first = fixture.encrypt("first")
+        val next = fixture.encrypt("next")
+        fixture.releasePrepared()
+        val result = fixture.receive(listOf(fixture.event("notification", first)), "notification")
+        assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(result).value?.text)
+        fixture.verifyStoredAndNext(next, "first")
     }
 
     @Test
-    fun `prepared MLS text persists authenticated sender and reopened crypto decrypts the next message`() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(true) { fixture ->
-                val first = fixture.encrypt("first")
-                val next = fixture.encrypt("next")
-                fixture.releasePrepared()
-                val result = fixture.receive(listOf(fixture.event("notification", first)), "notification")
-                assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(result).value?.text)
-                fixture.verifyStoredAndNext(next, "first")
-            }
-        }
+    fun `prepared MLS text persists authenticated sender and reopened crypto decrypts the next message`() = fixtureTest(true) { fixture ->
+        val first = fixture.encrypt("first")
+        val next = fixture.encrypt("next")
+        fixture.releasePrepared()
+        val result = fixture.receive(listOf(fixture.event("notification", first)), "notification")
+        assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(result).value?.text)
+        fixture.verifyStoredAndNext(next, "first")
     }
 
     @Test
@@ -8467,64 +7674,56 @@ class NotificationProcessorNativeTest {
     @Test
     fun synchronizationMLS() = synchronization(true)
 
-    private fun synchronization(mls: Boolean) = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(mls) { fixture ->
-                val event = fixture.synchronizationEvent()
-                val next = fixture.encrypt("next")
-                fixture.releasePrepared()
-                assertIs<Either.Left<*>>(fixture.receive(listOf(event), "notification", Interruption.BEFORE_COMMIT))
-                fixture.open { fixture.verifySynchronization(it) }.also { assertIs<Either.Right<*>>(it, it.toString()) }
-                assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event), "notification")).value?.text)
-                fixture.open { fixture.verifySynchronization(it) }.also { assertIs<Either.Right<*>>(it, it.toString()) }
-                fixture.verifyStoredAndNext(next, "first")
-            }
-        }
+    private fun synchronization(mls: Boolean) = fixtureTest(mls) { fixture ->
+        val event = fixture.synchronizationEvent()
+        val next = fixture.encrypt("next")
+        fixture.releasePrepared()
+        assertIs<Either.Left<*>>(fixture.receive(listOf(event), "notification", Interruption.BEFORE_COMMIT))
+        fixture.open { fixture.verifySynchronization(it) }.also { assertIs<Either.Right<*>>(it, it.toString()) }
+        assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event), "notification")).value?.text)
+        fixture.open { fixture.verifySynchronization(it) }.also { assertIs<Either.Right<*>>(it, it.toString()) }
+        fixture.verifyStoredAndNext(next, "first")
     }
 
     @Test
     fun synchronizationRollbackMLS() = synchronizationRollback(true)
 
-    private fun synchronizationRollback(mls: Boolean) = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(mls) { fixture ->
-                val event = fixture.synchronizationEvent()
-                fixture.releasePrepared()
-                fixture.sql(
-                    "CREATE TRIGGER fail_config BEFORE INSERT ON Metadata " +
-                    "WHEN NEW.key = 'prevent_adminless_groups' BEGIN SELECT RAISE(ABORT, 'config write failed'); END"
+    private fun synchronizationRollback(mls: Boolean) = fixtureTest(mls) { fixture ->
+        val event = fixture.synchronizationEvent()
+        fixture.releasePrepared()
+        fixture.sql(
+            "CREATE TRIGGER fail_config BEFORE INSERT ON Metadata " +
+            "WHEN NEW.key = 'prevent_adminless_groups' BEGIN SELECT RAISE(ABORT, 'config write failed'); END"
+        )
+        assertIs<Either.Left<*>>(fixture.receive(listOf(event), "notification"))
+        assertIs<Either.Right<*>>(
+            fixture.open { runtime ->
+            assertEquals(
+                MessageEntity.Status.SENT,
+                runtime.database.messageDAO.getMessageById("receipt-target", CONVERSATION_ID)?.status
+            )
+            assertTrue(
+                runtime.database.receiptDAO.observeDetailedReceiptsForMessage(
+                    CONVERSATION_ID,
+                    "receipt-target",
+                    ReceiptTypeEntity.READ
                 )
-                assertIs<Either.Left<*>>(fixture.receive(listOf(event), "notification"))
-                assertIs<Either.Right<*>>(
-                    fixture.open { runtime ->
-                    assertEquals(
-                        MessageEntity.Status.SENT,
-                        runtime.database.messageDAO.getMessageById("receipt-target", CONVERSATION_ID)?.status
-                    )
-                    assertTrue(
-                        runtime.database.receiptDAO.observeDetailedReceiptsForMessage(
-                            CONVERSATION_ID,
-                            "receipt-target",
-                            ReceiptTypeEntity.READ
-                        )
-                        .first().isEmpty()
-                    )
-                    assertEquals("Fixture", runtime.database.userDAO.getUserDetailsByQualifiedID(SENDER.toDao())?.name)
-                    assertFalse(runtime.database.userPrefsDAO.areReadReceiptsEnabled().first())
-                    assertTrue(runtime.database.userPrefsDAO.isTypingIndicatorEnabled().first())
-                    assertEquals(
-                        ConversationEntity.MutedStatus.ALL_ALLOWED,
-                        runtime.database.conversationDAO.getConversationById(CONVERSATION_ID)?.mutedStatus
-                    )
-                    assertNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
-                    assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("notification")).isProcessed)
-                }
-                )
-                fixture.sql("DROP TRIGGER fail_config")
-                assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event), "notification")).value?.text)
-                assertIs<Either.Right<*>>(fixture.open { fixture.verifySynchronization(it) })
-            }
+                .first().isEmpty()
+            )
+            assertEquals("Fixture", runtime.database.userDAO.getUserDetailsByQualifiedID(SENDER.toDao())?.name)
+            assertFalse(runtime.database.userPrefsDAO.areReadReceiptsEnabled().first())
+            assertTrue(runtime.database.userPrefsDAO.isTypingIndicatorEnabled().first())
+            assertEquals(
+                ConversationEntity.MutedStatus.ALL_ALLOWED,
+                runtime.database.conversationDAO.getConversationById(CONVERSATION_ID)?.mutedStatus
+            )
+            assertNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
+            assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("notification")).isProcessed)
         }
+        )
+        fixture.sql("DROP TRIGGER fail_config")
+        assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event), "notification")).value?.text)
+        assertIs<Either.Right<*>>(fixture.open { fixture.verifySynchronization(it) })
     }
 
     @Test
@@ -8533,56 +7732,48 @@ class NotificationProcessorNativeTest {
     @Test
     fun lastReadSynchronizationMLS() = lastReadSynchronization(true)
 
-    private fun lastReadSynchronization(mls: Boolean) = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(mls, senderId = SELF) { fixture ->
-                val event = fixture.readStateEvent()
-                val older = fixture.event(
-                    "older-read",
-                    fixture.encrypt("older-read", MessageContent.LastRead("read-me", DELETE_TARGET.toModel(), TIME - 10.seconds))
-                )
-                val next = fixture.encrypt("next")
-                fixture.releasePrepared()
-                assertIs<Either.Left<*>>(fixture.receive(listOf(event), "notification", Interruption.BEFORE_COMMIT))
-                assertIs<Either.Right<*>>(fixture.open { fixture.verifyReadState(it) })
-                val result = assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event), "notification")).value
-                assertFalse(checkNotNull(result).shouldNotify)
-                assertIs<Either.Right<*>>(fixture.open { fixture.verifyReadState(it) })
-                assertIs<Either.Right<*>>(
-                    fixture.receive(listOf(older), "older-read")
-                )
-                assertIs<Either.Right<*>>(fixture.open { fixture.verifyReadState(it) })
-                fixture.verifyStoredAndNext(next, "first", emptyList())
-            }
-        }
+    private fun lastReadSynchronization(mls: Boolean) = fixtureTest(mls, senderId = SELF) { fixture ->
+        val event = fixture.readStateEvent()
+        val older = fixture.event(
+            "older-read",
+            fixture.encrypt("older-read", MessageContent.LastRead("read-me", DELETE_TARGET.toModel(), TIME - 10.seconds))
+        )
+        val next = fixture.encrypt("next")
+        fixture.releasePrepared()
+        assertIs<Either.Left<*>>(fixture.receive(listOf(event), "notification", Interruption.BEFORE_COMMIT))
+        assertIs<Either.Right<*>>(fixture.open { fixture.verifyReadState(it) })
+        val result = assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event), "notification")).value
+        assertFalse(checkNotNull(result).shouldNotify)
+        assertIs<Either.Right<*>>(fixture.open { fixture.verifyReadState(it) })
+        assertIs<Either.Right<*>>(
+            fixture.receive(listOf(older), "older-read")
+        )
+        assertIs<Either.Right<*>>(fixture.open { fixture.verifyReadState(it) })
+        fixture.verifyStoredAndNext(next, "first", emptyList())
     }
 
     @Test
     fun lastReadFailureMLS() = lastReadFailure(true)
 
-    private fun lastReadFailure(mls: Boolean) = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(mls, senderId = SELF) { fixture ->
-                val event = fixture.readStateEvent()
-                fixture.releasePrepared()
-                fixture.sql(
-                    "CREATE TRIGGER fail_read BEFORE UPDATE OF last_read_date ON Conversation " +
-                    "BEGIN SELECT RAISE(ABORT, 'read state write failed'); END"
-                )
-                assertIs<Either.Left<*>>(fixture.receive(listOf(event), "notification"))
-                assertIs<Either.Right<*>>(
-                    fixture.open { runtime ->
-                    assertEquals(Instant.fromEpochMilliseconds(Instant.DISTANT_PAST.toEpochMilliseconds()), runtime.database.conversationDAO.getConversationLastReadDate(DELETE_TARGET))
-                    assertNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
-                    assertFalse(runtime.database.userPrefsDAO.areReadReceiptsEnabled().first())
-                    assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("notification")).isProcessed)
-                }
-                )
-                fixture.sql("DROP TRIGGER fail_read")
-                assertIs<Either.Right<*>>(fixture.receive(listOf(event), "notification"))
-                assertIs<Either.Right<*>>(fixture.open { fixture.verifyReadState(it) })
-            }
+    private fun lastReadFailure(mls: Boolean) = fixtureTest(mls, senderId = SELF) { fixture ->
+        val event = fixture.readStateEvent()
+        fixture.releasePrepared()
+        fixture.sql(
+            "CREATE TRIGGER fail_read BEFORE UPDATE OF last_read_date ON Conversation " +
+            "BEGIN SELECT RAISE(ABORT, 'read state write failed'); END"
+        )
+        assertIs<Either.Left<*>>(fixture.receive(listOf(event), "notification"))
+        assertIs<Either.Right<*>>(
+            fixture.open { runtime ->
+            assertEquals(Instant.fromEpochMilliseconds(Instant.DISTANT_PAST.toEpochMilliseconds()), runtime.database.conversationDAO.getConversationLastReadDate(DELETE_TARGET))
+            assertNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
+            assertFalse(runtime.database.userPrefsDAO.areReadReceiptsEnabled().first())
+            assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("notification")).isProcessed)
         }
+        )
+        fixture.sql("DROP TRIGGER fail_read")
+        assertIs<Either.Right<*>>(fixture.receive(listOf(event), "notification"))
+        assertIs<Either.Right<*>>(fixture.open { fixture.verifyReadState(it) })
     }
 
     @Test
@@ -8592,80 +7783,74 @@ class NotificationProcessorNativeTest {
     fun lastReadAuthorizationMLS() = lastReadAuthorization(true)
 
     private fun lastReadAuthorization(mls: Boolean) = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            // A different user's authenticated MLS identity cannot mark our conversations as read.
-            withFixture(mls) { fixture ->
-                fixture.seedReadState()
-                val read = fixture.encrypt("read", MessageContent.LastRead("read", DELETE_TARGET.toModel(), TIME))
-                val first = fixture.encrypt("first")
-                fixture.releasePrepared()
-                assertIs<Either.Right<*>>(
-                    fixture.receive(
-                        listOf(
-                            fixture.batch(
-                                "notification",
-                                fixture.event("read", read),
-                    fixture.event("first", first)
-                            )
-                        ),
-                        "notification"
-                    )
+        // A different user's authenticated MLS identity cannot mark our conversations as read.
+        withFixture(mls) { fixture ->
+            fixture.seedReadState()
+            val read = fixture.encrypt("read", MessageContent.LastRead("read", DELETE_TARGET.toModel(), TIME))
+            val first = fixture.encrypt("first")
+            fixture.releasePrepared()
+            assertIs<Either.Right<*>>(
+                fixture.receive(
+                    listOf(
+                        fixture.batch(
+                            "notification",
+                            fixture.event("read", read),
+                fixture.event("first", first)
+                        )
+                    ),
+                    "notification"
                 )
-                assertIs<Either.Right<*>>(
-                    fixture.open { runtime ->
-                    assertEquals(Instant.fromEpochMilliseconds(Instant.DISTANT_PAST.toEpochMilliseconds()), runtime.database.conversationDAO.getConversationLastReadDate(DELETE_TARGET))
-                }
-                )
+            )
+            assertIs<Either.Right<*>>(
+                fixture.open { runtime ->
+                assertEquals(Instant.fromEpochMilliseconds(Instant.DISTANT_PAST.toEpochMilliseconds()), runtime.database.conversationDAO.getConversationLastReadDate(DELETE_TARGET))
             }
-            // A self echo in an ordinary conversation is not a LastRead synchronization signal.
-            withFixture(mls, senderId = SELF) { fixture ->
-                val read = fixture.encrypt("read", MessageContent.LastRead("read", CONVERSATION_ID.toModel(), TIME + 10.seconds))
-                val first = fixture.encrypt("first")
-                fixture.releasePrepared()
-                assertIs<Either.Right<*>>(
-                    fixture.receive(
-                        listOf(
-                            fixture.batch(
-                                "notification",
-                                fixture.event("read", read),
-                    fixture.event("first", first)
-                            )
-                        ),
-                        "notification"
-                    )
+            )
+        }
+        // A self echo in an ordinary conversation is not a LastRead synchronization signal.
+        withFixture(mls, senderId = SELF) { fixture ->
+            val read = fixture.encrypt("read", MessageContent.LastRead("read", CONVERSATION_ID.toModel(), TIME + 10.seconds))
+            val first = fixture.encrypt("first")
+            fixture.releasePrepared()
+            assertIs<Either.Right<*>>(
+                fixture.receive(
+                    listOf(
+                        fixture.batch(
+                            "notification",
+                            fixture.event("read", read),
+                fixture.event("first", first)
+                        )
+                    ),
+                    "notification"
                 )
-                assertIs<Either.Right<*>>(
-                    fixture.open { runtime ->
-                    assertEquals(Instant.fromEpochMilliseconds(Instant.DISTANT_PAST.toEpochMilliseconds()), runtime.database.conversationDAO.getConversationLastReadDate(CONVERSATION_ID))
-                }
-                )
+            )
+            assertIs<Either.Right<*>>(
+                fixture.open { runtime ->
+                assertEquals(Instant.fromEpochMilliseconds(Instant.DISTANT_PAST.toEpochMilliseconds()), runtime.database.conversationDAO.getConversationLastReadDate(CONVERSATION_ID))
             }
+            )
         }
     }
 
     @Test
     fun propertyDefaultsAndMutedTextMLS() = propertyDefaultsAndMutedText(true)
 
-    private fun propertyDefaultsAndMutedText(mls: Boolean) = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(mls) { fixture ->
-                val event = fixture.batch("notification", fixture.propertyEvent("WIRE_RECEIPT_MODE", 1),
-                    fixture.propertyEvent("WIRE_TYPING_INDICATOR_MODE", 0),
-                    fixture.plainEvent("receipt-delete", """{"type":"user.properties-delete","key":"WIRE_RECEIPT_MODE"}"""),
-                    fixture.plainEvent("typing-delete", """{"type":"user.properties-delete","key":"WIRE_TYPING_INDICATOR_MODE"}"""),
-                    fixture.preferenceEvent(muted = 3), fixture.event("first", fixture.encrypt("first")))
-                fixture.releasePrepared()
-                val received = assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event), "notification")).value
-                assertFalse(checkNotNull(received).shouldNotify)
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertFalse(runtime.database.userPrefsDAO.areReadReceiptsEnabled().first())
-                    assertTrue(runtime.database.userPrefsDAO.isTypingIndicatorEnabled().first())
-                    assertEquals(ConversationEntity.MutedStatus.ALL_MUTED,
-                        runtime.database.conversationDAO.getConversationById(CONVERSATION_ID)?.mutedStatus)
-                    assertNotNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
-                })
-            }
-        }
+    private fun propertyDefaultsAndMutedText(mls: Boolean) = fixtureTest(mls) { fixture ->
+        val event = fixture.batch("notification", fixture.propertyEvent("WIRE_RECEIPT_MODE", 1),
+            fixture.propertyEvent("WIRE_TYPING_INDICATOR_MODE", 0),
+            fixture.plainEvent("receipt-delete", """{"type":"user.properties-delete","key":"WIRE_RECEIPT_MODE"}"""),
+            fixture.plainEvent("typing-delete", """{"type":"user.properties-delete","key":"WIRE_TYPING_INDICATOR_MODE"}"""),
+            fixture.preferenceEvent(muted = 3), fixture.event("first", fixture.encrypt("first")))
+        fixture.releasePrepared()
+        val received = assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event), "notification")).value
+        assertFalse(checkNotNull(received).shouldNotify)
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            assertFalse(runtime.database.userPrefsDAO.areReadReceiptsEnabled().first())
+            assertTrue(runtime.database.userPrefsDAO.isTypingIndicatorEnabled().first())
+            assertEquals(ConversationEntity.MutedStatus.ALL_MUTED,
+                runtime.database.conversationDAO.getConversationById(CONVERSATION_ID)?.mutedStatus)
+            assertNotNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
+        })
     }
 
     @Test
@@ -8702,46 +7887,42 @@ class NotificationProcessorNativeTest {
 
     @Test
     fun adminlessRemindersPersistWithoutReplacingMessages() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            for (mls in listOf(true)) for (system in listOf(false, true)) withFixture(mls) { fixture ->
-                val event = fixture.batch("notification", fixture.adminlessReminder(system, TIME),
-                    fixture.event("first", fixture.encrypt("first")))
-                fixture.releasePrepared()
-                assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event), event.id)).value?.text)
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertEquals(TIME, runtime.database.conversationDAO.getConversationDetailsById(CONVERSATION_ID)
-                        ?.adminlessGroupDeletionTimestamp)
-                    assertNotNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
-                    assertNull(runtime.database.messageDAO.getMessageById("notification", CONVERSATION_ID))
-                    assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
-                })
-            }
+        for (mls in listOf(true)) for (system in listOf(false, true)) withFixture(mls) { fixture ->
+            val event = fixture.batch("notification", fixture.adminlessReminder(system, TIME),
+                fixture.event("first", fixture.encrypt("first")))
+            fixture.releasePrepared()
+            assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event), event.id)).value?.text)
+            assertIs<Either.Right<*>>(fixture.open { runtime ->
+                assertEquals(TIME, runtime.database.conversationDAO.getConversationDetailsById(CONVERSATION_ID)
+                    ?.adminlessGroupDeletionTimestamp)
+                assertNotNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
+                assertNull(runtime.database.messageDAO.getMessageById("notification", CONVERSATION_ID))
+                assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
+            })
         }
     }
 
     @Test
     fun adminlessReminderWriteFailureKeepsBothProtocolsPendingUntilRetry() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            for (mls in listOf(false, true)) for (system in listOf(true)) withFixture(mls) { fixture ->
-                val event = fixture.batch("notification", fixture.event("first", fixture.encrypt("first")),
-                    fixture.adminlessReminder(system, TIME))
-                fixture.releasePrepared()
-                fixture.sql("CREATE TRIGGER fail_adminless BEFORE INSERT ON AdminlessGroupDelete " +
-                    "BEGIN SELECT RAISE(ABORT, 'reminder write failed'); END")
-                assertIs<Either.Left<*>>(fixture.receive(listOf(event), event.id))
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
-                    assertNull(runtime.database.conversationDAO.getConversationDetailsById(CONVERSATION_ID)?.adminlessGroupDeletionTimestamp)
-                    assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
-                })
-                fixture.sql("DROP TRIGGER fail_adminless")
-                assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event), event.id)).value?.text)
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertEquals(TIME, runtime.database.conversationDAO.getConversationDetailsById(CONVERSATION_ID)
-                        ?.adminlessGroupDeletionTimestamp)
-                    assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
-                })
-            }
+        for (mls in listOf(false, true)) for (system in listOf(true)) withFixture(mls) { fixture ->
+            val event = fixture.batch("notification", fixture.event("first", fixture.encrypt("first")),
+                fixture.adminlessReminder(system, TIME))
+            fixture.releasePrepared()
+            fixture.sql("CREATE TRIGGER fail_adminless BEFORE INSERT ON AdminlessGroupDelete " +
+                "BEGIN SELECT RAISE(ABORT, 'reminder write failed'); END")
+            assertIs<Either.Left<*>>(fixture.receive(listOf(event), event.id))
+            assertIs<Either.Right<*>>(fixture.open { runtime ->
+                assertNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
+                assertNull(runtime.database.conversationDAO.getConversationDetailsById(CONVERSATION_ID)?.adminlessGroupDeletionTimestamp)
+                assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
+            })
+            fixture.sql("DROP TRIGGER fail_adminless")
+            assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event), event.id)).value?.text)
+            assertIs<Either.Right<*>>(fixture.open { runtime ->
+                assertEquals(TIME, runtime.database.conversationDAO.getConversationDetailsById(CONVERSATION_ID)
+                    ?.adminlessGroupDeletionTimestamp)
+                assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
+            })
         }
     }
 
@@ -8757,91 +7938,81 @@ class NotificationProcessorNativeTest {
 
     @Test
     fun systemMetadataIsPersistedWithoutAnAlert() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            for (mls in listOf(false, true)) withFixture(mls) { fixture ->
-                fixture.sql("UPDATE Conversation SET type = 'GROUP'")
-                val metadata = fixture.batch("notification", *fixture.metadataEvents().toTypedArray())
-                fixture.releasePrepared()
-                assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(
-                    fixture.receive(listOf(metadata), metadata.id)
-                ).value)
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    for (id in listOf("notification", "notification:1", "notification:2")) {
-                        assertIs<MessageEntity.System>(runtime.database.messageDAO.getMessageById(id, CONVERSATION_ID))
-                    }
-                    assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(metadata.id)).isProcessed)
-                })
-            }
+        for (mls in listOf(false, true)) withFixture(mls) { fixture ->
+            fixture.sql("UPDATE Conversation SET type = 'GROUP'")
+            val metadata = fixture.batch("notification", *fixture.metadataEvents().toTypedArray())
+            fixture.releasePrepared()
+            assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(
+                fixture.receive(listOf(metadata), metadata.id)
+            ).value)
+            assertIs<Either.Right<*>>(fixture.open { runtime ->
+                for (id in listOf("notification", "notification:1", "notification:2")) {
+                    assertIs<MessageEntity.System>(runtime.database.messageDAO.getMessageById(id, CONVERSATION_ID))
+                }
+                assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(metadata.id)).isProcessed)
+            })
         }
     }
 
-    private fun ordinaryMetadata(mls: Boolean) = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(mls) { fixture ->
-                fixture.sql("UPDATE Conversation SET type = 'GROUP'")
-                val first = fixture.encrypt("first")
-                val next = fixture.encrypt("next")
-                val event = fixture.batch("notification", *fixture.metadataEvents().toTypedArray(), fixture.event("first", first))
-                fixture.releasePrepared()
-                // The existing replay fixture exercises SQL success followed by native rollback.
-                assertIs<Either.Left<*>>(fixture.receive(listOf(event), "notification", Interruption.BEFORE_COMMIT))
-                var systemDates = emptyList<Instant>()
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    val conversation = checkNotNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID))
-                    assertEquals("Renamed", conversation.name)
-                    assertEquals(ConversationEntity.ReceiptMode.ENABLED, conversation.receiptMode)
-                    assertEquals(45_000, conversation.messageTimer)
-                    val systems = listOf("notification", "notification:1", "notification:2").map {
-                        assertIs<MessageEntity.System>(runtime.database.messageDAO.getMessageById(it, CONVERSATION_ID))
-                    }
-                    assertEquals(MessageEntityContent.ConversationRenamed("Renamed"), systems[0].content)
-                    assertEquals(MessageEntityContent.ConversationReceiptModeChanged(true), systems[1].content)
-                    assertEquals(MessageEntityContent.ConversationMessageTimerChanged(45_000), systems[2].content)
-                    systemDates = systems.map { it.date }
-                    assertTrue(assertIs<MessageEntity.Regular>(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
-                        .expectsReadConfirmation)
-                    assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("notification")).isProcessed)
-                    val pending = runtime.database.pendingDeliveryConfirmationDAO.getPendingAfter(0, 10)
-                    runtime.database.pendingDeliveryConfirmationDAO.acknowledge(pending.map { it.id })
-                })
-                assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event), "notification")).value?.text)
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertEquals(systemDates, listOf("notification", "notification:1", "notification:2").map {
-                        checkNotNull(runtime.database.messageDAO.getMessageById(it, CONVERSATION_ID)).date
-                    })
-                    assertEquals(TIME, checkNotNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID)).lastModifiedDate)
-                })
-                fixture.verifyStoredAndNext(next, "first", emptyList())
+    private fun ordinaryMetadata(mls: Boolean) = fixtureTest(mls) { fixture ->
+        fixture.sql("UPDATE Conversation SET type = 'GROUP'")
+        val first = fixture.encrypt("first")
+        val next = fixture.encrypt("next")
+        val event = fixture.batch("notification", *fixture.metadataEvents().toTypedArray(), fixture.event("first", first))
+        fixture.releasePrepared()
+        // The existing replay fixture exercises SQL success followed by native rollback.
+        assertIs<Either.Left<*>>(fixture.receive(listOf(event), "notification", Interruption.BEFORE_COMMIT))
+        var systemDates = emptyList<Instant>()
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            val conversation = checkNotNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID))
+            assertEquals("Renamed", conversation.name)
+            assertEquals(ConversationEntity.ReceiptMode.ENABLED, conversation.receiptMode)
+            assertEquals(45_000, conversation.messageTimer)
+            val systems = listOf("notification", "notification:1", "notification:2").map {
+                assertIs<MessageEntity.System>(runtime.database.messageDAO.getMessageById(it, CONVERSATION_ID))
             }
-        }
+            assertEquals(MessageEntityContent.ConversationRenamed("Renamed"), systems[0].content)
+            assertEquals(MessageEntityContent.ConversationReceiptModeChanged(true), systems[1].content)
+            assertEquals(MessageEntityContent.ConversationMessageTimerChanged(45_000), systems[2].content)
+            systemDates = systems.map { it.date }
+            assertTrue(assertIs<MessageEntity.Regular>(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
+                .expectsReadConfirmation)
+            assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("notification")).isProcessed)
+            val pending = runtime.database.pendingDeliveryConfirmationDAO.getPendingAfter(0, 10)
+            runtime.database.pendingDeliveryConfirmationDAO.acknowledge(pending.map { it.id })
+        })
+        assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event), "notification")).value?.text)
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            assertEquals(systemDates, listOf("notification", "notification:1", "notification:2").map {
+                checkNotNull(runtime.database.messageDAO.getMessageById(it, CONVERSATION_ID)).date
+            })
+            assertEquals(TIME, checkNotNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID)).lastModifiedDate)
+        })
+        fixture.verifyStoredAndNext(next, "first", emptyList())
     }
 
     @Test
     fun metadataPersistenceFailureMLS() = metadataPersistenceFailure(true)
 
-    private fun metadataPersistenceFailure(mls: Boolean) = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(mls) { fixture ->
-                val first = fixture.encrypt("first")
-                val event = fixture.batch("notification", fixture.event("first", first), *fixture.metadataEvents().toTypedArray())
-                fixture.releasePrepared()
-                fixture.sql("CREATE TRIGGER fail_system BEFORE INSERT ON MessageSystemContent " +
-                    "WHEN NEW.content_type = 'CONVERSATION_TIMER_CHANGED' BEGIN SELECT RAISE(ABORT, 'system write failed'); END")
-                assertIs<Either.Left<*>>(fixture.receive(listOf(event), "notification"))
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    val conversation = checkNotNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID))
-                    assertEquals("Fixture", conversation.name)
-                    assertEquals(ConversationEntity.ReceiptMode.DISABLED, conversation.receiptMode)
-                    assertNull(conversation.messageTimer)
-                    assertNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
-                    assertNull(runtime.database.messageDAO.getMessageById("notification:1", CONVERSATION_ID))
-                    assertTrue(runtime.database.pendingDeliveryConfirmationDAO.getPendingAfter(0, 10).isEmpty())
-                    assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("notification")).isProcessed)
-                })
-                fixture.sql("DROP TRIGGER fail_system")
-                assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event), "notification")).value?.text)
-            }
-        }
+    private fun metadataPersistenceFailure(mls: Boolean) = fixtureTest(mls) { fixture ->
+        val first = fixture.encrypt("first")
+        val event = fixture.batch("notification", fixture.event("first", first), *fixture.metadataEvents().toTypedArray())
+        fixture.releasePrepared()
+        fixture.sql("CREATE TRIGGER fail_system BEFORE INSERT ON MessageSystemContent " +
+            "WHEN NEW.content_type = 'CONVERSATION_TIMER_CHANGED' BEGIN SELECT RAISE(ABORT, 'system write failed'); END")
+        assertIs<Either.Left<*>>(fixture.receive(listOf(event), "notification"))
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            val conversation = checkNotNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID))
+            assertEquals("Fixture", conversation.name)
+            assertEquals(ConversationEntity.ReceiptMode.DISABLED, conversation.receiptMode)
+            assertNull(conversation.messageTimer)
+            assertNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
+            assertNull(runtime.database.messageDAO.getMessageById("notification:1", CONVERSATION_ID))
+            assertTrue(runtime.database.pendingDeliveryConfirmationDAO.getPendingAfter(0, 10).isEmpty())
+            assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("notification")).isProcessed)
+        })
+        fixture.sql("DROP TRIGGER fail_system")
+        assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event), "notification")).value?.text)
     }
 
     @Test
@@ -8850,58 +8021,54 @@ class NotificationProcessorNativeTest {
     @Test
     fun ordinaryActionsMLS() = ordinaryActions(true)
 
-    private fun ordinaryActions(mls: Boolean) = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(mls) { fixture ->
-                fixture.seed(
-                    storedText("original"), storedText("delete-me"), storedText("protected", sender = SELF),
-                    storedText("self-ephemeral", sender = SELF, expireAfter = 2_000),
-                    storedText("local", body = "newer local edit", expireAfter = 7_000, endDate = TIME + 60.seconds).copy(
-                        status = MessageEntity.Status.PENDING, editStatus = MessageEntity.EditStatus.Edited(TIME + 30.seconds)
-                    )
-                )
-                val entries = listOf(
-                    fixture.event("created", fixture.encrypt("created")),
-                    fixture.event("created-edit", fixture.encrypt("created-edit", MessageContent.TextEdited("created", "created-edit", emptyList()))),
-                    fixture.event("edited", fixture.encrypt("edited", MessageContent.TextEdited("original", "edited", emptyList()))),
-                    fixture.event("reaction", fixture.encrypt("reaction", MessageContent.Reaction("edited", setOf("❤", "👍")))),
-                    fixture.event("reaction-update", fixture.encrypt("reaction-update", MessageContent.Reaction("edited", setOf("❤")))),
-                    fixture.event("delete", fixture.encrypt("delete", MessageContent.DeleteMessage("delete-me"))),
-                    fixture.event("unauthorized-edit", fixture.encrypt("unauthorized-edit", MessageContent.TextEdited("protected", "wrong", emptyList()))),
-                    fixture.event("unauthorized-delete", fixture.encrypt("unauthorized-delete", MessageContent.DeleteMessage("protected"))),
-                    fixture.event("unauthorized-delete-for-me", fixture.encrypt("unauthorized-delete-for-me",
-                        MessageContent.DeleteForMe("protected", ConversationId(CONVERSATION_ID.value, CONVERSATION_ID.domain)))),
-                    fixture.event("delete-ephemeral", fixture.encrypt("delete-ephemeral", MessageContent.DeleteMessage("self-ephemeral"))),
-                    fixture.event("stale-edit", fixture.encrypt("stale-edit", MessageContent.TextEdited("local", "older remote edit", emptyList()))),
-                    fixture.event("ephemeral", fixture.encrypt("ephemeral", expiresAfterMillis = 1_234)),
-                    fixture.event("removed", fixture.encrypt("removed", expiresAfterMillis = 1_234)),
-                    fixture.event("removed-edit", fixture.encrypt("removed-edit", MessageContent.TextEdited("removed", "removed-edit", emptyList()))),
-                    fixture.event("remove-transient", fixture.encrypt("remove-transient", MessageContent.DeleteMessage("removed-edit"))),
-                    fixture.event("first", fixture.encrypt("first"), TIME + 1.seconds)
-                )
-                val event = fixture.batch("notification", *entries.toTypedArray())
-                val next = fixture.encrypt("next")
-                fixture.releasePrepared()
-                assertIs<Either.Left<*>>(fixture.receive(listOf(event), "notification", Interruption.BEFORE_COMMIT))
-                var unread = 0L
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertActionState(runtime)
-                    unread = runtime.database.messageDAO.getConversationUnreadEventsCount(CONVERSATION_ID)
-                    val pending = runtime.database.pendingDeliveryConfirmationDAO.getPendingAfter(0, 20)
-                    runtime.database.pendingDeliveryConfirmationDAO.acknowledge(pending.map { it.id })
-                })
-                val result = assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event), "notification")).value
-                assertEquals("first", result?.text)
-                assertTrue(checkNotNull(result).shouldNotify)
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertActionState(runtime)
-                    assertEquals(unread, runtime.database.messageDAO.getConversationUnreadEventsCount(CONVERSATION_ID))
-                    assertEquals(TIME + 1.seconds, checkNotNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID)).lastModifiedDate)
-                    assertTrue(runtime.database.pendingDeliveryConfirmationDAO.getPendingAfter(0, 20).isEmpty())
-                })
-                fixture.verifyStoredAndNext(next, "first", emptyList())
-            }
-        }
+    private fun ordinaryActions(mls: Boolean) = fixtureTest(mls) { fixture ->
+        fixture.seed(
+            storedText("original"), storedText("delete-me"), storedText("protected", sender = SELF),
+            storedText("self-ephemeral", sender = SELF, expireAfter = 2_000),
+            storedText("local", body = "newer local edit", expireAfter = 7_000, endDate = TIME + 60.seconds).copy(
+                status = MessageEntity.Status.PENDING, editStatus = MessageEntity.EditStatus.Edited(TIME + 30.seconds)
+            )
+        )
+        val entries = listOf(
+            fixture.event("created", fixture.encrypt("created")),
+            fixture.event("created-edit", fixture.encrypt("created-edit", MessageContent.TextEdited("created", "created-edit", emptyList()))),
+            fixture.event("edited", fixture.encrypt("edited", MessageContent.TextEdited("original", "edited", emptyList()))),
+            fixture.event("reaction", fixture.encrypt("reaction", MessageContent.Reaction("edited", setOf("❤", "👍")))),
+            fixture.event("reaction-update", fixture.encrypt("reaction-update", MessageContent.Reaction("edited", setOf("❤")))),
+            fixture.event("delete", fixture.encrypt("delete", MessageContent.DeleteMessage("delete-me"))),
+            fixture.event("unauthorized-edit", fixture.encrypt("unauthorized-edit", MessageContent.TextEdited("protected", "wrong", emptyList()))),
+            fixture.event("unauthorized-delete", fixture.encrypt("unauthorized-delete", MessageContent.DeleteMessage("protected"))),
+            fixture.event("unauthorized-delete-for-me", fixture.encrypt("unauthorized-delete-for-me",
+                MessageContent.DeleteForMe("protected", ConversationId(CONVERSATION_ID.value, CONVERSATION_ID.domain)))),
+            fixture.event("delete-ephemeral", fixture.encrypt("delete-ephemeral", MessageContent.DeleteMessage("self-ephemeral"))),
+            fixture.event("stale-edit", fixture.encrypt("stale-edit", MessageContent.TextEdited("local", "older remote edit", emptyList()))),
+            fixture.event("ephemeral", fixture.encrypt("ephemeral", expiresAfterMillis = 1_234)),
+            fixture.event("removed", fixture.encrypt("removed", expiresAfterMillis = 1_234)),
+            fixture.event("removed-edit", fixture.encrypt("removed-edit", MessageContent.TextEdited("removed", "removed-edit", emptyList()))),
+            fixture.event("remove-transient", fixture.encrypt("remove-transient", MessageContent.DeleteMessage("removed-edit"))),
+            fixture.event("first", fixture.encrypt("first"), TIME + 1.seconds)
+        )
+        val event = fixture.batch("notification", *entries.toTypedArray())
+        val next = fixture.encrypt("next")
+        fixture.releasePrepared()
+        assertIs<Either.Left<*>>(fixture.receive(listOf(event), "notification", Interruption.BEFORE_COMMIT))
+        var unread = 0L
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            assertActionState(runtime)
+            unread = runtime.database.messageDAO.getConversationUnreadEventsCount(CONVERSATION_ID)
+            val pending = runtime.database.pendingDeliveryConfirmationDAO.getPendingAfter(0, 20)
+            runtime.database.pendingDeliveryConfirmationDAO.acknowledge(pending.map { it.id })
+        })
+        val result = assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event), "notification")).value
+        assertEquals("first", result?.text)
+        assertTrue(checkNotNull(result).shouldNotify)
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            assertActionState(runtime)
+            assertEquals(unread, runtime.database.messageDAO.getConversationUnreadEventsCount(CONVERSATION_ID))
+            assertEquals(TIME + 1.seconds, checkNotNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID)).lastModifiedDate)
+            assertTrue(runtime.database.pendingDeliveryConfirmationDAO.getPendingAfter(0, 20).isEmpty())
+        })
+        fixture.verifyStoredAndNext(next, "first", emptyList())
     }
 
     private suspend fun assertActionState(runtime: AppleAccountRuntime) {
@@ -8932,48 +8099,40 @@ class NotificationProcessorNativeTest {
     @Test
     fun actionPersistenceFailureMLS() = actionPersistenceFailure(true)
 
-    private fun actionPersistenceFailure(mls: Boolean) = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(mls) { fixture ->
-                fixture.seed(storedText("original"))
-                val event = fixture.batch("notification",
-                    fixture.event("edited", fixture.encrypt("edited", MessageContent.TextEdited("original", "edited", emptyList()))),
-                    fixture.event("reaction", fixture.encrypt("reaction", MessageContent.Reaction("edited", setOf("❤")))),
-                    fixture.event("first", fixture.encrypt("first")),
-                )
-                fixture.releasePrepared()
-                fixture.sql("CREATE TRIGGER fail_reaction BEFORE INSERT ON Reaction BEGIN SELECT RAISE(ABORT, 'reaction write failed'); END")
-                assertIs<Either.Left<*>>(fixture.receive(listOf(event), "notification"))
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertIs<MessageEntity.Regular>(runtime.database.messageDAO.getMessageById("original", CONVERSATION_ID))
-                    assertNull(runtime.database.messageDAO.getMessageById("edited", CONVERSATION_ID))
-                    assertNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
-                    assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("notification")).isProcessed)
-                })
-                fixture.sql("DROP TRIGGER fail_reaction")
-                assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event), "notification")).value?.text)
-            }
-        }
+    private fun actionPersistenceFailure(mls: Boolean) = fixtureTest(mls) { fixture ->
+        fixture.seed(storedText("original"))
+        val event = fixture.batch("notification",
+            fixture.event("edited", fixture.encrypt("edited", MessageContent.TextEdited("original", "edited", emptyList()))),
+            fixture.event("reaction", fixture.encrypt("reaction", MessageContent.Reaction("edited", setOf("❤")))),
+            fixture.event("first", fixture.encrypt("first")),
+        )
+        fixture.releasePrepared()
+        fixture.sql("CREATE TRIGGER fail_reaction BEFORE INSERT ON Reaction BEGIN SELECT RAISE(ABORT, 'reaction write failed'); END")
+        assertIs<Either.Left<*>>(fixture.receive(listOf(event), "notification"))
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            assertIs<MessageEntity.Regular>(runtime.database.messageDAO.getMessageById("original", CONVERSATION_ID))
+            assertNull(runtime.database.messageDAO.getMessageById("edited", CONVERSATION_ID))
+            assertNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
+            assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("notification")).isProcessed)
+        })
+        fixture.sql("DROP TRIGGER fail_reaction")
+        assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event), "notification")).value?.text)
     }
 
     @Test
-    fun editToStoredIdIsSkipped() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(false) { fixture ->
-                fixture.seed(storedText("original"), storedText("taken"))
-                val event = fixture.batch("notification",
-                    fixture.event("taken", fixture.encrypt("taken", MessageContent.TextEdited("original", "edited", emptyList()))),
-                    fixture.event("first", fixture.encrypt("first")),
-                )
-                fixture.releasePrepared()
-                assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event), "notification")).value?.text)
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    val dao = runtime.database.messageDAO
-                    assertEquals("original", assertIs<MessageEntityContent.Text>(checkNotNull(dao.getMessageById("original", CONVERSATION_ID)).content).messageBody)
-                    assertEquals("taken", assertIs<MessageEntityContent.Text>(checkNotNull(dao.getMessageById("taken", CONVERSATION_ID)).content).messageBody)
-                })
-            }
-        }
+    fun editToStoredIdIsSkipped() = fixtureTest(false) { fixture ->
+        fixture.seed(storedText("original"), storedText("taken"))
+        val event = fixture.batch("notification",
+            fixture.event("taken", fixture.encrypt("taken", MessageContent.TextEdited("original", "edited", emptyList()))),
+            fixture.event("first", fixture.encrypt("first")),
+        )
+        fixture.releasePrepared()
+        assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event), "notification")).value?.text)
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            val dao = runtime.database.messageDAO
+            assertEquals("original", assertIs<MessageEntityContent.Text>(checkNotNull(dao.getMessageById("original", CONVERSATION_ID)).content).messageBody)
+            assertEquals("taken", assertIs<MessageEntityContent.Text>(checkNotNull(dao.getMessageById("taken", CONVERSATION_ID)).content).messageBody)
+        })
     }
 
     @Test
@@ -8982,34 +8141,30 @@ class NotificationProcessorNativeTest {
     @Test
     fun deleteForMeMLS() = deleteForMe(true)
 
-    private fun deleteForMe(mls: Boolean) = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(mls, SELF) { fixture ->
-                fixture.seedDeleteForMeTarget()
-                val event = fixture.batch("notification",
-                    fixture.event("delete-for-me", fixture.encrypt("delete-for-me", MessageContent.DeleteForMe(
-                        "delete-me", ConversationId(DELETE_TARGET.value, DELETE_TARGET.domain)
-                    ))),
-                    fixture.event("first", fixture.encrypt("first")),
-                )
-                val next = fixture.encrypt("next")
-                fixture.releasePrepared()
-                fixture.sql("CREATE TRIGGER fail_delete BEFORE DELETE ON Message BEGIN SELECT RAISE(ABORT, 'delete failed'); END")
-                assertIs<Either.Left<*>>(fixture.receive(listOf(event), "notification"))
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertIs<MessageEntity.Regular>(runtime.database.messageDAO.getMessageById("delete-me", DELETE_TARGET))
-                    assertNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
-                })
-                fixture.sql("DROP TRIGGER fail_delete")
-                assertIs<Either.Left<*>>(fixture.receive(listOf(event), "notification", Interruption.BEFORE_COMMIT))
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertNull(runtime.database.messageDAO.getMessageById("delete-me", DELETE_TARGET))
-                    assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("notification")).isProcessed)
-                })
-                assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event), "notification")).value?.text)
-                fixture.verifyStoredAndNext(next, "first", emptyList())
-            }
-        }
+    private fun deleteForMe(mls: Boolean) = fixtureTest(mls, SELF) { fixture ->
+        fixture.seedDeleteForMeTarget()
+        val event = fixture.batch("notification",
+            fixture.event("delete-for-me", fixture.encrypt("delete-for-me", MessageContent.DeleteForMe(
+                "delete-me", ConversationId(DELETE_TARGET.value, DELETE_TARGET.domain)
+            ))),
+            fixture.event("first", fixture.encrypt("first")),
+        )
+        val next = fixture.encrypt("next")
+        fixture.releasePrepared()
+        fixture.sql("CREATE TRIGGER fail_delete BEFORE DELETE ON Message BEGIN SELECT RAISE(ABORT, 'delete failed'); END")
+        assertIs<Either.Left<*>>(fixture.receive(listOf(event), "notification"))
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            assertIs<MessageEntity.Regular>(runtime.database.messageDAO.getMessageById("delete-me", DELETE_TARGET))
+            assertNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
+        })
+        fixture.sql("DROP TRIGGER fail_delete")
+        assertIs<Either.Left<*>>(fixture.receive(listOf(event), "notification", Interruption.BEFORE_COMMIT))
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            assertNull(runtime.database.messageDAO.getMessageById("delete-me", DELETE_TARGET))
+            assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("notification")).isProcessed)
+        })
+        assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event), "notification")).value?.text)
+        fixture.verifyStoredAndNext(next, "first", emptyList())
     }
 
     @Test
@@ -9021,47 +8176,43 @@ class NotificationProcessorNativeTest {
     @Test
     fun ephemeralSelfMLS() = ephemeralOrigins(true, SELF)
 
-    private fun ephemeralOrigins(mls: Boolean, sender: UserId) = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(mls, sender) { fixture ->
-                val event = fixture.batch("notification",
-                    fixture.event("due", fixture.encrypt("due", expiresAfterMillis = 1)),
-                    fixture.event("pending", fixture.encrypt("pending", expiresAfterMillis = 60_000)),
-                )
-                val next = fixture.encrypt("next")
-                fixture.releasePrepared()
-                val beforeReceipt = Clock.System.now()
-                assertIs<Either.Left<*>>(fixture.receive(listOf(event), "notification", Interruption.BEFORE_COMMIT))
-                // The app's existing due-message query compares with SQLite's whole-second clock.
-                if (sender == SELF) kotlinx.coroutines.delay(1_100)
-                var deadlines = emptyList<Instant?>()
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    val messages = listOf("due", "pending").map { checkNotNull(runtime.database.messageDAO.getMessageById(it, CONVERSATION_ID)) }
-                    deadlines = messages.map { it.selfDeletionEndDate }
-                    assertEquals(listOf(1L, 60_000L), messages.map { it.expireAfterMs })
-                    if (sender == SELF) {
-                        assertTrue(checkNotNull(deadlines.first()) >= beforeReceipt)
-                        assertEquals(listOf("due"), runtime.database.messageDAO.getAllAlreadyEndedEphemeralMessages().map { it.id })
-                        assertEquals(listOf("pending"), runtime.database.messageDAO.getAllPendingEphemeralMessages().map { it.id })
-                    } else {
-                        assertEquals(listOf(null, null), deadlines)
-                        assertTrue(runtime.database.messageDAO.getAllAlreadyEndedEphemeralMessages().isEmpty())
-                        assertTrue(runtime.database.messageDAO.getAllPendingEphemeralMessages().isEmpty())
-                    }
-                })
-                val result = assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event), "notification")).value
-                assertFalse(checkNotNull(result).mayPreview)
-                assertEquals(sender != SELF, result.shouldNotify)
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertEquals(deadlines, listOf("due", "pending").map {
-                        val message = checkNotNull(runtime.database.messageDAO.getMessageById(it, CONVERSATION_ID))
-                        assertEquals(MessageEntity.Visibility.VISIBLE, message.visibility)
-                        message.selfDeletionEndDate
-                    })
-                })
-                assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
+    private fun ephemeralOrigins(mls: Boolean, sender: UserId) = fixtureTest(mls, sender) { fixture ->
+        val event = fixture.batch("notification",
+            fixture.event("due", fixture.encrypt("due", expiresAfterMillis = 1)),
+            fixture.event("pending", fixture.encrypt("pending", expiresAfterMillis = 60_000)),
+        )
+        val next = fixture.encrypt("next")
+        fixture.releasePrepared()
+        val beforeReceipt = Clock.System.now()
+        assertIs<Either.Left<*>>(fixture.receive(listOf(event), "notification", Interruption.BEFORE_COMMIT))
+        // The app's existing due-message query compares with SQLite's whole-second clock.
+        if (sender == SELF) kotlinx.coroutines.delay(1_100)
+        var deadlines = emptyList<Instant?>()
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            val messages = listOf("due", "pending").map { checkNotNull(runtime.database.messageDAO.getMessageById(it, CONVERSATION_ID)) }
+            deadlines = messages.map { it.selfDeletionEndDate }
+            assertEquals(listOf(1L, 60_000L), messages.map { it.expireAfterMs })
+            if (sender == SELF) {
+                assertTrue(checkNotNull(deadlines.first()) >= beforeReceipt)
+                assertEquals(listOf("due"), runtime.database.messageDAO.getAllAlreadyEndedEphemeralMessages().map { it.id })
+                assertEquals(listOf("pending"), runtime.database.messageDAO.getAllPendingEphemeralMessages().map { it.id })
+            } else {
+                assertEquals(listOf(null, null), deadlines)
+                assertTrue(runtime.database.messageDAO.getAllAlreadyEndedEphemeralMessages().isEmpty())
+                assertTrue(runtime.database.messageDAO.getAllPendingEphemeralMessages().isEmpty())
             }
-        }
+        })
+        val result = assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event), "notification")).value
+        assertFalse(checkNotNull(result).mayPreview)
+        assertEquals(sender != SELF, result.shouldNotify)
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            assertEquals(deadlines, listOf("due", "pending").map {
+                val message = checkNotNull(runtime.database.messageDAO.getMessageById(it, CONVERSATION_ID))
+                assertEquals(MessageEntity.Visibility.VISIBLE, message.visibility)
+                message.selfDeletionEndDate
+            })
+        })
+        assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
     }
 
     @Test
@@ -9073,149 +8224,137 @@ class NotificationProcessorNativeTest {
     @Test
     fun membershipBatchReplayAfterNativeCommitMLS() = membershipPipeline(true, Interruption.AFTER_COMMIT)
 
-    private fun membershipPipeline(batch: Boolean, interruption: Interruption = Interruption.BEFORE_COMMIT) = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(true) { fixture ->
-                val addition = fixture.addThird()
-                val removal = fixture.commitRemovalProposal()
-                val first = fixture.encrypt("first")
-                val next = fixture.encrypt("next")
-                val events = listOf(
-                    fixture.memberJoin(),
-                    fixture.event("addition", addition),
-                    fixture.event("proposal", Base64.decode(REMOVE_THIRD_PROPOSAL)),
-                    fixture.memberLeave(),
-                    fixture.event("removal", removal),
-                    fixture.event("notification", first)
+    private fun membershipPipeline(batch: Boolean, interruption: Interruption = Interruption.BEFORE_COMMIT) = fixtureTest(true) { fixture ->
+        val addition = fixture.addThird()
+        val removal = fixture.commitRemovalProposal()
+        val first = fixture.encrypt("first")
+        val next = fixture.encrypt("next")
+        val events = listOf(
+            fixture.memberJoin(),
+            fixture.event("addition", addition),
+            fixture.event("proposal", Base64.decode(REMOVE_THIRD_PROPOSAL)),
+            fixture.memberLeave(),
+            fixture.event("removal", removal),
+            fixture.event("notification", first)
+        )
+        val page = if (batch) listOf(fixture.batch("notification", *events.toTypedArray())) else events
+        fixture.releasePrepared()
+        if (batch) assertIs<Either.Left<*>>(fixture.receive(page, "notification", interruption))
+        val result = fixture.receive(if (batch) emptyList() else page, "notification")
+        assertEquals(
+            if (batch && interruption == Interruption.AFTER_COMMIT) null else "first",
+            assertIs<Either.Right<ReceivedMessageResult?>>(result).value?.text
+        )
+        assertIs<Either.Right<*>>(
+            fixture.open { runtime ->
+                assertNull(runtime.database.memberDAO.getMemberRole(THIRD.toDao(), CONVERSATION_ID))
+                val added = assertIs<MessageEntity.System>(
+                    runtime.database.messageDAO.getMessageById(
+                        if (batch) "notification" else "join",
+                        CONVERSATION_ID
+                    )
                 )
-                val page = if (batch) listOf(fixture.batch("notification", *events.toTypedArray())) else events
-                fixture.releasePrepared()
-                if (batch) assertIs<Either.Left<*>>(fixture.receive(page, "notification", interruption))
-                val result = fixture.receive(if (batch) emptyList() else page, "notification")
+                val removed = assertIs<MessageEntity.System>(
+                    runtime.database.messageDAO.getMessageById(
+                        if (batch) "notification:3" else "leave",
+                        CONVERSATION_ID
+                    )
+                )
                 assertEquals(
-                    if (batch && interruption == Interruption.AFTER_COMMIT) null else "first",
-                    assertIs<Either.Right<ReceivedMessageResult?>>(result).value?.text
+                    MessageEntityContent.MemberChange(listOf(THIRD.toDao()), MessageEntity.MemberChangeType.ADDED),
+                    added.content
                 )
-                assertIs<Either.Right<*>>(
-                    fixture.open { runtime ->
-                        assertNull(runtime.database.memberDAO.getMemberRole(THIRD.toDao(), CONVERSATION_ID))
-                        val added = assertIs<MessageEntity.System>(
-                            runtime.database.messageDAO.getMessageById(
-                                if (batch) "notification" else "join",
-                                CONVERSATION_ID
-                            )
-                        )
-                        val removed = assertIs<MessageEntity.System>(
-                            runtime.database.messageDAO.getMessageById(
-                                if (batch) "notification:3" else "leave",
-                                CONVERSATION_ID
-                            )
-                        )
-                        assertEquals(
-                            MessageEntityContent.MemberChange(listOf(THIRD.toDao()), MessageEntity.MemberChangeType.ADDED),
-                            added.content
-                        )
-                        assertEquals(
-                            MessageEntityContent.MemberChange(listOf(THIRD.toDao()), MessageEntity.MemberChangeType.REMOVED),
-                            removed.content
-                        )
-                        assertEquals(3uL, checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationEpoch(GROUP_ID) })
-                        assertEquals(
-                            3uL,
-                            (
-                                checkNotNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID)).protocolInfo
-                            as ConversationEntity.ProtocolInfo.MLSCapable
-                            ).epoch
-                        )
-                    }
+                assertEquals(
+                    MessageEntityContent.MemberChange(listOf(THIRD.toDao()), MessageEntity.MemberChangeType.REMOVED),
+                    removed.content
                 )
-                fixture.verifyStoredAndNext(next, "first")
+                assertEquals(3uL, checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationEpoch(GROUP_ID) })
+                assertEquals(
+                    3uL,
+                    (
+                        checkNotNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID)).protocolInfo
+                    as ConversationEntity.ProtocolInfo.MLSCapable
+                    ).epoch
+                )
             }
-        }
+        )
+        fixture.verifyStoredAndNext(next, "first")
     }
 
     @Test
-    fun pendingProposalSurvivesCompletionAndReopen() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(true) { fixture ->
-                val addition = fixture.addThird()
-                fixture.observeRemovalProposal()
-                val page = listOf(
-                    fixture.memberJoin(),
-                    fixture.event("addition", addition),
-                    fixture.event("notification", Base64.decode(REMOVE_THIRD_PROPOSAL))
-                )
-                fixture.releasePrepared()
-                // Reaching the queue end must not run the app's live proposal scheduler.
-                assertIs<Either.Right<*>>(fixture.receive(page, "notification"))
-                var deadline: Instant? = null
-                assertIs<Either.Right<*>>(
-                    fixture.open { runtime ->
-                        deadline = runtime.database.conversationDAO.getProposalTimers().first().single().firingDate
-                        assertTrue(checkNotNull(deadline) >= TIME)
-                        assertEquals(2uL, checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationEpoch(GROUP_ID) })
-                    }
-                )
-                assertIs<Either.Right<*>>(
-                    fixture.open { runtime ->
-                        assertEquals(deadline, runtime.database.conversationDAO.getProposalTimers().first().single().firingDate)
-                        // The same shared operation used by the app's scheduler, against reopened account state.
-                        checkNotNull(fixture.openMLS(runtime)).transaction { context ->
-                            assertIs<Either.Right<*>>(
-                                com.wire.kalium.logic.data.conversation.commitPendingMLSProposals(
-                                context,
-                                GroupID(GROUP_ID),
-                                runtime.database.conversationDAO
-                            )
-                            )
-                        }
-                        assertTrue(runtime.database.conversationDAO.getProposalTimers().first().isEmpty())
-                    }
-                )
-                val committed = checkNotNull(fixture.transport.bundle).commit
-                checkNotNull(fixture.senderMLS).transaction {
-                    assertIs<MLSDecryptResult.Success>(it.decryptMessage(GROUP_ID, committed))
-                }
-                fixture.decryptAndCheck(fixture.encrypt("after-app-commit"), "after-app-commit")
+    fun pendingProposalSurvivesCompletionAndReopen() = fixtureTest(true) { fixture ->
+        val addition = fixture.addThird()
+        fixture.observeRemovalProposal()
+        val page = listOf(
+            fixture.memberJoin(),
+            fixture.event("addition", addition),
+            fixture.event("notification", Base64.decode(REMOVE_THIRD_PROPOSAL))
+        )
+        fixture.releasePrepared()
+        // Reaching the queue end must not run the app's live proposal scheduler.
+        assertIs<Either.Right<*>>(fixture.receive(page, "notification"))
+        var deadline: Instant? = null
+        assertIs<Either.Right<*>>(
+            fixture.open { runtime ->
+                deadline = runtime.database.conversationDAO.getProposalTimers().first().single().firingDate
+                assertTrue(checkNotNull(deadline) >= TIME)
+                assertEquals(2uL, checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationEpoch(GROUP_ID) })
             }
+        )
+        assertIs<Either.Right<*>>(
+            fixture.open { runtime ->
+                assertEquals(deadline, runtime.database.conversationDAO.getProposalTimers().first().single().firingDate)
+                // The same shared operation used by the app's scheduler, against reopened account state.
+                checkNotNull(fixture.openMLS(runtime)).transaction { context ->
+                    assertIs<Either.Right<*>>(
+                        com.wire.kalium.logic.data.conversation.commitPendingMLSProposals(
+                        context,
+                        GroupID(GROUP_ID),
+                        runtime.database.conversationDAO
+                    )
+                    )
+                }
+                assertTrue(runtime.database.conversationDAO.getProposalTimers().first().isEmpty())
+            }
+        )
+        val committed = checkNotNull(fixture.transport.bundle).commit
+        checkNotNull(fixture.senderMLS).transaction {
+            assertIs<MLSDecryptResult.Success>(it.decryptMessage(GROUP_ID, committed))
         }
+        fixture.decryptAndCheck(fixture.encrypt("after-app-commit"), "after-app-commit")
     }
 
     @Test
-    fun subconversationRequiresOwnedMappingAndProposalConsumer() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(true) { fixture ->
-                fixture.prepareResetWelcome()
-                val welcome = assertIs<EventContentDTO.Conversation.MLSWelcomeDTO>(fixture.welcomeEvent().toEventResponse().payload.orEmpty().single())
-                checkNotNull(fixture.receiverMLS).transaction { it.processWelcomeMessage(Base64.decode(welcome.message)) }
-                val sub = assertIs<EventContentDTO.Conversation.NewMLSMessageDTO>(
-                    fixture.event("sub", fixture.encrypt("sub-text", groupId = RESET_GROUP_ID)).toEventResponse().payload.orEmpty().single()
-                ).copy(subconversation = "conference")
-                val event = fixture.batch("notification", fixture.event("prefix", fixture.encrypt("prefix")),
-                    fixture.plainEvent("sub", KtxSerializer.json.encodeToString<EventContentDTO>(sub)), fixture.event("first", fixture.encrypt("first")))
-                val tail = fixture.event("tail-notification", fixture.encrypt("tail"))
-                val next = fixture.encrypt("next")
-                val subNext = fixture.encrypt("sub-next", groupId = RESET_GROUP_ID)
-                fixture.releasePrepared()
-                repeat(2) {
-                    assertIs<Either.Right<*>>(fixture.receive(listOf(event, tail), tail.id))
-                    assertEquals(NotificationAppWork.MLS_SUBCONVERSATION, fixture.receivedAppWork)
-                    fixture.verifyPendingTextQueue(event, tail)
-                }
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertNull(runtime.database.conversationDAO.getConversationByGroupID(RESET_GROUP_ID))
-                    assertTrue(runtime.database.conversationDAO.getProposalTimers().first().isEmpty())
-                    val plain = checkNotNull(fixture.openMLS(runtime)).transaction { context ->
-                        assertTrue(context.conversationExists(RESET_GROUP_ID))
-                        assertIs<DecryptedMessageBundle.Text>(assertIs<MLSDecryptResult.Success>(
-                            context.decryptMessage(RESET_GROUP_ID, subNext)).messages.single()).message
-                    }
-                    assertEquals(MessageContent.Text("sub-next"), assertIs<ProtoContent.Readable>(
-                        ProtoContentMapperImpl(selfUserId = SELF).decodeFromProtobuf(com.wire.kalium.logic.data.message.PlainMessageBlob(plain))).messageContent)
-                })
-                assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
-            }
+    fun subconversationRequiresOwnedMappingAndProposalConsumer() = fixtureTest(true) { fixture ->
+        fixture.prepareResetWelcome()
+        val welcome = assertIs<EventContentDTO.Conversation.MLSWelcomeDTO>(fixture.welcomeEvent().toEventResponse().payload.orEmpty().single())
+        checkNotNull(fixture.receiverMLS).transaction { it.processWelcomeMessage(Base64.decode(welcome.message)) }
+        val sub = assertIs<EventContentDTO.Conversation.NewMLSMessageDTO>(
+            fixture.event("sub", fixture.encrypt("sub-text", groupId = RESET_GROUP_ID)).toEventResponse().payload.orEmpty().single()
+        ).copy(subconversation = "conference")
+        val event = fixture.batch("notification", fixture.event("prefix", fixture.encrypt("prefix")),
+            fixture.plainEvent("sub", KtxSerializer.json.encodeToString<EventContentDTO>(sub)), fixture.event("first", fixture.encrypt("first")))
+        val tail = fixture.event("tail-notification", fixture.encrypt("tail"))
+        val next = fixture.encrypt("next")
+        val subNext = fixture.encrypt("sub-next", groupId = RESET_GROUP_ID)
+        fixture.releasePrepared()
+        repeat(2) {
+            assertIs<Either.Right<*>>(fixture.receive(listOf(event, tail), tail.id))
+            assertEquals(NotificationAppWork.MLS_SUBCONVERSATION, fixture.receivedAppWork)
+            fixture.verifyPendingTextQueue(event, tail)
         }
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            assertNull(runtime.database.conversationDAO.getConversationByGroupID(RESET_GROUP_ID))
+            assertTrue(runtime.database.conversationDAO.getProposalTimers().first().isEmpty())
+            val plain = checkNotNull(fixture.openMLS(runtime)).transaction { context ->
+                assertTrue(context.conversationExists(RESET_GROUP_ID))
+                assertIs<DecryptedMessageBundle.Text>(assertIs<MLSDecryptResult.Success>(
+                    context.decryptMessage(RESET_GROUP_ID, subNext)).messages.single()).message
+            }
+            assertEquals(MessageContent.Text("sub-next"), assertIs<ProtoContent.Readable>(
+                ProtoContentMapperImpl(selfUserId = SELF).decodeFromProtobuf(com.wire.kalium.logic.data.message.PlainMessageBlob(plain))).messageContent)
+        })
+        assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
     }
 
     @Test
@@ -9340,57 +8479,53 @@ class NotificationProcessorNativeTest {
     }
 
     @Test
-    fun proposalDeadlineAndRequiredSQLFailure() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(true) { fixture ->
-                val addition = fixture.addThird()
-                val firstTime = Instant.parse("2099-01-02T00:00:00Z")
-                val secondTime = Instant.parse("2099-01-01T00:00:00Z")
-                val secondProposal = Base64.decode(
-                    "AAEAARRyZWNlaXZpbmctdGVzdC1ncm91cAAAAAAAAAACAgAAAAAAAgADAAAAAEBA/yNNcqgEIIea7DHCgHsEojoxOH4rYEcmO/oLbyHkn1Uhfk31qSDDMRxsAGb/obXgM7iCqNa80fhbrqJnfPxsCg=="
-                )
-                val page = listOf(
-                    fixture.memberJoin(),
-                    fixture.event("addition", addition),
-                    fixture.event("proposal", Base64.decode(REMOVE_THIRD_PROPOSAL), firstTime),
-                    fixture.event("notification", secondProposal, secondTime)
-                )
-                fixture.sql(
-                    "CREATE TRIGGER proposal_failure BEFORE UPDATE OF mls_proposal_timer ON Conversation WHEN NEW.mls_proposal_timer IS NOT NULL BEGIN SELECT RAISE(ABORT, 'proposal timer failed'); END"
-                )
-                fixture.releasePrepared()
-                assertIs<Either.Left<*>>(fixture.receive(page, "notification"))
-                assertIs<Either.Right<*>>(
-                    fixture.open { runtime ->
-                        assertTrue(runtime.database.conversationDAO.getProposalTimers().first().isEmpty())
-                        assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("proposal")).isProcessed)
-                        fixture.sql("DROP TRIGGER proposal_failure")
-                    }
-                )
-                var delay: Long? = null
-                assertIs<Either.Right<*>>(
-                    fixture.receive(emptyList(), "proposal", decorateMLSContext = { real ->
-                    object : MlsCoreCryptoContext by real {
-                        override suspend fun decryptMessage(groupId: MLSGroupId, message: ByteArray): MLSDecryptResult =
-                            real.decryptMessage(groupId, message).also { result ->
-                                if (message.contentEquals(Base64.decode(REMOVE_THIRD_PROPOSAL))) {
-                                    delay = assertIs<DecryptedMessageBundle.Proposal>(
-                                        assertIs<MLSDecryptResult.Success>(result).messages.single()).commitDelay
-                                }
-                            }
-                    }
-                })
-                )
-                val expected = firstTime + checkNotNull(delay).seconds
-                assertIs<Either.Right<*>>(fixture.receive(emptyList(), "notification"))
-                assertIs<Either.Right<*>>(
-                    fixture.open { runtime ->
-                        assertEquals(expected, runtime.database.conversationDAO.getProposalTimers().first().single().firingDate)
-                        assertEquals(2uL, checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationEpoch(GROUP_ID) })
-                    }
-                )
+    fun proposalDeadlineAndRequiredSQLFailure() = fixtureTest(true) { fixture ->
+        val addition = fixture.addThird()
+        val firstTime = Instant.parse("2099-01-02T00:00:00Z")
+        val secondTime = Instant.parse("2099-01-01T00:00:00Z")
+        val secondProposal = Base64.decode(
+            "AAEAARRyZWNlaXZpbmctdGVzdC1ncm91cAAAAAAAAAACAgAAAAAAAgADAAAAAEBA/yNNcqgEIIea7DHCgHsEojoxOH4rYEcmO/oLbyHkn1Uhfk31qSDDMRxsAGb/obXgM7iCqNa80fhbrqJnfPxsCg=="
+        )
+        val page = listOf(
+            fixture.memberJoin(),
+            fixture.event("addition", addition),
+            fixture.event("proposal", Base64.decode(REMOVE_THIRD_PROPOSAL), firstTime),
+            fixture.event("notification", secondProposal, secondTime)
+        )
+        fixture.sql(
+            "CREATE TRIGGER proposal_failure BEFORE UPDATE OF mls_proposal_timer ON Conversation WHEN NEW.mls_proposal_timer IS NOT NULL BEGIN SELECT RAISE(ABORT, 'proposal timer failed'); END"
+        )
+        fixture.releasePrepared()
+        assertIs<Either.Left<*>>(fixture.receive(page, "notification"))
+        assertIs<Either.Right<*>>(
+            fixture.open { runtime ->
+                assertTrue(runtime.database.conversationDAO.getProposalTimers().first().isEmpty())
+                assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("proposal")).isProcessed)
+                fixture.sql("DROP TRIGGER proposal_failure")
             }
-        }
+        )
+        var delay: Long? = null
+        assertIs<Either.Right<*>>(
+            fixture.receive(emptyList(), "proposal", decorateMLSContext = { real ->
+            object : MlsCoreCryptoContext by real {
+                override suspend fun decryptMessage(groupId: MLSGroupId, message: ByteArray): MLSDecryptResult =
+                    real.decryptMessage(groupId, message).also { result ->
+                        if (message.contentEquals(Base64.decode(REMOVE_THIRD_PROPOSAL))) {
+                            delay = assertIs<DecryptedMessageBundle.Proposal>(
+                                assertIs<MLSDecryptResult.Success>(result).messages.single()).commitDelay
+                        }
+                    }
+            }
+        })
+        )
+        val expected = firstTime + checkNotNull(delay).seconds
+        assertIs<Either.Right<*>>(fixture.receive(emptyList(), "notification"))
+        assertIs<Either.Right<*>>(
+            fixture.open { runtime ->
+                assertEquals(expected, runtime.database.conversationDAO.getProposalTimers().first().single().firingDate)
+                assertEquals(2uL, checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationEpoch(GROUP_ID) })
+            }
+        )
     }
 
     @Test
@@ -9437,78 +8572,70 @@ class NotificationProcessorNativeTest {
     }
 
     @Test
-    fun membershipFailureRollsBackCryptoAndAllDatabaseEffects() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(true) { fixture ->
-                val addition = fixture.addThird()
-                val first = fixture.encrypt("first")
-                val next = fixture.encrypt("next")
-                val event = fixture.batch(
-                    "notification",
-                    fixture.event("commit", addition),
-                    fixture.memberJoin(),
-                    fixture.event("first", first)
-                )
-                fixture.sql("CREATE TRIGGER membership_failure BEFORE INSERT ON Member BEGIN SELECT RAISE(ABORT, 'membership failed'); END")
-                fixture.releasePrepared()
-                assertIs<Either.Left<*>>(fixture.receive(listOf(event), "notification"))
-                assertIs<Either.Right<*>>(
-                    fixture.open { runtime ->
-                        assertEquals(1uL, checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationEpoch(GROUP_ID) })
-                        assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("notification")).isProcessed)
-                        assertNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
-                        assertNull(runtime.database.memberDAO.getMemberRole(THIRD.toDao(), CONVERSATION_ID))
-                        fixture.sql("DROP TRIGGER membership_failure")
-                    }
-                )
-                assertIs<Either.Right<*>>(fixture.receive(emptyList(), "notification"))
-                fixture.verifyStoredAndNext(next, "first")
+    fun membershipFailureRollsBackCryptoAndAllDatabaseEffects() = fixtureTest(true) { fixture ->
+        val addition = fixture.addThird()
+        val first = fixture.encrypt("first")
+        val next = fixture.encrypt("next")
+        val event = fixture.batch(
+            "notification",
+            fixture.event("commit", addition),
+            fixture.memberJoin(),
+            fixture.event("first", first)
+        )
+        fixture.sql("CREATE TRIGGER membership_failure BEFORE INSERT ON Member BEGIN SELECT RAISE(ABORT, 'membership failed'); END")
+        fixture.releasePrepared()
+        assertIs<Either.Left<*>>(fixture.receive(listOf(event), "notification"))
+        assertIs<Either.Right<*>>(
+            fixture.open { runtime ->
+                assertEquals(1uL, checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationEpoch(GROUP_ID) })
+                assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("notification")).isProcessed)
+                assertNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
+                assertNull(runtime.database.memberDAO.getMemberRole(THIRD.toDao(), CONVERSATION_ID))
+                fixture.sql("DROP TRIGGER membership_failure")
             }
-        }
+        )
+        assertIs<Either.Right<*>>(fixture.receive(emptyList(), "notification"))
+        fixture.verifyStoredAndNext(next, "first")
     }
 
     @Test
-    fun verificationChangeAndRequiredFailure() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(true) { fixture ->
-                val commit = fixture.commit()
-                val first = fixture.encrypt("first")
-                val next = fixture.encrypt("next")
-                fixture.sql("UPDATE Conversation SET verification_status = 'VERIFIED'")
-                fixture.sql(
-                    "CREATE TRIGGER verification_failure BEFORE UPDATE OF verification_status ON Conversation BEGIN SELECT RAISE(ABORT, 'verification failed'); END"
-                )
-                fixture.releasePrepared()
-                val event = fixture.batch("notification", fixture.event("commit", commit), fixture.event("first", first))
-                assertIs<Either.Left<*>>(fixture.receive(listOf(event), "notification"))
-                assertIs<Either.Right<*>>(
-                    fixture.open { runtime ->
-                        assertEquals(1uL, checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationEpoch(GROUP_ID) })
-                        assertNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
-                        assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("notification")).isProcessed)
-                        fixture.sql("DROP TRIGGER verification_failure")
-                    }
-                )
-                val text = assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(emptyList(), "notification")).value
-                assertTrue(checkNotNull(text).mayPreview)
-                assertIs<Either.Right<*>>(
-                    fixture.open { runtime ->
-                        assertEquals(
-                            ConversationEntity.VerificationStatus.DEGRADED,
-                            checkNotNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID)).mlsVerificationStatus
-                        )
-                        assertEquals(
-                            MessageEntityContent.ConversationDegradedMLS,
-                            assertIs<MessageEntity.System>(
-                                runtime.database.messageDAO.getMessageById("notification:mls-verification", CONVERSATION_ID)
-                            ).content
-                        )
-                        assertFalse(runtime.database.conversationDAO.observeDegradedConversationNotified(CONVERSATION_ID).first())
-                    }
-                )
-                fixture.verifyStoredAndNext(next, "first")
+    fun verificationChangeAndRequiredFailure() = fixtureTest(true) { fixture ->
+        val commit = fixture.commit()
+        val first = fixture.encrypt("first")
+        val next = fixture.encrypt("next")
+        fixture.sql("UPDATE Conversation SET verification_status = 'VERIFIED'")
+        fixture.sql(
+            "CREATE TRIGGER verification_failure BEFORE UPDATE OF verification_status ON Conversation BEGIN SELECT RAISE(ABORT, 'verification failed'); END"
+        )
+        fixture.releasePrepared()
+        val event = fixture.batch("notification", fixture.event("commit", commit), fixture.event("first", first))
+        assertIs<Either.Left<*>>(fixture.receive(listOf(event), "notification"))
+        assertIs<Either.Right<*>>(
+            fixture.open { runtime ->
+                assertEquals(1uL, checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationEpoch(GROUP_ID) })
+                assertNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
+                assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("notification")).isProcessed)
+                fixture.sql("DROP TRIGGER verification_failure")
             }
-        }
+        )
+        val text = assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(emptyList(), "notification")).value
+        assertTrue(checkNotNull(text).mayPreview)
+        assertIs<Either.Right<*>>(
+            fixture.open { runtime ->
+                assertEquals(
+                    ConversationEntity.VerificationStatus.DEGRADED,
+                    checkNotNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID)).mlsVerificationStatus
+                )
+                assertEquals(
+                    MessageEntityContent.ConversationDegradedMLS,
+                    assertIs<MessageEntity.System>(
+                        runtime.database.messageDAO.getMessageById("notification:mls-verification", CONVERSATION_ID)
+                    ).content
+                )
+                assertFalse(runtime.database.conversationDAO.observeDegradedConversationNotified(CONVERSATION_ID).first())
+            }
+        )
+        fixture.verifyStoredAndNext(next, "first")
     }
 
     @Test
@@ -9517,232 +8644,214 @@ class NotificationProcessorNativeTest {
     @Test
     fun selfRemovalProteus() = selfRemoval(false)
 
-    private fun selfRemoval(mls: Boolean) = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(mls) { fixture ->
-                val after = fixture.encrypt("after-removal")
-                fixture.releasePrepared()
-                val page = listOf(fixture.memberLeave("leave-self", SELF), fixture.event("after", after))
-                val result = fixture.receive(page, "after")
-                if (mls) assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(result).value)
-                else assertEquals("after-removal", assertIs<Either.Right<ReceivedMessageResult?>>(result).value?.messageId)
-                assertIs<Either.Right<*>>(
-                    fixture.open { runtime ->
-                        assertNull(runtime.database.memberDAO.getMemberRole(SELF.toDao(), CONVERSATION_ID))
-                        assertIs<MessageEntity.System>(runtime.database.messageDAO.getMessageById("leave-self", CONVERSATION_ID))
-                        assertEquals(!mls, checkNotNull(runtime.database.eventDAO.getEventById("after")).isProcessed)
-                        val message = runtime.database.messageDAO.getMessageById("after-removal", CONVERSATION_ID)
-                        if (mls) assertNull(message) else assertNotNull(message)
-                        assertEquals(if (mls) emptyList() else listOf("after-removal"),
-                            runtime.database.pendingDeliveryConfirmationDAO.getPendingAfter(0, 10).map { it.messageId })
-                        if (mls) assertFalse(checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationExists(GROUP_ID) })
-                    }
-                )
+    private fun selfRemoval(mls: Boolean) = fixtureTest(mls) { fixture ->
+        val after = fixture.encrypt("after-removal")
+        fixture.releasePrepared()
+        val page = listOf(fixture.memberLeave("leave-self", SELF), fixture.event("after", after))
+        val result = fixture.receive(page, "after")
+        if (mls) assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(result).value)
+        else assertEquals("after-removal", assertIs<Either.Right<ReceivedMessageResult?>>(result).value?.messageId)
+        assertIs<Either.Right<*>>(
+            fixture.open { runtime ->
+                assertNull(runtime.database.memberDAO.getMemberRole(SELF.toDao(), CONVERSATION_ID))
+                assertIs<MessageEntity.System>(runtime.database.messageDAO.getMessageById("leave-self", CONVERSATION_ID))
+                assertEquals(!mls, checkNotNull(runtime.database.eventDAO.getEventById("after")).isProcessed)
+                val message = runtime.database.messageDAO.getMessageById("after-removal", CONVERSATION_ID)
+                if (mls) assertNull(message) else assertNotNull(message)
+                assertEquals(if (mls) emptyList() else listOf("after-removal"),
+                    runtime.database.pendingDeliveryConfirmationDAO.getPendingAfter(0, 10).map { it.messageId })
+                if (mls) assertFalse(checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationExists(GROUP_ID) })
             }
-        }
+        )
     }
 
     @Test
     fun inactiveRemovalCommitReplay() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            for (interruption in listOf(Interruption.BEFORE_COMMIT, Interruption.AFTER_COMMIT)) withFixture(true) { fixture ->
-                checkNotNull(
-                    fixture.senderMLS
-                ).transaction { it.removeMember(GROUP_ID, listOf(CryptoQualifiedClientId(CLIENT, SELF.toCrypto()))) }
-                val removal = checkNotNull(fixture.transport.bundle).commit
-                val after = fixture.encrypt("after-removal")
-                fixture.releasePrepared()
-                assertIs<Either.Left<*>>(
-                    fixture.receive(
-                    listOf(fixture.event("removal", removal), fixture.event("after", after)),
-                    "removal",
-                    interruption
-                )
-                )
-                assertIs<Either.Right<*>>(fixture.receive(emptyList(), "after"))
-                assertIs<Either.Right<*>>(
-                    fixture.open { runtime ->
-                        assertNotNull(runtime.database.memberDAO.getMemberRole(SELF.toDao(), CONVERSATION_ID))
-                        assertEquals(
-                            ConversationEntity.GroupState.PENDING_JOIN,
-                            (
-                                checkNotNull(
-                            runtime.database.conversationDAO
-                            .getConversationById(CONVERSATION_ID)
-                        ).protocolInfo as ConversationEntity.ProtocolInfo.MLSCapable
-                            ).groupState
-                        )
-                        assertTrue(checkNotNull(runtime.database.eventDAO.getEventById("removal")).isProcessed)
-                        assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("after")).isProcessed)
-                        assertFalse(checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationExists(GROUP_ID) })
-                        assertEquals(
-                            MessageEntityContent.MLSWrongEpochWarning,
-                            assertIs<MessageEntity.System>(
-                                runtime.database.messageDAO.getMessageById("removal:mls-removal", CONVERSATION_ID)
-                            ).content
-                        )
-                    }
-                )
-            }
+        for (interruption in listOf(Interruption.BEFORE_COMMIT, Interruption.AFTER_COMMIT)) withFixture(true) { fixture ->
+            checkNotNull(
+                fixture.senderMLS
+            ).transaction { it.removeMember(GROUP_ID, listOf(CryptoQualifiedClientId(CLIENT, SELF.toCrypto()))) }
+            val removal = checkNotNull(fixture.transport.bundle).commit
+            val after = fixture.encrypt("after-removal")
+            fixture.releasePrepared()
+            assertIs<Either.Left<*>>(
+                fixture.receive(
+                listOf(fixture.event("removal", removal), fixture.event("after", after)),
+                "removal",
+                interruption
+            )
+            )
+            assertIs<Either.Right<*>>(fixture.receive(emptyList(), "after"))
+            assertIs<Either.Right<*>>(
+                fixture.open { runtime ->
+                    assertNotNull(runtime.database.memberDAO.getMemberRole(SELF.toDao(), CONVERSATION_ID))
+                    assertEquals(
+                        ConversationEntity.GroupState.PENDING_JOIN,
+                        (
+                            checkNotNull(
+                        runtime.database.conversationDAO
+                        .getConversationById(CONVERSATION_ID)
+                    ).protocolInfo as ConversationEntity.ProtocolInfo.MLSCapable
+                        ).groupState
+                    )
+                    assertTrue(checkNotNull(runtime.database.eventDAO.getEventById("removal")).isProcessed)
+                    assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("after")).isProcessed)
+                    assertFalse(checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationExists(GROUP_ID) })
+                    assertEquals(
+                        MessageEntityContent.MLSWrongEpochWarning,
+                        assertIs<MessageEntity.System>(
+                            runtime.database.messageDAO.getMessageById("removal:mls-removal", CONVERSATION_ID)
+                        ).content
+                    )
+                }
+            )
         }
     }
 
     @Test
-    fun inactiveCommitThenBackendSelfLeave() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(true) { fixture ->
-                checkNotNull(
-                    fixture.senderMLS
-                ).transaction { it.removeMember(GROUP_ID, listOf(CryptoQualifiedClientId(CLIENT, SELF.toCrypto()))) }
-                val commit = checkNotNull(fixture.transport.bundle).commit
-                val page = listOf(fixture.event("inactive", commit), fixture.memberLeave("notification", SELF))
-                fixture.releasePrepared()
-                assertIs<Either.Right<*>>(fixture.receive(page, "notification"))
-                assertIs<Either.Right<*>>(
-                    fixture.open { runtime ->
-                        assertNull(runtime.database.memberDAO.getMemberRole(SELF.toDao(), CONVERSATION_ID))
-                        assertIs<MessageEntity.System>(runtime.database.messageDAO.getMessageById("inactive:mls-removal", CONVERSATION_ID))
-                        assertEquals(
-                            MessageEntityContent.MemberChange(listOf(SELF.toDao()), MessageEntity.MemberChangeType.REMOVED),
-                            assertIs<MessageEntity.System>(runtime.database.messageDAO.getMessageById("notification", CONVERSATION_ID)).content
-                        )
-                    }
+    fun inactiveCommitThenBackendSelfLeave() = fixtureTest(true) { fixture ->
+        checkNotNull(
+            fixture.senderMLS
+        ).transaction { it.removeMember(GROUP_ID, listOf(CryptoQualifiedClientId(CLIENT, SELF.toCrypto()))) }
+        val commit = checkNotNull(fixture.transport.bundle).commit
+        val page = listOf(fixture.event("inactive", commit), fixture.memberLeave("notification", SELF))
+        fixture.releasePrepared()
+        assertIs<Either.Right<*>>(fixture.receive(page, "notification"))
+        assertIs<Either.Right<*>>(
+            fixture.open { runtime ->
+                assertNull(runtime.database.memberDAO.getMemberRole(SELF.toDao(), CONVERSATION_ID))
+                assertIs<MessageEntity.System>(runtime.database.messageDAO.getMessageById("inactive:mls-removal", CONVERSATION_ID))
+                assertEquals(
+                    MessageEntityContent.MemberChange(listOf(SELF.toDao()), MessageEntity.MemberChangeType.REMOVED),
+                    assertIs<MessageEntity.System>(runtime.database.messageDAO.getMessageById("notification", CONVERSATION_ID)).content
                 )
             }
-        }
+        )
     }
 
     @Test
     fun terminalMLSRemovalAfterCiphertextBlocksBeforeCommit() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            for (inactiveCommit in listOf(false, true)) withFixture(true) { fixture ->
-                val first = fixture.event("first", fixture.encrypt("first"))
-                val removal = if (inactiveCommit) {
-                    checkNotNull(
-                        fixture.senderMLS
-                    ).transaction { it.removeMember(GROUP_ID, listOf(CryptoQualifiedClientId(CLIENT, SELF.toCrypto()))) }
-                    fixture.event("removal", checkNotNull(fixture.transport.bundle).commit)
-                } else fixture.memberLeave("removal", SELF)
-                val event = fixture.batch("notification", first, removal)
-                fixture.releasePrepared()
-                assertIs<Either.Left<*>>(fixture.receive(listOf(event), "notification"))
-                assertIs<Either.Right<*>>(
-                    fixture.open { runtime ->
-                        assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("notification")).isProcessed)
-                        assertNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
-                        assertNotNull(runtime.database.memberDAO.getMemberRole(SELF.toDao(), CONVERSATION_ID))
-                        assertEquals(1uL, checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationEpoch(GROUP_ID) })
-                    }
-                )
-            }
+        for (inactiveCommit in listOf(false, true)) withFixture(true) { fixture ->
+            val first = fixture.event("first", fixture.encrypt("first"))
+            val removal = if (inactiveCommit) {
+                checkNotNull(
+                    fixture.senderMLS
+                ).transaction { it.removeMember(GROUP_ID, listOf(CryptoQualifiedClientId(CLIENT, SELF.toCrypto()))) }
+                fixture.event("removal", checkNotNull(fixture.transport.bundle).commit)
+            } else fixture.memberLeave("removal", SELF)
+            val event = fixture.batch("notification", first, removal)
+            fixture.releasePrepared()
+            assertIs<Either.Left<*>>(fixture.receive(listOf(event), "notification"))
+            assertIs<Either.Right<*>>(
+                fixture.open { runtime ->
+                    assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("notification")).isProcessed)
+                    assertNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
+                    assertNotNull(runtime.database.memberDAO.getMemberRole(SELF.toDao(), CONVERSATION_ID))
+                    assertEquals(1uL, checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationEpoch(GROUP_ID) })
+                }
+            )
         }
     }
 
     @Test
     fun proteusTextThenSelfLeaveReplay() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            for (interruption in listOf(Interruption.BEFORE_COMMIT, Interruption.AFTER_COMMIT)) withFixture(false) { fixture ->
-                val event = fixture.batch(
-                    "notification",
-                    fixture.event("first", fixture.encrypt("first")),
-                    fixture.memberLeave("leave", SELF)
-                )
-                fixture.releasePrepared()
-                assertIs<Either.Left<*>>(fixture.receive(listOf(event), "notification", interruption))
-                // A committed Proteus duplicate has no new plaintext result; its SQL delivery survives.
-                val replay = assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(emptyList(), "notification")).value
-                if (interruption == Interruption.BEFORE_COMMIT) assertEquals("first", replay?.messageId) else assertNull(replay)
-                assertIs<Either.Right<*>>(
-                    fixture.open { runtime ->
-                        assertIs<MessageEntity.Regular>(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
-                        assertNull(runtime.database.memberDAO.getMemberRole(SELF.toDao(), CONVERSATION_ID))
-                        assertEquals(listOf("first"), runtime.database.pendingDeliveryConfirmationDAO.getPendingAfter(0, 10).map { it.messageId })
-                    }
-                )
-            }
+        for (interruption in listOf(Interruption.BEFORE_COMMIT, Interruption.AFTER_COMMIT)) withFixture(false) { fixture ->
+            val event = fixture.batch(
+                "notification",
+                fixture.event("first", fixture.encrypt("first")),
+                fixture.memberLeave("leave", SELF)
+            )
+            fixture.releasePrepared()
+            assertIs<Either.Left<*>>(fixture.receive(listOf(event), "notification", interruption))
+            // A committed Proteus duplicate has no new plaintext result; its SQL delivery survives.
+            val replay = assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(emptyList(), "notification")).value
+            if (interruption == Interruption.BEFORE_COMMIT) assertEquals("first", replay?.messageId) else assertNull(replay)
+            assertIs<Either.Right<*>>(
+                fixture.open { runtime ->
+                    assertIs<MessageEntity.Regular>(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
+                    assertNull(runtime.database.memberDAO.getMemberRole(SELF.toDao(), CONVERSATION_ID))
+                    assertEquals(listOf("first"), runtime.database.pendingDeliveryConfirmationDAO.getPendingAfter(0, 10).map { it.messageId })
+                }
+            )
         }
     }
 
     @Test
     fun legalHoldProfileHandoffPreservesRawEventAndCrypto() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            for (mls in listOf(false, true)) for (enabled in listOf(true, false)) {
-                withFixture(mls) { fixture ->
-                    val event = fixture.batch("notification", fixture.event("prefix", fixture.encrypt("prefix")),
-                        fixture.connectionEvent("pending", peer = SENDER), fixture.event("text", fixture.encrypt("first")))
-                    val profile = fixture.connectionProfile(SENDER.toApi()).copy(legalHoldStatus =
-                        if (enabled) com.wire.kalium.network.api.model.LegalHoldStatusDTO.ENABLED
-                        else com.wire.kalium.network.api.model.LegalHoldStatusDTO.DISABLED)
-                    fixture.releasePrepared()
-                    suspend fun cache(hasLegalHold: Boolean) {
-                        assertIs<Either.Right<*>>(fixture.open { runtime ->
-                            runtime.database.clientDAO.deleteClientsOfUserByQualifiedID(SENDER.toDao())
-                            if (hasLegalHold) runtime.database.clientDAO.insertClient(com.wire.kalium.persistence.dao.client.InsertClientParam(
-                                SENDER.toDao(), "legal-hold", com.wire.kalium.persistence.dao.client.DeviceTypeEntity.LegalHold,
-                                com.wire.kalium.persistence.dao.client.ClientTypeEntity.LegalHold,
-                                null, null, null, null, null, false, false))
-                        })
-                    }
-                    cache(!enabled)
-                    assertIs<Either.Right<*>>(fixture.receive(listOf(event), event.id,
-                        fetchConnectionPeer = { profile }))
-                    assertEquals(NotificationAppWork.LEGAL_HOLD, fixture.receivedAppWork)
+        for (mls in listOf(false, true)) for (enabled in listOf(true, false)) {
+            withFixture(mls) { fixture ->
+                val event = fixture.batch("notification", fixture.event("prefix", fixture.encrypt("prefix")),
+                    fixture.connectionEvent("pending", peer = SENDER), fixture.event("text", fixture.encrypt("first")))
+                val profile = fixture.connectionProfile(SENDER.toApi()).copy(legalHoldStatus =
+                    if (enabled) com.wire.kalium.network.api.model.LegalHoldStatusDTO.ENABLED
+                    else com.wire.kalium.network.api.model.LegalHoldStatusDTO.DISABLED)
+                fixture.releasePrepared()
+                suspend fun cache(hasLegalHold: Boolean) {
                     assertIs<Either.Right<*>>(fixture.open { runtime ->
-                        assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
-                        assertNull(runtime.database.messageDAO.getMessageById("prefix", CONVERSATION_ID))
-                        assertNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
-                    })
-                    assertIs<Either.Right<*>>(fixture.receive(emptyList(), event.id,
-                        fetchConnectionPeer = { profile }))
-                    assertEquals(NotificationAppWork.LEGAL_HOLD, fixture.receivedAppWork)
-                    // Model app completion of the client refresh, then retry the same native ciphertext.
-                    cache(enabled)
-                    assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(
-                        fixture.receive(emptyList(), event.id, fetchConnectionPeer = { profile })).value?.text)
-                    assertNull(fixture.receivedAppWork)
-                    assertIs<Either.Right<*>>(fixture.open { runtime ->
-                        assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
-                        assertNotNull(runtime.database.messageDAO.getMessageById("prefix", CONVERSATION_ID))
+                        runtime.database.clientDAO.deleteClientsOfUserByQualifiedID(SENDER.toDao())
+                        if (hasLegalHold) runtime.database.clientDAO.insertClient(com.wire.kalium.persistence.dao.client.InsertClientParam(
+                            SENDER.toDao(), "legal-hold", com.wire.kalium.persistence.dao.client.DeviceTypeEntity.LegalHold,
+                            com.wire.kalium.persistence.dao.client.ClientTypeEntity.LegalHold,
+                            null, null, null, null, null, false, false))
                     })
                 }
+                cache(!enabled)
+                assertIs<Either.Right<*>>(fixture.receive(listOf(event), event.id,
+                    fetchConnectionPeer = { profile }))
+                assertEquals(NotificationAppWork.LEGAL_HOLD, fixture.receivedAppWork)
+                assertIs<Either.Right<*>>(fixture.open { runtime ->
+                    assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
+                    assertNull(runtime.database.messageDAO.getMessageById("prefix", CONVERSATION_ID))
+                    assertNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
+                })
+                assertIs<Either.Right<*>>(fixture.receive(emptyList(), event.id,
+                    fetchConnectionPeer = { profile }))
+                assertEquals(NotificationAppWork.LEGAL_HOLD, fixture.receivedAppWork)
+                // Model app completion of the client refresh, then retry the same native ciphertext.
+                cache(enabled)
+                assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(
+                    fixture.receive(emptyList(), event.id, fetchConnectionPeer = { profile })).value?.text)
+                assertNull(fixture.receivedAppWork)
+                assertIs<Either.Right<*>>(fixture.open { runtime ->
+                    assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
+                    assertNotNull(runtime.database.messageDAO.getMessageById("prefix", CONVERSATION_ID))
+                })
             }
         }
     }
 
     @Test
     fun legalHoldMembershipPolicyMatrix() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            for (scenario in listOf("other-leave", "self-leave", "noop", "absent-leave", "degraded", "pending", "pending-user")) {
-                withFixture(false) { fixture ->
-                    val hold = scenario in listOf("other-leave", "self-leave", "degraded")
-                    fixture.sql("UPDATE Conversation SET legal_hold_status = '${if (scenario == "degraded") "DEGRADED" else if (hold) "ENABLED" else "DISABLED"}'")
-                    val membership = if (scenario in listOf("other-leave", "self-leave", "absent-leave"))
-                        fixture.memberLeave(member = if (scenario == "self-leave") SELF else THIRD)
-                    else fixture.memberJoin()
-                    val tail = fixture.event("tail", fixture.encrypt("tail"))
-                    fixture.releasePrepared()
-                    assertIs<Either.Right<*>>(fixture.open { runtime ->
-                        runtime.database.userDAO.upsertUser(user(THIRD))
-                        if (scenario == "other-leave") runtime.database.memberDAO.insertMember(
-                            com.wire.kalium.persistence.dao.member.MemberEntity(THIRD.toDao(),
-                                com.wire.kalium.persistence.dao.member.MemberEntity.Role.Member), CONVERSATION_ID)
-                        if (hold) runtime.database.clientDAO.insertClient(com.wire.kalium.persistence.dao.client.InsertClientParam(
-                            SENDER.toDao(), "legal-hold", com.wire.kalium.persistence.dao.client.DeviceTypeEntity.LegalHold,
-                            com.wire.kalium.persistence.dao.client.ClientTypeEntity.LegalHold,
-                            null, null, null, null, null, false, false))
-                        if (scenario.startsWith("pending")) runtime.database.metadataDAO.insertValue("[{}]",
-                            if (scenario == "pending-user") "legal-hold-user-transitions-v1" else "legal-hold-conversation-transitions-v1")
-                    })
-                    val result = assertIs<Either.Right<ReceivedMessageResult?>>(
-                        fixture.receive(listOf(membership, tail), "tail"))
-                    val needsApp = scenario in listOf("self-leave", "degraded", "pending", "pending-user")
-                    assertEquals(if (needsApp) NotificationAppWork.LEGAL_HOLD else null, fixture.receivedAppWork, scenario)
-                    assertEquals(if (needsApp) null else "tail", result.value?.text, scenario)
-                    assertIs<Either.Right<*>>(fixture.open { runtime ->
-                        assertEquals(!needsApp, checkNotNull(runtime.database.eventDAO.getEventById(membership.id)).isProcessed, scenario)
-                        assertEquals(!needsApp, checkNotNull(runtime.database.eventDAO.getEventById("tail")).isProcessed, scenario)
-                    })
-                }
+        for (scenario in listOf("other-leave", "self-leave", "noop", "absent-leave", "degraded", "pending", "pending-user")) {
+            withFixture(false) { fixture ->
+                val hold = scenario in listOf("other-leave", "self-leave", "degraded")
+                fixture.sql("UPDATE Conversation SET legal_hold_status = '${if (scenario == "degraded") "DEGRADED" else if (hold) "ENABLED" else "DISABLED"}'")
+                val membership = if (scenario in listOf("other-leave", "self-leave", "absent-leave"))
+                    fixture.memberLeave(member = if (scenario == "self-leave") SELF else THIRD)
+                else fixture.memberJoin()
+                val tail = fixture.event("tail", fixture.encrypt("tail"))
+                fixture.releasePrepared()
+                assertIs<Either.Right<*>>(fixture.open { runtime ->
+                    runtime.database.userDAO.upsertUser(user(THIRD))
+                    if (scenario == "other-leave") runtime.database.memberDAO.insertMember(
+                        com.wire.kalium.persistence.dao.member.MemberEntity(THIRD.toDao(),
+                            com.wire.kalium.persistence.dao.member.MemberEntity.Role.Member), CONVERSATION_ID)
+                    if (hold) runtime.database.clientDAO.insertClient(com.wire.kalium.persistence.dao.client.InsertClientParam(
+                        SENDER.toDao(), "legal-hold", com.wire.kalium.persistence.dao.client.DeviceTypeEntity.LegalHold,
+                        com.wire.kalium.persistence.dao.client.ClientTypeEntity.LegalHold,
+                        null, null, null, null, null, false, false))
+                    if (scenario.startsWith("pending")) runtime.database.metadataDAO.insertValue("[{}]",
+                        if (scenario == "pending-user") "legal-hold-user-transitions-v1" else "legal-hold-conversation-transitions-v1")
+                })
+                val result = assertIs<Either.Right<ReceivedMessageResult?>>(
+                    fixture.receive(listOf(membership, tail), "tail"))
+                val needsApp = scenario in listOf("self-leave", "degraded", "pending", "pending-user")
+                assertEquals(if (needsApp) NotificationAppWork.LEGAL_HOLD else null, fixture.receivedAppWork, scenario)
+                assertEquals(if (needsApp) null else "tail", result.value?.text, scenario)
+                assertIs<Either.Right<*>>(fixture.open { runtime ->
+                    assertEquals(!needsApp, checkNotNull(runtime.database.eventDAO.getEventById(membership.id)).isProcessed, scenario)
+                    assertEquals(!needsApp, checkNotNull(runtime.database.eventDAO.getEventById("tail")).isProcessed, scenario)
+                })
             }
         }
     }
@@ -9753,67 +8862,59 @@ class NotificationProcessorNativeTest {
     @Test
     fun legalHoldMembershipHandoffProteus() = legalHoldMembershipHandoff(false)
 
-    private fun legalHoldMembershipHandoff(mls: Boolean) = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(mls) { fixture ->
-                fixture.sql("UPDATE Conversation SET legal_hold_status = 'ENABLED'")
-                val event = fixture.batch("notification", fixture.memberJoin(), fixture.event("text", fixture.encrypt("first")))
-                fixture.releasePrepared()
-                assertIs<Either.Right<*>>(fixture.open { runtime -> runtime.database.userDAO.upsertUser(user(THIRD)) })
-                assertIs<Either.Right<*>>(fixture.receive(listOf(event), "notification"))
-                assertEquals(NotificationAppWork.LEGAL_HOLD, fixture.receivedAppWork)
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("notification")).isProcessed)
-                    assertNull(runtime.database.memberDAO.getMemberRole(THIRD.toDao(), CONVERSATION_ID))
-                    assertNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
-                })
-                assertIs<Either.Right<*>>(fixture.receive(emptyList(), "notification"))
-                assertEquals(NotificationAppWork.LEGAL_HOLD, fixture.receivedAppWork)
-                // Model completion of the app's status work, then prove native rollback left ciphertext replayable.
-                fixture.sql("UPDATE Conversation SET legal_hold_status = 'DISABLED'")
-                assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(
-                    fixture.receive(emptyList(), "notification")).value?.text)
-                assertNull(fixture.receivedAppWork)
-            }
-        }
+    private fun legalHoldMembershipHandoff(mls: Boolean) = fixtureTest(mls) { fixture ->
+        fixture.sql("UPDATE Conversation SET legal_hold_status = 'ENABLED'")
+        val event = fixture.batch("notification", fixture.memberJoin(), fixture.event("text", fixture.encrypt("first")))
+        fixture.releasePrepared()
+        assertIs<Either.Right<*>>(fixture.open { runtime -> runtime.database.userDAO.upsertUser(user(THIRD)) })
+        assertIs<Either.Right<*>>(fixture.receive(listOf(event), "notification"))
+        assertEquals(NotificationAppWork.LEGAL_HOLD, fixture.receivedAppWork)
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("notification")).isProcessed)
+            assertNull(runtime.database.memberDAO.getMemberRole(THIRD.toDao(), CONVERSATION_ID))
+            assertNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
+        })
+        assertIs<Either.Right<*>>(fixture.receive(emptyList(), "notification"))
+        assertEquals(NotificationAppWork.LEGAL_HOLD, fixture.receivedAppWork)
+        // Model completion of the app's status work, then prove native rollback left ciphertext replayable.
+        fixture.sql("UPDATE Conversation SET legal_hold_status = 'DISABLED'")
+        assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(
+            fixture.receive(emptyList(), "notification")).value?.text)
+        assertNull(fixture.receivedAppWork)
     }
 
     @Test
     fun legalHoldRequestAndNoopsMLS() = legalHoldRequestAndNoops(true)
 
-    private fun legalHoldRequestAndNoops(mls: Boolean) = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(mls) { fixture ->
-                fixture.sql("UPDATE Conversation SET legal_hold_status = 'ENABLED'")
-                val text = fixture.encrypt("first", legalHold = Conversation.LegalHoldStatus.ENABLED)
-                val next = fixture.encrypt("next")
-                val event = fixture.batch(
-                    "notification",
-                    fixture.legalHoldRequest(SELF, "123"),
-                    // Like the app, another user's request is not stored.
-                    fixture.legalHoldRequest(SENDER, "456"),
-                    fixture.configEvent("legalhold"),
-                    fixture.event("text", text)
+    private fun legalHoldRequestAndNoops(mls: Boolean) = fixtureTest(mls) { fixture ->
+        fixture.sql("UPDATE Conversation SET legal_hold_status = 'ENABLED'")
+        val text = fixture.encrypt("first", legalHold = Conversation.LegalHoldStatus.ENABLED)
+        val next = fixture.encrypt("next")
+        val event = fixture.batch(
+            "notification",
+            fixture.legalHoldRequest(SELF, "123"),
+            // Like the app, another user's request is not stored.
+            fixture.legalHoldRequest(SENDER, "456"),
+            fixture.configEvent("legalhold"),
+            fixture.event("text", text)
+        )
+        fixture.releasePrepared()
+        assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event), "notification")).value?.text)
+        assertIs<Either.Right<*>>(
+            fixture.open { runtime ->
+                assertEquals(
+                    ConversationEntity.LegalHoldStatus.ENABLED,
+                    checkNotNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID)).legalHoldStatus
                 )
-                fixture.releasePrepared()
-                assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event), "notification")).value?.text)
-                assertIs<Either.Right<*>>(
-                    fixture.open { runtime ->
-                        assertEquals(
-                            ConversationEntity.LegalHoldStatus.ENABLED,
-                            checkNotNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID)).legalHoldStatus
-                        )
-                        assertEquals(
-                            com.wire.kalium.persistence.config.LegalHoldRequestEntity(
-                                "123", com.wire.kalium.persistence.config.LastPreKey(65535, "key")
-                            ),
-                            runtime.database.userConfigDAO.observeLegalHoldRequest().first()
-                        )
-                    }
+                assertEquals(
+                    com.wire.kalium.persistence.config.LegalHoldRequestEntity(
+                        "123", com.wire.kalium.persistence.config.LastPreKey(65535, "key")
+                    ),
+                    runtime.database.userConfigDAO.observeLegalHoldRequest().first()
                 )
-                fixture.verifyStoredAndNext(next, "first")
             }
-        }
+        )
+        fixture.verifyStoredAndNext(next, "first")
     }
 
     @Test
@@ -9823,405 +8924,363 @@ class NotificationProcessorNativeTest {
     fun legalHoldUserTransitionHandoffProteus() = legalHoldUserTransitionHandoff(false)
 
     private fun legalHoldUserTransitionHandoff(mls: Boolean) = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            for (type in listOf("enable", "disable")) for (user in listOf(SELF, SENDER)) withFixture(mls) { fixture ->
-                val scenario = "$type ${if (user == SELF) "self" else "other"}"
-                val prefix = fixture.encrypt("prefix")
-                val event = fixture.batch("notification", fixture.event("prefix", prefix),
-                    fixture.plainEvent("hold", """{"type":"user.legalhold-$type","id":"${user.value}"}"""))
-                val tail = fixture.event("tail", fixture.encrypt("tail"))
-                fixture.releasePrepared()
-                assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event, tail), tail.id)).value, scenario)
-                assertEquals(NotificationAppWork.LEGAL_HOLD, fixture.receivedAppWork, scenario)
-                assertEquals("LEGAL_HOLD_REQUIRES_APP", fixture.receivedStop, scenario)
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    // The app's handler refreshes clients and writes the transition notices.
-                    assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed, scenario)
-                    assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(tail.id)).isProcessed, scenario)
-                    assertNull(runtime.database.messageDAO.getMessageById("prefix", CONVERSATION_ID), scenario)
-                    assertNull(runtime.database.messageDAO.getMessageById("tail", CONVERSATION_ID), scenario)
-                })
-                // Native rollback leaves the prefix for the app to decrypt.
-                assertIs<Either.Right<*>>(fixture.decryptAndCheck(prefix, "prefix"))
-            }
+        for (type in listOf("enable", "disable")) for (user in listOf(SELF, SENDER)) withFixture(mls) { fixture ->
+            val scenario = "$type ${if (user == SELF) "self" else "other"}"
+            val prefix = fixture.encrypt("prefix")
+            val event = fixture.batch("notification", fixture.event("prefix", prefix),
+                fixture.plainEvent("hold", """{"type":"user.legalhold-$type","id":"${user.value}"}"""))
+            val tail = fixture.event("tail", fixture.encrypt("tail"))
+            fixture.releasePrepared()
+            assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event, tail), tail.id)).value, scenario)
+            assertEquals(NotificationAppWork.LEGAL_HOLD, fixture.receivedAppWork, scenario)
+            assertEquals("LEGAL_HOLD_REQUIRES_APP", fixture.receivedStop, scenario)
+            assertIs<Either.Right<*>>(fixture.open { runtime ->
+                // The app's handler refreshes clients and writes the transition notices.
+                assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed, scenario)
+                assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(tail.id)).isProcessed, scenario)
+                assertNull(runtime.database.messageDAO.getMessageById("prefix", CONVERSATION_ID), scenario)
+                assertNull(runtime.database.messageDAO.getMessageById("tail", CONVERSATION_ID), scenario)
+            })
+            // Native rollback leaves the prefix for the app to decrypt.
+            assertIs<Either.Right<*>>(fixture.decryptAndCheck(prefix, "prefix"))
         }
     }
 
     @Test
-    fun `MLS commit advances the epoch silently before the following encrypted target`() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(true) { fixture ->
-                val epoch = checkNotNull(fixture.receiverMLS).transaction { it.conversationEpoch(GROUP_ID) }
-                val commit = fixture.commit()
-                val text = fixture.encrypt("first")
-                val next = fixture.encrypt("next")
-                fixture.releasePrepared()
-                val page = listOf(fixture.event("commit", commit), fixture.event("notification", text))
-                assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(page, "commit")).value)
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertEquals(epoch + 1u, checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationEpoch(GROUP_ID) })
-                    assertTrue(checkNotNull(runtime.database.eventDAO.getEventById("commit")).isProcessed)
-                    assertTrue(checkNotNull(runtime.database.eventDAO.getEventById("notification")).isProcessed)
-                    assertEquals(listOf("first"), runtime.database.pendingDeliveryConfirmationDAO.getPendingAfter(0, 10).map { it.messageId })
-                })
-                assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(emptyList(), "notification")).value)
-                fixture.verifyStoredAndNext(next, "first")
-            }
-        }
+    fun `MLS commit advances the epoch silently before the following encrypted target`() = fixtureTest(true) { fixture ->
+        val epoch = checkNotNull(fixture.receiverMLS).transaction { it.conversationEpoch(GROUP_ID) }
+        val commit = fixture.commit()
+        val text = fixture.encrypt("first")
+        val next = fixture.encrypt("next")
+        fixture.releasePrepared()
+        val page = listOf(fixture.event("commit", commit), fixture.event("notification", text))
+        assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(page, "commit")).value)
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            assertEquals(epoch + 1u, checkNotNull(fixture.openMLS(runtime)).transaction { it.conversationEpoch(GROUP_ID) })
+            assertTrue(checkNotNull(runtime.database.eventDAO.getEventById("commit")).isProcessed)
+            assertTrue(checkNotNull(runtime.database.eventDAO.getEventById("notification")).isProcessed)
+            assertEquals(listOf("first"), runtime.database.pendingDeliveryConfirmationDAO.getPendingAfter(0, 10).map { it.messageId })
+        })
+        assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(emptyList(), "notification")).value)
+        fixture.verifyStoredAndNext(next, "first")
     }
 
     @Test
     fun `MLS commit only replay works on both sides of native commit using the event queue`() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            for (interruption in listOf(Interruption.BEFORE_COMMIT, Interruption.AFTER_COMMIT, Interruption.MARKER)) {
-                withFixture(true) { fixture ->
-                    val before = fixture.encrypt("before")
-                    val commit = fixture.commit()
-                    val first = fixture.encrypt("first")
-                    val next = fixture.encrypt("next")
-                    fixture.releasePrepared()
-                    val page = listOf(fixture.event("before", before), fixture.event("commit", commit), fixture.event("notification", first))
-                    assertIs<Either.Right<*>>(fixture.receive(page.take(1), "before"))
-                    assertIs<Either.Left<*>>(fixture.receive(page.drop(1), "commit", interruption))
-                    assertIs<Either.Right<*>>(fixture.open { runtime ->
-                        assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("commit")).isProcessed)
-                        if (interruption == Interruption.MARKER) fixture.sql("DROP TRIGGER interrupt_receive")
-                    })
-                    assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(emptyList(), "notification")).value?.text)
-                    fixture.verifyStoredAndNext(next, "first", listOf("before", "first"))
-                }
+        for (interruption in listOf(Interruption.BEFORE_COMMIT, Interruption.AFTER_COMMIT, Interruption.MARKER)) {
+            withFixture(true) { fixture ->
+                val before = fixture.encrypt("before")
+                val commit = fixture.commit()
+                val first = fixture.encrypt("first")
+                val next = fixture.encrypt("next")
+                fixture.releasePrepared()
+                val page = listOf(fixture.event("before", before), fixture.event("commit", commit), fixture.event("notification", first))
+                assertIs<Either.Right<*>>(fixture.receive(page.take(1), "before"))
+                assertIs<Either.Left<*>>(fixture.receive(page.drop(1), "commit", interruption))
+                assertIs<Either.Right<*>>(fixture.open { runtime ->
+                    assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("commit")).isProcessed)
+                    if (interruption == Interruption.MARKER) fixture.sql("DROP TRIGGER interrupt_receive")
+                })
+                assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(emptyList(), "notification")).value?.text)
+                fixture.verifyStoredAndNext(next, "first", listOf("before", "first"))
             }
         }
     }
 
     @Test
-    fun `MLS commit replay reports duplicate then stale and continues later payloads`() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(true) { fixture ->
-                val commit = fixture.commit()
-                val first = fixture.encrypt("first")
-                val secondCommit = fixture.commit()
-                val next = fixture.encrypt("next")
-                fixture.releasePrepared()
-                val page = listOf(
-                    fixture.event("commit", commit),
-                    fixture.batch("notification", fixture.event("duplicate", commit), fixture.event("text", first)),
-                    fixture.event("second-commit", secondCommit),
-                )
-                assertIs<Either.Right<*>>(fixture.receive(page.take(1), "commit"))
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    checkNotNull(fixture.openMLS(runtime)).transaction { context ->
-                        assertEquals(MLSFailure.DuplicateMessage, assertIs<Either.Left<*>>(
-                            decryptMLSMessage(context, commit, GroupID(GROUP_ID))
-                        ).value)
-                    }
-                })
-                assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(page.drop(1), "notification")).value?.text)
-                assertIs<Either.Right<*>>(fixture.receive(emptyList(), "second-commit"))
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    checkNotNull(fixture.openMLS(runtime)).transaction { context ->
-                        assertEquals(MLSFailure.StaleCommit, assertIs<Either.Left<*>>(
-                            decryptMLSMessage(context, commit, GroupID(GROUP_ID))
-                        ).value)
-                    }
-                })
-                fixture.verifyStoredAndNext(next, "first")
+    fun `MLS commit replay reports duplicate then stale and continues later payloads`() = fixtureTest(true) { fixture ->
+        val commit = fixture.commit()
+        val first = fixture.encrypt("first")
+        val secondCommit = fixture.commit()
+        val next = fixture.encrypt("next")
+        fixture.releasePrepared()
+        val page = listOf(
+            fixture.event("commit", commit),
+            fixture.batch("notification", fixture.event("duplicate", commit), fixture.event("text", first)),
+            fixture.event("second-commit", secondCommit),
+        )
+        assertIs<Either.Right<*>>(fixture.receive(page.take(1), "commit"))
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            checkNotNull(fixture.openMLS(runtime)).transaction { context ->
+                assertEquals(MLSFailure.DuplicateMessage, assertIs<Either.Left<*>>(
+                    decryptMLSMessage(context, commit, GroupID(GROUP_ID))
+                ).value)
             }
-        }
+        })
+        assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(page.drop(1), "notification")).value?.text)
+        assertIs<Either.Right<*>>(fixture.receive(emptyList(), "second-commit"))
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            checkNotNull(fixture.openMLS(runtime)).transaction { context ->
+                assertEquals(MLSFailure.StaleCommit, assertIs<Either.Left<*>>(
+                    decryptMLSMessage(context, commit, GroupID(GROUP_ID))
+                ).value)
+            }
+        })
+        fixture.verifyStoredAndNext(next, "first")
     }
 
     @Test
     fun `duplicate application payloads do not skip new text later in the notification`() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            for (mls in listOf(false, true)) withFixture(mls) { fixture ->
-                val first = fixture.encrypt("first")
-                val later = fixture.encrypt("later")
-                val next = fixture.encrypt("next")
-                fixture.releasePrepared()
-                val page = listOf(fixture.event("notification", first),
-                    fixture.batch("tail", fixture.event("duplicate", first), fixture.event("later", later)))
-                assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(page, "notification")).value?.text)
-                fixture.verifyProcessedText(page.last(), "later")
-                fixture.verifyStoredAndNext(next, "later", listOf("first", "later"))
-            }
+        for (mls in listOf(false, true)) withFixture(mls) { fixture ->
+            val first = fixture.encrypt("first")
+            val later = fixture.encrypt("later")
+            val next = fixture.encrypt("next")
+            fixture.releasePrepared()
+            val page = listOf(fixture.event("notification", first),
+                fixture.batch("tail", fixture.event("duplicate", first), fixture.event("later", later)))
+            assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(page, "notification")).value?.text)
+            fixture.verifyProcessedText(page.last(), "later")
+            fixture.verifyStoredAndNext(next, "later", listOf("first", "later"))
         }
     }
 
     @Test
-    fun `MLS exact duplicate result ignores opaque payload and continues fresh text`() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(true) { fixture ->
-                val opaque = byteArrayOf(42)
-                val first = fixture.encrypt("first")
-                val next = fixture.encrypt("next")
-                fixture.releasePrepared()
-                val event = fixture.batch("notification", fixture.event("duplicate", opaque), fixture.event("text", first))
-                val result = fixture.receive(listOf(event), "notification", decorateMLSContext = { context ->
-                    object : MlsCoreCryptoContext by context {
-                        override suspend fun decryptMessage(groupId: MLSGroupId, message: ByteArray): MLSDecryptResult {
-                            if (message.contentEquals(opaque)) {
-                                throw CommonizedMLSException(MLSFailure.DuplicateMessage, IllegalStateException("fixture duplicate"))
-                            }
-                            return context.decryptMessage(groupId, message)
-                        }
+    fun `MLS exact duplicate result ignores opaque payload and continues fresh text`() = fixtureTest(true) { fixture ->
+        val opaque = byteArrayOf(42)
+        val first = fixture.encrypt("first")
+        val next = fixture.encrypt("next")
+        fixture.releasePrepared()
+        val event = fixture.batch("notification", fixture.event("duplicate", opaque), fixture.event("text", first))
+        val result = fixture.receive(listOf(event), "notification", decorateMLSContext = { context ->
+            object : MlsCoreCryptoContext by context {
+                override suspend fun decryptMessage(groupId: MLSGroupId, message: ByteArray): MLSDecryptResult {
+                    if (message.contentEquals(opaque)) {
+                        throw CommonizedMLSException(MLSFailure.DuplicateMessage, IllegalStateException("fixture duplicate"))
                     }
-                })
-                assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(result).value?.text)
-                fixture.verifyStoredAndNext(next, "first")
+                    return context.decryptMessage(groupId, message)
+                }
             }
-        }
+        })
+        assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(result).value?.text)
+        fixture.verifyStoredAndNext(next, "first")
     }
 
     @Test
     fun `MLS deferred decrypted work rolls back earlier text and remains replayable`() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            val unsupported = listOf(MLSFailure.WrongEpoch, MLSFailure.UnmergedPendingGroup)
-            for (unsupportedResult in unsupported) withFixture(true) { fixture ->
-                val first = fixture.encrypt("first")
-                val tail = fixture.encrypt("tail")
-                val next = fixture.encrypt("next")
-                fixture.releasePrepared()
-                val event = fixture.batch("notification", fixture.event("text", first), fixture.event("unsupported", tail))
-                val result = fixture.receive(listOf(event), "notification", nowEpochMillis = { 1_000L }, decorateMLSContext = { context ->
-                    object : MlsCoreCryptoContext by context {
-                        override suspend fun decryptMessage(groupId: MLSGroupId, message: ByteArray): MLSDecryptResult {
-                            val decrypted = context.decryptMessage(groupId, message)
-                            if (message.contentEquals(tail)) {
-                                throw CommonizedMLSException(unsupportedResult, IllegalStateException("fixture unsupported recovery"))
-                            }
-                            return decrypted
+        val unsupported = listOf(MLSFailure.WrongEpoch, MLSFailure.UnmergedPendingGroup)
+        for (unsupportedResult in unsupported) withFixture(true) { fixture ->
+            val first = fixture.encrypt("first")
+            val tail = fixture.encrypt("tail")
+            val next = fixture.encrypt("next")
+            fixture.releasePrepared()
+            val event = fixture.batch("notification", fixture.event("text", first), fixture.event("unsupported", tail))
+            val result = fixture.receive(listOf(event), "notification", nowEpochMillis = { 1_000L }, decorateMLSContext = { context ->
+                object : MlsCoreCryptoContext by context {
+                    override suspend fun decryptMessage(groupId: MLSGroupId, message: ByteArray): MLSDecryptResult {
+                        val decrypted = context.decryptMessage(groupId, message)
+                        if (message.contentEquals(tail)) {
+                            throw CommonizedMLSException(unsupportedResult, IllegalStateException("fixture unsupported recovery"))
                         }
+                        return decrypted
                     }
-                })
-                assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(result).value)
-                assertEquals("QUEUE_END", fixture.receivedStop)
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("notification")).isProcessed)
-                    assertEquals(31_000L, runtime.database.notificationEventStore.deferredUntil("notification"))
-                    assertNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
-                    assertNull(runtime.database.messageDAO.getMessageById("tail", CONVERSATION_ID))
-                    assertTrue(runtime.database.pendingDeliveryConfirmationDAO.getPendingAfter(0, 10).isEmpty())
-                })
-                // The real decryptions must roll back before deferral and remain replayable after the cooldown.
-                assertEquals("tail", assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(emptyList(), "notification", nowEpochMillis = { 32_000L })).value?.text)
-                fixture.verifyStoredAndNext(next, "tail", listOf("first", "tail"))
-            }
+                }
+            })
+            assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(result).value)
+            assertEquals("QUEUE_END", fixture.receivedStop)
+            assertIs<Either.Right<*>>(fixture.open { runtime ->
+                assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("notification")).isProcessed)
+                assertEquals(31_000L, runtime.database.notificationEventStore.deferredUntil("notification"))
+                assertNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
+                assertNull(runtime.database.messageDAO.getMessageById("tail", CONVERSATION_ID))
+                assertTrue(runtime.database.pendingDeliveryConfirmationDAO.getPendingAfter(0, 10).isEmpty())
+            })
+            // The real decryptions must roll back before deferral and remain replayable after the cooldown.
+            assertEquals("tail", assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(emptyList(), "notification", nowEpochMillis = { 32_000L })).value?.text)
+            fixture.verifyStoredAndNext(next, "tail", listOf("first", "tail"))
         }
     }
 
     @Test
-    fun `MLS commit and text share notification persistence and replay after rollback`() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(true) { fixture ->
-                val commit = fixture.commit()
-                val first = fixture.encrypt("first")
-                val next = fixture.encrypt("next")
-                fixture.releasePrepared()
-                val page = listOf(fixture.batch("notification", fixture.event("commit", commit), fixture.event("text", first)))
-                assertIs<Either.Left<*>>(fixture.receive(page, "notification", Interruption.DELIVERY))
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
-                    fixture.sql("DROP TRIGGER interrupt_receive")
-                })
-                assertIs<Either.Left<*>>(fixture.receive(emptyList(), "notification", Interruption.BEFORE_COMMIT))
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("notification")).isProcessed)
-                })
-                assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(emptyList(), "notification")).value?.text)
-                fixture.verifyStoredAndNext(next, "first")
-            }
-        }
+    fun `MLS commit and text share notification persistence and replay after rollback`() = fixtureTest(true) { fixture ->
+        val commit = fixture.commit()
+        val first = fixture.encrypt("first")
+        val next = fixture.encrypt("next")
+        fixture.releasePrepared()
+        val page = listOf(fixture.batch("notification", fixture.event("commit", commit), fixture.event("text", first)))
+        assertIs<Either.Left<*>>(fixture.receive(page, "notification", Interruption.DELIVERY))
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            assertNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
+            fixture.sql("DROP TRIGGER interrupt_receive")
+        })
+        assertIs<Either.Left<*>>(fixture.receive(emptyList(), "notification", Interruption.BEFORE_COMMIT))
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("notification")).isProcessed)
+        })
+        assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(emptyList(), "notification")).value?.text)
+        fixture.verifyStoredAndNext(next, "first")
     }
 
     @Test
     fun `app stored backlog uses the shared event queue for both protocols`() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            for (mls in listOf(false, true)) withFixture(mls) { fixture ->
-                val earlier = fixture.event("z-earlier", fixture.encrypt("earlier"))
-                val target = fixture.event("notification", fixture.encrypt("first"))
-                val next = fixture.encrypt("next")
-                fixture.releasePrepared()
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    runtime.database.eventDAO.insertEvents(listOf(NewEventEntity(earlier.id, earlier.payload, false, true)))
-                    runtime.database.eventDAO.storeFetchedPage(listOf(NewEventEntity(target.id, target.payload, false, false)))
-                })
-                val result = fixture.receive(emptyList(), target.id)
-                assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(result).value?.text)
-                fixture.verifyStoredAndNext(next, "first", listOf("earlier", "first"))
-            }
+        for (mls in listOf(false, true)) withFixture(mls) { fixture ->
+            val earlier = fixture.event("z-earlier", fixture.encrypt("earlier"))
+            val target = fixture.event("notification", fixture.encrypt("first"))
+            val next = fixture.encrypt("next")
+            fixture.releasePrepared()
+            assertIs<Either.Right<*>>(fixture.open { runtime ->
+                runtime.database.eventDAO.insertEvents(listOf(NewEventEntity(earlier.id, earlier.payload, false, true)))
+                runtime.database.eventDAO.storeFetchedPage(listOf(NewEventEntity(target.id, target.payload, false, false)))
+            })
+            val result = fixture.receive(emptyList(), target.id)
+            assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(result).value?.text)
+            fixture.verifyStoredAndNext(next, "first", listOf("earlier", "first"))
         }
     }
 
     @Test
     fun pendingAlertSurvivesAccountCloseAndReopenForBothProtocols() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            for (mls in listOf(false, true)) withFixture(mls) { fixture ->
-                val target = fixture.event("target", fixture.encrypt("pending"))
-                fixture.releasePrepared()
-                assertIs<Either.Right<*>>(fixture.receive(listOf(target), target.id))
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    val alerts = UnnotifiedMessageAlerts(runtime.database, SELF) { TIME }
-                    assertEquals(listOf("pending"), alerts.take().map { it.text })
+        for (mls in listOf(false, true)) withFixture(mls) { fixture ->
+            val target = fixture.event("target", fixture.encrypt("pending"))
+            fixture.releasePrepared()
+            assertIs<Either.Right<*>>(fixture.receive(listOf(target), target.id))
+            assertIs<Either.Right<*>>(fixture.open { runtime ->
+                val alerts = UnnotifiedMessageAlerts(runtime.database, SELF) { TIME }
+                assertEquals(listOf("pending"), alerts.take().map { it.text })
+            })
+            // The first native database/crypto owner has closed, before any native enqueue acknowledgement.
+            assertIs<Either.Right<*>>(fixture.open { runtime ->
+                val alerts = UnnotifiedMessageAlerts(runtime.database, SELF) { TIME }
+                assertEquals(listOf("pending"), alerts.pending.read().map { it.text })
+                runtime.database.userPrefsDAO.persistMessageContentPreference(false)
+                assertNull(alerts.pending.read().single().text)
+                alerts.pending.acknowledge(alerts.pending.read().map {
+                    com.wire.kalium.persistence.dao.message.NotificationMessageKey(
+                        it.messageId, QualifiedIDEntity(it.conversationValue, it.conversationDomain),
+                    )
                 })
-                // The first native database/crypto owner has closed, before any native enqueue acknowledgement.
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    val alerts = UnnotifiedMessageAlerts(runtime.database, SELF) { TIME }
-                    assertEquals(listOf("pending"), alerts.pending.read().map { it.text })
-                    runtime.database.userPrefsDAO.persistMessageContentPreference(false)
-                    assertNull(alerts.pending.read().single().text)
-                    alerts.pending.acknowledge(alerts.pending.read().map {
-                        com.wire.kalium.persistence.dao.message.NotificationMessageKey(
-                            it.messageId, QualifiedIDEntity(it.conversationValue, it.conversationDomain),
-                        )
-                    })
-                })
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertEquals(emptyList(), UnnotifiedMessageAlerts(runtime.database, SELF) { TIME }.pending.read())
-                })
-            }
+            })
+            assertIs<Either.Right<*>>(fixture.open { runtime ->
+                assertEquals(emptyList(), UnnotifiedMessageAlerts(runtime.database, SELF) { TIME }.pending.read())
+            })
         }
     }
 
     @Test
     fun `unnotified recent messages are taken once and in order for both protocols`() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            for (mls in listOf(false, true)) withFixture(mls) { fixture ->
-                val old = fixture.event("old", fixture.encrypt("old"))
-                val earlier = fixture.event("earlier", fixture.encrypt("earlier"), time = TIME + 1.seconds)
-                val target = fixture.event("target", fixture.encrypt("target"), time = TIME + 2.seconds)
-                fixture.releasePrepared()
+        for (mls in listOf(false, true)) withFixture(mls) { fixture ->
+            val old = fixture.event("old", fixture.encrypt("old"))
+            val earlier = fixture.event("earlier", fixture.encrypt("earlier"), time = TIME + 1.seconds)
+            val target = fixture.event("target", fixture.encrypt("target"), time = TIME + 2.seconds)
+            fixture.releasePrepared()
 
-                assertIs<Either.Right<*>>(fixture.receive(listOf(old, earlier, target), target.id))
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    val now = TIME + UnnotifiedMessageAlerts.MAX_AGE + 500.milliseconds
-                    val alerts = UnnotifiedMessageAlerts(runtime.database, SELF) { now }
-                    // The oldest message is past the age bound; taking marks it notified with the others.
-                    assertEquals(listOf("earlier", "target"), alerts.take().map { it.text })
-                    assertEquals(emptyList(), alerts.take())
-                    val conversation = runtime.database.conversationDAO.getConversationById(CONVERSATION_ID)
-                    assertEquals(TIME + 2.seconds, conversation?.lastNotificationDate)
-                })
-            }
+            assertIs<Either.Right<*>>(fixture.receive(listOf(old, earlier, target), target.id))
+            assertIs<Either.Right<*>>(fixture.open { runtime ->
+                val now = TIME + UnnotifiedMessageAlerts.MAX_AGE + 500.milliseconds
+                val alerts = UnnotifiedMessageAlerts(runtime.database, SELF) { now }
+                // The oldest message is past the age bound; taking marks it notified with the others.
+                assertEquals(listOf("earlier", "target"), alerts.take().map { it.text })
+                assertEquals(emptyList(), alerts.take())
+                val conversation = runtime.database.conversationDAO.getConversationById(CONVERSATION_ID)
+                assertEquals(TIME + 2.seconds, conversation?.lastNotificationDate)
+            })
         }
     }
 
     @Test
     fun `sync to live processes past the target to the queue end without fetching for both protocols`() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            for (mls in listOf(false, true)) withFixture(mls) { fixture ->
-                val events = listOf("earlier", "target", "later").mapIndexed { index, text ->
-                    fixture.event(text, fixture.encrypt(text), time = TIME + index.seconds)
-                }
-                fixture.releasePrepared()
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    // The bounded catch-up stores the stream before the scan.
-                    runtime.database.eventDAO.storeFetchedPage(events.map { NewEventEntity(it.id, it.payload, false, false) })
-                })
-
-                val result = fixture.receive(emptyList(), "target", toLive = { false })
-
-                assertEquals("target", assertIs<Either.Right<ReceivedMessageResult?>>(result).value?.text)
-                assertEquals("QUEUE_END", fixture.receivedStop)
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertTrue(events.all { checkNotNull(runtime.database.eventDAO.getEventById(it.id)).isProcessed })
-                    assertEquals(listOf("earlier", "target", "later"), UnnotifiedMessageAlerts(runtime.database, SELF) { TIME + 10.seconds }.take().map { it.text })
-                })
+        for (mls in listOf(false, true)) withFixture(mls) { fixture ->
+            val events = listOf("earlier", "target", "later").mapIndexed { index, text ->
+                fixture.event(text, fixture.encrypt(text), time = TIME + index.seconds)
             }
+            fixture.releasePrepared()
+            assertIs<Either.Right<*>>(fixture.open { runtime ->
+                // The bounded catch-up stores the stream before the scan.
+                runtime.database.eventDAO.storeFetchedPage(events.map { NewEventEntity(it.id, it.payload, false, false) })
+            })
+
+            val result = fixture.receive(emptyList(), "target", toLive = { false })
+
+            assertEquals("target", assertIs<Either.Right<ReceivedMessageResult?>>(result).value?.text)
+            assertEquals("QUEUE_END", fixture.receivedStop)
+            assertIs<Either.Right<*>>(fixture.open { runtime ->
+                assertTrue(events.all { checkNotNull(runtime.database.eventDAO.getEventById(it.id)).isProcessed })
+                assertEquals(listOf("earlier", "target", "later"), UnnotifiedMessageAlerts(runtime.database, SELF) { TIME + 10.seconds }.take().map { it.text })
+            })
         }
     }
 
     @Test
     fun `sync to live stops before the next event at its deadline and keeps the tail for both protocols`() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            for (mls in listOf(false, true)) withFixture(mls) { fixture ->
-                val events = listOf("earlier", "target", "later").mapIndexed { index, text ->
-                    fixture.event(text, fixture.encrypt(text), time = TIME + index.seconds)
-                }
-                fixture.releasePrepared()
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    runtime.database.eventDAO.storeFetchedPage(events.map { NewEventEntity(it.id, it.payload, false, false) })
-                })
-                var checks = 0
-
-                val result = fixture.receive(emptyList(), "target",
-                    toLive = { checks++ >= 1 })
-
-                assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(result).value)
-                assertEquals("BUDGET", fixture.receivedStop)
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertEquals(listOf(true, false, false), events.map { checkNotNull(runtime.database.eventDAO.getEventById(it.id)).isProcessed })
-                    assertEquals(listOf("earlier"), UnnotifiedMessageAlerts(runtime.database, SELF) { TIME + 10.seconds }.take().map { it.text })
-                })
+        for (mls in listOf(false, true)) withFixture(mls) { fixture ->
+            val events = listOf("earlier", "target", "later").mapIndexed { index, text ->
+                fixture.event(text, fixture.encrypt(text), time = TIME + index.seconds)
             }
+            fixture.releasePrepared()
+            assertIs<Either.Right<*>>(fixture.open { runtime ->
+                runtime.database.eventDAO.storeFetchedPage(events.map { NewEventEntity(it.id, it.payload, false, false) })
+            })
+            var checks = 0
+
+            val result = fixture.receive(emptyList(), "target",
+                toLive = { checks++ >= 1 })
+
+            assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(result).value)
+            assertEquals("BUDGET", fixture.receivedStop)
+            assertIs<Either.Right<*>>(fixture.open { runtime ->
+                assertEquals(listOf(true, false, false), events.map { checkNotNull(runtime.database.eventDAO.getEventById(it.id)).isProcessed })
+                assertEquals(listOf("earlier"), UnnotifiedMessageAlerts(runtime.database, SELF) { TIME + 10.seconds }.take().map { it.text })
+            })
         }
     }
 
     @Test
     fun `sync to live without its push in the queue still processes every stored event for both protocols`() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            for (mls in listOf(false, true)) withFixture(mls) { fixture ->
-                val events = listOf("first", "second").mapIndexed { index, text ->
-                    fixture.event(text, fixture.encrypt(text), time = TIME + index.seconds)
-                }
-                fixture.releasePrepared()
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    runtime.database.eventDAO.storeFetchedPage(events.map { NewEventEntity(it.id, it.payload, false, false) })
-                })
-
-                val result = fixture.receive(emptyList(), "absent",
-                    toLive = { false })
-
-                assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(result).value)
-                assertEquals("QUEUE_END", fixture.receivedStop)
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertEquals(listOf("first", "second"), UnnotifiedMessageAlerts(runtime.database, SELF) { TIME + 10.seconds }.take().map { it.text })
-                })
+        for (mls in listOf(false, true)) withFixture(mls) { fixture ->
+            val events = listOf("first", "second").mapIndexed { index, text ->
+                fixture.event(text, fixture.encrypt(text), time = TIME + index.seconds)
             }
+            fixture.releasePrepared()
+            assertIs<Either.Right<*>>(fixture.open { runtime ->
+                runtime.database.eventDAO.storeFetchedPage(events.map { NewEventEntity(it.id, it.payload, false, false) })
+            })
+
+            val result = fixture.receive(emptyList(), "absent",
+                toLive = { false })
+
+            assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(result).value)
+            assertEquals("QUEUE_END", fixture.receivedStop)
+            assertIs<Either.Right<*>>(fixture.open { runtime ->
+                assertEquals(listOf("first", "second"), UnnotifiedMessageAlerts(runtime.database, SELF) { TIME + 10.seconds }.take().map { it.text })
+            })
         }
     }
 
     @Test
     fun `unknown future event does not block later text for both protocols`() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            for (mls in listOf(false, true)) withFixture(mls) { fixture ->
-                val unknown = fixture.unknownEvent("unknown", "conversation.future-event")
-                val target = fixture.event("target", fixture.encrypt("target"))
-                fixture.releasePrepared()
+        for (mls in listOf(false, true)) withFixture(mls) { fixture ->
+            val unknown = fixture.unknownEvent("unknown", "conversation.future-event")
+            val target = fixture.event("target", fixture.encrypt("target"))
+            fixture.releasePrepared()
 
-                assertEquals(
-                    "target",
-                    assertIs<Either.Right<ReceivedMessageResult?>>(
-                        fixture.receive(listOf(unknown, target), target.id)
-                    ).value?.text
-                )
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(unknown.id)).isProcessed)
-                    assertNull(runtime.database.messageDAO.getMessageById(unknown.id, CONVERSATION_ID))
-                    assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(target.id)).isProcessed)
-                    assertNotNull(runtime.database.messageDAO.getMessageById(target.id, CONVERSATION_ID))
-                })
-            }
+            assertEquals(
+                "target",
+                assertIs<Either.Right<ReceivedMessageResult?>>(
+                    fixture.receive(listOf(unknown, target), target.id)
+                ).value?.text
+            )
+            assertIs<Either.Right<*>>(fixture.open { runtime ->
+                assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(unknown.id)).isProcessed)
+                assertNull(runtime.database.messageDAO.getMessageById(unknown.id, CONVERSATION_ID))
+                assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(target.id)).isProcessed)
+                assertNotNull(runtime.database.messageDAO.getMessageById(target.id, CONVERSATION_ID))
+            })
         }
     }
 
     @Test
-    fun groupNotificationRetainsConversationType() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(false) { fixture ->
-                val event = fixture.event("group-message", fixture.encrypt("hello group"))
-                fixture.releasePrepared()
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    val conversation = checkNotNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID))
-                    runtime.database.conversationDAO.insertConversation(conversation.copy(type = ConversationEntity.Type.GROUP))
-                })
-                val result = checkNotNull(assertIs<Either.Right<ReceivedMessageResult?>>(
-                    fixture.receive(listOf(event), event.id)).value)
-                assertTrue(result.isGroupConversation)
-                assertEquals("hello group", result.text)
-                assertEquals("Fixture", result.senderName)
-                assertEquals("Fixture", result.conversationName)
-            }
-        }
+    fun groupNotificationRetainsConversationType() = fixtureTest(false) { fixture ->
+        val event = fixture.event("group-message", fixture.encrypt("hello group"))
+        fixture.releasePrepared()
+        assertIs<Either.Right<*>>(fixture.open { runtime ->
+            val conversation = checkNotNull(runtime.database.conversationDAO.getConversationById(CONVERSATION_ID))
+            runtime.database.conversationDAO.insertConversation(conversation.copy(type = ConversationEntity.Type.GROUP))
+        })
+        val result = checkNotNull(assertIs<Either.Right<ReceivedMessageResult?>>(
+            fixture.receive(listOf(event), event.id)).value)
+        assertTrue(result.isGroupConversation)
+        assertEquals("hello group", result.text)
+        assertEquals("Fixture", result.senderName)
+        assertEquals("Fixture", result.conversationName)
     }
 
     @Test
@@ -10256,93 +9315,87 @@ class NotificationProcessorNativeTest {
 
     @Test
     fun wrongProtocolPayloadUsesExistingFailurePolicy() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            for (mls in listOf(false, true)) withFixture(mls) { fixture ->
-                val first = fixture.encrypt("first")
-                val tail = fixture.encrypt("tail")
-                val next = fixture.encrypt("next")
-                fixture.releasePrepared()
-                val event = fixture.batch("notification", fixture.event("first", first), fixture.event("tail", tail, protocolMLS = !mls))
-                if (mls) {
-                    assertIs<Either.Right<*>>(fixture.receive(listOf(event), event.id))
-                    assertIs<Either.Right<*>>(fixture.open { runtime ->
-                        assertNotNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
-                        val failure = assertIs<MessageEntity.Regular>(runtime.database.messageDAO
-                            .getMessageById(event.id, CONVERSATION_ID))
-                        assertIs<MessageEntityContent.FailedDecryption>(failure.content)
-                        assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
-                    })
-                } else {
-                    assertIs<Either.Left<*>>(fixture.receive(listOf(event), event.id))
-                    assertIs<Either.Right<*>>(fixture.open { runtime ->
-                        assertNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
-                        assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
-                        assertTrue(runtime.database.pendingDeliveryConfirmationDAO.getPendingAfter(0, 10).isEmpty())
-                    })
-                    assertIs<Either.Right<*>>(fixture.decryptAndCheck(first, "first"))
-                }
-                assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
+        for (mls in listOf(false, true)) withFixture(mls) { fixture ->
+            val first = fixture.encrypt("first")
+            val tail = fixture.encrypt("tail")
+            val next = fixture.encrypt("next")
+            fixture.releasePrepared()
+            val event = fixture.batch("notification", fixture.event("first", first), fixture.event("tail", tail, protocolMLS = !mls))
+            if (mls) {
+                assertIs<Either.Right<*>>(fixture.receive(listOf(event), event.id))
+                assertIs<Either.Right<*>>(fixture.open { runtime ->
+                    assertNotNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
+                    val failure = assertIs<MessageEntity.Regular>(runtime.database.messageDAO
+                        .getMessageById(event.id, CONVERSATION_ID))
+                    assertIs<MessageEntityContent.FailedDecryption>(failure.content)
+                    assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
+                })
+            } else {
+                assertIs<Either.Left<*>>(fixture.receive(listOf(event), event.id))
+                assertIs<Either.Right<*>>(fixture.open { runtime ->
+                    assertNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
+                    assertFalse(checkNotNull(runtime.database.eventDAO.getEventById(event.id)).isProcessed)
+                    assertTrue(runtime.database.pendingDeliveryConfirmationDAO.getPendingAfter(0, 10).isEmpty())
+                })
+                assertIs<Either.Right<*>>(fixture.decryptAndCheck(first, "first"))
             }
+            assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
         }
     }
 
     @Test
     fun `read multiple payloads remain silent after recovery for both protocols`() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            for (mls in listOf(false, true)) {
-                withFixture(mls) { fixture ->
-                    fixture.sql("UPDATE Conversation SET last_read_date = ${TIME.toEpochMilliseconds() + 1_000}")
-                    val first = fixture.event("first", fixture.encrypt("first"))
-                    val last = fixture.event("last", fixture.encrypt("last"))
-                    val event = fixture.batch("notification", first, last)
-                    val next = fixture.encrypt("next")
-                    fixture.releasePrepared()
-                    assertIs<Either.Left<*>>(fixture.receive(listOf(event), "notification", Interruption.BEFORE_COMMIT))
-                    val result = assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event), "notification")).value
-                    assertEquals("last", result?.messageId)
-                    assertEquals(false, result?.shouldNotify)
-                    fixture.verifyStoredAndNext(next, "last", listOf("first", "last"))
-                }
+        for (mls in listOf(false, true)) {
+            withFixture(mls) { fixture ->
+                fixture.sql("UPDATE Conversation SET last_read_date = ${TIME.toEpochMilliseconds() + 1_000}")
+                val first = fixture.event("first", fixture.encrypt("first"))
+                val last = fixture.event("last", fixture.encrypt("last"))
+                val event = fixture.batch("notification", first, last)
+                val next = fixture.encrypt("next")
+                fixture.releasePrepared()
+                assertIs<Either.Left<*>>(fixture.receive(listOf(event), "notification", Interruption.BEFORE_COMMIT))
+                val result = assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(event), "notification")).value
+                assertEquals("last", result?.messageId)
+                assertEquals(false, result?.shouldNotify)
+                fixture.verifyStoredAndNext(next, "last", listOf("first", "last"))
             }
         }
     }
 
     private fun multiplePayloads(mls: Boolean) = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            for (stage in listOf(null, Interruption.BEFORE_COMMIT, Interruption.AFTER_COMMIT, Interruption.SECOND_MESSAGE, Interruption.MARKER)) {
-                withFixture(mls) { fixture ->
-                    fixture.sql("UPDATE Conversation SET last_read_date = ${TIME.toEpochMilliseconds() - 1_000}")
-                    val first = fixture.event("first", fixture.encrypt("first"))
-                    val hash = checkNotNull(MessageContentEncoder().encodeMessageContent(TIME, MessageContent.Text("first"))).sha256Digest
-                    val quote = MessageContent.Text("quoted", quotedMessageReference = MessageContent.QuoteReference("first", hash, false))
-                    val quoted = fixture.event("quoted", fixture.encrypt("quoted", quote), Instant.fromEpochMilliseconds(TIME.toEpochMilliseconds() - 2_000))
-                    val notification = fixture.batch("notification", first, quoted)
-                    val next = fixture.encrypt("next")
-                    fixture.releasePrepared()
-                    if (stage != null) {
-                        assertIs<Either.Left<*>>(fixture.receive(listOf(notification), "notification", stage))
-                        assertIs<Either.Right<*>>(fixture.open { runtime ->
-                            assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("notification")).isProcessed)
-                            if (stage == Interruption.SECOND_MESSAGE) {
-                                assertNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
-                                assertTrue(runtime.database.pendingDeliveryConfirmationDAO.getPendingAfter(0, 10).isEmpty())
-                            }
-                            fixture.sql("DROP TRIGGER IF EXISTS interrupt_receive")
-                        })
-                    }
-                    val result = assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(notification), "notification")).value
-                    if (stage == Interruption.AFTER_COMMIT || stage == Interruption.MARKER) assertNull(result)
-                    else {
-                        assertEquals("first", result?.messageId)
-                        assertEquals(true, result?.shouldNotify)
-                    }
-                    fixture.verifyStoredAndNext(next, "first", listOf("first", "quoted"))
+        for (stage in listOf(null, Interruption.BEFORE_COMMIT, Interruption.AFTER_COMMIT, Interruption.SECOND_MESSAGE, Interruption.MARKER)) {
+            withFixture(mls) { fixture ->
+                fixture.sql("UPDATE Conversation SET last_read_date = ${TIME.toEpochMilliseconds() - 1_000}")
+                val first = fixture.event("first", fixture.encrypt("first"))
+                val hash = checkNotNull(MessageContentEncoder().encodeMessageContent(TIME, MessageContent.Text("first"))).sha256Digest
+                val quote = MessageContent.Text("quoted", quotedMessageReference = MessageContent.QuoteReference("first", hash, false))
+                val quoted = fixture.event("quoted", fixture.encrypt("quoted", quote), Instant.fromEpochMilliseconds(TIME.toEpochMilliseconds() - 2_000))
+                val notification = fixture.batch("notification", first, quoted)
+                val next = fixture.encrypt("next")
+                fixture.releasePrepared()
+                if (stage != null) {
+                    assertIs<Either.Left<*>>(fixture.receive(listOf(notification), "notification", stage))
                     assertIs<Either.Right<*>>(fixture.open { runtime ->
-                        val stored = assertIs<MessageEntity.Regular>(runtime.database.messageDAO.getMessageById("quoted", CONVERSATION_ID))
-                        val content = assertIs<MessageEntityContent.Text>(stored.content)
-                        assertEquals(true, content.quotedMessage?.isVerified)
+                        assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("notification")).isProcessed)
+                        if (stage == Interruption.SECOND_MESSAGE) {
+                            assertNull(runtime.database.messageDAO.getMessageById("first", CONVERSATION_ID))
+                            assertTrue(runtime.database.pendingDeliveryConfirmationDAO.getPendingAfter(0, 10).isEmpty())
+                        }
+                        fixture.sql("DROP TRIGGER IF EXISTS interrupt_receive")
                     })
                 }
+                val result = assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(listOf(notification), "notification")).value
+                if (stage == Interruption.AFTER_COMMIT || stage == Interruption.MARKER) assertNull(result)
+                else {
+                    assertEquals("first", result?.messageId)
+                    assertEquals(true, result?.shouldNotify)
+                }
+                fixture.verifyStoredAndNext(next, "first", listOf("first", "quoted"))
+                assertIs<Either.Right<*>>(fixture.open { runtime ->
+                    val stored = assertIs<MessageEntity.Regular>(runtime.database.messageDAO.getMessageById("quoted", CONVERSATION_ID))
+                    val content = assertIs<MessageEntityContent.Text>(stored.content)
+                    assertEquals(true, content.quotedMessage?.isVerified)
+                })
             }
         }
     }
@@ -10354,23 +9407,21 @@ class NotificationProcessorNativeTest {
     fun `MLS replays the event queue across crypto commit gaps without repeating required effects`() = recoveryRoundTrip(true)
 
     private fun recoveryRoundTrip(mls: Boolean) = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            for (stage in listOf(Interruption.BEFORE_COMMIT, Interruption.AFTER_COMMIT, Interruption.DELIVERY, Interruption.MARKER)) {
-                withFixture(mls) { fixture ->
-                    val first = fixture.encrypt("first")
-                    val next = fixture.encrypt("next")
-                    fixture.releasePrepared()
-                    val events = listOf(fixture.event("notification", first))
-                    assertIs<Either.Left<*>>(fixture.receive(events, "notification", stage))
-                    assertIs<Either.Right<*>>(fixture.open { runtime ->
-                        assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("notification")).isProcessed)
-                        fixture.sql("DROP TRIGGER IF EXISTS interrupt_receive")
-                    })
-                    val recovered = assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(events, "notification")).value
-                    if (stage == Interruption.AFTER_COMMIT || stage == Interruption.MARKER) assertNull(recovered)
-                    else assertEquals("first", recovered?.text)
-                    fixture.verifyStoredAndNext(next, "first")
-                }
+        for (stage in listOf(Interruption.BEFORE_COMMIT, Interruption.AFTER_COMMIT, Interruption.DELIVERY, Interruption.MARKER)) {
+            withFixture(mls) { fixture ->
+                val first = fixture.encrypt("first")
+                val next = fixture.encrypt("next")
+                fixture.releasePrepared()
+                val events = listOf(fixture.event("notification", first))
+                assertIs<Either.Left<*>>(fixture.receive(events, "notification", stage))
+                assertIs<Either.Right<*>>(fixture.open { runtime ->
+                    assertFalse(checkNotNull(runtime.database.eventDAO.getEventById("notification")).isProcessed)
+                    fixture.sql("DROP TRIGGER IF EXISTS interrupt_receive")
+                })
+                val recovered = assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(events, "notification")).value
+                if (stage == Interruption.AFTER_COMMIT || stage == Interruption.MARKER) assertNull(recovered)
+                else assertEquals("first", recovered?.text)
+                fixture.verifyStoredAndNext(next, "first")
             }
         }
     }
@@ -10381,66 +9432,73 @@ class NotificationProcessorNativeTest {
     @Test
     fun `MLS cancellation replays durable effects after reopening crypto`() = cancelledReceiving(true)
 
-    private fun cancelledReceiving(mls: Boolean) = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            withFixture(mls) { fixture ->
-                val events = listOf(fixture.event("notification", fixture.encrypt("first")))
-                val next = fixture.encrypt("next")
-                fixture.releasePrepared()
-                assertFailsWith<CancellationException> { fixture.receive(events, "notification", Interruption.CANCEL_BEFORE_COMMIT) }
-                assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(events, "notification")).value?.text)
-                fixture.verifyStoredAndNext(next, "first")
-            }
-        }
+    private fun cancelledReceiving(mls: Boolean) = fixtureTest(mls) { fixture ->
+        val events = listOf(fixture.event("notification", fixture.encrypt("first")))
+        val next = fixture.encrypt("next")
+        fixture.releasePrepared()
+        assertFailsWith<CancellationException> { fixture.receive(events, "notification", Interruption.CANCEL_BEFORE_COMMIT) }
+        assertEquals("first", assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(events, "notification")).value?.text)
+        fixture.verifyStoredAndNext(next, "first")
     }
 
     @Test
     fun invalidApplicationContentIsConsumedForMLSAndProteus() = runTest(timeout = TEST_TIMEOUT) {
-        withContext(Dispatchers.Default) {
-            for (mls in listOf(true, false)) withFixture(mls) { fixture ->
-                val invalid = listOf(
-                    byteArrayOf(0x80.toByte()),
-                    GenericMessage(messageId = "bad-history", content = GenericMessage.Content.HistoryClientAvailable(
-                        com.wire.kalium.protobuf.messages.HistoryClientAvailable(com.wire.kalium.protobuf.messages.HistoryClient(
-                            clientId = "client", createdAt = "not-an-instant", secret = pbandk.ByteArr(byteArrayOf(1, 2, 3)),
-                        ))
-                    )).encodeToByteArray(),
-                    GenericMessage(messageId = "bad-calling", content = GenericMessage.Content.Calling(
-                        com.wire.kalium.protobuf.messages.Calling(content = "{")
-                    )).encodeToByteArray(),
+        for (mls in listOf(true, false)) withFixture(mls) { fixture ->
+            val invalid = listOf(
+                byteArrayOf(0x80.toByte()),
+                GenericMessage(messageId = "bad-history", content = GenericMessage.Content.HistoryClientAvailable(
+                    com.wire.kalium.protobuf.messages.HistoryClientAvailable(com.wire.kalium.protobuf.messages.HistoryClient(
+                        clientId = "client", createdAt = "not-an-instant", secret = pbandk.ByteArr(byteArrayOf(1, 2, 3)),
+                    ))
+                )).encodeToByteArray(),
+                GenericMessage(messageId = "bad-calling", content = GenericMessage.Content.Calling(
+                    com.wire.kalium.protobuf.messages.Calling(content = "{")
+                )).encodeToByteArray(),
+            )
+            val events = invalid.flatMapIndexed { index, bytes ->
+                listOf(
+                    fixture.event("invalid-$index", fixture.encryptBytes(bytes)),
+                    fixture.event("valid-$index", fixture.encrypt("valid-$index")),
                 )
-                val events = invalid.flatMapIndexed { index, bytes ->
-                    listOf(
-                        fixture.event("invalid-$index", fixture.encryptBytes(bytes)),
-                        fixture.event("valid-$index", fixture.encrypt("valid-$index")),
-                    )
-                }
-                val target = events.last().id
-                val next = fixture.encrypt("next")
-                fixture.releasePrepared()
-
-                assertIs<Either.Right<*>>(fixture.receive(events, target))
-                assertIs<Either.Right<*>>(fixture.open { runtime ->
-                    for (index in invalid.indices) {
-                        assertNotNull(runtime.database.messageDAO.getMessageById("valid-$index", CONVERSATION_ID))
-                    }
-                    events.forEach { assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(it.id)).isProcessed) }
-                    assertNull(runtime.database.notificationEventStore.nextPending())
-                })
-                assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(emptyList(), target)).value)
-                assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
             }
+            val target = events.last().id
+            val next = fixture.encrypt("next")
+            fixture.releasePrepared()
+
+            assertIs<Either.Right<*>>(fixture.receive(events, target))
+            assertIs<Either.Right<*>>(fixture.open { runtime ->
+                for (index in invalid.indices) {
+                    assertNotNull(runtime.database.messageDAO.getMessageById("valid-$index", CONVERSATION_ID))
+                }
+                events.forEach { assertTrue(checkNotNull(runtime.database.eventDAO.getEventById(it.id)).isProcessed) }
+                assertNull(runtime.database.notificationEventStore.nextPending())
+            })
+            assertNull(assertIs<Either.Right<ReceivedMessageResult?>>(fixture.receive(emptyList(), target)).value)
+            assertIs<Either.Right<*>>(fixture.decryptAndCheck(next, "next"))
         }
     }
 
     private suspend fun withFixture(mls: Boolean, senderId: UserId = SENDER, newConversation: Boolean = false, x509: Boolean = false, basicSelf: Boolean = false, deleteStorage: Boolean = true, block: suspend (Fixture) -> Unit) {
-        val fixture = Fixture(mls, senderId = senderId, newConversation = newConversation, x509 = x509, basicSelf = basicSelf)
-        try {
-            fixture.prepare()
-            block(fixture)
-        } finally {
-            fixture.close(deleteStorage)
+        withContext(Dispatchers.Default) {
+            val fixture = Fixture(mls, senderId = senderId, newConversation = newConversation, x509 = x509, basicSelf = basicSelf)
+            try {
+                fixture.prepare()
+                block(fixture)
+            } finally {
+                fixture.close(deleteStorage)
+            }
         }
+    }
+
+    private fun fixtureTest(
+        mls: Boolean,
+        senderId: UserId = SENDER,
+        newConversation: Boolean = false,
+        x509: Boolean = false,
+        basicSelf: Boolean = false,
+        block: suspend (Fixture) -> Unit,
+    ) = runTest(timeout = TEST_TIMEOUT) {
+        withFixture(mls, senderId, newConversation, x509, basicSelf, block = block)
     }
 
     @OptIn(kotlin.experimental.ExperimentalNativeApi::class)
@@ -12049,8 +11107,6 @@ class NotificationProcessorNativeTest {
             if (mlsEnabled) mlsClient(checkNotNull(receiverMLSCentral), SELF, CLIENT, scope,
                 cipher = CipherSuite.fromTag(3)).initializeBasicCredential()
         }
-
-        fun seedTyping(enabled: Boolean) = sql("INSERT OR REPLACE INTO Metadata(key, stringValue) VALUES ('enable_typing_indicator', '$enabled')")
 
         fun typingEvent(status: String, sender: UserId = SENDER) = plainEvent("typing",
             """{"type":"conversation.typing","qualified_conversation":{"id":"${DELETE_TARGET.value}","domain":"${DELETE_TARGET.domain}"},

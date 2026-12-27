@@ -52,9 +52,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
-import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
-import kotlin.time.TimeSource
 
 class AppleAccountRuntimeOwnerTest {
     @Test
@@ -176,6 +174,7 @@ class AppleAccountRuntimeOwnerTest {
                 Either.Left(AccountRuntimeFailure.BUSY),
                 owner.tryAcquire(accountId),
             )
+            assertEquals(0L, testScheduler.currentTime)
         } finally {
             process.stop()
         }
@@ -193,27 +192,6 @@ class AppleAccountRuntimeOwnerTest {
 
         try {
             owner.acquireLease(secondAccount).release()
-        } finally {
-            process.stop()
-        }
-    }
-
-    @Test
-    fun tryAcquireReturnsImmediatelyWhenAnotherProcessOwnsTheAccount() = withLockRoot { rootPath ->
-        val accountId = UserId("busy-account", "example.com")
-        val owner = AppleAccountRuntimeOwner(rootPath)
-        createLockFile(owner, accountId)
-        val process = AccountLockProcess.start(owner.lockFilePath(accountId))
-
-        try {
-            val started = TimeSource.Monotonic.markNow()
-            val result = owner.tryAcquire(accountId)
-
-            assertEquals(
-                Either.Left(AccountRuntimeFailure.BUSY),
-                result,
-            )
-            assertTrue(started.elapsedNow() < 250.milliseconds)
         } finally {
             process.stop()
         }

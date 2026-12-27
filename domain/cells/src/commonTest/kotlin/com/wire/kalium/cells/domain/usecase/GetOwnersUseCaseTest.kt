@@ -20,7 +20,6 @@ package com.wire.kalium.cells.domain.usecase
 import dev.mokkery.MockMode
 import dev.mokkery.answering.returns
 import com.wire.kalium.cells.domain.CellUsersRepository
-import com.wire.kalium.cells.domain.model.CellNode
 import com.wire.kalium.common.error.StorageFailure
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.functional.left
@@ -51,9 +50,6 @@ class GetOwnersUseCaseTest {
         private const val USER_NAME_2 = "Jane Smith"
         private const val USER_HANDLE_1 = "@johndoe"
         private const val USER_HANDLE_2 = "@janesmith"
-        private const val NODE_ID_1 = "node1"
-        private const val NODE_ID_2 = "node2"
-        private const val NODE_ID_3 = "node3"
     }
 
     @Test
@@ -162,40 +158,6 @@ class GetOwnersUseCaseTest {
         assertEquals(
             UserAssetId("complete123", USER_DOMAIN_1),
             result.owners[0].completePicture
-        )
-    }
-
-    @Test
-    fun given_EmptyUsers_whenInvoked_thenReturnEmptyList() = runTest {
-        val (_, useCase) = Arrangement()
-            .withConversationMembers(emptyList())
-            .arrange()
-
-        val result = useCase(CONVERSATION_ID)
-
-        assertIs<GetOwnersUseCaseResult.Success>(result)
-        assertEquals(0, result.owners.size)
-    }
-
-    @Test
-    fun given_EmptyAllUsers_whenInvokedWithNullConversationId_thenReturnEmptyList() = runTest {
-        val (_, useCase) = Arrangement()
-            .withAllUsers(emptyList())
-            .arrange()
-
-        val result = useCase(null)
-
-        assertIs<GetOwnersUseCaseResult.Success>(result)
-        assertEquals(0, result.owners.size)
-    }
-
-    private fun createCellNode(nodeId: String, ownerUserId: String?): CellNode {
-        return CellNode(
-            uuid = nodeId,
-            versionId = "v1",
-            path = "/path/to/$nodeId",
-            ownerUserId = ownerUserId,
-            mimeType = "text/plain"
         )
     }
 

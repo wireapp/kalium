@@ -23,10 +23,6 @@ import com.wire.kalium.cells.domain.CellAttachmentsRepository
 import com.wire.kalium.cells.domain.CellsRepository
 import com.wire.kalium.cells.domain.model.PreCheckResult
 import com.wire.kalium.common.functional.Either
-import com.wire.kalium.common.functional.flatMapLeft
-import com.wire.kalium.common.functional.isLeft
-import com.wire.kalium.common.functional.left
-import com.wire.kalium.common.functional.mapLeft
 import com.wire.kalium.common.functional.right
 import dev.mokkery.matcher.any
 import dev.mokkery.everySuspend

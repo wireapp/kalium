@@ -27,7 +27,6 @@ import okio.SYSTEM
 import okio.Sink
 import okio.Source
 import okio.use
-import kotlin.experimental.ExperimentalObjCName
 import kotlin.native.ObjCName
 
 /**
@@ -36,7 +35,6 @@ import kotlin.native.ObjCName
  * @sample samples.backup.BackupSamplesNonJS.peekBackup
  * @sample samples.backup.BackupSamples.commonImport
  */
-@OptIn(ExperimentalObjCName::class)
 public actual class MPBackupImporter : CommonMPBackupImporter {
 
     private val pathToWorkDirectory: String

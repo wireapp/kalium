@@ -12,28 +12,6 @@ import kotlin.test.assertNull
 
 class NotificationPreviewTest {
     @Test
-    fun messageKindFollowsEveryPreviewRestriction() {
-        val preferences = MessageContentPreference.entries.map { Either.Right(it) } +
-            Either.Left(StorageFailure.Generic(IllegalStateException("unreadable preference")))
-        for (kind in NotificationMessageKind.entries) for (showContent in listOf(false, true)) {
-            for (eligible in listOf(false, true)) for (previewable in listOf(false, true)) {
-                for (preference in preferences) {
-                    val original = ReceivedMessageResult(
-                        "message", "conversation", "wire.com", null, eligible, previewable,
-                        messageKind = kind, senderName = "Sender", conversationName = "Team",
-                    )
-                    val result = original.notificationPreview(showContent, preference)
-                    val allowed = showContent && eligible && previewable && preference is Either.Right &&
-                        preference.value != MessageContentPreference.Disabled
-                    assertEquals(if (allowed) kind else null, result.messageKind)
-                    assertEquals("message", result.messageId)
-                    assertEquals(eligible, result.shouldNotify)
-                }
-            }
-        }
-    }
-
-    @Test
     fun contentIsVisibleOnlyWhenEveryPolicyAllowsIt() {
         val preferences = MessageContentPreference.entries.map { Either.Right(it) } +
             Either.Left(StorageFailure.Generic(IllegalStateException("unreadable preference")))
@@ -42,6 +20,7 @@ class NotificationPreviewTest {
                 for (preference in preferences) {
                     val original = ReceivedMessageResult(
                         "message", "conversation", "wire.com", "secret", eligible, previewable, type = type,
+                        messageKind = NotificationMessageKind.PICTURE,
                         conversationName = "private conversation", senderName = "private sender", isGroupConversation = true,
                     )
                     val result = original.notificationPreview(requested, preference)
@@ -51,7 +30,9 @@ class NotificationPreviewTest {
                     if (showsContent && eligible && previewable) {
                         assertEquals(original, result)
                     } else {
+                        assertEquals("message", result.messageId)
                         assertNull(result.text)
+                        assertNull(result.messageKind)
                         assertNull(result.senderName)
                         assertNull(result.conversationName)
                         assertFalse(result.isGroupConversation)

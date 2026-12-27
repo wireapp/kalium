@@ -36,13 +36,6 @@ public interface GetOwnersUseCase {
     ): GetOwnersUseCaseResult
 }
 
-/**
- * Implementation of [GetOwnersUseCase] that retrieves the list of owners by fetching the conversation members
- * and mapping their user details to [Owner] objects. The use case returns a [GetOwnersUseCaseResult]
- * containing a list of [Owner] objects on success, or a [CoreFailure] on failure.
- *
- * @param usersRepository The repository to fetch the user details for the conversation member IDs.
- */
 internal class GetOwnersUseCaseImpl(
     private val usersRepository: CellUsersRepository,
 ) : GetOwnersUseCase {

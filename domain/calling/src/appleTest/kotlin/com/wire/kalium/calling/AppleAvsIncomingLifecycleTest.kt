@@ -1,5 +1,4 @@
 /* Wire, Copyright (C) 2026 Wire Swiss GmbH, SPDX-License-Identifier: GPL-3.0-or-later */
-@file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
 package com.wire.kalium.calling
 
 import kotlinx.cinterop.COpaquePointer
@@ -43,7 +42,6 @@ class AppleAvsIncomingLifecycleTest {
                         val session = if (type >= 2) "6572f49303d3df266ecfac1d82c74b7c" else "call"
                         receive(signal(startType, session = session))
                         val incoming = withTimeoutOrNull(3000) { callbacks.events.receive() }
-                        println("FULL_ENGINE type=$type termination=$termination initial=$incoming")
                         assertNotNull(incoming, "No incoming callback for type=$type")
                         val endType = when (termination) {
                             "answer" -> startType
@@ -54,7 +52,6 @@ class AppleAvsIncomingLifecycleTest {
                             if (termination == "cancel") peer else self,
                             if (termination == "cancel") "def0" else "eeee", now + 1u)
                         val ended = withTimeoutOrNull(3000) { callbacks.events.receive() }
-                        println("FULL_ENGINE type=$type termination=$termination final=$ended")
                         val reason = when {
                             termination == "cancel" && type >= 2 -> 0
                             termination == "cancel" -> 4
@@ -74,15 +71,12 @@ class AppleAvsIncomingLifecycleTest {
                         if (type == 0 && termination == "answer") {
                             receive(signal("SETUP", session = "new-call"), time = now + 2u)
                             val restarted = withTimeoutOrNull(3000) { callbacks.events.receive() }
-                            println("FULL_ENGINE successive_start=$restarted")
                             kotlin.test.assertEquals("incoming:true", restarted)
                             // AVS applies same-account REJECT before checking the peer session.
                             // Demonstrate why the host must reject a delayed older backend event.
                             receive(signal("REJECT", session = "call"), self, "eeee", now + 1u)
                             val delayed = withTimeoutOrNull(3000) { callbacks.events.receive() }
-                            println("FULL_ENGINE delayed_reject=$delayed")
                             kotlin.test.assertEquals("closed:10", delayed)
-                            println("FULL_ENGINE delayed_old_reject_closes_new_call=true")
                         }
                     } finally {
                         bridge.releaseUserHandle(handle)

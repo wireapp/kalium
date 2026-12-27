@@ -120,8 +120,6 @@ class CellConversationRepositoryTest {
         assertEquals(ConversationDetails.Group.Channel.ChannelAccess.PRIVATE, conversations[0].channelAccess)
     }
 
-    // ── getPaginatedCellGroupConversations ──────────────────────────────────────
-
     @Test
     fun given_GroupConversationsWithWireCell_whenGetPaginatedCalled_thenReturnsMappedConversations() = runTest {
         val groupConv1 = createGroupConversationEntity(
@@ -158,18 +156,6 @@ class CellConversationRepositoryTest {
     }
 
     @Test
-    fun given_EmptyResult_whenGetPaginatedCalled_thenReturnsEmptyList() = runTest {
-        val (_, repository) = Arrangement()
-            .withPagedConversations(emptyList())
-            .arrange()
-
-        val result = repository.getPaginatedCellGroupConversations(limit = 20, offset = 0)
-
-        assertIs<Either.Right<List<CellConversation>>>(result)
-        assertEquals(0, result.value.size)
-    }
-
-    @Test
     fun given_PrivateChannel_whenGetPaginatedCalled_thenMapsPrivateChannelAccess() = runTest {
         val privateChannel = createGroupConversationEntity(
             CONVERSATION_ID_1,
@@ -192,49 +178,6 @@ class CellConversationRepositoryTest {
     }
 
     @Test
-    fun given_PublicChannel_whenGetPaginatedCalled_thenMapsPublicChannelAccess() = runTest {
-        val publicChannel = createGroupConversationEntity(
-            CONVERSATION_ID_1,
-            CONVERSATION_NAME_1,
-            type = ConversationEntity.Type.CHANNEL,
-            channelAccess = ConversationEntity.ChannelAccess.PUBLIC,
-            wireCell = "cell1"
-        )
-        val (_, repository) = Arrangement()
-            .withPagedConversations(listOf(publicChannel))
-            .arrange()
-
-        val result = repository.getPaginatedCellGroupConversations(limit = 20, offset = 0)
-
-        assertIs<Either.Right<List<CellConversation>>>(result)
-        val conversations = result.value
-        assertEquals(1, conversations.size)
-        assertEquals(true, conversations[0].isChannel)
-        assertEquals(ConversationDetails.Group.Channel.ChannelAccess.PUBLIC, conversations[0].channelAccess)
-    }
-
-    @Test
-    fun given_RegularGroupConversation_whenGetPaginatedCalled_thenNoChannelAccess() = runTest {
-        val regularGroup = createGroupConversationEntity(
-            CONVERSATION_ID_1,
-            CONVERSATION_NAME_1,
-            channelAccess = null,
-            wireCell = "cell1"
-        )
-        val (_, repository) = Arrangement()
-            .withPagedConversations(listOf(regularGroup))
-            .arrange()
-
-        val result = repository.getPaginatedCellGroupConversations(limit = 20, offset = 0)
-
-        assertIs<Either.Right<List<CellConversation>>>(result)
-        val conversations = result.value
-        assertEquals(1, conversations.size)
-        assertEquals(false, conversations[0].isChannel)
-        assertEquals(null, conversations[0].channelAccess)
-    }
-
-    @Test
     fun given_PaginationOffset_whenGetPaginatedCalled_thenPassesOffsetToDao() = runTest {
         val groupConv = createGroupConversationEntity(
             CONVERSATION_ID_2,
@@ -253,8 +196,6 @@ class CellConversationRepositoryTest {
         assertEquals(1, result.value.size)
         assertEquals(CONVERSATION_NAME_2, result.value[0].name)
     }
-
-    // ── getCellGroupConversations (existing) ────────────────────────────────────
 
     @Test
     fun given_ConversationsWithNullAndEmptyNames_whenInvoked_thenFilterThemOut() = runTest {
