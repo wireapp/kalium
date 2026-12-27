@@ -20,14 +20,11 @@ package com.wire.kalium.logic.data.message
 
 import app.cash.turbine.test
 import com.wire.kalium.common.error.StorageFailure
-import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.functional.right
 import com.wire.kalium.logic.data.MockConversation
-import com.wire.kalium.logic.data.asset.AssetMessage
 import com.wire.kalium.logic.data.conversation.ClientId
 import com.wire.kalium.logic.data.conversation.Recipient
 import com.wire.kalium.logic.data.id.ConversationId
-import com.wire.kalium.logic.data.id.NetworkQualifiedId
 import com.wire.kalium.logic.data.id.PersistenceQualifiedId
 import com.wire.kalium.logic.data.id.toApi
 import com.wire.kalium.logic.data.id.toDao
@@ -50,9 +47,7 @@ import com.wire.kalium.network.api.base.authenticated.message.MLSMessageApi
 import com.wire.kalium.network.api.base.authenticated.message.MessageApi
 import com.wire.kalium.network.utils.NetworkResponse
 import com.wire.kalium.persistence.dao.QualifiedIDEntity
-import com.wire.kalium.persistence.dao.asset.AssetMessageEntity
 import com.wire.kalium.persistence.dao.conversation.ConversationEntity
-import com.wire.kalium.persistence.dao.message.ButtonEntity
 import com.wire.kalium.persistence.dao.message.InsertMessageResult
 import com.wire.kalium.persistence.dao.message.MessageDAO
 import com.wire.kalium.persistence.dao.message.MessageEntity
@@ -86,7 +81,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import kotlin.time.Instant
-import okio.Path.Companion.toPath
 
 class MessageRepositoryTest {
 
@@ -111,29 +105,8 @@ class MessageRepositoryTest {
     }
 
     @Test
-    fun givenAConversationId_whenGettingAssetMessagesOfConversation_thenShouldUseIdMapperToMapTheConversationId() = runTest {
-        // Given
-        val mappedId: QualifiedIDEntity = TEST_QUALIFIED_ID_ENTITY
-        val (arrangement, messageRepository) = Arrangement()
-            .withAssetMessages(mappedId, listOf())
-            .withMappedAssetMessageModel(TEST_ASSET_MESSAGE)
-            .arrange()
-
-        // When
-        messageRepository.getImageAssetMessagesByConversationId(TEST_CONVERSATION_ID, 0, 0)
-
-        // Then
-        with(arrangement) {
-            verifySuspend(VerifyMode.exactly(1)) {
-                messageDAO.getImageMessageAssets(mappedId, any(), any(), any())
-            }
-        }
-    }
-
-    @Test
     fun givenABaseMessageEntityAndMapper_whenGettingMessagesOfConversation_thenTheMapperShouldBeUsed() = runTest {
         // Given
-        val mappedId: QualifiedIDEntity = TEST_QUALIFIED_ID_ENTITY
         val entity = TEST_MESSAGE_ENTITY
         val mappedMessage = TEST_MESSAGE
         val (arrangement, messageRepository) = Arrangement()
@@ -180,7 +153,6 @@ class MessageRepositoryTest {
     @Test
     fun givenAMessage_whenSendingReturnsSuccess_thenSuccessShouldBePropagatedWithServerTime() = runTest {
         val messageEnvelope = MessageEnvelope(TEST_CLIENT_ID, listOf())
-        val mappedId: NetworkQualifiedId = TEST_NETWORK_QUALIFIED_ID_ENTITY
 
         val (_, messageRepository) = Arrangement()
             .withSuccessfulMessageDelivery(TEST_DATETIME)
@@ -195,7 +167,6 @@ class MessageRepositoryTest {
 
     @Test
     fun givenAMessageWithExternalBlob_whenSending_thenApiShouldBeCalledWithBlob() = runTest {
-        val mappedId = TEST_NETWORK_QUALIFIED_ID_ENTITY
         val dataBlob = EncryptedMessageBlob(byteArrayOf(0x42, 0x13, 0x69))
         val messageEnvelope = MessageEnvelope(TEST_CLIENT_ID, listOf(), dataBlob)
         val timestamp = TEST_DATETIME
@@ -220,7 +191,6 @@ class MessageRepositoryTest {
     @Test
     fun givenAnEnvelopeTargetedToClients_whenSending_thenShouldCallTheAPIWithCorrectParameters() = runTest {
         val messageEnvelope = MessageEnvelope(TEST_CLIENT_ID, listOf())
-        val mappedId: NetworkQualifiedId = TEST_NETWORK_QUALIFIED_ID_ENTITY
         val timestamp = TEST_DATETIME
 
         val (arrangement, messageRepository) = Arrangement()
@@ -253,7 +223,6 @@ class MessageRepositoryTest {
     @Test
     fun givenAnEnvelopeTargetedToAConversation_whenSending_thenShouldCallTheAPIWithCorrectParameters() = runTest {
         val messageEnvelope = MessageEnvelope(TEST_CLIENT_ID, listOf())
-        val mappedId: NetworkQualifiedId = TEST_NETWORK_QUALIFIED_ID_ENTITY
         val timestamp = TEST_DATETIME
 
         val (arrangement, messageRepository) = Arrangement()
@@ -338,7 +307,6 @@ class MessageRepositoryTest {
         val newServerData = Instant.DISTANT_FUTURE
 
         val (arrangement, messageRepository) = Arrangement()
-            .withUpdateMessageAfterSend()
             .arrange()
 
         messageRepository.promoteMessageToSentUpdatingServerTime(conversationID, messageID, newServerData, millis).shouldSucceed()
@@ -395,7 +363,6 @@ class MessageRepositoryTest {
         val expectedFailedUsers = listOfUserIds.map { it.toDao() }
 
         val (arrangement, messageRepository) = Arrangement()
-            .withInsertFailedRecipients()
             .arrange()
 
         messageRepository.persistRecipientsDeliveryFailure(conversationID, messageID, listOfUserIds).shouldSucceed()
@@ -418,7 +385,6 @@ class MessageRepositoryTest {
         val expectedFailedUsers = listOfUserIds.map { it.toDao() }
 
         val (arrangement, messageRepository) = Arrangement()
-            .withInsertFailedRecipients()
             .arrange()
 
         messageRepository.persistNoClientsToDeliverFailure(conversationID, messageID, listOfUserIds).shouldSucceed()
@@ -437,7 +403,6 @@ class MessageRepositoryTest {
 
     @Test
     fun whenCallingSendMlsMessage_AndFailedUsers_thenAPIFunctionIsCalledAndPartialFailureMapped() = runTest {
-        val conversationID = TEST_CONVERSATION_ID
         val listOfUserIds = listOf(TEST_USER_ID, OTHER_USER_ID_2)
         val expectedFailedUsers = listOfUserIds.map { it.toApi() }
 
@@ -472,7 +437,6 @@ class MessageRepositoryTest {
         val targetConversationId = TEST_CONVERSATION_ID.copy(value = "target")
 
         val (arrangement, messageRepository) = Arrangement()
-            .withMovingToAnotherConversationSucceeding()
             .arrange()
 
         messageRepository.moveMessagesToAnotherConversation(
@@ -507,38 +471,6 @@ class MessageRepositoryTest {
     }
 
     @Test
-    fun givenSearchedMessages_whenMessageIsSelected_thenReturnMessagePosition() = runTest {
-        // given
-        val qualifiedIdEntity = TEST_QUALIFIED_ID_ENTITY
-        val conversationId = TEST_CONVERSATION_ID
-        val message = TEST_MESSAGE_ENTITY.copy(
-            id = "msg1",
-            conversationId = qualifiedIdEntity,
-            content = MessageEntityContent.Text("message 1")
-        )
-        val expectedMessagePosition = 113
-        val (_, messageRepository) = Arrangement()
-            .withSelectedMessagePosition(
-                conversationId = conversationId.toDao(),
-                messageId = message.id,
-                result = expectedMessagePosition
-            )
-            .arrange()
-
-        // when
-        val result = messageRepository.getSearchedConversationMessagePosition(
-            conversationId = conversationId,
-            messageId = message.id
-        )
-
-        // then
-        assertEquals(
-            expectedMessagePosition,
-            (result as Either.Right).value
-        )
-    }
-
-    @Test
     fun givenLegalHoldForMembersMessage_whenUpdatingMembers_thenTheDAOShouldBeCalledWithProperValues() = runTest {
         // given
         val newUsersList = listOf(OTHER_USER_ID, OTHER_USER_ID_2)
@@ -552,21 +484,6 @@ class MessageRepositoryTest {
                 TEST_MESSAGE_ID,
                 newUsersList.map { it.toDao() }
             )
-        }
-    }
-
-    @Test
-    fun givenConversationIds_whenGettingLastMessagesForConversationIds_thenTheDAOShouldBeCalledWithProperValues() = runTest {
-        // given
-        val conversationIds = listOf(TEST_CONVERSATION_ID.copy("id1"), TEST_CONVERSATION_ID.copy("id2"))
-        val (arrangement, messageRepository) = Arrangement()
-            .withGetLastMessagesByConversations(emptyMap())
-            .arrange()
-        // when
-        messageRepository.getLastMessagesForConversationIds(conversationIds)
-        // then
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.messageDAO.getLastMessagesByConversations(conversationIds.map { it.toDao() })
         }
     }
 
@@ -681,7 +598,6 @@ class MessageRepositoryTest {
 
     @Test
     fun givenCompositeMessage_whenUpdating_thenEmitSuccess() = runTest {
-        val messageEntity = TEST_COMPOSITE_ENTITY
         val message = TEST_MESSAGE
         val messageContent = MessageContent.CompositeEdited(
             editMessageId = "uid",
@@ -691,10 +607,7 @@ class MessageRepositoryTest {
                 Button("edited text2", "id2", false)
             )
         )
-        val (arrangement, messageRepository) = Arrangement()
-            .withObserveMessageById(flowOf(messageEntity, null))
-            .withMappedMessageModel(message, messageEntity)
-            .arrange()
+        val (arrangement, messageRepository) = Arrangement().arrange()
 
         val result = messageRepository.updateCompositeMessage(
             conversationId = message.conversationId,
@@ -726,27 +639,12 @@ class MessageRepositoryTest {
             everySuspend {
                 messageDAO.getMessagesByConversationAndVisibility(any(), any(), any(), any())
             }.returns(flowOf(messages))
-            everySuspend {
-                messageDAO.getMessageIdsThatExpectReadConfirmationWithinDates(
-                    any(),
-                    any(),
-                    any(),
-                    any()
-                )
-            }.returns(messages.groupBy(keySelector = { it.senderUserId }, valueTransform = { it.id }))
             return this
         }
 
         fun withMappedMessageModel(message: Message.Regular): Arrangement {
             every {
                 messageMapper.fromEntityToMessage(any())
-            }.returns(message)
-            return this
-        }
-
-        fun withMappedAssetMessageModel(message: AssetMessage): Arrangement {
-            every {
-                messageMapper.fromAssetEntityToAssetMessage(any())
             }.returns(message)
             return this
         }
@@ -825,47 +723,10 @@ class MessageRepositoryTest {
             return this
         }
 
-        suspend fun withUpdateMessageAfterSend() = apply {
-            everySuspend {
-                messageDAO.promoteMessageToSentUpdatingServerTime(any(), any(), any(), any(), any())
-            }.returns(Unit)
-        }
-
-        suspend fun withMovingToAnotherConversationSucceeding() = apply {
-            everySuspend {
-                messageDAO.moveMessages(any(), any())
-            }.returns(Unit)
-        }
-
         suspend fun withMovingToAnotherConversationFailingWith(throwable: Throwable) = apply {
             everySuspend {
                 messageDAO.moveMessages(any(), any())
             }.throws(throwable)
-        }
-
-        suspend fun withSelectedMessagePosition(
-            conversationId: QualifiedIDEntity,
-            messageId: String,
-            result: Int
-        ) = apply {
-            everySuspend {
-                messageDAO.getSearchedConversationMessagePosition(conversationId, messageId)
-            }.returns(result)
-        }
-
-        suspend fun withAssetMessages(
-            conversationId: QualifiedIDEntity,
-            result: List<AssetMessageEntity>
-        ) = apply {
-            everySuspend {
-                messageDAO.getImageMessageAssets(conversationId, any(), any(), any())
-            }.returns(result)
-        }
-
-        suspend fun withGetLastMessagesByConversations(result: Map<QualifiedIDEntity, MessageEntity>) = apply {
-            everySuspend {
-                messageDAO.getLastMessagesByConversations(any())
-            }.returns(result)
         }
 
         suspend fun withInsertOrIgnoreMessage(result: InsertMessageResult) = apply {
@@ -888,12 +749,6 @@ class MessageRepositoryTest {
             sendMessagePartialFailureMapper = sendMessagePartialFailureMapper
         )
 
-        suspend fun withInsertFailedRecipients() = apply {
-            everySuspend {
-                messageDAO.insertFailedRecipientDelivery(any(), any(), any(), any())
-            }.returns(Unit)
-        }
-
         suspend fun withObserveMessageById(messageFlow: Flow<MessageEntity?>) = apply {
             everySuspend {
                 messageDAO.observeMessageById(any(), any())
@@ -903,28 +758,7 @@ class MessageRepositoryTest {
 
     private companion object {
         val TEST_QUALIFIED_ID_ENTITY = PersistenceQualifiedId("value", "domain")
-        val TEST_NETWORK_QUALIFIED_ID_ENTITY = NetworkQualifiedId("value", "domain")
         val SELF_USER_ID = UserId("user-id", "domain")
-        val TEST_COMPOSITE_ENTITY =
-            MessageEntity.Regular(
-                id = "uid",
-                content = MessageEntityContent.Composite(
-                    MessageEntityContent.Text("text"),
-                    listOf(
-                        ButtonEntity("text1", "id1", false),
-                        ButtonEntity("tex2", "id2", false),
-                    )
-                ),
-                conversationId = TEST_QUALIFIED_ID_ENTITY,
-                date = Instant.UNIX_FIRST_DATE,
-                senderUserId = TEST_QUALIFIED_ID_ENTITY,
-                senderClientId = "sender",
-                status = SENT,
-                editStatus = MessageEntity.EditStatus.NotEdited,
-                senderName = "senderName",
-                readCount = 0L
-            )
-
         val TEST_MESSAGE_ENTITY =
             MessageEntity.Regular(
                 id = "uid",
@@ -953,26 +787,6 @@ class MessageRepositoryTest {
             status = Message.Status.Sent,
             editStatus = Message.EditStatus.NotEdited,
             isSelfMessage = false
-        )
-        val TEST_ASSET_MESSAGE = AssetMessage(
-            time = TEST_DATETIME,
-            conversationId = TEST_CONVERSATION_ID,
-            username = "username",
-            messageId = "messageId",
-            assetId = "assetId",
-            width = 640,
-            height = 480,
-            assetPath = "asset/path".toPath(),
-            isSelfAsset = false
-        )
-
-        val TEST_FAILED_DELIVERY_USERS: Map<String, Map<String, List<String>>> = mapOf(
-            TEST_USER_ID.domain to mapOf(
-                TEST_USER_ID.value to listOf(TEST_CLIENT_ID.value, ClientId("clientId2").value),
-                OTHER_USER_ID_2.value to listOf(
-                    TEST_CLIENT_ID.value, ClientId("clientId2").value
-                )
-            )
         )
 
         val NOTIFICATION_MESSAGE = LocalNotificationMessage.Text(

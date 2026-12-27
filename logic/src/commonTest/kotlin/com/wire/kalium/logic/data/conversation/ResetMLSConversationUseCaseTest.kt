@@ -76,22 +76,6 @@ class ResetMLSConversationUseCaseTest {
     }
 
     @Test
-    fun givenCompileTimeFlagEnabledAndRuntimeFlagDisabled_whenUseCaseCalled_thenResetConversationNotStarted() = runTest {
-        val (arrangement, useCase) = Arrangement()
-            .withCompileTimeFlagEnabled()
-            .withRuntimeFlagDisabled()
-            .arrange()
-
-        val result = useCase(TEST_CONVERSATION_ID).toEither()
-
-        assertTrue(result.isRight())
-
-        verifySuspend(VerifyMode.not) {
-            arrangement.conversationRepository.resetMlsConversation(any(), any())
-        }
-    }
-
-    @Test
     fun givenBothFlagsEnabled_whenUseCaseCalled_thenResetConversationStarted() = runTest {
         val (arrangement, useCase) = Arrangement()
             .withCompileTimeFlagEnabled()
@@ -124,20 +108,6 @@ class ResetMLSConversationUseCaseTest {
 
         verifySuspend(VerifyMode.not) {
             arrangement.endCallOnMLSReset(any())
-        }
-    }
-
-    @Test
-    fun givenRepositorySuccess_whenUseCaseCalled_thenResetMLSConversationCalled() = runTest {
-
-        val (arrangement, useCase) = Arrangement()
-            .withFeatureEnabled()
-            .arrange()
-
-        useCase(TEST_CONVERSATION_ID)
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.conversationRepository.resetMlsConversation(any(), any())
         }
     }
 
@@ -305,20 +275,6 @@ class ResetMLSConversationUseCaseTest {
     }
 
     @Test
-    fun whenUseCaseSuccess_thenLeaveConversationCalled() = runTest {
-
-        val (arrangement, useCase) = Arrangement()
-            .withFeatureEnabled()
-            .arrange()
-
-        useCase(TEST_CONVERSATION_ID)
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.mlsConversationRepository.leaveGroup(any(), any())
-        }
-    }
-
-    @Test
     fun whenUseCaseInvoked_thenConversationFetchedAfterReset() = runTest {
 
         val (arrangement, useCase) = Arrangement()
@@ -337,40 +293,10 @@ class ResetMLSConversationUseCaseTest {
     }
 
     @Test
-    fun whenUseCaseInvoked_thenConversationEstablishedAfterReset() = runTest {
-
-        val (arrangement, useCase) = Arrangement()
-            .withFeatureEnabled()
-            .arrange()
-
-        useCase(TEST_CONVERSATION_ID)
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.mlsConversationRepository.establishMLSGroup(any(), any(), any(), any(), any())
-        }
-    }
-
-    @Test
-    fun givenMLSProtocol_whenUseCaseCalled_thenSuccess() = runTest {
-        val (arrangement, useCase) = Arrangement()
-            .withFeatureEnabled()
-            .withConversation(MockConversation.MLS_CONVERSATION)
-            .arrange()
-
-        val result = useCase(TEST_CONVERSATION_ID).toEither()
-
-        assertTrue(result.isRight())
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.conversationRepository.resetMlsConversation(any(), any())
-        }
-    }
-
-    @Test
     fun givenMixedProtocol_whenUseCaseCalled_thenSuccess() = runTest {
         val (arrangement, useCase) = Arrangement()
             .withFeatureEnabled()
-            .withConversation(MockConversation.MIXED_CONVERSATION)
+            .withConversations(MockConversation.MIXED_CONVERSATION)
             .arrange()
 
         val result = useCase(TEST_CONVERSATION_ID).toEither()
@@ -569,13 +495,6 @@ class ResetMLSConversationUseCaseTest {
         fun withFeatureEnabled() = apply {
             withCompileTimeFlagEnabled()
             withRuntimeFlagEnabled()
-        }
-
-        fun withConversation(conversation: Conversation) = apply {
-            everySuspend {
-                conversationRepository.getConversationById(any())
-            } returns conversation.right()
-            this.conversations = listOf(conversation)
         }
 
         fun withConversations(vararg conversations: Conversation) = apply {

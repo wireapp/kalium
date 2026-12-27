@@ -2,7 +2,6 @@
 package com.wire.kalium.logic.sync
 
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.runCurrent
@@ -12,7 +11,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-@OptIn(ExperimentalCoroutinesApi::class)
 class SyncRetryControllerTest {
     @Test
     fun manualRefreshWakesTheExistingWaitAndCancelsItsNetworkChild() = runTest {

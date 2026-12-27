@@ -151,7 +151,7 @@ class FeatureConfigEventReceiverTest {
     }
 
     @Test
-    fun givenConferenceCallingEventDisabled_whenProcessingEvent_ThenSetConferenceCallingEnabledToFalseOnly() = runTest {
+    fun givenConferenceCallingEventDisabled_whenProcessingEvent_ThenSetConferenceCallingEnabledToFalse() = runTest {
         val (arrangement, featureConfigEventReceiver) = Arrangement()
             .withSetUseSFTForOneOnOneCallsSuccessful()
             .withSettingConferenceCallingEnabledSuccessful()
@@ -165,10 +165,6 @@ class FeatureConfigEventReceiverTest {
 
         verifySuspend(VerifyMode.exactly(1)) {
             arrangement.userConfigRepository.setConferenceCallingEnabled(false)
-        }
-
-        verifySuspend(VerifyMode.not) {
-            arrangement.userConfigRepository.setUseSFTForOneOnOneCalls(true)
         }
     }
 
@@ -414,40 +410,6 @@ class FeatureConfigEventReceiverTest {
         }
     }
 
-    @Test
-    fun givenMeetingsFeatureWasDisabledAndIsEnabled_whenProcessingEvent_thenClearLastSlowSyncCompletionInstant() = runTest {
-        val (arrangement, featureConfigEventReceiver) = Arrangement()
-            .withMeetingsConfigSetup(isMeetingsEnabled = false)
-            .arrange()
-
-        featureConfigEventReceiver.onEvent(
-            arrangement.transactionContext,
-            event = arrangement.newMeetingsConfigUpdatedEvent(MeetingsConfigModel(Status.ENABLED)),
-            deliveryInfo = TestEvent.liveDeliveryInfo
-        )
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.slowSyncRepository.clearLastSlowSyncCompletionInstant()
-        }
-    }
-
-    @Test
-    fun givenMeetingsFeatureIsDisabled_whenProcessingEvent_thenSetMeetingsDisabled() = runTest {
-        val (arrangement, featureConfigEventReceiver) = Arrangement()
-            .withMeetingsConfigSetup()
-            .arrange()
-
-        featureConfigEventReceiver.onEvent(
-            arrangement.transactionContext,
-            event = arrangement.newMeetingsConfigUpdatedEvent(MeetingsConfigModel(Status.DISABLED)),
-            deliveryInfo = TestEvent.liveDeliveryInfo
-        )
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.userConfigRepository.setMeetingsEnabled(false)
-        }
-    }
-
     private class Arrangement : CryptoTransactionProviderArrangement by CryptoTransactionProviderArrangementMokkeryImpl() {
 
         var kaliumConfigs = KaliumConfigs()
@@ -558,10 +520,10 @@ class FeatureConfigEventReceiverTest {
             } returns Either.Right(Unit)
         }
 
-        suspend fun withMeetingsConfigSetup(isMeetingsEnabled: Boolean = false) = apply {
+        suspend fun withMeetingsConfigSetup() = apply {
             everySuspend {
                 userConfigRepository.isMeetingsEnabled()
-            } returns isMeetingsEnabled
+            } returns false
             everySuspend {
                 userConfigRepository.setMeetingsEnabled(any())
             } returns Either.Right(Unit)

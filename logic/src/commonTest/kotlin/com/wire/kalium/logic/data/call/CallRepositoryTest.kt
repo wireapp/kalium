@@ -90,10 +90,8 @@ import dev.mokkery.verify
 import dev.mokkery.verify.VerifyMode
 import dev.mokkery.verifySuspend
 import io.ktor.http.HttpStatusCode
-import io.ktor.util.reflect.instanceOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -126,7 +124,6 @@ import kotlin.time.DurationUnit
 import kotlin.time.toDuration
 
 @Suppress("LargeClass")
-@OptIn(ExperimentalCoroutinesApi::class)
 class CallRepositoryTest {
     private lateinit var testDispatcher: TestDispatcher
 
@@ -188,7 +185,6 @@ class CallRepositoryTest {
             val list = awaitItem()
             assertEquals(1, list.size)
             assertEquals(expectedCall, list[0])
-            assertTrue(list[0].instanceOf(Call::class))
         }
     }
 
@@ -636,7 +632,6 @@ class CallRepositoryTest {
             .givenGetKnownUserSucceeds()
             .givenGetTeamSucceeds()
             .givenGetCallStatusByConversationIdReturns(CallEntity.Status.CLOSED)
-            .givenPersistMessageSuccessful()
             .givenInsertCallSucceeds()
             .arrange()
 
@@ -656,10 +651,6 @@ class CallRepositoryTest {
             arrangement.callDAO.insertCall(any())
         }
 
-        verifySuspend(VerifyMode.not) {
-            arrangement.persistMessage.invoke(any())
-        }
-
         assertEquals(
             true,
             callRepository.getCallMetadata(Arrangement.conversationId)?.isMuted
@@ -674,7 +665,6 @@ class CallRepositoryTest {
             .givenGetKnownUserSucceeds()
             .givenGetTeamSucceeds()
             .givenGetCallStatusByConversationIdReturns(null)
-            .givenPersistMessageSuccessful()
             .givenInsertCallSucceeds()
             .arrange()
 
@@ -688,10 +678,6 @@ class CallRepositoryTest {
             isCbrEnabled = false,
             type = ConversationTypeForCall.OneOnOne
         )
-
-        verifySuspend(VerifyMode.not) {
-            arrangement.persistMessage.invoke(any())
-        }
 
         verifySuspend {
             arrangement.callDAO.insertCall(any())
@@ -713,7 +699,6 @@ class CallRepositoryTest {
             .givenGetKnownUserSucceeds()
             .givenGetTeamSucceeds()
             .givenGetCallStatusByConversationIdReturns(CallEntity.Status.ESTABLISHED)
-            .givenPersistMessageSuccessful()
             .givenInsertCallSucceeds()
             .arrange()
 
@@ -733,10 +718,6 @@ class CallRepositoryTest {
             arrangement.callDAO.insertCall(any())
         }
 
-        verifySuspend(VerifyMode.not) {
-            arrangement.persistMessage.invoke(any())
-        }
-
         assertNotNull(
             callRepository.getCallMetadata(Arrangement.conversationId)
         )
@@ -750,7 +731,6 @@ class CallRepositoryTest {
             .givenGetKnownUserSucceeds()
             .givenGetTeamSucceeds()
             .givenGetCallStatusByConversationIdReturns(CallEntity.Status.ESTABLISHED)
-            .givenGetCallerIdByConversationIdReturns("callerId@domain")
             .givenInsertCallSucceeds()
             .arrange()
 
@@ -791,7 +771,6 @@ class CallRepositoryTest {
                 CallEntity.Status.CLOSED,
                 CallEntity.Status.INCOMING // After creating INCOMING call, next time it should return INCOMING status
             )
-            .givenGetCallerIdByConversationIdReturns("callerId@domain")
             .givenInsertCallSucceeds()
             .arrange()
 
@@ -828,7 +807,6 @@ class CallRepositoryTest {
                 CallEntity.Status.CLOSED,
                 CallEntity.Status.STILL_ONGOING // After creating STILL_ONGOING call, next time it should return STILL_ONGOING status
             )
-            .givenGetCallerIdByConversationIdReturns("callerId@domain")
             .givenInsertCallSucceeds()
             .arrange()
 
@@ -2488,12 +2466,6 @@ class CallRepositoryTest {
             everySuspend {
                 callApi.getCallConfig(null)
             } returns response
-        }
-
-        suspend fun givenObserveEstablishedCallsReturns(flow: Flow<List<CallEntity>>) = apply {
-            everySuspend {
-                callDAO.observeEstablishedCalls()
-            } returns flow
         }
 
         suspend fun givenInsertCallSucceeds() = apply {

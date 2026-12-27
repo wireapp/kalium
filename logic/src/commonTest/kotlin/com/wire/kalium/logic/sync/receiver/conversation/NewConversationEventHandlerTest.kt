@@ -31,7 +31,6 @@ import com.wire.kalium.logic.data.conversation.toConversationType
 import com.wire.kalium.logic.data.event.Event
 import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.id.QualifiedID
-import com.wire.kalium.logic.data.id.QualifiedIdMapper
 import com.wire.kalium.logic.data.id.SelfTeamIdProvider
 import com.wire.kalium.logic.data.id.TeamId
 import com.wire.kalium.logic.data.id.toApi
@@ -49,7 +48,6 @@ import com.wire.kalium.network.api.authenticated.conversation.ReceiptMode
 import com.wire.kalium.persistence.dao.conversation.ConversationEntity
 import com.wire.kalium.util.time.UNIX_FIRST_DATE
 import dev.mokkery.answering.returns
-import dev.mokkery.every
 import dev.mokkery.everySuspend
 import dev.mokkery.matcher.any
 import dev.mokkery.matcher.matches
@@ -69,10 +67,6 @@ class NewConversationEventHandlerTest {
         val members = event.conversation.members.otherMembers.map { it.id.toModel() }.toSet()
         val teamIdValue = "teamId"
         val teamId = TeamId(teamIdValue)
-        val creatorQualifiedId = QualifiedID(
-            value = "creator",
-            domain = ""
-        )
 
         val (arrangement, eventHandler) = Arrangement()
             .withUpdateConversationModifiedDateReturning(Either.Right(Unit))
@@ -82,8 +76,6 @@ class NewConversationEventHandlerTest {
             .withConversationStartedSystemMessage()
             .withConversationResolvedMembersSystemMessage()
             .withReadReceiptsSystemMessage()
-            .withQualifiedId(creatorQualifiedId)
-            .withConversationAppsAccessIfEnabled()
             .arrange()
 
         eventHandler.handle(arrangement.transactionContext, event)
@@ -102,10 +94,6 @@ class NewConversationEventHandlerTest {
         val event = testNewConversationEvent()
         val members = event.conversation.members.otherMembers.map { it.id.toModel() }.toSet()
         val teamId = TestTeam.TEAM_ID
-        val creatorQualifiedId = QualifiedID(
-            value = "creator",
-            domain = ""
-        )
 
         val (arrangement, eventHandler) = Arrangement()
             .withUpdateConversationModifiedDateReturning(Either.Right(Unit))
@@ -115,8 +103,6 @@ class NewConversationEventHandlerTest {
             .withConversationStartedSystemMessage()
             .withConversationResolvedMembersSystemMessage()
             .withReadReceiptsSystemMessage()
-            .withQualifiedId(creatorQualifiedId)
-            .withConversationAppsAccessIfEnabled()
             .arrange()
 
         eventHandler.handle(arrangement.transactionContext, event)
@@ -138,10 +124,6 @@ class NewConversationEventHandlerTest {
         )
         val members = event.conversation.members.otherMembers.map { it.id.toModel() }.toSet()
         val teamId = TestTeam.TEAM_ID
-        val creatorQualifiedId = QualifiedID(
-            value = "creatorId",
-            domain = "creatorDomain"
-        )
 
         val (arrangement, eventHandler) = Arrangement()
             .withUpdateConversationModifiedDateReturning(Either.Right(Unit))
@@ -151,8 +133,6 @@ class NewConversationEventHandlerTest {
             .withConversationStartedSystemMessage()
             .withConversationResolvedMembersSystemMessage()
             .withReadReceiptsSystemMessage()
-            .withQualifiedId(creatorQualifiedId)
-            .withConversationAppsAccessIfEnabled()
             .arrange()
 
         // when
@@ -209,9 +189,6 @@ class NewConversationEventHandlerTest {
             .withConversationStartedSystemMessage()
             .withConversationResolvedMembersSystemMessage()
             .withReadReceiptsSystemMessage()
-            .withQualifiedId(QualifiedID("creatorId", "creatorDomain"))
-            .withConversationAppsAccessIfEnabled()
-            .withConversationCellAccessStatus()
             .arrange()
 
         // when
@@ -245,9 +222,6 @@ class NewConversationEventHandlerTest {
             .withConversationStartedSystemMessage()
             .withConversationResolvedMembersSystemMessage()
             .withReadReceiptsSystemMessage()
-            .withQualifiedId(QualifiedID("creatorId", "creatorDomain"))
-            .withConversationAppsAccessIfEnabled()
-            .withConversationCellAccessStatus()
             .arrange()
 
         // when
@@ -281,9 +255,6 @@ class NewConversationEventHandlerTest {
             .withConversationStartedSystemMessage()
             .withConversationResolvedMembersSystemMessage()
             .withReadReceiptsSystemMessage()
-            .withQualifiedId(QualifiedID("creatorId", "creatorDomain"))
-            .withConversationAppsAccessIfEnabled()
-            .withConversationCellAccessStatus()
             .arrange()
 
         // when
@@ -313,10 +284,6 @@ class NewConversationEventHandlerTest {
             )
             val members = event.conversation.members.otherMembers.map { it.id.toModel() }.toSet()
             val teamId = TestTeam.TEAM_ID
-            val creatorQualifiedId = QualifiedID(
-                value = "creatorId",
-                domain = "creatorDomain"
-            )
 
             val (arrangement, eventHandler) = Arrangement()
                 .withUpdateConversationModifiedDateReturning(Either.Right(Unit))
@@ -326,7 +293,6 @@ class NewConversationEventHandlerTest {
                 .withConversationStartedSystemMessage()
                 .withConversationResolvedMembersSystemMessage()
                 .withReadReceiptsSystemMessage()
-                .withQualifiedId(creatorQualifiedId)
                 .arrange()
 
             // when
@@ -362,7 +328,6 @@ class NewConversationEventHandlerTest {
             )
             val members = event.conversation.members.otherMembers.map { it.id.toModel() }.toSet()
             val teamId = TestTeam.TEAM_ID
-            val creatorQualifiedId = QualifiedID("creatorId", "creatorDomain")
             val (arrangement, eventHandler) = Arrangement()
                 .withUpdateConversationModifiedDateReturning(Either.Right(Unit))
                 .withPersistingConversations(Either.Right(false))
@@ -371,7 +336,6 @@ class NewConversationEventHandlerTest {
                 .withConversationStartedSystemMessage()
                 .withConversationResolvedMembersSystemMessage()
                 .withReadReceiptsSystemMessage()
-                .withQualifiedId(creatorQualifiedId)
                 .arrange()
 
             // when
@@ -434,7 +398,6 @@ class NewConversationEventHandlerTest {
         val userRepository = mock<UserRepository>()
         val selfTeamIdProvider = mock<SelfTeamIdProvider>()
         val newGroupConversationSystemMessagesCreator = mock<NewGroupConversationSystemMessagesCreator>()
-        private val qualifiedIdMapper = mock<QualifiedIdMapper>()
         val pendingActionsRepository = mock<PendingActionsRepository>()
         var resolutionTriggers = 0
         val persistConversation = mock<PersistConversationUseCase>()
@@ -513,38 +476,8 @@ class NewConversationEventHandlerTest {
             } returns Either.Right(Unit)
         }
 
-        fun withQualifiedId(qualifiedId: QualifiedID) = apply {
-            every {
-                qualifiedIdMapper.fromStringToQualifiedID(any())
-            } returns qualifiedId
-        }
-
         suspend fun withEnqueueOneOnOneResolutionSucceeding() = apply {
             everySuspend { pendingActionsRepository.enqueuePendingOneOnOneResolution(any()) } returns Unit
-        }
-
-        suspend fun withConversationAppsAccessIfEnabled() = apply {
-            everySuspend {
-                newGroupConversationSystemMessagesCreator.conversationAppsAccessIfEnabled(
-                    any<String>(),
-                    any<ConversationId>(),
-                    any<Boolean>(),
-                    any<UserId>(),
-                    any<ConversationEntity.Type>()
-                )
-            } returns Unit.right()
-        }
-
-        suspend fun withConversationCellAccessStatus() = apply {
-            everySuspend {
-                newGroupConversationSystemMessagesCreator.conversationCellAccessStatus(
-                    any<ConversationId>(),
-                    any<String?>(),
-                    any<Boolean>(),
-                    any<Instant>(),
-                    any<String>()
-                )
-            } returns Unit.right()
         }
 
         fun arrange() = this to newConversationEventHandler

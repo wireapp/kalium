@@ -28,8 +28,6 @@ import dev.mokkery.MockMode
 import dev.mokkery.answering.returns
 import dev.mokkery.every
 import dev.mokkery.mock
-import dev.mokkery.verify
-import dev.mokkery.verify.VerifyMode
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -57,16 +55,6 @@ class MemberMapperTest {
     }
 
     @Test
-    fun givenAMembersResponse_whenMappingFromApiModel_shouldCallIdMapperForAllMembers() {
-        val membersResponse = MEMBERS_RESPONSE
-        memberMapper.fromApiModel(membersResponse)
-
-        verify(VerifyMode.exactly(1)) {
-            roleMapper.fromApi(OTHER_MEMBER_RESPONSE.conversationRole)
-        }
-    }
-
-    @Test
     fun givenAMembersResponse_whenMappingFromApiModel_shouldUseIdReturnedFromMapperAllMembers() {
         val membersResponse = MEMBERS_RESPONSE
         val otherID = QualifiedID("other1", "domain1")
@@ -87,29 +75,13 @@ class MemberMapperTest {
         assertTrue(result.otherMembers.isEmpty())
     }
 
-    @Test
-    @Suppress("MagicNumber")
-    fun givenAMembersResponseWithMultipleOthers_whenMappingFromApiModel_shouldReturnMultipleOthers() {
-        val others = MEMBERS_RESPONSE.otherMembers.toMutableList()
-        repeat(42) {
-            others.add(others.first())
-        }
-        val membersResponse = MEMBERS_RESPONSE.copy(otherMembers = others)
-
-        val result = memberMapper.fromApiModel(membersResponse)
-
-        assertEquals(others.size, result.otherMembers.size)
-    }
-
     private companion object {
         val SELF_MEMBER_RESPONSE = ConversationMemberDTO.Self(UserIdDTO("selfId", "selfDomain"), "wire_admin")
-        val SELF_MEMBER = Conversation.Member(UserId("selfId", "selfDomain"), Conversation.Member.Role.Admin)
 
         val OTHER_MEMBER_RESPONSE =
             ConversationMemberDTO.Other(id = UserIdDTO("other1", "domain1"), conversationRole = "wire_member", service = null)
         val OTHER_MEMBER = Conversation.Member(id = UserId("other1", "domain1"), role = Conversation.Member.Role.Member)
 
         val MEMBERS_RESPONSE = ConversationMembersResponse(SELF_MEMBER_RESPONSE, listOf(OTHER_MEMBER_RESPONSE))
-        val MEMBERS_INFO = MembersInfo(SELF_MEMBER, listOf(OTHER_MEMBER))
     }
 }

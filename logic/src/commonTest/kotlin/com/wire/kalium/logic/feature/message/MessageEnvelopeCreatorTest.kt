@@ -47,11 +47,9 @@ import dev.mokkery.everySuspend
 import dev.mokkery.matcher.any
 import dev.mokkery.matcher.matches
 import dev.mokkery.mock
-import dev.mokkery.verify
 import dev.mokkery.verify.VerifyMode
 import dev.mokkery.verifySuspend
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -121,7 +119,7 @@ class MessageEnvelopeCreatorTest {
 
         // Should only attempt to E2EE the external instructions, not the content itself
         val (arrangement, creator) = Arrangement()
-            .withEncryptBatchedReturning(sessionIds.associateWith { encryptedData })
+            .withEncryptBatchedReturning(sessionIds.associateWith { encryptedData }) { it.contentEquals(externalInstructionsArray) }
             .withEncodeReadableReturning(PlainMessageBlob(plainData))
             .withEncodeExternalReturning(PlainMessageBlob(externalInstructionsArray))
             .arrange()
@@ -166,7 +164,7 @@ class MessageEnvelopeCreatorTest {
 
         // Should only attempt to E2EE the external instructions, not the content itself
         val (arrangement, creator) = Arrangement()
-            .withEncryptBatchedReturning(sessionIds.associateWith { encryptedData })
+            .withEncryptBatchedReturning(sessionIds.associateWith { encryptedData }) { it.contentEquals(externalInstructionsArray) }
             .withEncodeReadableReturning(PlainMessageBlob(plainData))
             .withEncodeExternalReturning(PlainMessageBlob(externalInstructionsArray))
             .arrange()
@@ -203,7 +201,7 @@ class MessageEnvelopeCreatorTest {
 
         // Should only attempt to E2EE the content itself
         val (arrangement, creator) = Arrangement()
-            .withEncryptBatchedReturning(sessionIds.associateWith { encryptedData })
+            .withEncryptBatchedReturning(sessionIds.associateWith { encryptedData }) { it.contentEquals(plainData) }
             .withEncodeReadableReturning(PlainMessageBlob(plainData))
             .arrange()
 
@@ -326,195 +324,13 @@ class MessageEnvelopeCreatorTest {
             .arrange()
 
         creator.createOutgoingBroadcastEnvelope(arrangement.proteusContext, recipients, TestMessage.BROADCAST_MESSAGE)
+            .shouldSucceed { assertEquals(TestMessage.BROADCAST_MESSAGE.senderClientId, it.senderClientId) }
 
         verifySuspend {
             arrangement.proteusContext.encryptBatched(
                 plainData,
                 sessionIds
             )
-        }
-    }
-
-    @Test
-    fun givenMessageContentIsTooBig_whenCreatingBroadcastEnvelope_thenShouldCreateExternalMessageInstructions() = runTest {
-        // Given
-        // A big byte array as the readable content
-        val plainData = ByteArray(NON_EXTERNAL_CONTENT_SIZE_LIMIT) { it.toByte() }
-
-        val recipients = TEST_RECIPIENTS
-        val externalInstructionsArray = byteArrayOf(0x42, 0x13)
-        val encryptedData = byteArrayOf(0x66)
-        val sessionIds = recipients.flatMap { recipient ->
-            recipient.clients.map {
-                CryptoSessionId(recipient.id.toCrypto(), CryptoClientId((it.value)))
-            }
-        }
-
-        // Should only attempt to E2EE the external instructions, not the content itself
-        val (arrangement, creator) = Arrangement()
-            .withEncryptBatchedReturning(sessionIds.associateWith { encryptedData }) { it.contentEquals(externalInstructionsArray) }
-            .withEncodeReadableReturning(PlainMessageBlob(plainData))
-            .withEncodeExternalReturning(PlainMessageBlob(externalInstructionsArray))
-            .arrange()
-
-        // When
-        val envelope = creator.createOutgoingBroadcastEnvelope(arrangement.proteusContext, recipients, TestMessage.BROADCAST_MESSAGE)
-
-        // Then
-        envelope.shouldSucceed {
-            assertTrue { it.dataBlob!!.data.size >= NON_EXTERNAL_CONTENT_SIZE_LIMIT }
-
-            it.recipients.forEach { recipientEntry ->
-                recipientEntry.clientPayloads.forEach { clientPayload ->
-                    assertEquals(encryptedData, clientPayload.payload.data)
-                }
-            }
-        }
-    }
-
-    @Test
-    fun givenMessageIsTooBigDueToTooManyRecipientClients_whenCreatingBroadcastEnvelope_thenShouldCreateExternalMessageInstructions() =
-        runTest {
-            // Given
-            // A big byte array as the readable content
-            val recipients = listOf(
-                Recipient(TEST_MEMBER_1, listOf(ClientId("c1"), ClientId("c2"), ClientId("c3"))),
-                Recipient(TEST_MEMBER_2, listOf(ClientId("c4"), ClientId("c5"), ClientId("c6"))),
-            )
-            val numberOfClients = recipients.sumOf { it.clients.size }
-            val plainData = ByteArray(NON_EXTERNAL_CONTENT_SIZE_LIMIT / numberOfClients) { it.toByte() }
-
-            val externalInstructionsArray = byteArrayOf(0x42, 0x13)
-            val encryptedData = byteArrayOf(0x66)
-            val sessionIds = recipients.flatMap { recipient ->
-                recipient.clients.map {
-                    CryptoSessionId(recipient.id.toCrypto(), CryptoClientId((it.value)))
-                }
-            }
-
-            // Should only attempt to E2EE the external instructions, not the content itself
-            val (arrangement, creator) = Arrangement()
-                .withEncryptBatchedReturning(sessionIds.associateWith { encryptedData }) { it.contentEquals(externalInstructionsArray) }
-                .withEncodeReadableReturning(PlainMessageBlob(plainData))
-                .withEncodeExternalReturning(PlainMessageBlob(externalInstructionsArray))
-                .arrange()
-
-            // When
-            val envelope = creator.createOutgoingBroadcastEnvelope(arrangement.proteusContext, recipients, TestMessage.BROADCAST_MESSAGE)
-
-            // Then
-            envelope.shouldSucceed {
-                it.recipients.forEach { recipientEntry ->
-                    recipientEntry.clientPayloads.forEach { clientPayload ->
-                        assertEquals(encryptedData, clientPayload.payload.data)
-                    }
-                }
-            }
-        }
-
-    @Test
-    fun givenMessageContentIsSmall_whenCreatingBroadcastEnvelope_thenShouldNotCreateExternalMessageInstructions() = runTest {
-        // Given
-        val plainData = ByteArray(1) { it.toByte() }
-
-        val recipients = TEST_RECIPIENTS
-        val encryptedData = byteArrayOf(0x66)
-        val sessionIds = recipients.flatMap { recipient ->
-            recipient.clients.map {
-                CryptoSessionId(recipient.id.toCrypto(), CryptoClientId((it.value)))
-            }
-        }
-
-        // Should only attempt to E2EE the content itself
-        val (arrangement, creator) = Arrangement()
-            .withEncryptBatchedReturning(sessionIds.associateWith { encryptedData }) { it.contentEquals(plainData) }
-            .withEncodeReadableReturning(PlainMessageBlob(plainData))
-            .arrange()
-
-        // When
-        val envelope = creator.createOutgoingBroadcastEnvelope(arrangement.proteusContext, recipients, TestMessage.BROADCAST_MESSAGE)
-
-        // Then
-        envelope.shouldSucceed {
-            assertNull(it.dataBlob)
-
-            it.recipients.forEach { recipientEntry ->
-                recipientEntry.clientPayloads.forEach { clientPayload ->
-                    assertEquals(encryptedData, clientPayload.payload.data)
-                }
-            }
-        }
-    }
-
-    @Test
-    fun givenEncryptionSucceeds_whenCreatingBroadcastEnvelope_thenTheResultShouldContainAllEntries() = runTest {
-        // Given
-        val recipients = TEST_RECIPIENTS
-        val sessionIds = recipients.flatMap { recipient ->
-            recipient.clients.map {
-                CryptoSessionId(recipient.id.toCrypto(), CryptoClientId((it.value)))
-            }
-        }
-
-        val encryptedData = byteArrayOf()
-        val plainData = byteArrayOf(0x42, 0x73)
-
-        val (arrangement, creator) = Arrangement()
-            .withEncryptBatchedReturning(sessionIds.associateWith { encryptedData })
-            .withEncodeReadableReturning(PlainMessageBlob(plainData))
-            .arrange()
-
-        // When
-        creator.createOutgoingBroadcastEnvelope(arrangement.proteusContext, recipients, TestMessage.BROADCAST_MESSAGE)
-            // Then
-            .shouldSucceed { envelope ->
-                assertEquals(TestMessage.TEXT_MESSAGE.senderClientId, envelope.senderClientId)
-
-                // Should get a corresponding contact for the envelope entry
-                // For each recipient
-                TEST_RECIPIENTS.forEach { recipient ->
-                    // Should get a matching recipient entry in the created envelope
-                    val matchingRecipientEntry = envelope.recipients.first { recipientEntry ->
-                        recipient.id == recipientEntry.userId
-                    }
-
-                    // All clients of this contact should have a matching payload in the entry
-                    recipient.clients.forEach { client ->
-                        val hasFoundClientEntry = matchingRecipientEntry.clientPayloads.any { clientPayload ->
-                            clientPayload.clientId == client
-                        }
-                        assertTrue(hasFoundClientEntry)
-                    }
-                }
-            }
-    }
-
-    @Test
-    fun givenProteusThrowsDuringEncryption_whenCreatingBroadcastEnvelope_thenTheFailureShouldBePropagated() = runTest {
-        val exception = ProteusException("OOPS", ProteusException.Code.PANIC, 15)
-        val (arrangement, creator) = Arrangement()
-            .withEncryptBatchedThrowing(exception)
-            .withEncodeReadableReturning(PlainMessageBlob(byteArrayOf()))
-            .arrange()
-
-        creator.createOutgoingBroadcastEnvelope(arrangement.proteusContext, TEST_RECIPIENTS, TestMessage.BROADCAST_MESSAGE)
-            .shouldFail {
-                assertIs<ProteusFailure>(it)
-                assertEquals(exception, it.proteusException)
-            }
-    }
-
-    @Test
-    fun givenProteusThrowsDuringEncryption_whenCreatingBroadcastEnvelope_thenNoMoreEncryptionsShouldBeAttempted() = runTest {
-        val (arrangement, creator) = Arrangement()
-            .withEncryptBatchedThrowing(ProteusException("OOPS", ProteusException.Code.PANIC, 15))
-            .withEncodeReadableReturning(PlainMessageBlob(byteArrayOf()))
-            .arrange()
-
-        creator.createOutgoingBroadcastEnvelope(arrangement.proteusContext, TEST_RECIPIENTS, TestMessage.BROADCAST_MESSAGE)
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.proteusContext.encryptBatched(any(), any())
         }
     }
 

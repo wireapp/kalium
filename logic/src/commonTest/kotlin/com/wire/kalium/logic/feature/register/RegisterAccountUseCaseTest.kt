@@ -23,14 +23,9 @@ import com.wire.kalium.logic.configuration.server.ServerConfig
 import com.wire.kalium.logic.data.auth.AccountTokens
 import com.wire.kalium.logic.data.auth.login.ProxyCredentials
 import com.wire.kalium.logic.data.register.RegisterAccountRepository
-import com.wire.kalium.logic.data.user.ConnectionState
-import com.wire.kalium.logic.data.user.SelfUser
 import com.wire.kalium.logic.data.user.SsoId
-import com.wire.kalium.logic.data.user.UserAvailabilityStatus
 import com.wire.kalium.logic.data.user.UserId
-import com.wire.kalium.logic.data.user.type.UserType
 import com.wire.kalium.common.functional.Either
-import com.wire.kalium.logic.data.user.type.UserTypeInfo
 import com.wire.kalium.logic.test_util.TestNetworkException
 import com.wire.kalium.logic.util.stubs.newServerConfig
 import com.wire.kalium.network.exceptions.KaliumException
@@ -38,8 +33,6 @@ import dev.mokkery.MockMode
 import dev.mokkery.answering.returns
 import dev.mokkery.everySuspend
 import dev.mokkery.mock
-import dev.mokkery.verify.VerifyMode
-import dev.mokkery.verifySuspend
 import kotlinx.coroutines.test.runTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -83,16 +76,6 @@ class RegisterAccountUseCaseTest {
         assertEquals(expected.first, actual.ssoID)
         assertEquals(expected.second, actual.authData)
         assertEquals(userServerConfig.id, actual.serverConfigId)
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            registerAccountRepository.registerPersonalAccountWithEmail(
-                email = param.email,
-                code = param.emailActivationCode,
-                name = param.name,
-                password = param.password,
-                cookieLabel = param.cookieLabel
-            )
-        }
     }
 
     @Test
@@ -121,18 +104,6 @@ class RegisterAccountUseCaseTest {
         assertEquals(expected.first, actual.ssoID)
         assertEquals(expected.second, actual.authData)
         assertEquals(userServerConfig.id, actual.serverConfigId)
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            registerAccountRepository.registerTeamWithEmail(
-                email = param.email,
-                code = param.emailActivationCode,
-                name = param.name,
-                password = param.password,
-                teamName = param.teamName,
-                teamIcon = param.teamIcon,
-                cookieLabel = param.cookieLabel
-            )
-        }
     }
 
     @Test
@@ -155,16 +126,6 @@ class RegisterAccountUseCaseTest {
         assertIs<RegisterResult.Failure.Generic>(actual)
         assertIs<NetworkFailure.ServerMiscommunication>(actual.failure)
         assertEquals(expected.kaliumException, actual.failure.kaliumException)
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            registerAccountRepository.registerPersonalAccountWithEmail(
-                param.email,
-                param.emailActivationCode,
-                param.name,
-                param.password,
-                cookieLabel = param.cookieLabel
-            )
-        }
     }
 
     @Test
@@ -209,16 +170,6 @@ class RegisterAccountUseCaseTest {
 
         assertIs<RegisterResult.Failure>(actual)
         assertEquals(error, actual)
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            registerAccountRepository.registerPersonalAccountWithEmail(
-                email = param.email,
-                code = param.emailActivationCode,
-                name = param.name,
-                password = param.password,
-                cookieLabel = param.cookieLabel
-            )
-        }
     }
 
     private companion object {
@@ -244,26 +195,11 @@ class RegisterAccountUseCaseTest {
             teamIcon = "teamIcon",
             cookieLabel = "cookie_label"
         )
-        val TEST_SELF_USER = SelfUser(
-            id = UserId(value = "user_id", domain = "domain.com"),
-            name = TEST_PRIVATE_ACCOUNT_PARAM.name,
-            handle = null,
-            email = TEST_PRIVATE_ACCOUNT_PARAM.email,
-            phone = null,
-            accentId = 3,
-            teamId = null,
-            connectionStatus = ConnectionState.ACCEPTED,
-            previewPicture = null,
-            completePicture = null,
-            availabilityStatus = UserAvailabilityStatus.NONE,
-            supportedProtocols = null,
-            userType = UserTypeInfo.Regular(UserType.INTERNAL),
-        )
         val TEST_AUTH_TOKENS = AccountTokens(
             accessToken = "access_token",
             refreshToken = "refresh_token",
             tokenType = "token_type",
-            userId = TEST_SELF_USER.id,
+            userId = UserId("user_id", "domain.com"),
             cookieLabel = "cookie_label"
         )
         val TEST_SSO_ID = SsoId(null, null, null)

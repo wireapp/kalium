@@ -25,10 +25,11 @@ import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.test_util.TestNetworkException
 import com.wire.kalium.logic.util.shouldFail
 import com.wire.kalium.logic.util.shouldSucceed
+import com.wire.kalium.network.api.authenticated.client.ClientCapabilityDTO
 import com.wire.kalium.network.api.authenticated.client.DeviceTypeDTO
 import com.wire.kalium.network.api.authenticated.client.SimpleClientResponse
+import com.wire.kalium.network.api.authenticated.client.UpdateClientCapabilitiesRequest
 import com.wire.kalium.network.api.base.authenticated.client.ClientApi
-import com.wire.kalium.network.api.model.PushTokenBody
 import com.wire.kalium.network.api.model.UserId as UserIdDTO
 import com.wire.kalium.network.exceptions.KaliumException
 import com.wire.kalium.network.utils.NetworkResponse
@@ -40,7 +41,6 @@ import dev.mokkery.mock
 import dev.mokkery.verify.VerifyMode
 import dev.mokkery.verifySuspend
 import kotlin.test.Test
-import kotlin.test.assertEquals
 import kotlinx.coroutines.test.runTest
 
 class ClientRemoteRepositoryTest {
@@ -57,26 +57,11 @@ class ClientRemoteRepositoryTest {
         )
 
         verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.clientApi.updateClientCapabilities(any(), any())
+            arrangement.clientApi.updateClientCapabilities(
+                UpdateClientCapabilitiesRequest(listOf(ClientCapabilityDTO.LegalHoldImplicitConsent)),
+                "client-id"
+            )
         }
-    }
-
-    @Test
-    fun givenValidParams_whenRegisteringPushToken_thenShouldSucceed() = runTest {
-
-        val (arrangement, clientRemoteRepository) = Arrangement()
-            .withRegisterToken(NetworkResponse.Success(Unit, mapOf(), 200))
-            .arrange()
-        val actual = clientRemoteRepository.registerToken(pushTokenRequestBody)
-
-        actual.shouldSucceed {
-            assertEquals(Unit, it)
-        }
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.clientApi.registerToken(any())
-        }
-
     }
 
     @Test
@@ -127,13 +112,6 @@ class ClientRemoteRepositoryTest {
             }
         }
 
-    private companion object {
-        val pushTokenRequestBody = PushTokenBody(
-            senderId = "7239",
-            client = "cliId", token = "7239", transport = "GCM"
-        )
-    }
-
     private class Arrangement {
 
         val clientApi = mock<ClientApi>(mode = MockMode.autoUnit)
@@ -141,12 +119,6 @@ class ClientRemoteRepositoryTest {
 
         var clientRepository: ClientRemoteRepository =
             ClientRemoteDataSource(clientApi, clientConfig)
-
-        suspend fun withRegisterToken(result: NetworkResponse<Unit>) = apply {
-            everySuspend {
-                clientApi.registerToken(any())
-            }.returns(result)
-        }
 
         suspend fun withClientUpdateClientCapabilities() = apply {
             everySuspend {

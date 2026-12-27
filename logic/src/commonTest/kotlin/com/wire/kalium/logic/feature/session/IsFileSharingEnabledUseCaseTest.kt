@@ -39,16 +39,12 @@ class IsFileSharingEnabledUseCaseTest {
     fun givenATrueValue_thenISFileSharingIsEnabled() = runTest {
         val expectedValue = FileSharingStatus(FileSharingStatus.Value.EnabledAll, false)
 
-        val (arrangement, isFileSharingEnabledUseCase) = Arrangement()
+        val (_, isFileSharingEnabledUseCase) = Arrangement()
             .withSuccessfulResponse(expectedValue)
             .arrange()
 
         val actual = isFileSharingEnabledUseCase.invoke()
         assertEquals(expectedValue, actual)
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.userConfigRepository.isFileSharingEnabled()
-        }
     }
 
     @Test

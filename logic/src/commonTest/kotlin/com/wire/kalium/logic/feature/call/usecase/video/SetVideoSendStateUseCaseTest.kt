@@ -21,7 +21,6 @@ import com.wire.kalium.logic.data.MockConversation
 import com.wire.kalium.logic.data.call.VideoState
 import com.wire.kalium.logic.feature.call.CallManager
 import dev.mokkery.MockMode
-import dev.mokkery.answering.returns
 import dev.mokkery.verify.VerifyMode
 import dev.mokkery.matcher.any
 import dev.mokkery.verifySuspend

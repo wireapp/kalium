@@ -31,7 +31,6 @@ import dev.mokkery.matcher.any
 import dev.mokkery.mock
 import dev.mokkery.verify.VerifyMode
 import dev.mokkery.verifySuspend
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertTrue
@@ -108,15 +107,6 @@ class ConferenceCallingConfigHandlerTest {
             this@Arrangement to ConferenceCallingConfigHandler(
                 userConfigRepository = userConfigRepository
             )
-        }
-
-        init {
-            runBlocking {
-                everySuspend {
-                    userConfigRepository.setAppLockStatus(any(), any(), any())
-                } returns Either.Right(Unit)
-            }
-
         }
 
         suspend fun withSetConferenceCallingEnabledFailure() = apply {

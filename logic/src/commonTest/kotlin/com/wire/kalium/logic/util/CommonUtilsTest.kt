@@ -18,7 +18,6 @@
 
 package com.wire.kalium.logic.util
 
-import kotlin.time.Clock
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.time.Duration.Companion.days

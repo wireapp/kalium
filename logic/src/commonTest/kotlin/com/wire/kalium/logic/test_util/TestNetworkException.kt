@@ -89,10 +89,6 @@ object TestNetworkException {
         GenericAPIErrorResponse(400, "invalid email", "invalid-email")
     )
 
-    val keyExists = KaliumException.InvalidRequestError(
-        GenericAPIErrorResponse(409, "The given e-mail address or phone number is in use.", "key-exists")
-    )
-
     val blackListedEmail = KaliumException.InvalidRequestError(
         GenericAPIErrorResponse(403, "blacklisted email", "blacklisted-email")
     )

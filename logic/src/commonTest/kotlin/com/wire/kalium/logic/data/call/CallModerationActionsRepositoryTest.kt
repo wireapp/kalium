@@ -20,13 +20,11 @@ package com.wire.kalium.logic.data.call
 import app.cash.turbine.test
 import com.wire.kalium.logic.data.MockConversation
 import com.wire.kalium.logic.framework.TestUser
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-@OptIn(ExperimentalCoroutinesApi::class)
 class CallModerationActionsRepositoryTest {
 
     @Test

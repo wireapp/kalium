@@ -20,7 +20,6 @@ package com.wire.kalium.logic.feature.call.usecase
 import com.wire.kalium.logic.feature.call.FlowManagerService
 import com.wire.kalium.logic.util.mockPlatformRotation
 import dev.mokkery.MockMode
-import dev.mokkery.answering.returns
 import dev.mokkery.verify.VerifyMode
 import dev.mokkery.verifySuspend
 import dev.mokkery.mock

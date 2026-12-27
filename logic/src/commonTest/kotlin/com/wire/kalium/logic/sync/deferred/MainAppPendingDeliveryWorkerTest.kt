@@ -30,7 +30,6 @@ import com.wire.kalium.logic.sync.SyncStateObserver
 import com.wire.kalium.persistence.dao.message.PendingDeliveryConfirmationDAO
 import com.wire.kalium.persistence.dao.message.PendingDeliveryConfirmationEntity
 import dev.mokkery.answering.calls
-import dev.mokkery.answering.returns
 import dev.mokkery.everySuspend
 import dev.mokkery.matcher.any
 import dev.mokkery.mock

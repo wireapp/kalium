@@ -76,12 +76,6 @@ interface MemberDAOArrangement {
         conversationId: (QualifiedIDEntity) -> Boolean = { true },
         memberIdList: (List<QualifiedIDEntity>) -> Boolean = { true }
     )
-
-    suspend fun withDeleteMembersByQualifiedIDThrows(
-        throws: Throwable,
-        conversationId: (QualifiedIDEntity) -> Boolean = { true },
-        memberIdList: (List<QualifiedIDEntity>) -> Boolean = { true }
-    )
 }
 
 class MemberDAOArrangementImpl : MemberDAOArrangement {
@@ -190,18 +184,5 @@ class MemberDAOArrangementImpl : MemberDAOArrangement {
                 matches { conversationId(it) }
             )
         } returns result
-    }
-
-    override suspend fun withDeleteMembersByQualifiedIDThrows(
-        throws: Throwable,
-        conversationId: (QualifiedIDEntity) -> Boolean,
-        memberIdList: (List<QualifiedIDEntity>) -> Boolean
-    ) {
-        everySuspend {
-            memberDAO.deleteMembersByQualifiedID(
-                matches { memberIdList(it) },
-                matches { conversationId(it) }
-            )
-        } throws throws
     }
 }

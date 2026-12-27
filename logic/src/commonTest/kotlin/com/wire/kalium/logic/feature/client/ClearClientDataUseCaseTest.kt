@@ -23,7 +23,6 @@ import com.wire.kalium.logic.data.client.ProteusClientProvider
 import com.wire.kalium.logic.test_util.testKaliumDispatcher
 import com.wire.kalium.util.KaliumDispatcher
 import dev.mokkery.MockMode
-import dev.mokkery.answering.returns
 import dev.mokkery.answering.throws
 import dev.mokkery.everySuspend
 import dev.mokkery.mock
@@ -38,8 +37,6 @@ class ClearClientDataUseCaseTest {
     @Test
     fun givenBothProvidersSucceed_whenInvoked_thenBothLocalFilesAreCleared() = runTest {
         val (arrangement, useCase) = Arrangement(StandardTestDispatcher(testScheduler).testKaliumDispatcher())
-            .withProteusClientClearSuccess()
-            .withMLSClientClearSuccess()
             .arrange()
 
         useCase()
@@ -59,7 +56,6 @@ class ClearClientDataUseCaseTest {
     @Test
     fun givenMLSClearFails_whenInvoked_thenFunctionCompletesWithoutThrowing() = runTest {
         val (_, useCase) = Arrangement(StandardTestDispatcher(testScheduler).testKaliumDispatcher())
-            .withProteusClientClearSuccess()
             .withMLSClientClearThrows()
             .arrange()
         useCase()
@@ -68,14 +64,6 @@ class ClearClientDataUseCaseTest {
     private class Arrangement(private val dispatcher: KaliumDispatcher) {
         val proteusClientProvider: ProteusClientProvider = mock<ProteusClientProvider>(mode = MockMode.autoUnit)
         val mlsClientProvider: MLSClientProvider = mock<MLSClientProvider>(mode = MockMode.autoUnit)
-
-        suspend fun withProteusClientClearSuccess() = apply {
-            everySuspend { proteusClientProvider.clearLocalFiles() } returns (Unit)
-        }
-
-        suspend fun withMLSClientClearSuccess() = apply {
-            everySuspend { mlsClientProvider.clearLocalFiles() } returns (Unit)
-        }
 
         suspend fun withProteusClientClearThrows() = apply {
             everySuspend { proteusClientProvider.clearLocalFiles() } throws RuntimeException("proteus clear failed")

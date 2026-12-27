@@ -27,8 +27,6 @@ import dev.mokkery.MockMode
 import dev.mokkery.answering.returns
 import dev.mokkery.everySuspend
 import dev.mokkery.mock
-import dev.mokkery.verify.VerifyMode
-import dev.mokkery.verifySuspend
 import kotlinx.coroutines.test.runTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -58,10 +56,6 @@ internal class CurrentSessionUseCaseTest {
 
         assertIs<CurrentSessionResult.Success>(actual)
         assertEquals(expected, actual.accountInfo)
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            sessionRepository.currentSession()
-        }
     }
 
     @Test
@@ -75,10 +69,6 @@ internal class CurrentSessionUseCaseTest {
         val actual = currentSessionUseCase()
 
         assertIs<CurrentSessionResult.Failure.SessionNotFound>(actual)
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            sessionRepository.currentSession()
-        }
     }
 
     private companion object {

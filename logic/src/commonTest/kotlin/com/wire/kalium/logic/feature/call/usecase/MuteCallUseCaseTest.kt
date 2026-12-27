@@ -18,22 +18,14 @@
 
 package com.wire.kalium.logic.feature.call.usecase
 
-import com.wire.kalium.logic.data.call.Call
 import com.wire.kalium.logic.data.call.CallRepository
-import com.wire.kalium.logic.data.call.CallStatus
-import com.wire.kalium.logic.data.conversation.Conversation
 import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.feature.call.CallManager
-import com.wire.kalium.logic.framework.TestCall
 import dev.mokkery.MockMode
-import dev.mokkery.answering.returns
 import dev.mokkery.verify.VerifyMode
-import dev.mokkery.everySuspend
 import dev.mokkery.verifySuspend
-import dev.mokkery.every
 import dev.mokkery.mock
 import dev.mokkery.verify
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -47,19 +39,8 @@ class MuteCallUseCaseTest {
     private lateinit var muteCall: MuteCallUseCase
 
     @BeforeTest
-    fun setup() = runBlocking {
+    fun setup() {
         muteCall = MuteCallUseCaseImpl(lazy { callManager }, callRepository)
-
-        everySuspend {
-            callManager.muteCall(isMuted)
-        } returns (Unit)
-
-        every {
-            callRepository.updateIsMutedById(
-                conversationId,
-                isMuted
-            )
-        } returns (Unit)
     }
 
     @Test
@@ -95,18 +76,5 @@ class MuteCallUseCaseTest {
     companion object {
         const val isMuted = true
         private val conversationId = ConversationId("value", "domain")
-        val call = Call(
-            conversationId = conversationId,
-            status = CallStatus.ESTABLISHED,
-            callerId = TestCall.CALLER_ID,
-            isMuted = false,
-            isCameraOn = false,
-            isCbrEnabled = false,
-            conversationName = null,
-            conversationType = Conversation.Type.Group.Regular,
-            callerName = null,
-            callerTeamName = null,
-            establishedTime = null
-        )
     }
 }

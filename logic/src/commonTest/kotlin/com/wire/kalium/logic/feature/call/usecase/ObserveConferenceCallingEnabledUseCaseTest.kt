@@ -22,9 +22,7 @@ import com.wire.kalium.logic.configuration.UserConfigRepository
 import com.wire.kalium.common.functional.Either
 import dev.mokkery.MockMode
 import dev.mokkery.answering.returns
-import dev.mokkery.verify.VerifyMode
 import dev.mokkery.everySuspend
-import dev.mokkery.every
 import dev.mokkery.mock
 import kotlinx.coroutines.flow.asFlow
 import kotlinx.coroutines.test.runTest

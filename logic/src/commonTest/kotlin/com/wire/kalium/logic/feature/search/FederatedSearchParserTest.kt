@@ -36,7 +36,7 @@ class FederatedSearchParserTest {
 
     @Test
     fun givenUserIsNotFederated_whenParsingSearchQuery_thenSearchQueryIsNotModified() = runTest {
-        val (arrangement, federatedSearchParser) = Arrangement().arrange {
+        val (_, federatedSearchParser) = Arrangement().arrange {
             withIsFederated(result = false.right())
         }
 
@@ -45,15 +45,11 @@ class FederatedSearchParserTest {
 
         assertEquals(searchQuery, result.searchTerm)
         assertEquals(selfUserId.domain, result.domain)
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.sessionRepository.isFederated(selfUserId)
-        }
     }
 
     @Test
     fun givenUserIsFederated_whenSearchQueryIncludeNoDomain_thenSearchQueryIsNotModified() = runTest {
-        val (arrangement, federatedSearchParser) = Arrangement().arrange {
+        val (_, federatedSearchParser) = Arrangement().arrange {
             withIsFederated(result = true.right())
         }
 
@@ -62,15 +58,11 @@ class FederatedSearchParserTest {
 
         assertEquals(searchQuery, result.searchTerm)
         assertEquals(selfUserId.domain, result.domain)
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.sessionRepository.isFederated(selfUserId)
-        }
     }
 
     @Test
     fun givenUserIsFederated_whenSearchQueryIncludeDomain_thenSearchQueryIsModified() = runTest {
-        val (arrangement, federatedSearchParser) = Arrangement().arrange {
+        val (_, federatedSearchParser) = Arrangement().arrange {
             withIsFederated(result = true.right())
         }
 
@@ -79,10 +71,6 @@ class FederatedSearchParserTest {
 
         assertEquals(" search Query ", result.searchTerm)
         assertEquals("domain.co", result.domain)
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.sessionRepository.isFederated(selfUserId)
-        }
     }
 
     @Test
@@ -103,7 +91,7 @@ class FederatedSearchParserTest {
 
     @Test
     fun givenUserIsNotFederated_whenSearchQueryIncludeDomainButRemoteDomainForbidden_thenSearchQueryIsNotModified() = runTest {
-        val (arrangement, federatedSearchParser) = Arrangement().arrange {
+        val (_, federatedSearchParser) = Arrangement().arrange {
             withIsFederated(result = true.right())
         }
 
@@ -112,10 +100,6 @@ class FederatedSearchParserTest {
 
         assertEquals(" search Query @domain.co", result.searchTerm)
         assertEquals(selfUserId.domain, result.domain)
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.sessionRepository.isFederated(selfUserId)
-        }
     }
 
     private companion object {

@@ -78,7 +78,6 @@ import dev.mokkery.everySuspend
 import dev.mokkery.matcher.any
 import dev.mokkery.mock
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -104,7 +103,6 @@ import kotlin.test.assertTrue
  * Tickets 01 and 03 together: a real [LogoutUseCaseImpl] wired to a real [ClearUserDataUseCaseImpl],
  * with files that the app leaves on disk, including a backup archive made by the real [CreateMPBackupUseCaseImpl].
  */
-@OptIn(ExperimentalCoroutinesApi::class)
 class LogoutWipesUserFilesTest {
 
     private val databaseFolder = Files.createTempDirectory("logout-wipes-files-").toFile()

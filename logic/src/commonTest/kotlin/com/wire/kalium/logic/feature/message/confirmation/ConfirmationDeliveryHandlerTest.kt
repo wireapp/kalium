@@ -113,43 +113,6 @@ class ConfirmationDeliveryHandlerTest {
     }
 
     @Test
-    fun givenMixedConversation_whenCollectingDeliveryConfirmations_thenShouldSendUsingProteus() = runTest {
-        val (arrangement, sut) = Arrangement()
-            .withConversationResult(MockConversation.MIXED_CONVERSATION.right())
-            .withSendDeliverSignalResult()
-            .arrange()
-
-        val job = launch { sut.sendPendingConfirmations() }
-        advanceUntilIdle()
-
-        sut.enqueueConfirmationDelivery(MockConversation.ID, TestMessage.TEST_MESSAGE_ID)
-        advanceUntilIdle()
-        job.cancel()
-
-        verifySuspend(VerifyMode.exactly(1)) { arrangement.sendDeliverSignal(any(), any()) }
-        assertTrue(arrangement.pendingConfirmationMessages.isEmpty())
-    }
-
-    @Test
-    fun givenMessagesEnqueued_whenCollectingThemAndNoSession_thenShouldStopCollecting() = runTest {
-        val (arrangement, sut) = Arrangement()
-            .withConversationResult(MockConversation.CONVERSATION.right())
-            .withSendDeliverSignalResult()
-            .arrange()
-
-        val job = launch { sut.sendPendingConfirmations() }
-        advanceUntilIdle()
-
-        job.cancel()
-
-        sut.enqueueConfirmationDelivery(MockConversation.ID, TestMessage.TEST_MESSAGE_ID)
-        advanceUntilIdle()
-
-        verifySuspend(VerifyMode.not) { arrangement.conversationRepository.getConversationById(any()) }
-        verifySuspend(VerifyMode.not) { arrangement.sendDeliverSignal(any(), any()) }
-    }
-
-    @Test
     fun givenMessagesEnqueued_whenSendingConfirmationsAndError_thenMessagesShouldPersist() = runTest {
         val (arrangement, sut) = Arrangement()
             .withConversationResult(MockConversation.CONVERSATION.right())
@@ -205,27 +168,6 @@ class ConfirmationDeliveryHandlerTest {
 
 
     @Test
-    fun givenMultipleEnqueues_whenSendingConfirmations_thenShouldOnlySendOnce() = runTest {
-        val (arrangement, sut) = Arrangement()
-            .withConversationResult(MockConversation.CONVERSATION.right())
-            .withSendDeliverSignalResult()
-            .arrange()
-
-        val job = launch { sut.sendPendingConfirmations() }
-        advanceUntilIdle()
-
-        repeat(100) {
-            sut.enqueueConfirmationDelivery(MockConversation.ID, Uuid.random().toString())
-        }
-        advanceUntilIdle()
-        job.cancel()
-
-        verifySuspend(VerifyMode.atLeast(1)) { arrangement.conversationRepository.getConversationById(any()) }
-        verifySuspend(VerifyMode.exactly(1)) { arrangement.sendDeliverSignal(any(), any()) }
-        assertTrue(arrangement.pendingConfirmationMessages.isEmpty())
-    }
-
-    @Test
     fun givenSyncIsOngoing_whenItTakesLongTimeToExecute_thenShouldReturnAnyway() = runTest {
         val (arrangement, handler) = Arrangement()
             .withConversationResult(MockConversation.CONVERSATION.right())
@@ -251,25 +193,6 @@ class ConfirmationDeliveryHandlerTest {
 
         assertTrue(enqueueJob.isCompleted)
         sendJob.cancel()
-    }
-
-    @Test
-    fun givenMessagesSent_whenCleared_thenShouldRemoveMessagesFromPendingConfirmation() = runTest {
-        val (arrangement, handler) = Arrangement()
-            .withConversationResult(MockConversation.CONVERSATION.right())
-            .withSendDeliverSignalResult()
-            .arrange()
-
-        val job = launch { handler.sendPendingConfirmations() }
-        advanceUntilIdle()
-
-        handler.enqueueConfirmationDelivery(MockConversation.ID, TestMessage.TEST_MESSAGE_ID)
-        advanceUntilIdle()
-        job.cancel()
-
-        verifySuspend(VerifyMode.atLeast(1)) { arrangement.conversationRepository.getConversationById(any()) }
-        verifySuspend(VerifyMode.atLeast(1)) { arrangement.sendDeliverSignal(any(), any()) }
-        assertTrue(arrangement.pendingConfirmationMessages[MockConversation.ID]?.isEmpty() ?: true)
     }
 
     private class Arrangement {

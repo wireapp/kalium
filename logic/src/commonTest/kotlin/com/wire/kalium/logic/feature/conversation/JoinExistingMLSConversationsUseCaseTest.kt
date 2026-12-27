@@ -27,7 +27,6 @@ import com.wire.kalium.logic.data.conversation.Conversation
 import com.wire.kalium.logic.data.conversation.ConversationRepository
 import com.wire.kalium.logic.data.conversation.JoinExistingMLSConversationUseCase
 import com.wire.kalium.logic.data.conversation.JoinExistingMLSConversationsUseCaseImpl
-import com.wire.kalium.logic.data.conversation.MLSConversationRepository
 import com.wire.kalium.logic.data.conversation.mls.PendingActionsRepository
 import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.id.GroupID
@@ -54,7 +53,6 @@ import dev.mokkery.mock
 import dev.mokkery.verify.VerifyMode
 import dev.mokkery.verifySuspend
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
@@ -76,10 +74,6 @@ class JoinExistingMLSConversationsUseCaseTest {
         joinExistingMLSConversationsUseCase().shouldSucceed()
 
         verifySuspend(VerifyMode.not) {
-            arrangement.mlsConversationRepository.joinGroupByExternalCommit(any(), any(), any())
-        }
-
-        verifySuspend(VerifyMode.not) {
             arrangement.joinExistingMLSConversationUseCase.invoke(any(), any(), any(), any())
         }
     }
@@ -90,10 +84,6 @@ class JoinExistingMLSConversationsUseCaseTest {
             .withJoinExistingMLSConversationSuccessful().withGetConversationsByGroupStateSuccessful().arrange()
 
         joinExistingMLSConversationsUseCase().shouldSucceed()
-
-        verifySuspend(VerifyMode.not) {
-            arrangement.mlsConversationRepository.joinGroupByExternalCommit(any(), any(), any())
-        }
 
         verifySuspend(VerifyMode.not) {
             arrangement.joinExistingMLSConversationUseCase.invoke(any(), any(), any(), any())
@@ -285,10 +275,6 @@ class JoinExistingMLSConversationsUseCaseTest {
         verifySuspend(VerifyMode.exactly(2)) {
             arrangement.joinExistingMLSConversationUseCase.invoke(any(), any(), any(), any())
         }
-
-        verifySuspend(VerifyMode.not) {
-            arrangement.mlsConversationRepository.joinGroupByExternalCommit(any(), any(), any())
-        }
     }
 
     @Test
@@ -451,7 +437,6 @@ class JoinExistingMLSConversationsUseCaseTest {
         assertEquals(listOf(SlowSyncProgress(0, 2)), progress)
     }
 
-    @OptIn(ExperimentalCoroutinesApi::class)
     @Test
     fun givenMoreConversationsThanLimit_whenJoinCompletes_thenNextJoinStartsWithoutWaitingForOthers() = runTest {
         val conversations = List(4) { index ->
@@ -495,7 +480,6 @@ class JoinExistingMLSConversationsUseCaseTest {
         assertEquals(List(5) { conversations.size }, progress.map { it.total })
     }
 
-    @OptIn(ExperimentalCoroutinesApi::class)
     @Test
     fun givenFatalFailure_whenJoining_thenActiveJoinsFinishButWaitingJoinsDoNotStart() = runTest {
         val conversations = listOf(
@@ -539,7 +523,6 @@ class JoinExistingMLSConversationsUseCaseTest {
         assertEquals(listOf(0, 1), progress.map { it.completed })
     }
 
-    @OptIn(ExperimentalCoroutinesApi::class)
     @Test
     fun givenActiveJoins_whenCancelled_thenAllWorkersStopWithoutStartingWaitingJoins() = runTest {
         val conversations = listOf(
@@ -585,7 +568,6 @@ class JoinExistingMLSConversationsUseCaseTest {
         val featureSupport = mock<FeatureSupport>(mode = MockMode.autoUnit)
         val clientRepository = mock<ClientRepository>(mode = MockMode.autoUnit)
         val conversationRepository = mock<ConversationRepository>(mode = MockMode.autoUnit)
-        val mlsConversationRepository = mock<MLSConversationRepository>(mode = MockMode.autoUnit)
         val joinExistingMLSConversationUseCase = mock<JoinExistingMLSConversationUseCase>(mode = MockMode.autoUnit)
         val pendingActionsRepository = mock<PendingActionsRepository>(mode = MockMode.autoUnit)
 

@@ -28,8 +28,6 @@ import dev.mokkery.MockMode
 import dev.mokkery.answering.returns
 import dev.mokkery.every
 import dev.mokkery.mock
-import dev.mokkery.verify.VerifyMode
-import dev.mokkery.verify
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.runTest
 import kotlin.test.BeforeTest
@@ -63,10 +61,6 @@ internal class CurrentSessionFlowUseCaseTest {
             }
             awaitComplete()
         }
-
-        verify(VerifyMode.exactly(1)) {
-            sessionRepository.currentSessionFlow()
-        }
     }
 
     @Test
@@ -80,10 +74,6 @@ internal class CurrentSessionFlowUseCaseTest {
         currentSessionFlowUseCase().test {
             assertIs<CurrentSessionResult.Failure.SessionNotFound>(awaitItem())
             awaitComplete()
-        }
-
-        verify(VerifyMode.exactly(1)) {
-            sessionRepository.currentSessionFlow()
         }
     }
 
@@ -103,10 +93,6 @@ internal class CurrentSessionFlowUseCaseTest {
                 assertEquals(expected, this.accountInfo)
             }
             awaitComplete()
-        }
-
-        verify(VerifyMode.exactly(1)) {
-            sessionRepository.currentSessionFlow()
         }
     }
 

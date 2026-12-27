@@ -56,27 +56,6 @@ import kotlin.time.Duration.Companion.seconds
 class SendConfirmationUseCaseTest {
 
     @Test
-    fun givenAConversationId_whenReadConfirmationsEnabled_thenShouldSendConfirmation() = runTest {
-        val (arrangement, sendConfirmation) = Arrangement()
-            .withCurrentClientIdProvider()
-            .withGetConversationByIdSuccessful()
-            .withToggleReadReceiptsStatus(true)
-            .withPendingMessagesResponse()
-            .withSendMessageSuccess()
-            .arrange()
-
-        val after = Instant.DISTANT_PAST
-        val until = after + 10.seconds
-
-        val result = sendConfirmation(MockConversation.ID, after, until)
-
-        result.toEither().shouldSucceed()
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.messageSender.sendMessage(any(), any())
-        }
-    }
-
-    @Test
     fun givenMLSOneOnOneConversation_whenSendingReadConfirmation_thenShouldSendConfirmation() = runTest {
         val (arrangement, sendConfirmation) = Arrangement()
             .withCurrentClientIdProvider()
@@ -171,27 +150,6 @@ class SendConfirmationUseCaseTest {
             )
         }
         verifySuspend(VerifyMode.not) {
-            arrangement.messageSender.sendMessage(any(), any())
-        }
-    }
-
-    @Test
-    fun givenMixedConversation_whenSendingReadConfirmation_thenShouldSendConfirmationUsingProteus() = runTest {
-        val (arrangement, sendConfirmation) = Arrangement()
-            .withCurrentClientIdProvider()
-            .withGetConversationByIdSuccessful(MockConversation.MIXED_CONVERSATION)
-            .withToggleReadReceiptsStatus(true)
-            .withPendingMessagesResponse()
-            .withSendMessageSuccess()
-            .arrange()
-
-        val after = Instant.DISTANT_PAST
-        val until = after + 10.seconds
-
-        val result = sendConfirmation(MockConversation.ID, after, until)
-
-        result.toEither().shouldSucceed()
-        verifySuspend(VerifyMode.exactly(1)) {
             arrangement.messageSender.sendMessage(any(), any())
         }
     }

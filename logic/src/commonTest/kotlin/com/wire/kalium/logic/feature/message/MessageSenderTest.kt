@@ -40,7 +40,6 @@ import com.wire.kalium.logic.data.conversation.ClientId
 import com.wire.kalium.logic.data.conversation.Conversation
 import com.wire.kalium.logic.data.conversation.ConversationRepository
 import com.wire.kalium.logic.data.conversation.Recipient
-import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.id.GroupID
 import com.wire.kalium.logic.data.message.BroadcastMessageOption
 import com.wire.kalium.logic.data.message.Message
@@ -486,8 +485,8 @@ class MessageSenderTest {
     fun givenUpdatingMessageStatusToSuccessFails_WhenSendingOutgoingMessage_ThenReturnSuccess() {
         // given
         val (arrangement, messageSender) = arrange {
-            withSendProteusMessage(updateMessageStatusFailing = true)
-            withPromoteMessageToSentUpdatingServerTime()
+            withSendProteusMessage()
+            withPromoteMessageToSentUpdatingServerTime(Either.Left(Arrangement.TEST_CORE_FAILURE))
         }
 
         arrangement.testScope.runTest {
@@ -1516,7 +1515,6 @@ class MessageSenderTest {
             withCreateOutgoingBroadcastEnvelope()
             withAllRecipients(recipients to listOf())
             withBroadcastEnvelope()
-            withProteusTransactionReturning(Either.Right(Unit))
         }
 
         val message = BroadcastMessage(
@@ -1577,7 +1575,6 @@ class MessageSenderTest {
             withCreateOutgoingBroadcastEnvelope()
             withAllRecipients(recipients to listOf())
             withBroadcastEnvelope()
-            withProteusTransactionReturning(Either.Right(Unit))
         }
 
         val message = BroadcastMessage(
@@ -1629,7 +1626,6 @@ class MessageSenderTest {
             withCreateOutgoingBroadcastEnvelope()
             withAllRecipients(teamRecipients to otherRecipients)
             withBroadcastEnvelope()
-            withProteusTransactionReturning(Either.Right(Unit))
         }
 
         val message = BroadcastMessage(
@@ -1935,7 +1931,6 @@ class MessageSenderTest {
             withBroadcastEnvelope(Either.Left(failure), Either.Right(TestMessage.TEST_DATE)) // to avoid loop - fail then succeed
             withHandleLegalHoldMessageSendFailure(Either.Right(false))
             withHandleClientsHaveChangedFailure()
-            withProteusTransactionReturning(Either.Right(Unit))
         }
         arrangement.testScope.runTest {
             // when
@@ -2119,10 +2114,10 @@ class MessageSenderTest {
             } returns if (failing) Either.Left(TEST_CORE_FAILURE) else Either.Right(TEST_MESSAGE_ENVELOPE)
         }
 
-        suspend fun withCreateOutgoingBroadcastEnvelope(failing: Boolean = false) = apply {
+        suspend fun withCreateOutgoingBroadcastEnvelope() = apply {
             everySuspend {
                 messageEnvelopeCreator.createOutgoingBroadcastEnvelope(any(), any(), any())
-            } returns if (failing) Either.Left(TEST_CORE_FAILURE) else Either.Right(TEST_MESSAGE_ENVELOPE)
+            } returns Either.Right(TEST_MESSAGE_ENVELOPE)
         }
 
         suspend fun withBroadcastEnvelope(result: Either<CoreFailure, Instant> = Either.Right(TestMessage.TEST_DATE)) = apply {
@@ -2137,10 +2132,10 @@ class MessageSenderTest {
             } sequentiallyReturns listOf(*result)
         }
 
-        suspend fun withCreateOutgoingMlsMessage(failing: Boolean = false) = apply {
+        suspend fun withCreateOutgoingMlsMessage() = apply {
             everySuspend {
                 mlsMessageCreator.prepareMLSGroupAndCreateOutgoingMLSMessage(any(), any(), any())
-            } returns if (failing) Either.Left(TEST_CORE_FAILURE) else Either.Right(TEST_MLS_MESSAGE)
+            } returns Either.Right(TEST_MLS_MESSAGE)
         }
 
         suspend fun withCreateOutgoingTargetedMlsMessage(
@@ -2209,22 +2204,16 @@ class MessageSenderTest {
             } returns result
         }
 
-        suspend fun withUpdateMessageStatus(failing: Boolean = false) = apply {
-            everySuspend {
-                messageRepository.updateMessageStatus(any(), any(), any())
-            } returns if (failing) Either.Left(TEST_CORE_FAILURE) else Either.Right(Unit)
-        }
-
         suspend fun withWaitUntilLiveOrFailure(failing: Boolean = false) = apply {
             everySuspend {
                 syncManager.waitUntilLiveOrFailure()
             } returns if (failing) Either.Left(TEST_CORE_FAILURE) else Either.Right(Unit)
         }
 
-        suspend fun withPromoteMessageToSentUpdatingServerTime() = apply {
+        suspend fun withPromoteMessageToSentUpdatingServerTime(result: Either<CoreFailure, Unit> = Either.Right(Unit)) = apply {
             everySuspend {
                 messageRepository.promoteMessageToSentUpdatingServerTime(any(), any(), any(), any(), any())
-            } returns Either.Right(Unit)
+            } returns result
         }
 
         suspend fun withUpdateTextMessage() = apply {
@@ -2251,8 +2240,7 @@ class MessageSenderTest {
             getConversationsRecipientFailing: Boolean = false,
             prepareRecipientsForNewOutGoingMessageFailing: Boolean = false,
             createOutgoingEnvelopeFailing: Boolean = false,
-            sendEnvelopeWithResult: Either<CoreFailure, MessageSent>? = null,
-            updateMessageStatusFailing: Boolean = false
+            sendEnvelopeWithResult: Either<CoreFailure, MessageSent>? = null
         ) = apply {
             withGetMessageById()
             if (getConversationProtocolFailing) withGetProtocolInfoFailing() else withGetProtocolInfo()
@@ -2260,13 +2248,6 @@ class MessageSenderTest {
             withPrepareRecipientsForNewOutgoingMessage(prepareRecipientsForNewOutGoingMessageFailing)
             withCreateOutgoingEnvelope(createOutgoingEnvelopeFailing)
             if (sendEnvelopeWithResult != null) withSendEnvelope(sendEnvelopeWithResult) else withSendEnvelope()
-            withUpdateMessageStatus(updateMessageStatusFailing)
-        }
-
-        fun withEnqueueSelfDeleteMessage() = apply {
-            every {
-                selfDeleteMessageSenderHandler.enqueueSelfDeletion(any(), any())
-            } returns Unit
         }
 
         suspend fun withSendMlsMessage(
@@ -2276,7 +2257,6 @@ class MessageSenderTest {
             withGetProtocolInfo(protocolInfo = MLS_PROTOCOL_INFO)
             withCreateOutgoingMlsMessage()
             if (sendMlsMessageWithResult != null) withSendOutgoingMlsMessage(sendMlsMessageWithResult) else withSendOutgoingMlsMessage()
-            withUpdateMessageStatus()
         }
 
         suspend fun withSendMessagePartialSuccess(

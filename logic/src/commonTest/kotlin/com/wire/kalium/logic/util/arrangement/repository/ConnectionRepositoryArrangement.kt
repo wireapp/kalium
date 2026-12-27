@@ -17,13 +17,11 @@
  */
 package com.wire.kalium.logic.util.arrangement.repository
 
-import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.common.error.StorageFailure
 import com.wire.kalium.logic.data.connection.ConnectionRepository
 import com.wire.kalium.logic.data.conversation.ConversationDetails
 import com.wire.kalium.logic.data.user.Connection
 import com.wire.kalium.common.functional.Either
-import dev.mokkery.matcher.any
 import dev.mokkery.everySuspend
 import dev.mokkery.matcher.matches
 import dev.mokkery.MockMode
@@ -36,9 +34,6 @@ internal interface ConnectionRepositoryArrangement {
 
     suspend fun withGetConnections(result: Either<StorageFailure, Flow<List<ConversationDetails>>>)
     suspend fun withDeleteConnection(result: Either<StorageFailure, Unit>, connection: (Connection) -> Boolean = { true })
-    suspend fun withConnectionList(connectionsFlow: Flow<List<ConversationDetails>>)
-    suspend fun withUpdateConnectionStatus(result: Either<CoreFailure, Connection>)
-    suspend fun withIgnoreConnectionRequest(result: Either<CoreFailure, Unit>)
 }
 
 internal open class ConnectionRepositoryArrangementImpl : ConnectionRepositoryArrangement {
@@ -59,24 +54,6 @@ internal open class ConnectionRepositoryArrangementImpl : ConnectionRepositoryAr
     ) {
         everySuspend {
             connectionRepository.deleteConnection(matches { connection(it) })
-        }.returns(result)
-    }
-
-    override suspend fun withConnectionList(connectionsFlow: Flow<List<ConversationDetails>>) {
-        everySuspend {
-            connectionRepository.observeConnectionRequestsForNotification()
-        }.returns(connectionsFlow)
-    }
-
-    override suspend fun withUpdateConnectionStatus(result: Either<CoreFailure, Connection>) {
-        everySuspend {
-            connectionRepository.updateConnectionStatus(any(), any(), any())
-        }.returns(result)
-    }
-
-    override suspend fun withIgnoreConnectionRequest(result: Either<CoreFailure, Unit>) {
-        everySuspend {
-            connectionRepository.ignoreConnectionRequest(any(), any())
         }.returns(result)
     }
 }

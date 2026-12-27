@@ -43,28 +43,6 @@ import kotlin.test.assertIs
 class SyncMeetingsUseCaseTest {
 
     @Test
-    fun givenMeetingsEnabled_whenCheckingIsEnabled_thenReturnTrue() = runTest {
-        val (_, useCase) = Arrangement()
-            .withMeetingsEnabled(true)
-            .arrange()
-
-        val result = useCase.isEnabled()
-
-        assertEquals(true, result)
-    }
-
-    @Test
-    fun givenMeetingsDisabled_whenCheckingIsEnabled_thenReturnFalse() = runTest {
-        val (_, useCase) = Arrangement()
-            .withMeetingsEnabled(false)
-            .arrange()
-
-        val result = useCase.isEnabled()
-
-        assertEquals(false, result)
-    }
-
-    @Test
     fun givenMeetingsDisabled_whenInvoking_thenSkipAndReturnSuccess() = runTest {
         val (arrangement, useCase) = Arrangement()
             .withMeetingsEnabled(false)

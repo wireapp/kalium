@@ -37,21 +37,10 @@ import dev.mokkery.mock
 import dev.mokkery.verify.VerifyMode
 import dev.mokkery.verifySuspend
 import io.ktor.http.HttpStatusCode
-import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlinx.coroutines.test.runTest
 
 class LoginRepositoryTest {
-
-    val loginApi = mock<LoginApi>(mode = MockMode.autoUnit)
-    val getDomainRegistrationApi = mock<GetDomainRegistrationApi>(mode = MockMode.autoUnit)
-
-    private lateinit var loginRepository: LoginRepository
-
-    @BeforeTest
-    fun setup() {
-        loginRepository = LoginRepositoryImpl(loginApi, getDomainRegistrationApi)
-    }
 
     @Test
     fun givenAnEmail_whenCallingLoginWithEmail_ThenShouldCallTheApiWithTheCorrectParameters() = runTest {

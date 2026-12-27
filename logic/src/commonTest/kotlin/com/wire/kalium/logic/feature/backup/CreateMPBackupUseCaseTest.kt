@@ -63,7 +63,6 @@ import dev.mokkery.every
 import dev.mokkery.mock
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.resetMain
@@ -84,7 +83,6 @@ import kotlin.test.assertIs
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
-@OptIn(ExperimentalCoroutinesApi::class)
 class CreateMPBackupUseCaseTest {
 
     private val dispatchers = TestKaliumDispatcher
@@ -192,7 +190,7 @@ class CreateMPBackupUseCaseTest {
     fun givenZippingFails_whenCreatingBackup_thenErrorIsReturned() = runTest {
 
         val (_, useCase) = Arrangement()
-            .withErrorExporter()
+            .withExporter(BackupExportResult.Failure.ZipError("Zip failure"))
             .withMessages(listOf(TEXT_MESSAGE))
             .arrange()
 
@@ -314,24 +312,9 @@ class CreateMPBackupUseCaseTest {
             backupReactions = reactions
         }
 
-        suspend fun withExporter() = apply {
+        suspend fun withExporter(result: BackupExportResult = BackupExportResult.Success("testPath/backupFile.zip")) = apply {
 
-            everySuspend { exporter.finalize(any()) } returns (BackupExportResult.Success("testPath/backupFile.zip"))
-
-            every {
-                exporterProvider.provideExporter(
-                    selfUserId = any(),
-                    workDirectory = any(),
-                    outputDirectory = any(),
-                    fileZipper = any(),
-                    logger = any(),
-                )
-            } returns (exporter)
-        }
-
-        suspend fun withErrorExporter() = apply {
-
-            everySuspend { exporter.finalize(any()) } returns (BackupExportResult.Failure.ZipError("Zip failure"))
+            everySuspend { exporter.finalize(any()) } returns result
 
             every {
                 exporterProvider.provideExporter(

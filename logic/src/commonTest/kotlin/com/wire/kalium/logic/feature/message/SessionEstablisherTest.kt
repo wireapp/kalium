@@ -36,7 +36,6 @@ import com.wire.kalium.logic.util.arrangement.provider.CryptoTransactionProvider
 import com.wire.kalium.logic.util.arrangement.provider.CryptoTransactionProviderArrangementImpl
 import com.wire.kalium.logic.util.shouldFail
 import com.wire.kalium.logic.util.shouldSucceed
-import com.wire.kalium.network.api.authenticated.prekey.PreKeyDTO
 import dev.mokkery.MockMode
 import dev.mokkery.answering.returns
 import dev.mokkery.answering.throws
@@ -111,9 +110,6 @@ class SessionEstablisherTest {
 
     @Test
     fun givenCreatingSessionsSucceeds_whenPreparingSessions_thenItShouldSucceed() = runTest {
-        val preKey = PreKeyDTO(42, "encodedData")
-        val userPreKeysResult = mapOf(TEST_USER_ID_1.domain to mapOf(TEST_USER_ID_1.value to mapOf(TEST_CLIENT_ID_1.value to preKey)))
-
         val (arrangement, sessionEstablisher) = Arrangement()
             .withDoesSessionExist(false)
             .withEstablishSessions(Either.Right(UsersWithoutSessions.EMPTY))

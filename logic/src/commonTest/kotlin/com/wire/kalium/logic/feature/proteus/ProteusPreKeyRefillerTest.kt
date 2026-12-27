@@ -161,7 +161,7 @@ class ProteusPreKeyRefillerTest {
             withUploadNewPrekeyBatchReturning(Either.Right(Unit))
         }
 
-        proteusPreKeyRefiller.refillIfNeeded()
+        proteusPreKeyRefiller.refillIfNeeded().shouldSucceed()
 
         verifySuspend(VerifyMode.exactly(1)) {
             arrangement.preKeyRepository.uploadNewPrekeyBatch(generatedPreKeys)
@@ -170,25 +170,6 @@ class ProteusPreKeyRefillerTest {
         verifySuspend(VerifyMode.exactly(1)) {
             arrangement.preKeyRepository.updateMostRecentPreKeyId(mostRecentPreKeyId)
         }
-    }
-
-    @Test
-    fun givenEverythingSucceeds_thenShouldPropagateSuccess() = runTest {
-        val (_, proteusPreKeyRefiller) = arrange {
-            lowOnPreKeysThreshold = 20
-            val generatedPreKeys = listOf(
-                PreKeyCrypto(10, "1")
-            )
-
-            val prekeys = fakePreKeys(1..10)
-            withRemotelyAvailablePreKeysReturning(Either.Right(prekeys))
-            withGenerateNewPreKeysReturning(Either.Right(generatedPreKeys))
-            withUpdatingMostRecentPrekeyReturning(Either.Right(Unit))
-            withUploadNewPrekeyBatchReturning(Either.Right(Unit))
-        }
-
-        proteusPreKeyRefiller.refillIfNeeded()
-            .shouldSucceed()
     }
 
     private fun fakePreKeys(preKeyRange: IntRange): List<Int> =

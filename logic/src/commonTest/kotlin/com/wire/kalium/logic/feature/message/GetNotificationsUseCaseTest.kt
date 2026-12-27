@@ -22,15 +22,10 @@ import app.cash.turbine.test
 import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.logic.data.connection.ConnectionRepository
-import com.wire.kalium.logic.data.conversation.ClientId
 import com.wire.kalium.logic.data.conversation.Conversation
 import com.wire.kalium.logic.data.conversation.Conversation.ProtocolInfo
 import com.wire.kalium.logic.data.conversation.ConversationDetails
 import com.wire.kalium.logic.data.id.QualifiedID
-import com.wire.kalium.logic.data.message.AssetContent
-import com.wire.kalium.logic.data.message.Message
-import com.wire.kalium.logic.data.message.MessageContent
-import com.wire.kalium.logic.data.message.MessageEncryptionAlgorithm
 import com.wire.kalium.logic.data.message.MessageRepository
 import com.wire.kalium.logic.data.notification.LocalNotification
 import com.wire.kalium.logic.data.notification.LocalNotificationCommentType
@@ -43,7 +38,6 @@ import com.wire.kalium.logic.data.sync.IncrementalSyncRepository
 import com.wire.kalium.logic.data.sync.IncrementalSyncStatus
 import com.wire.kalium.logic.data.user.Connection
 import com.wire.kalium.logic.data.user.ConnectionState
-import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.data.user.type.UserType
 import com.wire.kalium.logic.data.user.type.UserTypeInfo
 import com.wire.kalium.logic.framework.TestUser
@@ -64,152 +58,61 @@ import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.time.Duration
-import kotlin.time.Duration.Companion.days
 
 class GetNotificationsUseCaseTest {
 
     @Test
-    fun givenSyncStateChangedToLive_thenRepositoriesAreUsedToFetchNotifications() = runTest {
-        val syncStatusFlow = MutableSharedFlow<IncrementalSyncStatus>(1)
-        val expectedMessages = listOf(notificationMessageText(), notificationMessageComment())
-        val expectedConversations = listOf(localNotificationConversation(messages = expectedMessages))
-        val (arrange, getNotifications) = arrange {
-            withLocalNotifications(Either.Right(expectedConversations))
-            withConnectionList(flowOf(listOf()))
-            withIncrementalSyncState(syncStatusFlow)
-            withEphemeralNotification()
-            withRegularNotificationsChecking(flowOf(Unit))
-        }
-
-        getNotifications().test {
-            syncStatusFlow.emit(IncrementalSyncStatus.FetchingPendingEvents)
-
-            verifySuspend(VerifyMode.not) {
-                arrange.messageRepository.getNotificationMessage(any())
+    fun givenSyncStateIsNoLongerFetchingPendingEvents_thenRepositoriesAreUsedToFetchNotifications() = runTest {
+        listOf(
+            IncrementalSyncStatus.Live,
+            IncrementalSyncStatus.Pending,
+            IncrementalSyncStatus.Failed(CoreFailure.Unknown(null), Duration.ZERO)
+        ).forEach { status ->
+            val syncStatusFlow = MutableSharedFlow<IncrementalSyncStatus>(1)
+            val expectedMessages = listOf(notificationMessageText(), notificationMessageComment())
+            val expectedConversations = listOf(localNotificationConversation(messages = expectedMessages))
+            val (arrange, getNotifications) = arrange {
+                withLocalNotifications(Either.Right(expectedConversations))
+                withConnectionList(flowOf(listOf()))
+                withIncrementalSyncState(syncStatusFlow)
+                withEphemeralNotification()
+                withRegularNotificationsChecking(flowOf(Unit))
             }
 
-            verifySuspend(VerifyMode.not) {
-                arrange.connectionRepository.observeConnectionRequestsForNotification()
+            getNotifications().test {
+                syncStatusFlow.emit(IncrementalSyncStatus.FetchingPendingEvents)
+
+                verifySuspend(VerifyMode.not) {
+                    arrange.messageRepository.getNotificationMessage(any())
+                }
+
+                verifySuspend(VerifyMode.not) {
+                    arrange.connectionRepository.observeConnectionRequestsForNotification()
+                }
+
+                verifySuspend(VerifyMode.exactly(1)) {
+                    arrange.notificationEventsManager.observeEphemeralNotifications()
+                }
+
+                syncStatusFlow.emit(status)
+
+                verifySuspend(VerifyMode.exactly(2)) {
+                    arrange.messageRepository.getNotificationMessage(any())
+                } // first onStart
+
+                verifySuspend(VerifyMode.exactly(1)) {
+                    arrange.connectionRepository.observeConnectionRequestsForNotification()
+                }
+
+                verifySuspend(VerifyMode.atLeast(1)) {
+                    arrange.notificationEventsManager.observeEphemeralNotifications()
+                }
+
+                val result = awaitItem()
+                assertContentEquals(expectedConversations, result)
+
+                awaitItem()
             }
-
-            verifySuspend(VerifyMode.exactly(1)) {
-                arrange.notificationEventsManager.observeEphemeralNotifications()
-            }
-
-            syncStatusFlow.emit(IncrementalSyncStatus.Live)
-
-            verifySuspend(VerifyMode.exactly(2)) {
-                arrange.messageRepository.getNotificationMessage(any())
-            } // first onStart
-
-            verifySuspend(VerifyMode.exactly(1)) {
-                arrange.connectionRepository.observeConnectionRequestsForNotification()
-            }
-
-            verifySuspend(VerifyMode.atLeast(1)) {
-                arrange.notificationEventsManager.observeEphemeralNotifications()
-            }
-
-            val result = awaitItem()
-            assertContentEquals(expectedConversations, result)
-
-            awaitItem()
-        }
-    }
-
-    @Test
-    fun givenSyncStateChangedToPending_thenRepositoriesAreUsedToFetchNotifications() = runTest {
-        val syncStatusFlow = MutableSharedFlow<IncrementalSyncStatus>(1)
-        val expectedMessages = listOf(notificationMessageText(), notificationMessageComment())
-        val expectedConversations = listOf(localNotificationConversation(messages = expectedMessages))
-        val (arrange, getNotifications) = arrange {
-            withLocalNotifications(Either.Right(expectedConversations))
-            withConnectionList(flowOf(listOf()))
-            withIncrementalSyncState(syncStatusFlow)
-            withEphemeralNotification()
-            withRegularNotificationsChecking(flowOf())
-        }
-
-        getNotifications().test {
-            syncStatusFlow.emit(IncrementalSyncStatus.FetchingPendingEvents)
-
-            verifySuspend(VerifyMode.not) {
-                arrange.messageRepository.getNotificationMessage(any())
-            }
-
-            verifySuspend(VerifyMode.not) {
-                arrange.connectionRepository.observeConnectionRequestsForNotification()
-            }
-
-            verifySuspend(VerifyMode.exactly(1)) {
-                arrange.notificationEventsManager.observeEphemeralNotifications()
-            }
-
-            syncStatusFlow.emit(IncrementalSyncStatus.Pending)
-
-            verifySuspend(VerifyMode.exactly(1)) {
-                arrange.messageRepository.getNotificationMessage(any())
-            }
-
-            verifySuspend(VerifyMode.exactly(1)) {
-                arrange.connectionRepository.observeConnectionRequestsForNotification()
-            }
-
-            verifySuspend(VerifyMode.atLeast(1)) {
-                arrange.notificationEventsManager.observeEphemeralNotifications()
-            }
-
-            val result = awaitItem()
-            assertContentEquals(expectedConversations, result)
-        }
-    }
-
-    @Test
-    fun givenSyncStateChangedToFailure_thenRepositoriesAreUsedToFetchNotifications() = runTest {
-        val syncStatusFlow = MutableSharedFlow<IncrementalSyncStatus>(1)
-        val expectedMessages = listOf(notificationMessageText(), notificationMessageComment())
-        val expectedConversations = listOf(localNotificationConversation(messages = expectedMessages))
-        val (arrange, getNotifications) = arrange {
-            withLocalNotifications(Either.Right(expectedConversations))
-            withConnectionList(flowOf(listOf()))
-            withIncrementalSyncState(syncStatusFlow)
-            withEphemeralNotification()
-            withRegularNotificationsChecking(flowOf(Unit))
-        }
-
-        getNotifications().test {
-            syncStatusFlow.emit(IncrementalSyncStatus.FetchingPendingEvents)
-
-            verifySuspend(VerifyMode.not) {
-                arrange.messageRepository.getNotificationMessage(any())
-            }
-
-            verifySuspend(VerifyMode.not) {
-                arrange.connectionRepository.observeConnectionRequestsForNotification()
-            }
-
-            verifySuspend(VerifyMode.exactly(1)) {
-                arrange.notificationEventsManager.observeEphemeralNotifications()
-            }
-
-            syncStatusFlow.emit(IncrementalSyncStatus.Failed(CoreFailure.Unknown(null), Duration.ZERO))
-
-            verifySuspend(VerifyMode.exactly(2)) {
-                arrange.messageRepository.getNotificationMessage(any())
-            } // first onStart
-
-            verifySuspend(VerifyMode.exactly(1)) {
-                arrange.connectionRepository.observeConnectionRequestsForNotification()
-            }
-
-            verifySuspend(VerifyMode.atLeast(1)) {
-                arrange.notificationEventsManager.observeEphemeralNotifications()
-            }
-
-            val result = awaitItem()
-            assertContentEquals(expectedConversations, result)
-
-            awaitItem()
         }
     }
 
@@ -269,24 +172,6 @@ class GetNotificationsUseCaseTest {
     }
 
     @Test
-    fun givenUpdateMessageFromEphemeralManager_2_thenCorrespondingItemsAreEmitted() = runTest {
-        val ephemeralNotification = localNotificationUpdateMessage(
-            action = LocalNotificationUpdateMessageAction.Edit("updated text", "newId")
-        )
-        val (_, getNotifications) = arrange {
-            withLocalNotifications(Either.Right(listOf()))
-            withConnectionList(flowOf(listOf()))
-            withEphemeralNotification(flowOf(ephemeralNotification))
-            withRegularNotificationsChecking(flowOf())
-        }
-
-        getNotifications().test {
-            assertEquals(listOf(ephemeralNotification), awaitItem())
-            awaitComplete()
-        }
-    }
-
-    @Test
     fun givenConnectionRequests_thenNotificationListWithConnectionRequestMessage() = runTest {
         val (_, getNotifications) = arrange {
             withLocalNotifications(Either.Right(listOf()))
@@ -312,19 +197,6 @@ class GetNotificationsUseCaseTest {
         }
     }
 
-    @Test
-    fun givenNoNewNotifications_thenShouldNotEmitAny() = runTest {
-        val (_, getNotifications) = arrange {
-            withLocalNotifications(Either.Right(listOf()))
-            withConnectionList(flowOf(listOf()))
-            withEphemeralNotification()
-            withRegularNotificationsChecking(flowOf())
-        }
-
-        getNotifications().test {
-            awaitComplete()
-        }
-    }
     @Test
     fun givenTwoSessionPublishers_whenBothObserve_thenNotificationsStayInTheirSession() = runTest {
         val invite = LocalNotification.Meeting.Invite(
@@ -441,11 +313,7 @@ class GetNotificationsUseCaseTest {
     }
 
     companion object {
-        val SELF_USER_ID = UserId("user-id", "domain")
-        private val MY_ID = TestUser.USER_ID
         private val TIME = Instant.fromEpochMilliseconds(948558215)
-        private val TIME_INSTANCE = Instant.fromEpochMilliseconds(948558215)
-        private val TIME_EARLIER = TIME - 10.days
 
         private fun conversationId(number: Int = 0) =
             QualifiedID("conversation_id_${number}_value", "conversation_id_${number}_domain")
@@ -471,76 +339,9 @@ class GetNotificationsUseCaseTest {
             action = action
         )
 
-        private fun entityTextMessage(
-            conversationId: QualifiedID,
-            senderId: QualifiedID = TestUser.USER_ID,
-            messageId: String = "message_id",
-            content: MessageContent.Regular = MessageContent.Text("test message $messageId"),
-            visibility: Message.Visibility = Message.Visibility.VISIBLE
-        ) = Message.Regular(
-            id = messageId,
-            content = content,
-            conversationId = conversationId,
-            date = TIME,
-            senderUserId = senderId,
-            senderClientId = ClientId("client_1"),
-            status = Message.Status.Sent,
-            editStatus = Message.EditStatus.NotEdited,
-            visibility = visibility,
-            isSelfMessage = false
-        )
-
-        private fun entityAssetMessage(
-            conversationId: QualifiedID,
-            senderId: QualifiedID = TestUser.USER_ID,
-            messageId: String = "message_id",
-            assetId: String
-        ) =
-            Message.Regular(
-                id = messageId,
-                content = MessageContent.Asset(
-                    AssetContent(
-                        sizeInBytes = 1000,
-                        name = "some_asset.jpg",
-                        mimeType = "image/jpeg",
-                        metadata = AssetContent.AssetMetadata.Image(width = 100, height = 100),
-                        remoteData = AssetContent.RemoteData(
-                            otrKey = ByteArray(0),
-                            sha256 = ByteArray(16),
-                            assetId = assetId,
-                            assetToken = "==some-asset-token",
-                            assetDomain = "some-asset-domain.com",
-                            encryptionAlgorithm = MessageEncryptionAlgorithm.AES_GCM
-                        )
-                    )
-                ),
-                conversationId = conversationId,
-                date = TIME,
-                senderUserId = senderId,
-                senderClientId = ClientId("client_1"),
-                status = Message.Status.Sent,
-                editStatus = Message.EditStatus.NotEdited,
-                isSelfMessage = false
-            )
-
-        private fun entityServerMessage(
-            conversationId: QualifiedID,
-            senderId: QualifiedID = TestUser.USER_ID,
-            messageId: String = "message_id"
-        ) =
-            Message.System(
-                id = messageId,
-                content = MessageContent.MemberChange.Removed(listOf(senderId)),
-                conversationId = conversationId,
-                date = Instant.DISTANT_PAST,
-                senderUserId = senderId,
-                status = Message.Status.Sent,
-                expirationData = null
-            )
-
         private fun notificationMessageText(
             authorName: String = "Author Name",
-            time: Instant = TIME_INSTANCE,
+            time: Instant = TIME,
             text: String = "test text",
             messageId: String = "message_id"
         ) =
@@ -553,7 +354,7 @@ class GetNotificationsUseCaseTest {
 
         private fun notificationMessageComment(
             authorName: String = "Author Name",
-            time: Instant = TIME_INSTANCE,
+            time: Instant = TIME,
             commentType: LocalNotificationCommentType = LocalNotificationCommentType.PICTURE,
             messageId: String = "message_id"
         ) =
@@ -566,7 +367,7 @@ class GetNotificationsUseCaseTest {
 
         private fun notificationMessageConnectionRequest(
             authorName: String = "Author Name",
-            time: Instant = TIME_INSTANCE,
+            time: Instant = TIME,
             messageId: String = ""
         ) =
             LocalNotificationMessage.ConnectionRequest(

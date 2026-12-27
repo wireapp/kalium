@@ -18,4 +18,6 @@
 
 package com.wire.kalium.logic.util
 
+@OptIn(ExperimentalMultiplatform::class)
+@OptionalExpectation
 expect annotation class IgnoreIOS()

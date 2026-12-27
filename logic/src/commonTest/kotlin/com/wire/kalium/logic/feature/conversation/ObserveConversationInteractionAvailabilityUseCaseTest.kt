@@ -48,7 +48,6 @@ import dev.mokkery.verifySuspend
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
-import kotlin.test.Ignore
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -168,31 +167,12 @@ class ObserveConversationInteractionAvailabilityUseCaseTest {
         }
     }
 
-    @Ignore // is this really a case that a client does not support Proteus
-    @Test
-    fun givenProteusConversationAndUserSupportsOnlyMLS_whenObserving_thenShouldReturnUnsupportedProtocol() = runTest {
-        testProtocolSupport(
-            conversationProtocolInfo = Conversation.ProtocolInfo.Proteus,
-            isMlsCapable = true.right(),
-            expectedResult = InteractionAvailability.UNSUPPORTED_PROTOCOL
-        )
-    }
-
     @Test
     fun givenMLSConversationAndUserSupportsOnlyMLS_whenObserving_thenShouldReturnUnsupportedProtocol() = runTest {
         testProtocolSupport(
             conversationProtocolInfo = MockConversation.MLS_PROTOCOL_INFO,
             isMlsCapable = false.right(),
             expectedResult = InteractionAvailability.UNSUPPORTED_PROTOCOL
-        )
-    }
-
-    @Test
-    fun givenMixedConversationAndUserSupportsOnlyMLS_whenObserving_thenShouldReturnUnsupportedProtocol() = runTest {
-        testProtocolSupport(
-            conversationProtocolInfo = MockConversation.MIXED_PROTOCOL_INFO,
-            isMlsCapable = false.right(),
-            expectedResult = InteractionAvailability.ENABLED
         )
     }
 

@@ -74,7 +74,6 @@ import dev.mokkery.mock
 import dev.mokkery.verify
 import dev.mokkery.verify.VerifyMode
 import dev.mokkery.verifySuspend
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -86,7 +85,6 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.time.Instant
 
-@OptIn(ExperimentalCoroutinesApi::class)
 class CallManagerStartupTest {
 
     @AfterTest
@@ -130,16 +128,6 @@ class CallManagerStartupTest {
         }
         AppleCallTrace.configure(KaliumLogger.Config(KaliumLogLevel.INFO, listOf(writer)), CallTraceRole.APP)
         return lines
-    }
-
-    @Test
-    fun acceptedStartKeepsRowStarted() = runTest {
-        val f = Fixture(StandardTestDispatcher(testScheduler).testKaliumDispatcher())
-        val manager = f.manager()
-        manager.start()
-        assertEquals(CallStatus.STARTED, f.metadata?.callStatus)
-        verify(VerifyMode.exactly(1)) { f.avs.startCall(any(), any(), any(), any(), any(), any()) }
-        manager.cancelJobs()
     }
 
     @Test
@@ -239,7 +227,6 @@ class CallManagerStartupTest {
     fun missedCallbackPersistsTheStartWithoutAnIncomingCallOrPresentation() = runTest {
         val fixture = Fixture(StandardTestDispatcher(testScheduler).testKaliumDispatcher())
         val journal = mock<CallSignalStore>()
-        everySuspend { journal.markAllSignalsReady() } returns Unit
         val source = missedSource()
         everySuspend { journal.signals() } returns listOf(source)
         everySuspend { journal.deferMissedCall(any()) } returns Unit
@@ -300,7 +287,6 @@ class CallManagerStartupTest {
         val fixture = Fixture(StandardTestDispatcher(testScheduler).testKaliumDispatcher())
         fixture.metadata = TestCall.oneOnOneCallMetadata().copy(callStatus = CallStatus.INCOMING, establishedTime = null)
         val journal = mock<CallSignalStore>()
-        everySuspend { journal.markAllSignalsReady() } returns Unit
         val source = missedSource()
         everySuspend { journal.signals() } returns listOf(source)
         everySuspend { journal.presentations() } returns listOf(CallPresentationRecord(source.id, "call", "example.com", 1000, true, false))

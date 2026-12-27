@@ -56,7 +56,6 @@ import com.wire.kalium.network.exceptions.KaliumException
 import com.wire.kalium.network.utils.NetworkResponse
 import com.wire.kalium.util.DateTimeUtil
 import com.wire.kalium.util.KaliumDispatcher
-import dev.mokkery.answering.calls
 import dev.mokkery.answering.returns
 import dev.mokkery.every
 import dev.mokkery.everySuspend
@@ -465,8 +464,6 @@ class JoinExistingMLSConversationUseCaseTest {
         val fetchMLSOneToOneConversation = mock<FetchMLSOneToOneConversationUseCase>(mode = MockMode.autoUnit)
         val fetchConversation = mock<FetchConversationUseCase>(mode = MockMode.autoUnit)
         val resetMlsConversation = mock<ResetMLSConversationUseCase>(mode = MockMode.autoUnit)
-        private var localGroupExists: Boolean = false
-        private var localGroupEpoch: ULong = LOCAL_GROUP_EPOCH
 
         val selfUserId = TestUser.USER_ID
 
@@ -483,21 +480,6 @@ class JoinExistingMLSConversationUseCaseTest {
             dispatcher
         ).also {
             withTransactionReturning(Either.Right(Unit))
-            everySuspend {
-                mlsConversationRepository.hasEstablishedMLSGroup(any(), any())
-            } calls {
-                Either.Right(localGroupExists)
-            }
-            everySuspend {
-                mlsConversationRepository.getLocalGroupEpoch(any(), any())
-            } returns Either.Right(localGroupEpoch)
-            everySuspend {
-                conversationRepository.updateConversationGroupState(any(), any())
-            } returns Either.Right(Unit)
-            everySuspend {
-                mlsConversationRepository.updateGroupIdAndState(any(), any(), any(), any())
-            } returns Either.Right(Unit)
-
             everySuspend {
                 resetMlsConversation.invoke(any())
             } returns ResetMLSConversationResult.Success
@@ -547,14 +529,6 @@ class JoinExistingMLSConversationUseCaseTest {
             } returns Either.Right(Unit)
         }
 
-        suspend fun withLocalGroupExists(exists: Boolean) = apply {
-            localGroupExists = exists
-        }
-
-        suspend fun withLocalGroupEpoch(epoch: ULong) = apply {
-            localGroupEpoch = epoch
-        }
-
         suspend fun withJoinByExternalCommitGroupFailing(failure: CoreFailure, times: Int = Int.MAX_VALUE) = apply {
             var invocationCounter = 0
             everySuspend {
@@ -601,11 +575,9 @@ class JoinExistingMLSConversationUseCaseTest {
             val MLS_STALE_MESSAGE_FAILURE = NetworkFailure.MlsMessageRejectedFailure.StaleMessage
 
             val GROUP_ID1 = GroupID("group1")
-            val GROUP_ID2 = GroupID("group2")
             val GROUP_ID3 = GroupID("group3")
             val GROUP_ID_ONE_ON_ONE = GroupID("group-one-on-ne")
             val GROUP_ID_SELF = GroupID("group-self")
-            val LOCAL_GROUP_EPOCH = 7UL
 
             val MLS_CONVERSATION1 = MockConversation.group(
                 teamId = TestTeam.TEAM_ID,
@@ -617,17 +589,6 @@ class JoinExistingMLSConversationUseCaseTest {
                     cipherSuite = CipherSuite.MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519
                 ),
             ).copy(id = ConversationId("id1", "domain"))
-
-            val MLS_CONVERSATION2 = MockConversation.group(
-                teamId = TestTeam.TEAM_ID,
-                protocolInfo = Conversation.ProtocolInfo.MLS(
-                    GROUP_ID2,
-                    Conversation.ProtocolInfo.MLSCapable.GroupState.PENDING_JOIN,
-                    epoch = 1UL,
-                    keyingMaterialLastUpdate = DateTimeUtil.currentInstant(),
-                    cipherSuite = CipherSuite.MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519
-                ),
-            ).copy(id = ConversationId("id2", "domain"))
 
             val MLS_UNESTABLISHED_GROUP_CONVERSATION = MockConversation.group(
                 teamId = TestTeam.TEAM_ID,
@@ -683,17 +644,6 @@ class JoinExistingMLSConversationUseCaseTest {
                     cipherSuite = CipherSuite.MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519
                 ),
             ).copy(id = ConversationId("id-pending-welcome", "domain"))
-
-            val MLS_ESTABLISHED_GROUP_CONVERSATION = MockConversation.group(
-                teamId = TestTeam.TEAM_ID,
-                protocolInfo = Conversation.ProtocolInfo.MLS(
-                    GROUP_ID3,
-                    Conversation.ProtocolInfo.MLSCapable.GroupState.ESTABLISHED,
-                    epoch = 0UL,
-                    keyingMaterialLastUpdate = DateTimeUtil.currentInstant(),
-                    cipherSuite = CipherSuite.MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519
-                ),
-            ).copy(id = ConversationId("id4", "domain"))
 
             val MLS_UNESTABLISHED_SELF_CONVERSATION = MockConversation.self(
                 teamId = TestTeam.TEAM_ID,

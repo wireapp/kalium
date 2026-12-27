@@ -23,7 +23,6 @@ import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.common.error.NetworkFailure
 import com.wire.kalium.common.error.StorageFailure
 import com.wire.kalium.common.functional.Either
-import com.wire.kalium.common.functional.fold
 import com.wire.kalium.common.logger.kaliumLogger
 import com.wire.kalium.logic.data.MockConversation
 import com.wire.kalium.logic.data.conversation.ClientId
@@ -37,14 +36,11 @@ import com.wire.kalium.logic.test_util.TestNetworkException
 import com.wire.kalium.logic.util.shouldFail
 import com.wire.kalium.logic.util.shouldSucceed
 import com.wire.kalium.network.api.authenticated.conversation.ConversationMembers
-import com.wire.kalium.network.api.authenticated.notification.AcknowledgeType
 import com.wire.kalium.network.api.authenticated.notification.ConsumableNotificationResponse
 import com.wire.kalium.network.api.authenticated.notification.EventContentDTO
-import com.wire.kalium.network.api.authenticated.notification.EventDataDTO
 import com.wire.kalium.network.api.authenticated.notification.EventResponse
 import com.wire.kalium.network.api.authenticated.notification.EventResponseToStore
 import com.wire.kalium.network.api.authenticated.notification.NotificationResponse
-import com.wire.kalium.network.api.authenticated.notification.SynchronizationDataDTO
 import com.wire.kalium.network.api.base.authenticated.notification.NotificationApi
 import com.wire.kalium.network.api.base.authenticated.notification.WebSocketEvent
 import com.wire.kalium.network.api.model.GenericAPIErrorResponse
@@ -61,7 +57,6 @@ import dev.mokkery.answering.returns
 import dev.mokkery.answering.throws
 import dev.mokkery.everySuspend
 import dev.mokkery.matcher.any
-import dev.mokkery.matcher.matches
 import dev.mokkery.mock
 import dev.mokkery.verify.VerifyMode
 import dev.mokkery.verifySuspend
@@ -269,60 +264,6 @@ class EventRepositoryTest {
     }
 
     @Test
-    fun givenLiveEvent_whenReceived_thenShouldAcknowledgeWithACK() = runTest {
-        val eventId = "event-id"
-        val testEventResponse = EventResponseToStore(
-            id = eventId,
-            payload = KtxSerializer.json.encodeToString(listOf(MEMBER_JOIN_EVENT))
-        )
-        val deliveryTag = 987654UL
-
-        val (arrangement, repository) = Arrangement()
-            .withCurrentClientIdReturning(TestClient.CLIENT_ID)
-            .withClientHasConsumableNotifications(true)
-            .withClearProcessedEvents(eventId)
-            .withConsumeLiveEventsReturning(
-                NetworkResponse.Success(
-                    value = flowOf(
-                        WebSocketEvent.BinaryPayloadReceived(
-                            ConsumableNotificationResponse.EventNotification(
-                                EventDataDTO(
-                                    deliveryTag = deliveryTag,
-                                    event = testEventResponse
-                                )
-                            )
-                        )
-                    ),
-                    headers = mapOf(),
-                    httpCode = 200
-                )
-            )
-            .withAcknowledgeEvents()
-            .arrange()
-
-        val result = repository.liveEvents()
-        result.shouldSucceed {}
-
-        result.fold({}, { flow ->
-            flow.test {
-                awaitItem()
-                awaitComplete()
-                verifySuspend(VerifyMode.exactly(1)) {
-                    arrangement.notificationApi.acknowledgeEvents(
-                        TestClient.CLIENT_ID.value,
-                        any(),
-                        matches {
-                            it.type == AcknowledgeType.ACK &&
-                                    it.data?.deliveryTag == deliveryTag
-                            it.data?.multiple == false
-                        }
-                    )
-                }
-            }
-        })
-    }
-
-    @Test
     fun givenUnprocessedEventsInDAO_whenObservingEvents_thenShouldEmitMappedEvents() = runTest {
         val testEvent = EventResponse(
             id = "test-event-id",
@@ -401,55 +342,6 @@ class EventRepositoryTest {
             assertEquals(listOf("x", "y", "z"), emitted.map { it.event.id })
             cancelAndIgnoreRemainingEvents()
         }
-    }
-
-    @Test
-    fun givenLiveEventForSyncMarker_whenReceived_thenShouldAcknowledgeWithACK() = runTest {
-        val eventId = "event-id"
-        val deliveryTag = 987654UL
-
-        val (arrangement, repository) = Arrangement()
-            .withCurrentClientIdReturning(TestClient.CLIENT_ID)
-            .withClientHasConsumableNotifications(true)
-            .withClearProcessedEvents(eventId)
-            .withConsumeLiveEventsReturning(
-                NetworkResponse.Success(
-                    value = flowOf(
-                        WebSocketEvent.BinaryPayloadReceived(
-                            ConsumableNotificationResponse.SynchronizationNotification(
-                                SynchronizationDataDTO(
-                                    deliveryTag = deliveryTag,
-                                    markerId = "sync-marker"
-                                )
-                            )
-                        )
-                    ),
-                    headers = mapOf(),
-                    httpCode = 200
-                )
-            )
-            .withAcknowledgeEvents()
-            .arrange()
-
-        val result = repository.liveEvents()
-        result.shouldSucceed {}
-
-        result.fold({}, { flow ->
-            flow.test {
-                awaitComplete()
-                verifySuspend(VerifyMode.exactly(1)) {
-                    arrangement.notificationApi.acknowledgeEvents(
-                        TestClient.CLIENT_ID.value,
-                        any(),
-                        matches {
-                            it.type == AcknowledgeType.ACK &&
-                                    it.data?.deliveryTag == deliveryTag
-                            it.data?.multiple == false
-                        }
-                    )
-                }
-            }
-        })
     }
 
     @Test
@@ -777,12 +669,6 @@ class EventRepositoryTest {
             }.returns(result)
         }
 
-        suspend fun withAcknowledgeEvents() = apply {
-            everySuspend {
-                notificationApi.acknowledgeEvents(any(), any(), any())
-            }.returns(Unit)
-        }
-
         suspend fun withUnprocessedEvents(events: Flow<List<EventEntity>>) = apply {
             everySuspend {
                 eventDAO.observeUnprocessedEvents(any())
@@ -799,22 +685,6 @@ class EventRepositoryTest {
             everySuspend {
                 eventDAO.setAllUnprocessedEventsAsPending()
             }.returns(Unit)
-        }
-
-        suspend fun withClearProcessedEvents(eventId: String, id: Long = 1L, transient: Boolean = false) = apply {
-            everySuspend { eventDAO.getEventById(eventId) }.returns(
-                EventEntity(
-                    id = id,
-                    eventId = eventId,
-                    isProcessed = false,
-                    payload = "",
-                    isLive = true,
-                    transient = transient
-                )
-            )
-
-            everySuspend { eventDAO.deleteProcessedEventsBefore(id) }.returns(Unit)
-            everySuspend { eventDAO.deleteAllProcessedEvents() }.returns(Unit)
         }
 
         inline fun arrange(): Pair<Arrangement, EventRepository> {
