@@ -17,10 +17,12 @@
  */
 package com.wire.kalium.logic.feature.message.linkpreview
 
+import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.common.error.NetworkFailure
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.logic.data.message.linkpreview.LinkPreviewAsset
 import com.wire.kalium.logic.data.message.linkpreview.LinkPreviewRepository
+import com.wire.kalium.logic.data.message.linkpreview.MessageLinkPreview
 import com.wire.kalium.logic.data.message.linkpreview.OpenGraphData
 import com.wire.kalium.logic.data.properties.UserPropertyRepository
 import dev.mokkery.answering.returns
@@ -79,8 +81,6 @@ class GenerateLinkPreviewUseCaseTest {
 
     @Test
     fun givenOpenGraphImage_whenGeneratingPreview_thenImageIsAttached() = runTest {
-        val repository = mock<LinkPreviewRepository>()
-        val userPropertyRepository = mock<UserPropertyRepository>()
         val expectedImage = LinkPreviewAsset(
             mimeType = "image/png",
             assetDataPath = "/tmp/link-preview.png".toPath(),
@@ -88,19 +88,8 @@ class GenerateLinkPreviewUseCaseTest {
             assetHeight = 1,
             assetWidth = 1
         )
-        everySuspend { repository.fetchOpenGraph(any(), any()) } returns Either.Right(
-            OpenGraphData(
-                title = "Title",
-                url = "https://example.com/permalink",
-                description = "Description",
-                imageUrls = listOf("https://example.com/image.png")
-            )
-        )
-        everySuspend { repository.fetchImage("https://example.com/image.png") } returns Either.Right(expectedImage)
-        everySuspend { userPropertyRepository.getLinkPreviewsStatus() } returns true
 
-        val result = GenerateLinkPreviewUseCaseImpl(repository, userPropertyRepository, linkPreviewEnabled = true, scope = this)
-            .invoke("see https://example.com")
+        val result = generatePreview(imageUrls = listOf(IMAGE_URL), fetchedImage = Either.Right(expectedImage))
 
         assertNotNull(result)
         assertEquals(expectedImage, result.image)
@@ -108,20 +97,7 @@ class GenerateLinkPreviewUseCaseTest {
 
     @Test
     fun givenNoOpenGraphImage_whenGeneratingPreview_thenPreviewHasNoImage() = runTest {
-        val repository = mock<LinkPreviewRepository>()
-        val userPropertyRepository = mock<UserPropertyRepository>()
-        everySuspend { repository.fetchOpenGraph(any(), any()) } returns Either.Right(
-            OpenGraphData(
-                title = "Title",
-                url = "https://example.com/permalink",
-                description = "Description",
-                imageUrls = emptyList()
-            )
-        )
-        everySuspend { userPropertyRepository.getLinkPreviewsStatus() } returns true
-
-        val result = GenerateLinkPreviewUseCaseImpl(repository, userPropertyRepository, linkPreviewEnabled = true, scope = this)
-            .invoke("see https://example.com")
+        val result = generatePreview(imageUrls = emptyList())
 
         assertNotNull(result)
         assertNull(result.image)
@@ -129,23 +105,10 @@ class GenerateLinkPreviewUseCaseTest {
 
     @Test
     fun givenImageFetchFailure_whenGeneratingPreview_thenPreviewHasNoImage() = runTest {
-        val repository = mock<LinkPreviewRepository>()
-        val userPropertyRepository = mock<UserPropertyRepository>()
-        everySuspend { repository.fetchOpenGraph(any(), any()) } returns Either.Right(
-            OpenGraphData(
-                title = "Title",
-                url = "https://example.com/permalink",
-                description = "Description",
-                imageUrls = listOf("https://example.com/image.png")
-            )
+        val result = generatePreview(
+            imageUrls = listOf(IMAGE_URL),
+            fetchedImage = Either.Left(NetworkFailure.NoNetworkConnection(null))
         )
-        everySuspend { repository.fetchImage("https://example.com/image.png") } returns Either.Left(
-            NetworkFailure.NoNetworkConnection(null)
-        )
-        everySuspend { userPropertyRepository.getLinkPreviewsStatus() } returns true
-
-        val result = GenerateLinkPreviewUseCaseImpl(repository, userPropertyRepository, linkPreviewEnabled = true, scope = this)
-            .invoke("see https://example.com")
 
         assertNotNull(result)
         assertNull(result.image)
@@ -219,4 +182,28 @@ class GenerateLinkPreviewUseCaseTest {
         }
     }
 
+    private suspend fun CoroutineScope.generatePreview(
+        imageUrls: List<String>,
+        fetchedImage: Either<CoreFailure, LinkPreviewAsset>? = null,
+    ): MessageLinkPreview? {
+        val repository = mock<LinkPreviewRepository>()
+        val userPropertyRepository = mock<UserPropertyRepository>()
+        everySuspend { repository.fetchOpenGraph(any(), any()) } returns Either.Right(
+            OpenGraphData(
+                title = "Title",
+                url = "https://example.com/permalink",
+                description = "Description",
+                imageUrls = imageUrls
+            )
+        )
+        fetchedImage?.let { everySuspend { repository.fetchImage(IMAGE_URL) } returns it }
+        everySuspend { userPropertyRepository.getLinkPreviewsStatus() } returns true
+
+        return GenerateLinkPreviewUseCaseImpl(repository, userPropertyRepository, linkPreviewEnabled = true, scope = this)
+            .invoke("see https://example.com")
+    }
+
+    private companion object {
+        const val IMAGE_URL = "https://example.com/image.png"
+    }
 }

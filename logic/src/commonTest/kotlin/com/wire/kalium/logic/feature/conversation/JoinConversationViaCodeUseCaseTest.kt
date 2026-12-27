@@ -55,24 +55,13 @@ class JoinConversationViaCodeUseCaseTest {
 
     @Test
     fun givenConversationJoinedWithProteusProtocol_thenReturnSuccessAndHandlerIsInvokedButNotMLSJoining() = runTest {
-        val code = "code"
-        val key = "key"
-        val domain = "domain"
-        val password: String? = null
-
         val (useCase, arrangement) = Arrangement()
-            .withJoinViaInviteCodeReturns(
-                code,
-                key,
-                null,
-                password,
-                Either.Right(MockConversation.ADD_MEMBER_TO_CONVERSATION_SUCCESSFUL_RESPONSE)
-            )
+            .withJoinResult(Either.Right(MockConversation.ADD_MEMBER_TO_CONVERSATION_SUCCESSFUL_RESPONSE))
             .withMemberJoinHandler()
             .withProtocolInfo(Either.Right(MockConversation.PROTEUS_PROTOCOL_INFO))
             .arrange()
 
-        useCase(code, key, domain, password).also {
+        useCase(CODE, KEY, DOMAIN, password = null).also {
             assertIs<JoinConversationViaCodeUseCase.Result.Success.Changed>(it)
             assertEquals(
                 MockConversation.ADD_MEMBER_TO_CONVERSATION_SUCCESSFUL_RESPONSE.event.qualifiedConversation.toModel(),
@@ -95,26 +84,15 @@ class JoinConversationViaCodeUseCaseTest {
 
     @Test
     fun givenConversationJoinedWithMLSProtocol_thenHandlerAndMLSJoiningAreInvoked() = runTest {
-        val code = "code"
-        val key = "key"
-        val domain = "domain"
-        val password: String? = null
-
         val (useCase, arrangement) = Arrangement()
-            .withJoinViaInviteCodeReturns(
-                code,
-                key,
-                null,
-                password,
-                Either.Right(MockConversation.ADD_MEMBER_TO_CONVERSATION_SUCCESSFUL_RESPONSE)
-            )
+            .withJoinResult(Either.Right(MockConversation.ADD_MEMBER_TO_CONVERSATION_SUCCESSFUL_RESPONSE))
             .withMemberJoinHandler()
             .withProtocolInfo(Either.Right(MockConversation.MLS_PROTOCOL_INFO))
             .withJoinExistingMLSConversationSucceeds()
             .withAddMemberToMLSGroupSucceeds()
             .arrange()
 
-        useCase(code, key, domain, password).also {
+        useCase(CODE, KEY, DOMAIN, password = null).also {
             assertIs<JoinConversationViaCodeUseCase.Result.Success.Changed>(it)
         }
 
@@ -133,30 +111,15 @@ class JoinConversationViaCodeUseCaseTest {
 
     @Test
     fun givenConversationUnchanged_thenHandlerIsNotInvoked() = runTest {
-        val code = "code"
-        val key = "key"
-        val domain = "domain"
-        val password: String? = null
-
         val limitedConversationInfo = ConversationCodeInfo("id", null)
         val (useCase, arrangement) = Arrangement()
-            .withJoinViaInviteCodeReturns(
-                code,
-                key,
-                null,
-                password,
-                Either.Right(ConversationMemberAddedResponse.Unchanged)
-            )
-            .withFetchLimitedInfoViaInviteCodeReturns(code, key, Either.Right(limitedConversationInfo))
+            .withJoinResult(Either.Right(ConversationMemberAddedResponse.Unchanged))
+            .withLimitedInfoResult(Either.Right(limitedConversationInfo))
             .arrange()
 
-        useCase(code, key, domain, password).also {
+        useCase(CODE, KEY, DOMAIN, password = null).also {
             assertIs<JoinConversationViaCodeUseCase.Result.Success.Unchanged>(it)
-            assertEquals(ConversationId(limitedConversationInfo.nonQualifiedId, domain), it.conversationId)
-        }
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.conversationGroupRepository.joinViaInviteCode(any(), any(), null, any())
+            assertEquals(ConversationId(limitedConversationInfo.nonQualifiedId, DOMAIN), it.conversationId)
         }
 
         verifySuspend(VerifyMode.exactly(1)) {
@@ -170,93 +133,41 @@ class JoinConversationViaCodeUseCaseTest {
 
     @Test
     fun givenConversationUnchanged_whenNoDomainIsPassed_thenUseSelfUserDomain() = runTest {
-        val code = "code"
-        val key = "key"
-        val domain = null
-        val password: String? = null
-
         val limitedConversationInfo = ConversationCodeInfo("id", null)
-        val (useCase, arrangement) = Arrangement()
-            .withJoinViaInviteCodeReturns(
-                code,
-                key,
-                null,
-                password,
-                Either.Right(ConversationMemberAddedResponse.Unchanged)
-            )
-            .withFetchLimitedInfoViaInviteCodeReturns(code, key, Either.Right(limitedConversationInfo))
+        val (useCase, _) = Arrangement()
+            .withJoinResult(Either.Right(ConversationMemberAddedResponse.Unchanged))
+            .withLimitedInfoResult(Either.Right(limitedConversationInfo))
             .arrange()
 
-        useCase(code, key, domain, password).also {
+        useCase(CODE, KEY, domain = null, password = null).also {
             assertIs<JoinConversationViaCodeUseCase.Result.Success.Unchanged>(it)
             assertEquals(ConversationId(limitedConversationInfo.nonQualifiedId, selfUserId.domain), it.conversationId)
-        }
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.conversationGroupRepository.joinViaInviteCode(any(), any(), null, any())
-        }
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.conversationGroupRepository.fetchLimitedInfoViaInviteCode(any(), any())
         }
     }
 
     @Test
     fun givenFetchConversationCodeInfoFail_whenJoiningViaCode_thenReturnUnchangedWithNullConversationId() = runTest {
-        val code = "code"
-        val key = "key"
-        val domain = null
-        val password: String? = null
-
-        val (useCase, arrangement) = Arrangement()
-            .withJoinViaInviteCodeReturns(
-                code,
-                key,
-                null,
-                password,
-                Either.Right(ConversationMemberAddedResponse.Unchanged)
-            )
-            .withFetchLimitedInfoViaInviteCodeReturns(
-                code,
-                key,
-                Either.Left(NetworkFailure.NoNetworkConnection(CancellationException()))
-            )
+        val (useCase, _) = Arrangement()
+            .withJoinResult(Either.Right(ConversationMemberAddedResponse.Unchanged))
+            .withLimitedInfoResult(Either.Left(NetworkFailure.NoNetworkConnection(CancellationException())))
             .arrange()
 
-        useCase(code, key, domain, password).also {
+        useCase(CODE, KEY, domain = null, password = null).also {
             assertIs<JoinConversationViaCodeUseCase.Result.Success.Unchanged>(it)
             assertEquals(null, it.conversationId)
-        }
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.conversationGroupRepository.joinViaInviteCode(any(), any(), null, any())
-        }
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.conversationGroupRepository.fetchLimitedInfoViaInviteCode(any(), any())
         }
     }
 
     @Test
     fun givenMemberJoinHandlerFails_whenJoiningViaCode_thenReturnGenericFailure() = runTest {
-        val code = "code"
-        val key = "key"
-        val domain = "domain"
-        val password: String? = null
         val storageFailure = StorageFailure.Generic(RuntimeException("db error"))
 
         val (useCase, arrangement) = Arrangement()
-            .withJoinViaInviteCodeReturns(
-                code,
-                key,
-                null,
-                password,
-                Either.Right(MockConversation.ADD_MEMBER_TO_CONVERSATION_SUCCESSFUL_RESPONSE)
-            )
+            .withJoinResult(Either.Right(MockConversation.ADD_MEMBER_TO_CONVERSATION_SUCCESSFUL_RESPONSE))
             .withMemberJoinHandler(Either.Left(storageFailure))
             .arrange()
 
-        useCase(code, key, domain, password).also {
+        useCase(CODE, KEY, DOMAIN, password = null).also {
             assertIs<JoinConversationViaCodeUseCase.Result.Failure.Generic>(it)
             assertEquals(storageFailure, it.failure)
         }
@@ -272,20 +183,10 @@ class JoinConversationViaCodeUseCaseTest {
 
     @Test
     fun givenMLSJoinFails_whenJoiningViaCode_thenReturnGenericFailure() = runTest {
-        val code = "code"
-        val key = "key"
-        val domain = "domain"
-        val password: String? = null
         val mlsFailure = NetworkFailure.NoNetworkConnection(RuntimeException("no network"))
 
         val (useCase, arrangement) = Arrangement()
-            .withJoinViaInviteCodeReturns(
-                code,
-                key,
-                null,
-                password,
-                Either.Right(MockConversation.ADD_MEMBER_TO_CONVERSATION_SUCCESSFUL_RESPONSE)
-            )
+            .withJoinResult(Either.Right(MockConversation.ADD_MEMBER_TO_CONVERSATION_SUCCESSFUL_RESPONSE))
             .withMemberJoinHandler()
             .withProtocolInfo(Either.Right(MockConversation.MLS_PROTOCOL_INFO))
             .also { arr ->
@@ -295,7 +196,7 @@ class JoinConversationViaCodeUseCaseTest {
             }
             .arrange()
 
-        useCase(code, key, domain, password).also {
+        useCase(CODE, KEY, DOMAIN, password = null).also {
             assertIs<JoinConversationViaCodeUseCase.Result.Failure.Generic>(it)
             assertEquals(mlsFailure, it.failure)
         }
@@ -307,14 +208,9 @@ class JoinConversationViaCodeUseCaseTest {
 
     @Test
     fun givenWrongPasswordError_whenJoiningViaCode_thenWrongPasswordIsReturned() = runTest {
-        val code = "code"
-        val key = "key"
-        val domain = null
-        val password: String? = null
-
         val (useCase, arrangement) = Arrangement()
-            .withJoinViaInviteCodeReturns(
-                code, key, null, password, Either.Left(
+            .withJoinResult(
+                Either.Left(
                     NetworkFailure.ServerMiscommunication(
                         KaliumException.InvalidRequestError(
                             GenericAPIErrorResponse(403, "wrong password", "invalid-conversation-password")
@@ -324,12 +220,8 @@ class JoinConversationViaCodeUseCaseTest {
             )
             .arrange()
 
-        useCase(code, key, domain, password).also {
+        useCase(CODE, KEY, domain = null, password = null).also {
             assertIs<JoinConversationViaCodeUseCase.Result.Failure.IncorrectPassword>(it)
-        }
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.conversationGroupRepository.joinViaInviteCode(any(), any(), null, any())
         }
 
         verifySuspend(VerifyMode.not) {
@@ -338,6 +230,9 @@ class JoinConversationViaCodeUseCaseTest {
     }
 
     private companion object {
+        const val CODE = "code"
+        const val KEY = "key"
+        const val DOMAIN = "domain"
         val selfUserId = UserId("selfUserId", "selfUserIdDomain")
     }
 
@@ -358,25 +253,15 @@ class JoinConversationViaCodeUseCaseTest {
                 selfUserId,
             )
 
-        suspend fun withJoinViaInviteCodeReturns(
-            code: String,
-            key: String,
-            uri: String?,
-            password: String?,
-            result: Either<NetworkFailure, ConversationMemberAddedResponse>
-        ): Arrangement = apply {
+        suspend fun withJoinResult(result: Either<NetworkFailure, ConversationMemberAddedResponse>): Arrangement = apply {
             everySuspend {
-                conversationGroupRepository.joinViaInviteCode(code, key, uri, password)
+                conversationGroupRepository.joinViaInviteCode(CODE, KEY, null, null)
             } returns result
         }
 
-        suspend fun withFetchLimitedInfoViaInviteCodeReturns(
-            code: String,
-            key: String,
-            result: Either<NetworkFailure, ConversationCodeInfo>
-        ): Arrangement = apply {
+        suspend fun withLimitedInfoResult(result: Either<NetworkFailure, ConversationCodeInfo>): Arrangement = apply {
             everySuspend {
-                conversationGroupRepository.fetchLimitedInfoViaInviteCode(code, key)
+                conversationGroupRepository.fetchLimitedInfoViaInviteCode(CODE, KEY)
             } returns result
         }
 

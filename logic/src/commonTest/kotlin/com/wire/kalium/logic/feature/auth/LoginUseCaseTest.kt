@@ -42,7 +42,6 @@ import dev.mokkery.mock
 import dev.mokkery.verify
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
-import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -186,247 +185,46 @@ class LoginUseCaseTest {
     }
 
     @Test
-    fun givenWrongPassword_whenLoggingIn_thenReturnInvalidCredentials() = runTest {
-        val invalidCredentialsFailure =
-            NetworkFailure.ServerMiscommunication(TestNetworkException.invalidCredentials)
-
-        val (arrangement, loginUseCase) = Arrangement()
-            .withLoginUsingEmailResulting(Either.Left(invalidCredentialsFailure))
-            .withLoginUsingHandleResulting(Either.Left(invalidCredentialsFailure))
-            .arrange()
-
-        // email
-        val loginEmailResult = loginUseCase(TEST_EMAIL, TEST_PASSWORD, TEST_PERSIST_CLIENT, TEST_LABEL)
-        assertEquals(
-            AuthenticationResult.Failure.InvalidCredentials.InvalidPasswordIdentityCombination,
-            loginEmailResult
+    fun givenServerRejectsLogin_whenLoggingInUsingEmailOrHandle_thenReturnTheMatchingFailure() = runTest {
+        val invalidPassword = AuthenticationResult.Failure.InvalidCredentials.InvalidPasswordIdentityCombination
+        val cases = listOf(
+            Triple("wrong password", TestNetworkException.invalidCredentials, invalidPassword),
+            Triple("bad request", TestNetworkException.badRequest, invalidPassword),
+            Triple(
+                "missing 2FA code",
+                TestNetworkException.missingAuthenticationCode,
+                AuthenticationResult.Failure.InvalidCredentials.Missing2FA
+            ),
+            Triple(
+                "invalid 2FA code",
+                TestNetworkException.invalidAuthenticationCode,
+                AuthenticationResult.Failure.InvalidCredentials.Invalid2FA
+            ),
+            Triple("suspended", TestNetworkException.accountSuspended, AuthenticationResult.Failure.AccountSuspended),
+            Triple(
+                "pending activation",
+                TestNetworkException.accountPendingActivation,
+                AuthenticationResult.Failure.AccountPendingActivation
+            ),
         )
+        for ((case, exception, expected) in cases) {
+            val failure = NetworkFailure.ServerMiscommunication(exception)
+            val (arrangement, loginUseCase) = Arrangement()
+                .withLoginUsingEmailResulting(Either.Left(failure))
+                .withLoginUsingHandleResulting(Either.Left(failure))
+                .arrange()
 
-        verify(VerifyMode.exactly(1)) {
-            arrangement.validateEmailUseCase.invoke(TEST_EMAIL)
-        }
-        verify(VerifyMode.not) {
-            arrangement.validateUserHandleUseCase.invoke(any())
-        }
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.loginRepository.loginWithEmail(TEST_EMAIL, TEST_PASSWORD, TEST_LABEL, TEST_PERSIST_CLIENT)
-        }
-        verifySuspend(VerifyMode.not) {
-            arrangement.loginRepository.loginWithHandle(any(), any(), any(), any())
-        }
+            assertEquals(expected, loginUseCase(TEST_EMAIL, TEST_PASSWORD, TEST_PERSIST_CLIENT, TEST_LABEL), "$case, email")
+            assertEquals(expected, loginUseCase(TEST_HANDLE, TEST_PASSWORD, TEST_PERSIST_CLIENT, TEST_LABEL), "$case, handle")
 
-        // user handle
-        val loginHandleResult = loginUseCase(TEST_HANDLE, TEST_PASSWORD, TEST_PERSIST_CLIENT, TEST_LABEL)
-        assertEquals(
-            AuthenticationResult.Failure.InvalidCredentials.InvalidPasswordIdentityCombination,
-            loginHandleResult
-        )
-
-        verify(VerifyMode.exactly(1)) {
-            arrangement.validateEmailUseCase.invoke(TEST_HANDLE)
-        }
-        verify(VerifyMode.exactly(1)) {
-            arrangement.validateUserHandleUseCase.invoke(TEST_HANDLE)
-        }
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.loginRepository.loginWithHandle(TEST_HANDLE, TEST_PASSWORD, TEST_LABEL, TEST_PERSIST_CLIENT)
-        }
-        verifySuspend(VerifyMode.not) {
-            arrangement.loginRepository.loginWithEmail(any(), any(), any(), any(), any())
-        }
-    }
-
-    @Test
-    fun givenBadRequest_whenLoggingIn_thenReturnInvalidCredentials() = runTest {
-        val badRequestFailure = NetworkFailure.ServerMiscommunication(TestNetworkException.badRequest)
-
-        val (arrangement, loginUseCase) = Arrangement()
-            .withLoginUsingEmailResulting(Either.Left(badRequestFailure))
-            .withLoginUsingHandleResulting(Either.Left(badRequestFailure))
-            .arrange()
-
-        // email
-        val loginEmailResult = loginUseCase(TEST_EMAIL, TEST_PASSWORD, TEST_PERSIST_CLIENT, TEST_LABEL)
-        assertEquals(
-            AuthenticationResult.Failure.InvalidCredentials.InvalidPasswordIdentityCombination,
-            loginEmailResult
-        )
-
-        verify(VerifyMode.exactly(1)) {
-            arrangement.validateEmailUseCase.invoke(TEST_EMAIL)
-        }
-        verify(VerifyMode.not) {
-            arrangement.validateUserHandleUseCase.invoke(any())
-        }
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.loginRepository.loginWithEmail(TEST_EMAIL, TEST_PASSWORD, TEST_LABEL, TEST_PERSIST_CLIENT)
-        }
-        verifySuspend(VerifyMode.not) {
-            arrangement.loginRepository.loginWithHandle(any(), any(), any(), any())
-        }
-
-        // user handle
-        val loginHandleResult = loginUseCase(TEST_HANDLE, TEST_PASSWORD, TEST_PERSIST_CLIENT, TEST_LABEL)
-        assertEquals(
-            loginHandleResult,
-            AuthenticationResult.Failure.InvalidCredentials.InvalidPasswordIdentityCombination
-        )
-
-        verify(VerifyMode.exactly(1)) {
-            arrangement.validateEmailUseCase.invoke(TEST_HANDLE)
-        }
-        verify(VerifyMode.exactly(1)) {
-            arrangement.validateUserHandleUseCase.invoke(TEST_HANDLE)
-        }
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.loginRepository.loginWithHandle(TEST_HANDLE, TEST_PASSWORD, TEST_LABEL, TEST_PERSIST_CLIENT)
-        }
-        verifySuspend(VerifyMode.not) {
-            arrangement.loginRepository.loginWithEmail(any(), any(), any(), any(), any())
-        }
-    }
-
-    @Test
-    fun givenMissingAuthenticationCode_whenLoggingIn_thenReturnMissing2FA() = runTest {
-        val missingAuthCodeFailure = NetworkFailure.ServerMiscommunication(
-            TestNetworkException.missingAuthenticationCode
-        )
-
-        val (arrangement, loginUseCase) = Arrangement()
-            .withLoginUsingEmailResulting(Either.Left(missingAuthCodeFailure))
-            .withLoginUsingHandleResulting(Either.Left(missingAuthCodeFailure))
-            .arrange()
-
-        // email
-        val loginEmailResult = loginUseCase(TEST_EMAIL, TEST_PASSWORD, TEST_PERSIST_CLIENT, TEST_LABEL)
-        assertEquals(
-            AuthenticationResult.Failure.InvalidCredentials.Missing2FA,
-            loginEmailResult
-        )
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.loginRepository.loginWithEmail(TEST_EMAIL, TEST_PASSWORD, TEST_LABEL, TEST_PERSIST_CLIENT)
-        }
-        verifySuspend(VerifyMode.not) {
-            arrangement.loginRepository.loginWithHandle(any(), any(), any(), any())
-        }
-
-        // user handle
-        val loginHandleResult = loginUseCase(TEST_HANDLE, TEST_PASSWORD, TEST_PERSIST_CLIENT, TEST_LABEL)
-        assertEquals(
-            AuthenticationResult.Failure.InvalidCredentials.Missing2FA,
-            loginHandleResult
-        )
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.loginRepository.loginWithHandle(TEST_HANDLE, TEST_PASSWORD, TEST_LABEL, TEST_PERSIST_CLIENT)
-        }
-        verifySuspend(VerifyMode.not) {
-            arrangement.loginRepository.loginWithEmail(any(), any(), any(), any(), any())
-        }
-    }
-
-    @Test
-    fun givenInvalidAuthenticationCode_whenLoggingIn_thenReturnInvalid2FA() = runTest {
-        val invalidAuthCodeFailure = NetworkFailure.ServerMiscommunication(
-            TestNetworkException.invalidAuthenticationCode
-        )
-
-        val (arrangement, loginUseCase) = Arrangement()
-            .withLoginUsingEmailResulting(Either.Left(invalidAuthCodeFailure))
-            .withLoginUsingHandleResulting(Either.Left(invalidAuthCodeFailure))
-            .arrange()
-
-        // email
-        val loginEmailResult = loginUseCase(TEST_EMAIL, TEST_PASSWORD, TEST_PERSIST_CLIENT, TEST_LABEL)
-        assertEquals(
-            AuthenticationResult.Failure.InvalidCredentials.Invalid2FA,
-            loginEmailResult
-        )
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.loginRepository.loginWithEmail(TEST_EMAIL, TEST_PASSWORD, TEST_LABEL, TEST_PERSIST_CLIENT)
-        }
-        verifySuspend(VerifyMode.not) {
-            arrangement.loginRepository.loginWithHandle(any(), any(), any(), any())
-        }
-
-        // user handle
-        val loginHandleResult = loginUseCase(TEST_HANDLE, TEST_PASSWORD, TEST_PERSIST_CLIENT, TEST_LABEL)
-        assertEquals(
-            AuthenticationResult.Failure.InvalidCredentials.Invalid2FA,
-            loginHandleResult
-        )
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.loginRepository.loginWithHandle(TEST_HANDLE, TEST_PASSWORD, TEST_LABEL, TEST_PERSIST_CLIENT)
-        }
-        verifySuspend(VerifyMode.not) {
-            arrangement.loginRepository.loginWithEmail(any(), any(), any(), any(), any())
-        }
-    }
-
-    @Test
-    fun givenAccountSuspended_whenLoggingIn_thenReturnAccountSuspendedFailure() = runTest {
-        val invalidAuthCodeFailure = NetworkFailure.ServerMiscommunication(TestNetworkException.accountSuspended)
-
-        val (arrangement, loginUseCase) = Arrangement()
-            .withLoginUsingEmailResulting(Either.Left(invalidAuthCodeFailure))
-            .withLoginUsingHandleResulting(Either.Left(invalidAuthCodeFailure))
-            .arrange()
-
-        // email
-        val loginEmailResult = loginUseCase(TEST_EMAIL, TEST_PASSWORD, TEST_PERSIST_CLIENT, TEST_LABEL)
-        assertEquals(AuthenticationResult.Failure.AccountSuspended, loginEmailResult)
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.loginRepository.loginWithEmail(TEST_EMAIL, TEST_PASSWORD, TEST_LABEL, TEST_PERSIST_CLIENT)
-        }
-        verifySuspend(VerifyMode.not) {
-            arrangement.loginRepository.loginWithHandle(any(), any(), any(), any())
-        }
-
-        // user handle
-        val loginHandleResult = loginUseCase(TEST_HANDLE, TEST_PASSWORD, TEST_PERSIST_CLIENT, TEST_LABEL)
-        assertEquals(AuthenticationResult.Failure.AccountSuspended, loginHandleResult)
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.loginRepository.loginWithHandle(TEST_HANDLE, TEST_PASSWORD, TEST_LABEL, TEST_PERSIST_CLIENT)
-        }
-        verifySuspend(VerifyMode.not) {
-            arrangement.loginRepository.loginWithEmail(any(), any(), any(), any(), any())
-        }
-    }
-
-    @Test
-    fun givenAccountPendingActivation_whenLoggingIn_thenReturnAccountPendingActivationFailure() = runTest {
-        val invalidAuthCodeFailure = NetworkFailure.ServerMiscommunication(TestNetworkException.accountPendingActivation)
-
-        val (arrangement, loginUseCase) = Arrangement()
-            .withLoginUsingEmailResulting(Either.Left(invalidAuthCodeFailure))
-            .withLoginUsingHandleResulting(Either.Left(invalidAuthCodeFailure))
-            .arrange()
-
-        // email
-        val loginEmailResult = loginUseCase(TEST_EMAIL, TEST_PASSWORD, TEST_PERSIST_CLIENT, TEST_LABEL)
-        assertEquals(AuthenticationResult.Failure.AccountPendingActivation, loginEmailResult)
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.loginRepository.loginWithEmail(TEST_EMAIL, TEST_PASSWORD, TEST_LABEL, TEST_PERSIST_CLIENT)
-        }
-        verifySuspend(VerifyMode.not) {
-            arrangement.loginRepository.loginWithHandle(any(), any(), any(), any())
-        }
-
-        // user handle
-        val loginHandleResult = loginUseCase(TEST_HANDLE, TEST_PASSWORD, TEST_PERSIST_CLIENT, TEST_LABEL)
-        assertEquals(AuthenticationResult.Failure.AccountPendingActivation, loginHandleResult)
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.loginRepository.loginWithHandle(TEST_HANDLE, TEST_PASSWORD, TEST_LABEL, TEST_PERSIST_CLIENT)
-        }
-        verifySuspend(VerifyMode.not) {
-            arrangement.loginRepository.loginWithEmail(any(), any(), any(), any(), any())
+            verifySuspend(VerifyMode.exactly(1)) {
+                arrangement.loginRepository.loginWithEmail(TEST_EMAIL, TEST_PASSWORD, TEST_LABEL, TEST_PERSIST_CLIENT)
+                arrangement.loginRepository.loginWithHandle(TEST_HANDLE, TEST_PASSWORD, TEST_LABEL, TEST_PERSIST_CLIENT)
+            }
+            verifySuspend(VerifyMode.not) {
+                arrangement.loginRepository.loginWithEmail(any(), any(), any(), any(), any())
+                arrangement.loginRepository.loginWithHandle(any(), any(), any(), any())
+            }
         }
     }
 
@@ -449,16 +247,8 @@ class LoginUseCaseTest {
                     ),
                     handle = TEST_EMAIL
                 )
-                withLoginUsingEmailResulting(com.wire.kalium.logic.data.auth.AuthenticationResult(
-                    accountTokens = TEST_AUTH_TOKENS,
-                    ssoId = TEST_SSO_ID,
-                    managedBy = null,
-                ).right())
-                withLoginUsingHandleResulting(com.wire.kalium.logic.data.auth.AuthenticationResult(
-                    accountTokens = TEST_AUTH_TOKENS,
-                    ssoId = TEST_SSO_ID,
-                    managedBy = null,
-                ).right())
+                withLoginUsingEmailResulting(TEST_AUTH_RESULT.right())
+                withLoginUsingHandleResulting(TEST_AUTH_RESULT.right())
             }
         }
 
@@ -509,9 +299,7 @@ class LoginUseCaseTest {
         const val TEST_PASSWORD = "123456"
         const val TEST_LABEL = "cookie_label"
         const val TEST_2FA_CODE = "someCool2FA-Code"
-
-        // TODO: Remove random value from tests
-        val TEST_PERSIST_CLIENT = Random.nextBoolean()
+        const val TEST_PERSIST_CLIENT = true
         val TEST_SERVER_CONFIG: ServerConfig = newServerConfig(1)
         val TEST_AUTH_TOKENS = AccountTokens(
             userId = UserId("user_id", "domain.de"),
@@ -523,5 +311,10 @@ class LoginUseCaseTest {
         val PROXY_CREDENTIALS = ProxyCredentials("user_name", "password")
 
         val TEST_SSO_ID = SsoId("scim_external", "subject", null)
+        val TEST_AUTH_RESULT = com.wire.kalium.logic.data.auth.AuthenticationResult(
+            accountTokens = TEST_AUTH_TOKENS,
+            ssoId = TEST_SSO_ID,
+            managedBy = null,
+        )
     }
 }

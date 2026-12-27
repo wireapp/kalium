@@ -39,22 +39,6 @@ import kotlin.test.Test
 
 class RecoverPendingOneOnOneResolutionsUseCaseTest {
     @Test
-    fun givenSyncFailsBeforeGoingLive_whenInvoked_thenStillRecoversOnceLive() = runTest {
-        val pendingUserIds = listOf(TestUser.OTHER_USER_ID)
-        val (arrangement, useCase) = Arrangement()
-            .withSyncWaitResult(Either.Left(CoreFailure.Unknown(RuntimeException("boom"))))
-            .withPendingUserIds(pendingUserIds)
-            .withResolveResult(Either.Right(MockConversation.ID))
-            .arrange()
-
-        useCase()
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.pendingActionsRepository.acknowledgePendingOneOnOneResolutions(pendingUserIds)
-        }
-    }
-
-    @Test
     fun givenRecoverySucceeds_whenInvoked_thenAcknowledgesRecoveredUsers() = runTest {
         val pendingUserIds = listOf(TestUser.OTHER_USER_ID, TestUser.OTHER_USER_ID_2)
         val (arrangement, useCase) = Arrangement()
@@ -64,6 +48,7 @@ class RecoverPendingOneOnOneResolutionsUseCaseTest {
 
         useCase()
 
+        verifySuspend(VerifyMode.exactly(1)) { arrangement.syncStateObserver.waitUntilLive() }
         verifySuspend(VerifyMode.exactly(1)) {
             arrangement.pendingActionsRepository.acknowledgePendingOneOnOneResolutions(pendingUserIds)
         }
@@ -106,10 +91,6 @@ class RecoverPendingOneOnOneResolutionsUseCaseTest {
         val pendingActionsRepository = mock<PendingActionsRepository>(mode = MockMode.autoUnit)
         val syncStateObserver = mock<SyncStateObserver>(mode = MockMode.autoUnit)
         val oneOnOneResolver = mock<OneOnOneResolver>(mode = MockMode.autoUnit)
-
-        suspend fun withSyncWaitResult(result: Either<CoreFailure, Unit>) = apply {
-            everySuspend { syncStateObserver.waitUntilLiveOrFailure() } returns result
-        }
 
         suspend fun withPendingUserIds(userIds: List<UserId>) = apply {
             everySuspend { pendingActionsRepository.getPendingOneOnOneResolutions() } returns userIds

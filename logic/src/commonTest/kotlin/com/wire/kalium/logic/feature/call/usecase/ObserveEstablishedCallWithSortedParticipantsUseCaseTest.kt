@@ -19,13 +19,9 @@
 package com.wire.kalium.logic.feature.call.usecase
 
 import app.cash.turbine.test
-import com.wire.kalium.logic.data.call.Call
 import com.wire.kalium.logic.data.call.CallRepository
-import com.wire.kalium.logic.data.call.CallStatus
 import com.wire.kalium.logic.data.call.CallingParticipantsOrder
-import com.wire.kalium.logic.data.conversation.Conversation
-import com.wire.kalium.logic.data.id.ConversationId
-import com.wire.kalium.logic.data.user.UserId
+import com.wire.kalium.logic.framework.TestCall
 import dev.mokkery.MockMode
 import dev.mokkery.answering.returns
 import dev.mokkery.everySuspend
@@ -73,17 +69,6 @@ class ObserveEstablishedCallWithSortedParticipantsUseCaseTest {
     }
 
     companion object {
-        private val establishedCall = Call(
-            ConversationId("second", "domain"),
-            CallStatus.ESTABLISHED,
-            isMuted = true,
-            isCameraOn = false,
-            isCbrEnabled = false,
-            callerId = UserId("called-id", "domain"),
-            conversationName = "ONE_ON_ONE Name",
-            conversationType = Conversation.Type.OneOnOne,
-            callerName = "otherUsername2",
-            callerTeamName = "team2"
-        )
+        private val establishedCall = TestCall.oneOnOneEstablishedCall()
     }
 }

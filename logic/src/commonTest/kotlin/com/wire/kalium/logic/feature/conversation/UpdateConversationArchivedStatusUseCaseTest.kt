@@ -31,6 +31,7 @@ import dev.mokkery.mock
 import dev.mokkery.verify.VerifyMode
 import dev.mokkery.verifySuspend
 import kotlinx.coroutines.test.runTest
+import kotlin.reflect.KClass
 import kotlin.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -38,37 +39,8 @@ import kotlin.test.assertEquals
 class UpdateConversationArchivedStatusUseCaseTest {
 
     @Test
-    fun givenAConversationId_whenInvokingAnArchivedStatusChange_thenShouldDelegateTheCallAndReturnASuccessResult() = runTest {
-        val conversationId = MockConversation.ID
-        val isConversationArchived = true
-        val archivedStatusTimestamp = Instant.fromEpochMilliseconds(123456789L)
-        val onlyLocally = false
-
-        val (arrangement, updateConversationArchivedStatus) = Arrangement()
-            .withUpdateArchivedStatusFullSuccess()
-            .arrange()
-
-        val result = updateConversationArchivedStatus(conversationId, isConversationArchived, onlyLocally, archivedStatusTimestamp)
-        assertEquals(ArchiveStatusUpdateResult.Success::class, result::class)
-
-        with(arrangement) {
-            verifySuspend(VerifyMode.exactly(1)) {
-                conversationRepository.updateArchivedStatusRemotely(
-                    conversationId = any(),
-                    isArchived = isConversationArchived,
-                    archivedStatusTimestamp = matches { it == archivedStatusTimestamp }
-                )
-            }
-
-            verifySuspend(VerifyMode.exactly(1)) {
-                conversationRepository.updateArchivedStatusLocally(
-                    conversationId = any(),
-                    isArchived = isConversationArchived,
-                    archivedStatusTimestamp = matches { it == archivedStatusTimestamp }
-                )
-            }
-        }
-    }
+    fun givenAConversationId_whenInvokingAnArchivedStatusChange_thenShouldDelegateTheCallAndReturnASuccessResult() =
+        testArchivedStatusUpdate(expectedResult = ArchiveStatusUpdateResult.Success::class) { withUpdateArchivedStatusFullSuccess() }
 
     @Test
     fun givenAConversationId_whenInvokingAnArchivedStatusChangeAndUserIsNotMember_thenShouldArchiveOnlyLocally() =
@@ -101,84 +73,35 @@ class UpdateConversationArchivedStatusUseCaseTest {
         }
 
     @Test
-    fun givenAConversationId_whenInvokingAnArchivedStatusChangeAndFails_thenShouldDelegateTheCallAndReturnAFailureResult() = runTest {
-        val conversationId = MockConversation.ID
-        val isConversationArchived = true
-        val archivedStatusTimestamp = Instant.fromEpochMilliseconds(123456789L)
-        val onlyLocally = false
-
-        val (arrangement, updateConversationArchivedStatus) = Arrangement()
-            .withRemoteUpdateArchivedStatusFailure()
-            .arrange()
-
-        val result = updateConversationArchivedStatus(conversationId, isConversationArchived, onlyLocally, archivedStatusTimestamp)
-        assertEquals(ArchiveStatusUpdateResult.Failure::class, result::class)
-
-        with(arrangement) {
-            verifySuspend(VerifyMode.exactly(1)) {
-                conversationRepository.updateArchivedStatusRemotely(
-                    conversationId = any(),
-                    isArchived = isConversationArchived,
-                    archivedStatusTimestamp = matches { it == archivedStatusTimestamp }
-                )
-            }
-
-            verifySuspend(VerifyMode.not) {
-                conversationRepository.updateArchivedStatusLocally(
-                    conversationId = any(),
-                    isArchived = isConversationArchived,
-                    archivedStatusTimestamp = matches { it == archivedStatusTimestamp }
-                )
-            }
+    fun givenAConversationId_whenInvokingAnArchivedStatusChangeAndFails_thenShouldDelegateTheCallAndReturnAFailureResult() =
+        testArchivedStatusUpdate(expectedResult = ArchiveStatusUpdateResult.Failure::class, expectedLocalUpdates = 0) {
+            withRemoteUpdateArchivedStatusFailure()
         }
-    }
 
     @Test
-    fun givenRemoteNoConversationError_whenInvokingAnArchivedStatusChange_thenShouldArchiveLocallyAndReturnSuccess() = runTest {
-        val conversationId = MockConversation.ID
-        val isConversationArchived = true
-        val archivedStatusTimestamp = Instant.fromEpochMilliseconds(123456789L)
-        val onlyLocally = false
-
-        val (arrangement, updateConversationArchivedStatus) = Arrangement()
-            .withRemoteNoConversationFailure()
-            .arrange()
-
-        val result = updateConversationArchivedStatus(conversationId, isConversationArchived, onlyLocally, archivedStatusTimestamp)
-        assertEquals(ArchiveStatusUpdateResult.Success::class, result::class)
-
-        with(arrangement) {
-            verifySuspend(VerifyMode.exactly(1)) {
-                conversationRepository.updateArchivedStatusRemotely(
-                    conversationId = any(),
-                    isArchived = isConversationArchived,
-                    archivedStatusTimestamp = matches { it == archivedStatusTimestamp }
-                )
-            }
-
-            verifySuspend(VerifyMode.exactly(1)) {
-                conversationRepository.updateArchivedStatusLocally(
-                    conversationId = any(),
-                    isArchived = isConversationArchived,
-                    archivedStatusTimestamp = matches { it == archivedStatusTimestamp }
-                )
-            }
-        }
-    }
+    fun givenRemoteNoConversationError_whenInvokingAnArchivedStatusChange_thenShouldArchiveLocallyAndReturnSuccess() =
+        testArchivedStatusUpdate(expectedResult = ArchiveStatusUpdateResult.Success::class) { withRemoteNoConversationFailure() }
 
     @Test
-    fun givenAConversationId_whenInvokingAnArchivedStatusChangeAndFailsOnlyLocally_thenShouldReturnAFailureResult() = runTest {
+    fun givenAConversationId_whenInvokingAnArchivedStatusChangeAndFailsOnlyLocally_thenShouldReturnAFailureResult() =
+        testArchivedStatusUpdate(expectedResult = ArchiveStatusUpdateResult.Failure::class) { withLocalUpdateArchivedStatusFailure() }
+
+    private fun testArchivedStatusUpdate(
+        expectedResult: KClass<out ArchiveStatusUpdateResult>,
+        expectedLocalUpdates: Int = 1,
+        configure: suspend Arrangement.() -> Arrangement
+    ) = runTest {
         val conversationId = MockConversation.ID
         val isConversationArchived = true
         val archivedStatusTimestamp = Instant.fromEpochMilliseconds(123456789L)
         val onlyLocally = false
 
         val (arrangement, updateConversationArchivedStatus) = Arrangement()
-            .withLocalUpdateArchivedStatusFailure()
+            .configure()
             .arrange()
 
         val result = updateConversationArchivedStatus(conversationId, isConversationArchived, onlyLocally, archivedStatusTimestamp)
-        assertEquals(ArchiveStatusUpdateResult.Failure::class, result::class)
+        assertEquals(expectedResult, result::class)
 
         with(arrangement) {
             verifySuspend(VerifyMode.exactly(1)) {
@@ -189,7 +112,7 @@ class UpdateConversationArchivedStatusUseCaseTest {
                 )
             }
 
-            verifySuspend(VerifyMode.exactly(1)) {
+            verifySuspend(VerifyMode.exactly(expectedLocalUpdates)) {
                 conversationRepository.updateArchivedStatusLocally(
                     conversationId = any(),
                     isArchived = isConversationArchived,

@@ -33,6 +33,7 @@ import dev.mokkery.verifySuspend
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 @ExperimentalCoroutinesApi
@@ -51,15 +52,16 @@ class IsReadOnlyAccountUseCaseTest {
     }
 
     @Test
-    fun givenUIsNotReadOnlyAccount_ManagedByWire_thenReturnTheValue() = runTest(testDispatchers.io) {
-        val (arrangement, isReadOnlyAccountUseCase) = Arrangement()
-            .withIsReadOnlyAccountRepository(Either.Right(true))
-            .arrange()
+    fun givenStoredReadOnlyState_whenChecking_thenReturnTheValue() = runTest(testDispatchers.io) {
+        for (stored in listOf(true, false)) {
+            val (arrangement, isReadOnlyAccountUseCase) = Arrangement()
+                .withIsReadOnlyAccountRepository(Either.Right(stored))
+                .arrange()
 
-        val result = isReadOnlyAccountUseCase()
-        assertTrue(result)
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.sessionRepository.isAccountReadOnly(arrangement.selfUserId)
+            assertEquals(stored, isReadOnlyAccountUseCase())
+            verifySuspend(VerifyMode.exactly(1)) {
+                arrangement.sessionRepository.isAccountReadOnly(arrangement.selfUserId)
+            }
         }
     }
 

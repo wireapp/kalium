@@ -61,18 +61,9 @@ class CallingMessageSenderTest {
             .givenSendMessageSuccessful()
             .arrange()
 
-        val processingJob = launch {
-            sender.processQueue()
-        }
+        val processingJob = launch { sender.processQueue() }
 
-        sender.enqueueSendingOfCallingMessage(
-            context = null,
-            messageString = "message",
-            callHostConversationId = Arrangement.conversationId,
-            avsSelfUserId = Arrangement.selfUserId,
-            avsSelfClientId = Arrangement.selfUserCLientId,
-            messageTarget = CallingMessageTarget.Self
-        )
+        sender.enqueue(CallingMessageTarget.Self)
         advanceUntilIdle()
 
         verifySuspend(VerifyMode.exactly(1)) {
@@ -91,20 +82,11 @@ class CallingMessageSenderTest {
             .givenSendMessageFails()
             .arrange()
 
-        val processingJob = launch {
-            sender.processQueue()
-        }
+        val processingJob = launch { sender.processQueue() }
 
         val contextPointer = Pointer.createConstant(24)
 
-        sender.enqueueSendingOfCallingMessage(
-            context = contextPointer,
-            messageString = "message",
-            callHostConversationId = Arrangement.conversationId,
-            avsSelfUserId = Arrangement.selfUserId,
-            avsSelfClientId = Arrangement.selfUserCLientId,
-            messageTarget = CallingMessageTarget.Self
-        )
+        sender.enqueue(CallingMessageTarget.Self, context = contextPointer)
         advanceUntilIdle()
 
         verifySuspend(VerifyMode.exactly(1)) {
@@ -125,20 +107,11 @@ class CallingMessageSenderTest {
             .givenSendMessageSuccessful()
             .arrange()
 
-        val processingJob = launch {
-            sender.processQueue()
-        }
+        val processingJob = launch { sender.processQueue() }
 
         val contextPointer = Pointer.createConstant(123)
 
-        sender.enqueueSendingOfCallingMessage(
-            context = contextPointer,
-            messageString = "message",
-            callHostConversationId = Arrangement.conversationId,
-            avsSelfUserId = Arrangement.selfUserId,
-            avsSelfClientId = Arrangement.selfUserCLientId,
-            messageTarget = CallingMessageTarget.Self
-        )
+        sender.enqueue(CallingMessageTarget.Self, context = contextPointer)
         advanceUntilIdle()
 
         verifySuspend(VerifyMode.exactly(1)) {
@@ -158,18 +131,9 @@ class CallingMessageSenderTest {
             .givenSendMessageSuccessful()
             .arrange()
 
-        val processingJob = launch {
-            sender.processQueue()
-        }
+        val processingJob = launch { sender.processQueue() }
 
-        sender.enqueueSendingOfCallingMessage(
-            context = null,
-            messageString = "message",
-            callHostConversationId = Arrangement.conversationId,
-            avsSelfUserId = Arrangement.selfUserId,
-            avsSelfClientId = Arrangement.selfUserCLientId,
-            messageTarget = CallingMessageTarget.HostConversation()
-        )
+        sender.enqueue(CallingMessageTarget.HostConversation())
         advanceUntilIdle()
 
         verifySuspend(VerifyMode.exactly(1)) {
@@ -196,28 +160,11 @@ class CallingMessageSenderTest {
             }
             .arrange()
 
-        val processingJob = launch {
-            sender.processQueue()
-        }
+        val processingJob = launch { sender.processQueue() }
 
-        val firstMessageText = "message"
-        sender.enqueueSendingOfCallingMessage(
-            context = null,
-            messageString = firstMessageText,
-            callHostConversationId = Arrangement.conversationId,
-            avsSelfUserId = Arrangement.selfUserId,
-            avsSelfClientId = Arrangement.selfUserCLientId,
-            messageTarget = CallingMessageTarget.HostConversation()
-        )
+        sender.enqueue(CallingMessageTarget.HostConversation())
         val secondMessageText = "SECOND message"
-        sender.enqueueSendingOfCallingMessage(
-            context = null,
-            messageString = secondMessageText,
-            callHostConversationId = Arrangement.conversationId,
-            avsSelfUserId = Arrangement.selfUserId,
-            avsSelfClientId = Arrangement.selfUserCLientId,
-            messageTarget = CallingMessageTarget.HostConversation()
-        )
+        sender.enqueue(CallingMessageTarget.HostConversation(), message = secondMessageText)
 
         advanceUntilIdle()
 
@@ -248,6 +195,19 @@ class CallingMessageSenderTest {
         }
         processingJob.cancel()
     }
+
+    private fun CallingMessageSender.enqueue(
+        target: CallingMessageTarget,
+        context: Pointer? = null,
+        message: String = "message"
+    ) = enqueueSendingOfCallingMessage(
+        context = context,
+        messageString = message,
+        callHostConversationId = Arrangement.conversationId,
+        avsSelfUserId = Arrangement.selfUserId,
+        avsSelfClientId = Arrangement.selfUserCLientId,
+        messageTarget = target
+    )
 
     internal class Arrangement(private val testScope: CoroutineScope) {
 

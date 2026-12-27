@@ -21,15 +21,7 @@ package com.wire.kalium.logic.feature.conversation
 import com.wire.kalium.logic.data.conversation.Conversation
 import com.wire.kalium.logic.data.conversation.MemberDetails
 import com.wire.kalium.logic.data.id.ConversationId
-import com.wire.kalium.logic.data.id.TeamId
-import com.wire.kalium.logic.data.user.ConnectionState
-import com.wire.kalium.logic.data.user.OtherUser
-import com.wire.kalium.logic.data.user.SelfUser
-import com.wire.kalium.logic.data.user.UserAssetId
-import com.wire.kalium.logic.data.user.UserAvailabilityStatus
-import com.wire.kalium.logic.data.user.UserId
-import com.wire.kalium.logic.data.user.type.UserType
-import com.wire.kalium.logic.data.user.type.UserTypeInfo
+import com.wire.kalium.logic.framework.TestUser
 import com.wire.kalium.logic.test_util.TestKaliumDispatcher
 import dev.mokkery.MockMode
 import dev.mokkery.answering.returns
@@ -45,7 +37,7 @@ import kotlin.test.assertEquals
 
 class MembersToMentionUseCaseTest {
 
-        private val selfUserId = SELF_USER.id
+        private val selfUserId = TestUser.SELF.id
 
         private val observeConversationMembers = mock<ObserveConversationMembersUseCase>(mode = MockMode.autoUnit)
 
@@ -106,42 +98,8 @@ class MembersToMentionUseCaseTest {
         }
 
     companion object {
-        private const val DOMAIN = "some_domain"
-        val CONVERSATION_ID = ConversationId("conversation-id", DOMAIN)
-        val SELF_USER = SelfUser(
-            id = UserId("slef_id", DOMAIN),
-            name = "some_name",
-            handle = "some_handle",
-            email = "some_email",
-            phone = null,
-            accentId = 1,
-            teamId = null,
-            connectionStatus = ConnectionState.ACCEPTED,
-            previewPicture = UserAssetId("value1", DOMAIN),
-            completePicture = UserAssetId("value2", DOMAIN),
-            userType = UserTypeInfo.Regular(UserType.INTERNAL),
-            availabilityStatus = UserAvailabilityStatus.NONE,
-            supportedProtocols = null,
-        )
-        private val OTHER_USER = OtherUser(
-            UserId(value = "other-id", DOMAIN),
-            name = "Feitan k",
-            handle = "FeitanKillua",
-            email = "otherEmail",
-            phone = "otherPhone",
-            accentId = 0,
-            teamId = TeamId("otherTeamId"),
-            connectionStatus = ConnectionState.ACCEPTED,
-            previewPicture = UserAssetId("value", "domain"),
-            completePicture = UserAssetId("value", "domain"),
-            availabilityStatus = UserAvailabilityStatus.AVAILABLE,
-            userType = UserTypeInfo.Regular(UserType.INTERNAL),
-            botService = null,
-            deleted = false,
-            defederated = false,
-            isProteusVerified = false,
-            supportedProtocols = null
-        )
+        val CONVERSATION_ID = ConversationId("conversation-id", "some_domain")
+        private val OTHER_USER = TestUser.OTHER.copy(name = "Feitan k", handle = "FeitanKillua")
 
         val members = listOf(
             MemberDetails(OTHER_USER, Conversation.Member.Role.Member),

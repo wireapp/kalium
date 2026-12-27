@@ -31,7 +31,6 @@ import dev.mokkery.answering.returns
 import dev.mokkery.every
 import dev.mokkery.everySuspend
 import dev.mokkery.mock
-import dev.mokkery.verifySuspend
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
@@ -39,98 +38,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class ObserveIsAppsAllowedForUsageUseCaseTest {
-
-    @Test
-    fun givenAnErrorWhileGettingUserDoesBelongToTeam_whenObservingAppsEnabledConfig_thenReturnFalse() = runTest {
-        val (arrangement, observeAppsEnabledConfigUseCase) = Arrangement()
-            .withObserveAppsEnabledResult(flowOf(Either.Right(true)))
-            .withDefaultProtocol(Either.Right(SupportedProtocol.MLS))
-            .withSupportedProtocols(Either.Right(setOf(SupportedProtocol.MLS)))
-            .withSelfTeamIdProviderResult(StorageFailure.DataNotFound.left())
-            .arrange()
-
-        val result = observeAppsEnabledConfigUseCase()
-
-        result.test {
-            val item = awaitItem()
-            assertEquals(AppsAllowedResult.Disabled, item)
-
-            cancelAndIgnoreRemainingEvents()
-
-            verifySuspend {
-                arrangement.userConfigRepository.observeAppsEnabled()
-            }
-        }
-    }
-
-    @Test
-    fun givenUserDoesNotBelongToTeam_whenObservingAppsEnabledConfig_thenReturnFalse() = runTest {
-        val (arrangement, observeAppsEnabledConfigUseCase) = Arrangement()
-            .withObserveAppsEnabledResult(flowOf(Either.Right(true)))
-            .withDefaultProtocol(Either.Right(SupportedProtocol.MLS))
-            .withSupportedProtocols(Either.Right(setOf(SupportedProtocol.MLS)))
-            .withSelfTeamIdProviderResult(null.right())
-            .arrange()
-
-        val result = observeAppsEnabledConfigUseCase()
-
-        result.test {
-            val item = awaitItem()
-            assertEquals(AppsAllowedResult.Disabled, item)
-
-            cancelAndIgnoreRemainingEvents()
-
-            verifySuspend {
-                arrangement.userConfigRepository.observeAppsEnabled()
-            }
-        }
-    }
-
-    @Test
-    fun givenUserConfigRepositoryFailureOrNotPresent_whenObservingAppsEnabledConfig_thenReturnFalse() = runTest {
-        val (arrangement, observeAppsEnabledConfigUseCase) = Arrangement()
-            .withObserveAppsEnabledResult(flowOf(StorageFailure.DataNotFound.left()))
-            .withDefaultProtocol(Either.Right(SupportedProtocol.MLS))
-            .withSupportedProtocols(Either.Right(setOf(SupportedProtocol.MLS)))
-            .withSelfTeamIdProviderResult(TestTeam.TEAM_ID.right())
-            .arrange()
-
-        val result = observeAppsEnabledConfigUseCase()
-
-        result.test {
-            val item = awaitItem()
-            assertEquals(AppsAllowedResult.Disabled, item)
-
-            cancelAndIgnoreRemainingEvents()
-
-            verifySuspend {
-                arrangement.userConfigRepository.observeAppsEnabled()
-            }
-        }
-    }
-
-    @Test
-    fun givenUserConfigRepositorySuccess_whenObservingAppsEnabledConfig_thenReturnTrue() = runTest {
-        val (arrangement, observeAppsEnabledConfigUseCase) = Arrangement()
-            .withObserveAppsEnabledResult(flowOf(Either.Right(true)))
-            .withDefaultProtocol(Either.Right(SupportedProtocol.MLS))
-            .withSupportedProtocols(Either.Right(setOf(SupportedProtocol.MLS)))
-            .withSelfTeamIdProviderResult(TestTeam.TEAM_ID.right())
-            .arrange()
-
-        val result = observeAppsEnabledConfigUseCase()
-
-        result.test {
-            val item = awaitItem()
-            assertEquals(AppsAllowedResult.Enabled(AppsAllowedProtocol.MLS), item)
-
-            cancelAndIgnoreRemainingEvents()
-
-            verifySuspend {
-                arrangement.userConfigRepository.observeAppsEnabled()
-            }
-        }
-    }
 
     private val testCases = listOf(
         AppsAllowedResultTestCase(
@@ -196,6 +103,30 @@ class ObserveIsAppsAllowedForUsageUseCaseTest {
             supportedProtocols = setOf(SupportedProtocol.PROTEUS, SupportedProtocol.MLS).right(),
             selfTeamId = TestTeam.TEAM_ID.right(),
             expectedResult = AppsAllowedResult.Enabled(AppsAllowedProtocol.MIXED(SupportedProtocol.MLS))
+        ),
+        AppsAllowedResultTestCase(
+            description = "Error while getting the self team",
+            appsEnabled = true.right(),
+            defaultProtocol = SupportedProtocol.MLS.right(),
+            supportedProtocols = setOf(SupportedProtocol.MLS).right(),
+            selfTeamId = StorageFailure.DataNotFound.left(),
+            expectedResult = AppsAllowedResult.Disabled
+        ),
+        AppsAllowedResultTestCase(
+            description = "User does not belong to a team",
+            appsEnabled = true.right(),
+            defaultProtocol = SupportedProtocol.MLS.right(),
+            supportedProtocols = setOf(SupportedProtocol.MLS).right(),
+            selfTeamId = null.right(),
+            expectedResult = AppsAllowedResult.Disabled
+        ),
+        AppsAllowedResultTestCase(
+            description = "Apps config failure or not present",
+            appsEnabled = StorageFailure.DataNotFound.left(),
+            defaultProtocol = SupportedProtocol.MLS.right(),
+            supportedProtocols = setOf(SupportedProtocol.MLS).right(),
+            selfTeamId = TestTeam.TEAM_ID.right(),
+            expectedResult = AppsAllowedResult.Disabled
         ),
     )
 

@@ -21,6 +21,7 @@ package com.wire.kalium.logic.feature.connection
 import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.logic.data.connection.ConnectionRepository
 import com.wire.kalium.logic.data.user.Connection
+import com.wire.kalium.logic.data.user.ConnectionState
 import com.wire.kalium.logic.failure.InvalidMappingFailure
 import com.wire.kalium.logic.framework.TestConnection
 import com.wire.kalium.logic.framework.TestUser
@@ -67,7 +68,7 @@ class BlockUserUseCaseTest {
 
         suspend fun withBlockResult(result: Either<CoreFailure, Connection>) = apply {
             everySuspend {
-                connectionRepository.updateConnectionStatus(any(), any(), any())
+                connectionRepository.updateConnectionStatus(any(), any(), ConnectionState.BLOCKED)
             } returns result
         }
 

@@ -39,71 +39,40 @@ import kotlin.test.assertIs
 class ChangeAccessForAppsInConversationUseCaseTest {
 
     @Test
-    fun givenSuccessfulUpdate_whenEnablingAppsAccess_thenSystemMessageIsInsertedWithEnabledTrue() = runTest {
-        val accessRoles = setOf(
-            Conversation.AccessRole.TEAM_MEMBER,
-            Conversation.AccessRole.NON_TEAM_MEMBER,
-            Conversation.AccessRole.SERVICE
-        )
-        val access = setOf(Conversation.Access.INVITE, Conversation.Access.CODE)
+    fun givenSuccessfulUpdate_whenChangingAppsAccess_thenSystemMessageIsInsertedWithServiceRoleState() = runTest {
+        val rolesWithoutApps = setOf(Conversation.AccessRole.TEAM_MEMBER, Conversation.AccessRole.NON_TEAM_MEMBER)
+        listOf(
+            Triple(rolesWithoutApps + Conversation.AccessRole.SERVICE, setOf(Conversation.Access.INVITE, Conversation.Access.CODE), true),
+            Triple(rolesWithoutApps, setOf(Conversation.Access.INVITE), false)
+        ).forEach { (accessRoles, access, isAppsAccessEnabled) ->
+            val (arrangement, changeAccessForApps) = Arrangement()
+                .withUpdateAccessRoleReturning(UpdateConversationAccessRoleUseCase.Result.Success)
+                .arrange()
 
-        val (arrangement, changeAccessForApps) = Arrangement()
-            .withUpdateAccessRoleReturning(UpdateConversationAccessRoleUseCase.Result.Success)
-            .arrange()
-
-        val result = changeAccessForApps(
-            conversationId = MockConversation.ID,
-            accessRoles = accessRoles,
-            access = access
-        )
-
-        assertIs<UpdateConversationAccessRoleUseCase.Result.Success>(result)
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.updateConversationAccessRole(
+            val result = changeAccessForApps(
                 conversationId = MockConversation.ID,
                 accessRoles = accessRoles,
                 access = access
             )
-        }
 
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.systemMessageInserter.insertConversationAppsAccessChanged(
-                eventId = any(),
-                conversationId = MockConversation.ID,
-                senderUserId = arrangement.selfUserId,
-                isAppsAccessEnabled = true
-            )
-        }
-    }
+            assertIs<UpdateConversationAccessRoleUseCase.Result.Success>(result, "$accessRoles")
 
-    @Test
-    fun givenSuccessfulUpdate_whenDisablingAppsAccess_thenSystemMessageIsInsertedWithEnabledFalse() = runTest {
-        val accessRoles = setOf(
-            Conversation.AccessRole.TEAM_MEMBER,
-            Conversation.AccessRole.NON_TEAM_MEMBER
-        )
-        val access = setOf(Conversation.Access.INVITE)
+            verifySuspend(VerifyMode.exactly(1)) {
+                arrangement.updateConversationAccessRole(
+                    conversationId = MockConversation.ID,
+                    accessRoles = accessRoles,
+                    access = access
+                )
+            }
 
-        val (arrangement, changeAccessForApps) = Arrangement()
-            .withUpdateAccessRoleReturning(UpdateConversationAccessRoleUseCase.Result.Success)
-            .arrange()
-
-        val result = changeAccessForApps(
-            conversationId = MockConversation.ID,
-            accessRoles = accessRoles,
-            access = access
-        )
-
-        assertIs<UpdateConversationAccessRoleUseCase.Result.Success>(result)
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.systemMessageInserter.insertConversationAppsAccessChanged(
-                eventId = any(),
-                conversationId = MockConversation.ID,
-                senderUserId = arrangement.selfUserId,
-                isAppsAccessEnabled = false
-            )
+            verifySuspend(VerifyMode.exactly(1)) {
+                arrangement.systemMessageInserter.insertConversationAppsAccessChanged(
+                    eventId = any(),
+                    conversationId = MockConversation.ID,
+                    senderUserId = arrangement.selfUserId,
+                    isAppsAccessEnabled = isAppsAccessEnabled
+                )
+            }
         }
     }
 

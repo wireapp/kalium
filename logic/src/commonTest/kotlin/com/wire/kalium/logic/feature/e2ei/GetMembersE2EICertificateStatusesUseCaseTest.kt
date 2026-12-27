@@ -17,9 +17,7 @@
  */
 package com.wire.kalium.logic.feature.e2ei
 
-import com.wire.kalium.cryptography.CredentialType
 import com.wire.kalium.cryptography.CryptoCertificateStatus
-import com.wire.kalium.cryptography.CryptoQualifiedClientId
 import com.wire.kalium.cryptography.MLSClient
 import com.wire.kalium.cryptography.WireIdentity
 import com.wire.kalium.common.error.CoreFailure
@@ -30,7 +28,6 @@ import com.wire.kalium.logic.data.conversation.ConversationRepository
 import com.wire.kalium.logic.data.conversation.MLSConversationRepository
 import com.wire.kalium.logic.data.conversation.mls.NameAndHandle
 import com.wire.kalium.logic.data.id.ConversationId
-import com.wire.kalium.logic.data.id.toCrypto
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.feature.e2ei.usecase.GetMembersE2EICertificateStatusesUseCaseImpl
 import com.wire.kalium.common.functional.Either
@@ -40,7 +37,6 @@ import dev.mokkery.everySuspend
 import dev.mokkery.matcher.any
 import dev.mokkery.mock
 import kotlinx.coroutines.test.runTest
-import kotlin.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -151,30 +147,8 @@ class GetMembersE2EICertificateStatusesUseCaseTest {
         suspend fun arrange(configuration: suspend Arrangement.() -> Unit) = Arrangement(configuration).arrange()
 
         private val USER_ID = UserId("value", "domain")
-        private val CRYPTO_QUALIFIED_CLIENT_ID =
-            CryptoQualifiedClientId("clientId", USER_ID.toCrypto())
-
         private val CONVERSATION_ID = ConversationId("conversation_value", "domain")
-        private val WIRE_IDENTITY = WireIdentity(
-            CRYPTO_QUALIFIED_CLIENT_ID,
-            status = CryptoCertificateStatus.VALID,
-            thumbprint = "thumbprint",
-            credentialType = CredentialType.X509,
-            x509Identity = WireIdentity.X509Identity(
-                WireIdentity.Handle(
-                    scheme = "wireapp",
-                    handle = "userHandle",
-                    domain = "domain1"
-                ),
-                displayName = "user displayName",
-                domain = "domain.com",
-                certificate = "cert1",
-                serialNumber = "serial1",
-                notBefore = Instant.DISTANT_PAST.epochSeconds,
-                notAfter = Instant.DISTANT_FUTURE.epochSeconds
-            )
-        )
-
         private val NAME_AND_HANDLE = NameAndHandle(name = "user displayName", handle = "userHandle")
+        private val WIRE_IDENTITY = getMockedIdentity(USER_ID, NAME_AND_HANDLE)
     }
 }

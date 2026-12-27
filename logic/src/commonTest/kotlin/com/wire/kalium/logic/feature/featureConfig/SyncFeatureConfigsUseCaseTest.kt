@@ -269,32 +269,11 @@ class SyncFeatureConfigsUseCaseTest {
     }
 
     @Test
-    fun givenConferenceCallingIsEnabled_whenSyncing_thenItShouldBeStoredAsEnabled() = runTest {
-        val (arrangement, syncFeatureConfigsUseCase) = arrangement()
-            .withRemoteFeatureConfigsSucceeding(
-                FeatureConfigTest.newModel(conferenceCallingModel = ConferenceCallingModel(Status.ENABLED, false))
-            )
-            .arrange()
+    fun givenConferenceCallingIsEnabledOrDisabled_whenSyncing_thenItShouldBeStoredAccordingly() = runTest {
+        for ((status, expected) in listOf(Status.ENABLED to true, Status.DISABLED to false)) {
+            val arrangement = syncWith(FeatureConfigTest.newModel(conferenceCallingModel = ConferenceCallingModel(status, false)))
 
-        syncFeatureConfigsUseCase()
-
-        arrangement.userConfigRepository.isConferenceCallingEnabled().shouldSucceed {
-            assertTrue(it)
-        }
-    }
-
-    @Test
-    fun givenConferenceCallingIsDisasbled_whenSyncing_thenItShouldBeStoredAsDisabled() = runTest {
-        val (arrangement, syncFeatureConfigsUseCase) = arrangement()
-            .withRemoteFeatureConfigsSucceeding(
-                FeatureConfigTest.newModel(conferenceCallingModel = ConferenceCallingModel(Status.DISABLED, false))
-            )
-            .arrange()
-
-        syncFeatureConfigsUseCase()
-
-        arrangement.userConfigRepository.isConferenceCallingEnabled().shouldSucceed {
-            assertFalse(it)
+            assertEquals(Either.Right(expected), arrangement.userConfigRepository.isConferenceCallingEnabled(), "$status")
         }
     }
 
@@ -314,21 +293,20 @@ class SyncFeatureConfigsUseCaseTest {
     }
 
     @Test
-    fun givenFileSharingIsEnabledWithoutChange_whenSyncing_thenShouldStoreAsDisabled() = runTest {
-        val (arrangement, syncFeatureConfigsUseCase) = arrangement()
-            .withRemoteFeatureConfigsSucceeding(
-                FeatureConfigTest.newModel(fileSharingModel = ConfigsStatusModel(Status.ENABLED))
-            )
-            .withLocalSharingEnabledReturning(
-                status = true,
-                isStatusChanged = false
-            )
-            .arrange()
+    fun givenStoredFileSharingStatus_whenSyncing_thenShouldStoreServerStatusAndWhetherItChanged() = runTest {
+        for ((stored, server, expectedChanged) in storedAndServerStatuses) {
+            val (arrangement, syncFeatureConfigsUseCase) = arrangement()
+                .withRemoteFeatureConfigsSucceeding(FeatureConfigTest.newModel(fileSharingModel = ConfigsStatusModel(server)))
+                .withLocalSharingEnabledReturning(status = stored, isStatusChanged = false)
+                .arrange()
 
-        syncFeatureConfigsUseCase()
+            syncFeatureConfigsUseCase()
 
-        arrangement.userConfigRepository.isFileSharingEnabled().shouldSucceed {
-            assertFalse { it.isStatusChanged!! }
+            val expectedState = if (server == Status.ENABLED) FileSharingStatus.Value.EnabledAll else FileSharingStatus.Value.Disabled
+            val expected = FileSharingStatus(state = expectedState, isStatusChanged = expectedChanged)
+            arrangement.userConfigRepository.isFileSharingEnabled().shouldSucceed {
+                assertEquals(expected, it, "stored enabled: $stored, server: $server")
+            }
         }
     }
 
@@ -348,198 +326,35 @@ class SyncFeatureConfigsUseCaseTest {
     }
 
     @Test
-    fun givenFileSharingIsDisabledWithoutChange_whenSyncing_thenShouldStoreChangedAsFalse() = runTest {
-        val (arrangement, syncFeatureConfigsUseCase) = arrangement()
-            .withRemoteFeatureConfigsSucceeding(
-                FeatureConfigTest.newModel(fileSharingModel = ConfigsStatusModel(Status.DISABLED))
-            )
-            .withLocalSharingEnabledReturning(
-                status = false,
-                isStatusChanged = false
-            )
-            .arrange()
+    fun givenStoredGuestRoomLinkStatus_whenSyncing_thenShouldStoreServerStatusAndWhetherItChanged() = runTest {
+        for ((stored, server, expectedChanged) in storedAndServerStatuses) {
+            val (arrangement, syncFeatureConfigsUseCase) = arrangement()
+                .withRemoteFeatureConfigsSucceeding(FeatureConfigTest.newModel(guestRoomLink = ConfigsStatusModel(server)))
+                .withGuestRoomLinkEnabledReturning(GuestRoomLinkStatus(isGuestRoomLinkEnabled = stored, isStatusChanged = false))
+                .arrange()
 
-        syncFeatureConfigsUseCase()
+            syncFeatureConfigsUseCase()
 
-        arrangement.userConfigRepository.isFileSharingEnabled().shouldSucceed {
-            assertFalse { it.isStatusChanged!! }
+            val expected = GuestRoomLinkStatus(isGuestRoomLinkEnabled = server == Status.ENABLED, isStatusChanged = expectedChanged)
+            arrangement.userConfigRepository.getGuestRoomLinkStatus().shouldSucceed {
+                assertEquals(expected, it, "stored enabled: $stored, server: $server")
+            }
         }
     }
 
     @Test
-    fun givenFileSharingChangedFromDisabledToEnabled_whenSyncing_thenShouldStoreChangedAsTrue() = runTest {
-        val (arrangement, syncFeatureConfigsUseCase) = arrangement()
-            .withRemoteFeatureConfigsSucceeding(
-                FeatureConfigTest.newModel(fileSharingModel = ConfigsStatusModel(Status.ENABLED))
-            )
-            .withLocalSharingEnabledReturning(
-                status = false,
-                isStatusChanged = false
-            )
-            .arrange()
+    fun givenFetchingFeatureConfigsFails_whenSyncing_thenReturnTheFailureWithoutRetrying() = runTest {
+        for (exception in listOf(TestNetworkException.operationDenied, TestNetworkException.noTeam)) {
+            val failure = NetworkFailure.ServerMiscommunication(exception)
+            val (arrangement, syncFeatureConfigsUseCase) = arrangement()
+                .withRemoteFeatureConfigsReturning(Either.Left(failure))
+                .arrange()
 
-        syncFeatureConfigsUseCase()
+            assertEquals(Either.Left(failure), syncFeatureConfigsUseCase())
 
-        arrangement.userConfigRepository.isFileSharingEnabled().shouldSucceed {
-            assertTrue { it.isStatusChanged!! }
-            FileSharingStatus(
-                state = FileSharingStatus.Value.EnabledAll,
-                isStatusChanged = false
-            )
-        }
-    }
-
-    @Test
-    fun givenFileSharingChangedFromEnabledToDisabled_whenSyncing_thenShouldStoreChangedAsTrue() = runTest {
-        val (arrangement, syncFeatureConfigsUseCase) = arrangement()
-            .withRemoteFeatureConfigsSucceeding(
-                FeatureConfigTest.newModel(fileSharingModel = ConfigsStatusModel(Status.DISABLED))
-            )
-            .withLocalSharingEnabledReturning(
-                status = true,
-                isStatusChanged = false
-            )
-            .arrange()
-
-        syncFeatureConfigsUseCase()
-
-        arrangement.userConfigRepository.isFileSharingEnabled().shouldSucceed {
-            assertTrue { it.isStatusChanged!! }
-            assertEquals(FileSharingStatus.Value.Disabled, it.state)
-        }
-    }
-
-    @Test
-    fun givenGuestRoomLinkIsEnabledWithoutChange_whenSyncing_thenShouldStoreAsDisabled() = runTest {
-        val (arrangement, syncFeatureConfigsUseCase) = arrangement()
-            .withRemoteFeatureConfigsSucceeding(
-                FeatureConfigTest.newModel(guestRoomLink = ConfigsStatusModel(Status.ENABLED))
-            )
-            .withGuestRoomLinkEnabledReturning(
-                GuestRoomLinkStatus(
-                    isGuestRoomLinkEnabled = true,
-                    isStatusChanged = false
-                )
-            )
-            .arrange()
-
-        syncFeatureConfigsUseCase()
-
-        arrangement.userConfigRepository.getGuestRoomLinkStatus().shouldSucceed {
-            assertFalse { it.isStatusChanged!! }
-        }
-    }
-
-    @Test
-    fun givenGuestRoomLinkIsDisabledWithoutChange_whenSyncing_thenShouldStoreChangedAsFalse() = runTest {
-        val (arrangement, syncFeatureConfigsUseCase) = arrangement()
-            .withRemoteFeatureConfigsSucceeding(
-                FeatureConfigTest.newModel(guestRoomLink = ConfigsStatusModel(Status.DISABLED))
-            )
-            .withGuestRoomLinkEnabledReturning(
-                GuestRoomLinkStatus(
-                    isGuestRoomLinkEnabled = false,
-                    isStatusChanged = false
-                )
-            )
-            .arrange()
-
-        syncFeatureConfigsUseCase()
-
-        arrangement.userConfigRepository.getGuestRoomLinkStatus().shouldSucceed {
-            assertFalse { it.isStatusChanged!! }
-        }
-    }
-
-    @Test
-    fun givenGuestLinkChangedFromEnabledToDisabled_whenSyncing_thenShouldStoreChangedAsTrue() = runTest {
-        val (arrangement, syncFeatureConfigsUseCase) = arrangement()
-            .withRemoteFeatureConfigsSucceeding(
-                FeatureConfigTest.newModel(guestRoomLink = ConfigsStatusModel(Status.DISABLED))
-            )
-            .withGuestRoomLinkEnabledReturning(
-                GuestRoomLinkStatus(
-                    isGuestRoomLinkEnabled = true,
-                    isStatusChanged = false
-                )
-            )
-            .arrange()
-
-        syncFeatureConfigsUseCase()
-
-        arrangement.userConfigRepository.getGuestRoomLinkStatus().shouldSucceed {
-            assertTrue { it.isStatusChanged!! }
-            assertFalse { it.isGuestRoomLinkEnabled!! }
-        }
-    }
-
-    @Test
-    fun givenFileGuestLinkChangedFromDisabledToEnabled_whenSyncing_thenShouldStoreChangedAsTrue() = runTest {
-        val (arrangement, syncFeatureConfigsUseCase) = arrangement()
-            .withRemoteFeatureConfigsSucceeding(
-                FeatureConfigTest.newModel(guestRoomLink = ConfigsStatusModel(Status.ENABLED))
-            )
-            .withGuestRoomLinkEnabledReturning(
-                GuestRoomLinkStatus(
-                    isGuestRoomLinkEnabled = false,
-                    isStatusChanged = false
-                )
-            )
-            .arrange()
-
-        syncFeatureConfigsUseCase()
-
-        arrangement.userConfigRepository.getGuestRoomLinkStatus().shouldSucceed {
-            assertTrue { it.isStatusChanged!! }
-            assertTrue { it.isGuestRoomLinkEnabled!! }
-        }
-    }
-
-    @Test
-    fun givenRepositoryCallFailWithInvalidCredentials_thenOperationDeniedIsReturned() = runTest {
-        val operationDeniedException = TestNetworkException.operationDenied
-        val (arrangement, getFileSharingStatusUseCase) = arrangement()
-            .withRemoteFeatureConfigsReturning(Either.Left(NetworkFailure.ServerMiscommunication(operationDeniedException)))
-            .arrange()
-
-        getFileSharingStatusUseCase.invoke()
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.featureConfigRepository.getFeatureConfigs()
-        }
-    }
-
-    @Test
-    fun givenRepositoryCallFailWithUserThatNotInTheTeam_thenNoTeamIsReturned() = runTest {
-        val noTeamException = TestNetworkException.noTeam
-        val (arrangement, getFileSharingStatusUseCase) = arrangement()
-            .withRemoteFeatureConfigsReturning(Either.Left(NetworkFailure.ServerMiscommunication(noTeamException)))
-            .arrange()
-
-        getFileSharingStatusUseCase.invoke()
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.featureConfigRepository.getFeatureConfigs()
-        }
-    }
-
-    @Test
-    fun givenRemoteConfigIsEnable_whenBuildConfigIsNoRestriction_thenStateIsEnableAll() = runTest {
-        val (arrangement, syncFeatureConfigsUseCase) = arrangement()
-            .withRemoteFeatureConfigsSucceeding(
-                FeatureConfigTest.newModel(fileSharingModel = ConfigsStatusModel(Status.ENABLED))
-            )
-            .withLocalSharingEnabledReturning(
-                status = true,
-                isStatusChanged = false
-            )
-            .withBuildConfigFileSharing(BuildFileRestrictionState.NoRestriction)
-            .arrange()
-
-        syncFeatureConfigsUseCase()
-
-        arrangement.userConfigRepository.isFileSharingEnabled().shouldSucceed {
-            assertEquals(FileSharingStatus.Value.EnabledAll, it.state)
+            verifySuspend(VerifyMode.exactly(1)) {
+                arrangement.featureConfigRepository.getFeatureConfigs()
+            }
         }
     }
 
@@ -580,22 +395,6 @@ class SyncFeatureConfigsUseCaseTest {
     }
 
     @Test
-    fun givenRemoteConfigIsDisable_whenBuildConfigIsNoRestriction_thenStateIsDisable() = runTest {
-        val (arrangement, syncFeatureConfigsUseCase) = arrangement()
-            .withRemoteFeatureConfigsSucceeding(
-                FeatureConfigTest.newModel(fileSharingModel = ConfigsStatusModel(Status.DISABLED))
-            )
-            .withBuildConfigFileSharing(BuildFileRestrictionState.NoRestriction)
-            .arrange()
-
-        syncFeatureConfigsUseCase()
-
-        arrangement.userConfigRepository.isFileSharingEnabled().shouldSucceed {
-            assertEquals(FileSharingStatus.Value.Disabled, it.state)
-        }
-    }
-
-    @Test
     fun givenTeamSettingsSelfDeletionIsDisabledInKaliumConfigs_whenSyncing_thenItDisablesIt() = runTest {
         val (arrangement, getTeamSettingsSelfDeletionStatusUseCase) = arrangement()
             .withKaliumConfigs { it.copy(selfDeletingMessages = false) }
@@ -612,79 +411,31 @@ class SyncFeatureConfigsUseCaseTest {
         }
     }
 
-    @Test
-    fun givenNewEnabledWithNullEnforcedTimeoutTeamSettingsSelfDeletionEvent_whenSyncing_thenItIsJustEnabled() = runTest {
-        val expectedSelfDeletingMessagesModel = SelfDeletingMessagesModel(
-            config = SelfDeletingMessagesConfigModel(null),
+    private fun testEnforcedTimeout(enforcedTimeoutInSeconds: Long?, expectedTimer: TeamSelfDeleteTimer) = runTest {
+        val selfDeletingMessagesModel = SelfDeletingMessagesModel(
+            config = SelfDeletingMessagesConfigModel(enforcedTimeoutInSeconds),
             status = Status.ENABLED
         )
-        val (arrangement, getTeamSettingsSelfDeletionStatusUseCase) = arrangement()
-            .withRemoteFeatureConfigsReturning(
-                Either.Right(FeatureConfigTest.newModel(selfDeletingMessagesModel = expectedSelfDeletingMessagesModel))
-            )
-            .arrange()
-
-        getTeamSettingsSelfDeletionStatusUseCase.invoke()
+        val arrangement = syncWith(FeatureConfigTest.newModel(selfDeletingMessagesModel = selfDeletingMessagesModel))
 
         verifySuspend(VerifyMode.exactly(1)) {
             arrangement.userConfigDAO.setTeamSettingsSelfDeletionStatus(
-                matches {
-                    it.isStatusChanged == false && it.selfDeletionTimerEntity.toTeamSelfDeleteTimer() == TeamSelfDeleteTimer.Enabled
-                }
+                matches { it.isStatusChanged == false && it.selfDeletionTimerEntity.toTeamSelfDeleteTimer() == expectedTimer }
             )
         }
     }
 
     @Test
-    fun givenZeroEnforcedTeamSettingsSelfDeletionEvent_whenSyncing_thenItIsJustEnabled() = runTest {
-        val expectedSelfDeletingMessagesModel = SelfDeletingMessagesModel(
-            config = SelfDeletingMessagesConfigModel(0L),
-            status = Status.ENABLED
-        )
-        val (arrangement, getTeamSettingsSelfDeletionStatusUseCase) = arrangement()
-            .withRemoteFeatureConfigsReturning(
-                Either.Right(FeatureConfigTest.newModel(selfDeletingMessagesModel = expectedSelfDeletingMessagesModel))
-            )
-            .arrange()
-
-        getTeamSettingsSelfDeletionStatusUseCase.invoke()
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.userConfigDAO.setTeamSettingsSelfDeletionStatus(
-                matches {
-                    it.isStatusChanged == false && it.selfDeletionTimerEntity.toTeamSelfDeleteTimer() == TeamSelfDeleteTimer.Enabled
-                }
-            )
-        }
-    }
+    fun givenNewEnabledWithNullEnforcedTimeoutTeamSettingsSelfDeletionEvent_whenSyncing_thenItIsJustEnabled() =
+        testEnforcedTimeout(null, TeamSelfDeleteTimer.Enabled)
 
     @Test
-    fun givenNewEnforcedTeamSettingsSelfDeletionEvent_whenSyncing_thenItMapsToEnforced() = runTest {
-        val enforcedTimeoutInMs = 3600000L
-        val expectedSelfDeletingMessagesModel = SelfDeletingMessagesModel(
-            config = SelfDeletingMessagesConfigModel(enforcedTimeoutInMs),
-            status = Status.ENABLED
-        )
-        val (arrangement, getTeamSettingsSelfDeletionStatusUseCase) = arrangement()
-            .withRemoteFeatureConfigsReturning(
-                Either.Right(FeatureConfigTest.newModel(selfDeletingMessagesModel = expectedSelfDeletingMessagesModel))
-            )
-            .arrange()
+    fun givenZeroEnforcedTeamSettingsSelfDeletionEvent_whenSyncing_thenItIsJustEnabled() =
+        testEnforcedTimeout(0L, TeamSelfDeleteTimer.Enabled)
 
-        getTeamSettingsSelfDeletionStatusUseCase.invoke()
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.userConfigDAO.setTeamSettingsSelfDeletionStatus(
-                matches {
-                    it.isStatusChanged == false && it.selfDeletionTimerEntity.toTeamSelfDeleteTimer() == TeamSelfDeleteTimer.Enforced(
-                        enforcedTimeoutInMs.toDuration(
-                            DurationUnit.SECONDS
-                        )
-                    )
-                }
-            )
-        }
-    }
+    @Test
+    fun givenNewEnforcedTeamSettingsSelfDeletionEvent_whenSyncing_thenItMapsToEnforced() =
+        testEnforcedTimeout(3_600_000L, TeamSelfDeleteTimer.Enforced(3_600_000L.toDuration(DurationUnit.SECONDS)))
 
     @Test
     fun givenE2EIIsDisabled_whenSyncing_thenItShouldBeStoredAsDisabled() = runTest {
@@ -760,162 +511,74 @@ class SyncFeatureConfigsUseCaseTest {
 
     @Test
     fun givenAsyncNotificationsAreEnabled_whenSyncing_thenItShouldBeStoredCorrectlyAsEnabled() = runTest {
-        val expectedModel = ConfigsStatusModel(Status.ENABLED)
-        val (arrangement, syncFeatureConfigsUseCase) = arrangement()
-            .withRemoteFeatureConfigsSucceeding(
-                FeatureConfigTest.newModel(asyncNotificationsModel = expectedModel)
-            )
-            .arrange()
+        val arrangement = syncWith(FeatureConfigTest.newModel(asyncNotificationsModel = ConfigsStatusModel(Status.ENABLED)))
 
-        syncFeatureConfigsUseCase()
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.userConfigDAO.setAsyncNotificationsEnabled(true)
-        }
+        verifySuspend(VerifyMode.exactly(1)) { arrangement.userConfigDAO.setAsyncNotificationsEnabled(true) }
     }
 
     @Test
     fun givenAsyncNotificationsAreDisabled_whenSyncing_thenItShouldBeStoredCorrectlyAsDisabled() = runTest {
-        val expectedModel = ConfigsStatusModel(Status.DISABLED)
-        val (arrangement, syncFeatureConfigsUseCase) = arrangement()
-            .withRemoteFeatureConfigsSucceeding(
-                FeatureConfigTest.newModel(asyncNotificationsModel = expectedModel)
-            )
-            .arrange()
+        val arrangement = syncWith(FeatureConfigTest.newModel(asyncNotificationsModel = ConfigsStatusModel(Status.DISABLED)))
 
-        syncFeatureConfigsUseCase()
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.userConfigDAO.setAsyncNotificationsEnabled(false)
-        }
+        verifySuspend(VerifyMode.exactly(1)) { arrangement.userConfigDAO.setAsyncNotificationsEnabled(false) }
     }
 
     @Test
     fun givenAsyncNotificationsNotPresent_whenSyncing_thenItShouldNotBeCalled() = runTest {
-        val (arrangement, syncFeatureConfigsUseCase) = arrangement()
-            .withRemoteFeatureConfigsSucceeding(
-                FeatureConfigTest.newModel(asyncNotificationsModel = null)
-            )
-            .arrange()
+        val arrangement = syncWith(FeatureConfigTest.newModel(asyncNotificationsModel = null))
 
-        syncFeatureConfigsUseCase()
-
-        verifySuspend(VerifyMode.not) {
-            arrangement.userConfigDAO.setAsyncNotificationsEnabled(any())
-        }
+        verifySuspend(VerifyMode.not) { arrangement.userConfigDAO.setAsyncNotificationsEnabled(any()) }
     }
 
     @Test
     fun givenMlsConversationResetIsEnabled_whenSyncing_thenItShouldBeStoredCorrectlyAsEnabled() = runTest {
-        val (arrangement, syncFeatureConfigsUseCase) = arrangement()
-            .withRemoteFeatureConfigsSucceeding(
-                FeatureConfigTest.newModel(
-                    allowedGlobalOperationsModel = AllowedGlobalOperationsModel(
-                        mlsConversationsReset = true,
-                        status = Status.ENABLED,
-                    )
-                )
-            )
-            .arrange()
+        val model = AllowedGlobalOperationsModel(mlsConversationsReset = true, status = Status.ENABLED)
+        val arrangement = syncWith(FeatureConfigTest.newModel(allowedGlobalOperationsModel = model))
 
-        syncFeatureConfigsUseCase()
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.userConfigDAO.setMlsConversationsResetEnabled(true)
-        }
+        verifySuspend(VerifyMode.exactly(1)) { arrangement.userConfigDAO.setMlsConversationsResetEnabled(true) }
     }
 
     @Test
     fun givenMlsConversationResetIsDisabled_whenSyncing_thenItShouldBeStoredCorrectlyAsDisabled() = runTest {
-        val (arrangement, syncFeatureConfigsUseCase) = arrangement()
-            .withRemoteFeatureConfigsSucceeding(
-                FeatureConfigTest.newModel(
-                    allowedGlobalOperationsModel = AllowedGlobalOperationsModel(
-                        mlsConversationsReset = true,
-                        status = Status.DISABLED,
-                    )
-                )
-            )
-            .arrange()
+        val model = AllowedGlobalOperationsModel(mlsConversationsReset = true, status = Status.DISABLED)
+        val arrangement = syncWith(FeatureConfigTest.newModel(allowedGlobalOperationsModel = model))
 
-        syncFeatureConfigsUseCase()
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.userConfigDAO.setMlsConversationsResetEnabled(false)
-        }
+        verifySuspend(VerifyMode.exactly(1)) { arrangement.userConfigDAO.setMlsConversationsResetEnabled(false) }
     }
 
     @Test
     fun givenMlsConversationResetNotPresent_whenSyncing_thenItShouldNotBeCalled() = runTest {
-        val (arrangement, syncFeatureConfigsUseCase) = arrangement()
-            .withRemoteFeatureConfigsSucceeding(
-                FeatureConfigTest.newModel(allowedGlobalOperationsModel = null)
-            )
-            .arrange()
+        val arrangement = syncWith(FeatureConfigTest.newModel(allowedGlobalOperationsModel = null))
 
-        syncFeatureConfigsUseCase()
-
-        verifySuspend(VerifyMode.not) {
-            arrangement.userConfigDAO.setMlsConversationsResetEnabled(any())
-        }
+        verifySuspend(VerifyMode.not) { arrangement.userConfigDAO.setMlsConversationsResetEnabled(any()) }
     }
 
     @Test
     fun givenAppsFeatureIsEnabled_whenSyncing_thenHandlerIsCalledWithEnabled() = runTest {
-        val (arrangement, syncFeatureConfigsUseCase) = arrangement()
-            .withRemoteFeatureConfigsSucceeding(
-                FeatureConfigTest.newModel(appsModel = ConfigsStatusModel(Status.ENABLED))
-            )
-            .arrange()
+        val arrangement = syncWith(FeatureConfigTest.newModel(appsModel = ConfigsStatusModel(Status.ENABLED)))
 
-        syncFeatureConfigsUseCase()
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.userConfigDAO.setAppsEnabled(true)
-        }
+        verifySuspend(VerifyMode.exactly(1)) { arrangement.userConfigDAO.setAppsEnabled(true) }
     }
 
     @Test
     fun givenAppsFeatureIsDisabled_whenSyncing_thenHandlerIsCalledWithDisabled() = runTest {
-        val (arrangement, syncFeatureConfigsUseCase) = arrangement()
-            .withRemoteFeatureConfigsSucceeding(
-                FeatureConfigTest.newModel(appsModel = ConfigsStatusModel(Status.DISABLED))
-            )
-            .arrange()
+        val arrangement = syncWith(FeatureConfigTest.newModel(appsModel = ConfigsStatusModel(Status.DISABLED)))
 
-        syncFeatureConfigsUseCase()
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.userConfigDAO.setAppsEnabled(false)
-        }
+        verifySuspend(VerifyMode.exactly(1)) { arrangement.userConfigDAO.setAppsEnabled(false) }
     }
 
     @Test
     fun givenAppsFeatureNotPresent_whenSyncing_thenHandlerIsNotCalled() = runTest {
-        val (arrangement, syncFeatureConfigsUseCase) = arrangement()
-            .withRemoteFeatureConfigsSucceeding(
-                FeatureConfigTest.newModel(appsModel = null)
-            )
-            .arrange()
+        val arrangement = syncWith(FeatureConfigTest.newModel(appsModel = null))
 
-        syncFeatureConfigsUseCase()
-
-        verifySuspend(VerifyMode.not) {
-            arrangement.userConfigDAO.setAppsEnabled(any())
-        }
+        verifySuspend(VerifyMode.not) { arrangement.userConfigDAO.setAppsEnabled(any()) }
     }
 
     @Test
     fun givenMeetingsFeatureIsEnabled_whenSyncing_thenSetMeetingsEnabled() = runTest {
-        val (arrangement, syncFeatureConfigsUseCase) = arrangement()
-            .withRemoteFeatureConfigsSucceeding(FeatureConfigTest.newModel(meetingsConfigModel = MeetingsConfigModel(Status.ENABLED)))
-            .arrange()
+        val arrangement = syncWith(FeatureConfigTest.newModel(meetingsConfigModel = MeetingsConfigModel(Status.ENABLED)))
 
-        syncFeatureConfigsUseCase()
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.userConfigDAO.setMeetingsEnabled(true)
-        }
+        verifySuspend(VerifyMode.exactly(1)) { arrangement.userConfigDAO.setMeetingsEnabled(true) }
     }
 
     @Test
@@ -934,28 +597,16 @@ class SyncFeatureConfigsUseCaseTest {
 
     @Test
     fun givenMeetingsFeatureIsDisabled_whenSyncing_thenSetMeetingsDisabled() = runTest {
-        val (arrangement, syncFeatureConfigsUseCase) = arrangement()
-            .withRemoteFeatureConfigsSucceeding(FeatureConfigTest.newModel(meetingsConfigModel = MeetingsConfigModel(Status.DISABLED)))
-            .arrange()
+        val arrangement = syncWith(FeatureConfigTest.newModel(meetingsConfigModel = MeetingsConfigModel(Status.DISABLED)))
 
-        syncFeatureConfigsUseCase()
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.userConfigDAO.setMeetingsEnabled(false)
-        }
+        verifySuspend(VerifyMode.exactly(1)) { arrangement.userConfigDAO.setMeetingsEnabled(false) }
     }
 
     @Test
     fun givenMeetingsFeatureNotPresent_whenSyncing_thenSetMeetingsDisabled() = runTest {
-        val (arrangement, syncFeatureConfigsUseCase) = arrangement()
-            .withRemoteFeatureConfigsSucceeding(FeatureConfigTest.newModel(meetingsConfigModel = null))
-            .arrange()
+        val arrangement = syncWith(FeatureConfigTest.newModel(meetingsConfigModel = null))
 
-        syncFeatureConfigsUseCase()
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.userConfigDAO.setMeetingsEnabled(false)
-        }
+        verifySuspend(VerifyMode.exactly(1)) { arrangement.userConfigDAO.setMeetingsEnabled(false) }
     }
 
     @Test
@@ -971,6 +622,12 @@ class SyncFeatureConfigsUseCaseTest {
                 arrangement.userConfigDAO.setMeetingsPremiumEnabled(status == Status.ENABLED)
             }
         }
+    }
+
+    private suspend fun TestScope.syncWith(config: FeatureConfigModel): Arrangement {
+        val (arrangement, syncFeatureConfigsUseCase) = arrangement().withRemoteFeatureConfigsSucceeding(config).arrange()
+        syncFeatureConfigsUseCase()
+        return arrangement
     }
 
     @OptIn(ExperimentalStdlibApi::class)
@@ -1088,6 +745,15 @@ class SyncFeatureConfigsUseCaseTest {
             )
             return this to syncFeatureConfigsUseCase
         }
+    }
 
+    private companion object {
+        // Whether the setting was enabled before the sync, the status sent by the server, and whether that counts as a change.
+        val storedAndServerStatuses = listOf(
+            Triple(true, Status.ENABLED, false),
+            Triple(true, Status.DISABLED, true),
+            Triple(false, Status.ENABLED, true),
+            Triple(false, Status.DISABLED, false),
+        )
     }
 }

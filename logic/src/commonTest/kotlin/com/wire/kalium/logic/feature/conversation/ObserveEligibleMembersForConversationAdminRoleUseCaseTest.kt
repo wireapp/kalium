@@ -21,6 +21,7 @@ package com.wire.kalium.logic.feature.conversation
 import com.wire.kalium.logic.data.MockConversation
 import com.wire.kalium.logic.data.conversation.Conversation
 import com.wire.kalium.logic.data.conversation.MemberDetails
+import com.wire.kalium.logic.data.user.OtherUser
 import com.wire.kalium.logic.data.user.type.UserType
 import com.wire.kalium.logic.data.user.type.UserTypeInfo
 import com.wire.kalium.logic.framework.TestUser
@@ -40,106 +41,27 @@ import kotlin.test.assertTrue
 class ObserveEligibleMembersForConversationAdminRoleUseCaseTest {
 
     @Test
-    fun givenSelfUser_whenObserving_thenFilteredOut() = runTest {
-        val selfMember = MemberDetails(TestUser.SELF, Conversation.Member.Role.Admin)
-        val (_, useCase) = Arrangement()
-            .withMembers(listOf(selfMember))
-            .arrange()
+    fun givenIneligibleMember_whenObserving_thenFilteredOut() = runTest {
+        fun otherMember(user: OtherUser) = MemberDetails(user, Conversation.Member.Role.Member)
 
-        val result = useCase(MockConversation.ID).first()
+        mapOf(
+            "self user" to MemberDetails(TestUser.SELF, Conversation.Member.Role.Admin),
+            "federated" to otherMember(TestUser.OTHER.copy(userType = UserTypeInfo.Regular(UserType.FEDERATED))),
+            "bot" to otherMember(TestUser.OTHER.copy(userType = UserTypeInfo.Bot)),
+            "null name" to otherMember(TestUser.OTHER.copy(name = null)),
+            "empty name" to otherMember(TestUser.OTHER.copy(name = "")),
+            "null handle" to otherMember(TestUser.OTHER.copy(handle = null)),
+            "empty handle" to otherMember(TestUser.OTHER.copy(handle = "")),
+            "temporary" to otherMember(TestUser.OTHER.copy(expiresAt = Instant.fromEpochMilliseconds(9999999999L))),
+        ).forEach { (case, member) ->
+            val (_, useCase) = Arrangement()
+                .withMembers(listOf(member))
+                .arrange()
 
-        assertTrue(result.isEmpty())
-    }
+            val result = useCase(MockConversation.ID).first()
 
-    @Test
-    fun givenFederatedMember_whenObserving_thenFilteredOut() = runTest {
-        val federatedUser = TestUser.OTHER.copy(userType = UserTypeInfo.Regular(UserType.FEDERATED))
-        val member = MemberDetails(federatedUser, Conversation.Member.Role.Member)
-        val (_, useCase) = Arrangement()
-            .withMembers(listOf(member))
-            .arrange()
-
-        val result = useCase(MockConversation.ID).first()
-
-        assertTrue(result.isEmpty())
-    }
-
-    @Test
-    fun givenBotMember_whenObserving_thenFilteredOut() = runTest {
-        val botUser = TestUser.OTHER.copy(userType = UserTypeInfo.Bot)
-        val member = MemberDetails(botUser, Conversation.Member.Role.Member)
-        val (_, useCase) = Arrangement()
-            .withMembers(listOf(member))
-            .arrange()
-
-        val result = useCase(MockConversation.ID).first()
-
-        assertTrue(result.isEmpty())
-    }
-
-    @Test
-    fun givenMemberWithNullName_whenObserving_thenFilteredOut() = runTest {
-        val userWithNullName = TestUser.OTHER.copy(name = null)
-        val member = MemberDetails(userWithNullName, Conversation.Member.Role.Member)
-        val (_, useCase) = Arrangement()
-            .withMembers(listOf(member))
-            .arrange()
-
-        val result = useCase(MockConversation.ID).first()
-
-        assertTrue(result.isEmpty())
-    }
-
-    @Test
-    fun givenMemberWithEmptyName_whenObserving_thenFilteredOut() = runTest {
-        val userWithEmptyName = TestUser.OTHER.copy(name = "")
-        val member = MemberDetails(userWithEmptyName, Conversation.Member.Role.Member)
-        val (_, useCase) = Arrangement()
-            .withMembers(listOf(member))
-            .arrange()
-
-        val result = useCase(MockConversation.ID).first()
-
-        assertTrue(result.isEmpty())
-    }
-
-    @Test
-    fun givenMemberWithNullHandle_whenObserving_thenFilteredOut() = runTest {
-        val userWithNullHandle = TestUser.OTHER.copy(handle = null)
-        val member = MemberDetails(userWithNullHandle, Conversation.Member.Role.Member)
-        val (_, useCase) = Arrangement()
-            .withMembers(listOf(member))
-            .arrange()
-
-        val result = useCase(MockConversation.ID).first()
-
-        assertTrue(result.isEmpty())
-    }
-
-    @Test
-    fun givenMemberWithEmptyHandle_whenObserving_thenFilteredOut() = runTest {
-        val userWithEmptyHandle = TestUser.OTHER.copy(handle = "")
-        val member = MemberDetails(userWithEmptyHandle, Conversation.Member.Role.Member)
-        val (_, useCase) = Arrangement()
-            .withMembers(listOf(member))
-            .arrange()
-
-        val result = useCase(MockConversation.ID).first()
-
-        assertTrue(result.isEmpty())
-    }
-
-    @Test
-    fun givenTemporaryMember_whenObserving_thenFilteredOut() = runTest {
-        val temporaryUser = TestUser.OTHER.copy(expiresAt = Instant.fromEpochMilliseconds(9999999999L))
-        val member = MemberDetails(temporaryUser, Conversation.Member.Role.Member)
-        val (_, useCase) = Arrangement()
-            .withMembers(listOf(member))
-            .arrange()
-
-        val result = useCase(MockConversation.ID).first()
-
-        assertTrue(result.isEmpty())
+            assertTrue(result.isEmpty(), "Not filtered out: $case")
+        }
     }
 
     @Test

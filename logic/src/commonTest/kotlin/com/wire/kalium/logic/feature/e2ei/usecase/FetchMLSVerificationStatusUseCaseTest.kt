@@ -21,9 +21,7 @@ import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.common.error.StorageFailure
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.logger.kaliumLogger
-import com.wire.kalium.cryptography.CredentialType
 import com.wire.kalium.cryptography.CryptoCertificateStatus
-import com.wire.kalium.cryptography.CryptoQualifiedClientId
 import com.wire.kalium.cryptography.E2EIConversationState
 import com.wire.kalium.cryptography.MLSClient
 import com.wire.kalium.cryptography.WireIdentity
@@ -35,12 +33,11 @@ import com.wire.kalium.logic.data.conversation.MLSConversationRepository
 import com.wire.kalium.logic.data.conversation.mls.EpochChangesData
 import com.wire.kalium.logic.data.conversation.mls.NameAndHandle
 import com.wire.kalium.logic.data.id.QualifiedID
-import com.wire.kalium.logic.data.id.toCrypto
 import com.wire.kalium.logic.data.message.PersistMessageUseCase
 import com.wire.kalium.logic.data.message.Message
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.data.user.UserRepository
-import com.wire.kalium.logic.feature.e2ei.usecase.FetchMLSVerificationStatusUseCaseTest.Arrangement.Companion.getMockedIdentity
+import com.wire.kalium.logic.feature.e2ei.getMockedIdentity
 import com.wire.kalium.logic.framework.TestTeam
 import com.wire.kalium.logic.framework.TestUser
 import dev.mokkery.answering.returns
@@ -51,35 +48,13 @@ import dev.mokkery.verify.VerifyMode
 import dev.mokkery.verifySuspend
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
-import kotlin.time.Instant
 import kotlin.test.Test
 
 class FetchMLSVerificationStatusUseCaseTest {
 
     @Test
-    fun givenNotVerifiedConversation_whenNotVerifiedStatusComes_thenNothingChanged() = runTest {
-        val conversationDetails = MockConversation.MLS_CONVERSATION
-        val (arrangement, handler) = arrange {
-            withGetMLSClientSuccess()
-            withIsGroupVerified(E2EIConversationState.NOT_VERIFIED)
-            withConversationByMLSGroupId(Either.Right(conversationDetails))
-        }
-
-        handler(MockConversation.GROUP_ID)
-        advanceUntilIdle()
-
-        verifySuspend(VerifyMode.not) {
-            arrangement.conversationRepository.updateMlsVerificationStatus(any(), any())
-        }
-
-        verifySuspend(VerifyMode.not) {
-            arrangement.persistMessageUseCase.invoke(any<Message.System>())
-        }
-
-        verifySuspend(VerifyMode.not) {
-            arrangement.conversationRepository.setDegradedConversationNotifiedFlag(any(), any())
-        }
-    }
+    fun givenNotVerifiedConversation_whenNotVerifiedStatusComes_thenNothingChanged() =
+        testNotVerifiedStatusChangesNothing(MockConversation.MLS_CONVERSATION)
 
     @Test
     fun givenVerifiedConversation_whenNotVerifiedStatusComes_thenStatusSetToDegradedAndSystemMessageAdded() = runTest {
@@ -112,15 +87,15 @@ class FetchMLSVerificationStatusUseCaseTest {
     }
 
     @Test
-    fun givenDegradedConversation_whenNotVerifiedStatusComes_thenNothingChanged() = runTest {
-        val conversationDetails = MockConversation.group(teamId = TestTeam.TEAM_ID).copy(
-            mlsVerificationStatus = Conversation.VerificationStatus.DEGRADED
-        )
+    fun givenDegradedConversation_whenNotVerifiedStatusComes_thenNothingChanged() = testNotVerifiedStatusChangesNothing(
+        MockConversation.group(teamId = TestTeam.TEAM_ID).copy(mlsVerificationStatus = Conversation.VerificationStatus.DEGRADED)
+    )
 
+    private fun testNotVerifiedStatusChangesNothing(conversation: Conversation) = runTest {
         val (arrangement, handler) = arrange {
             withGetMLSClientSuccess()
             withIsGroupVerified(E2EIConversationState.NOT_VERIFIED)
-            withConversationByMLSGroupId(Either.Right(conversationDetails))
+            withConversationByMLSGroupId(Either.Right(conversation))
         }
 
         handler(MockConversation.GROUP_ID)
@@ -141,30 +116,10 @@ class FetchMLSVerificationStatusUseCaseTest {
 
     @Test
     fun givenDegradedConversation_whenVerifiedStatusComes_thenStatusUpdated() = runTest {
-
-        val user1 = QualifiedID("user1", "domain1") to NameAndHandle("name1", "device1")
-        val user2 = QualifiedID("user2", "domain2") to NameAndHandle("name2", "device2")
-
-        val epochChangedData = EpochChangesData(
-            conversationId = MockConversation.CONVERSATION.id,
-            members = mapOf(user1, user2),
-            mlsVerificationStatus = Conversation.VerificationStatus.DEGRADED
+        val (arrangement, handler) = arrangeVerifiedGroupWithTwoMembers(
+            storedStatus = Conversation.VerificationStatus.DEGRADED,
+            user1CertificateStatus = CryptoCertificateStatus.VALID
         )
-
-        val ccMembersIdentity: Map<UserId, List<WireIdentity>> = mapOf(
-            user1.first to listOf(
-                getMockedIdentity(user1.first, user1.second)
-            ),
-            user2.first to listOf(
-                getMockedIdentity(user2.first, user2.second)
-            )
-        )
-        val (arrangement, handler) = arrange {
-            withGetMLSClientSuccess()
-            withIsGroupVerified(E2EIConversationState.VERIFIED)
-            withSelectGroupStatusMembersNamesAndHandles(Either.Right(epochChangedData))
-            withGetMembersIdentities(ccMembersIdentity)
-        }
 
         handler(MockConversation.GROUP_ID)
         advanceUntilIdle()
@@ -172,7 +127,7 @@ class FetchMLSVerificationStatusUseCaseTest {
         verifySuspend(VerifyMode.exactly(1)) {
             arrangement.conversationRepository.updateMlsVerificationStatus(
                 Conversation.VerificationStatus.VERIFIED,
-                epochChangedData.conversationId
+                MockConversation.CONVERSATION.id
             )
         }
 
@@ -187,30 +142,10 @@ class FetchMLSVerificationStatusUseCaseTest {
 
     @Test
     fun givenVerifiedConversation_whenVerifiedStatusComesAndUserNamesDivergeFromCC_thenStatusUpdatedToDegraded() = runTest {
-
-        val user1 = QualifiedID("user1", "domain1") to NameAndHandle("name1", "device1")
-        val user2 = QualifiedID("user2", "domain2") to NameAndHandle("name2", "device2")
-
-        val epochChangedData = EpochChangesData(
-            conversationId = MockConversation.CONVERSATION.id,
-            members = mapOf(user1, user2),
-            mlsVerificationStatus = Conversation.VerificationStatus.VERIFIED
+        val (arrangement, handler) = arrangeVerifiedGroupWithTwoMembers(
+            storedStatus = Conversation.VerificationStatus.VERIFIED,
+            user1CertificateStatus = CryptoCertificateStatus.REVOKED
         )
-
-        val ccMembersIdentity: Map<UserId, List<WireIdentity>> = mapOf(
-            user1.first to listOf(
-                getMockedIdentity(user1.first, user1.second, CryptoCertificateStatus.REVOKED)
-            ),
-            user2.first to listOf(
-                getMockedIdentity(user2.first, user2.second)
-            )
-        )
-        val (arrangement, handler) = arrange {
-            withGetMLSClientSuccess()
-            withIsGroupVerified(E2EIConversationState.VERIFIED)
-            withSelectGroupStatusMembersNamesAndHandles(Either.Right(epochChangedData))
-            withGetMembersIdentities(ccMembersIdentity)
-        }
 
         handler(MockConversation.GROUP_ID)
         advanceUntilIdle()
@@ -218,7 +153,7 @@ class FetchMLSVerificationStatusUseCaseTest {
         verifySuspend(VerifyMode.exactly(1)) {
             arrangement.conversationRepository.updateMlsVerificationStatus(
                 Conversation.VerificationStatus.DEGRADED,
-                epochChangedData.conversationId
+                MockConversation.CONVERSATION.id
             )
         }
 
@@ -229,6 +164,32 @@ class FetchMLSVerificationStatusUseCaseTest {
         verifySuspend(VerifyMode.exactly(1)) {
             arrangement.conversationRepository.setDegradedConversationNotifiedFlag(any(), false)
         }
+    }
+
+    private suspend fun arrangeVerifiedGroupWithTwoMembers(
+        storedStatus: Conversation.VerificationStatus,
+        user1CertificateStatus: CryptoCertificateStatus
+    ) = arrange {
+        val user1 = QualifiedID("user1", "domain1") to NameAndHandle("name1", "device1")
+        val user2 = QualifiedID("user2", "domain2") to NameAndHandle("name2", "device2")
+
+        withGetMLSClientSuccess()
+        withIsGroupVerified(E2EIConversationState.VERIFIED)
+        withSelectGroupStatusMembersNamesAndHandles(
+            Either.Right(
+                EpochChangesData(
+                    conversationId = MockConversation.CONVERSATION.id,
+                    members = mapOf(user1, user2),
+                    mlsVerificationStatus = storedStatus
+                )
+            )
+        )
+        withGetMembersIdentities(
+            mapOf(
+                user1.first to listOf(getMockedIdentity(user1.first, user1.second, user1CertificateStatus)),
+                user2.first to listOf(getMockedIdentity(user2.first, user2.second))
+            )
+        )
     }
 
     private suspend fun arrange(block: suspend Arrangement.() -> Unit) = Arrangement(block).arrange()
@@ -293,35 +254,6 @@ class FetchMLSVerificationStatusUseCaseTest {
                 selfUserId = TestUser.USER_ID,
                 kaliumLogger = kaliumLogger,
                 userRepository = userRepository
-            )
-        }
-
-        companion object {
-            fun getMockedIdentity(
-                userId: QualifiedID,
-                nameAndHandle: NameAndHandle,
-                status: CryptoCertificateStatus = CryptoCertificateStatus.VALID
-            ) = WireIdentity(
-                CryptoQualifiedClientId(
-                    value = userId.value,
-                    userId = userId.toCrypto()
-                ),
-                status,
-                thumbprint = "thumbprint",
-                credentialType = CredentialType.X509,
-                x509Identity = WireIdentity.X509Identity(
-                    WireIdentity.Handle(
-                        scheme = "wireapp",
-                        handle = nameAndHandle.handle!!,
-                        domain = userId.domain
-                    ),
-                    displayName = nameAndHandle.name!!,
-                    domain = userId.domain,
-                    certificate = "cert1",
-                    serialNumber = "serial1",
-                    notBefore = Instant.DISTANT_PAST.epochSeconds,
-                    notAfter = Instant.DISTANT_FUTURE.epochSeconds
-                )
             )
         }
     }

@@ -43,11 +43,7 @@ class ClearConversationContentUseCaseTest {
     @Test
     fun givenGettingClientIdFails_whenInvoking_thenCorrectlyPropagateFailure() = runTest {
         val (arrangement, useCase) = Arrangement()
-            .withClearConversationContent(true)
             .withCurrentClientId(false)
-            .withMessageSending(true)
-            .withClearConversationAssetsLocally(true)
-            .withSelfConversationIds(listOf(selfConversationId))
             .arrange()
 
         val result = useCase(ConversationId("someValue", "someDomain"))
@@ -65,11 +61,7 @@ class ClearConversationContentUseCaseTest {
     @Test
     fun givenSendMessageFails_whenInvoking_thenCorrectlyPropagateFailure() = runTest {
         val (arrangement, useCase) = Arrangement()
-            .withClearConversationContent(true)
-            .withCurrentClientId(true)
             .withMessageSending(false)
-            .withClearConversationAssetsLocally(true)
-            .withSelfConversationIds(listOf(selfConversationId))
             .arrange()
 
         val result = useCase(ConversationId("someValue", "someDomain"))
@@ -87,11 +79,7 @@ class ClearConversationContentUseCaseTest {
     @Test
     fun givenClearAssetsFails_whenInvoking_thenCorrectlyPropagateFailure() = runTest {
         val (arrangement, useCase) = Arrangement()
-            .withClearConversationContent(true)
-            .withCurrentClientId(true)
-            .withMessageSending(true)
             .withClearConversationAssetsLocally(false)
-            .withSelfConversationIds(listOf(selfConversationId))
             .arrange()
 
         val result = useCase(ConversationId("someValue", "someDomain"))
@@ -110,10 +98,6 @@ class ClearConversationContentUseCaseTest {
     fun givenClearConversationFails_whenInvoking_thenCorrectlyPropagateFailure() = runTest {
         val (arrangement, useCase) = Arrangement()
             .withClearConversationContent(false)
-            .withClearConversationAssetsLocally(true)
-            .withMessageSending(true)
-            .withCurrentClientId((true))
-            .withSelfConversationIds(listOf(selfConversationId))
             .arrange()
 
         val result = useCase(ConversationId("someValue", "someDomain"))
@@ -130,13 +114,7 @@ class ClearConversationContentUseCaseTest {
 
     @Test
     fun givenClearingConversationSucceeds_whenInvoking_thenCorrectlyPropagateSuccess() = runTest {
-        val (arrangement, useCase) = Arrangement()
-            .withClearConversationContent(true)
-            .withCurrentClientId(true)
-            .withMessageSending(true)
-            .withClearConversationAssetsLocally(true)
-            .withSelfConversationIds(listOf(selfConversationId))
-            .arrange()
+        val (arrangement, useCase) = Arrangement().arrange()
 
         val result = useCase(ConversationId("someValue", "someDomain"))
 
@@ -162,19 +140,27 @@ class ClearConversationContentUseCaseTest {
         val messageSender = mock<MessageSender>(mode = MockMode.autoUnit)
         val clearConversationAssetsLocally = mock<ClearConversationAssetsLocallyUseCase>(mode = MockMode.autoUnit)
 
-        suspend fun withClearConversationContent(isSuccessFull: Boolean) = apply {
+        init {
+            withClearConversationContent(true)
+            withCurrentClientId(true)
+            withMessageSending(true)
+            withClearConversationAssetsLocally(true)
+            everySuspend { selfConversationIdProvider() } returns Either.Right(listOf(selfConversationId))
+        }
+
+        fun withClearConversationContent(isSuccessFull: Boolean) = apply {
             everySuspend {
                 conversationRepository.clearContent(any())
             } returns (if (isSuccessFull) Either.Right(Unit) else Either.Left(CoreFailure.Unknown(Throwable("an error"))))
         }
 
-        suspend fun withClearConversationAssetsLocally(isSuccessFull: Boolean) = apply {
+        fun withClearConversationAssetsLocally(isSuccessFull: Boolean) = apply {
             everySuspend {
                 clearConversationAssetsLocally(any())
             } returns (if (isSuccessFull) Either.Right(Unit) else Either.Left(CoreFailure.Unknown(Throwable("an error"))))
         }
 
-        suspend fun withCurrentClientId(isSuccessFull: Boolean) = apply {
+        fun withCurrentClientId(isSuccessFull: Boolean) = apply {
             everySuspend { currentClientIdProvider() }
                 .returns(
                     if (isSuccessFull) Either.Right(TestClient.CLIENT_ID)
@@ -182,16 +168,10 @@ class ClearConversationContentUseCaseTest {
                 )
         }
 
-        suspend fun withMessageSending(isSuccessFull: Boolean) = apply {
+        fun withMessageSending(isSuccessFull: Boolean) = apply {
             everySuspend {
                 messageSender.sendMessage(any(), any())
             } returns (if (isSuccessFull) Either.Right(Unit) else Either.Left(CoreFailure.Unknown(Throwable("an error"))))
-        }
-
-        suspend fun withSelfConversationIds(conversationIds: List<ConversationId>) = apply {
-            everySuspend {
-                selfConversationIdProvider.invoke()
-            } returns Either.Right(conversationIds)
         }
 
         fun arrange() = this to ClearConversationContentUseCaseImpl(

@@ -56,72 +56,34 @@ class SetUserHandleUseCaseTest {
 
     @Test
     fun givenValidHandleAndRepositorySuccess_whenSlowSyncIsCompleted_thenLocalDataUpdatedAndSuccessIsPropagated() = runTest {
-        val handle = "user_handle"
-        every {
-            validateHandleUseCase.invoke(any())
-        } returns ValidateUserHandleResult.Valid(handle)
-        everySuspend {
-            accountRepository.updateSelfHandle(handle)
-        } returns Either.Right(Unit)
-        everySuspend {
-            accountRepository.updateLocalSelfUserHandle(handle)
-        } returns Either.Right(Unit)
-        everySuspend {
-            syncManager.isSlowSyncOngoing()
-        } returns false
-        everySuspend {
-            syncManager.isSlowSyncCompleted()
-        } returns true
+        arrange()
+        everySuspend { accountRepository.updateLocalSelfUserHandle(HANDLE) } returns Either.Right(Unit)
+        everySuspend { syncManager.isSlowSyncCompleted() } returns true
 
-        val actual = setUserHandleUseCase(handle)
+        val actual = setUserHandleUseCase(HANDLE)
 
         assertIs<SetUserHandleResult.Success>(actual)
 
-        verify(VerifyMode.exactly(1)) {
-            validateHandleUseCase.invoke(handle)
-        }
+        verifyHandleIsValidatedAndUpdatedRemotely()
         verifySuspend(VerifyMode.exactly(1)) {
-            accountRepository.updateSelfHandle(handle)
-        }
-        verifySuspend(VerifyMode.exactly(1)) {
-            accountRepository.updateLocalSelfUserHandle(handle)
+            accountRepository.updateLocalSelfUserHandle(HANDLE)
         }
     }
 
     @Test
     fun givenValidHandleAndRepositorySuccess_whenSlowSyncIsOngoing_thenLocalDataUpdatedAfterSlowSyncAndSuccessIsPropagated() = runTest {
-        val handle = "user_handle"
-        every {
-            validateHandleUseCase.invoke(any())
-        } returns ValidateUserHandleResult.Valid(handle)
-        everySuspend {
-            accountRepository.updateSelfHandle(handle)
-        } returns Either.Right(Unit)
-        everySuspend {
-            accountRepository.updateLocalSelfUserHandle(handle)
-        } returns Either.Right(Unit)
-        everySuspend {
-            syncManager.isSlowSyncOngoing()
-        } returns true
-        everySuspend {
-            syncManager.isSlowSyncCompleted()
-        } returns true
-        everySuspend {
-            syncManager.waitUntilLive()
-        } returns Unit
+        arrange(isSlowSyncOngoing = true)
+        everySuspend { accountRepository.updateLocalSelfUserHandle(HANDLE) } returns Either.Right(Unit)
+        everySuspend { syncManager.isSlowSyncCompleted() } returns true
+        everySuspend { syncManager.waitUntilLive() } returns Unit
 
-        val actual = setUserHandleUseCase(handle)
+        val actual = setUserHandleUseCase(HANDLE)
 
         assertIs<SetUserHandleResult.Success>(actual)
 
-        verify(VerifyMode.exactly(1)) {
-            validateHandleUseCase.invoke(handle)
-        }
+        verifyHandleIsValidatedAndUpdatedRemotely()
         verifySuspend(VerifyMode.exactly(1)) {
-            accountRepository.updateSelfHandle(handle)
-        }
-        verifySuspend(VerifyMode.exactly(1)) {
-            accountRepository.updateLocalSelfUserHandle(handle)
+            accountRepository.updateLocalSelfUserHandle(HANDLE)
         }
         verifySuspend(VerifyMode.exactly(1)) {
             syncManager.waitUntilLive()
@@ -130,54 +92,29 @@ class SetUserHandleUseCaseTest {
 
     @Test
     fun givenValidHandleAndRepositorySuccess_whenSlowSyncIsNotStarted_thenLocalDataNotUpdatedAndSuccessIsPropagated() = runTest {
-        val handle = "user_handle"
-        every {
-            validateHandleUseCase.invoke(any())
-        } returns ValidateUserHandleResult.Valid(handle)
-        everySuspend {
-            accountRepository.updateSelfHandle(handle)
-        } returns Either.Right(Unit)
-        everySuspend {
-            syncManager.isSlowSyncOngoing()
-        } returns false
-        everySuspend {
-            syncManager.isSlowSyncCompleted()
-        } returns false
+        arrange()
+        everySuspend { syncManager.isSlowSyncCompleted() } returns false
 
-        val actual = setUserHandleUseCase(handle)
+        val actual = setUserHandleUseCase(HANDLE)
 
         assertIs<SetUserHandleResult.Success>(actual)
 
-        verify(VerifyMode.exactly(1)) {
-            validateHandleUseCase.invoke(handle)
-        }
-        verifySuspend(VerifyMode.exactly(1)) {
-            accountRepository.updateSelfHandle(handle)
-        }
+        verifyHandleIsValidatedAndUpdatedRemotely()
         verifySuspend(VerifyMode.not) {
-            accountRepository.updateLocalSelfUserHandle(handle)
+            accountRepository.updateLocalSelfUserHandle(HANDLE)
         }
     }
 
     @Test
     fun givenInvalid_thenInvalidHandleErrorIsPropagated() = runTest {
-        val handle = "user_handle"
+        arrange(validation = ValidateUserHandleResult.Invalid.InvalidCharacters("", listOf()))
 
-        every {
-
-            validateHandleUseCase.invoke(any())
-
-        } returns ValidateUserHandleResult.Invalid.InvalidCharacters("", listOf())
-        everySuspend {
-            syncManager.isSlowSyncOngoing()
-        } returns false
-
-        val actual = setUserHandleUseCase(handle)
+        val actual = setUserHandleUseCase(HANDLE)
 
         assertIs<SetUserHandleResult.Failure.InvalidHandle>(actual)
 
         verify(VerifyMode.exactly(1)) {
-            validateHandleUseCase.invoke(handle)
+            validateHandleUseCase.invoke(HANDLE)
         }
         verifySuspend(VerifyMode.not) {
             accountRepository.updateSelfHandle(any())
@@ -186,30 +123,16 @@ class SetUserHandleUseCaseTest {
 
     @Test
     fun givenValidHandleAndRepositoryFailWithGenericError_thenErrorIsPropagated() = runTest {
-        val handle = "user_handle"
         val expected = NetworkFailure.ServerMiscommunication(TestNetworkException.generic)
-        every {
-            validateHandleUseCase.invoke(any())
-        } returns ValidateUserHandleResult.Valid(handle)
-        everySuspend {
-            accountRepository.updateSelfHandle(handle)
-        } returns Either.Left(expected)
-        everySuspend {
-            syncManager.isSlowSyncOngoing()
-        } returns false
+        arrange(updateResult = Either.Left(expected))
 
-        val actual = setUserHandleUseCase(handle)
+        val actual = setUserHandleUseCase(HANDLE)
 
         assertIs<SetUserHandleResult.Failure.Generic>(actual)
         assertIs<NetworkFailure.ServerMiscommunication>(actual.error)
         assertEquals(expected.kaliumException, actual.error.kaliumException)
 
-        verify(VerifyMode.exactly(1)) {
-            validateHandleUseCase.invoke(handle)
-        }
-        verifySuspend(VerifyMode.exactly(1)) {
-            accountRepository.updateSelfHandle(handle)
-        }
+        verifyHandleIsValidatedAndUpdatedRemotely()
     }
 
     @Test
@@ -221,29 +144,37 @@ class SetUserHandleUseCaseTest {
         testErrors(TestNetworkException.handleExists, SetUserHandleResult.Failure.HandleExists)
 
     private fun testErrors(kaliumException: KaliumException, expectedError: SetUserHandleResult.Failure) = runTest {
-        val handle = "user_handle"
         val error = NetworkFailure.ServerMiscommunication(kaliumException)
-        every {
-            validateHandleUseCase.invoke(any())
-        } returns ValidateUserHandleResult.Valid(handle)
-        everySuspend {
-            accountRepository.updateSelfHandle(handle)
-        } returns Either.Left(error)
-        everySuspend {
-            syncManager.isSlowSyncOngoing()
-        } returns false
+        arrange(updateResult = Either.Left(error))
 
-        val actual = setUserHandleUseCase(handle)
+        val actual = setUserHandleUseCase(HANDLE)
 
         assertIs<SetUserHandleResult.Failure>(actual)
         assertEquals(expectedError, actual)
 
+        verifyHandleIsValidatedAndUpdatedRemotely()
+    }
+
+    private fun arrange(
+        validation: ValidateUserHandleResult = ValidateUserHandleResult.Valid(HANDLE),
+        updateResult: Either<NetworkFailure, Unit> = Either.Right(Unit),
+        isSlowSyncOngoing: Boolean = false
+    ) {
+        every { validateHandleUseCase.invoke(any()) } returns validation
+        everySuspend { accountRepository.updateSelfHandle(HANDLE) } returns updateResult
+        everySuspend { syncManager.isSlowSyncOngoing() } returns isSlowSyncOngoing
+    }
+
+    private fun verifyHandleIsValidatedAndUpdatedRemotely() {
         verify(VerifyMode.exactly(1)) {
-            validateHandleUseCase.invoke(handle)
+            validateHandleUseCase.invoke(HANDLE)
         }
         verifySuspend(VerifyMode.exactly(1)) {
-            accountRepository.updateSelfHandle(handle)
+            accountRepository.updateSelfHandle(HANDLE)
         }
     }
 
+    private companion object {
+        const val HANDLE = "user_handle"
+    }
 }

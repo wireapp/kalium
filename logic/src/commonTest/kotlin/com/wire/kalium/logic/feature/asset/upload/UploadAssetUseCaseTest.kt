@@ -23,13 +23,11 @@ import com.wire.kalium.common.error.StorageFailure
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.functional.left
 import com.wire.kalium.common.functional.right
-import com.wire.kalium.cryptography.utils.AES256Key
 import com.wire.kalium.cryptography.utils.SHA256Key
 import com.wire.kalium.logic.data.asset.AssetRepository
 import com.wire.kalium.logic.data.asset.AssetTransferStatus
 import com.wire.kalium.logic.data.asset.FetchedAssetData
 import com.wire.kalium.logic.data.asset.UploadedAssetId
-import com.wire.kalium.logic.data.id.QualifiedID
 import com.wire.kalium.logic.data.message.AssetContent
 import com.wire.kalium.logic.data.message.MessageContent
 import com.wire.kalium.logic.data.message.MessageEncryptionAlgorithm
@@ -38,6 +36,7 @@ import com.wire.kalium.logic.feature.asset.AudioNormalizedLoudnessBuilderMock
 import com.wire.kalium.logic.feature.asset.UpdateAssetMessageTransferStatusUseCase
 import com.wire.kalium.logic.feature.asset.UpdateAudioMessageNormalizedLoudnessUseCase
 import com.wire.kalium.logic.feature.asset.UpdateTransferStatusResult
+import com.wire.kalium.logic.feature.asset.upload.ScheduleNewAssetMessageUseCaseTest.Companion.uploadMetadata
 import com.wire.kalium.logic.framework.TestMessage.assetMessage
 import com.wire.kalium.logic.test_util.TestKaliumDispatcher
 import com.wire.kalium.messaging.sending.MessageSendFailureHandler
@@ -111,83 +110,39 @@ class UploadAssetUseCaseTest {
     }
 
     @Test
-    fun givenAValidMessage_whenUploadStarts_thenTransferStatusUpdatedCorrectly() = runTest(testDispatcher.default) {
+    fun givenAValidMessage_whenUploadSucceeds_thenPersistBeforeRemovingLocalFileAndSending() = runTest(testDispatcher.default) {
         val (arrangement, uploadAsset) = Arrangement().arrange {
             withUploadSuccess()
         }
 
         uploadAsset(assetMessage(), uploadMetadata)
 
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.updateAssetMessageTransferStatus(
-                transferStatus = AssetTransferStatus.UPLOAD_IN_PROGRESS,
-                conversationId = any(),
-                messageId = any()
-            )
-        }
-    }
-
-    @Test
-    fun givenAValidMessage_whenUploadSucceeds_thenTransferStatusUpdatedCorrectly() = runTest(testDispatcher.default) {
-        val (arrangement, uploadAsset) = Arrangement().arrange {
-            withUploadSuccess()
-        }
-
-        uploadAsset(assetMessage(), uploadMetadata)
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.updateAssetMessageTransferStatus(
-                transferStatus = AssetTransferStatus.UPLOADED,
-                conversationId = any(),
-                messageId = any()
-            )
-        }
-    }
-
-    @Test
-    fun givenAValidMessage_whenUploadSucceeds_thenLocalFileIsRemoved() = runTest(testDispatcher.default) {
-        val (arrangement, uploadAsset) = Arrangement().arrange {
-            withUploadSuccess()
-        }
-
-        uploadAsset(assetMessage(), uploadMetadata)
-
-        verifySuspend(VerifyMode.exactly(1)) {
+        verifySuspend(VerifyMode.exhaustiveOrder) {
+            arrangement.updateAssetMessageTransferStatus(AssetTransferStatus.UPLOAD_IN_PROGRESS, any(), any())
+            arrangement.assetDataSource.uploadAndPersistPrivateAsset(any(), any(), any(), any(), any(), any(), any(), any())
+            arrangement.persistMessage(any())
             arrangement.assetDataSource.deleteAssetLocally(any())
+            arrangement.updateAssetMessageTransferStatus(AssetTransferStatus.UPLOADED, any(), any())
+            arrangement.messageSender.sendMessage(any(), any())
         }
     }
 
     @Test
-    fun givenPersistingUpdatedMessageFails_whenUploadSucceeds_thenLocalFileIsNotRemoved() = runTest(testDispatcher.default) {
-        val (arrangement, uploadAsset) = Arrangement().arrange {
-            withUploadSuccess()
-            withPersistMessageFailure()
+    fun givenPersistingUpdatedMessageFails_whenUploadSucceeds_thenReturnFailureAndKeepLocalFileAndStatus() =
+        runTest(testDispatcher.default) {
+            val (arrangement, uploadAsset) = Arrangement().arrange {
+                withUploadSuccess()
+                withPersistMessageFailure()
+            }
+
+            val result = uploadAsset(assetMessage(), uploadMetadata)
+
+            assertEquals(CoreFailure.Unknown(null).left(), result)
+            verifySuspend(VerifyMode.not) {
+                arrangement.assetDataSource.deleteAssetLocally(any())
+                arrangement.updateAssetMessageTransferStatus(AssetTransferStatus.UPLOADED, any(), any())
+            }
         }
-
-        uploadAsset(assetMessage(), uploadMetadata)
-
-        verifySuspend(VerifyMode.not) {
-            arrangement.assetDataSource.deleteAssetLocally(any())
-        }
-    }
-
-    @Test
-    fun givenPersistingUpdatedMessageFails_whenUploadSucceeds_thenUploadedStatusIsNotSet() = runTest(testDispatcher.default) {
-        val (arrangement, uploadAsset) = Arrangement().arrange {
-            withUploadSuccess()
-            withPersistMessageFailure()
-        }
-
-        uploadAsset(assetMessage(), uploadMetadata)
-
-        verifySuspend(VerifyMode.not) {
-            arrangement.updateAssetMessageTransferStatus(
-                transferStatus = AssetTransferStatus.UPLOADED,
-                conversationId = any(),
-                messageId = any()
-            )
-        }
-    }
 
     @Test
     fun givenAValidMessage_whenUploadFails_thenTransferStatusUpdatedCorrectly() = runTest(testDispatcher.default) {
@@ -217,32 +172,6 @@ class UploadAssetUseCaseTest {
 
         verifySuspend(VerifyMode.exactly(1)) {
             arrangement.messageSendFailureHandler.handleFailureAndUpdateMessageStatus(any(), any(), any(), any(), false)
-        }
-    }
-
-    @Test
-    fun givenAValidMessage_whenUploadSucceeds_thenAssetMessageIsPersisted() = runTest(testDispatcher.default) {
-        val (arrangement, uploadAsset) = Arrangement().arrange {
-            withUploadSuccess()
-        }
-
-        uploadAsset(assetMessage(), uploadMetadata)
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.persistMessage(any())
-        }
-    }
-
-    @Test
-    fun givenAValidMessage_whenUploadSucceeds_thenAssetMessageIsSent() = runTest(testDispatcher.default) {
-        val (arrangement, uploadAsset) = Arrangement().arrange {
-            withUploadSuccess()
-        }
-
-        uploadAsset(assetMessage(), uploadMetadata)
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.messageSender.sendMessage(any(), any())
         }
     }
 
@@ -319,39 +248,13 @@ class UploadAssetUseCaseTest {
     }
 
     @Test
-    fun givenPersistingUpdatedMessageFails_whenUploadSucceeds_thenReturnPersistenceFailure() = runTest(testDispatcher.default) {
-        val (_, uploadAsset) = Arrangement().arrange {
-            withUploadSuccess()
-            withPersistMessageFailure()
-        }
-        assertEquals(CoreFailure.Unknown(null).left(), uploadAsset(assetMessage(), uploadMetadata))
-
-    }
-
-    @Test
     fun previewFailureStillPersistsAndSendsVideoWithoutPreview() = runTest(testDispatcher.default) {
         val (arrangement, uploadAsset) = Arrangement().arrange {
             withUploadSuccess()
             everySuspend { assetDataSource.fetchPreviewAsset(any()) } returns
                 Either.Left(StorageFailure.DataNotFound)
         }
-        val preview = AssetContent.Preview(
-            "image/jpeg",
-            1024,
-            512,
-            288,
-            AssetContent.RemoteData(
-                ByteArray(32) {
-                1
-            },
-                byteArrayOf(),
-                "temp-preview",
-                null,
-                "",
-                MessageEncryptionAlgorithm.AES_CBC
-            ),
-        )
-        uploadAsset(assetMessage(), uploadMetadata.copy(mimeType = "video/mp4", preview = preview))
+        uploadAsset(assetMessage(), videoWithPreview)
         verifySuspend(VerifyMode.exactly(1)) {
             arrangement.persistMessage(
                 matches {
@@ -381,23 +284,7 @@ class UploadAssetUseCaseTest {
             } returns
                 Either.Right(uploadedPreview to previewHash)
         }
-        val preview = AssetContent.Preview(
-            "image/jpeg",
-            1024,
-            512,
-            288,
-            AssetContent.RemoteData(
-                ByteArray(32) {
-                1
-            },
-                byteArrayOf(),
-                "temp-preview",
-                null,
-                "",
-                MessageEncryptionAlgorithm.AES_CBC
-            ),
-        )
-        uploadAsset(assetMessage(), uploadMetadata.copy(mimeType = "video/mp4", preview = preview))
+        uploadAsset(assetMessage(), videoWithPreview)
         verifySuspend(VerifyMode.exactly(1)) {
             arrangement.persistMessage(
                 matches {
@@ -425,23 +312,7 @@ class UploadAssetUseCaseTest {
                 awaitCancellation()
             }
         }
-        val preview = AssetContent.Preview(
-            "image/jpeg",
-            1024,
-            512,
-            288,
-            AssetContent.RemoteData(
-                ByteArray(32) {
-                1
-            },
-                byteArrayOf(),
-                "temp-preview",
-                null,
-                "",
-                MessageEncryptionAlgorithm.AES_CBC
-            ),
-        )
-        val upload = launch { uploadAsset(assetMessage(), uploadMetadata.copy(mimeType = "video/mp4", preview = preview)) }
+        val upload = launch { uploadAsset(assetMessage(), videoWithPreview) }
         previewUploadStarted.await()
         upload.cancelAndJoin()
 
@@ -568,19 +439,12 @@ class UploadAssetUseCaseTest {
 
     private companion object {
         val testDispatcher = TestKaliumDispatcher
-        private val uploadMetadata = UploadAssetMessageMetadata(
-            conversationId = QualifiedID("some-id", "some-domain"),
-            mimeType = "",
-            assetId = UploadedAssetId("some-asset-id", "some-domain"),
-            assetDataPath = "/some/path/to/asset".toPath(),
-            assetDataSize = 1L,
-            assetName = "",
-            assetWidth = null,
-            assetHeight = null,
-            otrKey = AES256Key(byteArrayOf()),
-            sha256Key = SHA256Key(byteArrayOf()),
-            audioLengthInMs = 0L,
-            audioNormalizedLoudness = null
+        private val videoWithPreview = uploadMetadata.copy(
+            mimeType = "video/mp4",
+            preview = AssetContent.Preview(
+                "image/jpeg", 1024, 512, 288,
+                AssetContent.RemoteData(ByteArray(32) { 1 }, byteArrayOf(), "temp-preview", null, "", MessageEncryptionAlgorithm.AES_CBC),
+            ),
         )
     }
 }

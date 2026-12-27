@@ -20,7 +20,6 @@ package com.wire.kalium.logic.feature.client
 
 import com.wire.kalium.common.error.NetworkFailure
 import com.wire.kalium.logic.data.client.ClientRepository
-import com.wire.kalium.logic.data.conversation.ClientId
 import com.wire.kalium.logic.data.id.CurrentClientIdProvider
 import com.wire.kalium.logic.framework.TestClient
 import com.wire.kalium.common.functional.Either
@@ -55,17 +54,6 @@ class SelfClientsUseCaseTest {
     }
 
     @Test
-    fun givenSelfListOfClientsSuccess_thenTheSuccessPropagated() = runTest {
-        val expected = CLIENTS_LIST
-        everySuspend {
-            clientRepository.selfListOfClients()
-        } returns Either.Right(expected)
-
-        val actual = fetchSelfClientsFromRemoteUseCase.invoke()
-        assertIs<SelfClientsResult.Success>(actual)
-    }
-
-    @Test
     fun givenSelfListOfClientsSuccess_whenGettingListOfSelfClients_thenTheListIsSortedReverseChronologically() = runTest {
         val list = listOf(
             CLIENT.copy(registrationTime = Instant.parse("2021-05-12T10:52:02.671Z")),
@@ -93,10 +81,6 @@ class SelfClientsUseCaseTest {
 
     private companion object {
         val CLIENT = TestClient.CLIENT
-        val CLIENTS_LIST = listOf(
-            CLIENT.copy(id = ClientId(value = "client_id_1")),
-            CLIENT.copy(id = ClientId(value = "client_id_2"))
-        )
     }
 
 }

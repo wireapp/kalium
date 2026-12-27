@@ -21,9 +21,7 @@ import com.wire.kalium.common.error.StorageFailure
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.logic.data.app.AppDetails
 import com.wire.kalium.logic.data.app.AppRepository
-import com.wire.kalium.logic.data.id.QualifiedID
-import com.wire.kalium.logic.data.service.ServiceDetails
-import com.wire.kalium.logic.data.service.ServiceId
+import com.wire.kalium.logic.data.app.TestApp
 
 import dev.mokkery.answering.returns
 import dev.mokkery.mock
@@ -34,7 +32,6 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.uuid.Uuid
 
 class SearchAppsByNameUseCaseTest {
 
@@ -43,7 +40,7 @@ class SearchAppsByNameUseCaseTest {
         // given
         val query = "random query"
         val expected = listOf(
-            Arrangement.serviceDetails
+            TestApp.SERVICE_DETAILS
         )
 
         val (_, searchAppsByName) = Arrangement()
@@ -51,7 +48,7 @@ class SearchAppsByNameUseCaseTest {
                 query,
                 flowOf(
                     Either.Right(
-                        listOf(Arrangement.appDetails)
+                        listOf(TestApp.DETAILS)
                     )
                 )
             )
@@ -114,39 +111,5 @@ class SearchAppsByNameUseCaseTest {
         }
 
         fun arrange() = this to useCase
-
-        companion object {
-            val APP_ID = QualifiedID(
-                value = Uuid.random().toString(),
-                domain = "wire.com"
-            )
-            const val APP_NAME = "App Name"
-            const val APP_DESCRIPTION = "App Description"
-            const val APP_CATEGORY = "DEVELOPER"
-
-            val appDetails = AppDetails(
-                id = APP_ID,
-                name = APP_NAME,
-                description = APP_DESCRIPTION,
-                category = APP_CATEGORY,
-                previewAssetId = null,
-                completeAssetId = null
-            )
-
-            val serviceDetails = ServiceDetails(
-                id = ServiceId(
-                    id = APP_ID.value,
-                    provider = APP_ID.domain
-                ),
-                name = APP_NAME,
-                description = APP_DESCRIPTION,
-                category = APP_CATEGORY,
-                summary = "",
-                enabled = true,
-                tags = emptyList(),
-                previewAssetId = null,
-                completeAssetId = null
-            )
-        }
     }
 }

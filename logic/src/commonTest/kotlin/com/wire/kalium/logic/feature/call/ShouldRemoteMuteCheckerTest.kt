@@ -20,89 +20,38 @@ package com.wire.kalium.logic.feature.call
 import com.wire.kalium.logic.data.message.MessageContent
 import com.wire.kalium.logic.data.user.UserId
 import kotlin.test.Test
-import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class ShouldRemoteMuteCheckerTest {
 
     @Test
     fun givenSenderIsNotAdmin_whenChecking_thenReturnFalse() {
-        val (_, checker) = Arrangement()
-            .arrange()
-
-        val shouldRemoteMute = checker.check(
-            isSenderAdmin = false,
-            selfUserId = SELF_USER_ID,
-            selfClientId = SELF_CLIENT_ID,
-            targets = null
-        )
-
-        assertEquals(false, shouldRemoteMute)
+        assertFalse(check(isSenderAdmin = false, targets = targetsWithCurrentUserAndCurrentClient))
     }
 
     @Test
     fun givenNullTargets_whenChecking_thenReturnFalse() {
-        val (_, checker) = Arrangement()
-            .arrange()
-
-        val shouldRemoteMute = checker.check(
-            isSenderAdmin = true,
-            selfUserId = SELF_USER_ID,
-            selfClientId = SELF_CLIENT_ID,
-            targets = null
-        )
-
-        assertEquals(false, shouldRemoteMute)
+        assertFalse(check(isSenderAdmin = true, targets = null))
     }
 
     @Test
     fun givenTargetsDoNotContainCurrentUserId_whenChecking_thenReturnFalse() {
-        val (_, checker) = Arrangement()
-            .arrange()
-
-        val shouldRemoteMute = checker.check(
-            isSenderAdmin = true,
-            selfUserId = SELF_USER_ID,
-            selfClientId = SELF_CLIENT_ID,
-            targets = targetsWithoutCurrentUser
-        )
-
-        assertEquals(false, shouldRemoteMute)
+        assertFalse(check(isSenderAdmin = true, targets = targetsWithoutCurrentUser))
     }
 
     @Test
     fun givenTargetsContainCurrentUserIdButDoNotContainCurrentClientId_whenChecking_thenReturnFalse() {
-        val (_, checker) = Arrangement()
-            .arrange()
-
-        val shouldRemoteMute = checker.check(
-            isSenderAdmin = true,
-            selfUserId = SELF_USER_ID,
-            selfClientId = SELF_CLIENT_ID,
-            targets = targetsWithCurrentUserButDifferentClient
-        )
-
-        assertEquals(false, shouldRemoteMute)
+        assertFalse(check(isSenderAdmin = true, targets = targetsWithCurrentUserButDifferentClient))
     }
 
     @Test
     fun givenTargetsContainCurrentUserIdAndCurrentClientId_whenChecking_thenReturnTrue() {
-        val (_, checker) = Arrangement()
-            .arrange()
-
-        val shouldRemoteMute = checker.check(
-            isSenderAdmin = true,
-            selfUserId = SELF_USER_ID,
-            selfClientId = SELF_CLIENT_ID,
-            targets = targetsWithCurrentUserAndCurrentClient
-        )
-
-        assertEquals(true, shouldRemoteMute)
+        assertTrue(check(isSenderAdmin = true, targets = targetsWithCurrentUserAndCurrentClient))
     }
 
-    internal class Arrangement {
-
-        fun arrange() = this to ShouldRemoteMuteCheckerImpl()
-    }
+    private fun check(isSenderAdmin: Boolean, targets: MessageContent.Calling.Targets?): Boolean =
+        ShouldRemoteMuteCheckerImpl().check(isSenderAdmin, SELF_USER_ID, SELF_CLIENT_ID, targets)
 
     companion object {
         private val SELF_USER_ID = UserId("selfUserId", "domain")

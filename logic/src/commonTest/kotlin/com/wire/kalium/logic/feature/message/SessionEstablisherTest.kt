@@ -60,6 +60,18 @@ class SessionEstablisherTest {
 
         sessionEstablisher.prepareRecipientsForNewOutgoingMessage(arrangement.proteusContext, listOf(TEST_RECIPIENT_1))
             .shouldSucceed()
+
+        verifySuspend(VerifyMode.exactly(1)) {
+            arrangement.proteusContext.doesSessionExist(
+                CryptoSessionId(
+                    CryptoUserID(TEST_USER_ID_1.value, TEST_USER_ID_1.domain),
+                    CryptoClientId(TEST_CLIENT_ID_1.value)
+                )
+            )
+        }
+        verifySuspend(VerifyMode.not) {
+            arrangement.preKeyRepository.establishSessions(any(), any())
+        }
     }
 
     @Test
@@ -75,37 +87,6 @@ class SessionEstablisherTest {
                 assertIs<ProteusFailure>(it)
                 assertEquals(exception, it.proteusException)
             }
-    }
-
-    @Test
-    fun givenAllSessionsAreEstablishedAlready_whenPreparingSessions_thenPreKeyRepositoryShouldNotBeCalled() = runTest {
-        val (arrangement, sessionEstablisher) = Arrangement()
-            .withDoesSessionExist(true)
-            .arrange {}
-
-        sessionEstablisher.prepareRecipientsForNewOutgoingMessage(arrangement.proteusContext, listOf(TEST_RECIPIENT_1))
-
-        verifySuspend(VerifyMode.not) {
-            arrangement.preKeyRepository.establishSessions(any(), any())
-        }
-    }
-
-    @Test
-    fun givenARecipient_whenPreparingSessions_thenProteusClientShouldCheckIfSessionExists() = runTest {
-        val (arrangement, sessionEstablisher) = Arrangement()
-            .withDoesSessionExist(true)
-            .arrange {}
-
-        sessionEstablisher.prepareRecipientsForNewOutgoingMessage(arrangement.proteusContext, listOf(TEST_RECIPIENT_1))
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.proteusContext.doesSessionExist(
-                CryptoSessionId(
-                        CryptoUserID(TEST_USER_ID_1.value, TEST_USER_ID_1.domain),
-                        CryptoClientId(TEST_CLIENT_ID_1.value)
-                    )
-            )
-        }
     }
 
     @Test

@@ -115,7 +115,7 @@ class UpdateConversationReadDateUseCaseTest {
     }
 
     @Test
-    fun givenProvidedTimeIsNewerThanPersistedLastReadForConversation_whenWorking_thenShouldTryToSendReceipts() = runTest {
+    fun givenProvidedTimeIsNewerThanPersistedLastRead_whenWorking_thenShouldSendReceiptsAndUpdateLastReadEverywhere() = runTest {
         val persistedLastRead = Clock.System.now()
         val newLastRead = persistedLastRead + 1.seconds
         val conversationId = MockConversation.CONVERSATION.id
@@ -128,35 +128,9 @@ class UpdateConversationReadDateUseCaseTest {
         verifySuspend(VerifyMode.exactly(1)) {
             arrangement.sendConfirmation(conversationId, persistedLastRead, newLastRead)
         }
-    }
-
-    @Test
-    fun givenProvidedTimeIsNewerThanPersistedLastReadForConversation_whenWorking_thenShouldUpdateLastReadLocally() = runTest {
-        val persistedLastRead = Clock.System.now()
-        val newLastRead = persistedLastRead + 1.seconds
-        val conversationId = MockConversation.CONVERSATION.id
-        val (arrangement, updateConversationReadDateUseCase) = arrange {
-            withLastReadDateReturning(conversationId, persistedLastRead)
-        }
-
-        updateConversationReadDateUseCase(conversationId, newLastRead)
-
         verifySuspend(VerifyMode.exactly(1)) {
             arrangement.conversationRepository.updateConversationReadDate(conversationId, newLastRead)
         }
-    }
-
-    @Test
-    fun givenProvidedTimeIsNewerThanPersistedLastReadForConversation_whenWorking_thenShouldUpdateLastReadForOtherSelfClients() = runTest {
-        val persistedLastRead = Clock.System.now()
-        val newLastRead = persistedLastRead + 1.seconds
-        val conversationId = MockConversation.CONVERSATION.id
-        val (arrangement, updateConversationReadDateUseCase) = arrange {
-            withLastReadDateReturning(conversationId, persistedLastRead)
-        }
-
-        updateConversationReadDateUseCase(conversationId, newLastRead)
-
         verifySuspend(VerifyMode.exactly(1)) {
             arrangement.messageSender.sendMessage(
                 message = matches { message ->

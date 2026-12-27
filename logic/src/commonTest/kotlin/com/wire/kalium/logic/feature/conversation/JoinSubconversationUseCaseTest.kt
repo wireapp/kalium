@@ -79,7 +79,7 @@ class JoinSubconversationUseCaseTest {
         }
 
     @Test
-    fun givenEpochIsNonZero_whenInvokingUseCase_ThenJoinExistingGroup() =
+    fun givenEpochIsNonZero_whenInvokingUseCase_ThenJoinExistingGroupAndPersistSubconversation() =
         runTest {
             val (arrangement, joinSubconversationUseCase) = Arrangement()
                 .withFetchingSubconversationDetails(Arrangement.SUBCONVERSATION_RESPONSE_WITH_NON_ZERO_EPOCH)
@@ -94,18 +94,6 @@ class JoinSubconversationUseCaseTest {
                     any(), GroupID(Arrangement.SUBCONVERSATION_RESPONSE_WITH_NON_ZERO_EPOCH.groupId), any()
                 )
             }
-        }
-
-    @Test
-    fun givenJoiningSubconversation_whenInvokingUseCase_ThenSubconversationIsPersisted() =
-        runTest {
-            val (arrangement, joinSubconversationUseCase) = Arrangement()
-                .withFetchingSubconversationDetails(Arrangement.SUBCONVERSATION_RESPONSE_WITH_NON_ZERO_EPOCH)
-                .withFetchingSubconversationGroupInfoSuccessful()
-                .withJoinByExternalCommitSuccessful()
-                .arrange()
-
-            joinSubconversationUseCase(Arrangement.CONVERSATION_ID, Arrangement.SUBCONVERSATION_ID).shouldSucceed()
 
             verifySuspend(VerifyMode.exactly(1)) {
                 arrangement.subconversationRepository.insertSubconversation(

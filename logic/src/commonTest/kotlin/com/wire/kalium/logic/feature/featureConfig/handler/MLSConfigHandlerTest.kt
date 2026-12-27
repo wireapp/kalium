@@ -25,7 +25,6 @@ import com.wire.kalium.logic.data.mls.CipherSuite
 import com.wire.kalium.logic.data.mls.SupportedCipherSuite
 import com.wire.kalium.logic.data.user.SupportedProtocol
 import com.wire.kalium.logic.feature.user.UpdateSupportedProtocolsAndResolveOneOnOnesUseCase
-import com.wire.kalium.logic.framework.TestUser
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.functional.right
 import com.wire.kalium.logic.util.arrangement.provider.CryptoTransactionProviderArrangement
@@ -44,12 +43,7 @@ import kotlin.test.Test
 class MLSConfigHandlerTest {
     @Test
     fun givenMlsIsEnabledAndMlsIsDefaultProtocol_whenSyncing_thenSetMlsAsDefault() = runTest {
-        val (arrangement, handler) = arrange {
-            withGetSupportedProtocolsReturning(Either.Right(setOf(SupportedProtocol.PROTEUS)))
-            withSetSupportedProtocolsSuccessful()
-            withSetDefaultProtocolSuccessful()
-            withSetMLSEnabledSuccessful()
-        }
+        val (arrangement, handler) = arrange()
 
         handler.handle(
             MLS_CONFIG.copy(
@@ -65,12 +59,7 @@ class MLSConfigHandlerTest {
 
     @Test
     fun givenMlsIsEnabledAndProteusIsDefaultProtocol_whenSyncing_thenSetProteusAsDefault() = runTest {
-        val (arrangement, handler) = arrange {
-            withGetSupportedProtocolsReturning(Either.Right(setOf(SupportedProtocol.PROTEUS)))
-            withSetSupportedProtocolsSuccessful()
-            withSetDefaultProtocolSuccessful()
-            withSetMLSEnabledSuccessful()
-        }
+        val (arrangement, handler) = arrange()
 
         handler.handle(
             MLS_CONFIG.copy(
@@ -86,12 +75,7 @@ class MLSConfigHandlerTest {
 
     @Test
     fun givenMlsIsDisabledAndMlsIsDefaultProtocol_whenSyncing_thenSetProteusAsDefault() = runTest {
-        val (arrangement, handler) = arrange {
-            withGetSupportedProtocolsReturning(Either.Right(setOf(SupportedProtocol.PROTEUS)))
-            withSetSupportedProtocolsSuccessful()
-            withSetDefaultProtocolSuccessful()
-            withSetMLSEnabledSuccessful()
-        }
+        val (arrangement, handler) = arrange()
 
         handler.handle(
             MLS_CONFIG.copy(
@@ -106,35 +90,8 @@ class MLSConfigHandlerTest {
     }
 
     @Test
-    fun givenMlsIsEnabledAndMlsIsSupported_whenSyncing_thenSetMlsEnabled() = runTest {
-        val (arrangement, handler) = arrange {
-            withGetSupportedProtocolsReturning(Either.Right(setOf(SupportedProtocol.PROTEUS)))
-            withSetSupportedProtocolsSuccessful()
-            withSetDefaultProtocolSuccessful()
-            withSetMLSEnabledSuccessful()
-            withUpdateSupportedProtocolsAndResolveOneOnOnesSuccessful()
-        }
-
-        handler.handle(
-            MLS_CONFIG.copy(
-                status = Status.ENABLED,
-                supportedProtocols = setOf(SupportedProtocol.PROTEUS, SupportedProtocol.MLS)
-            ), duringSlowSync = false
-        )
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.userConfigRepository.setMLSEnabled(true)
-        }
-    }
-
-    @Test
     fun givenMlsIsDisabled_whenSyncing_thenSetMlsDisabled() = runTest {
-        val (arrangement, handler) = arrange {
-            withGetSupportedProtocolsReturning(Either.Right(setOf(SupportedProtocol.PROTEUS)))
-            withSetSupportedProtocolsSuccessful()
-            withSetDefaultProtocolSuccessful()
-            withSetMLSEnabledSuccessful()
-        }
+        val (arrangement, handler) = arrange()
 
         handler.handle(
             MLS_CONFIG.copy(
@@ -151,11 +108,7 @@ class MLSConfigHandlerTest {
     @Test
     fun givenSupportedProtocolsHasChangedInEvent_whenSyncing_thenUpdateSelfSupportedProtocols() = runTest {
         val (arrangement, handler) = arrange {
-            withGetSupportedProtocolsReturning(Either.Right(setOf(SupportedProtocol.PROTEUS)))
             withUpdateSupportedProtocolsAndResolveOneOnOnesSuccessful()
-            withSetSupportedProtocolsSuccessful()
-            withSetDefaultProtocolSuccessful()
-            withSetMLSEnabledSuccessful()
         }
 
         handler.handle(
@@ -168,16 +121,15 @@ class MLSConfigHandlerTest {
         verifySuspend(VerifyMode.exactly(1)) {
             arrangement.updateSupportedProtocolsAndResolveOneOnOnes.invoke(any(), true)
         }
+        verifySuspend(VerifyMode.exactly(1)) {
+            arrangement.userConfigRepository.setMLSEnabled(true)
+        }
     }
 
     @Test
     fun givenSupportedProtocolsHasChangedDuringSlowSync_whenSyncing_thenUpdateSelfSupportedProtocols() = runTest {
         val (arrangement, handler) = arrange {
-            withGetSupportedProtocolsReturning(Either.Right(setOf(SupportedProtocol.PROTEUS)))
             withUpdateSupportedProtocolsAndResolveOneOnOnesSuccessful()
-            withSetSupportedProtocolsSuccessful()
-            withSetDefaultProtocolSuccessful()
-            withSetMLSEnabledSuccessful()
         }
 
         handler.handle(
@@ -196,11 +148,7 @@ class MLSConfigHandlerTest {
     @Test
     fun givenSupportedProtocolsChangedWithTransactionContext_whenSyncing_thenUpdateProtocolsDirectlyWithoutNewTransaction() = runTest {
         val (arrangement, handler) = arrange {
-            withGetSupportedProtocolsReturning(Either.Right(setOf(SupportedProtocol.PROTEUS)))
             withUpdateSupportedProtocolsAndResolveOneOnOnesSuccessful()
-            withSetSupportedProtocolsSuccessful()
-            withSetDefaultProtocolSuccessful()
-            withSetMLSEnabledSuccessful()
         }
 
         handler.handle(
@@ -224,9 +172,6 @@ class MLSConfigHandlerTest {
     fun givenSupportedCipherSuiteIsNotNull_whenHandlling_thenStoreTheSupportedCipherSuite() = runTest {
         val (arrangement, handler) = arrange {
             withGetSupportedProtocolsReturning(setOf(SupportedProtocol.PROTEUS, SupportedProtocol.MLS).right())
-            withSetMLSEnabledSuccessful()
-            withSetDefaultProtocolSuccessful()
-            withSetSupportedProtocolsSuccessful()
             withSetSupportedCipherSuite(Unit.right())
         }
 
@@ -265,6 +210,10 @@ class MLSConfigHandlerTest {
 
         suspend fun arrange() = run {
             withTransactionReturning(Either.Right(Unit))
+            withGetSupportedProtocolsReturning(Either.Right(setOf(SupportedProtocol.PROTEUS)))
+            everySuspend { userConfigRepository.setSupportedProtocols(any()) } returns Either.Right(Unit)
+            everySuspend { userConfigRepository.setDefaultProtocol(any()) } returns Either.Right(Unit)
+            everySuspend { userConfigRepository.setMLSEnabled(any()) } returns Either.Right(Unit)
             runBlocking { block() }
             this@Arrangement to MLSConfigHandler(
                 userConfigRepository = userConfigRepository,
@@ -277,18 +226,6 @@ class MLSConfigHandlerTest {
             everySuspend { userConfigRepository.getSupportedProtocols() } returns result
         }
 
-        suspend fun withSetSupportedProtocolsSuccessful() {
-            everySuspend { userConfigRepository.setSupportedProtocols(any()) } returns Either.Right(Unit)
-        }
-
-        suspend fun withSetDefaultProtocolSuccessful() {
-            everySuspend { userConfigRepository.setDefaultProtocol(any()) } returns Either.Right(Unit)
-        }
-
-        suspend fun withSetMLSEnabledSuccessful() {
-            everySuspend { userConfigRepository.setMLSEnabled(any()) } returns Either.Right(Unit)
-        }
-
         suspend fun withSetSupportedCipherSuite(result: Either<StorageFailure, Unit>) {
             everySuspend { userConfigRepository.setSupportedCipherSuite(any()) } returns result
         }
@@ -299,9 +236,8 @@ class MLSConfigHandlerTest {
     }
 
     private companion object {
-        suspend fun arrange(configuration: suspend Arrangement.() -> Unit) = Arrangement(configuration).arrange()
+        suspend fun arrange(configuration: suspend Arrangement.() -> Unit = {}) = Arrangement(configuration).arrange()
 
-        val SELF_USER_ID = TestUser.USER_ID
         val MLS_CONFIG = MLSModel(
             defaultProtocol = SupportedProtocol.MLS,
             supportedProtocols = setOf(SupportedProtocol.PROTEUS),

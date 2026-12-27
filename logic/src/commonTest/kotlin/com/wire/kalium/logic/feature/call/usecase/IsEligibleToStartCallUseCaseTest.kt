@@ -54,114 +54,56 @@ internal class IsEligibleToStartCallUseCaseTest {
     @Test
     fun givenAnStorageErrorOccurred_whenVerifyingIfUserIsEligibleToStartGroupCallWithNoEstablishedCall_thenReturnUnavailable() =
         runTest(TestKaliumDispatcher.main) {
-            // given
-            everySuspend {
-                callRepository.establishedCallConversationId()
-            } returns (null)
+            val result = checkEligibility(establishedCall = null, STORAGE_ERROR, Conversation.Type.Group.Regular)
 
-            everySuspend {
-                userConfigRepository.isConferenceCallingEnabled()
-            } returns (Either.Left(StorageFailure.Generic(Throwable("error"))))
-
-            // when
-            val result = isEligibleToStartCall(
-                conversationId,
-                Conversation.Type.Group.Regular
-            )
-
-            // then
-            assertEquals(result, ConferenceCallingResult.Disabled.Unavailable)
+            assertEquals(ConferenceCallingResult.Disabled.Unavailable, result)
         }
 
     @Test
     fun givenAnStorageErrorOccurred_whenVerifyingIfUserIsEligibleToStartOneOnOneCallWithNoEstablishedCall_thenReturnEnabled() =
         runTest(TestKaliumDispatcher.main) {
-            // given
-            everySuspend {
-                callRepository.establishedCallConversationId()
-            } returns (null)
+            val result = checkEligibility(establishedCall = null, STORAGE_ERROR, Conversation.Type.OneOnOne)
 
-            everySuspend {
-                userConfigRepository.isConferenceCallingEnabled()
-            } returns (Either.Left(StorageFailure.Generic(Throwable("error"))))
-
-            // when
-            val result = isEligibleToStartCall(
-                conversationId,
-                Conversation.Type.OneOnOne
-            )
-
-            // then
-            assertEquals(result, ConferenceCallingResult.Enabled)
+            assertEquals(ConferenceCallingResult.Enabled, result)
         }
 
     @Test
     fun givenAnStorageErrorOccurred_whenVerifyingIfUserIsEligibleToStartGroupCallWithOtherEstablishedCall_thenReturnUnavailable() =
         runTest(TestKaliumDispatcher.main) {
-            // given
-            everySuspend {
-                callRepository.establishedCallConversationId()
-            } returns (establishedCallConversationId)
+            val result = checkEligibility(establishedCallConversationId, STORAGE_ERROR, Conversation.Type.Group.Regular)
 
-            everySuspend {
-                userConfigRepository.isConferenceCallingEnabled()
-            } returns (Either.Left(StorageFailure.Generic(Throwable("error"))))
-
-            // when
-            val result = isEligibleToStartCall(
-                conversationId,
-                Conversation.Type.Group.Regular
-            )
-
-            // then
-            assertEquals(result, ConferenceCallingResult.Disabled.Unavailable)
+            assertEquals(ConferenceCallingResult.Disabled.Unavailable, result)
         }
 
     @Test
     fun givenUserIsEligibleToStartCall_whenVerifyingIfUserIsEligibleToStartGroupCallWithOtherEstablishedCall_thenReturnOngoingCall() =
         runTest(TestKaliumDispatcher.main) {
-            // given
-            everySuspend {
-                callRepository.establishedCallConversationId()
-            } returns (establishedCallConversationId)
+            val result = checkEligibility(establishedCallConversationId, Either.Right(true), Conversation.Type.Group.Regular)
 
-            everySuspend {
-                userConfigRepository.isConferenceCallingEnabled()
-            } returns (Either.Right(true))
-
-            // when
-            val result = isEligibleToStartCall(
-                conversationId,
-                Conversation.Type.Group.Regular
-            )
-
-            // then
-            assertEquals(result, ConferenceCallingResult.Disabled.OngoingCall)
+            assertEquals(ConferenceCallingResult.Disabled.OngoingCall, result)
         }
 
     @Test
     fun givenUserIsEligibleToStartCall_whenVerifyingIfUserIsEligibleToStartGroupCallWithSameEstablishedCall_thenReturnEstablished() =
         runTest(TestKaliumDispatcher.main) {
-            // given
-            everySuspend {
-                callRepository.establishedCallConversationId()
-            } returns (conversationId)
+            val result = checkEligibility(conversationId, Either.Right(true), Conversation.Type.Group.Regular)
 
-            everySuspend {
-                userConfigRepository.isConferenceCallingEnabled()
-            } returns (Either.Right(true))
-
-            // when
-            val result = isEligibleToStartCall(
-                conversationId,
-                Conversation.Type.Group.Regular
-            )
-
-            // then
-            assertEquals(result, ConferenceCallingResult.Disabled.Established)
+            assertEquals(ConferenceCallingResult.Disabled.Established, result)
         }
 
+    private suspend fun checkEligibility(
+        establishedCall: ConversationId?,
+        isConferenceCallingEnabled: Either<StorageFailure, Boolean>,
+        conversationType: Conversation.Type
+    ): ConferenceCallingResult {
+        everySuspend { callRepository.establishedCallConversationId() } returns establishedCall
+        everySuspend { userConfigRepository.isConferenceCallingEnabled() } returns isConferenceCallingEnabled
+
+        return isEligibleToStartCall(conversationId, conversationType)
+    }
+
     private companion object {
+        val STORAGE_ERROR = Either.Left(StorageFailure.Generic(Throwable("error")))
         val conversationId = ConversationId(
             value = "convValue",
             domain = "convDomain"

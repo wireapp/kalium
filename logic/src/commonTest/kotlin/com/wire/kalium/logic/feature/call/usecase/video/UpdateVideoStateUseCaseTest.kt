@@ -20,76 +20,39 @@ package com.wire.kalium.logic.feature.call.usecase.video
 
 import com.wire.kalium.logic.data.call.CallRepository
 import com.wire.kalium.logic.data.call.VideoState
-import com.wire.kalium.logic.data.conversation.Conversation
 import com.wire.kalium.logic.data.id.ConversationId
-import com.wire.kalium.logic.data.call.Call
-import com.wire.kalium.logic.data.call.CallStatus
-import com.wire.kalium.logic.framework.TestCall
 import dev.mokkery.MockMode
-import dev.mokkery.answering.returns
-import dev.mokkery.verify.VerifyMode
-import dev.mokkery.everySuspend
+import dev.mokkery.matcher.any
 import dev.mokkery.mock
 import dev.mokkery.verify
-import kotlinx.coroutines.flow.flowOf
+import dev.mokkery.verify.VerifyMode
 import kotlinx.coroutines.test.runTest
-import kotlin.test.BeforeTest
 import kotlin.test.Test
 
 class UpdateVideoStateUseCaseTest {
 
-        private val callRepository = mock<CallRepository>(mode = MockMode.autoUnit)
-
-    private lateinit var updateVideoStateUseCase: UpdateVideoStateUseCase
-
-    @BeforeTest
-    fun setup() {
-        updateVideoStateUseCase = UpdateVideoStateUseCase(callRepository)
-    }
+    private val callRepository = mock<CallRepository>(mode = MockMode.autoUnit)
+    private val updateVideoStateUseCase = UpdateVideoStateUseCase(callRepository)
 
     @Test
-    fun givenAFlowOfEstablishedCallsThatContainsAnEstablishedCall_whenUseCaseInvoked_thenInvokeUpdateVideoState() = runTest {
-        val establishedCall = Call(
-            conversationId,
-            CallStatus.ESTABLISHED,
-            isMuted = true,
-            isCameraOn = true,
-            isCbrEnabled = false,
-            callerId = TestCall.CALLER_ID,
-            conversationName = "",
-            Conversation.Type.OneOnOne,
-            null,
-            null
-        )
-
-        everySuspend {
-            callRepository.establishedCallsFlow()
-        } returns (flowOf(listOf(establishedCall)))
-
-        updateVideoStateUseCase(conversationId, videoState)
+    fun givenStartedVideoState_whenUseCaseInvoked_thenInvokeUpdateVideoState() = runTest {
+        updateVideoStateUseCase(conversationId, VideoState.STARTED)
 
         verify(VerifyMode.exactly(1)) {
-            callRepository.updateIsCameraOnById(conversationId, isCameraOn)
+            callRepository.updateIsCameraOnById(conversationId, true)
         }
     }
 
     @Test
-    fun givenAFlowOfEstablishedCallsThatContainsNonEstablishedCall_whenUseCaseInvoked_thenDoNotInvokeUpdateVideoState() = runTest {
-        everySuspend {
-            callRepository.establishedCallsFlow()
-        } returns (flowOf(listOf()))
+    fun givenPausedVideoState_whenUseCaseInvoked_thenDoNotInvokeUpdateVideoState() = runTest {
+        updateVideoStateUseCase(conversationId, VideoState.PAUSED)
 
-        updateVideoStateUseCase(conversationId, videoState)
-
-        verify(VerifyMode.exactly(1)) {
-            callRepository.updateIsCameraOnById(conversationId, isCameraOn)
+        verify(VerifyMode.not) {
+            callRepository.updateIsCameraOnById(any(), any())
         }
     }
 
-    companion object {
-        private const val isCameraOn = true
-        private val videoState = VideoState.STARTED
-        private val conversationId = ConversationId("value", "domain")
+    private companion object {
+        val conversationId = ConversationId("value", "domain")
     }
-
 }

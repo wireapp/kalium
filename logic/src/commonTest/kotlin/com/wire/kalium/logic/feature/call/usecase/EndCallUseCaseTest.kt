@@ -23,10 +23,10 @@ import com.wire.kalium.logic.data.call.CallRepository
 import com.wire.kalium.logic.data.call.CallStatus
 import com.wire.kalium.logic.data.conversation.Conversation
 import com.wire.kalium.logic.data.id.ConversationId
-import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.feature.call.CallManager
 import com.wire.kalium.logic.feature.user.ShouldAskCallFeedbackUseCase
 import com.wire.kalium.logic.feature.user.ShouldAskCallFeedbackUseCaseResult
+import com.wire.kalium.logic.framework.TestCall
 import com.wire.kalium.logic.test_util.TestKaliumDispatcher
 import dev.mokkery.MockMode
 import dev.mokkery.answering.returns
@@ -73,75 +73,24 @@ class EndCallUseCaseTest {
     }
 
     @Test
-    fun givenStillOngoingCall_whenEndCallIsInvoked_thenUpdateStatusAndInvokeEndCallOnce() = runTest(TestKaliumDispatcher.main) {
-        val stillOngoingCall = call.copy(
-            status = CallStatus.STILL_ONGOING,
-            conversationType = Conversation.Type.Group.Regular
-        )
-        val (arrangement, endCall) = Arrangement().arrange {
-            withCallsFlow(flowOf(listOf(stillOngoingCall)))
-        }
-
-        endCall.invoke(conversationId)
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.callManager.endCall(conversationId)
-        }
-
-        verify(VerifyMode.exactly(1)) {
-            arrangement.callRepository.updateIsCameraOnById(conversationId, false)
-        }
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.callRepository.updateCallStatusById(conversationId, CallStatus.CLOSED_INTERNALLY)
-        }
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.endCallResultListener.onCallEndedAskForFeedback(
-                ShouldAskCallFeedbackUseCaseResult.ShouldAskCallFeedback(100)
-            )
-        }
-    }
+    fun givenStillOngoingCall_whenEndCallIsInvoked_thenUpdateStatusAndInvokeEndCallOnce() =
+        assertGroupCallIsClosedInternally(CallStatus.STILL_ONGOING)
 
     @Test
-    fun givenStartedOutgoingCall_whenEndCallIsInvoked_thenUpdateStatusAndInvokeEndCallOnce() = runTest(TestKaliumDispatcher.main) {
-        val stillOngoingCall = call.copy(
-            status = CallStatus.STARTED,
-            conversationType = Conversation.Type.Group.Regular
-        )
-        val (arrangement, endCall) = Arrangement().arrange {
-            withCallsFlow(flowOf(listOf(stillOngoingCall)))
-        }
-
-        endCall.invoke(conversationId)
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.callManager.endCall(conversationId)
-        }
-
-        verify(VerifyMode.exactly(1)) {
-            arrangement.callRepository.updateIsCameraOnById(conversationId, false)
-        }
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.callRepository.updateCallStatusById(conversationId, CallStatus.CLOSED_INTERNALLY)
-        }
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.endCallResultListener.onCallEndedAskForFeedback(
-                ShouldAskCallFeedbackUseCaseResult.ShouldAskCallFeedback(100)
-            )
-        }
-    }
+    fun givenStartedOutgoingCall_whenEndCallIsInvoked_thenUpdateStatusAndInvokeEndCallOnce() =
+        assertGroupCallIsClosedInternally(CallStatus.STARTED)
 
     @Test
-    fun givenIncomingCall_whenEndCallIsInvoked_thenUpdateStatusAndInvokeEndCallOnce() = runTest(TestKaliumDispatcher.main) {
-        val stillOngoingCall = call.copy(
-            status = CallStatus.INCOMING,
+    fun givenIncomingCall_whenEndCallIsInvoked_thenUpdateStatusAndInvokeEndCallOnce() =
+        assertGroupCallIsClosedInternally(CallStatus.INCOMING)
+
+    private fun assertGroupCallIsClosedInternally(status: CallStatus) = runTest(TestKaliumDispatcher.main) {
+        val groupCall = call.copy(
+            status = status,
             conversationType = Conversation.Type.Group.Regular
         )
         val (arrangement, endCall) = Arrangement().arrange {
-            withCallsFlow(flowOf(listOf(stillOngoingCall)))
+            withCallsFlow(flowOf(listOf(groupCall)))
         }
 
         endCall.invoke(conversationId)
@@ -228,18 +177,6 @@ class EndCallUseCaseTest {
 
     companion object {
         private val conversationId = ConversationId("someone", "wire.com")
-        private val call = Call(
-            conversationId = conversationId,
-            status = CallStatus.ESTABLISHED,
-            callerId = UserId("called-id", "domain"),
-            isMuted = false,
-            isCameraOn = false,
-            isCbrEnabled = false,
-            conversationName = null,
-            conversationType = Conversation.Type.OneOnOne,
-            callerName = null,
-            callerTeamName = null,
-            establishedTime = null
-        )
+        private val call = TestCall.oneOnOneEstablishedCall().copy(conversationId = conversationId)
     }
 }

@@ -25,7 +25,6 @@ import com.wire.kalium.cryptography.utils.SHA256Key
 import com.wire.kalium.logic.data.MockConversation
 import com.wire.kalium.logic.data.asset.AssetRepository
 import com.wire.kalium.logic.data.asset.UploadedAssetId
-import com.wire.kalium.logic.data.conversation.ClientId
 import com.wire.kalium.logic.data.id.CurrentClientIdProvider
 import com.wire.kalium.logic.data.id.toApi
 import com.wire.kalium.logic.data.message.MessageContent
@@ -72,12 +71,7 @@ class SendTextMessageCaseTest {
 
     @Test
     fun pendingTextUsesPolicySyncedAfterLocalPersistence() = runTest {
-        val (arrangement, sendTextMessage) = Arrangement(this)
-            .withToggleReadReceiptsStatus()
-            .withCurrentClientProviderSuccess()
-            .withPersistMessageSuccess()
-            .withMessageTimer(SelfDeletionTimer.Disabled)
-            .arrange()
+        val (arrangement, sendTextMessage) = Arrangement(this).arrange()
         val sync = MutableStateFlow<SlowSyncStatus>(SlowSyncStatus.Pending)
         every { arrangement.slowSyncRepository.slowSyncStatus } returns sync.asStateFlow()
         val messages = mock<com.wire.kalium.logic.data.message.MessageRepository>()
@@ -114,10 +108,6 @@ class SendTextMessageCaseTest {
     @Test
     fun pendingMessageIsPersistedBeforeSyncCompletesAndTransportStillWaits() = runTest {
         val (arrangement, sendTextMessage) = Arrangement(this)
-            .withToggleReadReceiptsStatus()
-            .withCurrentClientProviderSuccess()
-            .withPersistMessageSuccess()
-            .withMessageTimer(SelfDeletionTimer.Disabled)
             .withSendMessageSuccess()
             .arrange()
         val sync = MutableStateFlow<SlowSyncStatus>(SlowSyncStatus.Pending)
@@ -144,11 +134,6 @@ class SendTextMessageCaseTest {
     fun givenAValidMessage_whenSendingSomeText_thenShouldReturnASuccessResult() = runTest {
         // Given
         val (arrangement, sendTextMessage) = Arrangement(this)
-            .withToggleReadReceiptsStatus()
-            .withCurrentClientProviderSuccess()
-            .withPersistMessageSuccess()
-            .withSlowSyncStatusComplete()
-            .withMessageTimer(SelfDeletionTimer.Disabled)
             .withSendMessageSuccess()
             .arrange()
 
@@ -179,12 +164,7 @@ class SendTextMessageCaseTest {
     fun givenNoNetwork_whenSendingSomeText_thenShouldReturnAFailure() = runTest {
         // Given
         val (arrangement, sendTextMessage) = Arrangement(this)
-            .withToggleReadReceiptsStatus()
-            .withCurrentClientProviderSuccess()
-            .withPersistMessageSuccess()
-            .withSlowSyncStatusComplete()
             .withSendMessageFailure()
-            .withMessageTimer(SelfDeletionTimer.Disabled)
             .arrange()
 
         // When
@@ -213,11 +193,6 @@ class SendTextMessageCaseTest {
     fun givenAMessageWithLinkPreview_whenSendingWithoutLinkPreviewImage_thenShouldSucceed() = runTest {
         // Given
         val (arrangement, sendTextMessage) = Arrangement(this)
-            .withToggleReadReceiptsStatus()
-            .withCurrentClientProviderSuccess()
-            .withPersistMessageSuccess()
-            .withSlowSyncStatusComplete()
-            .withMessageTimer(SelfDeletionTimer.Disabled)
             .withSendMessageSuccess()
             .arrange()
         val linkPreviews = listOf(
@@ -251,12 +226,7 @@ class SendTextMessageCaseTest {
     fun givenAMessageWithLinkPreview_whenSendingWithLinkPreviewImage_thenShouldSucceedWithImage() = runTest {
         // Given
         val (arrangement, sendTextMessage) = Arrangement(this)
-            .withToggleReadReceiptsStatus()
-            .withCurrentClientProviderSuccess()
-            .withPersistMessageSuccess()
             .withUploadAndPersistPrivateAssetSuccess()
-            .withSlowSyncStatusComplete()
-            .withMessageTimer(SelfDeletionTimer.Disabled)
             .withSendMessageSuccess()
             .arrange()
         val linkPreviews = listOf(
@@ -294,12 +264,7 @@ class SendTextMessageCaseTest {
     fun givenAMessageWithLinkPreview_whenUploadingLinkPreviewImageDataFailed_thenShouldSucceedWithoutImage() = runTest {
         // Given
         val (arrangement, sendTextMessage) = Arrangement(this)
-            .withToggleReadReceiptsStatus()
-            .withCurrentClientProviderSuccess()
-            .withPersistMessageSuccess()
             .withUploadAndPersistPrivateAssetFailure()
-            .withSlowSyncStatusComplete()
-            .withMessageTimer(SelfDeletionTimer.Disabled)
             .withSendMessageSuccess()
             .arrange()
         val linkPreviews = listOf(
@@ -336,12 +301,7 @@ class SendTextMessageCaseTest {
         val testUrl = "https://example.com"
         val testConversationId = MockConversation.ID
         val (arrangement, sendTextMessage) = Arrangement(this)
-            .withToggleReadReceiptsStatus()
-            .withCurrentClientProviderSuccess()
-            .withPersistMessageSuccess()
             .withUploadAndPersistPrivateAssetSuccess()
-            .withSlowSyncStatusComplete()
-            .withMessageTimer(SelfDeletionTimer.Disabled)
             .withSendMessageSuccess()
             .arrange()
         val linkPreviews = listOf(
@@ -374,12 +334,7 @@ class SendTextMessageCaseTest {
 
     @Test
     fun givenPersistenceFailure_whenSendingText_thenNoRetryIdentityIsReturned() = runTest {
-        val (arrangement, sendTextMessage) = Arrangement(this)
-            .withToggleReadReceiptsStatus()
-            .withCurrentClientProviderSuccess()
-            .withSlowSyncStatusComplete()
-            .withMessageTimer(SelfDeletionTimer.Disabled)
-            .arrange()
+        val (arrangement, sendTextMessage) = Arrangement(this).arrange()
         everySuspend { arrangement.persistMessage.invoke(any()) } returns
             Either.Left(com.wire.kalium.common.error.StorageFailure.DataNotFound)
 
@@ -392,13 +347,7 @@ class SendTextMessageCaseTest {
 
     @Test
     fun givenPersistedText_whenTheScreenCallerIsCancelled_thenDomainDeliveryContinues() = runTest {
-        val (arrangement, sendTextMessage) = Arrangement(this)
-            .withToggleReadReceiptsStatus()
-            .withCurrentClientProviderSuccess()
-            .withPersistMessageSuccess()
-            .withSlowSyncStatusComplete()
-            .withMessageTimer(SelfDeletionTimer.Disabled)
-            .arrange()
+        val (arrangement, sendTextMessage) = Arrangement(this).arrange()
         val deliveryGate = CompletableDeferred<Unit>()
         val delivered = CompletableDeferred<Unit>()
         everySuspend { arrangement.messageSender.sendMessage(any(), any()) } calls {
@@ -419,11 +368,6 @@ class SendTextMessageCaseTest {
     @Test
     fun givenPendingDraft_whenCallerLeavesBeforePersistenceAndReenters_thenOnlyOneMessageIsPersisted() = runTest {
         val (arrangement, sendTextMessage) = Arrangement(this)
-            .withToggleReadReceiptsStatus()
-            .withCurrentClientProviderSuccess()
-            .withPersistMessageSuccess()
-            .withSlowSyncStatusComplete()
-            .withMessageTimer(SelfDeletionTimer.Disabled)
             .withSendMessageSuccess()
             .arrange()
         val syncGate = CompletableDeferred<Unit>()
@@ -446,11 +390,6 @@ class SendTextMessageCaseTest {
     @Test
     fun givenAnAlreadyConsumedRevision_whenAStalePreparedSubmissionResumes_thenNoDuplicateIsPersisted() = runTest {
         val (arrangement, sendTextMessage) = Arrangement(this)
-            .withToggleReadReceiptsStatus()
-            .withCurrentClientProviderSuccess()
-            .withPersistMessageSuccess()
-            .withSlowSyncStatusComplete()
-            .withMessageTimer(SelfDeletionTimer.Disabled)
             .withSendMessageSuccess()
             .arrange()
         var consumed = false
@@ -466,13 +405,7 @@ class SendTextMessageCaseTest {
     @Test
     fun givenAMessageId_whenStoringText_thenItIsStoredUnderThatIdBeforeTheSendEnds() = runTest {
         val sent = CompletableDeferred<Unit>()
-        val (arrangement, sendTextMessage) = Arrangement(this)
-            .withToggleReadReceiptsStatus()
-            .withCurrentClientProviderSuccess()
-            .withPersistMessageSuccess()
-            .withSlowSyncStatusComplete()
-            .withMessageTimer(SelfDeletionTimer.Disabled)
-            .arrange()
+        val (arrangement, sendTextMessage) = Arrangement(this).arrange()
         everySuspend { arrangement.messageSender.sendMessage(any(), any()) } calls {
             sent.await()
             Either.Right(Unit)
@@ -494,10 +427,6 @@ class SendTextMessageCaseTest {
     fun givenStoringIsCancelledBeforeTheMessageIsStored_whenSyncCompletesLater_thenNothingIsStoredOrSent() = runTest {
         val slowSync = MutableStateFlow<SlowSyncStatus>(SlowSyncStatus.Pending)
         val (arrangement, sendTextMessage) = Arrangement(this)
-            .withToggleReadReceiptsStatus()
-            .withCurrentClientProviderSuccess()
-            .withPersistMessageSuccess()
-            .withMessageTimer(SelfDeletionTimer.Disabled)
             .withSendMessageSuccess()
             .arrange()
         every { arrangement.slowSyncRepository.slowSyncStatus } returns slowSync.asStateFlow()
@@ -515,12 +444,7 @@ class SendTextMessageCaseTest {
 
     @Test
     fun givenStorageFails_whenStoringText_thenNothingIsStoredOrSent() = runTest {
-        val (arrangement, sendTextMessage) = Arrangement(this)
-            .withToggleReadReceiptsStatus()
-            .withCurrentClientProviderSuccess()
-            .withSlowSyncStatusComplete()
-            .withMessageTimer(SelfDeletionTimer.Disabled)
-            .arrange()
+        val (arrangement, sendTextMessage) = Arrangement(this).arrange()
         everySuspend { arrangement.persistMessage.invoke(any()) } returns Either.Left(StorageFailure.DataNotFound)
 
         kotlin.test.assertFalse(sendTextMessage.store("shared-id", MockConversation.ID, "some-text"))
@@ -541,6 +465,14 @@ class SendTextMessageCaseTest {
         val messageSendFailureHandler = mock<MessageSendFailureHandler>(mode = MockMode.autoUnit)
         val observeSelfDeletionTimerSettingsForConversation = mock<ObserveSelfDeletionTimerSettingsForConversationUseCase>(mode = MockMode.autoUnit)
 
+        init {
+            everySuspend { userPropertyRepository.getReadReceiptsStatus() } returns false
+            everySuspend { currentClientIdProvider.invoke() } returns Either.Right(TestClient.CLIENT_ID)
+            everySuspend { persistMessage.invoke(any()) } returns Either.Right(Unit)
+            every { slowSyncRepository.slowSyncStatus } returns MutableStateFlow<SlowSyncStatus>(SlowSyncStatus.Complete)
+            withMessageTimer(SelfDeletionTimer.Disabled)
+        }
+
         suspend fun withSendMessageSuccess() = apply {
             everySuspend {
                 messageSender.sendMessage(any(), any())
@@ -551,18 +483,6 @@ class SendTextMessageCaseTest {
             everySuspend {
                 messageSender.sendMessage(any(), any())
             } returns Either.Left(NetworkFailure.NoNetworkConnection(null))
-        }
-
-        suspend fun withCurrentClientProviderSuccess(clientId: ClientId = TestClient.CLIENT_ID) = apply {
-            everySuspend {
-                currentClientIdProvider.invoke()
-            } returns Either.Right(clientId)
-        }
-
-        suspend fun withPersistMessageSuccess() = apply {
-            everySuspend {
-                persistMessage.invoke(any())
-            } returns Either.Right(Unit)
         }
 
         suspend fun withUploadAndPersistPrivateAssetSuccess() = apply {
@@ -580,20 +500,7 @@ class SendTextMessageCaseTest {
             } returns Either.Left(NetworkFailure.NoNetworkConnection(null))
         }
 
-        fun withSlowSyncStatusComplete() = apply {
-            val stateFlow = MutableStateFlow<SlowSyncStatus>(SlowSyncStatus.Complete).asStateFlow()
-            every {
-                slowSyncRepository.slowSyncStatus
-            } returns stateFlow
-        }
-
-        suspend fun withToggleReadReceiptsStatus(enabled: Boolean = false) = apply {
-            everySuspend {
-                userPropertyRepository.getReadReceiptsStatus()
-            } returns enabled
-        }
-
-        suspend fun withMessageTimer(result: SelfDeletionTimer) = apply {
+        fun withMessageTimer(result: SelfDeletionTimer) = apply {
             everySuspend {
                 observeSelfDeletionTimerSettingsForConversation.invoke(any(), any())
             } returns flowOf(result)

@@ -111,10 +111,12 @@ class CallNetworkChangeManagerTest {
     fun givenInitialCurrentNetworkHasInternet_whenItLosesAndGainsBackInternet_thenDoNotInvokeNetworkChanged() = runTest {
         // given
         val (arrangement, _) = Arrangement(this.backgroundScope)
-            .setCurrentNetwork(CurrentNetwork(id = "1", type = CurrentNetwork.Type.WIFI, hasInternetAccess = false))
+            .setCurrentNetwork(CurrentNetwork(id = "1", type = CurrentNetwork.Type.WIFI, hasInternetAccess = true))
             .arrange()
         runCurrent()
         // when
+        arrangement.setCurrentNetwork(CurrentNetwork(id = "1", type = CurrentNetwork.Type.WIFI, hasInternetAccess = false))
+        runCurrent()
         arrangement.setCurrentNetwork(CurrentNetwork(id = "1", type = CurrentNetwork.Type.WIFI, hasInternetAccess = true))
         runCurrent()
         // then

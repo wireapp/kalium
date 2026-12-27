@@ -41,7 +41,6 @@ import dev.mokkery.matcher.any
 import dev.mokkery.mock
 import dev.mokkery.verify.VerifyMode
 import dev.mokkery.verifySuspend
-import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import okio.IOException
 import kotlin.test.Test
@@ -57,7 +56,6 @@ class UpdateApiVersionUseCaseTest {
             }
 
         assertEquals(UpdateApiVersionsUseCase.Result.Failure, updateApiVersionsUseCase())
-        advanceUntilIdle()
 
         assertEquals(0, arrangement.serverConfigProviderCalledCount)
     }
@@ -81,7 +79,6 @@ class UpdateApiVersionUseCaseTest {
             }
 
         updateApiVersionsUseCase()
-        advanceUntilIdle()
 
         verifySuspend(VerifyMode.not) {
             arrangement.tokenStorage.proxyCredentials(any<UserIDEntity>())
@@ -96,26 +93,11 @@ class UpdateApiVersionUseCaseTest {
     fun givenUserWithProxyButNoAuthentication_thenDoNotFetchProxyCredentials() = runTest {
         val (arrangement, updateApiVersionsUseCase) = Arrangement()
             .arrange {
-                withValidSessionWithServerConfig(
-                    Either.Right(
-                        mapOf(
-                            userId1 to serverConfig1.copy(
-                                links = serverConfig1.links.copy(
-                                    apiProxy = ServerConfig.ApiProxy(
-                                        host = "host",
-                                        port = 1234,
-                                        needsAuthentication = false
-                                    )
-                                )
-                            )
-                        )
-                    )
-                )
+                withValidSessionWithServerConfig(Either.Right(mapOf(userId1 to serverConfig1.withProxy(needsAuthentication = false))))
                 withUpdateConfigMetaData(serverConfig1, Either.Right(Unit))
             }
 
         updateApiVersionsUseCase()
-        advanceUntilIdle()
 
         verifySuspend(VerifyMode.not) {
             arrangement.tokenStorage.proxyCredentials(any<UserIDEntity>())
@@ -130,27 +112,12 @@ class UpdateApiVersionUseCaseTest {
     fun givenUserWithProxyAndNeedAuthentication_thenFetchProxyCredentials() = runTest {
         val (arrangement, updateApiVersionsUseCase) = Arrangement()
             .arrange {
-                withValidSessionWithServerConfig(
-                    Either.Right(
-                        mapOf(
-                            userId1 to serverConfig1.copy(
-                                links = serverConfig1.links.copy(
-                                    apiProxy = ServerConfig.ApiProxy(
-                                        host = "host",
-                                        port = 1234,
-                                        needsAuthentication = true
-                                    )
-                                )
-                            )
-                        )
-                    )
-                )
+                withValidSessionWithServerConfig(Either.Right(mapOf(userId1 to serverConfig1.withProxy(needsAuthentication = true))))
                 withUpdateConfigMetaData(serverConfig1, Either.Right(Unit))
                 withProxyCredForUser(userId1.toDao(), ProxyCredentialsEntity("user", "pass"))
             }
 
         updateApiVersionsUseCase()
-        advanceUntilIdle()
 
         assertEquals(1, arrangement.serverConfigProviderCalledCount)
         verifySuspend(VerifyMode.exactly(1)) {
@@ -169,24 +136,8 @@ class UpdateApiVersionUseCaseTest {
                 withValidSessionWithServerConfig(
                     Either.Right(
                         mapOf(
-                            userId1 to serverConfig1.copy(
-                                links = serverConfig1.links.copy(
-                                    apiProxy = ServerConfig.ApiProxy(
-                                        host = "host",
-                                        port = 1234,
-                                        needsAuthentication = false
-                                    )
-                                )
-                            ),
-                            userId2 to serverConfig2.copy(
-                                links = serverConfig2.links.copy(
-                                    apiProxy = ServerConfig.ApiProxy(
-                                        host = "host",
-                                        port = 1234,
-                                        needsAuthentication = true
-                                    )
-                                )
-                            )
+                            userId1 to serverConfig1.withProxy(needsAuthentication = false),
+                            userId2 to serverConfig2.withProxy(needsAuthentication = true)
                         )
                     )
                 )
@@ -196,7 +147,6 @@ class UpdateApiVersionUseCaseTest {
             }
 
         updateApiVersionsUseCase()
-        advanceUntilIdle()
 
         assertEquals(2, arrangement.serverConfigProviderCalledCount)
         verifySuspend(VerifyMode.exactly(1)) {
@@ -258,6 +208,12 @@ class UpdateApiVersionUseCaseTest {
         assertEquals(UpdateApiVersionsUseCase.Result.Unchanged, useCase())
         verifySuspend(VerifyMode.exactly(1)) { arrangement.serverConfigRepository1.updateConfigMetaData(any()) }
     }
+
+    private fun ServerConfig.withProxy(needsAuthentication: Boolean) = copy(
+        links = links.copy(
+            apiProxy = ServerConfig.ApiProxy(host = "host", port = 1234, needsAuthentication = needsAuthentication)
+        )
+    )
 
     private companion object {
         val userId1: UserId = UserId("user1", "domnaion1")

@@ -75,7 +75,7 @@ class CallBackgroundManagerTest {
         testProcessingSpecificStates(syncState = SyncStateFailedNoNetwork, appInBackground = false, expected = false)
 
     @Test
-    fun givenAppInForeground_andSyncStateIsWaiting_whenProcessing_thenSetTrue() =
+    fun givenAppInForeground_andSyncStateIsWaiting_whenProcessing_thenSetFalse() =
         testProcessingSpecificStates(syncState = SyncState.Waiting, appInBackground = false, expected = false)
 
     @Test
@@ -90,177 +90,115 @@ class CallBackgroundManagerTest {
     fun givenAppInForeground_andSyncStateIsLive_whenProcessing_thenSetFalse() =
         testProcessingSpecificStates(syncState = SyncState.Live, appInBackground = false, expected = false)
 
-    @Test
-    fun givenAppChangesFromForegroundToBackground_andSyncIsNotRunning_whenProcessing_thenChangeFromFalseToTrue() = runTest {
-        val (arrangement, callBackgroundManager) = Arrangement()
-            .withSyncStateFlow(syncStateFlow = MutableStateFlow(SyncState.Waiting))
-            .arrange(initialBackgroundState = false)
-
-        launch { callBackgroundManager.startProcessing() }.run {
-            advanceUntilIdle()
-            verifySuspend(VerifyMode.exactly(1)) { arrangement.callManager.setBackground(false) }
-            verifySuspend(VerifyMode.not) { arrangement.callManager.setBackground(true) }
-
-            // Change to background
-            callBackgroundManager.setBackground(true)
-            advanceUntilIdle()
-            verifySuspend(VerifyMode.not) { arrangement.callManager.setBackground(false) }
-            verifySuspend(VerifyMode.exactly(1)) { arrangement.callManager.setBackground(true) }
-
-            cancel()
-        }
-    }
-
-    @Test
-    fun givenAppChangesFromForegroundToBackground_andSyncIsRunning_whenProcessing_thenKeepTrue() = runTest {
-        val (arrangement, callBackgroundManager) = Arrangement()
-            .withSyncStateFlow(syncStateFlow = MutableStateFlow(SyncState.GatheringPendingEvents))
-            .arrange(initialBackgroundState = false)
-
-        launch { callBackgroundManager.startProcessing() }.run {
-            advanceUntilIdle()
-            verifySuspend(VerifyMode.exactly(1)) { arrangement.callManager.setBackground(false) }
-            verifySuspend(VerifyMode.not) { arrangement.callManager.setBackground(true) }
-
-            // Change to background
-            callBackgroundManager.setBackground(true)
-            advanceUntilIdle()
-            verifySuspend(VerifyMode.not) { arrangement.callManager.setBackground(false) }
-            verifySuspend(VerifyMode.not) { arrangement.callManager.setBackground(true) }
-
-            cancel()
-        }
-    }
-
-    @Test
-    fun givenAppChangesFromBackgroundToForeground_andSyncIsNotRunning_whenProcessing_thenChangeFromTrueToFalse() = runTest {
-        val (arrangement, callBackgroundManager) = Arrangement()
-            .withSyncStateFlow(syncStateFlow = MutableStateFlow(SyncState.Waiting))
-            .arrange(initialBackgroundState = true)
-
-        launch { callBackgroundManager.startProcessing() }.run {
-            advanceUntilIdle()
-            verifySuspend(VerifyMode.exactly(1)) { arrangement.callManager.setBackground(true) }
-            verifySuspend(VerifyMode.not) { arrangement.callManager.setBackground(false) }
-
-            // Change to background
-            callBackgroundManager.setBackground(false)
-            advanceUntilIdle()
-            verifySuspend(VerifyMode.not) { arrangement.callManager.setBackground(true) }
-            verifySuspend(VerifyMode.exactly(1)) { arrangement.callManager.setBackground(false) }
-
-            cancel()
-        }
-    }
-
-    @Test
-    fun givenAppChangesFromBackgroundToForeground_andSyncIsRunning_whenProcessing_thenKeepTrue() = runTest {
-        val (arrangement, callBackgroundManager) = Arrangement()
-            .withSyncStateFlow(syncStateFlow = MutableStateFlow(SyncState.GatheringPendingEvents))
-            .arrange(initialBackgroundState = true)
-
-        launch { callBackgroundManager.startProcessing() }.run {
-            advanceUntilIdle()
-            verifySuspend(VerifyMode.exactly(1)) { arrangement.callManager.setBackground(false) }
-            verifySuspend(VerifyMode.not) { arrangement.callManager.setBackground(true) }
-
-            // Change to background
-            callBackgroundManager.setBackground(false)
-            advanceUntilIdle()
-            verifySuspend(VerifyMode.not) { arrangement.callManager.setBackground(false) }
-            verifySuspend(VerifyMode.not) { arrangement.callManager.setBackground(true) }
-
-            cancel()
-        }
-    }
-
-    @Test
-    fun givenAppInBackground_andSyncStartsRunning_whenProcessing_thenChangeFromTrueToFalse() = runTest {
-        val syncStateFlow = MutableStateFlow<SyncState>(SyncState.Waiting)
+    private fun testProcessingStateChange(
+        syncState: SyncState,
+        appInBackground: Boolean,
+        newSyncState: SyncState = syncState,
+        newAppInBackground: Boolean = appInBackground,
+        expectedBefore: Boolean,
+        expectedAfter: Boolean
+    ) = runTest {
+        val syncStateFlow = MutableStateFlow(syncState)
         val (arrangement, callBackgroundManager) = Arrangement()
             .withSyncStateFlow(syncStateFlow = syncStateFlow)
-            .arrange(initialBackgroundState = true)
+            .arrange(initialBackgroundState = appInBackground)
 
         launch { callBackgroundManager.startProcessing() }.run {
             advanceUntilIdle()
-            verifySuspend(VerifyMode.exactly(1)) { arrangement.callManager.setBackground(true) }
-            verifySuspend(VerifyMode.not) { arrangement.callManager.setBackground(false) }
+            verifySuspend(VerifyMode.exactly(1)) { arrangement.callManager.setBackground(expectedBefore) }
+            verifySuspend(VerifyMode.not) { arrangement.callManager.setBackground(!expectedBefore) }
 
-            // Sync starts running which means connection is up when in background
-            syncStateFlow.value = SyncState.GatheringPendingEvents
+            callBackgroundManager.setBackground(newAppInBackground)
+            syncStateFlow.value = newSyncState
             advanceUntilIdle()
-            verifySuspend(VerifyMode.not) { arrangement.callManager.setBackground(true) }
-            verifySuspend(VerifyMode.exactly(1)) { arrangement.callManager.setBackground(false) }
+            // The calls verified above no longer count, and an unchanged value must not be set again
+            val callsAfterChange = if (expectedAfter == expectedBefore) VerifyMode.not else VerifyMode.exactly(1)
+            verifySuspend(VerifyMode.not) { arrangement.callManager.setBackground(expectedBefore) }
+            verifySuspend(callsAfterChange) { arrangement.callManager.setBackground(!expectedBefore) }
 
             cancel()
         }
     }
 
     @Test
-    fun givenAppInBackground_andSyncStopsRunning_whenProcessing_thenChangeFromFalseToTrue() = runTest {
-        val syncStateFlow = MutableStateFlow<SyncState>(SyncState.GatheringPendingEvents)
-        val (arrangement, callBackgroundManager) = Arrangement()
-            .withSyncStateFlow(syncStateFlow = syncStateFlow)
-            .arrange(initialBackgroundState = true)
-
-        launch { callBackgroundManager.startProcessing() }.run {
-            advanceUntilIdle()
-            verifySuspend(VerifyMode.exactly(1)) { arrangement.callManager.setBackground(false) }
-            verifySuspend(VerifyMode.not) { arrangement.callManager.setBackground(true) }
-
-            // Sync stops running which means connection is down when in background
-            syncStateFlow.value = SyncStateFailedNoNetwork
-            advanceUntilIdle()
-            verifySuspend(VerifyMode.not) { arrangement.callManager.setBackground(false) }
-            verifySuspend(VerifyMode.exactly(1)) { arrangement.callManager.setBackground(true) }
-
-            cancel()
-        }
-    }
+    fun givenAppChangesFromForegroundToBackground_andSyncIsNotRunning_whenProcessing_thenChangeFromFalseToTrue() =
+        testProcessingStateChange(
+            syncState = SyncState.Waiting,
+            appInBackground = false,
+            newAppInBackground = true,
+            expectedBefore = false,
+            expectedAfter = true
+        )
 
     @Test
-    fun givenAppInForeground_andSyncStartsRunning_whenProcessing_thenKeepTrue() = runTest {
-        val syncStateFlow = MutableStateFlow<SyncState>(SyncState.Waiting)
-        val (arrangement, callBackgroundManager) = Arrangement()
-            .withSyncStateFlow(syncStateFlow = syncStateFlow)
-            .arrange(initialBackgroundState = false)
-
-        launch { callBackgroundManager.startProcessing() }.run {
-            advanceUntilIdle()
-            verifySuspend(VerifyMode.exactly(1)) { arrangement.callManager.setBackground(false) }
-            verifySuspend(VerifyMode.not) { arrangement.callManager.setBackground(true) }
-
-            // Sync starts running which means connection is up when in foreground
-            syncStateFlow.value = SyncState.GatheringPendingEvents
-            advanceUntilIdle()
-            verifySuspend(VerifyMode.not) { arrangement.callManager.setBackground(false) }
-            verifySuspend(VerifyMode.not) { arrangement.callManager.setBackground(true) }
-
-            cancel()
-        }
-    }
+    fun givenAppChangesFromForegroundToBackground_andSyncIsRunning_whenProcessing_thenKeepFalse() =
+        testProcessingStateChange(
+            syncState = SyncState.GatheringPendingEvents,
+            appInBackground = false,
+            newAppInBackground = true,
+            expectedBefore = false,
+            expectedAfter = false
+        )
 
     @Test
-    fun givenAppInForeground_andSyncStopsRunning_whenProcessing_thenKeepTrue() = runTest {
-        val syncStateFlow = MutableStateFlow<SyncState>(SyncState.GatheringPendingEvents)
-        val (arrangement, callBackgroundManager) = Arrangement()
-            .withSyncStateFlow(syncStateFlow = syncStateFlow)
-            .arrange(initialBackgroundState = false)
+    fun givenAppChangesFromBackgroundToForeground_andSyncIsNotRunning_whenProcessing_thenChangeFromTrueToFalse() =
+        testProcessingStateChange(
+            syncState = SyncState.Waiting,
+            appInBackground = true,
+            newAppInBackground = false,
+            expectedBefore = true,
+            expectedAfter = false
+        )
 
-        launch { callBackgroundManager.startProcessing() }.run {
-            advanceUntilIdle()
-            verifySuspend(VerifyMode.exactly(1)) { arrangement.callManager.setBackground(false) }
-            verifySuspend(VerifyMode.not) { arrangement.callManager.setBackground(true) }
+    @Test
+    fun givenAppChangesFromBackgroundToForeground_andSyncIsRunning_whenProcessing_thenKeepFalse() =
+        testProcessingStateChange(
+            syncState = SyncState.GatheringPendingEvents,
+            appInBackground = true,
+            newAppInBackground = false,
+            expectedBefore = false,
+            expectedAfter = false
+        )
 
-            // Sync stops running which means connection is down when in foreground
-            syncStateFlow.value = SyncStateFailedNoNetwork
-            advanceUntilIdle()
-            verifySuspend(VerifyMode.not) { arrangement.callManager.setBackground(false) }
-            verifySuspend(VerifyMode.not) { arrangement.callManager.setBackground(true) }
+    @Test
+    fun givenAppInBackground_andSyncStartsRunning_whenProcessing_thenChangeFromTrueToFalse() =
+        testProcessingStateChange(
+            syncState = SyncState.Waiting,
+            appInBackground = true,
+            newSyncState = SyncState.GatheringPendingEvents,
+            expectedBefore = true,
+            expectedAfter = false
+        )
 
-            cancel()
-        }
-    }
+    @Test
+    fun givenAppInBackground_andSyncStopsRunning_whenProcessing_thenChangeFromFalseToTrue() =
+        testProcessingStateChange(
+            syncState = SyncState.GatheringPendingEvents,
+            appInBackground = true,
+            newSyncState = SyncStateFailedNoNetwork,
+            expectedBefore = false,
+            expectedAfter = true
+        )
+
+    @Test
+    fun givenAppInForeground_andSyncStartsRunning_whenProcessing_thenKeepFalse() =
+        testProcessingStateChange(
+            syncState = SyncState.Waiting,
+            appInBackground = false,
+            newSyncState = SyncState.GatheringPendingEvents,
+            expectedBefore = false,
+            expectedAfter = false
+        )
+
+    @Test
+    fun givenAppInForeground_andSyncStopsRunning_whenProcessing_thenKeepFalse() =
+        testProcessingStateChange(
+            syncState = SyncState.GatheringPendingEvents,
+            appInBackground = false,
+            newSyncState = SyncStateFailedNoNetwork,
+            expectedBefore = false,
+            expectedAfter = false
+        )
 
     inner class Arrangement() {
         internal val callManager = mock<CallManager>(mode = MockMode.autoUnit)

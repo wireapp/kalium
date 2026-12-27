@@ -42,7 +42,7 @@ import kotlin.test.assertSame
 class ApproveLegalHoldRequestUseCaseTest {
 
     @Test
-    fun givenApproveLegalHoldParams_whenApproving_thenTheRepositoryShouldBeCalledWithCorrectParameters() = runTest {
+    fun givenApproveLegalHoldParams_whenApproving_thenTheRepositoryIsCalledWithThemAndSuccessIsReturned() = runTest {
         // given
         val selfTeamId = TeamId(TestTeam.TEAM.id)
         val password = "password"
@@ -51,8 +51,9 @@ class ApproveLegalHoldRequestUseCaseTest {
             .withApproveLegalHoldResult(Either.Right(Unit))
             .arrange()
         // when
-        useCase.invoke(password)
+        val result = useCase.invoke(password)
         // then
+        assertIs<ApproveLegalHoldRequestUseCase.Result.Success>(result)
         verifySuspend(VerifyMode.exactly(1)) {
             arrangement.teamRepository.approveLegalHoldRequest(selfTeamId, password)
         }
@@ -118,21 +119,6 @@ class ApproveLegalHoldRequestUseCaseTest {
         val result = useCase(null)
         // then
         assertIs<ApproveLegalHoldRequestUseCase.Result.Failure.PasswordRequired>(result)
-    }
-
-    @Test
-    fun givenApproveSucceeds_whenApproving_thenSuccessShouldBeReturned() = runTest {
-        // given
-        val selfTeamId = TeamId(TestTeam.TEAM.id)
-        val password = "password"
-        val (_, useCase) = Arrangement()
-            .withGetSelfTeamResult(Either.Right(selfTeamId))
-            .withApproveLegalHoldResult(Either.Right(Unit))
-            .arrange()
-        // when
-        val result = useCase(password)
-        // then
-        assertIs<ApproveLegalHoldRequestUseCase.Result.Success>(result)
     }
 
     private class Arrangement {

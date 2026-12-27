@@ -58,43 +58,7 @@ import kotlin.time.Instant
 class LeaveSubconversationUseCaseTest {
 
     @Test
-    fun givenMemberOfSubconversation_whenInvokingUseCase_thenMakeApiCallToRemoveSelf() = runTest {
-        val (arrangement, leaveSubconversation) = Arrangement()
-            .withGetSubconversationInfoReturns(Arrangement.SUBCONVERSATION_GROUP_ID)
-            .withLeaveSubconversationSuccessful()
-            .withWipeMlsConversationSuccessful()
-            .withDeleteSubconversationSuccessful()
-            .arrange()
-
-        leaveSubconversation(arrangement.mlsContext, Arrangement.CONVERSATION_ID, Arrangement.SUBCONVERSATION_ID)
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.conversationApi.leaveSubconversation(
-                Arrangement.CONVERSATION_ID.toApi(),
-                Arrangement.SUBCONVERSATION_ID.toApi()
-            )
-        }
-    }
-
-    @Test
-    fun givenNotMemberOfSubconversation_whenInvokingUseCase_thenNoApiCallToRemoveSelfIsMade() = runTest {
-        val (arrangement, leaveSubconversation) = Arrangement()
-            .withGetSubconversationInfoReturns(null)
-            .withFetchingSubconversationDetails(Arrangement.SUBCONVERSATION_RESPONSE_WITH_ZERO_EPOCH)
-            .arrange()
-
-        leaveSubconversation(arrangement.mlsContext, Arrangement.CONVERSATION_ID, Arrangement.SUBCONVERSATION_ID)
-
-        verifySuspend(VerifyMode.not) {
-            arrangement.conversationApi.leaveSubconversation(
-                Arrangement.CONVERSATION_ID.toApi(),
-                Arrangement.SUBCONVERSATION_ID.toApi()
-            )
-        }
-    }
-
-    @Test
-    fun givenMembershipIsNotKnown_whenInvokingUseCase_thenQueryMembershipFromApi() = runTest {
+    fun givenMembershipIsNotKnown_whenInvokingUseCase_thenQueryMembershipAndMakeNoApiCallToRemoveSelf() = runTest {
         val (arrangement, leaveSubconversation) = Arrangement()
             .withGetSubconversationInfoReturns(null)
             .withFetchingSubconversationDetails(Arrangement.SUBCONVERSATION_RESPONSE_WITH_ZERO_EPOCH)
@@ -108,10 +72,17 @@ class LeaveSubconversationUseCaseTest {
                 Arrangement.SUBCONVERSATION_ID.toApi()
             )
         }
+
+        verifySuspend(VerifyMode.not) {
+            arrangement.conversationApi.leaveSubconversation(
+                Arrangement.CONVERSATION_ID.toApi(),
+                Arrangement.SUBCONVERSATION_ID.toApi()
+            )
+        }
     }
 
     @Test
-    fun givenApiCallToRemoveSelfIsSuccessful_whenInvokingUseCase_thenWipeLocalMlsGroup() = runTest {
+    fun givenMemberOfSubconversation_whenInvokingUseCase_thenRemoveSelfThroughApiAndWipeLocalMlsGroup() = runTest {
         val (arrangement, leaveSubconversation) = Arrangement()
             .withGetSubconversationInfoReturns(Arrangement.SUBCONVERSATION_GROUP_ID)
             .withLeaveSubconversationSuccessful()
@@ -120,6 +91,13 @@ class LeaveSubconversationUseCaseTest {
             .arrange()
 
         leaveSubconversation(arrangement.mlsContext, Arrangement.CONVERSATION_ID, Arrangement.SUBCONVERSATION_ID)
+
+        verifySuspend(VerifyMode.exactly(1)) {
+            arrangement.conversationApi.leaveSubconversation(
+                Arrangement.CONVERSATION_ID.toApi(),
+                Arrangement.SUBCONVERSATION_ID.toApi()
+            )
+        }
 
         verifySuspend(VerifyMode.exactly(1)) {
             arrangement.mlsContext.wipeConversation(Arrangement.SUBCONVERSATION_GROUP_ID.toCrypto())
@@ -136,16 +114,11 @@ class LeaveSubconversationUseCaseTest {
 
     @Test
     fun givenPendingProposal_whenLeaveSucceeds_thenPersistRetirementAfterBackendLeaveBeforeLocalCleanup() = runTest {
-        val pendingProposal = PendingSubconversationProposal(
-            Arrangement.SUBCONVERSATION_GROUP_ID,
-            Instant.parse("2020-01-01T00:00:00Z"),
-            "proposal-token",
-        )
         val calls = mutableListOf<String>()
         val (arrangement, leaveSubconversation) = Arrangement()
             .withGetSubconversationInfoReturns(Arrangement.SUBCONVERSATION_GROUP_ID)
             .withPendingProposal(
-                pendingProposal,
+                Arrangement.PENDING_PROPOSAL,
                 onCurrent = { calls += "snapshot" },
                 onMark = { calls += "mark" },
             )
@@ -155,18 +128,14 @@ class LeaveSubconversationUseCaseTest {
             .arrange()
 
         leaveSubconversation(arrangement.mlsContext, Arrangement.CONVERSATION_ID, Arrangement.SUBCONVERSATION_ID)
-            .shouldSucceed { assertEquals(pendingProposal.copy(leaveRequested = true), it) }
+            .shouldSucceed { assertEquals(Arrangement.PENDING_PROPOSAL.copy(leaveRequested = true), it) }
 
         assertEquals(listOf("snapshot", "leave", "mark", "delete", "wipe"), calls)
     }
 
     @Test
     fun givenRemoteMembershipAndPendingProposal_whenLeaveSucceeds_thenReturnSnapshottedToken() = runTest {
-        val pendingProposal = PendingSubconversationProposal(
-            Arrangement.SUBCONVERSATION_GROUP_ID,
-            Instant.parse("2020-01-01T00:00:00Z"),
-            "remote-proposal-token",
-        )
+        val pendingProposal = Arrangement.PENDING_PROPOSAL.copy(token = "remote-proposal-token")
         val (arrangement, leaveSubconversation) = Arrangement()
             .withGetSubconversationInfoReturns(null)
             .withFetchingSubconversationDetails(Arrangement.SUBCONVERSATION_RESPONSE_WITH_SELF)
@@ -186,14 +155,9 @@ class LeaveSubconversationUseCaseTest {
 
     @Test
     fun givenBackendLeaveFails_thenRetirementIsNotMarkedAndLocalStateIsPreserved() = runTest {
-        val pendingProposal = PendingSubconversationProposal(
-            Arrangement.SUBCONVERSATION_GROUP_ID,
-            Instant.parse("2020-01-01T00:00:00Z"),
-            "proposal-token",
-        )
         val (arrangement, leaveSubconversation) = Arrangement()
             .withGetSubconversationInfoReturns(Arrangement.SUBCONVERSATION_GROUP_ID)
-            .withPendingProposal(pendingProposal)
+            .withPendingProposal(Arrangement.PENDING_PROPOSAL)
             .withLeaveSubconversationFailure()
             .arrange()
 
@@ -206,16 +170,11 @@ class LeaveSubconversationUseCaseTest {
 
     @Test
     fun givenRetirementMetadataWriteFails_thenLocalStateIsPreserved() = runTest {
-        val pendingProposal = PendingSubconversationProposal(
-            Arrangement.SUBCONVERSATION_GROUP_ID,
-            Instant.parse("2020-01-01T00:00:00Z"),
-            "proposal-token",
-        )
         val (arrangement, leaveSubconversation) = Arrangement()
             .withGetSubconversationInfoReturns(Arrangement.SUBCONVERSATION_GROUP_ID)
-            .withPendingProposalSnapshot(pendingProposal)
+            .withPendingProposalSnapshot(Arrangement.PENDING_PROPOSAL)
             .withLeaveSubconversationSuccessful()
-            .withRetirementMarkingFailure(pendingProposal)
+            .withRetirementMarkingFailure(Arrangement.PENDING_PROPOSAL)
             .arrange()
 
         assertFails {
@@ -328,6 +287,11 @@ class LeaveSubconversationUseCaseTest {
 
         companion object {
             val SUBCONVERSATION_GROUP_ID = GroupID("group_id")
+            val PENDING_PROPOSAL = PendingSubconversationProposal(
+                SUBCONVERSATION_GROUP_ID,
+                Instant.parse("2020-01-01T00:00:00Z"),
+                "proposal-token",
+            )
             val CONVERSATION_ID = ConversationId("id1", "domain")
             val SUBCONVERSATION_ID = SubconversationId("subconversation_id")
             val SUBCONVERSATION_RESPONSE_WITH_ZERO_EPOCH = SubconversationResponse(

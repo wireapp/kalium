@@ -31,9 +31,7 @@ import dev.mokkery.mock
 import dev.mokkery.verify.VerifyMode
 import dev.mokkery.verifySuspend
 import kotlinx.coroutines.test.runTest
-import okio.Path
 import okio.Path.Companion.toPath
-import okio.fakefilesystem.FakeFileSystem
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -45,7 +43,6 @@ class UploadUserAvatarUseCaseTest {
         val avatarImage = "An Avatar Image (:".encodeToByteArray()
         val avatarPath = "some-image-asset".toPath()
         val (arrangement, uploadUserAvatar) = Arrangement()
-            .withStoredData(avatarImage, avatarPath)
             .withSuccessfulUploadResponse(expected)
             .arrange()
 
@@ -56,7 +53,14 @@ class UploadUserAvatarUseCaseTest {
 
         with(arrangement) {
             verifySuspend(VerifyMode.exactly(1)) {
-                assetRepository.uploadAndPersistPublicAsset(any(), any(), any(), any(), any(), any())
+                assetRepository.uploadAndPersistPublicAsset(
+                    mimeType = "image/jpg",
+                    assetDataPath = any(),
+                    assetDataSize = avatarImage.size.toLong(),
+                    conversationId = null,
+                    filename = "profile-picture",
+                    filetype = "image/jpg"
+                )
             }
 
             verifySuspend(VerifyMode.exactly(1)) {
@@ -71,7 +75,6 @@ class UploadUserAvatarUseCaseTest {
         val avatarImage = "An Avatar Image (:".encodeToByteArray()
         val avatarPath = "some-image-asset".toPath()
         val (arrangement, uploadUserAvatar) = Arrangement()
-            .withStoredData(avatarImage, avatarPath)
             .withErrorResponse(expectedError)
             .arrange()
 
@@ -91,32 +94,6 @@ class UploadUserAvatarUseCaseTest {
         }
     }
 
-    @Test
-    fun givenValidParams_whenUploadingUserAvatar_thenShouldPassCorrectMetadata() = runTest {
-        val expected = UploadedAssetId("some_key", "some_domain")
-        val avatarImage = "An Avatar Image (:".encodeToByteArray()
-        val avatarPath = "some-image-asset".toPath()
-        val (arrangement, uploadUserAvatar) = Arrangement()
-            .withStoredData(avatarImage, avatarPath)
-            .withSuccessfulUploadResponse(expected)
-            .arrange()
-
-        uploadUserAvatar(avatarPath, avatarImage.size.toLong())
-
-        with(arrangement) {
-            verifySuspend(VerifyMode.exactly(1)) {
-                assetRepository.uploadAndPersistPublicAsset(
-                    mimeType = "image/jpg",
-                    assetDataPath = any(),
-                    assetDataSize = avatarImage.size.toLong(),
-                    conversationId = null,
-                    filename = "profile-picture",
-                    filetype = "image/jpg"
-                )
-            }
-        }
-    }
-
     private class Arrangement {
         val assetRepository = mock<AssetRepository>()
         val userRepository = mock<UserRepository>()
@@ -125,18 +102,6 @@ class UploadUserAvatarUseCaseTest {
 
         private val uploadUserAvatarUseCase: UploadUserAvatarUseCase =
             UploadUserAvatarUseCaseImpl(userRepository, assetRepository, dispatcher)
-
-        var userHomePath = "/Users/me".toPath()
-
-        val fakeFileSystem = FakeFileSystem().also { it.createDirectories(userHomePath) }
-
-        fun withStoredData(data: ByteArray, dataNamePath: Path): Arrangement {
-            val fullDataPath = "$userHomePath/$dataNamePath".toPath()
-            fakeFileSystem.write(fullDataPath) {
-                data
-            }
-            return this
-        }
 
         suspend fun withSuccessfulUploadResponse(expectedResponse: UploadedAssetId): Arrangement {
             everySuspend {

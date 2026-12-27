@@ -22,7 +22,6 @@ import com.wire.kalium.common.error.ProteusFailure
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.cryptography.CryptoClientId
 import com.wire.kalium.cryptography.CryptoSessionId
-import com.wire.kalium.cryptography.ProteusClient
 import com.wire.kalium.cryptography.exceptions.ProteusException
 import com.wire.kalium.logic.data.conversation.ClientId
 import com.wire.kalium.logic.data.conversation.Conversation
@@ -66,11 +65,7 @@ class MessageEnvelopeCreatorTest {
     @Test
     fun givenRecipients_whenCreatingAnEnvelope_thenProteusClientShouldBeUsedToEncryptForEachClient() = runTest {
         val recipients = TEST_RECIPIENTS
-        val sessionIds = recipients.flatMap { recipient ->
-            recipient.clients.map {
-                CryptoSessionId(recipient.id.toCrypto(), CryptoClientId((it.value)))
-            }
-        }
+        val sessionIds = cryptoSessionIds(recipients)
 
         val encryptedData = byteArrayOf()
         val plainData = byteArrayOf(0x42, 0x73)
@@ -96,10 +91,6 @@ class MessageEnvelopeCreatorTest {
                 sessionIds
             )
         }
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.conversationRepository.observeLegalHoldStatus(any())
-        }
     }
 
     @Test
@@ -111,11 +102,7 @@ class MessageEnvelopeCreatorTest {
         val recipients = TEST_RECIPIENTS
         val externalInstructionsArray = byteArrayOf(0x42, 0x13)
         val encryptedData = byteArrayOf(0x66)
-        val sessionIds = recipients.flatMap { recipient ->
-            recipient.clients.map {
-                CryptoSessionId(recipient.id.toCrypto(), CryptoClientId((it.value)))
-            }
-        }
+        val sessionIds = cryptoSessionIds(recipients)
 
         // Should only attempt to E2EE the external instructions, not the content itself
         val (arrangement, creator) = Arrangement()
@@ -137,10 +124,6 @@ class MessageEnvelopeCreatorTest {
                 }
             }
         }
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.conversationRepository.observeLegalHoldStatus(any())
-        }
     }
 
     @Test
@@ -156,11 +139,7 @@ class MessageEnvelopeCreatorTest {
 
         val externalInstructionsArray = byteArrayOf(0x42, 0x13)
         val encryptedData = byteArrayOf(0x66)
-        val sessionIds = recipients.flatMap { recipient ->
-            recipient.clients.map {
-                CryptoSessionId(recipient.id.toCrypto(), CryptoClientId((it.value)))
-            }
-        }
+        val sessionIds = cryptoSessionIds(recipients)
 
         // Should only attempt to E2EE the external instructions, not the content itself
         val (arrangement, creator) = Arrangement()
@@ -180,10 +159,6 @@ class MessageEnvelopeCreatorTest {
                 }
             }
         }
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.conversationRepository.observeLegalHoldStatus(any())
-        }
     }
 
     @Test
@@ -193,11 +168,7 @@ class MessageEnvelopeCreatorTest {
 
         val recipients = TEST_RECIPIENTS
         val encryptedData = byteArrayOf(0x66)
-        val sessionIds = recipients.flatMap { recipient ->
-            recipient.clients.map {
-                CryptoSessionId(recipient.id.toCrypto(), CryptoClientId((it.value)))
-            }
-        }
+        val sessionIds = cryptoSessionIds(recipients)
 
         // Should only attempt to E2EE the content itself
         val (arrangement, creator) = Arrangement()
@@ -218,20 +189,12 @@ class MessageEnvelopeCreatorTest {
                 }
             }
         }
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.conversationRepository.observeLegalHoldStatus(any())
-        }
     }
 
     @Test
     fun givenEncryptionSucceeds_whenCreatingAnEnvelope_thenTheResultShouldContainAllEntries() = runTest {
         val recipients = TEST_RECIPIENTS
-        val sessionIds = recipients.flatMap { recipient ->
-            recipient.clients.map {
-                CryptoSessionId(recipient.id.toCrypto(), CryptoClientId((it.value)))
-            }
-        }
+        val sessionIds = cryptoSessionIds(recipients)
 
         val encryptedData = byteArrayOf()
         val plainData = byteArrayOf(0x42, 0x73)
@@ -262,10 +225,6 @@ class MessageEnvelopeCreatorTest {
                     }
                 }
             }
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.conversationRepository.observeLegalHoldStatus(any())
-        }
     }
 
     @Test
@@ -284,36 +243,14 @@ class MessageEnvelopeCreatorTest {
             }
 
         verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.conversationRepository.observeLegalHoldStatus(any())
-        }
-    }
-
-    @Test
-    fun givenProteusThrowsDuringEncryption_whenCreatingEnvelope_thenNoMoreEncryptionsShouldBeAttempted() = runTest {
-        val (arrangement, creator) = Arrangement()
-            .withEncryptBatchedThrowing(ProteusException("OOPS", ProteusException.Code.PANIC, 15))
-            .withEncodeReadableReturning(PlainMessageBlob(byteArrayOf()))
-            .arrange()
-
-        creator.createOutgoingEnvelope(arrangement.proteusContext, TEST_RECIPIENTS, TestMessage.TEXT_MESSAGE)
-
-        verifySuspend(VerifyMode.exactly(1)) {
             arrangement.proteusContext.encryptBatched(any(), any())
-        }
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.conversationRepository.observeLegalHoldStatus(any())
         }
     }
 
     @Test
     fun givenRecipients_whenCreatingBroadcastEnvelope_thenProteusClientShouldBeUsedToEncryptForEachClient() = runTest {
         val recipients = TEST_RECIPIENTS
-        val sessionIds = recipients.flatMap { recipient ->
-            recipient.clients.map {
-                CryptoSessionId(recipient.id.toCrypto(), CryptoClientId((it.value)))
-            }
-        }
+        val sessionIds = cryptoSessionIds(recipients)
 
         val encryptedData = byteArrayOf()
         val plainData = byteArrayOf(0x42, 0x73)
@@ -354,13 +291,19 @@ class MessageEnvelopeCreatorTest {
                     matches { it is ProtoContent.Readable && it.legalHoldStatus == declared }
                 )
             }
+            verifySuspend(VerifyMode.exactly(1)) {
+                arrangement.conversationRepository.observeLegalHoldStatus(any())
+            }
         }
+    }
+
+    private fun cryptoSessionIds(recipients: List<Recipient>): List<CryptoSessionId> = recipients.flatMap { recipient ->
+        recipient.clients.map { CryptoSessionId(recipient.id.toCrypto(), CryptoClientId(it.value)) }
     }
 
     private class Arrangement : ProteusCoreCryptoContextArrangement by ProteusCoreCryptoContextArrangementMokkeryImpl() {
         private val selfUserId: UserId = UserId("user-id", "domain")
 
-        val proteusClient: ProteusClient = mock(mode = MockMode.autoUnit)
         val protoContentMapper: ProtoContentMapper = mock(mode = MockMode.autoUnit)
         val conversationRepository: ConversationRepository = mock(mode = MockMode.autoUnit)
 
@@ -410,6 +353,5 @@ class MessageEnvelopeCreatorTest {
         val TEST_MEMBER_2 = UserId("value2", "domain2")
         val TEST_RECIPIENT_2 = Recipient(TEST_MEMBER_2, listOf(TEST_CONTACT_CLIENT_3))
         val TEST_RECIPIENTS = listOf(TEST_RECIPIENT_1, TEST_RECIPIENT_2)
-        val SELF_USER_ID = UserId("user-id", "domain")
     }
 }

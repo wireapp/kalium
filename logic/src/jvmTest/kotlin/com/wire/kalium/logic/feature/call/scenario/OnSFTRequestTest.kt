@@ -76,15 +76,7 @@ class OnSFTRequestTest {
         onSFTRequest.onSFTRequest(ctx = null, url = url, data = memory.share(0), length = Size_t(memory.size()), arg = null)
         advanceTimeBy(1.seconds)
 
-        verify(VerifyMode.exactly(1)) {
-            arrangement.calling.wcall_sft_resp(
-                inst = arrangement.handle,
-                error = AvsSFTError.NONE.value,
-                data = matches { it.isNotEmpty() && it.contentEquals(result) },
-                length = result.size,
-                ctx = any()
-            )
-        }
+        arrangement.verifySftResponse(AvsSFTError.NONE, result)
     }
 
     @Test
@@ -103,15 +95,7 @@ class OnSFTRequestTest {
         onSFTRequest.onSFTRequest(ctx = null, url = url, data = memory.share(0), length = Size_t(memory.size()), arg = null)
         advanceTimeBy(1.seconds)
 
-        verify(VerifyMode.exactly(1)) {
-            arrangement.calling.wcall_sft_resp(
-                inst = arrangement.handle,
-                error = AvsSFTError.NO_RESPONSE_DATA.value,
-                data = matches { it.isEmpty() },
-                length = 0,
-                ctx = any()
-            )
-        }
+        arrangement.verifySftResponse(AvsSFTError.NO_RESPONSE_DATA, byteArrayOf())
     }
 
     @Test
@@ -137,15 +121,7 @@ class OnSFTRequestTest {
         verifySuspend(VerifyMode.exactly(1)) {
             arrangement.callRepository.connectToSFT(url = url, data = content)
         }
-        verify(VerifyMode.exactly(1)) {
-            arrangement.calling.wcall_sft_resp(
-                inst = arrangement.handle,
-                error = AvsSFTError.NONE.value,
-                data = matches { it.isNotEmpty() && it.contentEquals(result) },
-                length = result.size,
-                ctx = any()
-            )
-        }
+        arrangement.verifySftResponse(AvsSFTError.NONE, result)
     }
 
     @Test
@@ -172,15 +148,7 @@ class OnSFTRequestTest {
         verifySuspend(VerifyMode.not) {
             arrangement.callRepository.connectToSFT(url = url, data = content)
         }
-        verify(VerifyMode.exactly(1)) {
-            arrangement.calling.wcall_sft_resp(
-                inst = arrangement.handle,
-                error = AvsSFTError.NO_RESPONSE_DATA.value,
-                data = matches { it.isEmpty() },
-                length = 0,
-                ctx = any()
-            )
-        }
+        arrangement.verifySftResponse(AvsSFTError.NO_RESPONSE_DATA, byteArrayOf())
     }
 
     @Test
@@ -341,6 +309,18 @@ class OnSFTRequestTest {
             everySuspend {
                 callRepository.connectToSFT(url = any(), data = any())
             } returns (result)
+        }
+
+        fun verifySftResponse(error: AvsSFTError, expectedData: ByteArray) {
+            verify(VerifyMode.exactly(1)) {
+                calling.wcall_sft_resp(
+                    inst = handle,
+                    error = error.value,
+                    data = matches { it.contentEquals(expectedData) },
+                    length = expectedData.size,
+                    ctx = any()
+                )
+            }
         }
     }
 }

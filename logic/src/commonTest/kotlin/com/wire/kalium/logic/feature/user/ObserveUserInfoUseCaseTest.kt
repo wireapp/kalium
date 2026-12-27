@@ -67,7 +67,7 @@ class ObserveUserInfoUseCaseTest {
     }
 
     @Test
-    fun givenAUserIdWhichIsNotInDB_whenInvokingObserveUserInfo_thenFetchKnownUsersIsCalled() = runTest {
+    fun givenAUserIdWhichIsNotInDB_whenInvokingObserveUserInfo_thenFetchKnownUsersIsCalledAndTeamIsNot() = runTest {
         // given
         val (arrangement, useCase) = arrangement
             .withFailingUserRetrieveFromDB()
@@ -80,25 +80,47 @@ class ObserveUserInfoUseCaseTest {
 
             with(arrangement) {
                 verifySuspend(VerifyMode.exactly(1)) {
+                    userRepository.getKnownUser(userId)
+                }
+
+                verifySuspend(VerifyMode.exactly(1)) {
                     userRepository.fetchUsersByIds(any())
                 }
-            }
 
+                verifySuspend(VerifyMode.not) {
+                    teamRepository.getTeam(any())
+                }
+
+                verifySuspend(VerifyMode.not) {
+                    teamRepository.fetchTeamById(any())
+                }
+            }
         }
     }
 
     @Test
-    fun givenAUserIdWhichIsNotInDBAndFetchUsersByIdsReturnsError_whenInvokingObserveUserInfo_thenErrorIsPropagated() = runTest {
+    fun givenAUserIdWhichIsNotInDBAndFetchUsersByIdsReturnsError_whenInvokingObserveUserInfo_thenErrorIsPropagated() =
+        assertFailureWhenUserIsNotInDB { withFailingUserFetching() }
+
+    @Test
+    fun givenAUserIdWhichIsNotInDBAndNotOnServer_whenInvokingObserveUserInfo_thenErrorIsReturned() =
+        assertFailureWhenUserIsNotInDB { withSuccessfulUserFetchingNoUsersFound() }
+
+    private fun assertFailureWhenUserIsNotInDB(
+        stubUserFetching: suspend ObserveUserInfoUseCaseTestArrangement.() -> Unit
+    ) = runTest {
         // given
         val (arrangement, useCase) = arrangement
             .withFailingUserRetrieveFromDB()
             .withSuccessfulTeamRetrieve(localTeamPresent = true)
-            .withFailingUserFetching()
+            .apply { stubUserFetching() }
             .arrange()
 
+        // when
         useCase(userId).test {
             val result = awaitItem()
 
+            // then
             assertIs<GetUserInfoResult.Failure>(result)
 
             with(arrangement) {
@@ -174,34 +196,6 @@ class ObserveUserInfoUseCaseTest {
     }
 
     @Test
-    fun givenAUserWithTeamNotExistingLocally_WhenGettingDetails_DoNotGetTheTeamDetails() =
-        runTest {
-            // given
-            val (arrangement, useCase) = arrangement
-                .withFailingUserRetrieveFromDB()
-                .withSuccessfulUserFetching()
-                .withFailingTeamRetrieve()
-                .arrange()
-            // when
-            useCase(userId).test {
-                with(arrangement) {
-                    verifySuspend(VerifyMode.exactly(1)) {
-                        userRepository.getKnownUser(userId)
-                    }
-
-                    verifySuspend(VerifyMode.not) {
-                        teamRepository.getTeam(any())
-                    }
-
-                    verifySuspend(VerifyMode.not) {
-                        teamRepository.fetchTeamById(any())
-                    }
-                }
-                awaitComplete()
-            }
-        }
-
-    @Test
     fun givenAInternalUserWithTeamNotExistingLocallyAndFetchingTeamFails_WhenGettingDetails_ThenPropagateTheFailure() = runTest {
         // given
 
@@ -230,32 +224,6 @@ class ObserveUserInfoUseCaseTest {
                     teamRepository.fetchTeamById(any())
                 }
             }
-            awaitComplete()
-        }
-    }
-
-    @Test
-    fun givenAUserIdWhichIsNotInDBAndNotOnServer_whenInvokingObserveUserInfo_thenErrorIsReturned() = runTest {
-        // given
-        val (arrangement, useCase) = arrangement
-            .withFailingUserRetrieveFromDB()
-            .withSuccessfulTeamRetrieve(localTeamPresent = true)
-            .withSuccessfulUserFetchingNoUsersFound()
-            .arrange()
-
-        // when
-        useCase(userId).test {
-            val result = awaitItem()
-
-            // then
-            assertIs<GetUserInfoResult.Failure>(result)
-
-            with(arrangement) {
-                verifySuspend(VerifyMode.exactly(1)) {
-                    userRepository.fetchUsersByIds(any())
-                }
-            }
-
             awaitComplete()
         }
     }

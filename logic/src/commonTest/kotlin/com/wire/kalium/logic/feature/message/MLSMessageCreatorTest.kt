@@ -19,7 +19,6 @@
 package com.wire.kalium.logic.feature.message
 
 import com.wire.kalium.common.error.CoreFailure
-import com.wire.kalium.common.error.StorageFailure
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.cryptography.CryptoQualifiedClientId
 import com.wire.kalium.cryptography.CryptoQualifiedID
@@ -34,7 +33,6 @@ import com.wire.kalium.logic.data.message.PlainMessageBlob
 import com.wire.kalium.logic.data.message.ProtoContent
 import com.wire.kalium.logic.data.message.ProtoContentMapper
 import com.wire.kalium.logic.data.user.UserId
-import com.wire.kalium.logic.di.MapperProvider
 import com.wire.kalium.logic.framework.TestMessage
 import com.wire.kalium.logic.util.arrangement.provider.CryptoTransactionProviderArrangement
 import com.wire.kalium.logic.util.arrangement.provider.CryptoTransactionProviderArrangementImpl
@@ -65,10 +63,7 @@ class MLSMessageCreatorTest {
         val plainData = byteArrayOf(0x42, 0x73)
 
         val (arrangement, creator) = Arrangement()
-            .withObserveLegalHoldStatus(Either.Right(Conversation.LegalHoldStatus.DISABLED))
             .withEncodeToProtobufReturning(plainData)
-            .withMLSGroupConversationExisting(true)
-            .withCommitPendingProposals(Either.Right(Unit))
             .withMLSEncryptMessage(encryptedData)
             .arrange {}
 
@@ -100,7 +95,6 @@ class MLSMessageCreatorTest {
         val plainData = byteArrayOf(0x42, 0x73)
 
         val (arrangement, creator) = Arrangement()
-            .withObserveLegalHoldStatus(Either.Right(Conversation.LegalHoldStatus.DISABLED))
             .withEncodeToProtobufReturning(plainData)
             .withMLSGroupConversationExisting(false)
             .withJoinExistingConversation(Either.Right(Unit))
@@ -112,6 +106,10 @@ class MLSMessageCreatorTest {
 
         verifySuspend(VerifyMode.exactly(1)) {
             arrangement.joinExistingConversationUseCase(any(), TestMessage.TEXT_MESSAGE.conversationId, any(), true)
+        }
+
+        verifySuspend(VerifyMode.not) {
+            arrangement.mlsConversationRepository.commitPendingProposals(any(), any())
         }
 
         verifySuspend(VerifyMode.exactly(1)) {
@@ -127,10 +125,7 @@ class MLSMessageCreatorTest {
     fun givenUsersTarget_whenCreatingTargetedMLSMessage_thenEncryptForEachGroupClientOfTargetedUsersExceptSender() = runTest {
         val plainData = byteArrayOf(0x42, 0x73)
         val (arrangement, creator) = Arrangement()
-            .withObserveLegalHoldStatus(Either.Right(Conversation.LegalHoldStatus.DISABLED))
             .withEncodeToProtobufReturning(plainData)
-            .withMLSGroupConversationExisting(true)
-            .withCommitPendingProposals(Either.Right(Unit))
             .withGroupMembers(GROUP_MEMBERS)
             .withMLSEncryptTargetedMessage()
             .arrange {}
@@ -168,10 +163,7 @@ class MLSMessageCreatorTest {
     @Test
     fun givenClientTarget_whenCreatingTargetedMLSMessage_thenEncryptOnlyForTargetedClientsInGroup() = runTest {
         val (arrangement, creator) = Arrangement()
-            .withObserveLegalHoldStatus(Either.Right(Conversation.LegalHoldStatus.DISABLED))
             .withEncodeToProtobufReturning(byteArrayOf(0x42))
-            .withMLSGroupConversationExisting(true)
-            .withCommitPendingProposals(Either.Right(Unit))
             .withGroupMembers(GROUP_MEMBERS)
             .withMLSEncryptTargetedMessage()
             .arrange {}
@@ -202,10 +194,7 @@ class MLSMessageCreatorTest {
     fun givenConversationTargetIgnoringUsers_whenCreatingTargetedMLSMessage_thenEncryptForGroupClientsExceptIgnoredUsersAndSender() =
         runTest {
             val (arrangement, creator) = Arrangement()
-                .withObserveLegalHoldStatus(Either.Right(Conversation.LegalHoldStatus.DISABLED))
                 .withEncodeToProtobufReturning(byteArrayOf(0x42))
-                .withMLSGroupConversationExisting(true)
-                .withCommitPendingProposals(Either.Right(Unit))
                 .withGroupMembers(GROUP_MEMBERS)
                 .withMLSEncryptTargetedMessage()
                 .arrange {}
@@ -224,10 +213,7 @@ class MLSMessageCreatorTest {
     @Test
     fun givenTargetWithoutGroupMembers_whenCreatingTargetedMLSMessage_thenReturnEmptyBatch() = runTest {
         val (arrangement, creator) = Arrangement()
-            .withObserveLegalHoldStatus(Either.Right(Conversation.LegalHoldStatus.DISABLED))
             .withEncodeToProtobufReturning(byteArrayOf(0x42))
-            .withMLSGroupConversationExisting(true)
-            .withCommitPendingProposals(Either.Right(Unit))
             .withGroupMembers(GROUP_MEMBERS)
             .withMLSEncryptTargetedMessage()
             .arrange {}
@@ -252,10 +238,7 @@ class MLSMessageCreatorTest {
         val plainData = byteArrayOf(0x42, 0x73)
         val encryptedData = byteArrayOf(0x01)
         val (arrangement, creator) = Arrangement()
-            .withObserveLegalHoldStatus(Either.Right(Conversation.LegalHoldStatus.DISABLED))
             .withEncodeToProtobufReturning(plainData)
-            .withMLSGroupConversationExisting(true)
-            .withCommitPendingProposals(Either.Right(Unit))
             .withMLSEncryptTransientMessage(encryptedData)
             .arrange {}
 
@@ -274,10 +257,7 @@ class MLSMessageCreatorTest {
     fun givenUsersTarget_whenCreatingTransientTargetedMLSMessage_thenEncryptTransientTargetedMessages() = runTest {
         val plainData = byteArrayOf(0x42)
         val (arrangement, creator) = Arrangement()
-            .withObserveLegalHoldStatus(Either.Right(Conversation.LegalHoldStatus.DISABLED))
             .withEncodeToProtobufReturning(plainData)
-            .withMLSGroupConversationExisting(true)
-            .withCommitPendingProposals(Either.Right(Unit))
             .withGroupMembers(GROUP_MEMBERS)
             .withMLSEncryptTargetedMessage()
             .arrange {}
@@ -306,6 +286,13 @@ class MLSMessageCreatorTest {
         val mlsConversationRepository = mock<MLSConversationRepository>(mode = MockMode.autoUnit)
         val joinExistingConversationUseCase = mock<JoinExistingMLSConversationUseCase>(mode = MockMode.autoUnit)
 
+        init {
+            everySuspend { conversationRepository.observeLegalHoldStatus(any()) } returns
+                flowOf(Either.Right(Conversation.LegalHoldStatus.DISABLED))
+            everySuspend { mlsConversationRepository.commitPendingProposals(any(), any()) } returns Either.Right(Unit)
+            withMLSGroupConversationExisting(true)
+        }
+
         suspend fun arrange(block: suspend Arrangement.() -> Unit = {}) = apply {
             block()
         }.let {
@@ -319,12 +306,6 @@ class MLSMessageCreatorTest {
                 selfUserId = SELF_USER_ID,
                 protoContentMapper = protoContentMapper
             )
-        }
-
-        suspend fun withObserveLegalHoldStatus(result: Either<StorageFailure, Conversation.LegalHoldStatus>) = apply {
-            everySuspend {
-                conversationRepository.observeLegalHoldStatus(any())
-            } returns flowOf(result)
         }
 
         fun withEncodeToProtobufReturning(plainData: ByteArray) = apply {
@@ -351,13 +332,7 @@ class MLSMessageCreatorTest {
             everySuspend { mlsContext.members(any()) } returns members
         }
 
-        suspend fun withCommitPendingProposals(result: Either<CoreFailure, Unit> = Either.Right(Unit)) = apply {
-            everySuspend {
-                mlsConversationRepository.commitPendingProposals(any(), any())
-            } returns result
-        }
-
-        suspend fun withMLSGroupConversationExisting(doesConversationExist: Boolean = true) = apply {
+        fun withMLSGroupConversationExisting(doesConversationExist: Boolean) = apply {
             everySuspend {
                 mlsContext.conversationExists(any())
             } returns doesConversationExist
@@ -374,7 +349,6 @@ class MLSMessageCreatorTest {
     private companion object {
         val SELF_USER_ID = UserId("user-id", "domain")
         val GROUP_ID = GroupID("groupId")
-        val CRYPTO_GROUP_ID = MapperProvider.idMapper().toCryptoModel(GroupID("groupId"))
         val OTHER_USER_ID = UserId("other-user", "other-domain")
         val SENDER_CLIENT = cryptoClientId(TestMessage.TEST_SENDER_USER_ID, TestMessage.TEST_SENDER_CLIENT_ID.value)
         val SENDER_OTHER_CLIENT = cryptoClientId(TestMessage.TEST_SENDER_USER_ID, "sender-other-client")

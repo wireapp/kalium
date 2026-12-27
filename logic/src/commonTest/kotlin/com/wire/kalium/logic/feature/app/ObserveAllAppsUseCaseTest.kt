@@ -21,9 +21,8 @@ import com.wire.kalium.common.error.StorageFailure
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.logic.data.app.AppDetails
 import com.wire.kalium.logic.data.app.AppRepository
-import com.wire.kalium.logic.data.id.QualifiedID
+import com.wire.kalium.logic.data.app.TestApp
 import com.wire.kalium.logic.data.service.ServiceDetails
-import com.wire.kalium.logic.data.service.ServiceId
 import dev.mokkery.answering.returns
 import dev.mokkery.mock
 import dev.mokkery.everySuspend
@@ -33,19 +32,18 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.uuid.Uuid
 
 class ObserveAllAppsUseCaseTest {
 
     @Test
     fun givenSuccess_whenObservingAllApps_thenResultIsServiceDetails() = runTest {
         // given
-        val expected: List<ServiceDetails> = listOf(Arrangement.serviceDetails)
+        val expected: List<ServiceDetails> = listOf(TestApp.SERVICE_DETAILS)
 
         val (_, observeAllApps) = Arrangement()
             .withObserveAllApps(
                 flowOf(
-                    Either.Right(listOf(Arrangement.appDetails))
+                    Either.Right(listOf(TestApp.DETAILS))
                 )
             )
             .arrange()
@@ -109,39 +107,5 @@ class ObserveAllAppsUseCaseTest {
         }
 
         fun arrange() = this to useCase
-
-        companion object {
-            val APP_ID = QualifiedID(
-                value = Uuid.random().toString(),
-                domain = "wire.com"
-            )
-            const val APP_NAME = "App Name"
-            const val APP_DESCRIPTION = "App Description"
-            const val APP_CATEGORY = "DEVELOPER"
-
-            val appDetails = AppDetails(
-                id = APP_ID,
-                name = APP_NAME,
-                description = APP_DESCRIPTION,
-                category = APP_CATEGORY,
-                previewAssetId = null,
-                completeAssetId = null
-            )
-
-            val serviceDetails = ServiceDetails(
-                id = ServiceId(
-                    id = APP_ID.value,
-                    provider = APP_ID.domain
-                ),
-                name = APP_NAME,
-                description = APP_DESCRIPTION,
-                category = APP_CATEGORY,
-                summary = "",
-                enabled = true,
-                tags = emptyList(),
-                previewAssetId = null,
-                completeAssetId = null
-            )
-        }
     }
 }

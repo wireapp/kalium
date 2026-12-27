@@ -25,9 +25,7 @@ import com.wire.kalium.logic.data.call.CallStatus
 import com.wire.kalium.logic.data.call.CallingParticipantsOrder
 import com.wire.kalium.logic.data.call.CallingParticipantsOrderType
 import com.wire.kalium.logic.data.call.Participant
-import com.wire.kalium.logic.data.conversation.Conversation
-import com.wire.kalium.logic.data.id.ConversationId
-import com.wire.kalium.logic.data.user.UserId
+import com.wire.kalium.logic.framework.TestCall
 import dev.mokkery.answering.returns
 import dev.mokkery.every
 import dev.mokkery.everySuspend
@@ -111,34 +109,16 @@ class ObserveLastActiveCallWithSortedParticipantsUseCaseTest {
     }
 
     @Test
-    fun givenActiveLastCallIsUpdated_whenUseCaseIsRunning_thenAssertThatTheUseCaseIsEmittingTheRightCalls() = runTest {
-        // given
-        val call = establishedCall.copy(status = CallStatus.ANSWERED)
-        val updatedCall = establishedCall.copy(status = CallStatus.ESTABLISHED)
-        val (arrangement, useCase) = Arrangement()
-            .withReorderItemsReturning(call.participants)
-            .withObserveLastActiveCallByConversationIdReturning(flowOf(call, updatedCall))
-            .arrange()
-        // when
-        useCase(call.conversationId).test {
-        // then
-            assertEquals(call, awaitItem())
-            assertEquals(updatedCall, awaitItem())
-            awaitComplete()
-        }
-        verify(VerifyMode.exactly(1)) {
-            arrangement.callRepository.observeLastActiveCallByConversationId(establishedCall.conversationId)
-        }
-        verifySuspend(VerifyMode.exactly(2)) {
-            arrangement.callingParticipantsOrder.reorderItems(establishedCall.participants)
-        }
-    }
+    fun givenActiveLastCallIsUpdated_whenUseCaseIsRunning_thenAssertThatTheUseCaseIsEmittingTheRightCalls() =
+        assertCallThenUpdateIsEmitted(updatedCall = establishedCall.copy(status = CallStatus.ESTABLISHED), expectedReorders = 2)
 
     @Test
-    fun givenActiveLastCallStopsBeingActive_whenUseCaseIsRunning_thenAssertThatTheUseCaseIsEmittingTheRightCalls() = runTest {
+    fun givenActiveLastCallStopsBeingActive_whenUseCaseIsRunning_thenAssertThatTheUseCaseIsEmittingTheRightCalls() =
+        assertCallThenUpdateIsEmitted(updatedCall = null, expectedReorders = 1)
+
+    private fun assertCallThenUpdateIsEmitted(updatedCall: Call?, expectedReorders: Int) = runTest {
         // given
         val call = establishedCall.copy(status = CallStatus.ANSWERED)
-        val updatedCall = null
         val (arrangement, useCase) = Arrangement()
             .withReorderItemsReturning(call.participants)
             .withObserveLastActiveCallByConversationIdReturning(flowOf(call, updatedCall))
@@ -153,7 +133,7 @@ class ObserveLastActiveCallWithSortedParticipantsUseCaseTest {
         verify(VerifyMode.exactly(1)) {
             arrangement.callRepository.observeLastActiveCallByConversationId(establishedCall.conversationId)
         }
-        verifySuspend(VerifyMode.exactly(1)) {
+        verifySuspend(VerifyMode.exactly(expectedReorders)) {
             arrangement.callingParticipantsOrder.reorderItems(establishedCall.participants)
         }
     }
@@ -179,17 +159,6 @@ class ObserveLastActiveCallWithSortedParticipantsUseCaseTest {
     }
 
     companion object Companion {
-        private val establishedCall = Call(
-            ConversationId("second", "domain"),
-            CallStatus.ESTABLISHED,
-            isMuted = true,
-            isCameraOn = false,
-            isCbrEnabled = false,
-            callerId = UserId("called-id", "domain"),
-            conversationName = "ONE_ON_ONE Name",
-            conversationType = Conversation.Type.OneOnOne,
-            callerName = "otherUsername2",
-            callerTeamName = "team2"
-        )
+        private val establishedCall = TestCall.oneOnOneEstablishedCall()
     }
 }

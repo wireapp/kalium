@@ -88,161 +88,99 @@ class UpdateSupportedProtocolsUseCaseTest {
     }
 
     @Test
-    fun givenProteusAsSupportedProtocol_whenInvokingUseCase_thenProteusIsIncluded() = runTest {
-        val (arrangement, useCase) = Arrangement()
-            .arrange {
-                withCurrentClientIdSuccess(ClientId("1"))
-                withIsMLSSupported(true)
-                withGetSelfUserSuccessful()
-                withTeamSupportedProtocol(setOf(SupportedProtocol.PROTEUS))
-                withGetMigrationConfigurationSuccessful(ONGOING_MIGRATION_CONFIGURATION)
-                withGetSelfClientsSuccessful(clients = emptyList())
-                withUpdateSupportedProtocolsSuccessful()
-            }
-
-        useCase.invoke()
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.userRepository.updateSupportedProtocols(matches { it.contains(SupportedProtocol.PROTEUS) })
-        }
-    }
+    fun givenProteusAsSupportedProtocol_whenInvokingUseCase_thenProteusIsIncluded() = testUpdatedProtocols(
+        teamProtocols = setOf(SupportedProtocol.PROTEUS),
+        migration = ONGOING_MIGRATION_CONFIGURATION,
+        clients = emptyList(),
+        expected = setOf(SupportedProtocol.PROTEUS)
+    )
 
     @Test
-    fun givenProteusIsNotSupportedButMigrationHasNotEnded_whenInvokingUseCase_thenProteusIsIncluded() = runTest {
-        val (arrangement, useCase) = Arrangement()
-            .arrange {
-                withCurrentClientIdSuccess(ClientId("1"))
-                withIsMLSSupported(true)
-                withGetSelfUserSuccessful()
-                withTeamSupportedProtocol(setOf(SupportedProtocol.MLS))
-                withGetMigrationConfigurationSuccessful(ONGOING_MIGRATION_CONFIGURATION)
-                withGetSelfClientsSuccessful(clients = emptyList())
-                withUpdateSupportedProtocolsSuccessful()
-            }
-
-        useCase.invoke()
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.userRepository.updateSupportedProtocols(matches { it.contains(SupportedProtocol.PROTEUS) })
-        }
-    }
+    fun givenProteusIsNotSupportedButMigrationHasNotEnded_whenInvokingUseCase_thenProteusIsIncluded() = testUpdatedProtocols(
+        teamProtocols = setOf(SupportedProtocol.MLS),
+        migration = ONGOING_MIGRATION_CONFIGURATION,
+        clients = emptyList(),
+        expected = setOf(SupportedProtocol.PROTEUS, SupportedProtocol.MLS)
+    )
 
     @Test
-    fun givenProteusIsNotSupported_whenInvokingUseCase_thenProteusIsNotIncluded() = runTest {
-        val (arrangement, useCase) = Arrangement()
-            .arrange {
-                withCurrentClientIdSuccess(ClientId("1"))
-                withIsMLSSupported(true)
-                withGetSelfUserSuccessful()
-                withTeamSupportedProtocol(setOf(SupportedProtocol.MLS))
-                withGetMigrationConfigurationSuccessful(COMPLETED_MIGRATION_CONFIGURATION)
-                withGetSelfClientsSuccessful(clients = emptyList())
-                withUpdateSupportedProtocolsSuccessful()
-            }
-
-        useCase.invoke()
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.userRepository.updateSupportedProtocols(matches { !it.contains(SupportedProtocol.PROTEUS) })
-        }
-    }
+    fun givenProteusIsNotSupported_whenInvokingUseCase_thenProteusIsNotIncluded() = testUpdatedProtocols(
+        teamProtocols = setOf(SupportedProtocol.MLS),
+        migration = COMPLETED_MIGRATION_CONFIGURATION,
+        clients = emptyList(),
+        expected = setOf(SupportedProtocol.MLS)
+    )
 
     @Test
-    fun givenMlsIsSupportedAndAllActiveClientsAreCapable_whenInvokingUseCase_thenMlsIsIncluded() = runTest {
-        val (arrangement, useCase) = Arrangement()
-            .arrange {
-                withCurrentClientIdSuccess(ClientId("1"))
-                withIsMLSSupported(true)
-                withGetSelfUserSuccessful()
-                withTeamSupportedProtocol(setOf(SupportedProtocol.MLS))
-                withGetMigrationConfigurationSuccessful(ONGOING_MIGRATION_CONFIGURATION)
-                withGetSelfClientsSuccessful(
-                    clients = listOf(
-                        TestClient.CLIENT.copy(isMLSCapable = true, lastActive = Clock.System.now())
-                    )
-                )
-                withUpdateSupportedProtocolsSuccessful()
-            }
-
-        useCase.invoke()
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.userRepository.updateSupportedProtocols(matches { it.contains(SupportedProtocol.MLS) })
-        }
-    }
+    fun givenMlsIsSupportedAndAllActiveClientsAreCapable_whenInvokingUseCase_thenMlsIsIncluded() = testUpdatedProtocols(
+        teamProtocols = setOf(SupportedProtocol.MLS),
+        migration = ONGOING_MIGRATION_CONFIGURATION,
+        clients = listOf(TestClient.CLIENT.copy(isMLSCapable = true, lastActive = Clock.System.now())),
+        expected = setOf(SupportedProtocol.PROTEUS, SupportedProtocol.MLS)
+    )
 
     @Test
-    fun givenMlsIsSupportedAndAnInactiveClientIsNotMlsCapable_whenInvokingUseCase_thenMlsIsIncluded() = runTest {
-        val (arrangement, useCase) = Arrangement()
-            .arrange {
-                withCurrentClientIdSuccess(ClientId("1"))
-                withIsMLSSupported(true)
-                withGetSelfUserSuccessful()
-                withTeamSupportedProtocol(setOf(SupportedProtocol.MLS))
-                withGetMigrationConfigurationSuccessful(ONGOING_MIGRATION_CONFIGURATION)
-                withGetSelfClientsSuccessful(
-                    clients = listOf(
-                        TestClient.CLIENT.copy(isMLSCapable = true, lastActive = Clock.System.now()),
-                        TestClient.CLIENT.copy(isMLSCapable = false, lastActive = Instant.DISTANT_PAST)
-                    )
-                )
-                withUpdateSupportedProtocolsSuccessful()
-            }
-
-        useCase.invoke()
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.userRepository.updateSupportedProtocols(matches { it.contains(SupportedProtocol.MLS) })
-        }
-    }
+    fun givenMlsIsSupportedAndAnInactiveClientIsNotMlsCapable_whenInvokingUseCase_thenMlsIsIncluded() = testUpdatedProtocols(
+        teamProtocols = setOf(SupportedProtocol.MLS),
+        migration = ONGOING_MIGRATION_CONFIGURATION,
+        clients = listOf(
+            TestClient.CLIENT.copy(isMLSCapable = true, lastActive = Clock.System.now()),
+            TestClient.CLIENT.copy(isMLSCapable = false, lastActive = Instant.DISTANT_PAST)
+        ),
+        expected = setOf(SupportedProtocol.PROTEUS, SupportedProtocol.MLS)
+    )
 
     @Test
-    fun givenMlsIsSupportedAndAllActiveClientsAreNotCapable_whenInvokingUseCase_thenMlsIsNotIncluded() = runTest {
-        val (arrangement, useCase) = Arrangement()
-            .arrange {
-                withCurrentClientIdSuccess(ClientId("1"))
-                withIsMLSSupported(true)
-                withGetSelfUserSuccessful()
-                withTeamSupportedProtocol(setOf(SupportedProtocol.MLS))
-                withGetMigrationConfigurationSuccessful(ONGOING_MIGRATION_CONFIGURATION)
-                withGetSelfClientsSuccessful(
-                    clients = listOf(
-                        TestClient.CLIENT.copy(isMLSCapable = true, lastActive = Clock.System.now()),
-                        TestClient.CLIENT.copy(isMLSCapable = false, lastActive = Clock.System.now())
-                    )
-                )
-                withUpdateSupportedProtocolsSuccessful()
-            }
-
-        useCase.invoke()
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.userRepository.updateSupportedProtocols(matches { !it.contains(SupportedProtocol.MLS) })
-        }
-    }
+    fun givenMlsIsSupportedAndAllActiveClientsAreNotCapable_whenInvokingUseCase_thenMlsIsNotIncluded() = testUpdatedProtocols(
+        teamProtocols = setOf(SupportedProtocol.MLS),
+        migration = ONGOING_MIGRATION_CONFIGURATION,
+        clients = listOf(
+            TestClient.CLIENT.copy(isMLSCapable = true, lastActive = Clock.System.now()),
+            TestClient.CLIENT.copy(isMLSCapable = false, lastActive = Clock.System.now())
+        ),
+        expected = setOf(SupportedProtocol.PROTEUS)
+    )
 
     @Test
-    fun givenMlsIsSupportedAndMigrationHasEnded_whenInvokingUseCase_thenMlsIsIncluded() = runTest {
+    fun givenMlsIsSupportedAndMigrationHasEnded_whenInvokingUseCase_thenMlsIsIncluded() = testUpdatedProtocols(
+        teamProtocols = setOf(SupportedProtocol.MLS),
+        migration = COMPLETED_MIGRATION_CONFIGURATION,
+        clients = listOf(
+            TestClient.CLIENT.copy(isMLSCapable = true, lastActive = Clock.System.now()),
+            TestClient.CLIENT.copy(isMLSCapable = false, lastActive = Clock.System.now())
+        ),
+        expected = setOf(SupportedProtocol.MLS)
+    )
+
+    @Test
+    fun givenMlsIsNotSupportedAndAllClientsAreCapable_whenInvokingUseCase_thenMlsIsNotIncluded() = testUpdatedProtocols(
+        teamProtocols = setOf(SupportedProtocol.PROTEUS),
+        migration = DISABLED_MIGRATION_CONFIGURATION,
+        clients = listOf(TestClient.CLIENT.copy(isMLSCapable = true)),
+        expected = setOf(SupportedProtocol.PROTEUS)
+    )
+
+    private fun testUpdatedProtocols(
+        teamProtocols: Set<SupportedProtocol>,
+        migration: MLSMigrationModel,
+        clients: List<Client>,
+        expected: Set<SupportedProtocol>
+    ) = runTest {
         val (arrangement, useCase) = Arrangement()
             .arrange {
                 withCurrentClientIdSuccess(ClientId("1"))
                 withIsMLSSupported(true)
                 withGetSelfUserSuccessful()
-                withTeamSupportedProtocol(setOf(SupportedProtocol.MLS))
-                withGetMigrationConfigurationSuccessful(COMPLETED_MIGRATION_CONFIGURATION)
-                withGetSelfClientsSuccessful(
-                    clients = listOf(
-                        TestClient.CLIENT.copy(isMLSCapable = true),
-                        TestClient.CLIENT.copy(isMLSCapable = false)
-                    )
-                )
+                withTeamSupportedProtocol(teamProtocols)
+                withGetMigrationConfigurationSuccessful(migration)
+                withGetSelfClientsSuccessful(clients)
                 withUpdateSupportedProtocolsSuccessful()
             }
 
         useCase.invoke()
 
         verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.userRepository.updateSupportedProtocols(matches { it.contains(SupportedProtocol.MLS) })
+            arrangement.userRepository.updateSupportedProtocols(expected)
         }
     }
 
@@ -267,30 +205,6 @@ class UpdateSupportedProtocolsUseCaseTest {
 
         verifySuspend(VerifyMode.exactly(1)) {
             arrangement.userRepository.updateSupportedProtocols(matches { it.contains(SupportedProtocol.MLS) })
-        }
-    }
-
-    @Test
-    fun givenMlsIsNotSupportedAndAllClientsAreCapable_whenInvokingUseCase_thenMlsIsNotIncluded() = runTest {
-        val (arrangement, useCase) = Arrangement()
-            .arrange {
-                withCurrentClientIdSuccess(ClientId("1"))
-                withIsMLSSupported(true)
-                withGetSelfUserSuccessful()
-                withTeamSupportedProtocol(setOf(SupportedProtocol.PROTEUS))
-                withGetMigrationConfigurationSuccessful(DISABLED_MIGRATION_CONFIGURATION)
-                withGetSelfClientsSuccessful(
-                    clients = listOf(
-                        TestClient.CLIENT.copy(isMLSCapable = true)
-                    )
-                )
-                withUpdateSupportedProtocolsSuccessful()
-            }
-
-        useCase.invoke()
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.userRepository.updateSupportedProtocols(matches { !it.contains(SupportedProtocol.MLS) })
         }
     }
 

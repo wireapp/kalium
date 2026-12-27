@@ -35,7 +35,7 @@ import org.junit.Test
 class OnClientsRequestTest {
 
     @Test
-    fun givenOngoingCall_whenClientsRequested_thenCallClientsInCallUpdater() = runTest {
+    fun givenOngoingCall_whenClientsRequested_thenUpdateClientsInCallAndEpochInfo() = runTest {
         val (arrangement, callback) = Arrangement(backgroundScope).arrange()
 
         callback.onClientsRequest(inst = handle, conversationId = conversationId.toString(), arg = null)
@@ -44,15 +44,6 @@ class OnClientsRequestTest {
         verifySuspend(VerifyMode.exactly(1)) {
             arrangement.conversationClientsInCallUpdater(conversationId)
         }
-    }
-
-    @Test
-    fun givenOngoingCall_whenClientsRequested_thenCallEpochInfoUpdate() = runTest {
-        val (arrangement, callback) = Arrangement(backgroundScope).arrange()
-
-        callback.onClientsRequest(inst = handle, conversationId = conversationId.toString(), arg = null)
-        runCurrent()
-
         verifySuspend(VerifyMode.exactly(1)) {
             arrangement.epochInfoUpdater(conversationId)
         }
