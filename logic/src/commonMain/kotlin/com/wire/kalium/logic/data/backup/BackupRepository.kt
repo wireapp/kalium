@@ -106,11 +106,7 @@ internal class BackupDataSource(
         val totalPages = (totalMessages / pageSize).coerceAtLeast(1)
 
         return messageDAO.getPagedMessagesFlow(
-            contentTypes = listOf(
-                MessageEntity.ContentType.TEXT,
-                MessageEntity.ContentType.ASSET,
-                MessageEntity.ContentType.LOCATION,
-            ),
+            contentTypes = contentTypes,
             pageSize = pageSize,
         ).map { page ->
             PagedData(

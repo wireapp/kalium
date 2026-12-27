@@ -22,13 +22,7 @@ import com.wire.kalium.common.functional.Either
 import com.wire.kalium.logic.configuration.ChannelsConfigurationStorage
 import com.wire.kalium.logic.data.featureConfig.ChannelFeatureConfiguration
 
-internal interface ChannelsFeatureConfigurationHandler {
-    suspend fun handle(configs: ChannelFeatureConfiguration): Either<StorageFailure, Unit>
+internal class ChannelsFeatureConfigurationHandler(private val channelsConfigStorage: ChannelsConfigurationStorage) {
+    suspend fun handle(configs: ChannelFeatureConfiguration): Either<StorageFailure, Unit> =
+        channelsConfigStorage.persistChannelsConfiguration(configs)
 }
-
-@Suppress("FunctionNaming")
-internal fun ChannelsFeatureConfigurationHandler(channelsConfigStorage: ChannelsConfigurationStorage) =
-    object : ChannelsFeatureConfigurationHandler {
-        override suspend fun handle(configs: ChannelFeatureConfiguration): Either<StorageFailure, Unit> =
-            channelsConfigStorage.persistChannelsConfiguration(configs)
-    }

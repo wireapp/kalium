@@ -20,7 +20,6 @@ package com.wire.kalium.logic.data.user
 
 import com.wire.kalium.logic.data.connection.ConnectionStatusMapper
 import com.wire.kalium.logic.data.id.IdMapper
-import com.wire.kalium.logic.data.id.NetworkQualifiedId
 import com.wire.kalium.logic.data.id.TeamId
 import com.wire.kalium.logic.data.id.toDao
 import com.wire.kalium.logic.data.id.toModel
@@ -86,17 +85,8 @@ internal interface UserMapper {
         userTypeEntity: UserTypeEntity
     ): UserEntity
 
-    fun fromUserProfileDtoToUserEntity(
-        userProfile: UserProfileDTO,
-        connectionState: ConnectionEntity.State,
-        userTypeEntity: UserTypeEntity,
-        selfUserId: UserId,
-        selfTeamId: TeamId?
-    ): UserEntity
-
     fun fromUserProfileDtoToOtherUser(userProfile: UserProfileDTO, selfUserId: UserId, selfTeamId: TeamId?): OtherUser
 
-    fun fromFailedUserToEntity(userId: NetworkQualifiedId): UserEntity
     fun fromSearchEntityToUserSearchDetails(searchEntity: UserSearchEntity): UserSearchDetails
     fun fromManagedByDtoToSsoManagedBy(managedBy: ManagedByDTO?): SsoManagedBy?
 }
@@ -129,25 +119,8 @@ internal class UserMapperImpl(
         )
     }
 
-    override fun fromUserDetailsEntityToSelfUser(userEntity: UserDetailsEntity): SelfUser = with(userEntity) {
-        SelfUser(
-            id = id.toModel(),
-            name = name,
-            handle = handle,
-            email = email,
-            phone = phone,
-            accentId = accentId,
-            teamId = team?.let { TeamId(it) },
-            connectionStatus = connectionStatusMapper.fromDaoModel(state = connectionStatus),
-            previewPicture = previewAssetId?.toModel(),
-            completePicture = completeAssetId?.toModel(),
-            userType = domainUserTypeMapper.fromUserTypeEntity(userEntity.userType),
-            availabilityStatus = availabilityStatusMapper.fromDaoAvailabilityStatusToModel(availabilityStatus),
-            expiresAt = expiresAt,
-            supportedProtocols = supportedProtocols?.toModel(),
-            isUnderLegalHold = userEntity.isUnderLegalHold,
-        )
-    }
+    override fun fromUserDetailsEntityToSelfUser(userEntity: UserDetailsEntity): SelfUser =
+        fromUserEntityToSelfUser(userEntity.toSimpleEntity()).copy(isUnderLegalHold = userEntity.isUnderLegalHold)
 
     override fun fromUserEntityToOtherUser(userEntity: UserEntity) = OtherUser(
         id = userEntity.id.toModel(),
@@ -171,28 +144,11 @@ internal class UserMapperImpl(
         activeOneOnOneConversationId = userEntity.activeOneOnOneConversationId?.toModel()
     )
 
-    override fun fromUserDetailsEntityToOtherUser(userEntity: UserDetailsEntity): OtherUser = OtherUser(
-        id = userEntity.id.toModel(),
-        name = userEntity.name,
-        handle = userEntity.handle,
-        email = userEntity.email,
-        phone = userEntity.phone,
-        accentId = userEntity.accentId,
-        teamId = userEntity.team?.let { TeamId(it) },
-        connectionStatus = connectionStatusMapper.fromDaoModel(state = userEntity.connectionStatus),
-        previewPicture = userEntity.previewAssetId?.toModel(),
-        completePicture = userEntity.completeAssetId?.toModel(),
-        availabilityStatus = availabilityStatusMapper.fromDaoAvailabilityStatusToModel(userEntity.availabilityStatus),
-        userType = domainUserTypeMapper.fromUserTypeEntity(userEntity.userType),
-        botService = userEntity.botService?.let { BotService(it.id, it.provider) },
-        deleted = userEntity.deleted,
-        expiresAt = userEntity.expiresAt,
-        defederated = userEntity.defederated,
-        isProteusVerified = userEntity.isProteusVerified,
-        supportedProtocols = userEntity.supportedProtocols?.toModel(),
-        activeOneOnOneConversationId = userEntity.activeOneOnOneConversationId?.toModel(),
-        isUnderLegalHold = userEntity.isUnderLegalHold,
-    )
+    override fun fromUserDetailsEntityToOtherUser(userEntity: UserDetailsEntity): OtherUser =
+        fromUserEntityToOtherUser(userEntity.toSimpleEntity()).copy(
+            isProteusVerified = userEntity.isProteusVerified,
+            isUnderLegalHold = userEntity.isUnderLegalHold
+        )
 
     override fun fromUserEntityToOtherUserMinimized(userEntity: UserEntityMinimized): OtherUserMinimized =
         OtherUserMinimized(
@@ -323,14 +279,6 @@ internal class UserMapperImpl(
         id = selfUserId.toDao()
     )
 
-    override fun fromUserProfileDtoToUserEntity(
-        userProfile: UserProfileDTO,
-        connectionState: ConnectionEntity.State,
-        userTypeEntity: UserTypeEntity,
-        selfUserId: UserId,
-        selfTeamId: TeamId?
-    ) = userProfile.toUserEntity(connectionState, userTypeEntity)
-
     override fun fromUserProfileDtoToOtherUser(userProfile: UserProfileDTO, selfUserId: UserId, selfTeamId: TeamId?): OtherUser =
         OtherUser(
             id = userProfile.id.toModel(),
@@ -368,12 +316,6 @@ internal class UserMapperImpl(
             contactStatus = userProfile.contactStatus?.toModel(),
             supportedProtocols = userProfile.supportedProtocols?.toModel() ?: setOf(SupportedProtocol.PROTEUS),
         )
-
-    /**
-     * Default values and marked as [UserEntity.hasIncompleteMetadata] = true.
-     * So later we can re-fetch them.
-     */
-    override fun fromFailedUserToEntity(userId: NetworkQualifiedId): UserEntity = userId.toIncompleteUserEntity()
 
     override fun fromSearchEntityToUserSearchDetails(searchEntity: UserSearchEntity) = UserSearchDetails(
         id = searchEntity.id.toModel(),

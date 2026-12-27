@@ -37,11 +37,7 @@ internal actual open class ClientConfigImpl(private val context: Context) : Clie
 
     actual override fun deviceModelName(): String = "${Build.BRAND} ${Build.MODEL}"
 
-    actual override fun deviceName(): String = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N_MR1) {
-        Settings.Global.getString(context.contentResolver, Settings.Global.DEVICE_NAME)
-    } else {
-        deviceModelName()
-    }
+    actual override fun deviceName(): String = Settings.Global.getString(context.contentResolver, Settings.Global.DEVICE_NAME)
 
     actual override fun clientType(): ClientType = ClientType.Permanent
 

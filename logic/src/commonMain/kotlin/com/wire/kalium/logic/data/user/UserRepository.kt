@@ -165,7 +165,6 @@ internal class UserDataSource internal constructor(
     private val idMapper: IdMapper = MapperProvider.idMapper(),
     private val userMapper: UserMapper = MapperProvider.userMapper(),
     private val teamMapper: TeamMapper = MapperProvider.teamMapper(),
-    private val availabilityStatusMapper: AvailabilityStatusMapper = MapperProvider.availabilityStatusMapper(),
     private val userTypeEntityMapper: UserEntityTypeMapper = MapperProvider.userTypeEntityMapper(),
     private val memberMapper: MemberMapper = MapperProvider.memberMapper(),
 ) : UserRepository {
@@ -257,7 +256,7 @@ internal class UserDataSource internal constructor(
         fetchProfileTeamMembers(userProfileList, selfUserId, selfTeamIdProvider().getOrNull()?.value, teamsApi)
 
     private suspend fun persistIncompleteUsers(usersFailed: List<NetworkQualifiedId>) = wrapStorageRequest {
-        userDAO.insertOrIgnoreUsers(usersFailed.map { userMapper.fromFailedUserToEntity(it) })
+        userDAO.insertOrIgnoreUsers(usersFailed.map { it.toIncompleteUserEntity() })
     }
 
     private suspend fun persistUsers(

@@ -29,7 +29,7 @@ import platform.ImageIO.CGImageSourceCreateImageAtIndex
 import platform.ImageIO.CGImageSourceCreateWithData
 
 @Suppress("ReturnCount")
-internal actual fun readImageMetadata(bytes: ByteArray, fallbackMimeType: String): ImageMetadata? {
+internal actual fun readImageMetadata(bytes: ByteArray): ImageMetadata? {
     if (bytes.isEmpty()) return null
 
     // The caller owns Core Foundation "Create" results; Kotlin/Native does not release them.
@@ -42,8 +42,7 @@ internal actual fun readImageMetadata(bytes: ByteArray, fallbackMimeType: String
         image?.let {
             ImageMetadata(
                 width = CGImageGetWidth(it).toInt(),
-                height = CGImageGetHeight(it).toInt(),
-                mimeType = fallbackMimeType
+                height = CGImageGetHeight(it).toInt()
             )
         }
     } finally {

@@ -22,8 +22,6 @@ import com.wire.kalium.logic.data.client.ClientRepository
 import com.wire.kalium.logic.feature.TimestampKeyRepository
 import com.wire.kalium.logic.feature.TimestampKeys.LAST_KEYING_MATERIAL_UPDATE_CHECK
 import com.wire.kalium.logic.featureFlags.FeatureSupport
-import com.wire.kalium.common.functional.Either
-import com.wire.kalium.common.functional.flatMap
 import com.wire.kalium.common.functional.getOrElse
 import com.wire.kalium.common.functional.onFailure
 import com.wire.kalium.common.functional.onSuccess
@@ -62,22 +60,20 @@ internal class KeyingMaterialsManagerImpl internal constructor(
         }
     }
 
-    private suspend fun updateKeyingMaterialIfNeeded() =
+    private suspend fun updateKeyingMaterialIfNeeded() {
         timestampKeyRepository.value.hasPassed(LAST_KEYING_MATERIAL_UPDATE_CHECK, KEYING_MATERIAL_CHECK_DURATION)
-            .flatMap { exceeded ->
+            .onSuccess { exceeded ->
                 if (exceeded) {
-                    updateKeyingMaterialsUseCase.value().let { result ->
-                        when (result) {
-                            is UpdateKeyingMaterialsResult.Failure ->
-                                kaliumLogger.w("Error while updating keying materials: ${result.failure}")
+                    when (val result = updateKeyingMaterialsUseCase.value()) {
+                        is UpdateKeyingMaterialsResult.Failure ->
+                            kaliumLogger.w("Error while updating keying materials: ${result.failure}")
 
-                            is UpdateKeyingMaterialsResult.Success ->
-                                timestampKeyRepository.value.reset(LAST_KEYING_MATERIAL_UPDATE_CHECK)
-                        }
+                        is UpdateKeyingMaterialsResult.Success ->
+                            timestampKeyRepository.value.reset(LAST_KEYING_MATERIAL_UPDATE_CHECK)
                     }
                 }
-                Either.Right(Unit)
             }.onFailure { kaliumLogger.w("Error while updating keying materials:: $it") }
+    }
 
     private companion object {
         val KEYING_MATERIAL_CHECK_DURATION = 24.hours

@@ -104,7 +104,7 @@ internal class SessionDataSource internal constructor(
         wrapStorageRequest {
             accountsDAO.insertOrReplace(
                 userIDEntity = session.accountTokens.userId.toDao(),
-                ssoIdEntity = sessionMapper.toSsoIdEntity(session.ssoId),
+                ssoIdEntity = idMapper.toSsoIdEntity(session.ssoId),
                 managedByEntity = session.managedBy?.toDao(),
                 serverConfigId = session.serverConfigId,
                 isPersistentWebSocketEnabled = session.isPersistentWebSocketEnabled,

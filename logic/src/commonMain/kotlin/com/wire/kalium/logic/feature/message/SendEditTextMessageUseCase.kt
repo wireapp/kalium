@@ -62,17 +62,7 @@ public class SendEditTextMessageUseCase internal constructor(
     private val dispatchers: KaliumDispatcher = KaliumDispatcherImpl,
 ) {
 
-    /**
-     * Operation to edit a text message.
-     *
-     * @param conversationId the id of the conversation the message belongs to
-     * @param originalMessageId the id of the message to edit
-     * @param text the edited content of the message
-     * @param mentions the edited mentions in the message
-     * @param editedMessageId optional edited message id, generated if not provided
-     *
-     * @return [MessageOperationResult] indicating success or failure.
-     */
+    /** [editedMessageId] is generated if not provided. */
     public suspend operator fun invoke(
         conversationId: ConversationId,
         originalMessageId: String,

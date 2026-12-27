@@ -27,7 +27,7 @@ import com.wire.kalium.logic.data.id.TeamId
 import com.wire.kalium.logic.data.service.ServiceMapper
 import com.wire.kalium.logic.data.user.LegalHoldStatus
 import com.wire.kalium.logic.data.user.UserId
-import com.wire.kalium.logic.data.user.UserMapper
+import com.wire.kalium.logic.data.user.toUserEntity
 import com.wire.kalium.logic.data.user.type.UserEntityTypeMapper
 import com.wire.kalium.logic.di.MapperProvider
 import com.wire.kalium.common.functional.Either
@@ -95,7 +95,6 @@ internal class TeamDataSource(
     private val userTypeEntityTypeMapper: UserEntityTypeMapper = MapperProvider.userTypeEntityMapper(),
     private val eventMapper: EventMapper = MapperProvider.eventMapper(selfUserId),
     private val appMapper: AppMapper = MapperProvider.appMapper(),
-    private val userMapper: UserMapper = MapperProvider.userMapper(),
 ) : TeamRepository {
 
     override suspend fun fetchTeamById(teamId: TeamId): Either<CoreFailure, Team> = wrapApiRequest {
@@ -204,13 +203,7 @@ internal class TeamDataSource(
     }.flatMap { apps ->
         val appProfiles = apps.filter { it.type == UserTypeDTO.APP }
         val userEntities = appProfiles.map { app ->
-            userMapper.fromUserProfileDtoToUserEntity(
-                userProfile = app,
-                connectionState = ConnectionEntity.State.ACCEPTED,
-                userTypeEntity = UserTypeEntity.APP,
-                selfUserId = selfUserId,
-                selfTeamId = teamId
-            )
+            app.toUserEntity(connectionState = ConnectionEntity.State.ACCEPTED, userTypeEntity = UserTypeEntity.APP)
         }
         val appEntities = appProfiles.map(appMapper::fromUserProfileToAppEntity)
         wrapStorageRequest {

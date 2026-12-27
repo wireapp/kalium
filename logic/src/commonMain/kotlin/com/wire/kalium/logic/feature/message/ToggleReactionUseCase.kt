@@ -76,7 +76,6 @@ public class ToggleReactionUseCase internal constructor(
             }
             .flatMap { (currentClientId, currentReactions) ->
                 if (currentReactions.contains(reaction)) {
-                    // Remove reaction
                     removeReaction(
                         currentClientId,
                         conversationId,
@@ -86,7 +85,6 @@ public class ToggleReactionUseCase internal constructor(
                         currentReactions
                     )
                 } else {
-                    // Add reaction
                     addReaction(
                         currentClientId,
                         conversationId,
@@ -113,18 +111,7 @@ public class ToggleReactionUseCase internal constructor(
     ): Either<CoreFailure, Unit> {
         return reactionRepository
             .persistReaction(messageId, conversationId, userId, date, newReaction).flatMap {
-                val regularMessage = Message.Signaling(
-                    id = Uuid.random().toString(),
-                    content = MessageContent.Reaction(messageId = messageId, emojiSet = currentReactions + newReaction),
-                    conversationId = conversationId,
-                    date = date,
-                    senderUserId = userId,
-                    senderClientId = clientId,
-                    status = Message.Status.Pending,
-                    isSelfMessage = true,
-                    expirationData = null
-                )
-                messageSender.sendMessage(regularMessage)
+                sendReactions(currentReactions + newReaction, clientId, conversationId, date, messageId)
             }
             .flatMapLeft {
                 reactionRepository.deleteReaction(messageId, conversationId, userId, newReaction)
@@ -142,22 +129,31 @@ public class ToggleReactionUseCase internal constructor(
     ): Either<CoreFailure, Unit> {
         return reactionRepository.deleteReaction(messageId, conversationId, userId, removedReaction)
             .flatMap {
-                val regularMessage = Message.Signaling(
-                    id = Uuid.random().toString(),
-                    content = MessageContent.Reaction(messageId = messageId, emojiSet = currentReactions - removedReaction),
-                    conversationId = conversationId,
-                    date = date,
-                    senderUserId = userId,
-                    senderClientId = clientId,
-                    status = Message.Status.Pending,
-                    isSelfMessage = true,
-                    expirationData = null
-                )
-                messageSender.sendMessage(regularMessage)
+                sendReactions(currentReactions - removedReaction, clientId, conversationId, date, messageId)
             }.flatMapLeft {
                 reactionRepository.persistReaction(messageId, conversationId, userId, date, removedReaction)
             }
     }
+
+    private suspend fun sendReactions(
+        emojis: UserReactions,
+        clientId: ClientId,
+        conversationId: ConversationId,
+        date: Instant,
+        messageId: String
+    ): Either<CoreFailure, Unit> = messageSender.sendMessage(
+        Message.Signaling(
+            id = Uuid.random().toString(),
+            content = MessageContent.Reaction(messageId = messageId, emojiSet = emojis),
+            conversationId = conversationId,
+            date = date,
+            senderUserId = userId,
+            senderClientId = clientId,
+            status = Message.Status.Pending,
+            isSelfMessage = true,
+            expirationData = null
+        )
+    )
 }
 
 public sealed class ToggleReactionResult {

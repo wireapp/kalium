@@ -45,11 +45,7 @@ internal class ObserveClientDetailsUseCaseImpl(
             .map {
                 it.fold(
                     { GetClientDetailsResult.Failure.Generic(it) },
-                    { client ->
-                        provideClientId.invoke().getOrNull()?.let { currentClientId ->
-                            GetClientDetailsResult.Success(client, currentClientId.value == clientId.value)
-                        } ?: GetClientDetailsResult.Success(client, false)
-                    }
+                    { client -> GetClientDetailsResult.Success(client, provideClientId().getOrNull() == clientId) }
                 )
             }
 }

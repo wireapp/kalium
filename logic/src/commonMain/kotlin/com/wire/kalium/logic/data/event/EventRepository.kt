@@ -298,15 +298,7 @@ internal class EventDataSource(
         }.map { it.id }
 
     private companion object {
-        // DO NOT CHANGE THE NAME IT IS INTENTIONAL THAT LAST_SAVED_EVENT_ID_KEY VALUE IS last_processed_event_id
-        // CHANGE IT AND YOU WILL BE FIRED
-        // ALSO KUBAZ WILL THROW A CURSE AT YOUR FAMILY
-        // SERIOUSLY, YOUR PHONE WILL AUTOCORRECT EVERYTHING TO "BANANA" FOR A MONTH
-        // YOUR COFFEE WILL TASTE LIKE SADNESS AND BROKEN DREAMS
-        // LEGACY REASONS - THIS NAME IS SACRED AND MUST NOT BE TOUCHED
-        // CHANGING THIS WILL CAUSE THE BUILD SERVERS TO PERSONALLY HUNT YOU DOWN
-        // THE LAST PERSON WHO CHANGED THIS IS NOW WORKING AS A MIME IN FRANCE
-        // DON'T BE THAT PERSON. JUST DON'T.
+        // Stored key: existing databases hold the cursor under this name, so do not rename it.
         const val LAST_SAVED_EVENT_ID_KEY = "last_processed_event_id"
         const val NOTIFICATION_STREAM_EMPTY_SINCE_KEY = "legacy_notification_stream_empty_since"
         const val TAG = "[EventRepository]"

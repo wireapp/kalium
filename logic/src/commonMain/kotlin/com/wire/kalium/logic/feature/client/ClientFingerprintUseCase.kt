@@ -21,10 +21,9 @@ import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.common.error.ProteusFailure
 import com.wire.kalium.common.error.wrapProteusRequest
 import com.wire.kalium.common.functional.Either
+import com.wire.kalium.common.functional.flatMap
 import com.wire.kalium.common.functional.flatMapLeft
 import com.wire.kalium.common.functional.fold
-import com.wire.kalium.common.functional.left
-import com.wire.kalium.common.functional.mapLeft
 import com.wire.kalium.cryptography.CryptoClientId
 import com.wire.kalium.cryptography.CryptoSessionId
 import com.wire.kalium.cryptography.ProteusCoreCryptoContext
@@ -55,14 +54,7 @@ internal class ClientFingerprintUseCaseImpl internal constructor(
         transactionProvider.proteusTransaction("ClientFingerprint") { proteusContext ->
             wrapProteusRequest {
                 proteusContext.remoteFingerPrint(CryptoSessionId(userId.toCrypto(), CryptoClientId(clientId.value)))
-            }
-                .mapLeft { it as CoreFailure }
-                .flatMapLeft {
-                    when (it) {
-                        is ProteusFailure -> onProteusFailure(it, userId, clientId, proteusContext)
-                        else -> it.left()
-                    }
-                }
+            }.flatMapLeft { onProteusFailure(it, userId, clientId, proteusContext) }
         }
             .fold(Result::Failure, Result::Success)
 
@@ -81,33 +73,15 @@ internal class ClientFingerprintUseCaseImpl internal constructor(
         userId: UserId,
         clientId: ClientId,
         proteusContext: ProteusCoreCryptoContext
-    ): Either<CoreFailure, String> {
-        return prekeyRepository.establishSessions(proteusContext, mapOf(userId to listOf(clientId))).fold(
-            { error -> Either.Left(error) },
-            { _ ->
-                wrapProteusRequest {
-                    proteusContext.remoteFingerPrint(CryptoSessionId(userId.toCrypto(), CryptoClientId(clientId.value)))
-                }
+    ): Either<CoreFailure, String> =
+        prekeyRepository.establishSessions(proteusContext, mapOf(userId to listOf(clientId))).flatMap {
+            wrapProteusRequest {
+                proteusContext.remoteFingerPrint(CryptoSessionId(userId.toCrypto(), CryptoClientId(clientId.value)))
             }
-        )
-    }
+        }
 }
 
 public sealed interface Result {
-    public data class Success(val fingerprint: String) : Result {
-        override fun equals(other: Any?): Boolean {
-            if (this === other) return true
-            if (other == null || this::class != other::class) return false
-
-            other as Success
-
-            return fingerprint.contentEquals(other.fingerprint)
-        }
-
-        override fun hashCode(): Int {
-            return fingerprint.hashCode()
-        }
-    }
-
+    public data class Success(val fingerprint: String) : Result
     public data class Failure(val error: CoreFailure) : Result
 }

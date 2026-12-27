@@ -55,9 +55,7 @@ public class AddAuthenticatedUserUseCase internal constructor(
     public suspend operator fun invoke(
         session: StoreSessionParam,
         replace: Boolean = false,
-    ): Result = addSession(session, replace)
-
-    private suspend fun addSession(session: StoreSessionParam, replace: Boolean): Result =
+    ): Result =
         sessionRepository.doesValidSessionExist(session.accountTokens.userId).fold(
             { Result.Failure.Generic(it) },
             { doesValidSessionExist ->
@@ -104,7 +102,6 @@ public class AddAuthenticatedUserUseCase internal constructor(
             { Result.Success(session.accountTokens.userId) }
         )
 
-    // In case of the new session have a different server configurations the new session should not be added
     private suspend fun onUserExist(
         session: StoreSessionParam,
         replace: Boolean,

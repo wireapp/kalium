@@ -31,28 +31,12 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.receiveAsFlow
 
 internal interface LogoutRepository {
-
-    /**
-     * Listen to a logout event.
-     * The event caries a [LogoutReason].
-     */
     suspend fun observeLogout(): Flow<LogoutReason>
-
-    /**
-     * Propagates the logout event and [reason],
-     * listenable through [observeLogout]
-     */
     suspend fun onLogout(reason: LogoutReason)
 
-    /**
-     * Informs the backend about the logout,
-     * invalidating the current credentials.
-     */
+    /** Informs the backend, which invalidates the current credentials. */
     suspend fun logout(): Either<CoreFailure, Unit>
 
-    /**
-     * Clears all client related local metadata.
-     */
     suspend fun clearClientRelatedLocalMetadata()
 }
 

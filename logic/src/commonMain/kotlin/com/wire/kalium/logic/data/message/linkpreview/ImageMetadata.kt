@@ -19,8 +19,7 @@ package com.wire.kalium.logic.data.message.linkpreview
 
 internal data class ImageMetadata(
     val width: Int,
-    val height: Int,
-    val mimeType: String
+    val height: Int
 )
 
-internal expect fun readImageMetadata(bytes: ByteArray, fallbackMimeType: String): ImageMetadata?
+internal expect fun readImageMetadata(bytes: ByteArray): ImageMetadata?

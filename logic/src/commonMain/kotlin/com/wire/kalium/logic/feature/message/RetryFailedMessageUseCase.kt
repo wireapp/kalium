@@ -27,7 +27,7 @@ import com.wire.kalium.common.error.NetworkFailure
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.functional.flatMap
 import com.wire.kalium.common.functional.fold
-import com.wire.kalium.common.functional.getOrElse
+import com.wire.kalium.common.functional.getOrFail
 import com.wire.kalium.common.functional.getOrNull
 import com.wire.kalium.common.functional.left
 import com.wire.kalium.common.functional.right
@@ -320,11 +320,7 @@ public class RetryFailedMessageUseCase internal constructor(
         send: suspend (Message.Sendable) -> Either<CoreFailure, Unit>,
     ): Either<CoreFailure, Unit> {
 
-        val isCellEnabled = conversationRepository.isCellEnabled(message.conversationId)
-            .onFailure {
-                return it.left()
-            }
-            .getOrElse(false)
+        val isCellEnabled = conversationRepository.isCellEnabled(message.conversationId).getOrFail { return it.left() }
 
         return if (isCellEnabled) {
             // Retry the persisted message, not unrelated files the user has since added to the composer.

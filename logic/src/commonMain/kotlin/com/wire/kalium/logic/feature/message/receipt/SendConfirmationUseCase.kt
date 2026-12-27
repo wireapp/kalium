@@ -22,6 +22,8 @@ import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.common.functional.fold
 import com.wire.kalium.common.functional.nullableFold
 import com.wire.kalium.common.logger.kaliumLogger
+import com.wire.kalium.common.logger.logStructuredJson
+import com.wire.kalium.logger.KaliumLogLevel
 import com.wire.kalium.logger.KaliumLogger
 import com.wire.kalium.logger.obfuscateId
 import com.wire.kalium.logic.data.conversation.ClientId
@@ -40,10 +42,8 @@ import com.wire.kalium.logic.featureFlags.FeatureSupport
 import com.wire.kalium.logic.sync.SyncStateObserver
 import com.wire.kalium.messaging.sending.MessageSender
 import com.wire.kalium.messaging.sending.MessageTarget
-import com.wire.kalium.util.serialization.toJsonElement
 import kotlin.time.Clock
 import kotlin.time.Instant
-import kotlinx.serialization.json.Json
 import kotlin.uuid.Uuid
 
 /**
@@ -74,9 +74,6 @@ internal fun SendConfirmationUseCase(
     featureSupport: FeatureSupport,
 ) = object : SendConfirmationUseCase {
     val TAG = "SendConfirmation"
-    val conversationIdKey = "conversationId"
-    val messageIdsKey = "messageIds"
-    val statusKey = "status"
 
     private val logger by lazy { kaliumLogger.withFeatureId(KaliumLogger.Companion.ApplicationFlow.MESSAGES) }
 
@@ -93,13 +90,13 @@ internal fun SendConfirmationUseCase(
             untilDateTime
         )
         if (messageIdsBySender.isEmpty()) {
-            logConfirmationNothingToSend(conversationId)
+            logStatus(KaliumLogLevel.DEBUG, "NOTHING_TO_CONFIRM", conversationId)
             return MessageOperationResult.Success
         }
 
         return currentClientIdProvider().fold(
             { failure ->
-                logConfirmationError(conversationId, messageIdsBySender.values.flatten(), failure)
+                logStatus(KaliumLogLevel.ERROR, "ERROR", conversationId, messageIdsBySender.values.flatten(), failure)
                 MessageOperationResult.Failure(failure)
             },
             { currentClientId ->
@@ -136,11 +133,11 @@ internal fun SendConfirmationUseCase(
 
         return messageSender.sendMessage(message, messageTarget = MessageTarget.Users(senderUserId)).nullableFold(
             {
-                logConfirmationError(conversationId, messageIds, it)
+                logStatus(KaliumLogLevel.ERROR, "ERROR", conversationId, messageIds, it)
                 it
             },
             {
-                logConfirmationSuccess(conversationId, messageIds)
+                logStatus(KaliumLogLevel.INFO, "CONFIRMED", conversationId, messageIds)
                 null
             }
         )
@@ -174,42 +171,20 @@ internal fun SendConfirmationUseCase(
             }
         })
 
-    private fun logConfirmationNothingToSend(conversationId: ConversationId) {
-        val properties = mapOf(
-            conversationIdKey to conversationId.toLogString(),
-            statusKey to "NOTHING_TO_CONFIRM"
-        )
-        val jsonLogString = Json.encodeToString(properties.toMap())
-        val logMessage = "$TAG: $jsonLogString"
-
-        logger.d(logMessage)
-    }
-
-    private fun logConfirmationError(conversationId: ConversationId, messageIds: List<String>, failure: CoreFailure) {
-
-        val properties = mapOf(
-            conversationIdKey to conversationId.toLogString(),
-            messageIdsKey to messageIds.map { it.obfuscateId() },
-            statusKey to "ERROR",
-            "errorInfo" to "$failure"
-        )
-
-        val jsonLogString = "${properties.toJsonElement()}"
-        val logMessage = "$TAG: $jsonLogString"
-
-        logger.e(logMessage)
-    }
-
-    private fun logConfirmationSuccess(conversationId: ConversationId, messageIds: List<String>) {
-
-        val properties = mapOf(
-            conversationIdKey to conversationId.toLogString(),
-            messageIdsKey to messageIds.map { it.obfuscateId() },
-            statusKey to "CONFIRMED"
-        )
-        val jsonLogString = "${properties.toJsonElement()}"
-        val logMessage = "$TAG: $jsonLogString"
-
-        logger.i(logMessage)
-    }
+    private fun logStatus(
+        level: KaliumLogLevel,
+        status: String,
+        conversationId: ConversationId,
+        messageIds: List<String>? = null,
+        failure: CoreFailure? = null
+    ) = logger.logStructuredJson(
+        level,
+        TAG,
+        buildMap<String, Any?> {
+            put("conversationId", conversationId.toLogString())
+            messageIds?.let { ids -> put("messageIds", ids.map { it.obfuscateId() }) }
+            put("status", status)
+            failure?.let { put("errorInfo", "$it") }
+        }
+    )
 }

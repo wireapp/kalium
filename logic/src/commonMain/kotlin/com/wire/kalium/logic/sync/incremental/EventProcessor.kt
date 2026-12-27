@@ -28,7 +28,6 @@ import com.wire.kalium.logger.KaliumLogger.Companion.ApplicationFlow.EVENT_RECEI
 import com.wire.kalium.logic.data.event.Event
 import com.wire.kalium.logic.data.event.EventDeliveryInfo
 import com.wire.kalium.logic.data.event.EventEnvelope
-import com.wire.kalium.logic.data.event.EventRepository
 import com.wire.kalium.logic.sync.receiver.ConversationEventReceiver
 import com.wire.kalium.logic.sync.receiver.FeatureConfigEventReceiver
 import com.wire.kalium.logic.sync.receiver.FederationEventReceiver
@@ -48,13 +47,6 @@ import kotlinx.coroutines.withContext
  *
  * Each event is wrapped in an [EventEnvelope], containing both the event and its delivery metadata.
  * This interface allows disabling processing during testing or debug scenarios.
- *
- * Events are dispatched to corresponding domain-specific receivers (e.g., `ConversationEventReceiver`)
- * and marked as processed via [EventRepository] if processing is successful.
- *
- * @see EventEnvelope
- * @see EventDeliveryInfo
- * @see EventRepository
  */
 internal interface EventProcessor {
 

@@ -19,7 +19,9 @@
 package com.wire.kalium.logic.feature.session
 
 import com.wire.kalium.common.error.StorageFailure
+import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.functional.fold
+import com.wire.kalium.logic.data.auth.AccountInfo
 import com.wire.kalium.logic.data.session.SessionRepository
 
 /**
@@ -32,15 +34,14 @@ import com.wire.kalium.logic.data.session.SessionRepository
 public class GetAllSessionsUseCase internal constructor(
     private val sessionRepository: SessionRepository
 ) {
-    public suspend operator fun invoke(): GetAllSessionsResult = sessionRepository.allSessions().fold(
-        {
-            when (it) {
-                StorageFailure.DataNotFound -> GetAllSessionsResult.Failure.NoSessionFound
-                is StorageFailure.Generic -> GetAllSessionsResult.Failure.Generic(it)
-            }
-        },
-        {
-            GetAllSessionsResult.Success(it)
-        }
-    )
+    public suspend operator fun invoke(): GetAllSessionsResult = sessionRepository.allSessions().toGetAllSessionsResult()
 }
+
+internal fun Either<StorageFailure, List<AccountInfo>>.toGetAllSessionsResult(): GetAllSessionsResult = fold({
+    when (it) {
+        StorageFailure.DataNotFound -> GetAllSessionsResult.Failure.NoSessionFound
+        is StorageFailure.Generic -> GetAllSessionsResult.Failure.Generic(it)
+    }
+}, {
+    GetAllSessionsResult.Success(it)
+})

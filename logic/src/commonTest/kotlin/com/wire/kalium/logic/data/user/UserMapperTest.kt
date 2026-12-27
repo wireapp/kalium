@@ -32,16 +32,16 @@ import com.wire.kalium.persistence.dao.UserAvailabilityStatusEntity
 import com.wire.kalium.persistence.dao.UserDetailsEntity
 import com.wire.kalium.persistence.dao.UserTypeEntity
 import com.wire.kalium.util.time.UNIX_FIRST_DATE
-import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.time.Instant
 
 class UserMapperTest {
 
+    private val userMapper = UserMapperImpl()
+
     @Test
-    fun contactStatusIsMappedFromRemoteButNotPersisted() = runTest {
-        val (_, mapper) = Arrangement().arrange()
+    fun contactStatusIsMappedFromRemoteButNotPersisted() {
         for ((wireState, expected) in listOf(
             "non-contactable" to ContactStatus.NON_CONTACTABLE,
             "contactable" to ContactStatus.CONTACTABLE,
@@ -51,16 +51,14 @@ class UserMapperTest {
             val profile = TestUser.USER_PROFILE_DTO.copy(
                 contactStatus = wireState?.let { com.wire.kalium.network.api.model.ContactStatusDTO(it) }
             )
-            val entity = mapper.fromUserProfileDtoToUserEntity(
-                profile, ConnectionEntity.State.ACCEPTED, UserTypeEntity.EXTERNAL, TestUser.SELF.id, TestTeam.TEAM_ID
-            )
-            assertEquals(null, mapper.fromUserEntityToOtherUser(entity).contactStatus)
-            assertEquals(expected, mapper.fromUserProfileDtoToOtherUser(profile, TestUser.SELF.id, TestTeam.TEAM_ID).contactStatus)
+            val entity = profile.toUserEntity(ConnectionEntity.State.ACCEPTED, UserTypeEntity.EXTERNAL)
+            assertEquals(null, userMapper.fromUserEntityToOtherUser(entity).contactStatus)
+            assertEquals(expected, userMapper.fromUserProfileDtoToOtherUser(profile, TestUser.SELF.id, TestTeam.TEAM_ID).contactStatus)
         }
     }
 
     @Test
-    fun givenUserProfileDTOAndUserTypeEntity_whenMappingFromApiResponse_thenDaoModelIsReturned() = runTest {
+    fun givenUserProfileDTOAndUserTypeEntity_whenMappingFromApiResponse_thenDaoModelIsReturned() {
         // Given
         val givenResponse = TestUser.USER_PROFILE_DTO
         val givenUserTypeEntity = UserTypeEntity.EXTERNAL
@@ -68,44 +66,15 @@ class UserMapperTest {
             phone = null, // UserProfileDTO doesn't contain the phone
             connectionStatus = ConnectionEntity.State.NOT_CONNECTED
         )
-        val (_, userMapper) = Arrangement().arrange()
         // When
-        val result = userMapper.fromUserProfileDtoToUserEntity(
-            givenResponse,
-            expectedResult.connectionStatus,
-            givenUserTypeEntity,
-            TestUser.SELF.id,
-            TestTeam.TEAM_ID
-        )
+        val result = givenResponse.toUserEntity(expectedResult.connectionStatus, givenUserTypeEntity)
         // Then
         assertEquals(expectedResult, result)
     }
 
     @Test
-    fun givenUserDetailsEntity_whenMappingToSelfUser_thenSelfUserWithProperDataIsReturned() = runTest {
+    fun givenUserDetailsEntity_whenMappingToSelfUser_thenSelfUserWithProperDataIsReturned() {
         // Given
-        val givenUserDetailsEntity = UserDetailsEntity(
-            id = TestUser.ENTITY_ID,
-            name = "username",
-            handle = "handle",
-            email = "email",
-            phone = "phone",
-            accentId = 0,
-            team = "teamId",
-            connectionStatus = ConnectionEntity.State.ACCEPTED,
-            previewAssetId = QualifiedIDEntity("value1", "domain"),
-            completeAssetId = QualifiedIDEntity("value2", "domain"),
-            availabilityStatus = UserAvailabilityStatusEntity.NONE,
-            supportedProtocols = setOf(SupportedProtocolEntity.PROTEUS, SupportedProtocolEntity.MLS),
-            userType = UserTypeEntity.EXTERNAL,
-            botService = null,
-            deleted = false,
-            expiresAt = Instant.UNIX_FIRST_DATE,
-            defederated = false,
-            isProteusVerified = false,
-            activeOneOnOneConversationId = null,
-            isUnderLegalHold = false,
-        )
         val expectedResult = SelfUser(
             TestUser.USER_ID,
             name = "username",
@@ -123,37 +92,18 @@ class UserMapperTest {
             expiresAt = Instant.UNIX_FIRST_DATE,
             isUnderLegalHold = false,
         )
-        val (_, userMapper) = Arrangement().arrange()
         // When
-        val result = userMapper.fromUserDetailsEntityToSelfUser(givenUserDetailsEntity)
+        val result = userMapper.fromUserDetailsEntityToSelfUser(USER_DETAILS_ENTITY)
         // Then
         assertEquals(expectedResult, result)
     }
 
     @Test
-    fun givenUserDetailsEntity_whenMappingToOtherUser_thenOtherUserWithProperDataIsReturned() = runTest {
+    fun givenUserDetailsEntity_whenMappingToOtherUser_thenOtherUserWithProperDataIsReturned() {
         // Given
-        val givenUserDetailsEntity = UserDetailsEntity(
-            id = TestUser.ENTITY_ID,
-            name = "username",
-            handle = "handle",
-            email = "email",
-            phone = "phone",
-            accentId = 0,
-            team = "teamId",
-            connectionStatus = ConnectionEntity.State.ACCEPTED,
-            previewAssetId = QualifiedIDEntity("value1", "domain"),
-            completeAssetId = QualifiedIDEntity("value2", "domain"),
-            availabilityStatus = UserAvailabilityStatusEntity.NONE,
-            supportedProtocols = setOf(SupportedProtocolEntity.PROTEUS, SupportedProtocolEntity.MLS),
-            userType = UserTypeEntity.EXTERNAL,
+        val givenUserDetailsEntity = USER_DETAILS_ENTITY.copy(
             botService = BotIdEntity("botid", "provider"),
-            deleted = false,
-            expiresAt = Instant.UNIX_FIRST_DATE,
-            defederated = false,
-            isProteusVerified = false,
             activeOneOnOneConversationId = QualifiedIDEntity("convid", "domain"),
-            isUnderLegalHold = false,
         )
         val expectedResult = OtherUser(
             TestUser.USER_ID,
@@ -177,17 +127,34 @@ class UserMapperTest {
             activeOneOnOneConversationId = ConversationId("convid", "domain"),
             isUnderLegalHold = false,
         )
-        val (_, userMapper) = Arrangement().arrange()
         // When
         val result = userMapper.fromUserDetailsEntityToOtherUser(givenUserDetailsEntity)
         // Then
         assertEquals(expectedResult, result)
     }
 
-    private class Arrangement {
-
-        private val userMapper = UserMapperImpl()
-
-        fun arrange() = this to userMapper
+    private companion object {
+        val USER_DETAILS_ENTITY = UserDetailsEntity(
+            id = TestUser.ENTITY_ID,
+            name = "username",
+            handle = "handle",
+            email = "email",
+            phone = "phone",
+            accentId = 0,
+            team = "teamId",
+            connectionStatus = ConnectionEntity.State.ACCEPTED,
+            previewAssetId = QualifiedIDEntity("value1", "domain"),
+            completeAssetId = QualifiedIDEntity("value2", "domain"),
+            availabilityStatus = UserAvailabilityStatusEntity.NONE,
+            supportedProtocols = setOf(SupportedProtocolEntity.PROTEUS, SupportedProtocolEntity.MLS),
+            userType = UserTypeEntity.EXTERNAL,
+            botService = null,
+            deleted = false,
+            expiresAt = Instant.UNIX_FIRST_DATE,
+            defederated = false,
+            isProteusVerified = false,
+            activeOneOnOneConversationId = null,
+            isUnderLegalHold = false,
+        )
     }
 }

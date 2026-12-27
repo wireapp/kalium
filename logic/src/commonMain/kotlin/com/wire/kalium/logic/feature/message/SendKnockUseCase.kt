@@ -54,13 +54,7 @@ public class SendKnockUseCase internal constructor(
     private val dispatcher: KaliumDispatcher = KaliumDispatcherImpl
 ) {
 
-    /**
-     * Operation to send a ping or knock message to a conversation
-     *
-     * @param conversationId the id of the conversation to send the ping to
-     * @param hotKnock whether to send this as a hot knock or not @see [MessageContent.Knock]
-     * @return [MessageOperationResult] with a success or failure.
-     */
+    /** For [hotKnock], see [MessageContent.Knock]. */
     public suspend operator fun invoke(conversationId: ConversationId, hotKnock: Boolean): MessageOperationResult =
         withContext(dispatcher.io) {
             slowSyncRepository.slowSyncStatus.first {

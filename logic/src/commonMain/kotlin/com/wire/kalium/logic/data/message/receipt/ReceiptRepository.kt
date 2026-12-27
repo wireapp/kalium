@@ -21,6 +21,7 @@ package com.wire.kalium.logic.data.message.receipt
 import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.id.toDao
 import com.wire.kalium.logic.di.MapperProvider
+import com.wire.kalium.logic.sync.receiver.handler.toReceiptEntity
 import com.wire.kalium.persistence.dao.receipt.ReceiptDAO
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -46,7 +47,7 @@ internal class ReceiptRepositoryImpl(
         receiptDAO.observeDetailedReceiptsForMessage(
             conversationId = conversationId.toDao(),
             messageId = messageId,
-            type = receiptsMapper.toTypeEntity(type = type)
+            type = type.toReceiptEntity()
         ).map {
             it.map { detailedReceipt ->
                 receiptsMapper.fromEntityToModel(

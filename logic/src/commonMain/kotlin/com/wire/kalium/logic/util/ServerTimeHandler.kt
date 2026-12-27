@@ -20,12 +20,8 @@ package com.wire.kalium.logic.util
 import com.wire.kalium.common.logger.kaliumLogger
 import kotlin.time.Clock
 
-internal interface ServerTimeHandler {
-    fun computeTimeOffset(serverTime: Long)
-    fun toServerTimestamp(localTimestamp: Long = Clock.System.now().epochSeconds): Long
-}
-
-internal class ServerTimeHandlerImpl : ServerTimeHandler {
+/** All timestamps are epoch seconds. */
+internal class ServerTimeHandler {
 
     /**
      * Used to store the difference (offset) between the server time and the local client time.
@@ -33,22 +29,11 @@ internal class ServerTimeHandlerImpl : ServerTimeHandler {
      */
     private var timeOffset: Long = 0
 
-    /**
-     * Compute the time offset between the server and the client
-     * @param serverTime the server time to compute the offset
-     */
-    override fun computeTimeOffset(serverTime: Long) {
+    fun computeTimeOffset(serverTime: Long) {
         kaliumLogger.i("ServerTimeHandler: computing time offset between server and client..")
         val offset = Clock.System.now().epochSeconds - serverTime
         timeOffset = offset
     }
 
-    /**
-     * Convert local timestamp to server timestamp
-     * @param localTimestamp timestamp from client to convert
-     * @return the timestamp adjusted with the client/server time shift
-     */
-    override fun toServerTimestamp(localTimestamp: Long): Long {
-        return localTimestamp - timeOffset
-    }
+    fun toServerTimestamp(localTimestamp: Long = Clock.System.now().epochSeconds): Long = localTimestamp - timeOffset
 }

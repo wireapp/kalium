@@ -17,6 +17,7 @@
  */
 package com.wire.kalium.logic.feature.backup
 
+import com.wire.backup.ingest.BackupImportResult
 import com.wire.backup.ingest.ImportResultPager
 import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.common.functional.fold
@@ -31,7 +32,6 @@ import com.wire.kalium.logic.feature.backup.mapper.toQualifiedIdOrNull
 import com.wire.kalium.logic.feature.backup.mapper.toConversation
 import com.wire.kalium.logic.feature.backup.mapper.toMessage
 import com.wire.kalium.logic.feature.backup.mapper.toUser
-import com.wire.kalium.logic.feature.backup.provider.ImportResult
 import com.wire.kalium.logic.feature.backup.provider.MPBackupImporterProvider
 import com.wire.kalium.logic.feature.backup.provider.MPBackupImporterProviderImpl
 import com.wire.kalium.logic.feature.conversation.RefreshConversationsWithoutMetadataUseCase
@@ -103,21 +103,21 @@ internal class RestoreMPBackupUseCaseImpl(
             )
 
             when (val result = importer.importFromFile(backupFilePath.toString(), password)) {
-                is ImportResult.Success -> restoreImportedData(result.pager, onProgress)
+                is BackupImportResult.Success -> restoreImportedData(result.pager, onProgress)
 
-                ImportResult.Failure.MissingOrWrongPassphrase -> RestoreBackupResult.Failure(
+                BackupImportResult.Failure.MissingOrWrongPassphrase -> RestoreBackupResult.Failure(
                     RestoreBackupResult.BackupRestoreFailure.InvalidPassword
                 )
 
-                ImportResult.Failure.ParsingFailure -> RestoreBackupResult.Failure(
+                BackupImportResult.Failure.ParsingFailure -> RestoreBackupResult.Failure(
                     RestoreBackupResult.BackupRestoreFailure.BackupIOFailure("Parsing failure")
                 )
 
-                is ImportResult.Failure.UnzippingError -> RestoreBackupResult.Failure(
+                is BackupImportResult.Failure.UnzippingError -> RestoreBackupResult.Failure(
                     RestoreBackupResult.BackupRestoreFailure.BackupIOFailure("Unzipping error")
                 )
 
-                is ImportResult.Failure.UnknownError -> RestoreBackupResult.Failure(
+                is BackupImportResult.Failure.UnknownError -> RestoreBackupResult.Failure(
                     RestoreBackupResult.BackupRestoreFailure.BackupIOFailure("Unknown error")
                 )
             }

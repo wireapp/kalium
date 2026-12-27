@@ -51,46 +51,24 @@ internal class CallingParticipantsOrderImpl(
             }
         )
 
-        when (orderType) {
+        val groups = when (orderType) {
             CallingParticipantsOrderType.ALL_MEDIA_FIRST -> {
-                val participantsSharingScreen = participantsFilter.participantsSharingScreen(otherParticipants, true)
-                val participantsNotSharingScreen = participantsFilter.participantsSharingScreen(otherParticipants, false)
-
-                val participantsWithVideoOn = participantsFilter.participantsByCamera(
-                    participants = participantsNotSharingScreen,
-                    isCameraOn = true
+                val notSharingScreen = participantsFilter.participantsSharingScreen(otherParticipants, false)
+                listOf(
+                    participantsFilter.participantsSharingScreen(otherParticipants, true),
+                    participantsFilter.participantsByCamera(participants = notSharingScreen, isCameraOn = true),
+                    participantsFilter.participantsByCamera(participants = notSharingScreen, isCameraOn = false)
                 )
-                val participantsWithVideoOff = participantsFilter.participantsByCamera(
-                    participants = participantsNotSharingScreen,
-                    isCameraOn = false
-                )
-                val participantsSharingScreenSortedByName = participantsOrderByName.sortItems(participantsSharingScreen)
-                val participantsWithVideoOnSortedByName = participantsOrderByName.sortItems(participantsWithVideoOn)
-                val participantsWithVideoOffSortedByName = participantsOrderByName.sortItems(participantsWithVideoOff)
-
-                val sortedParticipantsByName =
-                    participantsSharingScreenSortedByName + participantsWithVideoOnSortedByName + participantsWithVideoOffSortedByName
-
-                listOfNotNull(selfParticipant) + sortedParticipantsByName
             }
 
-            CallingParticipantsOrderType.PRESENTERS_FIRST -> {
-                val participantsSharingScreen = participantsFilter.participantsSharingScreen(otherParticipants, true)
-                val participantsNotSharingScreen = participantsFilter.participantsSharingScreen(otherParticipants, false)
+            CallingParticipantsOrderType.PRESENTERS_FIRST -> listOf(
+                participantsFilter.participantsSharingScreen(otherParticipants, true),
+                participantsFilter.participantsSharingScreen(otherParticipants, false)
+            )
 
-                val participantsSharingScreenSortedByName = participantsOrderByName.sortItems(participantsSharingScreen)
-                val participantsNotSharingScreenSortedByName = participantsOrderByName.sortItems(participantsNotSharingScreen)
-
-                val sortedParticipantsByName = participantsSharingScreenSortedByName + participantsNotSharingScreenSortedByName
-
-                listOfNotNull(selfParticipant) + sortedParticipantsByName
-            }
-
-            CallingParticipantsOrderType.ALPHABETICALLY -> {
-                val sortedParticipants = participantsOrderByName.sortItems(otherParticipants)
-                listOfNotNull(selfParticipant) + sortedParticipants
-            }
+            CallingParticipantsOrderType.ALPHABETICALLY -> listOf(otherParticipants)
         }
+        listOfNotNull(selfParticipant) + groups.flatMap { participantsOrderByName.sortItems(it) }
     } else participants
 }
 

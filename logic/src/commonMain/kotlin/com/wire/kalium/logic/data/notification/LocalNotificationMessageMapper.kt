@@ -53,27 +53,21 @@ internal class LocalNotificationMessageMapper {
     }
 
     fun fromConversationEventToLocalNotification(
-        conversationEvent: Event.Conversation,
+        conversationEvent: Event.Conversation.DeletedConversation,
         conversation: Conversation,
         author: User?
     ): LocalNotification {
-        return when (conversationEvent) {
-            is Event.Conversation.DeletedConversation -> {
-                val notificationMessage = LocalNotificationMessage.ConversationDeleted(
-                    messageId = "",
-                    author = LocalNotificationMessageAuthor(author?.name ?: "", null),
-                    time = conversationEvent.dateTime
-                )
-                LocalNotification.Conversation(
-                    id = conversation.id,
-                    conversationName = conversation.name ?: "",
-                    messages = listOf(notificationMessage),
-                    isOneToOneConversation = false
-                )
-            }
-
-            else -> throw IllegalArgumentException("This event is not supported yet as a onetime notification")
-        }
+        val notificationMessage = LocalNotificationMessage.ConversationDeleted(
+            messageId = "",
+            author = LocalNotificationMessageAuthor(author?.name ?: "", null),
+            time = conversationEvent.dateTime
+        )
+        return LocalNotification.Conversation(
+            id = conversation.id,
+            conversationName = conversation.name ?: "",
+            messages = listOf(notificationMessage),
+            isOneToOneConversation = false
+        )
     }
 
     fun toConversationSeen(conversationId: ConversationId): LocalNotification =

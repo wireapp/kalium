@@ -62,16 +62,10 @@ internal class SendConnectionRequestUseCaseImpl(
     }
 
     private fun handleServerMissCommunicationError(failure: NetworkFailure.ServerMiscommunication): SendConnectionRequestResult.Failure =
-        when (failure.kaliumException) {
-            is KaliumException.InvalidRequestError -> {
-                with(failure.kaliumException as KaliumException.InvalidRequestError) {
-                    when {
-                        isMissingLegalHoldConsent() -> SendConnectionRequestResult.Failure.MissingLegalHoldConsent
-                        else -> SendConnectionRequestResult.Failure.GenericFailure(failure)
-                    }
-                }
-            }
-            else -> SendConnectionRequestResult.Failure.GenericFailure(failure)
+        if ((failure.kaliumException as? KaliumException.InvalidRequestError)?.isMissingLegalHoldConsent() == true) {
+            SendConnectionRequestResult.Failure.MissingLegalHoldConsent
+        } else {
+            SendConnectionRequestResult.Failure.GenericFailure(failure)
         }
 }
 

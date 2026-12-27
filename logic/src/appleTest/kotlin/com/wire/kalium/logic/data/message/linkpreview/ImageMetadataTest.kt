@@ -29,17 +29,17 @@ class ImageMetadataTest {
     fun givenAnImage_whenReadingItRepeatedly_thenEachReadReturnsItsSize() {
         // Every read releases its Core Foundation objects; a double release would crash a later read.
         repeat(100) {
-            assertEquals(ImageMetadata(width = 3, height = 2, mimeType = "image/png"), readImageMetadata(PNG_3_BY_2, "image/png"))
+            assertEquals(ImageMetadata(width = 3, height = 2), readImageMetadata(PNG_3_BY_2))
         }
     }
 
     @Test
     fun givenBytesThatAreNotAnImage_whenReading_thenNoMetadataIsReturned() {
         repeat(100) {
-            assertNull(readImageMetadata("not an image".encodeToByteArray(), "image/png"))
-            assertNull(readImageMetadata(PNG_3_BY_2.copyOf(16), "image/png"))
+            assertNull(readImageMetadata("not an image".encodeToByteArray()))
+            assertNull(readImageMetadata(PNG_3_BY_2.copyOf(16)))
         }
-        assertNull(readImageMetadata(ByteArray(0), "image/png"))
+        assertNull(readImageMetadata(ByteArray(0)))
     }
 
     private companion object {

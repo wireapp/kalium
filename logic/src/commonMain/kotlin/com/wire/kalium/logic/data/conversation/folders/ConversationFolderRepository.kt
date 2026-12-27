@@ -156,7 +156,6 @@ internal class ConversationFolderDataSource internal constructor(
         }
         .onFailure {
             kaliumLogger.withFeatureId(CONVERSATIONS_FOLDERS).e("Error fetching conversation folders $it")
-            Either.Left(it)
         }
         .map { }
 

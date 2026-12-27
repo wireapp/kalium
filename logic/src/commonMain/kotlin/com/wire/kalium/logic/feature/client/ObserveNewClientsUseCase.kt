@@ -61,36 +61,24 @@ internal class ObserveNewClientsUseCaseImpl internal constructor(
         .flatMapLatest { validAccs ->
             val users = validAccs.map { it.first }
             observeAllNewClients(users)
-                .map { it.filter { (_, clients) -> clients.isNotEmpty() } }
-                .map { groupByUser ->
-                    if (groupByUser.isEmpty()) return@map NewClientResult.Empty
+                .map { newClientsByUser ->
+                    if (newClientsByUser.isEmpty()) return@map NewClientResult.Empty
 
                     sessionRepository.currentSession().map { currentAccInfo ->
-                        if (groupByUser.containsKey(currentAccInfo.userId)) {
-                            NewClientResult.InCurrentAccount(
-                                groupByUser.getOrElse(currentAccInfo.userId) { listOf() },
-                                currentAccInfo.userId
-                            )
+                        val currentUserClients = newClientsByUser[currentAccInfo.userId]
+                        if (currentUserClients != null) {
+                            NewClientResult.InCurrentAccount(currentUserClients, currentAccInfo.userId)
                         } else {
-                            users.firstOrNull { selfUser -> groupByUser.containsKey(selfUser.id) }
-                                ?.let { selfUser ->
-                                    NewClientResult.InOtherAccount(
-                                        groupByUser.getOrElse(selfUser.id) { listOf() },
-                                        selfUser.id,
-                                        selfUser.name,
-                                        selfUser.handle
-                                    )
-                                } ?: NewClientResult.Empty
+                            val otherUser = users.first { it.id in newClientsByUser }
+                            NewClientResult.InOtherAccount(
+                                newClientsByUser.getValue(otherUser.id),
+                                otherUser.id,
+                                otherUser.name,
+                                otherUser.handle
+                            )
                         }
                     }.getOrElse(NewClientResult.Error)
                 }
-        }
-        .map {
-            when {
-                it is NewClientResult.InCurrentAccount && it.newClients.isEmpty() -> NewClientResult.Empty
-                it is NewClientResult.InOtherAccount && it.newClients.isEmpty() -> NewClientResult.Empty
-                else -> it
-            }
         }
         .distinctUntilChanged()
 

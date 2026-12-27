@@ -64,10 +64,6 @@ import kotlin.collections.map
 
 @Suppress("TooManyFunctions")
 internal interface MessageRepository : OutgoingMessages, MessageTransport {
-    /**
-     * this fun should never be used directly, use PersistMessageUseCase() instead
-     * @see PersistMessageUseCase
-     */
     @DelicateKaliumApi(
         message = "Calling this function directly may cause conversation list to be displayed in an incorrect order",
         replaceWith = ReplaceWith("com.wire.kalium.logic.data.message.PersistMessageUseCase")
@@ -198,14 +194,7 @@ internal interface MessageRepository : OutgoingMessages, MessageTransport {
         messageId: String
     ): Either<StorageFailure, Int>
 
-    /**
-     * Search messages in a conversation by text content.
-     * @param conversationId The conversation to search in
-     * @param searchQuery The text to search for (case-insensitive, partial match)
-     * @param limit Maximum number of results to return
-     * @param offset Offset for pagination
-     * @return List of messages matching the search query, ordered by date descending
-     */
+    /** Case-insensitive partial match, ordered by date descending. */
     suspend fun searchMessagesByText(
         conversationId: ConversationId,
         searchQuery: String,
@@ -213,13 +202,7 @@ internal interface MessageRepository : OutgoingMessages, MessageTransport {
         offset: Int
     ): Either<StorageFailure, List<Message.Standalone>>
 
-    /**
-     * Search messages across all conversations by text content.
-     * @param searchQuery The text to search for (case-insensitive, partial match)
-     * @param limit Maximum number of results to return
-     * @param offset Offset for pagination
-     * @return List of messages matching the search query, ordered by date descending
-     */
+    /** Case-insensitive partial match, ordered by date descending. */
     suspend fun searchMessagesByTextGlobally(
         searchQuery: String,
         limit: Int,
@@ -653,10 +636,6 @@ internal class MessageDataSource internal constructor(
             messageDAO.observeMessageVisibility(messageUuid, conversationId.toDao())
         }
 
-    /**
-     * Persist a list of users ids that failed to receive the message
-     * [RecipientFailureTypeEntity.MESSAGE_DELIVERY_FAILED]
-     */
     override suspend fun persistRecipientsDeliveryFailure(
         conversationId: ConversationId,
         messageUuid: String,
@@ -673,10 +652,6 @@ internal class MessageDataSource internal constructor(
         )
     }
 
-    /**
-     * Persist a list of users ids whose clients are missing and could not be retrieved
-     * [RecipientFailureTypeEntity.NO_CLIENTS_TO_DELIVER]
-     */
     override suspend fun persistNoClientsToDeliverFailure(
         conversationId: ConversationId,
         messageUuid: String,

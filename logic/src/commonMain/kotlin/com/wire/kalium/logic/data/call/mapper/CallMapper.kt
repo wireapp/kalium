@@ -33,9 +33,9 @@ import com.wire.kalium.logic.data.conversation.Conversation
 import com.wire.kalium.logic.data.conversation.Recipient
 import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.id.QualifiedIdMapper
+import com.wire.kalium.logic.data.id.toDao
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.messaging.sending.MessageTarget
-import com.wire.kalium.persistence.dao.QualifiedIDEntity
 import com.wire.kalium.persistence.dao.call.CallEntity
 import com.wire.kalium.persistence.dao.conversation.ConversationEntity
 
@@ -64,7 +64,6 @@ internal interface CallMapper {
 
     fun toConversationType(conversationType: ConversationEntity.Type): Conversation.Type
     fun toCallEntityStatus(callStatus: CallStatus): CallEntity.Status
-    fun fromConversationIdToQualifiedIDEntity(conversationId: ConversationId): QualifiedIDEntity
 
     fun toClientMessageTarget(callClientList: CallClientList): MessageTarget.Client
 }
@@ -137,10 +136,7 @@ internal class CallMapperImpl(
         conversationType: Conversation.Type,
         callerId: UserId
     ): CallEntity = CallEntity(
-        conversationId = QualifiedIDEntity(
-            value = conversationId.value,
-            domain = conversationId.domain
-        ),
+        conversationId = conversationId.toDao(),
         id = id,
         status = toCallEntityStatus(callStatus = status),
         callerId = callerId.toString(),
@@ -215,21 +211,10 @@ internal class CallMapperImpl(
         CallEntity.Status.REJECTED -> CallStatus.REJECTED
     }
 
-    override fun fromConversationIdToQualifiedIDEntity(conversationId: ConversationId): QualifiedIDEntity = QualifiedIDEntity(
-        value = conversationId.value,
-        domain = conversationId.domain
-    )
-
     override fun toClientMessageTarget(callClientList: CallClientList): MessageTarget.Client {
-        val recipients = callClientList.clients.groupingBy { it.userId }
-            .fold({ key, _ -> key to mutableListOf<ClientId>() }, { _, accumulator, element ->
-                accumulator.also { (_, list) -> list.add(ClientId(element.clientId)) }
-            }).run {
-                values.toList().map {
-                    val qualifiedUserId = qualifiedIdMapper.fromStringToQualifiedID(it.first)
-                    Recipient(qualifiedUserId, it.second)
-                }
-            }
+        val recipients = callClientList.clients
+            .groupBy({ it.userId }, { ClientId(it.clientId) })
+            .map { (userId, clients) -> Recipient(qualifiedIdMapper.fromStringToQualifiedID(userId), clients) }
 
         return MessageTarget.Client(
             recipients = recipients
