@@ -208,7 +208,6 @@ jobs:
         with:
             name: test-results-ios-${{ matrix.name }}
             path: |
-              ./**/build/test-results/testDebugUnitTest/**/*.xml
               ./**/build/test-results/**/*.xml
               ./**/build/test-results/iosSimulatorArm64Test/**
 

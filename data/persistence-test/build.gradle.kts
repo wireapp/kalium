@@ -16,7 +16,6 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
 
-@Suppress("DSL_SCOPE_VIOLATION")
 plugins {
     id(libs.plugins.kalium.library.get().pluginId)
 }
@@ -41,8 +40,6 @@ kotlin {
         }
         val androidMain by getting {
             dependencies {
-                implementation(libs.androidtest.runner)
-                implementation(libs.androidtest.rules)
                 implementation(libs.androidtest.core)
             }
         }

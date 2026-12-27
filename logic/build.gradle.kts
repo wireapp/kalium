@@ -20,13 +20,11 @@ import org.jetbrains.kotlin.gradle.plugin.mpp.apple.XCFramework
 import org.jetbrains.kotlin.gradle.plugin.mpp.NativeBuildType
 import org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeSimulatorTest
 
-@Suppress("DSL_SCOPE_VIOLATION")
 plugins {
     alias(libs.plugins.kotlin.serialization)
     id(libs.plugins.kalium.library.get().pluginId)
     id(libs.plugins.kalium.mutation.testing.get().pluginId)
     id("com.wire.kalium.apple-avs-runtime")
-    alias(libs.plugins.ksp)
     alias(libs.plugins.mokkery)
     alias(libs.plugins.skie)
 }

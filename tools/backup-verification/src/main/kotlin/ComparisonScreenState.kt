@@ -26,32 +26,16 @@ data class ScreenState(
 )
 
 sealed interface ComparisonScreenState {
-    /**
-     * State when files are being analyzed for comparison
-     */
-    data class AnalyzingFiles(val fileNames: List<String>) : ComparisonScreenState
+    data object AnalyzingFiles : ComparisonScreenState
 
-    /**
-     * State when comparison results are available
-     */
     data class ResultAvailable(
-        val peekResult: PeekScreenState.ResultAvailable,
         val result: CompleteBackupComparisonResult.Success
     ) : ComparisonScreenState
 }
 
-/**
- * State for backup peek operation
- */
 sealed interface PeekScreenState {
-    /**
-     * Initial state when no files are selected for peeking
-     */
     data object WaitingForFileSelection : PeekScreenState
 
-    /**
-     * State when peek results are available
-     */
     data class ResultAvailable(
         val result: Map<File, BackupPeekResult>,
         val filePasswords: Map<String, String> = emptyMap(),

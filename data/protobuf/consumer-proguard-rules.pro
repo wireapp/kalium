@@ -1,5 +1,3 @@
-# Add project specific ProGuard rules here.
-
 -keepclassmembers class kotlinx.serialization.json.** {
     *** Companion;
 }

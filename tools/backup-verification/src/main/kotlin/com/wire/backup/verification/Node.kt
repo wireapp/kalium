@@ -29,7 +29,6 @@ import kotlinx.serialization.json.encodeToJsonElement
 
 data class Node(
     val key: String = "",
-    val presentInSources: Set<BackupId> = emptySet(),
     val children: Map<String, Node> = emptyMap(),
     val textValue: Map<BackupId, String?> = emptyMap(),
     val allSourcesAgree: Boolean = false
@@ -66,19 +65,15 @@ private fun jsonElementToNodeValue(
         else -> mapOf(sourceId to null)
     }
 
-    val presentInSources = setOf(sourceId)
-
     return when (element) {
         is JsonPrimitive -> Node(
             key = key,
             textValue = textValue,
-            presentInSources = presentInSources,
             children = mapOf(),
         )
 
         is JsonObject -> Node(
             key = key,
-            presentInSources = presentInSources,
             children = element.entries.associate { (k, v) ->
                 k to jsonElementToNodeValue(v, k, sourceId)
             },
@@ -86,7 +81,6 @@ private fun jsonElementToNodeValue(
 
         is JsonArray -> Node(
             key = key,
-            presentInSources = presentInSources,
             children = element.mapIndexed { index, jsonElement ->
                 index.toString() to jsonElementToNodeValue(jsonElement, index.toString(), sourceId)
             }.toMap(),
@@ -118,7 +112,6 @@ fun compareConversationAcrossSources(
 private fun markAllNodesAsAgreed(node: Node): Node {
     return Node(
         key = node.key,
-        presentInSources = node.presentInSources,
         textValue = node.textValue,
         children = node.children.mapValues { (_, child) -> markAllNodesAsAgreed(child) },
         allSourcesAgree = true
@@ -141,9 +134,6 @@ private fun buildMergedTree(trees: Map<BackupId, Node>): Node = when (trees.size
 }
 
 private fun mergeNodes(allSources: Set<BackupId>, node1: Node, node2: Node): Node {
-    // Merge presence information
-    val mergedPresentInSources = node1.presentInSources + node2.presentInSources
-
     // Merge text values
     val mergedTextValue = node1.textValue.toMutableMap().apply {
         putAll(node2.textValue)
@@ -169,7 +159,6 @@ private fun mergeNodes(allSources: Set<BackupId>, node1: Node, node2: Node): Nod
 
     return Node(
         key = node1.key,
-        presentInSources = mergedPresentInSources,
         textValue = mergedTextValue,
         children = mergedChildren,
         allSourcesAgree = allSourcesAgree

@@ -27,7 +27,6 @@ package com.wire.kalium.logic.sync.receiving
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.cryptography.utils.calcSHA256
 import com.wire.kalium.logic.data.user.UserId
-import com.wire.kalium.logger.AppleSuspensionDiagnostics
 import com.wire.kalium.util.InternalKaliumApi
 import com.wire.kalium.util.string.toHexString
 import kotlin.concurrent.atomics.AtomicInt
@@ -127,23 +126,22 @@ public class AppleAccountRuntimeOwner internal constructor(
             is Either.Left -> return result
             is Either.Right -> result.value
         }
-        val trace = AppleSuspensionDiagnostics.beginLock("account_runtime", "ownership", descriptor)
         var lease: AccountRuntimeLease? = null
         val result = try {
             coroutineContext.ensureActive()
             val lockFile = paths.filePath(accountId)
-            val failure = lock(descriptor, lockFile, waitFor, waitForExtension, waitForThisProcess, keepWaiting, trace)
+            val failure = lock(descriptor, lockFile, waitFor, waitForExtension, waitForThisProcess, keepWaiting)
             if (failure == null) {
                 recordHolder(descriptor)
                 onLockAcquired()
-                val acquiredLease = AccountRuntimeLease(accountId, descriptor, rootPath, lockFile, trace)
+                val acquiredLease = AccountRuntimeLease(accountId, descriptor, rootPath, lockFile)
                 lease = acquiredLease
                 Either.Right(acquiredLease)
             } else {
                 Either.Left(failure)
             }
         } finally {
-            if (lease == null) closeAccountLock(descriptor, trace)
+            if (lease == null) close(descriptor)
         }
         return when (result) {
             is Either.Left -> result
@@ -161,30 +159,29 @@ public class AppleAccountRuntimeOwner internal constructor(
         waitForExtension: Duration,
         waitForThisProcess: Boolean,
         keepWaiting: () -> Boolean,
-        trace: Long,
     ): AccountRuntimeFailure? {
-        var failure = tryLock(descriptor, trace)
+        var failure = tryLock(descriptor)
         // Elapsed time bounds the window, so slow wake-ups do not stretch it.
         withTimeoutOrNull(waitFor) {
-            while (failure == AccountRuntimeFailure.BUSY && keepWaiting()) failure = retryLock(descriptor, trace)
+            while (failure == AccountRuntimeFailure.BUSY && keepWaiting()) failure = retryLock(descriptor)
         }
         // The holder is read on each attempt: the app may take the account as soon as the extension gives it up.
         if (waitForExtension > waitFor) withTimeoutOrNull(waitForExtension - waitFor) {
             while (failure == AccountRuntimeFailure.BUSY && readHolder(descriptor)?.endsWith(APP_EXTENSION) == true) {
-                failure = retryLock(descriptor, trace)
+                failure = retryLock(descriptor)
             }
         }
         // flock refuses this process's other descriptors too. Unlike another owner, an attempt of this process ends.
         val waitsForThisProcess = waitForThisProcess && waitFor > Duration.ZERO
         while (failure == AccountRuntimeFailure.BUSY && waitsForThisProcess && lockFile in heldLockFiles.value) {
-            failure = retryLock(descriptor, trace)
+            failure = retryLock(descriptor)
         }
         return failure
     }
 
-    private suspend fun retryLock(descriptor: Int, trace: Long): AccountRuntimeFailure? {
+    private suspend fun retryLock(descriptor: Int): AccountRuntimeFailure? {
         delay(LOCK_RETRY_DELAY)
-        return tryLock(descriptor, trace)
+        return tryLock(descriptor)
     }
 
     /**
@@ -217,11 +214,10 @@ public class AppleAccountRuntimeOwner internal constructor(
         return if (length > 0) buffer.decodeToString(0, length.toInt()) else null
     }
 
-    private fun tryLock(descriptor: Int, trace: Long): AccountRuntimeFailure? {
-        val result = flock(descriptor, LOCK_EX or LOCK_NB)
-        val error = if (result == 0) 0 else errno
-        AppleSuspensionDiagnostics.acquired(trace, result, error)
-        return if (result == 0) null else when (error) {
+    private fun tryLock(descriptor: Int): AccountRuntimeFailure? = if (flock(descriptor, LOCK_EX or LOCK_NB) == 0) {
+        null
+    } else {
+        when (val error = errno) {
             EWOULDBLOCK, EAGAIN -> AccountRuntimeFailure.BUSY
             else -> error.toAccountRuntimeFailure()
         }
@@ -266,7 +262,6 @@ public class AccountRuntimeLease internal constructor(
     private val descriptor: Int,
     private val rootPath: String,
     private val lockFile: String,
-    private val trace: Long = 0L,
 ) {
     private val released = AtomicInt(0)
 
@@ -283,15 +278,9 @@ public class AccountRuntimeLease internal constructor(
         if (released.compareAndSet(expectedValue = 0, newValue = 1)) {
             heldLockFiles.update { it - lockFile }
             // close releases flock. Never retry an interrupted close: the fd number may be reused.
-            closeAccountLock(descriptor, trace)
+            close(descriptor)
         }
     }
-}
-
-private fun closeAccountLock(descriptor: Int, trace: Long) {
-    val result = close(descriptor)
-    val error = if (result == 0) 0 else errno
-    AppleSuspensionDiagnostics.closed(trace, result, error)
 }
 
 internal class AccountRuntimeLockPaths(rootPath: String) {
