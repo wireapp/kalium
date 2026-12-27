@@ -48,7 +48,7 @@ fun main(): Unit = application {
         // Update state with analysing files status and clear failed files
         screenState = screenState.copy(
             peekScreenState = updatedPeekResult,
-            comparisonScreenState = ComparisonScreenState.AnalyzingFiles(files.map { it.absolutePath })
+            comparisonScreenState = ComparisonScreenState.AnalyzingFiles
         )
 
         // Notify to navigate to comparison screen
@@ -60,8 +60,6 @@ fun main(): Unit = application {
                 is CompleteBackupComparisonResult.Success -> {
                     screenState = screenState.copy(
                         comparisonScreenState = ComparisonScreenState.ResultAvailable(
-                            // Use the updated peekResult with cleared failedFiles
-                            peekResult = (screenState.peekScreenState as PeekScreenState.ResultAvailable),
                             result = result
                         )
                     )

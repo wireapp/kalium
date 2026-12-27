@@ -31,12 +31,6 @@ jobs:
       - name: 'Set previous Git tag'
         run: scripts/release/resolve-previous-release-tag.sh
 
-      - name: 'Print environment variables'
-        run: |
-          echo -e "PREVIOUS_TAG = $PREVIOUS_TAG"
-          echo -e "CURRENT_TAG = $CURRENT_TAG"
-          echo -e "Node.js version = $(node --version)"
-
       - name: 'Generate git changelog'
         run: |
           echo "{}" > ./package.json
@@ -61,4 +55,3 @@ jobs:
           name: ${{env.CURRENT_TAG}}
           body_path: ./CHANGELOG.md
           draft: false
-          prerelease: ${{ contains(env.CURRENT_TAG, '-') }}

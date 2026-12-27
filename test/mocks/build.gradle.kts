@@ -16,10 +16,8 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
 
-@Suppress("DSL_SCOPE_VIOLATION")
 plugins {
     alias(libs.plugins.kotlin.serialization)
-    alias(libs.plugins.ksp)
     id(libs.plugins.kalium.library.get().pluginId)
 }
 
@@ -34,8 +32,6 @@ kotlin {
                 implementation(projects.data.networkModel)
 
                 implementation(libs.ktor.utils)
-                implementation(libs.coroutines.core)
-                implementation(libs.ktxDateTime)
                 implementation(libs.ktxSerialization)
                 implementation(libs.ktor.serialization)
 

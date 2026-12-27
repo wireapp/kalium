@@ -70,8 +70,8 @@ make doc/test-kdocs
 ```
 
 API documentation uses Dokka 2.2.0 and is written to `build/dokka/html`. Generate it on macOS
-to resolve Apple platform types. The documentation Make targets temporarily enable
-`kotlin.mpp.enableCInteropCommonization` for their Gradle invocation to resolve shared Apple bindings.
+to resolve Apple platform types. `gradle.properties` enables
+`kotlin.mpp.enableCInteropCommonization` for every build, which resolves shared Apple bindings.
 Only `cryptography/nonJsMain` uses JVM-backed documentation analysis to resolve CoreCrypto bindings.
 SDK source sets and dependencies are unchanged. CI runs the documentation check before deployment.
 
