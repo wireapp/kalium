@@ -452,7 +452,7 @@ internal class ConversationDAOImpl internal constructor(
         }
 
     override suspend fun getConversationByGroupID(groupID: String): ConversationEntity? = withContext(readDispatcher.value) {
-        conversationQueries.selectByGroupId(groupID, mapper = conversationMapper::toConversationEntity)
+        conversationQueries.selectByGroupId(groupID, mapper = conversationMapper::fromViewToModel)
             .awaitAsOneOrNull()
     }
 
@@ -836,11 +836,11 @@ internal class ConversationDAOImpl internal constructor(
 
     override suspend fun getMLSConversationsByDomain(domain: String): List<ConversationEntity> =
         withContext(readDispatcher.value) {
-            conversationQueries.selectAllMLSConversationsByDomain(domain, conversationMapper::toConversationEntity).awaitAsList()
+            conversationQueries.selectAllMLSConversationsByDomain(domain, conversationMapper::fromViewToModel).awaitAsList()
         }
 
     override suspend fun getCellGroupConversations(): List<ConversationEntity> = withContext(readDispatcher.value) {
-        conversationQueries.selectCellGroupConversations(conversationMapper::toConversationEntity).awaitAsList()
+        conversationQueries.selectCellGroupConversations(conversationMapper::fromViewToModel).awaitAsList()
     }
 
     override suspend fun getCellGroupConversationsPaged(limit: Int, offset: Int, query: String): List<ConversationEntity> =
@@ -849,7 +849,7 @@ internal class ConversationDAOImpl internal constructor(
                 limit = limit.toLong(),
                 offset = offset.toLong(),
                 query = query,
-                mapper = conversationMapper::toConversationEntity
+                mapper = conversationMapper::fromViewToModel
             ).awaitAsList()
         }
 }

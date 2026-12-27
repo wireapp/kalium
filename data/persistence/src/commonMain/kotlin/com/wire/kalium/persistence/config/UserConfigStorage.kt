@@ -53,53 +53,28 @@ import kotlin.time.Duration
 @Suppress("TooManyFunctions")
 interface UserConfigStorage {
 
-    /**
-     * save flag from the user settings to enforce and disable App Lock
-     */
     suspend fun persistAppLockStatus(
         isEnforced: Boolean,
         inactivityTimeoutSecs: Second,
         isStatusChanged: Boolean?
     )
 
-    /**
-     * get the saved flag to know if App Lock is enforced or not
-     */
     suspend fun appLockStatus(): AppLockConfigEntity?
 
-    /**
-     * returns a Flow of the saved App Lock status
-     */
     fun appLockFlow(): Flow<AppLockConfigEntity?>
 
     suspend fun setTeamAppLockAsNotified()
 
-    /**
-     * Save flag from the file sharing api, and if the status changes
-     */
     suspend fun persistFileSharingStatus(status: Boolean, isStatusChanged: Boolean?)
 
-    /**
-     * Get the saved flag that been saved to know if the file sharing is enabled or not with the flag
-     * to know if there was a status change
-     */
     suspend fun isFileSharingEnabled(): IsFileSharingEnabledEntity?
 
-    /**
-     * Returns the Flow of file sharing status
-     */
     fun isFileSharingEnabledFlow(): Flow<IsFileSharingEnabledEntity?>
 
     suspend fun setFileSharingAsNotified()
 
-    /**
-     * Returns a Flow containing the status and list of classified domains
-     */
     fun isClassifiedDomainsEnabledFlow(): Flow<ClassifiedDomainsEntity?>
 
-    /**
-     *Save the flag and list of trusted domains
-     */
     suspend fun persistClassifiedDomainsStatus(status: Boolean, classifiedDomains: List<String>)
 
     /**
@@ -110,17 +85,8 @@ interface UserConfigStorage {
      */
     suspend fun persistSecondFactorPasswordChallengeStatus(isRequired: Boolean)
 
-    /**
-     * Checks if the 2FA challenge is
-     * required for some operations such as:
-     * Login, Create Account, Register Client, etc.
-     * @see persistSecondFactorPasswordChallengeStatus
-     */
     suspend fun isSecondFactorPasswordChallengeRequired(): Boolean
 
-    /**
-     * Save default protocol to use
-     */
     suspend fun persistDefaultProtocol(protocol: SupportedProtocolEntity)
 
     /**
@@ -128,68 +94,32 @@ interface UserConfigStorage {
      */
     suspend fun defaultProtocol(): SupportedProtocolEntity
 
-    /**
-     * Save flag from the user settings to enable and disable MLS
-     */
     suspend fun enableMLS(enabled: Boolean)
 
-    /**
-     * Get the saved flag to know if MLS enabled or not
-     */
     suspend fun isMLSEnabled(): Boolean
 
-    /**
-     * Save MLSE2EISetting
-     */
     suspend fun setE2EISettings(settingEntity: E2EISettingsEntity?)
 
-    /**
-     * Get MLSE2EISetting
-     */
     suspend fun getE2EISettings(): E2EISettingsEntity?
 
-    /**
-     * Get Flow of the saved MLSE2EISetting
-     */
     fun e2EISettingsFlow(): Flow<E2EISettingsEntity?>
 
-    /**
-     * Save flag from user settings to enable or disable Conference Calling
-     */
     suspend fun persistConferenceCalling(enabled: Boolean)
 
-    /**
-     * Get the saved flag to know if Conference Calling is enabled or not
-     */
     suspend fun isConferenceCallingEnabled(): Boolean
 
-    /**
-     * Get a flow of saved flag to know if conference calling is enabled or not
-     */
     fun isConferenceCallingEnabledFlow(): Flow<Boolean>
 
     suspend fun persistUseSftForOneOnOneCalls(shouldUse: Boolean)
 
     suspend fun shouldUseSftForOneOnOneCalls(): Boolean
 
-    /**
-     * Get the saved flag to know whether user's Read Receipts are currently enabled or not
-     */
     fun areReadReceiptsEnabled(): Flow<Boolean>
 
-    /**
-     * Persist the flag to indicate if user's Read Receipts are enabled or not.
-     */
     suspend fun persistReadReceipts(enabled: Boolean)
 
-    /**
-     * Get the saved global flag to know whether user's typing indicator is currently enabled or not.
-     */
     fun isTypingIndicatorEnabled(): Flow<Boolean>
 
-    /**
-     * Persist the flag to indicate whether user's typing indicator global flag is enabled or not.
-     */
     suspend fun persistTypingIndicator(enabled: Boolean)
 
     fun isLinkPreviewsEnabled(): Flow<Boolean>

@@ -341,7 +341,6 @@ sealed interface ConversationDetails {
         val isFavorite: Boolean
         val folder: ConversationFolder?
         val wireCell: String?
-//         val isTeamAdmin: Boolean, TODO kubaz
 
         data class Regular(
             override val conversation: Conversation,
@@ -350,7 +349,6 @@ sealed interface ConversationDetails {
             override val isFavorite: Boolean = false,
             override val folder: ConversationFolder? = null,
             override val wireCell: String? = null,
-//         val isTeamAdmin: Boolean, TODO kubaz
         ) : Group
 
         data class Meeting(
@@ -360,7 +358,6 @@ sealed interface ConversationDetails {
             override val isFavorite: Boolean = false,
             override val folder: ConversationFolder? = null,
             override val wireCell: String? = null,
-//         val isTeamAdmin: Boolean, TODO kubaz
         ) : Group
 
         data class Channel(
@@ -371,7 +368,6 @@ sealed interface ConversationDetails {
             override val folder: ConversationFolder? = null,
             override val wireCell: String? = null,
             // TODO: Add channel-specific fields
-//         val isTeamAdmin: Boolean, TODO kubaz
             val access: ChannelAccess,
             val permission: ChannelAddPermission,
             val historySharing: ConversationHistorySettings,

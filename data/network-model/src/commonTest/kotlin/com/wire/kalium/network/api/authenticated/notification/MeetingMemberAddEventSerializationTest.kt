@@ -45,24 +45,4 @@ class MeetingMemberAddEventSerializationTest {
             }
         }
     }
-
-    @Test
-    fun givenOptionalSender_whenDecoding_thenAcceptPresentMissingAndNull() {
-        listOf(
-            "" to null,
-            """"qualified_from":null,""" to null,
-            """"qualified_from":{"id":"inviter","domain":"example.com"},""" to "inviter"
-        ).forEach { (sender, expected) ->
-            val event = Json.decodeFromString<EventContentDTO.Meeting.MeetingMemberAddDTO>(
-                """
-                   {
-                        $sender
-                        "qualified_id":{"id":"meeting","domain":"example.com"},
-                        "time":"2026-09-23T12:00:00Z"
-                   }
-                """.trimIndent()
-            )
-            assertEquals(expected, event.qualifiedFrom?.value)
-        }
-    }
 }

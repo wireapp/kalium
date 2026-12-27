@@ -20,7 +20,6 @@ package com.wire.kalium.api.v5.user.login
 
 import com.wire.kalium.api.ApiTest
 import com.wire.kalium.mocks.extensions.toJsonString
-import com.wire.kalium.mocks.mocks.client.TokenMocks
 import com.wire.kalium.mocks.responses.ErrorResponseJson
 import com.wire.kalium.mocks.responses.LoginWithEmailRequestJson
 import com.wire.kalium.network.api.model.AccessTokenDTO

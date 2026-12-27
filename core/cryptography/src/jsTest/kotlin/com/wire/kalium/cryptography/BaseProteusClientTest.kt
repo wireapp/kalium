@@ -18,11 +18,7 @@
 
 package com.wire.kalium.cryptography
 
-import kotlinx.coroutines.test.TestCoroutineScheduler
-
 actual open class BaseProteusClientTest actual constructor() {
-
-    private val testCoroutineScheduler = TestCoroutineScheduler()
 
     actual fun createProteusStoreRef(userId: CryptoUserID): ProteusStoreRef {
         // TODO currently expects an in memory proteus client

@@ -19,7 +19,6 @@
 package com.wire.kalium.network
 
 import com.wire.kalium.network.api.model.ProxyCredentialsDTO
-import kotlinx.cinterop.ExperimentalForeignApi
 import platform.CoreFoundation.CFRetain
 import platform.CoreFoundation.kCFStreamPropertySOCKSPassword
 import platform.CoreFoundation.kCFStreamPropertySOCKSUser
@@ -29,7 +28,6 @@ import platform.Foundation.CFBridgingRelease
 import platform.Foundation.NSURLSessionConfiguration
 
 /** Adds session-local authentication to the SOCKS routing installed by Ktor before this callback. */
-@OptIn(ExperimentalForeignApi::class)
 internal fun NSURLSessionConfiguration.configureSocksProxyAuthentication(
     credentials: ProxyCredentialsDTO?,
 ) {

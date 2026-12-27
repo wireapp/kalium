@@ -42,7 +42,7 @@ import platform.posix.getnameinfo
 import platform.posix.memset
 import kotlin.coroutines.resume
 
-internal actual suspend fun resolvePreviewHostAddresses(host: String): List<String> = suspendCancellableCoroutine { continuation ->
+internal suspend fun resolvePreviewHostAddresses(host: String): List<String> = suspendCancellableCoroutine { continuation ->
     // getaddrinfo itself cannot be interrupted. Keep it outside the request's coroutine job so
     // cancellation/deadlines can return immediately and discard any late DNS answer.
     dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT.toLong(), 0u)) {

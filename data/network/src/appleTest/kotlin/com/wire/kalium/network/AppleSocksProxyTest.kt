@@ -5,7 +5,6 @@ import com.wire.kalium.network.api.model.ProxyCredentialsDTO
 import com.wire.kalium.network.api.unbound.configuration.ServerConfigDTO
 import io.ktor.client.engine.ProxyBuilder
 import io.ktor.client.engine.darwin.DarwinClientEngineConfig
-import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.objcPtr
 import platform.Foundation.NSURLSession
 import platform.Foundation.NSURLSessionConfiguration
@@ -14,7 +13,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
-@OptIn(ExperimentalForeignApi::class)
 class AppleSocksProxyTest {
     @Test
     fun authenticationExtendsKtorProxyRoutingWithoutReplacingIt() {

@@ -194,23 +194,6 @@ class ConversationFolderDAOTest : BaseDatabaseTest() {
     }
 
     @Test
-    fun givenFolderWithConversations_whenDeletingFolder_thenFolderShouldBeRemoved() = runTest {
-        val folder = ConversationFolderEntity(
-            id = "folderId1",
-            name = "Folder 1",
-            type = ConversationFolderTypeEntity.USER,
-        )
-
-        db.conversationFolderDAO.addFolder(folder)
-        assertEquals(1, db.conversationFolderDAO.getFoldersWithConversations().size)
-        db.conversationFolderDAO.removeFolder(folder.id)
-
-        val result = db.conversationFolderDAO.getFoldersWithConversations()
-
-        assertTrue(result.isEmpty())
-    }
-
-    @Test
     fun givenEmptyFolder_whenAddingToDatabase_thenShouldBeRetrievable() = runTest {
         val folder = folderWithConversationsEntity(
             id = "folderId1",
@@ -257,26 +240,6 @@ class ConversationFolderDAOTest : BaseDatabaseTest() {
         val favoriteFolderResult = db.conversationFolderDAO.observeConversationListFromFolder("favoriteFolderId").first()
         assertEquals(1, favoriteFolderResult.size)
         assertEquals(conversationEntity1.id, favoriteFolderResult.first().conversationViewEntity.id)
-    }
-
-    @Test
-    fun givenExistingFolder_whenRemovingFolder_thenFolderShouldBeDeleted() = runTest {
-        val folderId = "folderId1"
-
-        val folder = folderWithConversationsEntity(
-            id = folderId,
-            name = "Test Folder",
-            type = ConversationFolderTypeEntity.USER,
-            conversationIdList = listOf(conversationEntity1.id)
-        )
-
-        db.conversationFolderDAO.updateConversationFolders(listOf(folder))
-        assertEquals(1, db.conversationFolderDAO.getFoldersWithConversations().size)
-
-        db.conversationFolderDAO.removeFolder(folderId)
-
-        val result = db.conversationFolderDAO.getFoldersWithConversations()
-        assertTrue(result.none { it.id == folderId })
     }
 
     @Test

@@ -19,7 +19,6 @@ package com.wire.kalium.persistence.backup.legacy
 
 import com.wire.kalium.persistence.BaseDatabaseTest
 import com.wire.kalium.persistence.dao.UserIDEntity
-import com.wire.kalium.persistence.dao.message.MessageEntity
 import com.wire.kalium.persistence.dao.message.MessageEntityContent
 import com.wire.kalium.persistence.db.UserDatabaseBuilder
 import com.wire.kalium.persistence.utils.stubs.newConversationEntity
@@ -99,16 +98,8 @@ class LegacyDatabaseExporterTest : BaseDatabaseTest() {
         val SELF_USER = newUserDetailsEntity("selfUser").copy(name = "selfUser")
         val OTHER_USER = newUserDetailsEntity("otherUser").copy(name = "otherUser")
         val OTHER_USER_2 = newUserDetailsEntity("otherUser2").copy(name = "otherUser2")
-        val SELF_USER_ID = SELF_USER.id
 
         val ORIGINAL_MESSAGE_SENDER = OTHER_USER
-        val SELF_MENTION = MessageEntity.Mention(
-            start = 0, length = 9, userId = SELF_USER_ID
-        )
-        val OTHER_MENTION = MessageEntity.Mention(
-            start = 10, length = 11, userId = OTHER_USER_2.id
-        )
-
         const val OTHER_MESSAGE_CONTENT = "Something to think about"
         val OTHER_MESSAGE = newRegularMessageEntity(
             id = "OTHER_MESSAGE",
@@ -116,49 +107,6 @@ class LegacyDatabaseExporterTest : BaseDatabaseTest() {
             senderUserId = ORIGINAL_MESSAGE_SENDER.id,
             senderName = ORIGINAL_MESSAGE_SENDER.name!!,
             content = MessageEntityContent.Text(OTHER_MESSAGE_CONTENT)
-        )
-
-        val OTHER_QUOTING_OTHERS = newRegularMessageEntity(
-            id = "OTHER_QUOTING_OTHERS",
-            conversationId = TEST_CONVERSATION_1.id,
-            senderUserId = ORIGINAL_MESSAGE_SENDER.id,
-            content = MessageEntityContent.Text(
-                "I'm quoting others", quotedMessageId = OTHER_MESSAGE.id
-            )
-        )
-
-        val OTHER_MENTIONING_OTHERS = newRegularMessageEntity(
-            id = "OTHER_MENTIONING_OTHERS",
-            conversationId = TEST_CONVERSATION_1.id,
-            senderUserId = ORIGINAL_MESSAGE_SENDER.id,
-            content = MessageEntityContent.Text(
-                messageBody = "@$@${OTHER_USER_2.name}", mentions = listOf(OTHER_MENTION)
-            )
-        )
-
-        val SELF_MESSAGE = newRegularMessageEntity(
-            id = "SELF_MESSAGE",
-            conversationId = TEST_CONVERSATION_1.id,
-            senderUserId = SELF_USER_ID,
-            content = MessageEntityContent.Text(OTHER_MESSAGE_CONTENT)
-        )
-
-        val OTHER_QUOTING_SELF = newRegularMessageEntity(
-            id = "OTHER_QUOTING_SELF",
-            conversationId = TEST_CONVERSATION_1.id,
-            senderUserId = ORIGINAL_MESSAGE_SENDER.id,
-            content = MessageEntityContent.Text(
-                "I'm quoting selfUser", quotedMessageId = SELF_MESSAGE.id
-            )
-        )
-
-        val OTHER_MENTIONING_SELF = newRegularMessageEntity(
-            id = "OTHER_MENTIONING_SELF",
-            conversationId = TEST_CONVERSATION_1.id,
-            senderUserId = ORIGINAL_MESSAGE_SENDER.id,
-            content = MessageEntityContent.Text(
-                messageBody = "@${SELF_USER.name} @${OTHER_USER_2.name}", mentions = listOf(SELF_MENTION)
-            )
         )
     }
 }

@@ -23,7 +23,6 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestDispatcher
 import java.io.File
 import java.nio.file.Files
-import kotlin.test.AfterTest
 
 /**
  * Base class for testing database migrations that involve both schema and content changes.
@@ -64,7 +63,6 @@ import kotlin.test.AfterTest
 abstract class SchemaMigrationTest {
 
     protected val dispatcher: TestDispatcher = StandardTestDispatcher()
-    private var currentTestDbPath: String? = null
 
     /**
      * Runs a migration test with the specified schema version and test steps.
@@ -82,7 +80,6 @@ abstract class SchemaMigrationTest {
     ) {
         // Step 1: Copy the schema file to a temporary location
         val driver = createDriverFromSchemaFile(schemaVersion)
-        currentTestDbPath = (driver as JdbcSqliteDriver).toString()
 
         try {
             // Step 2: Setup test data in the old schema
@@ -104,24 +101,12 @@ abstract class SchemaMigrationTest {
      * The schema file should be located at: src/commonTest/kotlin/com/wire/kalium/persistence/schemas/{version}.db
      */
     private fun createDriverFromSchemaFile(schemaVersion: Int): SqlDriver {
-        // Try to find the schema file as a resource first
-        val schemaResourcePath = "src/commonTest/kotlin/com/wire/kalium/persistence/schemas/$schemaVersion.db"
-        val schemaFile: File = File(schemaResourcePath)
-        if (!schemaFile.exists()) {
-            throw IllegalStateException("Schema file not found: $schemaResourcePath")
-        }
-        val schemaStream = schemaFile.inputStream()
+        val schemaFile = File("src/commonTest/kotlin/com/wire/kalium/persistence/schemas/$schemaVersion.db")
 
         // Create a temporary file to work with
         val tempDbFile = Files.createTempFile("migration-test-$schemaVersion-", ".db").toFile()
         tempDbFile.deleteOnExit()
-
-        // Copy the schema file to the temporary location
-        schemaStream.use { input ->
-            tempDbFile.outputStream().use { output ->
-                input.copyTo(output)
-            }
-        }
+        schemaFile.copyTo(tempDbFile, overwrite = true)
 
         // Create a JDBC SQLite driver pointing to the temporary database
         val driver = JdbcSqliteDriver("jdbc:sqlite:${tempDbFile.absolutePath}")
@@ -149,64 +134,6 @@ abstract class SchemaMigrationTest {
                 throw IllegalStateException("Failed to execute migration statement:\n$statement", e)
             }
         }
-    }
-
-    /**
-     * Helper function to execute a query and return results as a list of maps.
-     * Each map represents a row with column names as keys.
-     */
-    protected fun SqlDriver.executeQueryAsList(
-        sql: String,
-        parameters: Int = 0,
-        binders: (app.cash.sqldelight.db.SqlPreparedStatement.() -> Unit)? = null
-    ): List<Map<String, Any?>> {
-        return executeQuery(null, sql, mapper = { cursor ->
-            val results = mutableListOf<Map<String, Any?>>()
-            val columnCount = cursor.next().value.let {
-                // Get column count from the cursor
-                var count = 0
-                while (true) {
-                    try {
-                        cursor.getString(count)
-                        count++
-                    } catch (e: Exception) {
-                        break
-                    }
-                }
-                count
-            }
-
-            if (columnCount > 0) {
-                do {
-                    val row = mutableMapOf<String, Any?>()
-                    for (i in 0 until columnCount) {
-                        // Try to get the value as different types
-                        val value: Any? = try {
-                            cursor.getString(i)
-                        } catch (e: Exception) {
-                            try {
-                                cursor.getLong(i)
-                            } catch (e: Exception) {
-                                try {
-                                    cursor.getDouble(i)
-                                } catch (e: Exception) {
-                                    try {
-                                        cursor.getBytes(i)
-                                    } catch (e: Exception) {
-                                        null
-                                    }
-                                }
-                            }
-                        }
-                        // Use index as column name for simplicity
-                        row["col_$i"] = value
-                    }
-                    results.add(row)
-                } while (cursor.next().value)
-            }
-
-            app.cash.sqldelight.db.QueryResult.Value(results)
-        }, parameters, binders).value
     }
 
     /**
@@ -240,16 +167,5 @@ abstract class SchemaMigrationTest {
         return querySingleValue("SELECT COUNT(*) FROM $tableName") { cursor ->
             cursor.getLong(0) ?: 0L
         } ?: 0L
-    }
-
-    @AfterTest
-    fun cleanup() {
-        currentTestDbPath?.let { path ->
-            try {
-                File(path).delete()
-            } catch (e: Exception) {
-                // Ignore cleanup errors
-            }
-        }
     }
 }

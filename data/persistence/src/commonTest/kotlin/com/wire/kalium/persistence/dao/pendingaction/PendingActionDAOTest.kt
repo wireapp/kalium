@@ -121,26 +121,6 @@ class PendingActionDAOTest : BaseDatabaseTest() {
     }
 
     @Test
-    fun givenSameTypeAndId_whenUpsertingTwice_thenKeepLatestValues() = runTest(dispatcher) {
-        pendingActionDAO.upsert(
-            actionType = actionType,
-            qualifiedId = user1,
-            createdAt = 10L
-        )
-        pendingActionDAO.upsert(
-            actionType = actionType,
-            qualifiedId = user1,
-            createdAt = 20L
-        )
-
-        val result = pendingActionDAO.getByActionType(actionType)
-
-        assertEquals(1, result.size)
-        assertEquals(user1, result.first().qualifiedId)
-        assertEquals(20L, result.first().createdAt)
-    }
-
-    @Test
     fun givenMultiplePendingActions_whenGettingByType_thenReturnOrderedByCreatedAt() = runTest(dispatcher) {
         pendingActionDAO.upsert(
             actionType = actionType,

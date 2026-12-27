@@ -52,10 +52,6 @@ class ServerConfigApiImpl internal constructor(
         httpClient = unboundNetworkClient.httpClient
     )
 
-    /**
-     * Fetch remote configuration
-     * @param serverConfigUrl the remote config url
-     */
     override suspend fun fetchServerConfig(serverConfigUrl: String): NetworkResponse<ServerConfigDTO.Links> =
         wrapRequest<String> {
             httpClient.get {

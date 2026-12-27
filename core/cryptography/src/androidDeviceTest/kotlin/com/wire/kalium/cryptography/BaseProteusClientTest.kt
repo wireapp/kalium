@@ -18,12 +18,9 @@
 
 package com.wire.kalium.cryptography
 
-import kotlinx.coroutines.test.TestCoroutineScheduler
 import java.nio.file.Files
 
 actual open class BaseProteusClientTest {
-
-    private val testCoroutineScheduler = TestCoroutineScheduler()
 
     actual fun createProteusStoreRef(userId: CryptoUserID): ProteusStoreRef {
         val root = Files.createTempDirectory("proteus").toFile()

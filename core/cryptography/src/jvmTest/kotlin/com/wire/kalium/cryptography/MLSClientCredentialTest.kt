@@ -19,6 +19,8 @@
 package com.wire.kalium.cryptography
 
 import com.wire.crypto.Credential
+import com.wire.kalium.cryptography.BasicToX509CredentialUpgradeIntegrationTest.Companion.NO_OP_EPOCH_OBSERVER
+import com.wire.kalium.cryptography.BasicToX509CredentialUpgradeIntegrationTest.Companion.NO_OP_TRANSPORTER
 import com.wire.kalium.cryptography.utils.toCrypto
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -191,11 +193,5 @@ class MLSClientCredentialTest {
                 domain = "wire.com"
             )
         )
-        val NO_OP_TRANSPORTER = object : MLSTransporter {
-            override suspend fun sendCommitBundle(commitBundle: CommitBundle) = Unit
-        }
-        val NO_OP_EPOCH_OBSERVER = object : MLSEpochObserver {
-            override suspend fun onEpochChange(groupId: MLSGroupId, epoch: ULong) = Unit
-        }
     }
 }

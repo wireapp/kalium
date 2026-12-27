@@ -218,18 +218,6 @@ internal class MessageExtensionsImpl internal constructor(
         }
     )
 
-    @Suppress("ReturnCount")
-    private fun withMultipartAttachments(message: MessageEntity): MessageEntity {
-        val regularMessage = message as? MessageEntity.Regular ?: return message
-        val multipartContent = regularMessage.content as? MessageEntityContent.Multipart ?: return message
-        val attachments = messageAttachmentsQueries.getAttachments(
-            regularMessage.id,
-            regularMessage.conversationId,
-            MessageAttachmentMapper::toDao
-        ).executeAsList()
-        return regularMessage.copy(content = multipartContent.copy(attachments = attachments))
-    }
-
     private suspend fun withMultipartAttachmentsList(messages: List<MessageEntity>): List<MessageEntity> {
         return messages.map { message ->
             val regularMessage = message as? MessageEntity.Regular ?: return@map message

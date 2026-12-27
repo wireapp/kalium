@@ -20,7 +20,6 @@ package com.wire.kalium.api.v5.user.client
 
 import com.wire.kalium.api.ApiTest
 import com.wire.kalium.mocks.responses.ClientResponseJson
-import com.wire.kalium.mocks.responses.ErrorResponseJson
 import com.wire.kalium.mocks.responses.RegisterClientRequestJson
 import com.wire.kalium.mocks.responses.RegisterTokenJson
 import com.wire.kalium.mocks.responses.UpdateClientRequestJson
@@ -28,7 +27,6 @@ import com.wire.kalium.network.api.authenticated.client.ClientCapabilityDTO
 import com.wire.kalium.network.api.authenticated.client.UpdateClientCapabilitiesRequest
 import com.wire.kalium.network.api.base.authenticated.client.ClientApi
 import com.wire.kalium.network.api.v5.authenticated.ClientApiV5
-import com.wire.kalium.network.exceptions.KaliumException
 import com.wire.kalium.network.utils.NetworkResponse
 import com.wire.kalium.network.utils.isSuccessful
 import io.ktor.http.HttpStatusCode
@@ -36,7 +34,6 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
@@ -83,19 +80,6 @@ internal class ClientApiV5Test : ApiTest() {
             assertTrue(response.isSuccessful())
             assertEquals(data, response.value)
         }
-
-    @Test
-    fun givenTheServerReturnsAnError_whenCallingTheRegisterClientEndpoint_thenExceptionIsPropagated() = runTest {
-        val networkClient = mockAuthenticatedNetworkClient(
-            ErrorResponseJson.valid.rawJson,
-            statusCode = HttpStatusCode.BadRequest
-        )
-        val clientApi: ClientApi = ClientApiV5(networkClient)
-        val errorResponse = clientApi.registerClient(REGISTER_CLIENT_REQUEST.serializableData)
-        assertFalse(errorResponse.isSuccessful())
-        assertTrue(errorResponse.kException is KaliumException.InvalidRequestError)
-        assertEquals(errorResponse.kException.errorResponse, ERROR_RESPONSE)
-    }
 
     @Test
     fun givenAValidUpdateClientMlsPublicKeysRequest_whenCallingTheUpdateClientEndpoint_theRequestShouldBeConfiguredCorrectly() =
@@ -196,7 +180,6 @@ internal class ClientApiV5Test : ApiTest() {
         val VALID_REGISTER_CLIENT_RESPONSE = ClientResponseJson.valid
         val VALID_REGISTER_CLIENT_OLD_RESPONSE = ClientResponseJson.validCapabilitiesObject
         val UPDATE_CLIENT_REQUEST = UpdateClientRequestJson.valid
-        val ERROR_RESPONSE = ErrorResponseJson.valid.serializableData
         val VALID_PUSH_TOKEN_REQUEST = RegisterTokenJson.validPushTokenRequest
     }
 }

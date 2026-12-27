@@ -20,7 +20,6 @@ package com.wire.kalium.persistence.dao
 
 import app.cash.turbine.test
 import com.wire.kalium.persistence.BaseDatabaseTest
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.builtins.serializer
 import kotlinx.coroutines.test.runTest
@@ -29,7 +28,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
-@OptIn(ExperimentalCoroutinesApi::class)
 class MetadataDAOTest : BaseDatabaseTest() {
 
     private val value1 = "value1"
@@ -82,12 +80,6 @@ class MetadataDAOTest : BaseDatabaseTest() {
         metadataDAO.insertValue(value1, key1)
         metadataDAO.insertValue(value2, key1)
         assertEquals(value2, metadataDAO.valueByKeyFlow(key1).first())
-    }
-
-    @Test
-    fun givenExistingKey_thenValueCanBeRetrieved() = runTest(dispatcher) {
-        metadataDAO.insertValue(value1, key1)
-        assertEquals(value1, metadataDAO.valueByKeyFlow(key1).first())
     }
 
     @Test

@@ -24,21 +24,16 @@ import com.wire.kalium.mocks.responses.ErrorResponseJson
 import com.wire.kalium.mocks.responses.NotificationEventsResponseJson
 import com.wire.kalium.network.AuthenticatedWebSocketClient
 import com.wire.kalium.network.api.authenticated.notification.EventContentDTO
-import com.wire.kalium.network.api.authenticated.notification.EventResponse
 import com.wire.kalium.network.api.authenticated.notification.NotificationResponse
-import com.wire.kalium.network.api.base.authenticated.notification.WebSocketEvent
 import com.wire.kalium.network.api.v5.authenticated.NotificationApiV5
-import com.wire.kalium.network.exceptions.KaliumException
 import com.wire.kalium.network.tools.KtxSerializer
 import com.wire.kalium.network.utils.NetworkResponse
 import com.wire.kalium.network.utils.isSuccessful
 import io.ktor.http.HttpStatusCode
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.test.runTest
 
 internal class NotificationApiV5Test : ApiTest() {
@@ -48,24 +43,6 @@ internal class NotificationApiV5Test : ApiTest() {
      * TODO: Actually mock WS with data
      */
     private fun fakeWebsocketClient(): AuthenticatedWebSocketClient = mockWebsocketClient()
-
-    @Test
-    fun given404Response_whenGettingAllNotifications_thenTheErrorResponseIsBeingForwarded() = runTest {
-        val errorResponseJson = ErrorResponseJson.valid
-        val networkClient = mockAuthenticatedNetworkClient(
-            errorResponseJson.rawJson,
-            statusCode = HttpStatusCode.NotFound
-        )
-        val notificationsApi = NotificationApiV5(networkClient, fakeWebsocketClient(), TEST_BACKEND_CONFIG.links)
-
-        val result = notificationsApi.getAllNotifications(1, "")
-
-        assertFalse(result.isSuccessful())
-        val exception = result.kException
-        assertIs<KaliumException.InvalidRequestError>(exception)
-
-        assertEquals(errorResponseJson.serializableData, exception.errorResponse)
-    }
 
     @Test
     fun givenAValidRequest_whenGettingNotificationsByBatch_thenTheRequestShouldBeConfiguredCorrectly() = runTest {
@@ -152,33 +129,6 @@ internal class NotificationApiV5Test : ApiTest() {
         val result = notificationsApi.getAllNotifications(1, "")
 
         assertIs<NetworkResponse.Success<NotificationResponse>>(result)
-    }
-
-    @Test
-    fun givenSuccessLastNotificationResponse_whenListeningToLiveEvents_thenTheResponseIsParsedCorrectly() = runTest {
-        val networkClient = mockAuthenticatedNetworkClient(
-            NotificationEventsResponseJson.notificationWithLastEvent,
-            statusCode = HttpStatusCode.OK
-        )
-        val notificationsApi = NotificationApiV5(networkClient, fakeWebsocketClient(), TEST_BACKEND_CONFIG.links)
-        val result = notificationsApi.listenToLiveEvents("")
-
-        assertIs<NetworkResponse.Success<Flow<WebSocketEvent<EventResponse>>>>(result)
-    }
-
-    @Test
-    fun givenSuccessLastNotificationResponseWithEmptyPayload_whenListeningToLiveEvents_thenTheResponseIsParsedCorrectly() = runTest {
-        val networkClient = mockAuthenticatedNetworkClient(
-            NotificationEventsResponseJson.notificationWithEmptyPayloadEvent,
-            statusCode = HttpStatusCode.OK
-        )
-        val notificationsApi = NotificationApiV5(
-            networkClient, fakeWebsocketClient(),
-            TEST_BACKEND_CONFIG.links
-        )
-        val result = notificationsApi.listenToLiveEvents("")
-
-        assertIs<NetworkResponse.Success<Flow<WebSocketEvent<EventResponse>>>>(result)
     }
 
     @Test

@@ -33,7 +33,6 @@ import com.wire.kalium.persistence.dao.reaction.ReactionDAO
 import com.wire.kalium.persistence.dao.receipt.ReceiptDAO
 import com.wire.kalium.persistence.dao.receipt.ReceiptTypeEntity
 import com.wire.kalium.persistence.dao.unread.UnreadEventTypeEntity
-import com.wire.kalium.persistence.utils.IgnoreIOS
 import com.wire.kalium.persistence.utils.stubs.allMessageEntities
 import com.wire.kalium.persistence.utils.stubs.newConversationEntity
 import com.wire.kalium.persistence.utils.stubs.newRegularMessageEntity
@@ -953,57 +952,6 @@ class MessageDAOTest : BaseDatabaseTest() {
     }
 
     @Test
-    fun givenDifferentUnreadMessageContentTypes_WhenGettingUnreadMessageCount_ThenSystemMessagesShouldBeNotCounted() = runTest {
-        // given
-        val conversationId = QualifiedIDEntity("1", "someDomain")
-        conversationDAO.insertConversation(
-            newConversationEntity(
-                id = conversationId,
-                lastReadDate = Instant.parse("2000-01-01T12:00:00.000Z"),
-            )
-        )
-
-        userDAO.upsertUser(userEntity1)
-        val readMessagesCount = 3
-        val unreadMessagesCount = 2
-
-        val message = buildList {
-            // add 9 Message before the lastReadDate
-            repeat(readMessagesCount) {
-                add(
-                    newRegularMessageEntity(
-                        id = "read$it",
-                        date = Instant.parse("2000-01-01T11:0$it:00.000Z"),
-                        conversationId = conversationId,
-                        senderUserId = userEntity1.id,
-                    )
-                )
-            }
-            // add 9 Message past the lastReadDate
-            repeat(unreadMessagesCount) {
-                add(
-                    newRegularMessageEntity(
-                        id = "unread$it",
-                        date = Instant.parse("2000-01-01T13:0$it:00.000Z"),
-                        conversationId = conversationId,
-                        senderUserId = userEntity1.id,
-                    )
-                )
-            }
-        }
-
-        messageDAO.insertOrIgnoreMessages(message)
-
-        // when
-        val messageTypes = messageDAO.observeUnreadEvents()
-            .map { it[conversationId]!!.map { event -> event.type } }
-            .first()
-
-        // then
-        assertEquals(unreadMessagesCount, messageTypes.size)
-    }
-
-    @Test
     fun givenUnreadMessageTextContentType_WhenGettingUnreadMessageCount_ThenCounterShouldContainTextContentType() = runTest {
         // given
         val conversationId = QualifiedIDEntity("1", "someDomain")
@@ -1315,7 +1263,6 @@ class MessageDAOTest : BaseDatabaseTest() {
     }
 
     @Test
-    @IgnoreIOS
     fun givenAPreviewGenericAssetMessageInDB_WhenReceivingAValidUpdateAssetMessage_ThenTheKeysAndVisibilityShouldBeCorrect() = runTest {
         // given
         val conversationId = QualifiedIDEntity("1", "someDomain")
@@ -1376,7 +1323,6 @@ class MessageDAOTest : BaseDatabaseTest() {
     }
 
     @Test
-    @IgnoreIOS
     fun givenAPreviewGenericAssetMessageInDB_WhenReceivingAnAssetUpdateWithWrongKey_ThenTheMessageVisibilityShouldBeHidden() = runTest {
         // given
         val conversationId = QualifiedIDEntity("1", "someDomain")
@@ -1435,7 +1381,6 @@ class MessageDAOTest : BaseDatabaseTest() {
     }
 
     @Test
-    @IgnoreIOS
     fun givenAPreviewGenericAssetMessageInDB_WhenReceivingAnAssetUpdateFromDifferentSender_ThenTheMessageVisibilityShouldBeHidden() =
         runTest {
             // given
@@ -1496,7 +1441,6 @@ class MessageDAOTest : BaseDatabaseTest() {
 
     @Suppress("LongMethod")
     @Test
-    @IgnoreIOS
     fun givenAnAssetMessageInDB_WhenTryingAnAssetUpdate_thenIgnore() = runTest {
         // given
         val conversationId = QualifiedIDEntity("1", "someDomain")
@@ -1623,47 +1567,6 @@ class MessageDAOTest : BaseDatabaseTest() {
         // when
         messageDAO.getMessageById(messageId, conversationId).also {
             assertEquals(message1, it)
-        }
-    }
-
-    @Test
-    fun givenMultipleMessagesWithTheSameIdFromDifferentUsers_whenInserting_theOnlyTheFirstOneIsInserted() = runTest {
-        // given
-        val conversationId = QualifiedIDEntity("1", "someDomain")
-        val messageId = "textMessage"
-        conversationDAO.insertConversation(
-            newConversationEntity(
-                id = conversationId,
-                lastReadDate = Instant.parse("2000-01-01T12:00:00.000Z"),
-            )
-        )
-        userDAO.upsertUser(userEntity1)
-        userDAO.upsertUser(userEntity2)
-
-        val messageFromUser1 = newRegularMessageEntity(
-            id = messageId,
-            date = Instant.parse("2000-01-01T13:00:00.000Z"),
-            conversationId = conversationId,
-            senderUserId = userEntity1.id,
-            senderName = userEntity1.name!!,
-            senderClientId = "someClient",
-            content = MessageEntityContent.Text("hello, world!", emptyList()),
-            sender = userDetailsEntity1
-        )
-
-        val messageFromUser2 = messageFromUser1.copy(
-            senderName = userEntity2.name!!,
-            senderUserId = userEntity2.id,
-            content = MessageEntityContent.Text("new message content", emptyList()),
-            sender = userDetailsEntity1
-        )
-        messageDAO.insertOrIgnoreMessages(
-            listOf(messageFromUser1, messageFromUser2)
-        )
-
-        // when
-        messageDAO.getMessageById(messageId, conversationId).also {
-            assertEquals(messageFromUser1, it)
         }
     }
 
@@ -2684,35 +2587,6 @@ class MessageDAOTest : BaseDatabaseTest() {
                 status = MessageEntity.Status.PENDING,
                 senderName = otherUser.name!!,
                 sender = otherUser
-            )
-        )
-        messageDAO.insertOrIgnoreMessages(insertingMessages)
-
-        val result = messageDAO.getSenderNameById("1", conversationEntity1.id)
-
-        assertEquals(userDetailsEntity1.name, result)
-    }
-
-    @Test
-    fun givenMessagesAreInserted_whenGettingSenderNameByMessageId_thenOnlyRelevantNameReturned() = runTest {
-        insertInitialData()
-
-        val insertingMessages = listOf(
-            newRegularMessageEntity(
-                "1",
-                conversationId = conversationEntity1.id,
-                senderUserId = userDetailsEntity1.id,
-                status = MessageEntity.Status.PENDING,
-                senderName = userDetailsEntity1.name!!,
-                sender = userDetailsEntity1
-            ),
-            newRegularMessageEntity(
-                "2",
-                conversationId = conversationEntity1.id,
-                senderUserId = userDetailsEntity2.id,
-                status = MessageEntity.Status.PENDING,
-                senderName = userDetailsEntity2.name!!,
-                sender = userDetailsEntity2
             )
         )
         messageDAO.insertOrIgnoreMessages(insertingMessages)

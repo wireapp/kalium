@@ -61,38 +61,28 @@ interface MLSMessageApi {
 
     /**
      * Send an MLS message to a MLS group. The destination group is encoded into the message itself.
-     *
-     * @param message MLS Message
      */
     suspend fun sendMessage(message: ByteArray): NetworkResponse<SendMLSMessageResponse>
 
     /**
      * Send an MLS commit bundle to a MLS group. The destination group is encoded into the message itself.
-     *
-     * @param bundle
      */
     suspend fun sendCommitBundle(bundle: CommitBundle): NetworkResponse<SendMLSMessageResponse>
 
     /**
      * Send a batch of persistent targeted MLS messages. The destination group and recipients are
      * encoded into the batch itself.
-     *
-     * @param batch
      */
     suspend fun sendTargetedMessage(batch: TargetedMessageBatch): NetworkResponse<SendMLSMessageResponse>
 
     /**
      * Send a transient MLS message to a MLS group. The destination group is encoded into the message itself.
-     *
-     * @param message
      */
     suspend fun sendTransientMessage(message: TransientMessage): NetworkResponse<SendMLSMessageResponse>
 
     /**
      * Send a batch of transient targeted MLS messages. The destination group and recipients are
      * encoded into the batch itself.
-     *
-     * @param batch
      */
     suspend fun sendTransientTargetedMessage(batch: TargetedMessageBatch): NetworkResponse<SendMLSMessageResponse>
 

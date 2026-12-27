@@ -18,9 +18,7 @@
 package com.wire.kalium.persistence.dao
 
 import com.wire.kalium.persistence.BaseDatabaseTest
-import com.wire.kalium.persistence.dao.asset.AssetDAO
 import com.wire.kalium.persistence.dao.conversation.ConversationDAO
-import com.wire.kalium.persistence.dao.member.MemberDAO
 import com.wire.kalium.persistence.dao.message.MessageDAO
 import com.wire.kalium.persistence.dao.message.MessageEntityContent
 import com.wire.kalium.persistence.dao.message.MessagePreviewEntityContent
@@ -37,12 +35,8 @@ import kotlin.test.assertIs
 class LastMessageListTest: BaseDatabaseTest() {
 
     private lateinit var conversationDAO: ConversationDAO
-    private lateinit var connectionDAO: ConnectionDAO
     private lateinit var messageDAO: MessageDAO
     private lateinit var userDAO: UserDAO
-    private lateinit var teamDAO: TeamDAO
-    private lateinit var memberDAO: MemberDAO
-    private lateinit var assertDAO: AssetDAO
     private val selfUserId = UserIDEntity("selfValue", "selfDomain")
 
     @BeforeTest
@@ -50,12 +44,8 @@ class LastMessageListTest: BaseDatabaseTest() {
         deleteDatabase(selfUserId)
         val db = createDatabase(selfUserId, encryptedDBSecret, enableWAL = true)
         conversationDAO = db.conversationDAO
-        connectionDAO = db.connectionDAO
         messageDAO = db.messageDAO
         userDAO = db.userDAO
-        teamDAO = db.teamDAO
-        memberDAO = db.memberDAO
-        assertDAO = db.assetDAO
     }
 
     @Test

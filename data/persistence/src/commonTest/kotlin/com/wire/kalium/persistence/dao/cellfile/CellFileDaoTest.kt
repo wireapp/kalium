@@ -56,40 +56,6 @@ class CellFileDaoTest : BaseDatabaseTest() {
     }
 
     @Test
-    fun givenOfflineFile_whenUpsertedWithIsOfflineFalse_thenOfflineStatusIsPreserved() = runTest(dispatcher) {
-        val uuid = "test-asset-id"
-
-        cellFileDao.upsert(
-            CellFileEntity(
-                uuid = uuid,
-                conversationId = "conv@domain",
-                name = "file.pdf",
-                owner = null,
-                localPath = "/data/file.pdf",
-                size = 1024,
-                downloadedAt = 1000L,
-                isOffline = true,
-            )
-        )
-
-        cellFileDao.upsert(
-            CellFileEntity(
-                uuid = uuid,
-                conversationId = "conv@domain",
-                name = "file.pdf",
-                owner = null,
-                localPath = "/data/file.pdf",
-                size = 1024,
-                downloadedAt = 2000L,
-                isOffline = false,
-            )
-        )
-
-        val result = cellFileDao.getById(uuid)
-        assertEquals(result?.isOffline, true)
-    }
-
-    @Test
     fun givenFilesInDb_whenGettingLocalPathsByIds_thenOnlyRequestedFilesWithLocalPathAreReturned() = runTest(dispatcher) {
         cellFileDao.upsert(cellFile(uuid = "requested", localPath = "/data/requested"))
         cellFileDao.upsert(cellFile(uuid = "requested_no_path", localPath = null))

@@ -59,24 +59,6 @@ class AppVersionBlackListResponseTest {
     }
 
     @Test
-    fun givenPrismResponseWithoutLegacyExclusions_whenDecoding_thenMinimumBlocksBuild() {
-        val response = decode(
-            """{"min_version":"0","prism":{"min_version":"151","exclude":[]}}"""
-        )
-
-        assertTrue(response.isAppNeedsToBeUpdated(150))
-    }
-
-    @Test
-    fun givenPrismResponseWithoutLegacyMinimum_whenDecoding_thenPrismAllowsBuild() {
-        val response = decode(
-            """{"exclude":["150"],"prism":{"min_version":"100","exclude":[]}}"""
-        )
-
-        assertFalse(response.isAppNeedsToBeUpdated(150))
-    }
-
-    @Test
     fun givenPrismBlockInIosResponse_whenDecoding_thenPrismValuesAreUsed() {
         val response = Json.decodeFromString<AppVersionBlackListResponse>(
             """
@@ -100,11 +82,7 @@ class AppVersionBlackListResponseTest {
     private fun response(
         prismMinimumAccepted: String?,
         prismBlacklisted: List<String> = emptyList(),
-        legacyMinimumAccepted: String = "12345",
-        legacyBlacklisted: List<String> = emptyList()
     ) = AppVersionBlackListResponse(
-        minimumAccepted = legacyMinimumAccepted,
-        blacklisted = legacyBlacklisted,
         prism = prismMinimumAccepted?.let { PrismAppVersionBlackList(it, prismBlacklisted) }
     )
 

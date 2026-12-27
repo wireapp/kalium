@@ -152,10 +152,6 @@ enum class CredentialType {
 
 @Suppress("TooManyFunctions")
 interface MLSClient {
-    /**
-     * Get the default ciphersuite for the client.
-     * the Default ciphersuite is set when creating the mls client.
-     */
     fun getDefaultCipherSuite(): MLSCiphersuite
 
     /**
@@ -172,12 +168,6 @@ interface MLSClient {
      */
     suspend fun initializeBasicCredential()
 
-    /**
-     * Public key of the client's identity.
-     *
-     * @return public key of the client
-     * @return ciphersuite used for the public key
-     */
     suspend fun getPublicKey(): Pair<ByteArray, MLSCiphersuite>
 
     /** Return a reference to the newest installed credential of the requested type. */
