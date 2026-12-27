@@ -26,10 +26,6 @@ import com.wire.kalium.common.functional.getOrNull
  * This use case is responsible for retrieving the current user.
  */
 public interface GetSelfUserUseCase {
-
-    /**
-     * @return current user [SelfUser]
-     */
     public suspend operator fun invoke(): SelfUser?
 
 }

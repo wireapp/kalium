@@ -30,7 +30,6 @@ import kotlinx.coroutines.flow.map
  * fixme: rename to ObserveCurrentSessionUseCase
  * @see [CurrentSessionResult.Success.accountInfo]
  */
-// todo(interface). extract interface for use case
 public class CurrentSessionFlowUseCase internal constructor(private val sessionRepository: SessionRepository) {
     public operator fun invoke(): Flow<CurrentSessionResult> =
         sessionRepository.currentSessionFlow().map {

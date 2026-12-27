@@ -25,7 +25,6 @@ import com.wire.kalium.common.functional.onFailure
 import com.wire.kalium.common.logger.kaliumLogger
 import com.wire.kalium.logic.configuration.server.CustomServerConfigRepository
 import com.wire.kalium.logic.data.auth.login.ProxyCredentials
-import com.wire.kalium.logic.di.MapperProvider
 import com.wire.kalium.logic.feature.UserSessionScopeProvider
 import com.wire.kalium.logic.feature.appVersioning.ObserveIfAppUpdateRequiredUseCaseImpl.Companion.CHECK_APP_VERSION_FREQUENCY_MS
 import com.wire.kalium.logic.feature.auth.AuthenticationScopeProvider
@@ -70,7 +69,7 @@ internal class ObserveIfAppUpdateRequiredUseCaseImpl internal constructor(
 
         return intervalFlow(CHECK_APP_VERSION_FREQUENCY_MS)
             .flatMapLatest {
-                customServerConfigRepository.getServerConfigsWithUserIdAfterTheDate(dateForChecking)
+                customServerConfigRepository.getServerConfigsWithUserIdLastCheckBeforeDate(dateForChecking)
                     .onFailure { kaliumLogger.e("$TAG: error while getting configs for checking $it") }
                     .getOrElse(flowOf(listOf()))
             }
@@ -84,12 +83,7 @@ internal class ObserveIfAppUpdateRequiredUseCaseImpl internal constructor(
                             ?.needsAuthentication
                             ?.let {
                                 if (it) {
-                                    val credentials = userSessionScopeProvider.get(userId)
-                                        ?.getProxyCredentials
-                                        ?.invoke()
-                                        ?.let { dtoCredentials ->
-                                            MapperProvider.sessionMapper().fromDTOToProxyCredentialsModel(dtoCredentials)
-                                        }
+                                    val credentials = userSessionScopeProvider.get(userId)?.proxyCredentials()
                                     if (credentials == null) {
                                         kaliumLogger.e("$TAG proxy credentials required, but it's null")
                                     }
@@ -108,7 +102,8 @@ internal class ObserveIfAppUpdateRequiredUseCaseImpl internal constructor(
                                         globalDatabase = globalDatabaseBuilder,
                                         kaliumConfigs = kaliumConfigs,
                                     )
-                                    .checkIfUpdateRequired(currentAppVersion, serverConfig.links.blackList)
+                                    .appVersionRepository
+                                    .isUpdateRequired(currentAppVersion, serverConfig.links.blackList)
                                 serverConfig.id to isUpdateRequired
                             }
                         }

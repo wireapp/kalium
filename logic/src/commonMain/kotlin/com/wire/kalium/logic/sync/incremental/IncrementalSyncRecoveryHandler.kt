@@ -26,11 +26,6 @@ import com.wire.kalium.common.functional.onSuccess
 import com.wire.kalium.common.logger.kaliumLogger
 import com.wire.kalium.logic.sync.slow.RestartSlowSyncProcessForRecoveryUseCase
 
-/**
- * Represents a handler for recovering from incremental sync.
- *
- * @see IncrementalSyncRecoveryHandlerImpl
- */
 internal interface IncrementalSyncRecoveryHandler {
     suspend fun recover(failure: CoreFailure, onIncrementalSyncRetryCallback: OnIncrementalSyncRetryCallback)
 }
@@ -39,15 +34,6 @@ internal fun interface OnIncrementalSyncRetryCallback {
     suspend fun retry()
 }
 
-/**
- * Implementation of the [IncrementalSyncRecoveryHandler] interface.
- *
- * It checks if the failure allows for recovery by checking if failure is a [CoreFailure.SyncEventOrClientNotFound].
- * If recovery is possible, it clears the last processed event ID and restarts the slow sync process.
- *
- * @property restartSlowSyncProcessForRecoveryUseCase The use case for restarting the slow sync process.
- * @property eventRepository The repository for accessing events.
- */
 internal class IncrementalSyncRecoveryHandlerImpl(
     private val restartSlowSyncProcessForRecoveryUseCase: RestartSlowSyncProcessForRecoveryUseCase,
     private val eventRepository: EventRepository,

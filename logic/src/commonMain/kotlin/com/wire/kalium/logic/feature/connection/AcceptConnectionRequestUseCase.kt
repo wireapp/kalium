@@ -40,12 +40,6 @@ import com.wire.kalium.util.DateTimeUtil
  * Use Case that allows a user accept a connection request to connect with another User
  */
 public interface AcceptConnectionRequestUseCase {
-    /**
-     * Use case [AcceptConnectionRequestUseCase] operation
-     *
-     * @param userId the target user to connect with
-     * @return a [AcceptConnectionRequestUseCaseResult] indicating the operation result
-     */
     public suspend operator fun invoke(userId: UserId): AcceptConnectionRequestUseCaseResult
 }
 

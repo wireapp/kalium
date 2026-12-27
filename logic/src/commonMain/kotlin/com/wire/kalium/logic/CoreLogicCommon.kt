@@ -131,13 +131,6 @@ public abstract class CoreLogicCommon internal constructor(
     // TODO: make globalScope a singleton
     public inline fun <T> globalScope(action: GlobalKaliumScope.() -> T): T = getGlobalScope().action()
 
-    internal inline fun <T> authenticationScope(
-        serverConfig: ServerConfig,
-        proxyCredentials: ProxyCredentials?,
-        action: AuthenticationScope.() -> T
-    ): T =
-        getAuthenticationScope(serverConfig, proxyCredentials).action()
-
     public inline fun <T> sessionScope(
         userId: UserId,
         action: UserSessionScope.() -> T

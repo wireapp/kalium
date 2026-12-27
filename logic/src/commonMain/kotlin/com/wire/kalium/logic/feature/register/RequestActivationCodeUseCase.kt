@@ -30,7 +30,6 @@ import com.wire.kalium.network.exceptions.isKeyExists
 /**
  * Use case to request an activation code for a given email address.
  */
-// todo(interface). extract interface for use case
 public class RequestActivationCodeUseCase internal constructor(
     private val registerAccountRepository: RegisterAccountRepository
 ) {

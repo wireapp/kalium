@@ -22,12 +22,10 @@ import com.wire.kalium.logic.data.connection.ConnectionRepository
 import com.wire.kalium.logic.data.user.UserId
 
 /**
- * Use Case that listen to any user connection changes
+ * Use Case that marks connection requests as notified
  */
 public fun interface MarkConnectionRequestAsNotifiedUseCase {
     /**
-     * Use case [MarkConnectionRequestAsNotifiedUseCase] operation
-     *
      * marks specificConnectionRequest as notified, so user should not receive notification about it anymore
      * @param userId UserId ConnectionRequest from which should be marker, if null - mark all ConnectionRequests as notified
      */

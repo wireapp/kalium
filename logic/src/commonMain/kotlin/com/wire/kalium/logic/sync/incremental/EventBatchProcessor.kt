@@ -43,24 +43,14 @@ import kotlinx.coroutines.withContext
  */
 internal interface EventBatchProcessor {
     suspend fun processBatch(envelopes: List<EventEnvelope>)
-
-    companion object {
-        fun standard(
-            eventProcessor: EventProcessor,
-            transactionProvider: CryptoTransactionProvider,
-            databaseBuilder: UserDatabaseBuilder,
-            eventRepository: EventRepository,
-            logger: KaliumLogger = kaliumLogger,
-        ): EventBatchProcessor = EventBatchProcessorImpl(eventProcessor, transactionProvider, databaseBuilder, eventRepository, logger)
-    }
 }
 
-private class EventBatchProcessorImpl(
+internal class EventBatchProcessorImpl(
     private val eventProcessor: EventProcessor,
     private val transactionProvider: CryptoTransactionProvider,
     private val databaseBuilder: UserDatabaseBuilder,
     private val eventRepository: EventRepository,
-    logger: KaliumLogger,
+    logger: KaliumLogger = kaliumLogger,
 ) : EventBatchProcessor {
     private val logger = logger.withFeatureId(SYNC)
 

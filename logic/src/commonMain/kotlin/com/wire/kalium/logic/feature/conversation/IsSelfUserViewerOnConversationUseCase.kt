@@ -31,8 +31,6 @@ import kotlinx.coroutines.withContext
 
 /**
  * Use case to check whether the self user has viewer access to a drive conversation.
- *
- * @return [Boolean] — `true` if the self user has viewer access, `false` otherwise.
  */
 public class IsSelfUserViewerOnConversationUseCase internal constructor(
     private val conversationRepository: ConversationRepository,
@@ -40,10 +38,6 @@ public class IsSelfUserViewerOnConversationUseCase internal constructor(
     private val dispatcher: KaliumDispatcher = KaliumDispatcherImpl,
 ) {
 
-    /**
-     * @param conversationId the id of the conversation to check viewer access for.
-     * @return [Boolean] — `true` if the self user has viewer access, `false` otherwise.
-     */
     public suspend operator fun invoke(conversationId: ConversationId): Boolean =
         withContext(dispatcher.io) {
             val conversationDetails = conversationRepository

@@ -30,12 +30,6 @@ import com.wire.kalium.logic.data.user.UserId
  * Use Case that allows a user to block user
  */
 public fun interface BlockUserUseCase {
-    /**
-     * Use case [BlockUserUseCase] operation
-     *
-     * @param userId the target user whom to block
-     * @return a [BlockUserResult] indicating the operation result
-     */
     public suspend operator fun invoke(userId: UserId): BlockUserResult
 }
 

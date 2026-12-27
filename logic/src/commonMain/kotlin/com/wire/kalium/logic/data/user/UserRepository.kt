@@ -90,7 +90,6 @@ internal interface UserRepository : SelfUserObservationProvider {
     suspend fun getSelfUser(): Either<StorageFailure, SelfUser>
     suspend fun observeAllKnownUsers(): Flow<Either<StorageFailure, List<OtherUser>>>
     suspend fun getKnownUser(userId: UserId): Flow<OtherUser?>
-    suspend fun getKnownUserMinimized(userId: UserId): Either<StorageFailure, OtherUserMinimized>
     suspend fun getUsersWithOneOnOneConversation(): List<OtherUser>
     suspend fun observeUser(userId: UserId): Flow<User?>
     suspend fun userById(userId: UserId): Either<CoreFailure, OtherUser>
@@ -127,9 +126,6 @@ internal interface UserRepository : SelfUserObservationProvider {
      */
     suspend fun removeUserBrokenAsset(qualifiedID: QualifiedID): Either<CoreFailure, Unit>
 
-    /**
-     * Gets users summary by their ids.
-     */
     suspend fun getUsersSummaryByIds(userIds: List<QualifiedID>): Either<StorageFailure, List<UserSummary>>
 
     suspend fun updateSupportedProtocols(protocols: Set<SupportedProtocol>): Either<CoreFailure, Unit>
@@ -335,14 +331,6 @@ internal class UserDataSource internal constructor(
             }
     }
 
-    override suspend fun getKnownUserMinimized(userId: UserId) = wrapStorageRequest {
-        userDAO.getUserMinimizedByQualifiedID(
-            qualifiedID = userId.toDao()
-        )?.let {
-            userMapper.fromUserEntityToOtherUserMinimized(it)
-        }
-    }
-
     override suspend fun getUsersMinimizedByQualifiedIDs(userIds: List<UserId>) = wrapStorageRequest {
         userDAO.getUsersMinimizedByQualifiedIDs(
             qualifiedIDs = userIds.map { it.toDao() }
@@ -531,10 +519,5 @@ internal class UserDataSource internal constructor(
 
     override suspend fun isClientMlsCapable(userId: UserId, clientId: ClientId): Either<StorageFailure, Boolean> = wrapStorageRequest {
         clientDAO.isMLSCapable(userId.toDao(), clientId.value)
-    }
-
-    companion object {
-
-        internal const val BATCH_SIZE = 500
     }
 }

@@ -23,9 +23,6 @@ import com.wire.kalium.logic.configuration.UserConfigRepository
 import com.wire.kalium.logic.data.id.CurrentClientIdProvider
 import com.wire.kalium.logic.feature.e2ei.MLSClientE2EIStatus
 
-/**
- * Use case to observe certificate revocation for self client.
- */
 internal interface ObserveCertificateRevocationForSelfClientUseCase {
     suspend operator fun invoke()
 }

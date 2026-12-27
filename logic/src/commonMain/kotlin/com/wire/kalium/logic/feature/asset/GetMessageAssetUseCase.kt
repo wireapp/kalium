@@ -30,11 +30,9 @@ import com.wire.kalium.logger.obfuscateId
 import com.wire.kalium.logic.data.asset.AssetRepository
 import com.wire.kalium.logic.data.asset.AssetTransferStatus
 import com.wire.kalium.logic.data.id.ConversationId
-import com.wire.kalium.logic.data.id.QualifiedID
 import com.wire.kalium.logic.data.message.AssetContent
 import com.wire.kalium.logic.data.message.MessageContent
 import com.wire.kalium.logic.data.message.MessageRepository
-import com.wire.kalium.logic.data.user.UserRepository
 import com.wire.kalium.logic.sync.receiver.asset.AudioNormalizedLoudnessScheduler
 import com.wire.kalium.network.exceptions.KaliumException
 import com.wire.kalium.network.exceptions.isNotFoundLabel
@@ -66,7 +64,6 @@ public interface GetMessageAssetUseCase {
 internal class GetMessageAssetUseCaseImpl(
     private val assetRepository: AssetRepository,
     private val messageRepository: MessageRepository,
-    private val userRepository: UserRepository,
     private val updateAssetMessageTransferStatus: UpdateAssetMessageTransferStatusUseCase,
     private val audioNormalizedLoudnessScheduler: AudioNormalizedLoudnessScheduler,
     private val scope: CoroutineScope,
@@ -85,21 +82,12 @@ internal class GetMessageAssetUseCaseImpl(
             when (val content = message.content) {
                 is MessageContent.Asset -> {
                     // TODO isIncompleteImage should be used here for incomplete messages
-                    val assetMetadata = with(content.value.remoteData) {
-                        DownloadAssetMessageMetadata(
-                            content.value.name ?: "",
-                            content.value.sizeInBytes,
-                            assetId,
-                            assetDomain,
-                            assetToken,
-                            AES256Key(otrKey),
-                            SHA256Key(sha256)
-                        )
-                    }
+                    val remoteData = content.value.remoteData
+                    val assetName = content.value.name ?: ""
 
                     scope.async(dispatcher.io) {
                         // get the asset and check if exists
-                        val decodedAsset = assetRepository.fetchDecodedAsset(assetMetadata.assetKey).getOrNull()
+                        val decodedAsset = assetRepository.fetchDecodedAsset(remoteData.assetId).getOrNull()
                         val assetExist = decodedAsset != null
 
                         // Start progress bar for generic assets
@@ -111,16 +99,16 @@ internal class GetMessageAssetUseCaseImpl(
                             )
 
                             assetRepository.fetchPrivateDecodedAsset(
-                                assetId = assetMetadata.assetKey,
-                                assetDomain = assetMetadata.assetKeyDomain,
-                                assetName = assetMetadata.assetName,
+                                assetId = remoteData.assetId,
+                                assetDomain = remoteData.assetDomain,
+                                assetName = assetName,
                                 mimeType = content.value.mimeType,
-                                assetToken = assetMetadata.assetToken,
-                                encryptionKey = assetMetadata.encryptionKey,
-                                assetSHA256Key = assetMetadata.assetSHA256Key,
+                                assetToken = remoteData.assetToken,
+                                encryptionKey = AES256Key(remoteData.otrKey),
+                                assetSHA256Key = SHA256Key(remoteData.sha256),
                                 downloadIfNeeded = true
                             ).fold({
-                                kaliumLogger.e("There was an error downloading asset with id => ${assetMetadata.assetKey.obfuscateId()}")
+                                kaliumLogger.e("There was an error downloading asset with id => ${remoteData.assetId.obfuscateId()}")
                                 // This should be called if there is an issue while downloading the asset
                                 if (it is NetworkFailure.ServerMiscommunication &&
                                     it.kaliumException is KaliumException.InvalidRequestError
@@ -132,16 +120,9 @@ internal class GetMessageAssetUseCaseImpl(
                                 }
 
                                 when {
-                                    it.isInvalidRequestError -> {
-                                        assetMetadata.assetKeyDomain?.let { domain ->
-                                            userRepository.removeUserBrokenAsset(QualifiedID(assetMetadata.assetKey, domain))
-                                        }
-                                        MessageAssetResult.Failure(it, false)
-                                    }
-
+                                    it.isInvalidRequestError -> MessageAssetResult.Failure(it, false)
                                     it is NetworkFailure.FederatedBackendFailure -> MessageAssetResult.Failure(it, false)
                                     it is EncryptionFailure -> MessageAssetResult.Failure(it, false)
-                                    it is NetworkFailure.NoNetworkConnection -> MessageAssetResult.Failure(it, true)
                                     else -> MessageAssetResult.Failure(it, true)
                                 }
                             }, { (decodedAssetPath, justDownloaded) ->
@@ -153,10 +134,10 @@ internal class GetMessageAssetUseCaseImpl(
                                         audioNormalizedLoudnessScheduler.scheduleBuildingAudioNormalizedLoudness(conversationId, messageId)
                                     }
                                 }
-                                MessageAssetResult.Success(decodedAssetPath, assetMetadata.assetSize, assetMetadata.assetName)
+                                MessageAssetResult.Success(decodedAssetPath, content.value.sizeInBytes, assetName)
                             })
                         } else {
-                            MessageAssetResult.Success(decodedAsset, assetMetadata.assetSize, assetMetadata.assetName)
+                            MessageAssetResult.Success(decodedAsset, content.value.sizeInBytes, assetName)
                         }
                     }
                 }

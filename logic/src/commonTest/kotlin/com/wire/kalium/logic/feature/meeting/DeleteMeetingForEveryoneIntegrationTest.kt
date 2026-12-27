@@ -37,8 +37,8 @@ import com.wire.kalium.logic.framework.TestUser
 import com.wire.kalium.logic.util.arrangement.provider.CryptoTransactionProviderArrangement
 import com.wire.kalium.logic.util.arrangement.provider.CryptoTransactionProviderArrangementImpl
 import com.wire.kalium.logic.util.shouldSucceed
-import com.wire.kalium.logic.util.stubs.ClientApiStub
-import com.wire.kalium.logic.util.stubs.ConversationApiStub
+import com.wire.kalium.network.api.base.authenticated.client.ClientApi
+import com.wire.kalium.network.api.base.authenticated.conversation.ConversationApi
 import com.wire.kalium.network.api.base.authenticated.meeting.MeetingApi
 import com.wire.kalium.network.api.model.QualifiedID
 import com.wire.kalium.network.utils.NetworkResponse
@@ -204,12 +204,11 @@ class DeleteMeetingForEveryoneIntegrationTest {
             selfUserId = TestUser.USER_ID,
             conversationDAO = database.builder.conversationDAO,
             memberDAO = database.builder.memberDAO,
-            conversationApi = ConversationApiStub(),
+            conversationApi = mock<ConversationApi>(),
             messageDAO = database.builder.messageDAO,
             messageDraftDAO = database.builder.messageDraftDAO,
             clientDAO = database.builder.clientDAO,
-            clientApi = ClientApiStub(),
-            conversationMetaDataDAO = database.builder.conversationMetaDataDAO,
+            clientApi = mock<ClientApi>(),
         )
         private val meetings = MeetingDataSource(
             selfUserId = TestUser.USER_ID,

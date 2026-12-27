@@ -99,19 +99,12 @@ internal class EventGathererImpl(
     }
 
     private suspend fun receiveEventsFromRemoteAndInsertIntoLocalStorage(): Flow<IncrementalSyncPhase> = flow {
-        /**
-         * Fetches and saves live events and pending based on whether the client supports async notifications.
-         * Throws [KaliumSyncException] if event retrieval fails.
-         */
         val isAsyncNotifications = isClientAsyncNotificationsCapableProvider.isClientAsyncNotificationsCapable()
         fetchEventFlow(isAsyncNotifications)
             .onSuccess { emitEvents(it) }
             .onFailure { throw KaliumSyncException("Failure when receiving events", it) }
     }
 
-    /**
-     * Retrieves the event flow based on async notification capability.
-     */
     private suspend fun fetchEventFlow(isAsyncNotifications: Boolean) = if (isAsyncNotifications) {
         eventRepository.liveEvents()
     } else {

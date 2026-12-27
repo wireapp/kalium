@@ -50,7 +50,6 @@ import kotlin.uuid.Uuid
  *
  * @sample samples.logic.MessageUseCases.sendingEditBasicTextMessage
  */
-// todo(interface). extract interface for use case
 @Suppress("LongParameterList")
 public class SendEditTextMessageUseCase internal constructor(
     private val messageRepository: MessageRepository,

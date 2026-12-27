@@ -43,7 +43,6 @@ import com.wire.kalium.logic.data.message.linkpreview.LinkPreviewMapper
 import com.wire.kalium.logic.data.message.mention.MessageMentionMapper
 import com.wire.kalium.logic.data.notification.LocalNotification
 import com.wire.kalium.logic.data.notification.LocalNotificationMessageMapper
-import com.wire.kalium.logic.data.notification.LocalNotificationMessageMapperImpl
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.di.MapperProvider
 import com.wire.kalium.messaging.sending.MessageTarget
@@ -284,7 +283,7 @@ internal class MessageDataSource internal constructor(
     private val messageMentionMapper: MessageMentionMapper = MapperProvider.messageMentionMapper(selfUserId),
     private val receiptModeMapper: ReceiptModeMapper = MapperProvider.receiptModeMapper(),
     sendMessagePartialFailureMapper: SendMessagePartialFailureMapper = MapperProvider.sendMessagePartialFailureMapper(),
-    private val notificationMapper: LocalNotificationMessageMapper = LocalNotificationMessageMapperImpl()
+    private val notificationMapper: LocalNotificationMessageMapper = LocalNotificationMessageMapper()
 ) : MessageRepository {
 
     private val transport = MessageTransportImpl(

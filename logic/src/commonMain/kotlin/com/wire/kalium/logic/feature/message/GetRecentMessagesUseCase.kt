@@ -29,7 +29,6 @@ import kotlinx.coroutines.flow.first
 /**
  * Gets the recent messages from the conversation
  */
-// todo(interface). extract interface for use case
 public class GetRecentMessagesUseCase internal constructor(
     private val messageRepository: MessageRepository,
     private val slowSyncRepository: SlowSyncRepository

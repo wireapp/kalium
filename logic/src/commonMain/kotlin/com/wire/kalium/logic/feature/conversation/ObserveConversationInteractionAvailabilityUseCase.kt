@@ -48,7 +48,6 @@ import kotlinx.coroutines.withContext
  *
  * @see InteractionAvailability
  */
-// todo(interface). extract interface for use case
 public class ObserveConversationInteractionAvailabilityUseCase internal constructor(
     private val conversationRepository: ConversationRepository,
     private val userRepository: UserRepository,

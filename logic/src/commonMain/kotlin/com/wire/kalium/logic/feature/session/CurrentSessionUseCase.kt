@@ -39,7 +39,6 @@ public sealed class CurrentSessionResult {
  * This use case will return the current session.
  * @see [CurrentSessionResult.Success.accountInfo]
  */
-// todo(interface). extract interface for use case
 public class CurrentSessionUseCase internal constructor(private val sessionRepository: SessionRepository) {
     public suspend operator fun invoke(): CurrentSessionResult =
         sessionRepository.currentSession().fold({

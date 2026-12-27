@@ -52,7 +52,6 @@ import kotlin.uuid.Uuid
 /**
  * Deletes a message from the conversation
  */
-// todo(interface). extract interface for use case
 @Suppress("LongParameterList")
 public class DeleteMessageUseCase internal constructor(
     private val messageRepository: MessageRepository,

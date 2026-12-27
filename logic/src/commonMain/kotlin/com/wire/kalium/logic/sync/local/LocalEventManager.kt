@@ -31,9 +31,6 @@ import kotlinx.coroutines.launch
  * LocalEventManager listens for local events from LocalEventRepository and processes them using EventProcessor.
  */
 internal interface LocalEventManager {
-    /**
-     * Starts processing local events.
-     */
     fun startProcessing()
 }
 

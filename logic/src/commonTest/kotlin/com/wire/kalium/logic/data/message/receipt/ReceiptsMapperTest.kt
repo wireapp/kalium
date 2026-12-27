@@ -19,11 +19,11 @@
 package com.wire.kalium.logic.data.message.receipt
 
 import com.wire.kalium.logic.sync.receiver.handler.toMessageStatus
+import com.wire.kalium.logic.data.connection.ConnectionStatusMapper
 import com.wire.kalium.logic.data.id.QualifiedID
 import com.wire.kalium.logic.data.message.UserSummary
 import com.wire.kalium.logic.data.user.AvailabilityStatusMapper
 import com.wire.kalium.logic.data.user.ConnectionState
-import com.wire.kalium.logic.data.user.ConnectionStateMapper
 import com.wire.kalium.logic.data.user.UserAvailabilityStatus
 import com.wire.kalium.logic.data.user.type.DomainUserTypeMapper
 import com.wire.kalium.logic.data.user.type.UserType
@@ -185,7 +185,7 @@ class ReceiptsMapperTest {
 
     private class Arrangement {
         val availabilityStatusMapper = mock<AvailabilityStatusMapper>(mode = MockMode.autoUnit)
-        val connectionStateMapper = mock<ConnectionStateMapper>(mode = MockMode.autoUnit)
+        val connectionStatusMapper = mock<ConnectionStatusMapper>(mode = MockMode.autoUnit)
         val domainUserTypeMapper = mock<DomainUserTypeMapper>(mode = MockMode.autoUnit)
 
         fun withDomainUserTypeStandard() = apply {
@@ -196,7 +196,7 @@ class ReceiptsMapperTest {
 
         fun withConnectionStateAccepted() = apply {
             every {
-                connectionStateMapper.fromDaoConnectionStateToUser(ConnectionEntity.State.ACCEPTED)
+                connectionStatusMapper.fromDaoModel(ConnectionEntity.State.ACCEPTED)
             }.returns(ConnectionState.ACCEPTED)
         }
 
@@ -207,7 +207,7 @@ class ReceiptsMapperTest {
         }
 
         fun arrange() = this to ReceiptsMapperImpl(
-            availabilityStatusMapper, connectionStateMapper, domainUserTypeMapper
+            availabilityStatusMapper, connectionStatusMapper, domainUserTypeMapper
         )
     }
 

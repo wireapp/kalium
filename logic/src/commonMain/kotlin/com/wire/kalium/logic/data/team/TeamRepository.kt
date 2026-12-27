@@ -20,7 +20,7 @@ package com.wire.kalium.logic.data.team
 
 import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.logic.data.app.AppMapper
-import com.wire.kalium.logic.data.conversation.LegalHoldStatusMapper
+import com.wire.kalium.logic.data.conversation.toModel
 import com.wire.kalium.logic.data.event.EventMapper
 import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.id.TeamId
@@ -93,7 +93,6 @@ internal class TeamDataSource(
     private val teamMapper: TeamMapper = MapperProvider.teamMapper(),
     private val serviceMapper: ServiceMapper = MapperProvider.serviceMapper(),
     private val userTypeEntityTypeMapper: UserEntityTypeMapper = MapperProvider.userTypeEntityMapper(),
-    private val legalHoldStatusMapper: LegalHoldStatusMapper = MapperProvider.legalHoldStatusMapper(),
     private val eventMapper: EventMapper = MapperProvider.eventMapper(selfUserId),
     private val appMapper: AppMapper = MapperProvider.appMapper(),
     private val userMapper: UserMapper = MapperProvider.userMapper(),
@@ -274,7 +273,7 @@ internal class TeamDataSource(
                 )
 
             LegalHoldStatusDTO.NO_CONSENT -> Either.Right(Unit)
-        }.map { legalHoldStatusMapper.fromApiModel(response.legalHoldStatusDTO) }
+        }.map { response.legalHoldStatusDTO.toModel() }
     }
 
 }

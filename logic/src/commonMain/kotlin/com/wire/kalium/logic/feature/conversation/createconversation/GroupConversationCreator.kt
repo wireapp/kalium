@@ -72,9 +72,6 @@ internal interface GroupConversationCreator {
     suspend fun discardPendingMLSGroupCreation(conversationId: ConversationId): Boolean
 }
 
-/**
- * Implementation of [GroupConversationCreator].
- */
 @Suppress("LongParameterList")
 internal class GroupConversationCreatorImpl(
     private val conversationRepository: ConversationRepository,

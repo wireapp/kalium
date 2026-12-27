@@ -34,9 +34,6 @@ internal class SyncManagerLogger(
     private val syncStartedMoment: Instant
 ) {
 
-    /**
-     * Logs the sync process start.
-     */
     fun logSyncStarted() {
         logger.withFeatureId(KaliumLogger.Companion.ApplicationFlow.SYNC).logSyncTelemetry(
             event = SyncTelemetryEvent.SYNC_PROCESS_STARTED,
@@ -78,12 +75,6 @@ internal enum class SyncType {
     INCREMENTAL
 }
 
-/**
- * Provides a new [SyncManagerLogger] instance with the given parameters.
- * @param syncType the [SyncType] that will log.
- * @param syncId the unique identifier for the sync process.
- * @param syncStartedMoment the moment when the sync process started.
- */
 internal fun KaliumLogger.provideNewSyncManagerLogger(
     syncType: SyncType,
     syncId: String = Uuid.random().toString(),

@@ -23,23 +23,15 @@ import com.wire.kalium.common.error.StorageFailure
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.functional.isLeft
 import com.wire.kalium.common.functional.isRight
-import com.wire.kalium.common.functional.right
 import com.wire.kalium.logic.data.MockConversation
 import com.wire.kalium.logic.data.id.ConversationId
-import com.wire.kalium.logic.data.id.GroupID
-import com.wire.kalium.logic.data.id.PersistenceQualifiedId
 import com.wire.kalium.logic.data.id.QualifiedID
-import com.wire.kalium.logic.data.id.SelfTeamIdProvider
 import com.wire.kalium.logic.data.id.toApi
 import com.wire.kalium.logic.data.id.toDao
 import com.wire.kalium.logic.data.id.toModel
 import com.wire.kalium.logic.data.message.UnreadEventType
-import com.wire.kalium.logic.data.user.OtherUser
-import com.wire.kalium.logic.data.user.SelfUser
 import com.wire.kalium.logic.data.user.UserId
-import com.wire.kalium.logic.data.user.UserRepository
 import com.wire.kalium.logic.di.MapperProvider
-import com.wire.kalium.logic.framework.TestTeam
 import com.wire.kalium.logic.framework.TestUser
 import com.wire.kalium.logic.feature.conversation.ObserveUnreadConversationBadgeCountUseCaseImpl
 import com.wire.kalium.logic.test_util.TestNetworkException
@@ -52,10 +44,8 @@ import com.wire.kalium.network.api.authenticated.conversation.ConvProtocol
 import com.wire.kalium.network.api.authenticated.conversation.ConversationMemberDTO
 import com.wire.kalium.network.api.authenticated.conversation.ConversationMembersResponse
 import com.wire.kalium.network.api.authenticated.conversation.ConversationNameUpdateEvent
-import com.wire.kalium.network.api.authenticated.conversation.ConversationPagingResponse
 import com.wire.kalium.network.api.authenticated.conversation.ConversationRenameResponse
 import com.wire.kalium.network.api.authenticated.conversation.ConversationResponse
-import com.wire.kalium.network.api.authenticated.conversation.ConversationResponseDTO
 import com.wire.kalium.network.api.authenticated.conversation.ReceiptMode
 import com.wire.kalium.network.api.authenticated.conversation.UpdateChannelAddPermissionResponse
 import com.wire.kalium.network.api.authenticated.conversation.UpdateConversationAccessRequest
@@ -76,7 +66,6 @@ import com.wire.kalium.network.api.model.ConversationId as APIConversationId
 import com.wire.kalium.network.exceptions.KaliumException
 import com.wire.kalium.network.utils.NetworkResponse
 import com.wire.kalium.persistence.dao.ConversationIDEntity
-import com.wire.kalium.persistence.dao.MetadataDAO
 import com.wire.kalium.persistence.dao.QualifiedIDEntity
 import com.wire.kalium.persistence.dao.UserIDEntity
 import com.wire.kalium.persistence.dao.client.Client as ClientEntity
@@ -85,7 +74,6 @@ import com.wire.kalium.persistence.dao.client.ClientTypeEntity
 import com.wire.kalium.persistence.dao.client.DeviceTypeEntity
 import com.wire.kalium.persistence.dao.conversation.ConversationDAO
 import com.wire.kalium.persistence.dao.conversation.ConversationEntity
-import com.wire.kalium.persistence.dao.conversation.ConversationMetaDataDAO
 import com.wire.kalium.persistence.dao.conversation.ConversationViewEntity
 import com.wire.kalium.persistence.dao.member.MemberEntity
 import com.wire.kalium.persistence.dao.message.MessageDAO
@@ -102,12 +90,10 @@ import dev.mokkery.answering.returns
 import dev.mokkery.answering.throws
 import dev.mokkery.everySuspend
 import dev.mokkery.matcher.any
-import dev.mokkery.matcher.matches
 import dev.mokkery.mock
 import dev.mokkery.verify.VerifyMode
 import dev.mokkery.verifySuspend
 import io.ktor.http.HttpStatusCode
-import kotlin.test.Ignore
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
@@ -182,9 +168,7 @@ class ConversationRepositoryTest {
         runTest {
             // given
             val (_, conversationRepository) = Arrangement()
-                .withSelfUserFlow(flowOf(TestUser.SELF))
                 .withExpectedConversationWithOtherUser(MockConversation.entity())
-                .withExpectedOtherKnownUser(TestUser.OTHER)
                 .arrange()
 
             // when
@@ -201,9 +185,7 @@ class ConversationRepositoryTest {
         runTest {
             // given
             val (_, conversationRepository) = Arrangement()
-                .withSelfUserFlow(flowOf(TestUser.SELF))
                 .withExpectedConversationDetailsWithOtherUser(MockConversation.VIEW_ONE_ON_ONE.copy(otherUserId = OTHER_USER_ID.toDao()))
-                .withExpectedOtherKnownUser(TestUser.OTHER)
                 .arrange()
 
             // when
@@ -261,7 +243,6 @@ class ConversationRepositoryTest {
     @Test
     fun whenCallingUpdateMutedStatusLocally_thenShouldUpdateTheDatabase() = runTest {
         val (arrangement, conversationRepository) = Arrangement()
-            .withUpdateConversationMemberStateResult(NetworkResponse.Success(Unit, mapOf(), HttpStatusCode.OK.value))
             .arrange()
 
         conversationRepository.updateMutedStatusLocally(
@@ -433,7 +414,6 @@ class ConversationRepositoryTest {
     @Test
     fun givenProteusConversation_WhenDeletingTheConversationLocally_ThenShouldCallProperUseCaseAndSucceed() = runTest {
         val (arrangement, conversationRepository) = Arrangement()
-            .withGetConversationProtocolInfoReturns(PROTEUS_PROTOCOL_INFO)
             .withSuccessfulConversationDeletion()
             .arrange()
         val conversationId = ConversationId("conv_id", "conv_domain")
@@ -450,8 +430,6 @@ class ConversationRepositoryTest {
     @Test
     fun givenProteusConversation_WhenMarkingAsDeletedLocally_ThenShouldCallProperUseCaseAndSucceed() = runTest {
         val (arrangement, conversationRepository) = Arrangement()
-            .withGetConversationProtocolInfoReturns(PROTEUS_PROTOCOL_INFO)
-            .withSuccessfulSetConversationDeletedLocally()
             .arrange()
         val conversationId = ConversationId("conv_id", "conv_domain")
 
@@ -546,61 +524,6 @@ class ConversationRepositoryTest {
                 awaitComplete()
             }
         }
-
-    // TODO: bring back once pagination is implemented
-    @Ignore
-    @Test
-    fun givenAGroupConversationHasNotNewMessages_whenGettingConversationDetails_ThenReturnZeroUnreadMessageCount() = runTest {
-        // given
-        val conversationEntity = MockConversation.VIEW_ENTITY.copy(
-            type = ConversationEntity.Type.GROUP,
-        )
-        val (_, conversationRepository) = Arrangement()
-            .withExpectedObservableConversationDetails(conversationEntity)
-            .arrange()
-
-        // when
-        conversationRepository.observeConversationDetailsById(conversationEntity.id.toModel()).test {
-            // then
-            val conversationDetail = awaitItem()
-
-            assertIs<ConversationDetails.Group>(conversationDetail)
-//             assertTrue { conversationDetail.lastMessage == null }
-
-            awaitComplete()
-        }
-    }
-
-    // TODO: bring back once pagination is implemented
-//     @Test
-//     fun givenAOneToOneConversationHasNotNewMessages_whenGettingConversationDetails_ThenReturnZeroUnreadMessageCount() =
-//         runTest {
-//             // given
-//             val conversationIdEntity = ConversationIDEntity("some_value", "some_domain")
-//             val conversationId = QualifiedID("some_value", "some_domain")
-//             val shouldFetchFromArchivedConversations = false
-//             val conversationEntity = MockConversation.VIEW_ENTITY.copy(
-//                 id = conversationIdEntity,
-//                 type = ConversationEntity.Type.ONE_ON_ONE,
-//                 otherUserId = QualifiedIDEntity("otherUser", "domain"),
-//             )
-//             val conversationDetailsWithEventsEntity = ConversationDetailsWithEventsEntity(conversationViewEntity = conversationEntity)
-//
-//             val (_, conversationRepository) = Arrangement()
-//                 .withConversationDetailsWithEvents(listOf(conversationDetailsWithEventsEntity))
-//                 .arrange()
-//
-//             // when
-//             conversationRepository.observeConversationListDetailsWithEvents(shouldFetchFromArchivedConversations).test {
-//                 // then
-//                 val conversation = awaitItem().first { it.conversationDetails.conversation.id == conversationId }
-//
-//                 assertIs<ConversationDetails.OneOne>(conversation.conversationDetails)
-//                 assertTrue { conversation.lastMessage == null }
-//
-//                 awaitComplete()
-//             }
-//         }
 
     @Test
     fun givenAGroupConversationHasNewMessages_whenObservingConversationListDetails_ThenCorrectlyGetUnreadMessageCount() = runTest {
@@ -713,8 +636,7 @@ class ConversationRepositoryTest {
     fun givenADeletedMember_WhenInvokingWhoDeletedMe_ThenDaoCallShouldSucceed() = runTest {
         val whoDeletedMe = UserId("deletion-author", "deletion-author-domain")
         val conversationId = ConversationId("conv_id", "conv_domain")
-        val selfUserFlow = flowOf(TestUser.SELF)
-        val (arrange, conversationRepository) = Arrangement().withSelfUserFlow(selfUserFlow)
+        val (arrange, conversationRepository) = Arrangement()
             .withWhoDeletedMe(whoDeletedMe).arrange()
 
         val result = conversationRepository.whoDeletedMe(conversationId)
@@ -772,7 +694,6 @@ class ConversationRepositoryTest {
         val newConversationName = "new_name"
         val (arrange, conversationRepository) = Arrangement()
             .withConversationRenameApiCall(newConversationName)
-            .withConversationRenameCall(newConversationName)
             .arrange()
 
         val result = conversationRepository.changeConversationName(CONVERSATION_ID, newConversationName)
@@ -1138,32 +1059,6 @@ class ConversationRepositoryTest {
     }
 
     @Test
-    fun givenConversationId_whenObservingLegalHoldStatus_thenInvokeObserveLegalHoldStatusOnce() = runTest {
-        val (arrange, conversationRepository) = Arrangement()
-            .withObserveLegalHoldStatus()
-            .arrange()
-
-        conversationRepository.observeLegalHoldStatus(CONVERSATION_ID)
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrange.conversationDAO.observeLegalHoldStatus(CONVERSATION_ID.toDao())
-        }
-    }
-
-    @Test
-    fun givenConversationId_whenObservingLegalHoldStatusChangeNotified_thenInvokeObserveLegalHoldStatusChangeNotifiedOnce() = runTest {
-        val (arrange, conversationRepository) = Arrangement()
-            .withObserveLegalHoldStatusChangeNotified()
-            .arrange()
-
-        conversationRepository.observeLegalHoldStatusChangeNotified(CONVERSATION_ID)
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrange.conversationDAO.observeLegalHoldStatusChangeNotified(CONVERSATION_ID.toDao())
-        }
-    }
-
-    @Test
     fun givenAPIError_whenUpdateChannelAddPermissionIsCalled_thenDoNothing() = runTest {
         val error = NetworkResponse.Error(TestNetworkException.generic)
 
@@ -1245,16 +1140,12 @@ class ConversationRepositoryTest {
 
     private class Arrangement : MemberDAOArrangement by MemberDAOArrangementImpl() {
 
-        val userRepository: UserRepository = mock<UserRepository>(mode = MockMode.autoUnit)
-        val selfTeamIdProvider: SelfTeamIdProvider = mock<SelfTeamIdProvider>(mode = MockMode.autoUnit)
         val conversationDAO: ConversationDAO = mock<ConversationDAO>(mode = MockMode.autoUnit)
         val conversationApi: ConversationApi = mock<ConversationApi>(mode = MockMode.autoUnit)
         val clientDao: ClientDAO = mock<ClientDAO>(mode = MockMode.autoUnit)
         private val clientApi = mock<ClientApi>(mode = MockMode.autoUnit)
         private val messageDAO = mock<MessageDAO>(mode = MockMode.autoUnit)
         private val messageDraftDAO = mock<MessageDraftDAO>(mode = MockMode.autoUnit)
-        val conversationMetaDataDAO: ConversationMetaDataDAO = mock<ConversationMetaDataDAO>(mode = MockMode.autoUnit)
-        val metadataDAO: MetadataDAO = mock<MetadataDAO>(mode = MockMode.autoUnit)
 
         val conversationRepository =
             ConversationDataSource(
@@ -1266,45 +1157,11 @@ class ConversationRepositoryTest {
                 messageDraftDAO,
                 clientDao,
                 clientApi,
-                conversationMetaDataDAO,
             )
-
-        suspend fun withSelfUserFlow(selfUserFlow: Flow<SelfUser>) = apply {
-            everySuspend {
-                userRepository.observeSelfUser()
-            }.returns(selfUserFlow)
-        }
-
-        suspend fun withExpectedOtherKnownUser(user: OtherUser) = apply {
-            everySuspend {
-                userRepository.getKnownUser(any())
-            }.returns(flowOf(user))
-        }
-
-        suspend fun withSelfUser(selfUser: SelfUser) = apply {
-            everySuspend {
-                userRepository.getSelfUser()
-            }.returns(selfUser.right())
-        }
 
         suspend fun withFetchConversationsDetails(response: NetworkResponse<ConversationResponse>) = apply {
             everySuspend {
                 conversationApi.fetchConversationDetails(any())
-            }.returns(response)
-        }
-
-        suspend fun withFetchConversationsIds(response: NetworkResponse<ConversationPagingResponse>) = apply {
-            everySuspend {
-                conversationApi.fetchConversationsIds(null)
-            }.returns(response)
-        }
-
-        suspend fun withFetchConversationsListDetails(
-            predicate: (List<APIConversationId>) -> Boolean,
-            response: NetworkResponse<ConversationResponseDTO>
-        ) = apply {
-            everySuspend {
-                conversationApi.fetchConversationsListDetails(matches { predicate(it) })
             }.returns(response)
         }
 
@@ -1344,12 +1201,6 @@ class ConversationRepositoryTest {
             }.returns(counts)
         }
 
-        suspend fun withUnreadMessageCounter(unreadCounter: Map<ConversationIDEntity, Int>) = apply {
-            everySuspend {
-                messageDAO.observeUnreadMessageCounter()
-            }.returns(flowOf(unreadCounter))
-        }
-
         suspend fun withConversations(conversations: List<ConversationViewEntity>) = apply {
             everySuspend {
                 conversationDAO.getAllConversationDetails(any(), any(), any())
@@ -1384,12 +1235,6 @@ class ConversationRepositoryTest {
                 .returns(true)
         }
 
-        suspend fun withGetConversationProtocolInfoReturns(result: ConversationEntity.ProtocolInfo) = apply {
-            everySuspend {
-                conversationDAO.getConversationProtocolInfo(any())
-            }.returns(result)
-        }
-
         suspend fun withApiUpdateConversationMemberRoleReturns(response: NetworkResponse<Unit>) = apply {
             everySuspend {
                 conversationApi.updateConversationMemberRole(any(), any(), any())
@@ -1408,12 +1253,6 @@ class ConversationRepositoryTest {
             everySuspend {
                 conversationDAO.deleteConversationByQualifiedID(any())
             }.returns(true)
-        }
-
-        suspend fun withSuccessfulSetConversationDeletedLocally() = apply {
-            everySuspend {
-                conversationDAO.setConversationDeletedLocally(any(), any())
-            }.returns(Unit)
         }
 
         suspend fun withExpectedIsUserMemberFlow(expectedIsUserMember: Flow<Boolean>) = apply {
@@ -1438,31 +1277,10 @@ class ConversationRepositoryTest {
             }.returns(result)
         }
 
-        suspend fun withExpectedConversation(conversationEntity: ConversationViewEntity?) = apply {
-            everySuspend {
-                conversationDAO.getConversationDetailsById(any())
-            }.returns(conversationEntity)
-        }
-
-        suspend fun withExpectedConversationView(conversationEntity: ConversationViewEntity?) = apply {
-            everySuspend {
-                conversationDAO.observeConversationDetailsById(any())
-            }.returns(flowOf(conversationEntity))
-        }
-
         suspend fun withExpectedConversationBase(conversationEntity: ConversationEntity?) = apply {
             everySuspend {
                 conversationDAO.getConversationById(any())
             }.returns(conversationEntity)
-        }
-
-        suspend fun withFetchConversationDetailsResult(
-            response: NetworkResponse<ConversationResponse>,
-            idMatcher: (APIConversationId) -> Boolean = { true }
-        ) = apply {
-            everySuspend {
-                conversationApi.fetchConversationDetails(matches { idMatcher(it) })
-            }.returns(response)
         }
 
         suspend fun withWhoDeletedMe(deletionAuthor: UserId?) = apply {
@@ -1476,12 +1294,6 @@ class ConversationRepositoryTest {
             everySuspend {
                 conversationDAO.getConversationsByUserId(any())
             }.returns(conversations)
-        }
-
-        suspend fun withConversationRenameCall(newName: String = "newName") = apply {
-            everySuspend {
-                conversationDAO.updateConversationName(any(), newName, any())
-            }.returns(Unit)
         }
 
         suspend fun withConversationRenameApiCall(newName: String = "newName") = apply {
@@ -1518,12 +1330,6 @@ class ConversationRepositoryTest {
             )
         }
 
-        suspend fun withConversationsWithoutMetadataId(result: List<QualifiedIDEntity>) = apply {
-            everySuspend {
-                conversationDAO.getConversationsWithoutMetadata()
-            }.returns(result)
-        }
-
         suspend fun withGetGroupConversationWithUserIdsWithBothDomains(
             result: Map<ConversationIDEntity, List<UserIDEntity>>,
             firstDomain: String,
@@ -1552,18 +1358,6 @@ class ConversationRepositoryTest {
             }.returns(response)
         }
 
-        suspend fun withObserveLegalHoldStatus() = apply {
-            everySuspend {
-                conversationDAO.observeLegalHoldStatus(any())
-            }.returns(flowOf(ConversationEntity.LegalHoldStatus.ENABLED))
-        }
-
-        suspend fun withObserveLegalHoldStatusChangeNotified() = apply {
-            everySuspend {
-                conversationDAO.observeLegalHoldStatusChangeNotified(any())
-            }.returns(flowOf(true))
-        }
-
         suspend fun withUpdateChannelAddPermissionRemotelyReturning(result: NetworkResponse<UpdateChannelAddPermissionResponse>) = apply {
             everySuspend {
                 conversationApi.updateChannelAddPermission(any(), any())
@@ -1583,24 +1377,11 @@ class ConversationRepositoryTest {
         }
 
         suspend fun arrange() = this to conversationRepository.also {
-            everySuspend { conversationDAO.insertConversations(any()) }
-                .returns(Unit)
-
             withInsertMemberWithConversationIdSuccess()
-
-            everySuspend {
-                conversationDAO.updateConversationMutedStatus(any(), any(), any())
-            }.returns(Unit)
-
-            everySuspend {
-                selfTeamIdProvider.invoke()
-            }.returns(Either.Right(TestTeam.TEAM_ID))
         }
     }
 
     companion object {
-        private const val RAW_GROUP_ID = "mlsGroupId"
-        val GROUP_ID = GroupID(RAW_GROUP_ID)
         const val GROUP_NAME = "Group Name"
 
         val CONVERSATION_ID = MockConversation.ID
@@ -1608,12 +1389,6 @@ class ConversationRepositoryTest {
 
         val CONVERSATION_ENTITY_ID = QualifiedIDEntity(CONVERSATION_ID.value, CONVERSATION_ID.domain)
         val USER_ENTITY_ID = QualifiedIDEntity(USER_ID.value, USER_ID.domain)
-
-        val CONVERSATION_IDS_DTO_ONE =
-            APIConversationId("someValue1", "someDomain1")
-
-        val CONVERSATION_IDS_DTO_TWO =
-            APIConversationId("someValue2", "someDomain2")
 
         val CONVERSATION_RESPONSE = ConversationResponse(
             "creator",
@@ -1640,12 +1415,6 @@ class ConversationRepositoryTest {
             receiptMode = ReceiptMode.DISABLED
         )
 
-        val CONVERSATION_RESPONSE_DTO = ConversationResponseDTO(
-            conversationsFound = listOf(CONVERSATION_RESPONSE),
-            conversationsFailed = listOf(APIConversationId("failedId", "someDomain")),
-            conversationsNotFound = emptyList()
-        )
-
         val MESSAGE_PREVIEW_ENTITY = MessagePreviewEntity(
             id = "some_id",
             conversationId = CONVERSATION_ENTITY_ID,
@@ -1655,17 +1424,7 @@ class ConversationRepositoryTest {
             senderUserId = USER_ENTITY_ID
         )
 
-        private val TEST_QUALIFIED_ID_ENTITY = PersistenceQualifiedId("value", "domain")
         val OTHER_USER_ID = UserId("otherValue", "domain")
-
-        val PROTEUS_PROTOCOL_INFO = ConversationEntity.ProtocolInfo.Proteus
-        val MLS_PROTOCOL_INFO = ConversationEntity.ProtocolInfo.MLS(
-            RAW_GROUP_ID,
-            ConversationEntity.GroupState.ESTABLISHED,
-            0UL,
-            Clock.System.now(),
-            ConversationEntity.CipherSuite.MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519
-        )
 
         private val CONVERSATION_RENAME_RESPONSE = ConversationRenameResponse.Changed(
             EventContentDTO.Conversation.ConversationRenameDTO(

@@ -24,7 +24,6 @@ import com.wire.kalium.logic.util.PlatformRotation
 /**
  * This use case is responsible for setting the UI rotation in a call.
  */
-// todo(interface). extract interface for use case
 public class SetUIRotationUseCase internal constructor(private val flowManagerService: FlowManagerService) {
 
     /**

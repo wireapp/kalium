@@ -51,7 +51,6 @@ import kotlin.time.Instant
  * This use case will update last read date for a conversation.
  * After that, will sync against other user's registered clients, using the self conversation.
  */
-// todo(interface). extract interface for use case
 // TODO: look into excluding self clients from sendConfirmation or run sendLastReadMessageToOtherClients if
 //  the conversation does not need to be notified
 @Suppress("LongParameterList")

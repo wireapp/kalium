@@ -87,7 +87,7 @@ class AppMapperTest {
 
     private class Arrangement {
 
-        private val appMapper = AppMapperImpl()
+        private val appMapper = AppMapper()
 
         fun arrange() = this to appMapper
 

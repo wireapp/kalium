@@ -23,7 +23,6 @@ import com.wire.kalium.logic.data.user.UserId
 /**
  * Use case to create a channel.
  */
-// todo(interface). extract interface for use case
 public class CreateChannelUseCase internal constructor(
     private val createGroupConversation: GroupConversationCreator
 ) {

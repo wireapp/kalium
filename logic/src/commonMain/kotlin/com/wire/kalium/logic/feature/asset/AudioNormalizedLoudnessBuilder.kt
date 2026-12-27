@@ -31,7 +31,3 @@ public fun interface AudioNormalizedLoudnessBuilder {
         internal const val TAG = "AudioNormalizedLoudnessBuilder"
     }
 }
-
-internal expect class AudioNormalizedLoudnessBuilderImpl : AudioNormalizedLoudnessBuilder {
-    override suspend operator fun invoke(filePath: String): ByteArray?
-}

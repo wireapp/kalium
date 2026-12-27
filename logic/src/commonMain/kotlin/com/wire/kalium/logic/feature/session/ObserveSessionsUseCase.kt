@@ -29,7 +29,6 @@ import kotlinx.coroutines.flow.map
  *
  * @see [GetAllSessionsResult.Success.sessions]
  */
-// todo(interface). extract interface for use case
 public class ObserveSessionsUseCase internal constructor(
     private val sessionRepository: SessionRepository
 ) {

@@ -47,11 +47,6 @@ internal class MLSClientManagerImpl internal constructor(
     private val registerMLSClient: Lazy<RegisterMLSClientUseCase>,
     private val userCoroutineScope: CoroutineScope,
 ) : MLSClientManager {
-    /**
-     * A dispatcher with limited parallelism of 1.
-     * This means using this dispatcher only a single coroutine will be processed at a time.
-     */
-
     override suspend operator fun invoke() {
         syncStateObserver.waitUntilLiveOrFailure().onSuccess {
             registerMLSClientIfPossibleAndNeeded()

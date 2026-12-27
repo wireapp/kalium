@@ -29,7 +29,6 @@ import kotlinx.coroutines.withContext
 /**
  * Provides a way to get a messageId of next AudioMessage after [messageId] in [ConversationId] conversation.
  */
-// todo(interface). extract interface for use case
 public class GetNextAudioMessageInConversationUseCase internal constructor(
     private val messageRepository: MessageRepository,
     private val dispatchers: KaliumDispatcher = KaliumDispatcherImpl

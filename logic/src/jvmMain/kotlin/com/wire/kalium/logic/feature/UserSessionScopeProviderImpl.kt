@@ -47,7 +47,7 @@ import java.io.File
 import kotlin.coroutines.cancellation.CancellationException
 
 @Suppress("LongParameterList")
-internal actual open class UserSessionScopeProviderImpl(
+internal open class UserSessionScopeProviderImpl(
     private val authenticationScopeProvider: AuthenticationScopeProvider,
     private val rootPathsProvider: RootPathsProvider,
     private val globalScope: GlobalKaliumScope,
@@ -72,12 +72,12 @@ internal actual open class UserSessionScopeProviderImpl(
 ),
     UserSessionScopeProvider {
 
-    actual override fun getOrCreate(userId: UserId): UserSessionScope {
+    override fun getOrCreate(userId: UserId): UserSessionScope {
         if (!useInMemoryDatabase) discardInvalidatedSession(userId)
         return super<UserSessionScopeProviderCommon>.getOrCreate(userId)
     }
 
-    actual override fun get(userId: UserId): UserSessionScope? {
+    override fun get(userId: UserId): UserSessionScope? {
         if (!useInMemoryDatabase) discardInvalidatedSession(userId)
         return super<UserSessionScopeProviderCommon>.get(userId)
     }

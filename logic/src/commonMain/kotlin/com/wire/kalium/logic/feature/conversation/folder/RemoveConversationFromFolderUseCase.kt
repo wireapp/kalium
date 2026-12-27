@@ -32,8 +32,6 @@ import kotlinx.coroutines.withContext
  */
 public interface RemoveConversationFromFolderUseCase {
     /**
-     * @param conversationId the id of the conversation
-     * @param folderId the id of the folder
      * @return the [Result] indicating a successful operation, otherwise a [CoreFailure]
      */
     public suspend operator fun invoke(conversationId: ConversationId, folderId: String): Result

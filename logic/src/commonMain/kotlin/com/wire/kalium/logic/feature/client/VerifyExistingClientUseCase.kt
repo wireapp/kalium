@@ -33,10 +33,6 @@ import com.wire.kalium.util.DelicateKaliumApi
  */
 internal interface VerifyExistingClientUseCase {
 
-    /**
-     * @param clientId client id of client
-     * @return success if the given id is registered, failure otherwise
-     */
     suspend operator fun invoke(clientId: ClientId): VerifyExistingClientResult
 }
 

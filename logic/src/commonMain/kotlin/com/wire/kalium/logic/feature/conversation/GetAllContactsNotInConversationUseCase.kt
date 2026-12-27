@@ -28,11 +28,7 @@ import kotlinx.coroutines.flow.map
 
 /**
  * Operation that fetches all known users which are not a part of a given conversation [conversationId]
- *
- * @param conversationId
- * @return Result with list of known users not being a part of a conversation
  */
-// todo(interface). extract interface for use case
 public class GetAllContactsNotInConversationUseCase internal constructor(
     private val userRepository: UserRepository
 ) {

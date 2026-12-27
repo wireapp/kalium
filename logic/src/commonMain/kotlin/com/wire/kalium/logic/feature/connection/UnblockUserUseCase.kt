@@ -30,12 +30,6 @@ import com.wire.kalium.logic.data.user.UserId
  * Use Case that allows the current self user to unblock another previously blocked user
  */
 public fun interface UnblockUserUseCase {
-    /**
-     * Use case [UnblockUserUseCase] operation
-     *
-     * @param userId the target user whom to unblock
-     * @return a [UnblockUserResult] indicating the operation result
-     */
     public suspend operator fun invoke(userId: UserId): UnblockUserResult
 }
 

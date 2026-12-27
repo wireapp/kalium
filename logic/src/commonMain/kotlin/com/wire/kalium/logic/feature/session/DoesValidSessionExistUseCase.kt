@@ -36,7 +36,6 @@ public sealed class DoesValidSessionExistResult {
 /**
  * This use case will return the information whether the valid session exists for a given user id.
  */
-// todo(interface). extract interface for use case
 public class DoesValidSessionExistUseCase internal constructor(private val sessionRepository: SessionRepository) {
     public suspend operator fun invoke(userId: UserId): DoesValidSessionExistResult =
         sessionRepository.doesValidSessionExist(userId).fold({

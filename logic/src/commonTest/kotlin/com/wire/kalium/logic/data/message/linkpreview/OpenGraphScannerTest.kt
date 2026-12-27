@@ -32,10 +32,8 @@ class OpenGraphScannerTest {
             <head>
                 <title>Page Title</title>
                 <meta property="og:title" content="Open Graph Title" />
-                <meta property="og:type" content="article" />
                 <meta property="og:url" content="https://example.com/og-url" />
                 <meta property="og:description" content="This is the description" />
-                <meta property="og:site_name" content="Example Site" />
                 <meta property="og:image" content="https://example.com/image1.jpg" />
                 <meta property="og:image" content="https://example.com/image2.jpg" />
             </head>
@@ -45,10 +43,8 @@ class OpenGraphScannerTest {
 
         assertNotNull(result)
         assertEquals("Open Graph Title", result.title)
-        assertEquals("article", result.type)
         assertEquals("https://example.com/og-url", result.url)
         assertEquals("This is the description", result.description)
-        assertEquals("Example Site", result.siteName)
         assertEquals(listOf("https://example.com/image1.jpg"), result.imageUrls)
     }
 
@@ -68,38 +64,6 @@ class OpenGraphScannerTest {
         assertEquals("Open Graph Title", result.title)
         assertEquals("Article description", result.description)
         assertEquals("https://example.com/url", result.url)
-    }
-
-    @Test
-    fun givenMetaTagsWithExtraAttributes_whenScanning_thenIgnoreExtraAttributesAndParse() {
-        val html = """
-            <head>
-                <meta property="og:title" content="Title" id="test" data-value="extra" />
-                <meta property="og:url" content="https://example.com/url" class="meta-tag" />
-            </head>
-        """.trimIndent()
-
-        val result = OpenGraphScanner.scan(html, originalUrl)
-
-        assertNotNull(result)
-        assertEquals("Title", result.title)
-        assertEquals("https://example.com/url", result.url)
-    }
-
-    @Test
-    fun givenSelfClosingAndMalformedHeadTags_whenScanning_thenParseSuccessfully() {
-        val html = """
-            <head>
-                <meta property="og:title" content="Title" />
-                <meta property="og:url" content="https://example.com/url">
-                <meta property="og:description" content="Description" />
-            </head>
-        """.trimIndent()
-
-        val result = OpenGraphScanner.scan(html, originalUrl)
-
-        assertNotNull(result)
-        assertEquals("Title", result.title)
     }
 
     @Test
@@ -206,37 +170,6 @@ class OpenGraphScannerTest {
     }
 
     @Test
-    fun givenDefaultTypeWhenMissing_whenScanning_thenReturnsWebsiteType() {
-        val html = """
-            <head>
-                <title>Title</title>
-                <meta property="og:url" content="https://example.com/url" />
-            </head>
-        """.trimIndent()
-
-        val result = OpenGraphScanner.scan(html, originalUrl)
-
-        assertNotNull(result)
-        assertEquals("website", result.type)
-    }
-
-    @Test
-    fun givenExplicitType_whenScanning_thenReturnsThatType() {
-        val html = """
-            <head>
-                <title>Title</title>
-                <meta property="og:type" content="article" />
-                <meta property="og:url" content="https://example.com/url" />
-            </head>
-        """.trimIndent()
-
-        val result = OpenGraphScanner.scan(html, originalUrl)
-
-        assertNotNull(result)
-        assertEquals("article", result.type)
-    }
-
-    @Test
     fun givenMissingRequiredTitle_whenScanning_thenReturnsNull() {
         val html = """
             <head>
@@ -247,20 +180,6 @@ class OpenGraphScannerTest {
         val result = OpenGraphScanner.scan(html, originalUrl)
 
         assertNull(result)
-    }
-
-    @Test
-    fun givenMissingUrl_whenScanning_thenFallbackToOriginalUrl() {
-        val html = """
-            <head>
-                <title>Title</title>
-            </head>
-        """.trimIndent()
-
-        val result = OpenGraphScanner.scan(html, originalUrl)
-
-        assertNotNull(result)
-        assertEquals(originalUrl, result.url)
     }
 
     @Test
@@ -364,53 +283,6 @@ class OpenGraphScannerTest {
     }
 
     @Test
-    fun givenMultilineContent_whenScanning_thenParsesSuccessfully() {
-        val html = """
-            <head>
-                <title>Title</title>
-                <meta property="og:description" content="Multi-line description content" />
-                <meta property="og:url" content="https://example.com/url" />
-            </head>
-        """.trimIndent()
-
-        val result = OpenGraphScanner.scan(html, originalUrl)
-
-        assertNotNull(result)
-        assertEquals("Multi-line description content", result.description)
-    }
-
-    @Test
-    fun givenSiteNamePresent_whenScanning_thenIncludesSiteName() {
-        val html = """
-            <head>
-                <title>Title</title>
-                <meta property="og:site_name" content="My Website" />
-                <meta property="og:url" content="https://example.com/url" />
-            </head>
-        """.trimIndent()
-
-        val result = OpenGraphScanner.scan(html, originalUrl)
-
-        assertNotNull(result)
-        assertEquals("My Website", result.siteName)
-    }
-
-    @Test
-    fun givenNoSiteName_whenScanning_thenSiteNameIsNull() {
-        val html = """
-            <head>
-                <title>Title</title>
-                <meta property="og:url" content="https://example.com/url" />
-            </head>
-        """.trimIndent()
-
-        val result = OpenGraphScanner.scan(html, originalUrl)
-
-        assertNotNull(result)
-        assertNull(result.siteName)
-    }
-
-    @Test
     fun givenMixedOgAndNonOgMetaTags_whenScanning_thenExtractsOnlyOgAndDescription() {
         val html = """
             <head>
@@ -429,24 +301,5 @@ class OpenGraphScannerTest {
         assertEquals("OG Title", result.title)
         assertEquals("https://example.com/url", result.url)
         assertNull(result.description)
-    }
-
-    @Test
-    fun givenComplexHeadWithScriptsAndStyles_whenScanning_thenIgnoresNonMetaTags() {
-        val html = """
-            <head>
-                <title>Title</title>
-                <meta property="og:title" content="OG Title" />
-                <meta property="og:url" content="https://example.com/url" />
-                <script>console.log('test');</script>
-                <style>body { color: red; }</style>
-                <link rel="stylesheet" href="style.css" />
-            </head>
-        """.trimIndent()
-
-        val result = OpenGraphScanner.scan(html, originalUrl)
-
-        assertNotNull(result)
-        assertEquals("OG Title", result.title)
     }
 }

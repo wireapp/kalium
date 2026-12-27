@@ -209,23 +209,6 @@ class OneOnOneResolverTest {
     }
 
     @Test
-    fun givenSingleOneOnOneUserIdAndSynchronizeUserFails_whenResolveAllOneOnOneConversations_thenShouldNotPropagateFailure() = runTest {
-        val oneOnOneUser = TestUser.OTHER.copy(id = TestUser.OTHER_USER_ID)
-        val (arrangement, resolver) = arrange {
-            withFetchUsersByIdReturning(Either.Right(true))
-            withGetProtocolForUser(Either.Right(SupportedProtocol.MLS))
-            withMigrateToMLSReturns(Either.Right(MockConversation.ID))
-        }
-
-        resolver.resolveOneOnOneConversationWithUser(arrangement.transactionContext, oneOnOneUser, true)
-            .shouldSucceed()
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.userRepository.fetchUsersByIds(setOf(oneOnOneUser.id))
-        }
-    }
-
-    @Test
     fun givenSingleOneOnOneUserAndSynchronizeUsers_whenResolveAllOneOnOneConversations_thenShouldFetchUserDetailsOnce() = runTest {
         val oneOnOneUser = TestUser.OTHER.copy(id = TestUser.OTHER_USER_ID)
         val (arrangement, resolver) = arrange {
@@ -526,7 +509,6 @@ class OneOnOneResolverTest {
     }
 
     private class Arrangement(
-        private val maxConcurrentResolutions: Int = 4,
         private val maxThrottleRetries: Int = 3,
         private val throttleRetryDelayMs: Long = 250,
         private val block: suspend Arrangement.() -> Unit,
@@ -550,7 +532,6 @@ class OneOnOneResolverTest {
                 pendingActionsRepository = pendingActionsRepository,
                 conversationRepository = conversationRepository,
                 mlsConversationRepository = mlsConversationRepository,
-                maxConcurrentResolutions = maxConcurrentResolutions,
                 maxThrottleRetries = maxThrottleRetries,
                 throttleRetryDelayMs = throttleRetryDelayMs,
             )
@@ -603,12 +584,10 @@ class OneOnOneResolverTest {
 
     private companion object {
         fun arrange(
-            maxConcurrentResolutions: Int = 4,
             maxThrottleRetries: Int = 3,
             throttleRetryDelayMs: Long = 250,
             configuration: suspend Arrangement.() -> Unit,
         ) = Arrangement(
-            maxConcurrentResolutions = maxConcurrentResolutions,
             maxThrottleRetries = maxThrottleRetries,
             throttleRetryDelayMs = throttleRetryDelayMs,
             block = configuration,

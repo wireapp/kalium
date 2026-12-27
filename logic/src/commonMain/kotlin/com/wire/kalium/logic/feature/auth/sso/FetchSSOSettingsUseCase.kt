@@ -29,7 +29,6 @@ import io.ktor.http.HttpStatusCode
  * Fetches the SSO settings from the server.
  * @return [Result] with the default SSO code or [CoreFailure].
  */
-// todo(interface). extract interface for use case
 public class FetchSSOSettingsUseCase internal constructor(
     private val ssoLoginRepository: SSOLoginRepository
 ) {

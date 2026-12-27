@@ -25,7 +25,7 @@ import com.wire.kalium.logic.feature.asset.AudioNormalizedLoudnessBuilder.Compan
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 
-internal actual class AudioNormalizedLoudnessBuilderImpl(
+internal class AudioNormalizedLoudnessBuilderImpl(
     private val dispatcher: CoroutineDispatcher,
     private val audioEffect: AudioEffect,
 ) : AudioNormalizedLoudnessBuilder {
@@ -36,7 +36,7 @@ internal actual class AudioNormalizedLoudnessBuilderImpl(
      * @param filePath the path to the audio file.
      *@return [ByteArray] representing the normalized loudness.
      */
-    actual override suspend operator fun invoke(filePath: String): ByteArray? = withContext(dispatcher) {
+    override suspend operator fun invoke(filePath: String): ByteArray? = withContext(dispatcher) {
         kaliumLogger.i("[$TAG] -> Start generating audio waves mask")
         audioEffect.amplitudeGenerate(filePath, MAX_VALUE, MAX_SIZE)?.let {
             it.map { it.toByte() }.toByteArray() // Convert IntArray to ByteArray

@@ -25,11 +25,7 @@ import com.wire.kalium.common.functional.fold
 
 /**
  * This use case will add a service to a given conversation.
- * @param conversationId the id of the conversation
- * @param serviceId the id of the service to add to the conversation
- * @return the [Result] indicating a successful operation, otherwise a [CoreFailure]
  */
-// todo(interface). extract interface for use case
 public class AddServiceToConversationUseCase internal constructor(
     private val groupRepository: ConversationGroupRepository
 ) {

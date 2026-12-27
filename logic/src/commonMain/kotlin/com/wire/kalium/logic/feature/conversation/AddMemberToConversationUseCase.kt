@@ -34,11 +34,6 @@ import com.wire.kalium.logic.feature.publicuser.RefreshUsersWithoutMetadataUseCa
  * This use case will add a member(s) to a given conversation.
  */
 public interface AddMemberToConversationUseCase {
-    /**
-     * @param conversationId the id of the conversation
-     * @param userIdList the list of user ids to add to the conversation
-     * @return the [Result] indicating a successful operation, otherwise a [CoreFailure]
-     */
     public suspend operator fun invoke(conversationId: ConversationId, userIdList: List<UserId>): Result
 
     public sealed interface Result {

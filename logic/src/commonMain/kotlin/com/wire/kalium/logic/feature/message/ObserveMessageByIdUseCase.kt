@@ -33,7 +33,6 @@ import kotlinx.coroutines.flow.map
 /**
  * This use case will observe and return the [Flow] of [Message] for a specific [ConversationId] and messageId.
  */
-// todo(interface). extract interface for use case
 public class ObserveMessageByIdUseCase internal constructor(
     private val messageRepository: MessageRepository,
     private val dispatchers: KaliumDispatcher = KaliumDispatcherImpl

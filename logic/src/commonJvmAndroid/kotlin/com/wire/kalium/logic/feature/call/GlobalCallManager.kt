@@ -30,7 +30,6 @@ import com.wire.kalium.logic.configuration.UserConfigRepository
 import com.wire.kalium.logic.data.call.CallRepository
 import com.wire.kalium.logic.data.call.VideoStateChecker
 import com.wire.kalium.logic.data.call.mapper.CallMapper
-import com.wire.kalium.logic.data.conversation.ConversationRepository
 import com.wire.kalium.logic.data.id.CurrentClientIdProvider
 import com.wire.kalium.logic.data.id.FederatedIdMapper
 import com.wire.kalium.logic.data.id.QualifiedID
@@ -42,10 +41,9 @@ import com.wire.kalium.logic.feature.call.usecase.CreateAndPersistRecentlyEndedC
 import com.wire.kalium.logic.feature.call.usecase.EpochInfoUpdater
 import com.wire.kalium.messaging.sending.MessageSender
 import com.wire.kalium.logic.featureFlags.KaliumConfigs
-import com.wire.kalium.logic.util.CurrentPlatform
 import com.wire.kalium.logic.util.DummyCallManager
 import com.wire.kalium.logic.util.PlatformContext
-import com.wire.kalium.logic.util.PlatformType
+import com.wire.kalium.logic.util.IS_ANDROID
 import com.wire.kalium.network.NetworkStateObserver
 import kotlinx.coroutines.CoroutineScope
 import java.util.concurrent.ConcurrentHashMap
@@ -62,7 +60,7 @@ internal actual class GlobalCallManager actual constructor(
 
     private val calling by lazy {
         Calling.INSTANCE.apply {
-            if (CurrentPlatform().type == PlatformType.ANDROID)
+            if (IS_ANDROID)
                 wcall_init(env = ENVIRONMENT_DEFAULT)
             else {
                 wcall_setup()
@@ -85,7 +83,6 @@ internal actual class GlobalCallManager actual constructor(
         callRepository: CallRepository,
         currentClientIdProvider: CurrentClientIdProvider,
         selfConversationIdProvider: SelfConversationIdProvider,
-        conversationRepository: ConversationRepository,
         userConfigRepository: UserConfigRepository,
         messageSender: MessageSender,
         callMapper: CallMapper,
@@ -135,12 +132,10 @@ internal actual class GlobalCallManager actual constructor(
         callManagerHolder.remove(userId)
     }
 
-    // Initialize it eagerly, so it's already initialized when `calling` is initialized
     private val flowManager by lazy { FlowManagerServiceImpl(platformContext, scope) }
 
     internal actual fun getFlowManager(): FlowManagerService = flowManager
 
-    // Initialize it eagerly, so it's already initialized when `calling` is initialized
     private val mediaManager by lazy { MediaManagerServiceImpl(platformContext, scope) }
 
     internal actual fun getMediaManager(): MediaManagerService = mediaManager

@@ -23,8 +23,6 @@ import com.wire.kalium.network.api.authenticated.connection.ConnectionStateDTO
 import com.wire.kalium.persistence.dao.ConnectionEntity
 
 internal interface ConnectionStatusMapper {
-    fun fromApiToDao(state: ConnectionStateDTO): ConnectionEntity.State
-    fun fromDaoToApi(state: ConnectionEntity.State): ConnectionStateDTO?
     fun fromApiModel(state: ConnectionStateDTO): ConnectionState
     fun toApiModel(state: ConnectionState): ConnectionStateDTO?
     fun fromDaoModel(state: ConnectionEntity.State?): ConnectionState
@@ -33,27 +31,6 @@ internal interface ConnectionStatusMapper {
 }
 
 internal class ConnectionStatusMapperImpl : ConnectionStatusMapper {
-    override fun fromApiToDao(state: ConnectionStateDTO): ConnectionEntity.State = when (state) {
-        ConnectionStateDTO.PENDING -> ConnectionEntity.State.PENDING
-        ConnectionStateDTO.SENT -> ConnectionEntity.State.SENT
-        ConnectionStateDTO.BLOCKED -> ConnectionEntity.State.BLOCKED
-        ConnectionStateDTO.IGNORED -> ConnectionEntity.State.IGNORED
-        ConnectionStateDTO.CANCELLED -> ConnectionEntity.State.CANCELLED
-        ConnectionStateDTO.MISSING_LEGALHOLD_CONSENT -> ConnectionEntity.State.MISSING_LEGALHOLD_CONSENT
-        ConnectionStateDTO.ACCEPTED -> ConnectionEntity.State.ACCEPTED
-    }
-
-    override fun fromDaoToApi(state: ConnectionEntity.State): ConnectionStateDTO? = when (state) {
-        ConnectionEntity.State.PENDING -> ConnectionStateDTO.PENDING
-        ConnectionEntity.State.SENT -> ConnectionStateDTO.SENT
-        ConnectionEntity.State.BLOCKED -> ConnectionStateDTO.BLOCKED
-        ConnectionEntity.State.IGNORED -> ConnectionStateDTO.IGNORED
-        ConnectionEntity.State.CANCELLED -> ConnectionStateDTO.CANCELLED
-        ConnectionEntity.State.MISSING_LEGALHOLD_CONSENT -> ConnectionStateDTO.MISSING_LEGALHOLD_CONSENT
-        ConnectionEntity.State.ACCEPTED -> ConnectionStateDTO.ACCEPTED
-        ConnectionEntity.State.NOT_CONNECTED -> null
-    }
-
     override fun fromApiModel(state: ConnectionStateDTO): ConnectionState = when (state) {
         ConnectionStateDTO.PENDING -> ConnectionState.PENDING
         ConnectionStateDTO.SENT -> ConnectionState.SENT

@@ -34,7 +34,6 @@ import kotlinx.coroutines.flow.map
  *
  * @see User
  */
-// todo(interface). extract interface for use case
 public class ObserveUserListByIdUseCase internal constructor(
     private val userRepository: UserRepository,
 ) {

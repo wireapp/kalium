@@ -88,7 +88,6 @@ public sealed class RegisterParam(
 /**
  * This use case is responsible for registering a new account.
  */
-// todo(interface). extract interface for use case
 public class RegisterAccountUseCase internal constructor(
     private val registerAccountRepository: RegisterAccountRepository,
     private val serverConfig: ServerConfig,
