@@ -174,7 +174,7 @@ class NotificationProcessor(
             }
             diagnostics?.beginEvent(next.eventId == targetId, next.eventId)
             val effects = try {
-                withConfirmedNotificationRollback { processNotification(next, dependencies != null, deferred.isNotEmpty()) }
+                withConfirmedNotificationRollback { processNotification(next, payload, dependencies != null, deferred.isNotEmpty()) }
             } catch (_: DeferredNotification) {
                 // The strict native boundary restores this control signal only after confirmed rollback.
                 // A commit or rollback failure stops the whole receive attempt.
@@ -282,7 +282,7 @@ class NotificationProcessor(
         cleanup.committed(pending)
     }
 
-    private suspend fun withPendingCalls(message: ReceivedMessageResult?, reason: String? = null): ReceivedNotificationResult {
+    private suspend fun withPendingCalls(message: ReceivedMessageResult?): ReceivedNotificationResult {
         diagnostics?.stage = "PRESENTATION"
         val pending = CallSignalJournal(database).pendingNotificationSignals()
         val events = pending.map {
@@ -298,17 +298,16 @@ class NotificationProcessor(
             )
         }
         val results = if (events.isEmpty()) emptyList() else evaluateCalls(events)
-        return ReceivedNotificationResult(message, results, reason, pending.isNotEmpty(), prefixComplete = true)
+        return ReceivedNotificationResult(message, results, callSignalsPending = pending.isNotEmpty(), prefixComplete = true)
     }
 
     private suspend fun processNotification(
         event: EventEntity,
-        canDefer: Boolean = false,
-        crossesGap: Boolean = false,
+        payload: List<EventContentDTO>,
+        canDefer: Boolean,
+        crossesGap: Boolean,
     ): NotificationEffectsResult {
         check(!event.isLive) { "Notification must be pending before processing" }
-        val payload = EventResponseToStore(event.eventId, event.payload, event.transient).toEventResponse().payload
-        check(!payload.isNullOrEmpty()) { "A payload is required" }
         val receivingContext = currentCoroutineContext()
         // Match the app's transaction order over both prepared stores.
         // SQL commits once; replay handles each native store committing separately.
@@ -320,7 +319,7 @@ class NotificationProcessor(
                     decodeAndPersist(event.eventId, payload, proteusContext, mlsContext, canDefer, crossesGap)
                 }
             } else withContext(receivingContext) {
-                decodeAndPersist(event.eventId, payload, proteusContext, canDefer = canDefer, crossesGap = crossesGap)
+                decodeAndPersist(event.eventId, payload, proteusContext, null, canDefer, crossesGap)
             }
         }
     }
@@ -329,10 +328,10 @@ class NotificationProcessor(
     private suspend fun decodeAndPersist(
         eventId: String,
         payload: List<EventContentDTO>,
-        proteusContext: ProteusCoreCryptoContext? = null,
-        mlsContext: MlsCoreCryptoContext? = null,
-        canDefer: Boolean = false,
-        crossesGap: Boolean = false,
+        proteusContext: ProteusCoreCryptoContext,
+        mlsContext: MlsCoreCryptoContext?,
+        canDefer: Boolean,
+        crossesGap: Boolean,
     ): NotificationEffectsResult {
         val users = MembershipUserLoader(database.userDAO, userDetailsApi, teamsApi, selfUserId, database.clientDAO)
         val conversations = ReceivedConversationHandler(database, selfUserId, users, conversationApi)
@@ -388,9 +387,9 @@ class NotificationProcessor(
         conversations: ReceivedConversationHandler,
         oneOnOnes: ReceivedOneOnOneHandler,
         configuration: ReceivedMLSConfigurationHandler,
-        proteusContext: ProteusCoreCryptoContext? = null,
-        mlsContext: MlsCoreCryptoContext? = null,
-        onDecoded: (List<ReceivedPayload>) -> Unit = {},
+        proteusContext: ProteusCoreCryptoContext,
+        mlsContext: MlsCoreCryptoContext?,
+        onDecoded: (List<ReceivedPayload>) -> Unit,
     ): List<ReceivedPayload> = payload.flatMapIndexed { index, content ->
         currentCoroutineContext().ensureActive()
         diagnostics?.decoding(content)
@@ -444,7 +443,7 @@ class NotificationProcessor(
             is EventContentDTO.Conversation.NewMessageDTO -> {
                 check(content.data.recipient == clientId) { "Notification belongs to another client" }
                 val event = newMessage(eventId, content)
-                val result = unpacker.unpackProteusMessage(checkNotNull(proteusContext), event) { it }
+                val result = unpacker.unpackProteusMessage(proteusContext, event) { it }
                 when (result) {
                     is Either.Right -> listOf(ReceivedPayload.Application(result.value))
                     is Either.Left -> if (

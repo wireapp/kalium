@@ -101,9 +101,6 @@ public abstract class CommonMPBackupImporter internal constructor(
             if (decryptionResult is DecryptionResult.Failure) {
                 return when (decryptionResult) {
                     DecryptionResult.Failure.AuthenticationFailure -> BackupImportResult.Failure.MissingOrWrongPassphrase
-                    is DecryptionResult.Failure.Unknown -> BackupImportResult.Failure.UnknownError(
-                        decryptionResult.message
-                    )
                 }
             }
         } else {

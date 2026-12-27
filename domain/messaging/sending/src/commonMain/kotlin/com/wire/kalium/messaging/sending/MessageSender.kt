@@ -23,28 +23,16 @@ import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.message.Message
 
 /**
- * Responsible for orchestrating all the pieces necessary
- * for sending a message to the wanted recipients.
- * Will handle reading and updating message status, retries
- * in case of connectivity issues, and encryption based on
- * [ConversationOptions.Protocol].
+ * Sends messages: encrypts them, does the set-up this needs, and updates the status of persisted messages.
  *
  * @see MessageSenderImpl
  */
 interface MessageSender {
     /**
-     * Given the [ConversationId] and UUID of a message that
-     * was previously persisted locally,
-     * attempts to send the message to suitable recipients.
+     * Waits until sync is live, then sends the message that was persisted before with this [messageUuid].
      *
-     * Will handle all the needed encryption and possible set-up
-     * steps and retries depending on the [ConversationOptions.Protocol].
-     *
-     * In case of connectivity failure, will handle the error by updating the state of the persisted message
-     * and, if needed, also scheduling a retry in the future using a [MessageSendingScheduler].
-     *
-     * @param conversationId
-     * @param messageUuid
+     * Without a network connection the message stays pending. Any other failure is stored in the message status.
+     * Neither schedules a retry.
      */
     suspend fun sendPendingMessage(
         conversationId: ConversationId,
@@ -59,13 +47,9 @@ interface MessageSender {
     suspend fun cancelPendingMessage(conversationId: ConversationId, messageUuid: String): Either<CoreFailure, Boolean>
 
     /**
-     * Attempts to send the given [Message] to suitable recipients.
+     * Sends the given [message].
      *
-     * Will handle all the needed encryption and possible set-up
-     * steps and retries depending on the [ConversationOptions.Protocol].
-     *
-     * Unlike [sendPendingMessage], will **not** handle connectivity failures
-     * and scheduling re-tries in the future.
+     * Unlike [sendPendingMessage], does **not** store a failure in the message status. It schedules no retry either.
      * Suitable for fire-and-forget messages, like real-time calling signaling,
      * or messages where retrying later is useless or would lead to unwanted behaviour.
      *
@@ -100,15 +84,8 @@ interface MessageSender {
     ): Either<CoreFailure, Boolean>
 
     /**
-     * Attempts to send the given [BroadcastMessage] to suitable recipients.
-     *
-     * Will handle all the needed encryption and possible set-up
-     * steps
-     *
-     * Will **not** handle connectivity failures and scheduling re-tries in the future.
-     * Suitable for fire-and-forget messages that are not belong to any specific Conversation,
-     * like changing user availability status.
-     *
+     * Sends the given [message] to the [target], without scheduling retries.
+     * Suitable for fire-and-forget messages that do not belong to a conversation, like a change of availability status.
      */
     suspend fun broadcastMessage(
         message: BroadcastMessage,

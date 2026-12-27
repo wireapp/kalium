@@ -111,7 +111,7 @@ class RefreshNodeAssetStateUseCaseTest {
     }
 
     @Test
-    fun given_RequestSuccess_when_HashMismatch_then_LocalFileDeleted() = runTest {
+    fun given_RequestSuccess_when_HashMismatch_then_LocalFileDeletedAndPathCleared() = runTest {
         val (arrangement, useCase) = Arrangement()
             .withNodeResponseSuccess(testNode.copy(
                 contentHash = "updated",
@@ -124,28 +124,13 @@ class RefreshNodeAssetStateUseCaseTest {
         useCase.invoke(assetId)
 
         assertFalse { arrangement.fileSystem.exists("localPath".toPath()) }
-    }
-
-    @Test
-    fun given_RequestSuccess_when_HashMismatch_then_LocalFilePathCleared() = runTest {
-        val (arrangement, useCase) = Arrangement()
-            .withNodeResponseSuccess(testNode.copy(
-                contentHash = "updated",
-                mimeType = "no_previews"
-            ))
-            .withLocalAttachment()
-            .withLocalFileAvailable()
-            .arrange()
-
-        useCase.invoke(assetId)
-
         verifySuspend(VerifyMode.exactly(1)) {
             arrangement.attachmentsRepository.saveLocalPath(testAttachment.id, null)
         }
     }
 
     @Test
-    fun given_RequestSuccess_when_LocalFileMissing_then_LocalFilePathCleared() = runTest {
+    fun given_RequestSuccess_when_LocalFileMissing_then_LocalFilePathClearedAndLocalDataUpdated() = runTest {
         val (arrangement, useCase) = Arrangement()
             .withNodeResponseSuccess(testNode.copy(
                 mimeType = "no_previews"
@@ -159,20 +144,6 @@ class RefreshNodeAssetStateUseCaseTest {
         verifySuspend(VerifyMode.exactly(1)) {
             arrangement.attachmentsRepository.saveLocalPath(testAttachment.id, null)
         }
-    }
-
-    @Test
-    fun given_RequestSuccess_when_NodeNotRecycled_then_LocalDataUpdated() = runTest {
-        val (arrangement, useCase) = Arrangement()
-            .withNodeResponseSuccess(testNode.copy(
-                mimeType = "no_previews"
-            ))
-            .withLocalAttachment()
-            .withLocalFileMissing()
-            .arrange()
-
-        useCase.invoke(assetId)
-
         verifySuspend(VerifyMode.exactly(1)) {
             arrangement.attachmentsRepository.updateAttachment(
                 assetId,
@@ -186,29 +157,17 @@ class RefreshNodeAssetStateUseCaseTest {
     }
 
     @Test
-    fun given_CurrentAssetStatusNotFound_when_LocalDataUpdated_and_ContentHashMismatch_then_CurrentAssetStatusUpdated() = runTest {
-        val (arrangement, useCase) = Arrangement()
-            .withNodeResponseSuccess(testNode.copy(
-                contentHash = "updated",
-                mimeType = "no_previews"
-            ))
-            .withLocalAttachment(testAttachment.copy(
-                transferStatus = AssetTransferStatus.NOT_FOUND,
-            ))
-            .withLocalFileAvailable()
-            .arrange()
-
-        useCase.invoke(assetId)
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.attachmentsRepository.setAssetTransferStatus(assetId, AssetTransferStatus.NOT_DOWNLOADED)
-        }
-    }
+    fun given_CurrentAssetStatusNotFound_when_LocalDataUpdated_and_ContentHashMismatch_then_CurrentAssetStatusUpdated() =
+        assertNotFoundStatusReplaced(nodeContentHash = "updated", expectedStatus = AssetTransferStatus.NOT_DOWNLOADED)
 
     @Test
-    fun given_CurrentAssetStatusNotFound_when_LocalDataUpToDate_then_CurrentAssetStatusUpdated() = runTest {
+    fun given_CurrentAssetStatusNotFound_when_LocalDataUpToDate_then_CurrentAssetStatusUpdated() =
+        assertNotFoundStatusReplaced(nodeContentHash = testNode.contentHash, expectedStatus = AssetTransferStatus.SAVED_INTERNALLY)
+
+    private fun assertNotFoundStatusReplaced(nodeContentHash: String?, expectedStatus: AssetTransferStatus) = runTest {
         val (arrangement, useCase) = Arrangement()
             .withNodeResponseSuccess(testNode.copy(
+                contentHash = nodeContentHash,
                 mimeType = "no_previews"
             ))
             .withLocalAttachment(testAttachment.copy(
@@ -220,7 +179,7 @@ class RefreshNodeAssetStateUseCaseTest {
         useCase.invoke(assetId)
 
         verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.attachmentsRepository.setAssetTransferStatus(assetId, AssetTransferStatus.SAVED_INTERNALLY)
+            arrangement.attachmentsRepository.setAssetTransferStatus(assetId, expectedStatus)
         }
     }
 
@@ -256,9 +215,16 @@ class RefreshNodeAssetStateUseCaseTest {
     }
 
     @Test
-    fun given_Asset_when_NodeNotFound_then_LocalFileDeleted() = runTest {
+    fun given_Asset_when_NodeNotFound_then_LocalFileDeleted() =
+        assertLocalFileDeletedWhenNodeRequestFails(HttpStatusCode.NotFound)
+
+    @Test
+    fun given_Asset_when_NodeForbidden_then_LocalFileDeleted() =
+        assertLocalFileDeletedWhenNodeRequestFails(HttpStatusCode.Forbidden)
+
+    private fun assertLocalFileDeletedWhenNodeRequestFails(status: HttpStatusCode) = runTest {
         val (arrangement, useCase) = Arrangement()
-            .withNodeResponseNotFound()
+            .withNodeResponseError(status)
             .withLocalAttachment()
             .withLocalFileAvailable()
             .arrange()
@@ -275,7 +241,7 @@ class RefreshNodeAssetStateUseCaseTest {
     @Test
     fun given_OfflineAsset_when_NodeNotFound_then_LocalFileIsKept() = runTest {
         val (arrangement, useCase) = Arrangement()
-            .withNodeResponseNotFound()
+            .withNodeResponseError(HttpStatusCode.NotFound)
             .withLocalAttachment()
             .withLocalFileAvailable()
             .withOfflineAsset()
@@ -293,45 +259,16 @@ class RefreshNodeAssetStateUseCaseTest {
     }
 
     @Test
-    fun given_Asset_when_NodeForbidden_then_LocalFileDeleted() = runTest {
-        val (arrangement, useCase) = Arrangement()
-            .withNodeResponseForbidden()
-            .withLocalAttachment()
-            .withLocalFileAvailable()
-            .arrange()
-
-        useCase.invoke(assetId)
-
-        assertFalse { arrangement.fileSystem.exists("localPath".toPath()) }
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.attachmentsRepository.setAssetTransferStatus(assetId, AssetTransferStatus.NOT_FOUND)
-        }
-    }
+    fun given_NodePreviewNotSupported_when_RefreshInvoked_then_PreviewNotRequested() =
+        assertPreviewNotRequestedFor(testNode.copy(mimeType = "no_previews"))
 
     @Test
-    fun given_NodePreviewNotSupported_when_RefreshInvoked_then_PreviewNotRequested() = runTest {
+    fun given_NodeIsRecycled_when_RefreshInvoked_then_PreviewNotRequested() =
+        assertPreviewNotRequestedFor(testNode.copy(isRecycled = true))
+
+    private fun assertPreviewNotRequestedFor(node: CellNode) = runTest {
         val (arrangement, useCase) = Arrangement()
-            .withNodeResponseSuccess(testNode.copy(
-                mimeType = "no_previews",
-            ))
-            .withLocalAttachment()
-            .withLocalFileAvailable()
-            .arrange()
-
-        useCase.invoke(assetId)
-
-        verifySuspend(VerifyMode.not) {
-            arrangement.cellsRepository.getPreviews(any())
-        }
-    }
-
-    @Test
-    fun given_NodeIsRecycled_when_RefreshInvoked_then_PreviewNotRequested() = runTest {
-        val (arrangement, useCase) = Arrangement()
-            .withNodeResponseSuccess(testNode.copy(
-                isRecycled = true,
-            ))
+            .withNodeResponseSuccess(node)
             .withLocalAttachment()
             .withLocalFileAvailable()
             .arrange()
@@ -384,42 +321,17 @@ class RefreshNodeAssetStateUseCaseTest {
     }
 
     @Test
-    fun given_NodePreviewsNotReady_when_RefreshInvoked_then_PreviewRequestRetried() = runTest {
-        val (arrangement, useCase) = Arrangement()
-            .withNodeResponseSuccess(testNode)
-            .withPreviewsNotReady()
-            .withLocalAttachment()
-            .withLocalFileAvailable()
-            .arrange()
-
-        useCase.invoke(assetId)
-
-        verifySuspend {
-            arrangement.cellsRepository.getPreviews(any())
-        }
-    }
+    fun given_NodePreviewsNotReady_when_RefreshInvoked_and_AssetNotFound_then_PreviewRequestNotRetried() =
+        assertPreviewRequestNotRetried { withAssetNotFound() }
 
     @Test
-    fun given_NodePreviewsNotReady_when_RefreshInvoked_and_AssetNotFound_then_PreviewRequestNotRetried() = runTest {
+    fun given_NodePreviewsGenerationFailed_when_RefreshInvoked_then_PreviewRequestNotRetried() =
+        assertPreviewRequestNotRetried { withPreviewsGenerationFailed() }
+
+    private fun assertPreviewRequestNotRetried(withPreviewsResponse: suspend Arrangement.() -> Unit) = runTest {
         val (arrangement, useCase) = Arrangement()
             .withNodeResponseSuccess(testNode)
-            .withAssetNotFound()
-            .withLocalAttachment()
-            .withLocalFileAvailable()
-            .arrange()
-
-        useCase.invoke(assetId)
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.cellsRepository.getPreviews(any())
-        }
-    }
-
-    @Test
-    fun given_NodePreviewsGenerationFailed_when_RefreshInvoked_then_PreviewRequestNotRetried() = runTest {
-        val (arrangement, useCase) = Arrangement()
-            .withNodeResponseSuccess(testNode)
-            .withPreviewsGenerationFailed()
+            .apply { withPreviewsResponse() }
             .withLocalAttachment()
             .withLocalFileAvailable()
             .arrange()
@@ -491,96 +403,26 @@ class RefreshNodeAssetStateUseCaseTest {
     }
 
     @Test
-    fun given_NodeWithoutPreviewsYet_when_PreviewAvailabilityChecked_then_TrueReturned() = runTest {
+    fun given_NodeWithoutPreviewsYet_when_PreviewAvailabilityChecked_then_OnlyMimeTypeAndEditorsDecide() {
+        val docx = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        val node = CellNode(uuid = assetId, versionId = "versionId", path = "assetPath")
+        val expectedByNode = mapOf(
+            node.copy(mimeType = "image/jpg") to true,
+            node.copy(mimeType = "image/*") to true,
+            node.copy(mimeType = "video/*") to true,
+            node.copy(mimeType = "application/pdf") to true,
+            node.copy(mimeType = docx, supportedEditors = listOf("collabora")) to true,
+            node.copy(mimeType = "application/zip") to false,
+            node.copy(mimeType = null) to false,
+        )
+
         // A just received file has no renditions yet: they are generated after upload, and waiting
         // for them is the whole point of asking whether previews are supported.
-        CellNode(
-            uuid = assetId,
-            versionId = "versionId",
-            path = "assetPath",
-            previews = null,
-            mimeType = "image/jpg",
-        ).let { node ->
-            assertTrue(node.isPreviewSupported())
-        }
-    }
-
-    @Test
-    fun given_DocumentWithoutPreviewsYet_when_PreviewAvailabilityChecked_then_TrueReturned() = runTest {
-        CellNode(
-            uuid = assetId,
-            versionId = "versionId",
-            path = "assetPath",
-            previews = null,
-            mimeType = "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-            supportedEditors = listOf("collabora"),
-        ).let { node ->
-            assertTrue(node.isPreviewSupported())
-        }
-    }
-
-    @Test
-    fun given_NodeOfATypeWithoutRenditions_when_PreviewAvailabilityChecked_then_FalseReturned() = runTest {
-        CellNode(
-            uuid = assetId,
-            versionId = "versionId",
-            path = "assetPath",
-            previews = null,
-            mimeType = "application/zip",
-        ).let { node ->
-            assertFalse(node.isPreviewSupported())
-        }
-    }
-
-    @Test
-    fun given_NodeMimeTypeIsNull_when_PreviewAvailabilityChecked_then_FalseReturned() = runTest {
-        CellNode(
-            uuid = assetId,
-            versionId = "versionId",
-            path = "assetPath",
-            previews = emptyList(),
-            mimeType = null,
-        ).let { node ->
-            assertFalse(node.isPreviewSupported())
-        }
-    }
-
-    @Test
-    fun given_NodeMimeTypeIsImage_when_PreviewAvailabilityChecked_then_TrueReturned() = runTest {
-        CellNode(
-            uuid = assetId,
-            versionId = "versionId",
-            path = "assetPath",
-            previews = emptyList(),
-            mimeType = "image/*",
-        ).let { node ->
-            assertTrue(node.isPreviewSupported())
-        }
-    }
-
-    @Test
-    fun given_NodeMimeTypeIsVideo_when_PreviewAvailabilityChecked_then_TrueReturned() = runTest {
-        CellNode(
-            uuid = assetId,
-            versionId = "versionId",
-            path = "assetPath",
-            previews = emptyList(),
-            mimeType = "video/*",
-        ).let { node ->
-            assertTrue(node.isPreviewSupported())
-        }
-    }
-
-    @Test
-    fun given_NodeMimeTypeIsPdf_when_PreviewAvailabilityChecked_then_TrueReturned() = runTest {
-        CellNode(
-            uuid = assetId,
-            versionId = "versionId",
-            path = "assetPath",
-            previews = emptyList(),
-            mimeType = "application/pdf",
-        ).let { node ->
-            assertTrue(node.isPreviewSupported())
+        listOf(null, emptyList<NodePreview>()).forEach { previews ->
+            expectedByNode.forEach { (nodeOfType, expected) ->
+                val checkedNode = nodeOfType.copy(previews = previews)
+                assertEquals(expected, checkedNode.isPreviewSupported(), "Wrong result for $checkedNode")
+            }
         }
     }
 
@@ -603,21 +445,11 @@ class RefreshNodeAssetStateUseCaseTest {
             )
         }
 
-        suspend fun withNodeResponseNotFound() = apply {
+        suspend fun withNodeResponseError(status: HttpStatusCode) = apply {
             everySuspend { cellsRepository.getNode(any()) }.returns(
                 NetworkFailure.ServerMiscommunication(
                     KaliumException.ServerError(
-                        GenericAPIErrorResponse(HttpStatusCode.NotFound.value, "Test", "")
-                    )
-                ).left()
-            )
-        }
-
-        suspend fun withNodeResponseForbidden() = apply {
-            everySuspend { cellsRepository.getNode(any()) }.returns(
-                NetworkFailure.ServerMiscommunication(
-                    KaliumException.ServerError(
-                        GenericAPIErrorResponse(HttpStatusCode.Forbidden.value, "Test", "")
+                        GenericAPIErrorResponse(status.value, "Test", "")
                     )
                 ).left()
             )

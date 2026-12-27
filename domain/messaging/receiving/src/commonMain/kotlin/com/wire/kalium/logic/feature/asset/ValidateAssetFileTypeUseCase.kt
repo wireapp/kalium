@@ -19,11 +19,7 @@ package com.wire.kalium.logic.feature.asset
 
 import com.wire.kalium.common.logger.kaliumLogger
 
-/**
- * Returns true if the file extension is present in file name and is allowed and false otherwise.
- * @param fileName the file name (with extension) to validate.
- * @param allowedExtension the list of allowed extension.
- */
+/** Returns true if the extension of the file name, or of the MIME type when the file name is null, is allowed. */
 interface ValidateAssetFileTypeUseCase {
     operator fun invoke(
         fileName: String?,

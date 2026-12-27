@@ -40,10 +40,6 @@ sealed interface MessageUnpackResult {
     data object HandshakeMessage : MessageUnpackResult
 
     /**
-     * The processed [Event] was successfully processed and resulted in a [ApplicationMessage].
-     * This message should be handled according to its content by the caller.
-     */
-    /**
      * @param targeted true if received as an MLS targeted message, addressed to specific clients
      * @param transient true if received as an MLS transient message, which the backend didn't persist
      */

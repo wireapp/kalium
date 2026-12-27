@@ -24,7 +24,7 @@ import kotlinx.coroutines.launch
 internal class InitialSyncWorkMonitor(
     private val scope: CoroutineScope,
     private val isSlowSyncOngoingFlow: Flow<Boolean>,
-    private val repository: WorkRepository
+    private val repository: InMemoryWorkRepository
 ) {
 
     fun startMonitoring() {

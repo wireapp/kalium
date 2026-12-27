@@ -169,7 +169,6 @@ internal sealed interface DecryptionResult {
          * Wrong passphrase, salt, header, or additional data
          */
         data object AuthenticationFailure : Failure
-        data class Unknown(val message: String) : Failure
     }
 }
 

@@ -38,10 +38,7 @@ enum class CatchUpOutcome {
      */
     BUDGET,
 
-    /**
-     * The socket or its paging failed. As in the app's incremental sync, catching up needs the socket;
-     * later events stay on the backend for the next attempt.
-     */
+    /** The socket or its paging failed; later events stay on the backend for the next attempt. */
     FAILED,
 
     /**

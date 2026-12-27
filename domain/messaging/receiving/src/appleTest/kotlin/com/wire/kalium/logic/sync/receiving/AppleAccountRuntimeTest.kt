@@ -169,9 +169,7 @@ class AppleAccountRuntimeTest {
             fixture.prepareReadiness()
             fixture.prepareCredentials()
             fixture.corruptCryptoFile()
-            val database = fixture.prepareDatabase()
-            ClientRegistrationStorageImpl(database.metadataDAO).setRegisteredClientId("abc123")
-            database.close()
+            fixture.prepareRegisteredDatabase()
             fixture.quarantined = true
             assertEquals(Either.Left(AccountRuntimeFailure.STORAGE), fixture.refused())
             assertEquals(Either.Left(AccountRuntimeFailure.BUSY), fixture.owner.tryAcquire(userId))
@@ -189,9 +187,7 @@ class AppleAccountRuntimeTest {
                 fixture.prepareCredentials()
                 // A full runtime fails opening this store and retains the lease.
                 fixture.corruptCryptoFile()
-                val database = fixture.prepareDatabase()
-                ClientRegistrationStorageImpl(database.metadataDAO).setRegisteredClientId("abc123")
-                database.close()
+                fixture.prepareRegisteredDatabase()
                 assertEquals(Either.Right("abc123"), AppleAccountRuntime.useDatabase(fixture.root, userId, fixture.config) { opened, prepared ->
                     assertEquals(userId, prepared.userId)
                     ClientRegistrationStorageImpl(opened.metadataDAO).getRegisteredClientId()
@@ -226,14 +222,7 @@ class AppleAccountRuntimeTest {
     fun `caller cancellation drains owned work and allows a real crypto reopen`() = runTest(timeout = TEST_TIMEOUT) {
         withContext(Dispatchers.Default) {
             withFixture { fixture ->
-                fixture.prepareReadiness()
-                fixture.prepareCredentials()
-                val database = fixture.prepareDatabase()
-                ClientRegistrationStorageImpl(database.metadataDAO).setRegisteredClientId("abc123")
-                database.close()
-                val crypto = coreCryptoCentral("${fixture.account}/proteus", key)
-                val fingerprint = crypto.proteusClient().transaction("prepare-runtime-test") { it.getLocalFingerprint() }
-                crypto.close()
+                val fingerprint = fixture.prepareUsableAccount()
                 val entered = CompletableDeferred<Unit>()
                 val drained = CompletableDeferred<Unit>()
                 val opening = async {
@@ -352,18 +341,24 @@ class AppleAccountRuntimeTest {
             FileSystem.SYSTEM.write("$account/proteus/keystore".toPath()) { writeUtf8("invalid crypto") }
         }
 
-        suspend fun prepareUsableAccount() {
-            prepareReadiness()
-            prepareCredentials()
+        suspend fun prepareRegisteredDatabase() {
             val database = prepareDatabase()
             try {
                 ClientRegistrationStorageImpl(database.metadataDAO).setRegisteredClientId("abc123")
             } finally {
                 database.close()
             }
+        }
+
+        /** Returns the Proteus fingerprint of the created crypto store. */
+        suspend fun prepareUsableAccount(): String {
+            prepareReadiness()
+            prepareCredentials()
+            prepareRegisteredDatabase()
             val crypto = coreCryptoCentral("$account/proteus", key)
-            crypto.proteusClient().transaction("prepare-preference-test") { it.getLocalFingerprint() }
+            val fingerprint = crypto.proteusClient().transaction("prepare-runtime-test") { it.getLocalFingerprint() }
             crypto.close()
+            return fingerprint
         }
 
         suspend fun savePreference(enabled: Boolean) {
