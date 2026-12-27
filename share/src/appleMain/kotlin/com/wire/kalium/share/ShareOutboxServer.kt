@@ -23,8 +23,10 @@ package com.wire.kalium.share
 import com.wire.kalium.common.logger.kaliumLogger
 import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.id.toDao
+import com.wire.kalium.logic.data.message.mention.MessageMention
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.featureFlags.BuildFileRestrictionState
+import com.wire.kalium.persistence.dao.conversation.ConversationViewEntity
 import com.wire.kalium.persistence.db.UserDatabaseBuilder
 import com.wire.kalium.util.InternalKaliumApi
 import kotlinx.coroutines.CancellationException
@@ -64,9 +66,10 @@ public interface ShareOutboxSending {
         conversationId: ConversationId,
         files: List<ShareOutboxFile>,
         text: String,
+        mentions: List<MessageMention>,
         messageId: String,
     ): String?
-    public suspend fun text(conversationId: ConversationId, text: String, messageId: String): String?
+    public suspend fun text(conversationId: ConversationId, text: String, mentions: List<MessageMention>, messageId: String): String?
 }
 
 /** A handed-off file. The app's storage takes [path] over: it moves the file. */
@@ -111,7 +114,12 @@ public class ShareOutboxServer(
      */
     public suspend fun serve(doorbell: Flow<Unit>): Unit = coroutineScope {
         guarded("sweep") { outbox.sweep() }
-        launch { doorbell.onStart { emit(Unit) }.conflate().collect { answerConversations() } }
+        launch {
+            doorbell.onStart { emit(Unit) }.conflate().collect {
+                answerConversations()
+                answerMembers()
+            }
+        }
         val imports = Channel<Unit>(Channel.CONFLATED)
         launch {
             var retryIn = Duration.INFINITE
@@ -135,6 +143,10 @@ public class ShareOutboxServer(
 
     internal suspend fun answerConversations() {
         guarded("conversations") { outbox.answerIfAsked { database.sharePicker(selfUserId, restriction) } }
+    }
+
+    internal suspend fun answerMembers() {
+        guarded("members") { outbox.answerMembersIfAsked { database.shareMembers(selfUserId, it) } }
     }
 
     /** Returns whether a share stays claimed for another upload. */
@@ -174,9 +186,11 @@ public class ShareOutboxServer(
         // Catching up can change the conversation or the account's file rules, so they are checked after it.
         sending.awaitSynced()
         val conversationId = ConversationId(request.conversationValue, request.conversationDomain)
-        refusal(conversationId, request)?.let { return it }
-        val isCells = database.conversationDAO.getConversationDetailsById(conversationId.toDao())?.wireCell != null
-        if (isCells && request.files.isNotEmpty()) {
+        val conversation = database.conversationDAO.getConversationDetailsById(conversationId.toDao())
+            ?: return ShareBlock.UNAVAILABLE.name
+        refusal(conversation, request)?.let { return it }
+        val mentions = database.shareMentions(conversation, request.text, request.mentions)
+        if (conversation.wireCell != null && request.files.isNotEmpty()) {
             if (stored(conversationId, request.textMessageId)) return STORED
             val files = request.files.mapIndexed { index, file ->
                 ShareOutboxFile(
@@ -189,7 +203,7 @@ public class ShareOutboxServer(
                     file.durationMs
                 )
             }
-            return sending.cells(conversationId, files, request.text, request.textMessageId) ?: STORED
+            return sending.cells(conversationId, files, request.text, mentions, request.textMessageId) ?: STORED
         }
         request.files.forEachIndexed { index, file ->
             if (!stored(conversationId, file.messageId)) {
@@ -206,16 +220,14 @@ public class ShareOutboxServer(
             }
         }
         if (request.text.isNotBlank() && !stored(conversationId, request.textMessageId)) {
-            sending.text(conversationId, request.text, request.textMessageId)?.let { return it }
+            sending.text(conversationId, request.text, mentions, request.textMessageId)?.let { return it }
         }
         return STORED
     }
 
     /** The extension's rules, checked again: the conversation or the account's file rules may have changed since. */
     @Suppress("ReturnCount")
-    private suspend fun refusal(conversationId: ConversationId, request: OutboxRequest): String? {
-        val conversation = database.conversationDAO.getConversationDetailsById(conversationId.toDao())
-            ?: return ShareBlock.UNAVAILABLE.name
+    private suspend fun refusal(conversation: ConversationViewEntity, request: OutboxRequest): String? {
         database.shareBlock(conversation)?.let { return it.name }
         if (request.files.isEmpty()) return null
         val policy = database.sharePolicy(selfUserId, restriction, conversation.wireCell)

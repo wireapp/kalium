@@ -44,6 +44,7 @@ import com.wire.kalium.logic.data.message.Message
 import com.wire.kalium.logic.data.message.MessageContent
 import com.wire.kalium.logic.data.message.RegularMessageMapper
 import com.wire.kalium.logic.data.message.SelfDeletionTimer
+import com.wire.kalium.logic.data.message.mention.MessageMention
 import com.wire.kalium.logic.data.message.withGroupReceiptMode
 import com.wire.kalium.logic.data.message.SessionEstablisherImpl
 import com.wire.kalium.logic.data.prekey.ProteusSessionCreator
@@ -75,21 +76,22 @@ import kotlin.uuid.Uuid
 
 /** One message of a share: one uploaded file, or the text. */
 internal sealed interface ShareItem {
-    data class Text(val text: String) : ShareItem
+    data class Text(val text: String, val mentions: List<MessageMention> = emptyList()) : ShareItem
     data class File(val upload: UploadedFile) : ShareItem
     data class Cells(
         val files: List<ShareFile>,
         val attachments: List<CellAssetContent>,
         val cellId: String,
         val text: String = "",
+        val mentions: List<MessageMention> = emptyList(),
     ) : ShareItem
 }
 
 /** A Cells share is one multipart message, with its caption; regular assets retain their existing ordering. */
-internal fun sharedItems(uploads: List<ShareItem>, text: String): List<ShareItem> {
+internal fun sharedItems(uploads: List<ShareItem>, text: String, mentions: List<MessageMention> = emptyList()): List<ShareItem> {
     val cells = uploads.singleOrNull() as? ShareItem.Cells
-    return if (cells != null) listOf(cells.copy(text = text))
-    else uploads + text.takeIf { it.isNotBlank() }?.let { listOf(ShareItem.Text(it)) }.orEmpty()
+    return if (cells != null) listOf(cells.copy(text = text, mentions = mentions))
+    else uploads + text.takeIf { it.isNotBlank() }?.let { listOf(ShareItem.Text(it, mentions)) }.orEmpty()
 }
 
 /** How a share ended. Content-free: [reason] is a diagnostic code. */
@@ -194,7 +196,11 @@ internal class ShareSending(
             }
         return block?.let { ShareOutcome(ShareStatus.OPEN_APP, it.name) }
             ?: fileRefusal(items, conversation.wireCell)?.let { ShareOutcome(ShareStatus.FAILED, it.name) }
-            ?: sendInOrder(composer(conversationId, conversation), items, shouldStop)
+            ?: sendInOrder(
+                composer(conversationId, conversation),
+                items.map { database.checkedMentions(it, conversation) },
+                shouldStop,
+            )
     }
 
     /** Catching up can apply a change to the account's file rules, such as file sharing turned off. */
@@ -259,9 +265,13 @@ internal class ShareSending(
             val message = sharedMessage(
                 id = newId(),
                 content = when (item) {
-                    is ShareItem.Text -> MessageContent.Text(value = item.text)
+                    is ShareItem.Text -> MessageContent.Text(value = item.text, mentions = item.mentions)
                     is ShareItem.File -> item.upload.content()
-                    is ShareItem.Cells -> MessageContent.Multipart(value = item.text, attachments = item.attachments)
+                    is ShareItem.Cells -> MessageContent.Multipart(
+                        value = item.text,
+                        mentions = item.mentions,
+                        attachments = item.attachments,
+                    )
                 },
                 conversationId = conversationId,
                 selfUserId = selfUserId,

@@ -20,6 +20,7 @@ package com.wire.kalium.logic.feature.conversation
 
 import com.wire.kalium.logic.data.conversation.MemberDetails
 import com.wire.kalium.logic.data.id.ConversationId
+import com.wire.kalium.logic.data.message.mention.rankMentionCandidates
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.util.KaliumDispatcher
 import com.wire.kalium.util.KaliumDispatcherImpl
@@ -40,7 +41,6 @@ import kotlinx.coroutines.withContext
  * @constructor Creates an instance of the usecase
  */
 // todo(interface). extract interface for use case
-@Suppress("ReturnCount")
 public class MembersToMentionUseCase internal constructor(
     private val observeConversationMembers: ObserveConversationMembersUseCase,
     private val selfUserId: UserId,
@@ -57,48 +57,11 @@ public class MembersToMentionUseCase internal constructor(
             val conversationMembers = observeConversationMembers(conversationId).first()
 
             // TODO apply normalization techniques that are used for other searches to the name (e.g. ö -> oe)
-
-            val usersToSearch = conversationMembers.filter {
-                it.user.id != selfUserId
-            }
-            if (searchQuery.isEmpty())
-                return@withContext usersToSearch
-
-            if (searchQuery.first().isWhitespace())
-                return@withContext listOf()
-
-            val rules: List<(MemberDetails) -> Boolean> = listOf(
-                { it.user.name?.startsWith(searchQuery, true) == true },
-                {
-                    it.user.name?.let { name ->
-                        nameTokens(name).firstOrNull { nameToken -> nameToken.startsWith(searchQuery, true) }
-                    } != null
-                },
-                { it.user.handle?.startsWith(searchQuery, true) == true },
-                { it.user.name?.contains(searchQuery, true) == true },
-                { it.user.handle?.contains(searchQuery, true) == true }
+            rankMentionCandidates(
+                candidates = conversationMembers.filter { it.user.id != selfUserId },
+                query = searchQuery,
+                name = { it.user.name },
+                handle = { it.user.handle },
             )
-
-            var foundUsers: Set<MemberDetails> = emptySet()
-            val usersToMention = mutableListOf<MemberDetails>()
-            rules.forEach { rule ->
-                val matches = usersToSearch.filter { rule(it) }
-                    .filter { !foundUsers.contains(it) }
-                    .sortedBy { it.user.name }
-                foundUsers = foundUsers.union(matches)
-                usersToMention += matches
-            }
-
-            return@withContext usersToMention
         }
 }
-
-/**
- * Split the name in tokens.
- * Any character that is not a alphanumeric character is a separator (e.g. (space), -, !, 🤣 and so on)
- */
-internal val nameTokens: (String) -> List<String> = {
-    it.split(NON_ALPHANUMERIC_REGEX).filter { s -> s.isNotEmpty() }
-}
-
-internal val NON_ALPHANUMERIC_REGEX = Regex("[^\\w]")

@@ -24,6 +24,8 @@ import com.wire.kalium.common.functional.map
 import com.wire.kalium.common.functional.mapLeft
 import com.wire.kalium.logic.configuration.MessageContentPreference
 import com.wire.kalium.logic.data.id.ConversationId
+import com.wire.kalium.logic.data.message.mention.MessageMention
+import com.wire.kalium.logic.data.message.mention.rankMentionCandidates
 import com.wire.kalium.logic.data.notification.NotificationMessageKind
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.featureFlags.BuildFileRestrictionState
@@ -145,6 +147,35 @@ public data class KaliumShareAttachment(
     public val durationMs: Long = 0,
 )
 
+/** A conversation member the user can mention. */
+public data class KaliumShareMember(
+    public val userValue: String,
+    public val userDomain: String,
+    public val name: String?,
+    public val handle: String?,
+)
+
+/** [failureReason] is set, and the list empty, when the account could not be read; `BUSY` can mean the app owns it. */
+public data class KaliumShareMembers(
+    public val conversationValue: String,
+    public val conversationDomain: String,
+    /** Without the user. */
+    public val members: List<KaliumShareMember>,
+    public val failureReason: String? = null,
+) {
+    /** The members a typed mention finds, best first, as the app's composer orders them. */
+    public fun search(query: String): List<KaliumShareMember> =
+        rankMentionCandidates(members, query, name = { it.name }, handle = { it.handle })
+}
+
+/** A mention in [KaliumShareRequest.text], in UTF-16 offsets. Without a user, it mentions everyone in a group. */
+public data class KaliumShareMention(
+    public val start: Int,
+    public val length: Int,
+    public val userValue: String?,
+    public val userDomain: String?,
+)
+
 /** Upload progress over the plain size of all attachments; called from a background thread. */
 public fun interface KaliumShareProgress {
     public fun uploaded(bytes: Long, totalBytes: Long)
@@ -162,6 +193,8 @@ public data class KaliumShareRequest(
     public val showMessageContent: Boolean,
     /** Bounds the live hold that sends; uploads run before it, with a budget of their own that grows with the files' size. */
     public val budgetMilliseconds: Long,
+    /** Mentions of members of the conversation, or of everyone in a group, stay mentions; any other is sent as plain text. */
+    public val mentions: List<KaliumShareMention> = emptyList(),
 )
 
 public enum class KaliumShareStatus {
@@ -221,6 +254,7 @@ public data class KaliumShareAlert(
  * first, without holding the account, then holds the account and keeps it live over the WebSocket while it sends,
  * then processes what arrived and posts unnotified message alerts through [delivery] before it releases the account.
  */
+@Suppress("TooManyFunctions") // The extension's one entry point: listing, members, sending and the account hand-over.
 public class KaliumShareSender(
     private val configuration: KaliumShareConfiguration,
     private val delivery: KaliumShareMessageDelivery,
@@ -250,6 +284,27 @@ public class KaliumShareSender(
         return when (result) {
             is Either.Left -> KaliumShareConversations(emptyList(), failureReason = result.value.name)
             is Either.Right -> result.value.toKalium(configuration.appLockUnlocked)
+        }
+    }
+
+    /** Members of a conversation to mention; `BUSY` as [KaliumShareMembers.failureReason] can mean the app owns the account. */
+    @Throws(CancellationException::class)
+    public suspend fun members(
+        userValue: String,
+        userDomain: String,
+        conversationValue: String,
+        conversationDomain: String,
+    ): KaliumShareMembers {
+        val conversationId = ConversationId(conversationValue, conversationDomain)
+        val userId = UserId(userValue, userDomain)
+        val result = AppleAccountRuntime.useDatabase(configuration.rootPath, userId, persistence) { database, prepared ->
+            if (database.appLockBlocksSharing(configuration.appLockUnlocked, options().fileRestrictionState)) null
+            else database.shareMembers(prepared.userId, conversationId)
+        }
+        return when (result) {
+            is Either.Left -> KaliumShareMembers(conversationValue, conversationDomain, emptyList(), result.value.name)
+            is Either.Right -> result.value?.toKalium()
+                ?: KaliumShareMembers(conversationValue, conversationDomain, emptyList(), APP_LOCK)
         }
     }
 
@@ -421,7 +476,7 @@ public class KaliumShareSender(
                     sending = sending,
                     request = request,
                     // The text follows the files, as a caption does.
-                    items = sharedItems(uploads, request.text),
+                    items = sharedItems(uploads, request.text, request.mentions.mapNotNull { it.toMessageMention() }),
                     shouldStopCatchingUp = { started.elapsedNow() > budget * SEND_BY_SHARE || accountWanted.isCompleted },
                     shouldStopSending = { started.elapsedNow() > budget * SENT_BY_SHARE },
                 )
@@ -628,6 +683,19 @@ internal fun SharePicker.toKalium(appLockUnlocked: Boolean) = if (appLock && !ap
 private suspend fun AppleAccountRuntime.takeUnnotifiedAlerts(processed: ReceivedNotificationResult): List<ReceivedMessageResult> =
     if (!processed.prefixComplete) emptyList()
     else UnnotifiedMessageAlerts(database, prepared.userId).take()
+
+internal fun ShareMembers.toKalium() = KaliumShareMembers(
+    conversationValue,
+    conversationDomain,
+    members.map { KaliumShareMember(it.value, it.domain, it.name, it.handle) },
+)
+
+/** Null when only half of the user is given, so it never becomes a mention of everyone. */
+internal fun KaliumShareMention.toMessageMention(): MessageMention? {
+    if ((userValue == null) != (userDomain == null)) return null
+    val user = if (userValue != null && userDomain != null) UserId(userValue, userDomain) else null
+    return MessageMention(start = start, length = length, userId = user, isSelfMention = false)
+}
 
 private fun failure(reason: String) = KaliumShareResult(KaliumShareStatus.FAILED, failureReason = reason)
 

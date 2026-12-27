@@ -19,6 +19,7 @@
 package com.wire.kalium.share
 
 import com.wire.kalium.common.logger.kaliumLogger
+import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.user.UserId
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -45,6 +46,28 @@ public class KaliumShareOutbox(private val rootPath: String) {
     public fun appConversations(userValue: String, userDomain: String, appLockUnlocked: Boolean): KaliumShareConversations? =
         readingFiles(null) { outbox(userValue, userDomain).takeConversations()?.toKalium(appLockUnlocked) }
 
+    /** Asks the app for a conversation's members, as [askAppForConversations] does for conversations. */
+    public fun askAppForMembers(
+        userValue: String,
+        userDomain: String,
+        conversationValue: String,
+        conversationDomain: String,
+    ) {
+        readingFiles(Unit) {
+            outbox(userValue, userDomain).askForMembers(ConversationId(conversationValue, conversationDomain))
+        }
+    }
+
+    /** The app's answer to [askAppForMembers] for that conversation, once; null until the app answered. */
+    public fun appMembers(
+        userValue: String,
+        userDomain: String,
+        conversationValue: String,
+        conversationDomain: String,
+    ): KaliumShareMembers? = readingFiles(null) {
+        outbox(userValue, userDomain).takeMembers(ConversationId(conversationValue, conversationDomain))?.toKalium()
+    }
+
     /**
      * Hands [request] to the app, which owns the account (ADR 13), and returns the handoff's ID. The host then rings the
      * app. From here the share is the app's: it sends it, or tells the user why not, and nothing comes back to the host.
@@ -65,6 +88,7 @@ public class KaliumShareOutbox(private val rootPath: String) {
                 },
                 text = request.text,
                 textMessageId = Uuid.random().toString(),
+                mentions = request.mentions.mapNotNull { it.toMessageMention() },
             )
             outbox(request.userValue, request.userDomain).handOff(outboxRequest, files.map { it.path })
         }

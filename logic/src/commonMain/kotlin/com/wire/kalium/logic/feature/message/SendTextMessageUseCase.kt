@@ -121,9 +121,14 @@ public class SendTextMessageUseCase internal constructor(
      * the session's scope. Cancelled before the message is stored, it stores and sends nothing. A caller that may
      * repeat itself checks for the message first (ADR 13).
      */
-    internal suspend fun store(messageId: String, conversationId: ConversationId, text: String): Boolean =
+    internal suspend fun store(
+        messageId: String,
+        conversationId: ConversationId,
+        text: String,
+        mentions: List<MessageMention>,
+    ): Boolean =
         withContext(dispatchers.io) {
-            send(conversationId, text, emptyList(), emptyList(), null, null, messageId, sendLater = true) ==
+            send(conversationId, text, emptyList(), mentions, null, null, messageId, sendLater = true) ==
                 MessageOperationResult.Success
         }
 

@@ -102,7 +102,7 @@ class StoreSharedCellsMessageTest {
             id = "shared-node", versionId = "version", mimeType = "text/plain", assetPath = "cell/a.txt",
             assetSize = 1, localPath = null, previewUrl = null, metadata = null, transferStatus = AssetTransferStatus.NOT_DOWNLOADED,
         )
-        assertTrue(useCase.storeShared("stable-id", conversation, "Caption", listOf(attachment)))
+        assertTrue(useCase.storeShared("stable-id", conversation, "Caption", emptyList(), listOf(attachment)))
         runCurrent()
         assertEquals("stable-id", stored.single().id)
         assertEquals(MessageContent.Multipart("Caption", attachments = listOf(attachment)), stored.single().content)

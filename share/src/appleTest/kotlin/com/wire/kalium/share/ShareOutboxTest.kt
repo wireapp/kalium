@@ -24,6 +24,8 @@ import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.message.MessageContent
 import com.wire.kalium.logic.data.message.RegularMessageMapper
 import com.wire.kalium.logic.data.message.SelfDeletionTimer
+import com.wire.kalium.logic.data.message.mention.MessageMention
+import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.featureFlags.BuildFileRestrictionState
 import com.wire.kalium.logic.sync.receiving.appleAccountFileKey
 import com.wire.kalium.persistence.config.WireCellsConfigEntity
@@ -206,7 +208,9 @@ class ShareOutboxTest {
             val id = outbox.handOff(request(), emptyList())
 
             server(database, object : ShareOutboxSending by RecordingSending(database) {
-                        override suspend fun text(conversationId: ConversationId, text: String, messageId: String): String? =
+                        override suspend fun text(
+                            conversationId: ConversationId, text: String, mentions: List<MessageMention>, messageId: String,
+                        ): String? =
                     error("The app failed")
             }).importShares()
 
@@ -228,6 +232,41 @@ class ShareOutboxTest {
             assertEquals(database.sharePicker(SELF, BuildFileRestrictionState.NoRestriction), outbox.takeConversations())
             assertNull(outbox.takeConversations(), "An answer is read once")
             assertEquals(listOf("group"), database.sharePicker(SELF, BuildFileRestrictionState.NoRestriction).conversations.map { it.value })
+        }
+    }
+
+    @Test
+    fun theAppListsTheMembersOfTheConversationAskedFor() = runTest {
+        withDatabase { database ->
+            seed(database)
+            val group = ConversationId("group", DOMAIN)
+            outbox.askForMembers(ConversationId("left", DOMAIN))
+            outbox.askForMembers(group)
+            server(database, RecordingSending(database)).answerMembers()
+
+            assertNull(outbox.takeMembers(ConversationId("left", DOMAIN)))
+            outbox.askForMembers(group)
+            server(database, RecordingSending(database)).answerMembers()
+            assertEquals(listOf(OTHER.value), outbox.takeMembers(group)?.members?.map { it.value })
+        }
+    }
+
+    @Test
+    fun aHandedOffShareKeepsOnlyMentionsOfMembersOrEveryone() = runTest {
+        withDatabase { database ->
+            seed(database)
+            val text = "@other @stranger @all"
+            val mentions = listOf(
+                MessageMention(0, 6, OTHER, false),
+                MessageMention(7, 9, UserId("stranger", DOMAIN), false),
+                MessageMention(17, 4, null, false),
+            )
+            outbox.handOff(OutboxRequest("group", DOMAIN, emptyList(), text, "t", mentions = mentions), emptyList())
+
+            val sending = RecordingSending(database)
+            server(database, sending).importShares()
+
+            assertEquals(listOf("$text as t @other @all"), sending.stored)
         }
     }
 
@@ -461,7 +500,7 @@ class ShareOutboxTest {
         }
 
         override suspend fun cells(
-            conversationId: ConversationId, files: List<ShareOutboxFile>, text: String, messageId: String,
+            conversationId: ConversationId, files: List<ShareOutboxFile>, text: String, mentions: List<MessageMention>, messageId: String,
         ): String? {
             if (failedCellsUploads-- > 0) return ShareOutboxSending.UPLOAD_FAILED
             files.forEach { assertEquals(true, FileSystem.SYSTEM.exists(it.path.toPath())) }
@@ -470,8 +509,8 @@ class ShareOutboxTest {
             return null
         }
 
-        override suspend fun text(conversationId: ConversationId, text: String, messageId: String): String? {
-            store(conversationId, messageId, "$text as $messageId")
+        override suspend fun text(conversationId: ConversationId, text: String, mentions: List<MessageMention>, messageId: String): String? {
+            store(conversationId, messageId, "$text as $messageId" + mentions.joinToString("") { " @${it.userId?.value ?: "all"}" })
             return null
         }
 

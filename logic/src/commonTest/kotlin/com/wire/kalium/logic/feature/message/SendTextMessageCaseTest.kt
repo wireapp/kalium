@@ -517,7 +517,7 @@ class SendTextMessageCaseTest {
             Either.Right(Unit)
         }
 
-        kotlin.test.assertTrue(sendTextMessage.store("shared-id", MockConversation.ID, "some-text"))
+        kotlin.test.assertTrue(sendTextMessage.store("shared-id", MockConversation.ID, "some-text", emptyList()))
 
         verifySuspend(VerifyMode.exactly(1)) {
             arrangement.persistMessage.invoke(matches { it.id == "shared-id" })
@@ -542,7 +542,7 @@ class SendTextMessageCaseTest {
         every { arrangement.slowSyncRepository.slowSyncStatus } returns slowSync.asStateFlow()
 
         // The importer is cancelled, for example by going to the background, while the account catches up.
-        val storing = launch { sendTextMessage.store("shared-id", MockConversation.ID, "some-text") }
+        val storing = launch { sendTextMessage.store("shared-id", MockConversation.ID, "some-text", emptyList()) }
         runCurrent()
         storing.cancelAndJoin()
         slowSync.value = SlowSyncStatus.Complete
@@ -562,7 +562,7 @@ class SendTextMessageCaseTest {
             .arrange()
         everySuspend { arrangement.persistMessage.invoke(any()) } returns Either.Left(StorageFailure.DataNotFound)
 
-        kotlin.test.assertFalse(sendTextMessage.store("shared-id", MockConversation.ID, "some-text"))
+        kotlin.test.assertFalse(sendTextMessage.store("shared-id", MockConversation.ID, "some-text", emptyList()))
 
         verifySuspend(VerifyMode.not) {
             arrangement.messageSender.sendMessage(any(), any())
