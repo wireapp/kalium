@@ -23,16 +23,6 @@ import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.messaging.sending.MessageTarget
 
-/**
- * Represents the instructions for sending a calling message.
- *
- * @property context The pointer context for the message (optional).
- * @property callHostConversationId The ID of the conversation where the call is taking place.
- * @property messageString The content of the message.
- * @property avsSelfUserId The self user ID used by AVS.
- * @property avsSelfClientId The self client ID used by AVS.
- * @property messageTarget The target for sending the message.
- */
 internal data class CallingMessageInstructions(
     val context: Pointer?,
     val callHostConversationId: ConversationId,

@@ -34,12 +34,6 @@ import com.wire.kalium.network.exceptions.isMissingLegalHoldConsent
  * Use Case that allows a user send a connection request to connect with another User
  */
 public interface SendConnectionRequestUseCase {
-    /**
-     * Use case [SendConnectionRequestUseCase] operation
-     *
-     * @param userId the target user to connect with
-     * @return a [SendConnectionRequestResult] indicating the operation result
-     */
     public suspend operator fun invoke(userId: UserId): SendConnectionRequestResult
 }
 

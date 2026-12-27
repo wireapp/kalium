@@ -162,7 +162,6 @@ internal interface CallRepository {
     suspend fun leaveMlsConference(conversationId: ConversationId)
     suspend fun observeEpochInfo(conversationId: ConversationId): Either<CoreFailure, Flow<EpochInfo>>
     suspend fun advanceEpoch(conversationId: ConversationId)
-    fun currentCallProtocol(conversationId: ConversationId): Conversation.ProtocolInfo?
 
     suspend fun updateRecentlyEndedCallMetadata(recentlyEndedCallMetadata: RecentlyEndedCallMetadata)
     suspend fun observeRecentlyEndedCallMetadata(): Flow<RecentlyEndedCallMetadata>
@@ -370,7 +369,6 @@ internal class CallDataSource(
                             "| isGroupCall: [$isGroupCall] | isOneOnOneCall: [$isOneOnOneCall]"
                 )
 
-                // Save into database
                 wrapStorageRequest {
                     callDAO.insertCall(call = callEntity)
                 }
@@ -384,7 +382,6 @@ internal class CallDataSource(
                 callingLogger.i("[CallRepository][createCall] -> Update Call with same status")
             } else if (currentSessionLastCallStatus !in activePersistedCallStatuses || (status == CallStatus.STARTED)) {
                 callingLogger.i("[CallRepository][createCall] -> Insert Call")
-                // Save into database
                 wrapStorageRequest {
                     callDAO.insertCall(call = callEntity)
                 }
@@ -424,7 +421,6 @@ internal class CallDataSource(
     }
 
     private suspend fun updateCallStatusInDatabaseById(conversationId: ConversationId, status: CallStatus) {
-        // Update Call in Database
         wrapStorageRequest {
             callDAO.updateLastCallStatusByConversationId(
                 status = callMapper.toCallEntityStatus(callStatus = status),
@@ -823,9 +819,6 @@ internal class CallDataSource(
                 .onFailure { callingLogger.e("[CallRepository] -> Failure generating new epoch: $it") }
         } ?: callingLogger.w("[CallRepository] -> Requested new epoch but there's no conference subconversation")
     }
-
-    override fun currentCallProtocol(conversationId: ConversationId): Conversation.ProtocolInfo? =
-        _callMetadataProfile[conversationId]?.protocol
 
     override suspend fun fetchServerTime(): Instant? {
         val result = serverTimeApi.getServerTime()

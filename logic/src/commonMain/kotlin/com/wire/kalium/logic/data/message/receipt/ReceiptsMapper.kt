@@ -18,10 +18,10 @@
 
 package com.wire.kalium.logic.data.message.receipt
 
+import com.wire.kalium.logic.data.connection.ConnectionStatusMapper
 import com.wire.kalium.logic.data.id.toModel
 import com.wire.kalium.logic.data.message.UserSummary
 import com.wire.kalium.logic.data.user.AvailabilityStatusMapper
-import com.wire.kalium.logic.data.user.ConnectionStateMapper
 import com.wire.kalium.logic.data.user.type.DomainUserTypeMapper
 import com.wire.kalium.logic.sync.receiver.handler.toReceiptEntity
 import com.wire.kalium.logic.di.MapperProvider
@@ -36,7 +36,7 @@ internal interface ReceiptsMapper {
 
 internal class ReceiptsMapperImpl(
     private val availabilityStatusMapper: AvailabilityStatusMapper = MapperProvider.availabilityStatusMapper(),
-    private val connectionStateMapper: ConnectionStateMapper = MapperProvider.connectionStateMapper(),
+    private val connectionStatusMapper: ConnectionStatusMapper = MapperProvider.connectionStatusMapper(),
     private val domainUserTypeMapper: DomainUserTypeMapper
 ) : ReceiptsMapper {
 
@@ -60,7 +60,7 @@ internal class ReceiptsMapperImpl(
                     userPreviewAssetId = userPreviewAssetId?.toModel(),
                     userType = domainUserTypeMapper.fromUserTypeEntity(userType),
                     isUserDeleted = isUserDeleted,
-                    connectionStatus = connectionStateMapper.fromDaoConnectionStateToUser(connectionStatus),
+                    connectionStatus = connectionStatusMapper.fromDaoModel(connectionStatus),
                     availabilityStatus = availabilityStatusMapper.fromDaoAvailabilityStatusToModel(availabilityStatus),
                     accentId = accentId
                 )

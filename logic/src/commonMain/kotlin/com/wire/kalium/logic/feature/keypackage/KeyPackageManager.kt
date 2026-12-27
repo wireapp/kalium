@@ -55,6 +55,7 @@ internal class KeyPackageManagerImpl(
     private val refillKeyPackagesUseCase: Lazy<RefillKeyPackagesUseCase>,
     private val keyPackageCountUseCase: Lazy<MLSKeyPackageCountUseCase>,
     private val timestampKeyRepository: Lazy<TimestampKeyRepository>,
+    sessionScope: CoroutineScope,
     kaliumDispatcher: KaliumDispatcher = KaliumDispatcherImpl
 ) : KeyPackageManager {
     /**
@@ -63,7 +64,7 @@ internal class KeyPackageManagerImpl(
      */
     private val dispatcher = kaliumDispatcher.default.limitedParallelism(1)
 
-    private val refillKeyPackagesScope = CoroutineScope(dispatcher)
+    private val refillKeyPackagesScope = CoroutineScope(sessionScope.coroutineContext + dispatcher)
 
     private var refillKeyPackageJob: Job? = null
 

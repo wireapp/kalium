@@ -43,12 +43,6 @@ import kotlinx.coroutines.flow.map
  * or request it from API and save to DB, if there is no local data for such user.
  */
 public interface ObserveUserInfoUseCase {
-    /**
-     * Use case [GetUserInfoUseCase] operation
-     *
-     * @param userId the target user identifier
-     * @return a [GetUserInfoResult] indicating the operation result
-     */
     public suspend operator fun invoke(userId: UserId): Flow<GetUserInfoResult>
 }
 

@@ -47,7 +47,7 @@ internal interface SSOLoginRepository {
 
     suspend fun settings(): Either<NetworkFailure, SSOSettingsResponse>
     suspend fun getByEmail(email: String): Either<NetworkFailure, String?>
-    suspend fun domainLookup(domain: String): Either<NetworkFailure, DomainLookupResult>
+    suspend fun domainLookup(domain: String): Either<NetworkFailure, String>
 }
 
 internal class SSOLoginRepositoryImpl(
@@ -90,9 +90,9 @@ internal class SSOLoginRepositoryImpl(
         it.ssoCode
     }
 
-     override suspend fun domainLookup(domain: String): Either<NetworkFailure, DomainLookupResult> = wrapApiRequest {
+     override suspend fun domainLookup(domain: String): Either<NetworkFailure, String> = wrapApiRequest {
         domainLookup.lookup(domain)
     }.map {
-        DomainLookupResult(it.configJsonUrl, it.webappWelcomeUrl)
+        it.configJsonUrl
     }
 }

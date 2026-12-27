@@ -33,7 +33,6 @@ import com.wire.kalium.messaging.sending.MessageTarget
 import kotlinx.serialization.json.Json
 import kotlin.coroutines.cancellation.CancellationException
 
-// TODO(testing): create unit test
 @Suppress("LongParameterList")
 internal class OnSendOTR(
     private val qualifiedIdMapper: QualifiedIdMapper,

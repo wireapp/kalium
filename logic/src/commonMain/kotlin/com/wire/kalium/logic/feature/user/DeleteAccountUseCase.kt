@@ -24,7 +24,6 @@ import com.wire.kalium.common.functional.fold
 /**
  * Use case for deleting the user account.
  */
-// todo(interface). extract interface for use case
 public class DeleteAccountUseCase internal constructor(
     private val accountRepository: AccountRepository
 ) {

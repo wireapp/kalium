@@ -36,7 +36,6 @@ import com.wire.kalium.network.exceptions.isKeyExists
  * @return [Result.Failure.EmailAlreadyInUse] if the email is already in use.
  * @return [Result.Failure.GenericFailure] if the email update failed for any other reason.
  */
-// todo(interface). extract interface for use case
 public class UpdateEmailUseCase internal constructor(
     private val accountRepository: AccountRepository
 ) {

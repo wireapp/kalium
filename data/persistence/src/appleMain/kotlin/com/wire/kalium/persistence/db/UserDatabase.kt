@@ -95,12 +95,9 @@ actual fun userDatabaseDriverByPath(
     passphrase: UserDBSecret?,
     enableWAL: Boolean
 ): SqlDriver {
-    return AppleSuspensionSqlDriver(
-        NativeSqliteDriver(
-            UserDatabase.Schema.synchronous(),
-            path
-        ),
-        "user_database"
+    return NativeSqliteDriver(
+        UserDatabase.Schema.synchronous(),
+        path
     )
 }
 

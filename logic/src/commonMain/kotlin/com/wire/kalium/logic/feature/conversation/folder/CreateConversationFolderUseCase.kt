@@ -33,7 +33,6 @@ import kotlinx.coroutines.withContext
  */
 public interface CreateConversationFolderUseCase {
     /**
-     * @param folderName the name of the folder
      * @return the [Result] indicating a successful operation, otherwise a [CoreFailure]
      */
     public suspend operator fun invoke(

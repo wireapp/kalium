@@ -28,7 +28,6 @@ import com.wire.kalium.logic.feature.conversation.UpdateConversationAccessRoleUs
  * It updates the access roles and access of the conversation for apps (old service bots)
  * and inserts a system message indicating the change.
  */
-// todo(interface). extract interface for use case
 public class ChangeAccessForAppsInConversationUseCase internal constructor(
     private val updateConversationAccessRole: UpdateConversationAccessRoleUseCase,
     private val systemMessageInserter: SystemMessageInserter,

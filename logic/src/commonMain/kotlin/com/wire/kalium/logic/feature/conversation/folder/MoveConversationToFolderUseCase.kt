@@ -33,8 +33,6 @@ import kotlinx.coroutines.withContext
  */
 public interface MoveConversationToFolderUseCase {
     /**
-     * @param conversationId the id of the conversation
-     * @param folderId the id of the conversation folder
      * @param previousFolderId the id of the previous folder, if any
      * @return the [Result] indicating a successful operation, otherwise a [CoreFailure]
      */

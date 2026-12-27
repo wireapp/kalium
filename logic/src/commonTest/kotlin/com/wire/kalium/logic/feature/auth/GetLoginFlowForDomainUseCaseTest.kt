@@ -24,7 +24,6 @@ import com.wire.kalium.common.functional.right
 import com.wire.kalium.logic.configuration.server.CustomServerConfigRepository
 import com.wire.kalium.logic.configuration.server.ServerConfig
 import com.wire.kalium.logic.data.auth.LoginDomainPath
-import com.wire.kalium.logic.data.auth.login.DomainLookupResult
 import com.wire.kalium.logic.data.auth.login.LoginRepository
 import com.wire.kalium.logic.data.auth.login.SSOLoginRepository
 import com.wire.kalium.network.api.model.GenericAPIErrorResponse
@@ -125,7 +124,7 @@ class GetLoginFlowForDomainUseCaseTest {
         val configJsonUrl = "https://custom-backend.com/backend_config.json"
         val (arrangement, useCase) = Arrangement()
             .withDomainRegistrationResult(LoginDomainPath.CustomBackend(backendConfigUrl).right())
-            .withDomainRedirectCustomBackendConfig(DomainLookupResult(configJsonUrl, "").right())
+            .withDomainRedirectCustomBackendConfig(configJsonUrl.right())
             .withServerLinksResult(ServerConfig.DUMMY.right())
             .arrange()
 
@@ -138,6 +137,8 @@ class GetLoginFlowForDomainUseCaseTest {
             EnterpriseLoginResult.Success(LoginRedirectPath.CustomBackend(ServerConfig.DUMMY)),
             result,
         )
+        assertEquals(true, LoginRedirectPath.Default.isCloudAccountCreationPossible)
+        assertEquals(false, LoginRedirectPath.CustomBackend(ServerConfig.DUMMY).isCloudAccountCreationPossible)
     }
 
     @Test
@@ -169,7 +170,7 @@ class GetLoginFlowForDomainUseCaseTest {
             everySuspend { loginRepository.getDomainRegistration(any()) } returns result
         }
 
-        suspend fun withDomainRedirectCustomBackendConfig(result: Either<NetworkFailure, DomainLookupResult>) = apply {
+        suspend fun withDomainRedirectCustomBackendConfig(result: Either<NetworkFailure, String>) = apply {
             everySuspend { loginRepository.fetchDomainRedirectCustomBackendConfig(any()) } returns result
         }
 

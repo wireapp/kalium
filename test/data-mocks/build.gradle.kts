@@ -17,7 +17,6 @@
  */
 plugins {
     alias(libs.plugins.kotlin.serialization)
-    alias(libs.plugins.ksp)
     id(libs.plugins.kalium.library.get().pluginId)
 }
 
@@ -34,13 +33,7 @@ kotlin {
                 implementation(projects.data.networkModel)
                 implementation(projects.core.util)
 
-                implementation(libs.ktor.utils)
-                implementation(libs.coroutines.core)
-                implementation(libs.ktxDateTime)
                 implementation(libs.ktxSerialization)
-                implementation(libs.ktor.serialization)
-
-                implementation(libs.okio.core)
             }
         }
     }

@@ -1,0 +1,1 @@
+Logging out on JVM now closes the account's Proteus and MLS clients. They kept every logged out `UserSessionScope` in memory for the life of the process. Key package refills and legal hold updates now stop with the session instead of reopening the clients.

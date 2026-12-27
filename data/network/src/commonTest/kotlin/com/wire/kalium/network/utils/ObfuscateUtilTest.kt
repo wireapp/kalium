@@ -92,6 +92,12 @@ class ObfuscateUtilTest {
     )
 
     @Test
+    fun givenCredentialSegmentsInPath_whenObfuscatingPath_thenTheyAreFullyMasked() = assertLoggedPaths(
+        "v19/meeting/acme-corp.com/value-One/value-Two/join" to "v19/meeting/acme-corp.com/{}/{}/join",
+        "v19/meetings/acme-corp.com/$UUID/invitations/delete" to "v19/meetings/acme-corp.com/9a1d6c0***/invitations/delete",
+    )
+
+    @Test
     fun givenTokensSegmentOutsidePush_whenObfuscatingPath_thenTheNextSegmentStaysInClear() = assertLoggedPaths(
         "v9/oauth/tokens/some-word" to "v9/oauth/tokens/some-word",
         "v9/tokens/some-word" to "v9/tokens/some-word",
@@ -139,6 +145,15 @@ class ObfuscateUtilTest {
     fun givenRepeatedQueryKey_whenObfuscatingPath_thenOnlyTheFirstValueIsLogged() = assertLoggedPaths(
         "v9/teams?size=1&size=2" to "v9/teams?size=1",
     )
+
+    @Test
+    fun givenText_whenObfuscatingUrls_thenOnlyItsHttpAndWebSocketUrlsAreMasked() = listOf(
+        "no url: at Foo.kt:12" to "no url: at Foo.kt:12",
+        "https://a.com/x?q=1" to "a.com/x?***",
+        "[url=HTTPS://a.com/push/tokens/abc?t=1], {k=wss://b.com/await?client=1}." to "[url=a.com/push/tokens/{}?***], {k=b.com/await?***}.",
+        "to \"http://a.com/x\"\nthen ws://b.com/y" to "to \"a.com/x\"\nthen b.com/y",
+        "://x http:// file://y foo://https://a.com/$UUID" to "://x http:// file://y foo://a.com/9a1d6c0***",
+    ).forEach { (text, expected) -> assertEquals(expected, obfuscateUrls(text)) }
 
     private fun assertLoggedUrls(vararg cases: Pair<String, String>) = cases.forEach { (url, expected) ->
         assertEquals(expected, obfuscatePath(Url(url)), url)

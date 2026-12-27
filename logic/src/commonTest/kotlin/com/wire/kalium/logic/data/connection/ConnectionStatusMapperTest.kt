@@ -31,14 +31,6 @@ class ConnectionStatusMapperTest {
     private val mapper = ConnectionStatusMapperImpl()
 
     @Test
-    fun givenApiModelConnectionState_whenMappingToDaoModel_thenTheFieldsShouldBeMappedCorrectly() {
-        val accepted = ConnectionStateDTO.ACCEPTED
-        val daoState = mapper.fromApiToDao(accepted)
-
-        assertEquals(PersistenceConnectionState.ACCEPTED, daoState)
-    }
-
-    @Test
     fun givenApiModelConnectionState_whenMappingToModel_thenTheFieldsShouldBeMappedCorrectly() {
         val accepted = ConnectionStateDTO.ACCEPTED
         val daoState = mapper.fromApiModel(accepted)
@@ -52,22 +44,6 @@ class ConnectionStatusMapperTest {
         val daoState = mapper.toApiModel(accepted)
 
         assertEquals(ConnectionStateDTO.ACCEPTED, daoState)
-    }
-
-    @Test
-    fun givenDaoModelConnectionState_whenMappingToApiModel_thenTheFieldsShouldBeMappedCorrectly() {
-        val accepted = PersistenceConnectionState.ACCEPTED
-        val apiState = mapper.fromDaoToApi(accepted)
-
-        assertEquals(ConnectionStateDTO.ACCEPTED, apiState)
-    }
-
-    @Test
-    fun givenDaoModelConnectionState_whenMappingToApiModelToAnInvalid_thenTheFieldsShouldReturnsNull() {
-        val accepted = PersistenceConnectionState.NOT_CONNECTED
-        val apiState = mapper.fromDaoToApi(accepted)
-
-        assertNull(apiState)
     }
 
     @Test

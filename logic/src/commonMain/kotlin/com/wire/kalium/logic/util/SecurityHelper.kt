@@ -49,7 +49,6 @@ internal interface SecurityHelper {
     fun clearGlobalDBLegacyKey()
     fun userDBSecret(userId: UserId, databaseExists: Boolean): UserDBSecret
     fun userDBOrSecretNull(userId: UserId): UserDBSecret?
-    fun setDBPassphrase(key: String, passphrase: String)
     suspend fun mlsDBSecret(userId: UserId, rootDir: String): MlsDBSecret
     suspend fun proteusDBSecret(userId: UserId, rootDir: String): ProteusDBSecret
 }
@@ -95,24 +94,24 @@ internal class SecurityHelperImpl(
         val rawKey = getOrGeneratePassPhrase(GLOBAL_DB_PASSPHRASE_ALIAS_V2, sqlCipherSecretLength)
             .toPreservedByteArray
             .toSqlCipherRawKey()
-        val legacyKey = if (databaseExists) getStoredDbPassword(GLOBAL_DB_PASSPHRASE_ALIAS)?.toPreservedByteArray else null
+        val legacyKey = if (databaseExists) passphraseStorage.getPassphrase(GLOBAL_DB_PASSPHRASE_ALIAS)?.toPreservedByteArray else null
         return GlobalDBKeyMaterial(GlobalDatabaseSecret(rawKey), legacyKey)
     }
 
     override fun globalDBSecretOrNull(): GlobalDatabaseSecret? =
-        getStoredDbPassword(GLOBAL_DB_PASSPHRASE_ALIAS_V2)?.let {
+        passphraseStorage.getPassphrase(GLOBAL_DB_PASSPHRASE_ALIAS_V2)?.let {
             GlobalDatabaseSecret(it.toPreservedByteArray.toSqlCipherRawKey())
         }
 
     override fun clearGlobalDBLegacyKey() {
-        if (getStoredDbPassword(GLOBAL_DB_PASSPHRASE_ALIAS) != null) {
+        if (passphraseStorage.getPassphrase(GLOBAL_DB_PASSPHRASE_ALIAS) != null) {
             passphraseStorage.clearPassphrase(GLOBAL_DB_PASSPHRASE_ALIAS)
         }
     }
 
     override fun userDBSecret(userId: UserId, databaseExists: Boolean): UserDBSecret {
         val v2Alias = "${USER_DB_PASSPHRASE_PREFIX_V2}_$userId"
-        return getStoredDbPassword(v2Alias)?.let {
+        return passphraseStorage.getPassphrase(v2Alias)?.let {
             UserDBSecret(it.toPreservedByteArray.toSqlCipherRawKey())
         } ?: if (databaseExists) {
             // Existing user databases keep their legacy key: rekeying them is not worth the cost.
@@ -123,20 +122,20 @@ internal class SecurityHelperImpl(
     }
 
     override fun userDBOrSecretNull(userId: UserId): UserDBSecret? =
-        getStoredDbPassword("${USER_DB_PASSPHRASE_PREFIX_V2}_$userId")?.let {
+        passphraseStorage.getPassphrase("${USER_DB_PASSPHRASE_PREFIX_V2}_$userId")?.let {
             UserDBSecret(it.toPreservedByteArray.toSqlCipherRawKey())
-        } ?: getStoredDbPassword("${USER_DB_PASSPHRASE_PREFIX}_$userId")?.toPreservedByteArray?.let {
+        } ?: passphraseStorage.getPassphrase("${USER_DB_PASSPHRASE_PREFIX}_$userId")?.toPreservedByteArray?.let {
             UserDBSecret(it)
         }
 
     @Suppress("ReturnCount")
     override suspend fun mlsDBSecret(userId: UserId, rootDir: String): MlsDBSecret {
         // Step 1: Try current format (v2) - return if found
-        getStoredDbPassword("${MLS_DB_PASSPHRASE_PREFIX_V2}_$userId")
+        passphraseStorage.getPassphrase("${MLS_DB_PASSPHRASE_PREFIX_V2}_$userId")
             ?.let { return MlsDBSecret(Base64.decode(it)) }
 
         // Step 2: Try legacy format (v1) - migrate to v2 if found
-        getStoredDbPassword("${MLS_DB_PASSPHRASE_PREFIX}_$userId")
+        passphraseStorage.getPassphrase("${MLS_DB_PASSPHRASE_PREFIX}_$userId")
             ?.let { legacyPassphrase ->
                 return SecureRandom().nextBytes(MIN_DATABASE_SECRET_LENGTH).also { newKeyBytes ->
                     databaseMigrator(rootDir, legacyPassphrase, newKeyBytes)
@@ -153,11 +152,11 @@ internal class SecurityHelperImpl(
     @Suppress("ReturnCount")
     override suspend fun proteusDBSecret(userId: UserId, rootDir: String): ProteusDBSecret {
             // Step 1: Try current format (v2) - return if found
-            getStoredDbPassword("${PROTEUS_DB_PASSPHRASE_PREFIX_V2}_$userId")
+            passphraseStorage.getPassphrase("${PROTEUS_DB_PASSPHRASE_PREFIX_V2}_$userId")
                 ?.let { return ProteusDBSecret(Base64.decode(it)) }
 
             // Step 2: Try legacy format (v1) - migrate to v2 if found
-            getStoredDbPassword("${PROTEUS_DB_PASSPHRASE_PREFIX}_$userId")
+            passphraseStorage.getPassphrase("${PROTEUS_DB_PASSPHRASE_PREFIX}_$userId")
                 ?.let { legacyPassphrase ->
                     return SecureRandom().nextBytes(MIN_DATABASE_SECRET_LENGTH).also { newKeyBytes ->
                         databaseMigrator(rootDir, legacyPassphrase, newKeyBytes)
@@ -171,25 +170,13 @@ internal class SecurityHelperImpl(
             }
         }
 
-    override fun setDBPassphrase(key: String, passphrase: String) {
-        passphraseStorage.setPassphrase(key, passphrase)
-    }
-
     /**
      * A new passphrase is only stored if none was stored in between, and the stored one is used: with several processes
      * sharing the storage, e.g. an app and its extensions on Apple, they all end up with the same passphrase.
      */
     private fun getOrGeneratePassPhrase(alias: String, length: Int = MIN_DATABASE_SECRET_LENGTH): String =
-        getStoredDbPassword(alias)
-            ?: passphraseStorage.setPassphraseIfAbsent(alias, generatePassword(length).toPreservedString)
-
-    private fun getStoredDbPassword(passwordAlias: String): String? =
-        passphraseStorage.getPassphrase(passwordAlias)
-
-    private fun generatePassword(minPasswordLength: Int = MIN_DATABASE_SECRET_LENGTH): ByteArray {
-        val secureRandom = SecureRandom()
-        return secureRandom.nextBytes(minPasswordLength)
-    }
+        passphraseStorage.getPassphrase(alias)
+            ?: passphraseStorage.setPassphraseIfAbsent(alias, SecureRandom().nextBytes(length).toPreservedString)
 
     private val String.toPreservedByteArray: ByteArray
         get() = Base64.decode(this)

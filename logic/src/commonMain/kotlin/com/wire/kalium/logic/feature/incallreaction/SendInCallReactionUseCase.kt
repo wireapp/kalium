@@ -33,7 +33,6 @@ import kotlinx.coroutines.async
 import kotlin.time.Clock
 import kotlin.uuid.Uuid
 
-// todo(interface). extract interface for use case
 public class SendInCallReactionUseCase internal constructor(
     private val selfUserId: QualifiedID,
     private val provideClientId: CurrentClientIdProvider,

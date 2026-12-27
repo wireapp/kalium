@@ -18,6 +18,7 @@
 
 package com.wire.kalium.logic.data.user
 
+import com.wire.kalium.logic.data.connection.ConnectionStatusMapper
 import com.wire.kalium.logic.data.id.IdMapper
 import com.wire.kalium.logic.data.id.NetworkQualifiedId
 import com.wire.kalium.logic.data.id.TeamId
@@ -105,7 +106,7 @@ internal class UserMapperImpl(
     private val idMapper: IdMapper = MapperProvider.idMapper(),
     private val domainUserTypeMapper: DomainUserTypeMapper = MapperProvider.userTypeMapper(),
     private val availabilityStatusMapper: AvailabilityStatusMapper = MapperProvider.availabilityStatusMapper(),
-    private val connectionStateMapper: ConnectionStateMapper = MapperProvider.connectionStateMapper(),
+    private val connectionStatusMapper: ConnectionStatusMapper = MapperProvider.connectionStatusMapper(),
     private val userEntityTypeMapper: UserEntityTypeMapper = MapperProvider.userTypeEntityMapper()
 ) : UserMapper {
 
@@ -118,7 +119,7 @@ internal class UserMapperImpl(
             phone = phone,
             accentId = accentId,
             teamId = team?.let { TeamId(it) },
-            connectionStatus = connectionStateMapper.fromDaoConnectionStateToUser(connectionState = connectionStatus),
+            connectionStatus = connectionStatusMapper.fromDaoModel(state = connectionStatus),
             previewPicture = previewAssetId?.toModel(),
             completePicture = completeAssetId?.toModel(),
             userType = domainUserTypeMapper.fromUserTypeEntity(userEntity.userType),
@@ -137,7 +138,7 @@ internal class UserMapperImpl(
             phone = phone,
             accentId = accentId,
             teamId = team?.let { TeamId(it) },
-            connectionStatus = connectionStateMapper.fromDaoConnectionStateToUser(connectionState = connectionStatus),
+            connectionStatus = connectionStatusMapper.fromDaoModel(state = connectionStatus),
             previewPicture = previewAssetId?.toModel(),
             completePicture = completeAssetId?.toModel(),
             userType = domainUserTypeMapper.fromUserTypeEntity(userEntity.userType),
@@ -156,7 +157,7 @@ internal class UserMapperImpl(
         phone = userEntity.phone,
         accentId = userEntity.accentId,
         teamId = userEntity.team?.let { TeamId(it) },
-        connectionStatus = connectionStateMapper.fromDaoConnectionStateToUser(connectionState = userEntity.connectionStatus),
+        connectionStatus = connectionStatusMapper.fromDaoModel(state = userEntity.connectionStatus),
         previewPicture = userEntity.previewAssetId?.toModel(),
         completePicture = userEntity.completeAssetId?.toModel(),
         availabilityStatus = availabilityStatusMapper.fromDaoAvailabilityStatusToModel(userEntity.availabilityStatus),
@@ -178,7 +179,7 @@ internal class UserMapperImpl(
         phone = userEntity.phone,
         accentId = userEntity.accentId,
         teamId = userEntity.team?.let { TeamId(it) },
-        connectionStatus = connectionStateMapper.fromDaoConnectionStateToUser(connectionState = userEntity.connectionStatus),
+        connectionStatus = connectionStatusMapper.fromDaoModel(state = userEntity.connectionStatus),
         previewPicture = userEntity.previewAssetId?.toModel(),
         completePicture = userEntity.completeAssetId?.toModel(),
         availabilityStatus = availabilityStatusMapper.fromDaoAvailabilityStatusToModel(userEntity.availabilityStatus),
@@ -211,7 +212,7 @@ internal class UserMapperImpl(
             userType = domainUserTypeMapper.fromUserTypeEntity(userType),
             isUserDeleted = deleted,
             availabilityStatus = availabilityStatusMapper.fromDaoAvailabilityStatusToModel(availabilityStatus),
-            connectionStatus = connectionStateMapper.fromDaoConnectionStateToUser(connectionStatus),
+            connectionStatus = connectionStatusMapper.fromDaoModel(connectionStatus),
             accentId = accentId
         )
     }
@@ -225,7 +226,7 @@ internal class UserMapperImpl(
             phone = phone,
             accentId = accentId,
             team = teamId?.value,
-            connectionStatus = connectionStateMapper.fromUserConnectionStateToDao(connectionStatus),
+            connectionStatus = connectionStatusMapper.toDaoModel(connectionStatus),
             previewAssetId = previewPicture?.toDao(),
             completeAssetId = completePicture?.toDao(),
             availabilityStatus = availabilityStatusMapper.fromModelAvailabilityStatusToDao(availabilityStatus),
@@ -248,7 +249,7 @@ internal class UserMapperImpl(
             phone = phone,
             accentId = accentId,
             team = teamId?.value,
-            connectionStatus = connectionStateMapper.fromUserConnectionStateToDao(connectionStatus),
+            connectionStatus = connectionStatusMapper.toDaoModel(connectionStatus),
             previewAssetId = previewPicture?.toDao(),
             completeAssetId = completePicture?.toDao(),
             availabilityStatus = availabilityStatusMapper.fromModelAvailabilityStatusToDao(availabilityStatus),
@@ -380,7 +381,7 @@ internal class UserMapperImpl(
         completeAssetId = searchEntity.completeAssetId?.toModel(),
         previewAssetId = searchEntity.previewAssetId?.toModel(),
         type = domainUserTypeMapper.fromUserTypeEntity(searchEntity.type),
-        connectionStatus = connectionStateMapper.fromDaoConnectionStateToUser(searchEntity.connectionStatus),
+        connectionStatus = connectionStatusMapper.fromDaoModel(searchEntity.connectionStatus),
         handle = searchEntity.handle
     )
 

@@ -68,22 +68,14 @@ import com.wire.kalium.network.api.base.authenticated.client.ClientApi
 import com.wire.kalium.persistence.dao.conversation.ConversationDAO
 import com.wire.kalium.persistence.dao.conversation.ConversationEntity
 import com.wire.kalium.util.DateTimeUtil
-import com.wire.kalium.util.KaliumDispatcher
-import com.wire.kalium.util.KaliumDispatcherImpl
 import kotlin.io.encoding.Base64
 import kotlin.time.Duration
-import kotlin.time.Duration.Companion.seconds
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlin.time.Clock
 
 internal data class PreparedX509KeyPackages(
     val keyPackages: List<ByteArray>,
@@ -317,39 +309,9 @@ internal class MLSConversationDataSource(
     private val mutex: Mutex,
     private val idMapper: IdMapper = MapperProvider.idMapper(),
     private val conversationMapper: ConversationMapper = MapperProvider.conversationMapper(selfUserId),
-    private val dispatchers: KaliumDispatcher = KaliumDispatcherImpl
 ) : MLSConversationRepository {
 
     private val logger = kaliumLogger.withTextTag("MLSConversationDataSource")
-
-    /**
-     * Performs a work using the Mutex lock returning its result, exactly like the regular withLock function.
-     * However, this will monitor the work and log warnings using the provided [workIdentifier]
-     * every 10 seconds, while the work isn't completed.
-     */
-    @Suppress("MagicNumber")
-    private suspend fun <T> Mutex.withLock(workIdentifier: String, block: suspend () -> T): T = coroutineScope {
-        val asyncLockWork = async {
-            withLock {
-                block()
-            }
-        }
-        val startInstant = Clock.System.now()
-        val waitJob = launch(dispatchers.default) {
-            while (asyncLockWork.isActive) {
-                delay(10.seconds)
-                if (asyncLockWork.isActive) {
-                    val currentInstant = Clock.System.now()
-                    val elapsedTime = currentInstant.minus(startInstant)
-                    logger.w("Waiting for Mutex work '$workIdentifier' to complete for a long time! Elapsed time: $elapsedTime.")
-                }
-            }
-        }
-        asyncLockWork.invokeOnCompletion {
-            waitJob.cancel()
-        }
-        asyncLockWork.await()
-    }
 
     override suspend fun decryptMessage(
         mlsContext: MlsCoreCryptoContext,

@@ -19,6 +19,7 @@
 
 package com.wire.kalium.logic.feature
 
+import com.wire.kalium.common.logger.kaliumLogger
 import com.wire.kalium.logic.GlobalKaliumScope
 import com.wire.kalium.logic.data.asset.AssetsStorageFolder
 import com.wire.kalium.logic.data.asset.CacheFolder
@@ -43,9 +44,10 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import java.io.File
+import kotlin.coroutines.cancellation.CancellationException
 
 @Suppress("LongParameterList")
-internal actual open class UserSessionScopeProviderImpl(
+internal open class UserSessionScopeProviderImpl(
     private val authenticationScopeProvider: AuthenticationScopeProvider,
     private val rootPathsProvider: RootPathsProvider,
     private val globalScope: GlobalKaliumScope,
@@ -65,16 +67,17 @@ internal actual open class UserSessionScopeProviderImpl(
     userStorageProvider,
     { userId -> userAuthenticatedNetworkProvider.remove(userId.toApi()) },
     userAgent,
-    onStorageRemoved = { if (!useInMemoryDatabase) it.database.close() }
+    onStorageRemoved = { if (!useInMemoryDatabase) it.database.close() },
+    closeLoggedOut = ::closeCryptoOfLoggedOut
 ),
     UserSessionScopeProvider {
 
-    actual override fun getOrCreate(userId: UserId): UserSessionScope {
+    override fun getOrCreate(userId: UserId): UserSessionScope {
         if (!useInMemoryDatabase) discardInvalidatedSession(userId)
         return super<UserSessionScopeProviderCommon>.getOrCreate(userId)
     }
 
-    actual override fun get(userId: UserId): UserSessionScope? {
+    override fun get(userId: UserId): UserSessionScope? {
         if (!useInMemoryDatabase) discardInvalidatedSession(userId)
         return super<UserSessionScopeProviderCommon>.get(userId)
     }
@@ -125,5 +128,17 @@ internal actual open class UserSessionScopeProviderImpl(
             userAgent,
             syncShutdownCoordinator,
         )
+    }
+}
+
+@Suppress("TooGenericExceptionCaught")
+private suspend fun closeCryptoOfLoggedOut(scope: UserSessionScope) {
+    try {
+        scope.closeCryptoClients()
+    } catch (cancellation: CancellationException) {
+        throw cancellation
+    } catch (failure: Exception) {
+        // The account is logged out either way; only its native resources stay behind.
+        kaliumLogger.w("Could not close the crypto clients of a logged out session", failure)
     }
 }

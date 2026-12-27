@@ -31,7 +31,6 @@ import kotlinx.coroutines.flow.Flow
  * @see Conversation
  * @see ObserveConversationDetailsUseCase
  */
-// todo(interface). extract interface for use case
 public class GetConversationsUseCase internal constructor(
     private val conversationRepository: ConversationRepository
 ) {

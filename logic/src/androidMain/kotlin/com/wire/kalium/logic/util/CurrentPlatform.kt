@@ -14,11 +14,8 @@
  *
  * You should have received a copy of the GNU General Public License
  * along with this program. If not, see http://www.gnu.org/licenses/.
- *
  */
 
 package com.wire.kalium.logic.util
 
-internal actual class CurrentPlatform(
-    internal val type: PlatformType = PlatformType.ANDROID
-)
+internal const val IS_ANDROID: Boolean = true

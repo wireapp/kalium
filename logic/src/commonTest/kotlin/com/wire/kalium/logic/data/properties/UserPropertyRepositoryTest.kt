@@ -21,7 +21,6 @@ package com.wire.kalium.logic.data.properties
 import com.wire.kalium.common.error.StorageFailure
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.logic.configuration.UserConfigRepository
-import com.wire.kalium.logic.framework.TestUser
 import com.wire.kalium.logic.util.shouldFail
 import com.wire.kalium.logic.util.shouldSucceed
 import com.wire.kalium.network.api.model.GenericAPIErrorResponse
@@ -397,7 +396,6 @@ class UserPropertyRepositoryTest {
             linkPreviews = LinkPreviewsPropertyDataSource(propertiesApi, userConfigRepository),
             screenshotCensoring = ScreenshotCensoringPropertyDataSource(propertiesApi, userConfigRepository),
             userPropertiesSync = UserPropertiesSyncDataSource(propertiesApi, userConfigRepository),
-            conversationFolders = ConversationFoldersPropertyDataSource(propertiesApi, TestUser.SELF.id),
         )
 
         suspend fun withUpdateReadReceiptsSuccess() = apply {

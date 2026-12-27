@@ -35,6 +35,8 @@ import dev.mokkery.everySuspend
 import dev.mokkery.every
 import dev.mokkery.matcher.any
 import dev.mokkery.mock
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
@@ -158,7 +160,7 @@ class LegalHoldUserRecoveryTest {
         return LegalHoldHandlerImpl(OWNER, mock<FetchUsersClientsFromRemoteUseCase>(), mock<ObserveLegalHoldStateForUserUseCase>(),
             members, config, conversations, notices, LegalHoldTransitionJournal(db.metadataDAO),
             LegalHoldUserTransitionJournal(db.metadataDAO), clients,
-            object : ObserveSyncStateUseCase { override fun invoke() = flowOf(SyncState.GatheringPendingEvents) })
+            object : ObserveSyncStateUseCase { override fun invoke() = flowOf(SyncState.GatheringPendingEvents) }, CoroutineScope(SupervisorJob()))
     }
 
     private fun clients(user: QualifiedID, enabled: Boolean) = listOf(InsertClientParam(user.toDao(), "phone",

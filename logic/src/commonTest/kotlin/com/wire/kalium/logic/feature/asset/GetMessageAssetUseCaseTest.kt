@@ -19,7 +19,6 @@
 package com.wire.kalium.logic.feature.asset
 
 import com.wire.kalium.cryptography.utils.AES256Key
-import com.wire.kalium.cryptography.utils.encryptFileWithAES256
 import com.wire.kalium.cryptography.utils.generateRandomAES256Key
 import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.common.error.EncryptionFailure
@@ -36,7 +35,6 @@ import com.wire.kalium.logic.data.message.MessageContent
 import com.wire.kalium.logic.data.message.MessageEncryptionAlgorithm
 import com.wire.kalium.logic.data.message.MessageRepository
 import com.wire.kalium.logic.data.user.UserId
-import com.wire.kalium.logic.data.user.UserRepository
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.logic.sync.receiver.asset.AudioNormalizedLoudnessScheduler
 import com.wire.kalium.logic.test_util.TestKaliumDispatcher
@@ -56,7 +54,6 @@ import kotlinx.coroutines.test.runTest
 import kotlin.time.Instant
 import okio.Path
 import okio.Path.Companion.toPath
-import okio.fakefilesystem.FakeFileSystem
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -71,13 +68,7 @@ class GetMessageAssetUseCaseTest {
         assetMetadata: AssetContent.AssetMetadata? = AssetContent.AssetMetadata.Image(width = 100, height = 100),
         justDownloaded: Boolean = true
     ): Arrangement {
-        val expectedDecodedAsset = byteArrayOf(14, 2, 10, 63, -2, -1, 34, 0, 12, 4, 5, 6, 8, 9, -22, 9, 63)
         val randomAES256Key = generateRandomAES256Key()
-        val (fakeFileSystem, rootPath) = createFileSystem()
-        val rawDataPath = copyDataToDummyPath(expectedDecodedAsset, rootPath, fakeFileSystem)
-        val rawDataSource = fakeFileSystem.source(rawDataPath)
-        val encryptedDataSink = fakeFileSystem.sink(encryptedPath)
-        encryptFileWithAES256(rawDataSource, randomAES256Key, encryptedDataSink)
         return Arrangement()
             .withSuccessfulFlow(conversationId, messageId, encryptedPath, randomAES256Key, assetMetadata, justDownloaded)
     }
@@ -136,7 +127,6 @@ class GetMessageAssetUseCaseTest {
             verifySuspend(VerifyMode.exactly(1)) {
                 arrangement.updateAssetMessageTransferStatus(AssetTransferStatus.FAILED_DOWNLOAD, conversationId, messageId)
             }
-            verifySuspend(VerifyMode.not) { arrangement.userRepository.removeUserBrokenAsset(any()) }
         }
     }
 
@@ -149,7 +139,6 @@ class GetMessageAssetUseCaseTest {
             val connectionFailure = NetworkFailure.NoNetworkConnection(null)
             val (arrangement, getMessageAsset) = Arrangement()
                 .withDownloadAssetErrorResponse(connectionFailure)
-                .withSuccessfulDownloadStatusUpdate()
                 .arrange()
 
             // When
@@ -186,8 +175,6 @@ class GetMessageAssetUseCaseTest {
             )
             val (arrangement, getMessageAsset) = Arrangement()
                 .withDownloadAssetErrorResponse(notFoundFailure)
-                .withSuccessfulDownloadStatusUpdate()
-                .withSuccessfulDeleteUserAsset()
                 .arrange()
 
             // When
@@ -205,10 +192,6 @@ class GetMessageAssetUseCaseTest {
                     someMessageId
                 )
             }
-
-            verifySuspend(VerifyMode.exactly(1)) {
-                arrangement.userRepository.removeUserBrokenAsset(any())
-            }
         }
 
     @Test
@@ -220,8 +203,6 @@ class GetMessageAssetUseCaseTest {
             val federatedBackendFailure = NetworkFailure.FederatedBackendFailure.General("error")
             val (arrangement, getMessageAsset) = Arrangement()
                 .withDownloadAssetErrorResponse(federatedBackendFailure)
-                .withSuccessfulDownloadStatusUpdate()
-                .withSuccessfulDeleteUserAsset()
                 .arrange()
 
             // When
@@ -238,10 +219,6 @@ class GetMessageAssetUseCaseTest {
                     someConversationId,
                     someMessageId
                 )
-            }
-
-            verifySuspend(VerifyMode.not) {
-                arrangement.userRepository.removeUserBrokenAsset(any())
             }
         }
 
@@ -357,7 +334,6 @@ class GetMessageAssetUseCaseTest {
 
     private class Arrangement {
         val messageRepository = mock<MessageRepository>(mode = MockMode.autoUnit)
-        val userRepository = mock<UserRepository>(mode = MockMode.autoUnit)
         val assetDataSource = mock<AssetRepository>(mode = MockMode.autoUnit)
         val updateAssetMessageTransferStatus = mock<UpdateAssetMessageTransferStatusUseCase>(mode = MockMode.autoUnit)
 
@@ -418,7 +394,6 @@ class GetMessageAssetUseCaseTest {
         val getMessageAssetUseCase = GetMessageAssetUseCaseImpl(
             assetRepository = assetDataSource,
             messageRepository = messageRepository,
-            userRepository = userRepository,
             updateAssetMessageTransferStatus = updateAssetMessageTransferStatus,
             audioNormalizedLoudnessScheduler = audioNormalizedLoudnessScheduler,
             scope = testScope,
@@ -452,22 +427,7 @@ class GetMessageAssetUseCaseTest {
                     any()
                 )
             } returns Either.Right(FetchedAssetData(encodedPath, justDownloaded))
-            everySuspend {
-                updateAssetMessageTransferStatus.invoke(any(), conversationId, messageId)
-            } returns UpdateTransferStatusResult.Success
             return this
-        }
-
-        suspend fun withSuccessfulDownloadStatusUpdate(): Arrangement = apply {
-            everySuspend {
-                updateAssetMessageTransferStatus.invoke(any(), any(), any())
-            } returns UpdateTransferStatusResult.Success
-        }
-
-        suspend fun withSuccessfulDeleteUserAsset(): Arrangement = apply {
-            everySuspend {
-                userRepository.removeUserBrokenAsset(any())
-            } returns Either.Right(Unit)
         }
 
         suspend fun withGetMessageErrorResponse(): Arrangement {
@@ -503,21 +463,6 @@ class GetMessageAssetUseCaseTest {
                 updateAssetMessageTransferStatus.invoke(any(), any(), any())
             } returns UpdateTransferStatusResult.Success
         }
-    }
-
-    private fun createFileSystem(): Pair<FakeFileSystem, Path> {
-        val userHome = "/Users/me".toPath()
-        val fileSystem = FakeFileSystem()
-        fileSystem.createDirectories(userHome)
-        return fileSystem to userHome
-    }
-
-    private fun copyDataToDummyPath(expectedDecodedAsset: ByteArray, rootPath: Path, fileSystem: FakeFileSystem): Path {
-        val inputPath = "$rootPath/test-text.txt".toPath()
-        fileSystem.write(inputPath) {
-            write(expectedDecodedAsset)
-        }
-        return inputPath
     }
 
     private companion object {

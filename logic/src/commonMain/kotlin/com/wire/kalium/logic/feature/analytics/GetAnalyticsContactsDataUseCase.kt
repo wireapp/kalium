@@ -34,7 +34,6 @@ import kotlin.time.Duration.Companion.days
  * Use case that combine contacts data necessary for analytics [AnalyticsContactsData].
  * It always get a Cached data and, except case when there is no cache, in that case useCase selects all the data from DB.
  */
-// todo(interface). extract interface for use case
 public class GetAnalyticsContactsDataUseCase internal constructor(
     private val selfTeamIdProvider: SelfTeamIdProvider,
     private val analyticsRepository: AnalyticsRepository,

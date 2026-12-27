@@ -36,7 +36,6 @@ import kotlinx.coroutines.withContext
  * Will wait for sync to finish or fail if it is pending,
  * and return one [Result].
  */
-// todo(interface). extract interface for use case
 @Suppress("LongParameterList")
 public class StartCallUseCase internal constructor(
     private val callManager: Lazy<CallManager>,

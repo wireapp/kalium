@@ -29,12 +29,6 @@ import com.wire.kalium.logic.data.user.UserId
  * Use Case that allows a user to ignore a connection request from given user
  */
 public interface IgnoreConnectionRequestUseCase {
-    /**
-     * Use case [IgnoreConnectionRequestUseCase] operation
-     *
-     * @param userId the target user with whom to ignore the connection request
-     * @return a [IgnoreConnectionRequestUseCaseResult] indicating the operation result
-     */
     public suspend operator fun invoke(userId: UserId): IgnoreConnectionRequestUseCaseResult
 }
 

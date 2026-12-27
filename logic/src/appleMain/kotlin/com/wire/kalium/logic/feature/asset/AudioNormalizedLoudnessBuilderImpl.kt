@@ -17,6 +17,6 @@
  */
 package com.wire.kalium.logic.feature.asset
 
-internal actual class AudioNormalizedLoudnessBuilderImpl : AudioNormalizedLoudnessBuilder {
-    actual override suspend operator fun invoke(filePath: String): ByteArray? = null // Not yet implemented for Apple platforms
+internal class AudioNormalizedLoudnessBuilderImpl : AudioNormalizedLoudnessBuilder {
+    override suspend operator fun invoke(filePath: String): ByteArray? = null // Not yet implemented for Apple platforms
 }

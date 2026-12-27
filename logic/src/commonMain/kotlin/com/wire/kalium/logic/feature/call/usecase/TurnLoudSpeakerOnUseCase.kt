@@ -26,7 +26,6 @@ import kotlinx.coroutines.withContext
 /**
  * This use case is responsible for turning the loudspeaker on for a call.
  */
-// todo(interface). extract interface for use case
 public class TurnLoudSpeakerOnUseCase internal constructor(
     private val mediaManagerService: MediaManagerService,
     private val dispatcher: KaliumDispatcher = KaliumDispatcherImpl

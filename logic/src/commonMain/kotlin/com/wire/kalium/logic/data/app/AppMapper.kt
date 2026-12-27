@@ -25,18 +25,11 @@ import com.wire.kalium.logic.data.user.toAppEntity
 import com.wire.kalium.network.api.model.UserProfileDTO
 import com.wire.kalium.persistence.dao.AppEntity
 
-internal interface AppMapper {
+internal class AppMapper {
 
-    fun fromUserProfileToAppEntity(userProfileDTO: UserProfileDTO): AppEntity
-    fun fromDaoToModel(appEntity: AppEntity, creator: String? = null): AppDetails
-    fun toServiceDetails(appDetails: AppDetails): ServiceDetails
-}
+    fun fromUserProfileToAppEntity(userProfileDTO: UserProfileDTO): AppEntity = userProfileDTO.toAppEntity()
 
-internal class AppMapperImpl : AppMapper {
-
-    override fun fromUserProfileToAppEntity(userProfileDTO: UserProfileDTO): AppEntity = userProfileDTO.toAppEntity()
-
-    override fun fromDaoToModel(appEntity: AppEntity, creator: String?): AppDetails = with(appEntity) {
+    fun fromDaoToModel(appEntity: AppEntity, creator: String? = null): AppDetails = with(appEntity) {
         AppDetails(
             id = appEntity.id.toModel(),
             name = appEntity.name,
@@ -58,7 +51,7 @@ internal class AppMapperImpl : AppMapper {
         )
     }
 
-    override fun toServiceDetails(appDetails: AppDetails): ServiceDetails =
+    fun toServiceDetails(appDetails: AppDetails): ServiceDetails =
         ServiceDetails(
             id = ServiceId(
                 id = appDetails.id.value,

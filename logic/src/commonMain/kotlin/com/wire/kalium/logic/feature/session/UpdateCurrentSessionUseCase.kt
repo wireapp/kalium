@@ -29,7 +29,6 @@ import com.wire.kalium.common.functional.fold
  *
  * @see [UpdateCurrentSessionUseCase.Result]
  */
-// todo(interface). extract interface for use case
 public class UpdateCurrentSessionUseCase internal constructor(private val sessionRepository: SessionRepository) {
     public suspend operator fun invoke(userId: UserId?): Result =
         sessionRepository.updateCurrentSession(userId).fold({ Result.Failure(it) }, { Result.Success })

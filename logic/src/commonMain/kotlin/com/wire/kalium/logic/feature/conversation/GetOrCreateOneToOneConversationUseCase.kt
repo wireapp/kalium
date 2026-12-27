@@ -45,13 +45,6 @@ internal class GetOrCreateOneToOneConversationUseCaseImpl(
     private val checkOneToOneConversationIsReady: CheckOneToOneConversationIsReadyUseCase,
 ) : GetOrCreateOneToOneConversationUseCase {
 
-    /**
-     * The use case params and return type.
-     *
-     * @param otherUserId [UserId] private conversation with which we are interested in.
-     * @return Result with [Conversation] in case of success, or [CoreFailure] if something went wrong:
-     * can't get data from local DB, or can't create a conversation.
-     */
     override suspend operator fun invoke(otherUserId: UserId): CreateConversationResult {
         return when (val result = checkOneToOneConversationIsReady(otherUserId)) {
             is CheckOneToOneConversationIsReadyUseCase.Result.Ready -> CreateConversationResult.Success(result.conversation)

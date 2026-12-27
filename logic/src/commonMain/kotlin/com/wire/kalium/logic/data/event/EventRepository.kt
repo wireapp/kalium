@@ -70,38 +70,13 @@ internal interface EventRepository {
     suspend fun liveEvents(): Either<CoreFailure, Flow<IncrementalSyncPhase>>
     suspend fun setEventAsProcessed(eventId: String): Either<StorageFailure, Unit>
 
-    /**
-     * Parse events from an external JSON payload
-     *
-     * @return List of [EventEnvelope]
-     */
     fun parseExternalEvents(data: String): List<EventEnvelope>
 
-    /**
-     * Retrieves the last saved event ID from the storage.
-     *
-     * @return an [Either] object representing either a [StorageFailure] or a [String].
-     *         - If the retrieval is successful, returns [Either.Right] with the last saved event ID as a [String].
-     *         - If there is a failure during retrieval, returns [Either.Left] with a [StorageFailure] object.
-     */
     suspend fun lastSavedEventId(): Either<StorageFailure, String>
 
-    /**
-     * Clears the last saved event ID and the empty notification stream marker.
-     *
-     * @return An [Either] object representing the result of the operation.
-     * The [Either] object contains either a [StorageFailure] if the operation fails, or [Unit] if the operation succeeds.
-     */
+    /** Also clears the empty notification stream marker. */
     suspend fun clearLastSavedEventId(): Either<StorageFailure, Unit>
 
-    /**
-     * Updates the last saved event ID.
-     *
-     * @param eventId The ID of the event to be set as the last saved event ID.
-     *
-     * @return An [Either] object representing the result of the operation.
-     * The [Either] object contains either a [StorageFailure] if the operation fails, or [Unit] if the operation succeeds.
-     */
     suspend fun updateLastSavedEventId(eventId: String): Either<StorageFailure, Unit>
 
     /** @return the most recent event ID, or [CoreFailure.NotificationStreamEmpty] if none is visible to this client. */
@@ -152,7 +127,8 @@ internal class EventDataSource(
 
     val logger = logger.withTextTag(TAG)
 
-    private val sentinelMarker = AtomicReference<SentinelMarker>(SentinelMarker.None)
+    // Marker of the session that is still catching up, empty afterwards.
+    private val sentinelMarker = AtomicReference("")
     private val unprocessedEventsBatchLimit = AtomicReference(EventDAO.DEFAULT_UNPROCESSED_EVENTS_LIMIT.toInt())
 
     override fun setUnprocessedEventsBatchLimit(limit: Int?) {
@@ -207,7 +183,7 @@ internal class EventDataSource(
         return currentClientId().fold(
             { it.left() },
             {
-                notificationApi.acknowledgeEvents(it.value, sentinelMarker.get().getMarker(), EventMapper.FULL_ACKNOWLEDGE_REQUEST)
+                notificationApi.acknowledgeEvents(it.value, sentinelMarker.get(), EventMapper.FULL_ACKNOWLEDGE_REQUEST)
                 Unit.right()
             }
         )
@@ -228,12 +204,12 @@ internal class EventDataSource(
         }
 
     private suspend fun consumeLiveEventsFlow(ingestion: EventIngestion): Either<NetworkFailure, Flow<IncrementalSyncPhase>> {
-        sentinelMarker.set(SentinelMarker.Marker(Uuid.random().toString()))
-        logger.d("Creating new sentinel marker [${sentinelMarker.get().getMarker()}] for this session.")
+        sentinelMarker.set(Uuid.random().toString())
+        logger.d("Creating new sentinel marker [${sentinelMarker.get()}] for this session.")
         return ingestion.consumable(
-            marker = sentinelMarker.get().getMarker(),
+            marker = sentinelMarker.get(),
             clearProcessedOnFirstEvent = true,
-            onCaughtUp = { sentinelMarker.set(SentinelMarker.None) },
+            onCaughtUp = { sentinelMarker.set("") },
             onMissedNotification = {
                 acknowledgeMissedEvent()
                 restartSlowSyncProcessForRecovery()

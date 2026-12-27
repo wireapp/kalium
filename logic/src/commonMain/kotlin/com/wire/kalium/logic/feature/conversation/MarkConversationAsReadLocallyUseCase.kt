@@ -34,15 +34,6 @@ import kotlin.time.Instant
  * handles sending confirmations and syncing to other devices.
  */
 public interface MarkConversationAsReadLocallyUseCase {
-    /**
-     * Updates the conversation read date locally and returns whether
-     * the conversation still has unread events.
-     *
-     * @param conversationId The conversation to mark as read
-     * @param time The timestamp to set as the last read date
-     * @return [Either.Right] with true if there are still unread events, false otherwise
-     *         [Either.Left] with [StorageFailure] if the operation failed
-     */
     public suspend operator fun invoke(
         conversationId: ConversationId,
         time: Instant

@@ -34,24 +34,13 @@ import kotlinx.coroutines.withContext
  * 3. The handle starts with the query
  * 4. The full name contains the query
  * 5. The handle contains the query
- *
- * @param observeConversationMembers Returns members of a given conversation.
- * @param userRepository Retrieves the self user
- * @constructor Creates an instance of the usecase
  */
-// todo(interface). extract interface for use case
 @Suppress("ReturnCount")
 public class MembersToMentionUseCase internal constructor(
     private val observeConversationMembers: ObserveConversationMembersUseCase,
     private val selfUserId: UserId,
     private val dispatcher: KaliumDispatcher = KaliumDispatcherImpl
 ) {
-    /**
-     * search for members to mention in a conversation
-     * @param conversationId conversation to search in
-     * @param searchQuery string used to search for members
-     * @return a List of [MemberDetails] of a conversation for the given string
-     */
     public suspend operator fun invoke(conversationId: ConversationId, searchQuery: String): List<MemberDetails> =
         withContext(dispatcher.io) {
             val conversationMembers = observeConversationMembers(conversationId).first()

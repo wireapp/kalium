@@ -42,7 +42,6 @@ import kotlin.uuid.Uuid
 /**
  * Sending a location message to a conversation
  */
-// todo(interface). extract interface for use case
 @Suppress("LongParameterList")
 public class SendLocationUseCase internal constructor(
     private val persistMessage: PersistMessageUseCase,

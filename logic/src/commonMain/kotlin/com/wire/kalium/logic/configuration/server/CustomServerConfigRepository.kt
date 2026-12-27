@@ -38,29 +38,14 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 
-/**
- * Repository for the fetching and storing wire server configurations
- * If you are looking for doing operations related to API version or blacklisted then use [ServerConfigRepository]
- */
 internal interface CustomServerConfigRepository {
-    /**
-     * download an on premise server configuration from a json file
-     * @param serverConfigUrl url for the server configuration url
-     * @return Either ServerConfigResponse or NetworkFailure
-     */
     suspend fun fetchRemoteConfig(serverConfigUrl: String): Either<NetworkFailure, ServerConfig.Links>
     suspend fun storeConfig(links: ServerConfig.Links, metadata: ServerConfig.MetaData): Either<StorageFailure, ServerConfig>
 
     suspend fun storeConfig(links: ServerConfig.Links, versionInfo: ServerConfig.VersionInfo): Either<StorageFailure, ServerConfig>
 
-    /**
-     * @return the list of [ServerConfigWithUserId] that were checked "if app needs to be updated" after the date
-     */
-    fun getServerConfigsWithUserIdAfterTheDate(date: String): Either<StorageFailure, Flow<List<ServerConfigWithUserId>>>
+    fun getServerConfigsWithUserIdLastCheckBeforeDate(date: String): Either<StorageFailure, Flow<List<ServerConfigWithUserId>>>
 
-    /**
-     * updates lastBlackListCheckDate for the Set of configIds
-     */
     suspend fun updateAppBlackListCheckDate(configIds: Set<String>, date: String)
 
     suspend fun observeServerConfigByLinks(links: ServerConfig.Links): Flow<Either<CoreFailure, ServerConfig>>
@@ -102,7 +87,7 @@ internal class CustomServerConfigDataSource internal constructor(
     override suspend fun storeConfig(links: ServerConfig.Links, metadata: ServerConfig.MetaData): Either<StorageFailure, ServerConfig> =
         storeServerLinksAndMetadata(links, metadata)
 
-    override fun getServerConfigsWithUserIdAfterTheDate(date: String): Either<StorageFailure, Flow<List<ServerConfigWithUserId>>> =
+    override fun getServerConfigsWithUserIdLastCheckBeforeDate(date: String): Either<StorageFailure, Flow<List<ServerConfigWithUserId>>> =
         wrapStorageRequest { serverConfigurationDAO.getServerConfigsWithAccIdWithLastCheckBeforeDate(date) }
             .map { it.map { list -> list.map(serverConfigMapper::fromEntity) } }
 

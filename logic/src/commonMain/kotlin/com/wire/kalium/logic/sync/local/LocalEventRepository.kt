@@ -31,14 +31,8 @@ import kotlinx.coroutines.flow.asSharedFlow
  * It provides a flow that LocalEventManager can listen for processing these events.
  */
 internal interface LocalEventRepository {
-    /**
-     * Emits a new local event.
-     */
     fun emitLocalEvent(event: Event)
 
-    /**
-     * Returns a shared flow of local events.
-     */
     fun observeLocalEvents(): Flow<EventEnvelope>
 }
 

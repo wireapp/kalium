@@ -23,14 +23,13 @@ import com.wire.kalium.logic.data.fake
 import com.wire.kalium.logic.data.toModel
 import com.wire.kalium.logic.framework.TestUser
 import com.wire.kalium.logic.util.shouldSucceed
-import com.wire.kalium.logic.util.stubs.ClientApiStub
-import com.wire.kalium.logic.util.stubs.ConversationApiStub
 import com.wire.kalium.network.api.base.authenticated.client.ClientApi
 import com.wire.kalium.network.api.base.authenticated.conversation.ConversationApi
 import com.wire.kalium.persistence.TestUserDatabase
 import com.wire.kalium.persistence.dao.ConversationIDEntity
 import com.wire.kalium.persistence.dao.conversation.ConversationEntity
 import com.wire.kalium.util.ConversationPersistenceApi
+import dev.mokkery.mock
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -47,8 +46,8 @@ class ConversationRepositoryIntegrationTest {
     private val database = TestUserDatabase(userIdEntity, testDispatcher)
 
     private fun createSubject(
-        conversationApi: ConversationApi = ConversationApiStub(),
-        clientApi: ClientApi = ClientApiStub(),
+        conversationApi: ConversationApi = mock<ConversationApi>(),
+        clientApi: ClientApi = mock<ClientApi>(),
     ): ConversationRepository = ConversationDataSource(
         selfUserId = userId,
         conversationDAO = database.builder.conversationDAO,
@@ -58,7 +57,6 @@ class ConversationRepositoryIntegrationTest {
         messageDraftDAO = database.builder.messageDraftDAO,
         clientDAO = database.builder.clientDAO,
         clientApi = clientApi,
-        conversationMetaDataDAO = database.builder.conversationMetaDataDAO,
     )
 
     @Test

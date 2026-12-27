@@ -67,7 +67,6 @@ import com.wire.kalium.persistence.dao.client.ClientDAO
 import com.wire.kalium.persistence.dao.conversation.ConversationDAO
 import com.wire.kalium.persistence.dao.conversation.ConversationDetailsWithEventsEntity
 import com.wire.kalium.persistence.dao.conversation.ConversationEntity
-import com.wire.kalium.persistence.dao.conversation.ConversationMetaDataDAO
 import com.wire.kalium.persistence.dao.member.MemberDAO
 import com.wire.kalium.persistence.dao.message.MessageDAO
 import com.wire.kalium.persistence.dao.message.draft.MessageDraftDAO
@@ -289,11 +288,6 @@ internal interface ConversationRepository : SendingConversations {
 
     suspend fun getConversationUnreadEventsCount(conversationId: ConversationId): Either<StorageFailure, Long>
     suspend fun updateUserSelfDeletionTimer(conversationId: ConversationId, selfDeletionTimer: SelfDeletionTimer): Either<CoreFailure, Unit>
-    suspend fun isInformedAboutDegradedMLSVerification(conversationId: ConversationId): Either<StorageFailure, Boolean>
-    suspend fun setInformedAboutDegradedMLSVerificationFlag(
-        conversationId: ConversationId,
-        isInformed: Boolean
-    ): Either<StorageFailure, Unit>
 
     suspend fun getGroupConversationsWithMembersWithBothDomains(
         firstDomain: String,
@@ -404,7 +398,6 @@ internal class ConversationDataSource internal constructor(
     private val messageDraftDAO: MessageDraftDAO,
     private val clientDAO: ClientDAO,
     private val clientApi: ClientApi,
-    private val conversationMetaDataDAO: ConversationMetaDataDAO,
     private val idMapper: IdMapper = MapperProvider.idMapper(),
     private val conversationMapper: ConversationMapper = MapperProvider.conversationMapper(selfUserId),
     private val memberMapper: MemberMapper = MapperProvider.memberMapper(),
@@ -672,7 +665,7 @@ internal class ConversationDataSource internal constructor(
         groupState: GroupState
     ): Either<StorageFailure, List<Conversation>> =
         wrapStorageRequest {
-            conversationDAO.getConversationsByGroupState(conversationMapper.toDAOGroupState(groupState))
+            conversationDAO.getConversationsByGroupState(groupState.toDao())
                 .map(conversationMapper::fromDaoModel)
         }
 
@@ -1012,19 +1005,6 @@ internal class ConversationDataSource internal constructor(
             channelAddPermission = ChannelAddPermissionDTO(channelAddPermission.toApi())
         )
     }
-
-    override suspend fun isInformedAboutDegradedMLSVerification(conversationId: ConversationId): Either<StorageFailure, Boolean> =
-        wrapStorageRequest {
-            conversationMetaDataDAO.isInformedAboutDegradedMLSVerification(conversationId.toDao())
-        }
-
-    override suspend fun setInformedAboutDegradedMLSVerificationFlag(
-        conversationId: ConversationId,
-        isInformed: Boolean
-    ): Either<StorageFailure, Unit> =
-        wrapStorageRequest {
-            conversationMetaDataDAO.setInformedAboutDegradedMLSVerificationFlag(conversationId.toDao(), isInformed)
-        }
 
     override suspend fun getGroupConversationsWithMembersWithBothDomains(
         firstDomain: String,

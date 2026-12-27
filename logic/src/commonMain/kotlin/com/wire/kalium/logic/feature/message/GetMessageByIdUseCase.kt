@@ -31,7 +31,6 @@ import kotlinx.coroutines.withContext
 /**
  * Provides a way to get a full message using its [ConversationId] and message ID coordinates.
  */
-// todo(interface). extract interface for use case
 public class GetMessageByIdUseCase internal constructor(
     private val messageRepository: MessageRepository,
     private val dispatchers: KaliumDispatcher = KaliumDispatcherImpl

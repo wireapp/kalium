@@ -23,6 +23,7 @@ import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.network.api.model.MLSErrorResponse
 import com.wire.kalium.network.exceptions.KaliumException
 import com.wire.kalium.network.exceptions.isMissingLegalHoldConsent
+import com.wire.kalium.network.utils.obfuscateUrls
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -154,7 +155,7 @@ sealed class NetworkFailure : CoreFailure {
         val rootCause: Throwable get() = kaliumException
 
         override fun toString(): String {
-            return "ServerMiscommunication(cause = $rootCause)"
+            return obfuscateUrls("ServerMiscommunication(cause = $rootCause)")
         }
 
     }

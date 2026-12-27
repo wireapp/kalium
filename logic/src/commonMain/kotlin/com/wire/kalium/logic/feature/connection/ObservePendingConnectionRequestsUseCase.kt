@@ -39,11 +39,6 @@ internal typealias ObserveConnectionListUseCase = ObservePendingConnectionReques
  * @see ConnectionState
  */
 public fun interface ObservePendingConnectionRequestsUseCase {
-    /**
-     * Use case [ObservePendingConnectionRequestsUseCase] operation
-     *
-     * @return a [Flow] with a list of [ConversationDetails] containing all current connections
-     */
     public suspend operator fun invoke(): Flow<List<ConversationDetails.Connection>>
 }
 

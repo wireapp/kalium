@@ -27,7 +27,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-@Suppress("TooGenericExceptionCaught")
 internal class EndCallOnMLSResetUseCaseImpl(
     private val callManager: Lazy<CallManager>,
     private val callRepository: CallRepository,

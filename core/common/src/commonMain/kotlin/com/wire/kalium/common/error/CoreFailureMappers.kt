@@ -32,6 +32,7 @@ import com.wire.kalium.network.exceptions.KaliumException
 import com.wire.kalium.network.exceptions.MLSError
 import com.wire.kalium.network.exceptions.isPlatformProxyFailure
 import com.wire.kalium.network.utils.NetworkResponse
+import com.wire.kalium.network.utils.obfuscateUrls
 import kotlinx.io.IOException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
@@ -47,7 +48,7 @@ inline fun <T : Any> wrapApiRequest(networkCall: () -> NetworkResponse<T>): Eith
     when (val result = networkCall()) {
         is NetworkResponse.Success -> Either.Right(result.value)
         is NetworkResponse.Error -> {
-            kaliumLogger.e(result.kException.stackTraceToString())
+            kaliumLogger.e(obfuscateUrls(result.kException.stackTraceToString()))
             val exception = result.kException
             when {
                 exception is FederationError -> {
