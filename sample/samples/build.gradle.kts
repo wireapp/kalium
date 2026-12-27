@@ -16,7 +16,6 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
 
-@Suppress("DSL_SCOPE_VIOLATION")
 plugins {
     id(libs.plugins.kalium.library.get().pluginId)
 }
@@ -32,9 +31,6 @@ kotlin {
         val commonMain by getting {
             dependencies {
                 implementation(projects.domain.backup)
-                implementation(projects.core.cryptography)
-                implementation(projects.data.protobuf)
-                implementation(projects.core.logger)
 
                 implementation(libs.coroutines.core)
                 implementation(libs.okio.core)
@@ -43,26 +39,17 @@ kotlin {
 
         val nonJsMain by creating {
             dependsOn(commonMain)
-            dependencies {
-                implementation(projects.data.network)
-                implementation(projects.data.persistence)
-            }
         }
 
         val jvmMain by getting {
             dependsOn(nonJsMain)
             dependencies {
                 implementation(projects.logic)
-                implementation(projects.domain.calling)
             }
         }
 
         val androidMain by getting {
             dependsOn(nonJsMain)
-            dependencies {
-                implementation(projects.logic)
-                implementation(projects.domain.calling)
-            }
         }
 
         val appleMain by getting {

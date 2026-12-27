@@ -72,7 +72,6 @@ ACCEPTED_SPDX_LICENSES = frozenset([
     "GPL-3.0-or-later",
     "ISC",
     "MIT",
-    "Unicode-DFS-2016",
     "Zlib"
 ])
 
@@ -159,63 +158,23 @@ POM_NAME_SYNONYMS = {
     # MIT
     "mit": "MIT",
     "mit license": "MIT",
-    # BSD family — "BSD License" alone is intentionally NOT mapped (ambiguous
+    # BSD — "BSD License" alone is intentionally NOT mapped (ambiguous
     # between 2-clause and 3-clause; surface to manual review).
-    "bsd 2-clause": "BSD-2-Clause",
-    "bsd-2-clause": "BSD-2-Clause",
-    "bsd 2-clause license": "BSD-2-Clause",
     "bsd 3-clause": "BSD-3-Clause",
     "bsd-3-clause": "BSD-3-Clause",
     "bsd 3-clause license": "BSD-3-Clause",
     "new bsd license": "BSD-3-Clause",
     "modified bsd license": "BSD-3-Clause",
-    # GPL / LGPL
-    "gpl-2.0": "GPL-2.0-only",
-    "gpl-2.0-or-later": "GPL-2.0-or-later",
+    # GPL
     "gpl-3.0": "GPL-3.0-only",
     "gpl-3.0-or-later": "GPL-3.0-or-later",
-    "lgpl-2.1": "LGPL-2.1-only",
-    "lgpl-2.1-or-later": "LGPL-2.1-or-later",
-    "lgpl-3.0": "LGPL-3.0-only",
-    "lgpl-3.0-or-later": "LGPL-3.0-or-later",
-    "gnu lesser general public license, version 2.1": "LGPL-2.1-only",
-    "gnu lesser general public license v2.1": "LGPL-2.1-only",
-    "gnu general public license v2.0": "GPL-2.0-only",
     "gnu general public license v3.0": "GPL-3.0-only",
     # Eclipse
-    "epl 1.0": "EPL-1.0",
-    "epl 2.0": "EPL-2.0",
-    "epl-1.0": "EPL-1.0",
-    "epl-2.0": "EPL-2.0",
-    "eclipse public license 1.0": "EPL-1.0",
-    "eclipse public license 2.0": "EPL-2.0",
-    "eclipse public license - v 1.0": "EPL-1.0",
-    "eclipse public license - v 2.0": "EPL-2.0",
     "eclipse distribution license - v 1.0": "BSD-3-Clause",
-    # Mozilla
-    "mpl 1.1": "MPL-1.1",
-    "mpl 2.0": "MPL-2.0",
-    "mozilla public license 1.1": "MPL-1.1",
-    "mozilla public license 2.0": "MPL-2.0",
-    "mozilla public license, version 2.0": "MPL-2.0",
-    # CDDL
-    "cddl": "CDDL-1.0",
-    "cddl 1.0": "CDDL-1.0",
-    "cddl 1.1": "CDDL-1.1",
-    "common development and distribution license 1.0": "CDDL-1.0",
-    # ISC / CC0 / Unlicense / Boost
+    # ISC
     "isc": "ISC",
     "isc license": "ISC",
-    "cc0": "CC0-1.0",
-    "cc0 1.0 universal": "CC0-1.0",
-    "creative commons zero": "CC0-1.0",
-    "the unlicense": "Unlicense",
-    "unlicense": "Unlicense",
-    "boost software license": "BSL-1.0",
-    "boost software license 1.0": "BSL-1.0",
-    "bsl-1.0": "BSL-1.0",
     # Misc that frequently appear
-    "wtfpl": "WTFPL",
     "zlib": "Zlib",
     "zlib/libpng license": "Zlib",
 }

@@ -20,7 +20,6 @@ import org.jetbrains.kotlin.gradle.plugin.mpp.apple.XCFramework
  */
 plugins {
     alias(libs.plugins.kotlin.serialization)
-    alias(libs.plugins.ksp)
     id(libs.plugins.kalium.library.get().pluginId)
     alias(libs.plugins.skie)
 }
@@ -113,21 +112,6 @@ kotlin {
             dependsOn(nonJsTest)
         }
 
-        val iosArm64Main by getting {
-            dependencies {
-                implementation(libs.pbandk.runtime.iosArm64)
-            }
-        }
-        val iosSimulatorArm64Main by getting {
-            dependencies {
-                implementation(libs.pbandk.runtime.iosSimulatorArm64)
-            }
-        }
-        val macosArm64Main by getting {
-            dependencies {
-                implementation(libs.pbandk.runtime.macArm64)
-            }
-        }
         val jsMain by getting {
             dependencies {
                 implementation(npm("jszip", "3.10.1"))

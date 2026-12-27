@@ -16,12 +16,10 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
 
-@Suppress("DSL_SCOPE_VIOLATION")
 plugins {
     alias(libs.plugins.kotlin.serialization)
     id(libs.plugins.sqldelight.get().pluginId)
     id(libs.plugins.kalium.library.get().pluginId)
-    alias(libs.plugins.ksp)
     alias(libs.plugins.mokkery)
 }
 

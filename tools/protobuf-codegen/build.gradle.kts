@@ -20,7 +20,6 @@ import com.google.protobuf.gradle.GenerateProtoTask
 import com.google.protobuf.gradle.id
 import com.google.protobuf.gradle.remove
 
-@Suppress("DSL_SCOPE_VIOLATION")
 plugins {
     kotlin("jvm")
     id(libs.plugins.protobuf.get().pluginId)

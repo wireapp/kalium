@@ -70,17 +70,3 @@ Run help from the built CLI to see the current command list:
 ```bash
 java -Djava.library.path=./native/libs -jar sample/cli/build/libs/<cli-jar>.jar login --help
 ```
-
-Current command set:
-
-```text
-create-group
-listen-group
-delete-client
-add-member
-remove-member
-console
-refill-key-packages
-mark-as-read
-update-supported-protocols
-```
