@@ -44,9 +44,9 @@ import com.wire.kalium.cells.domain.CellUsersRepository
 import com.wire.kalium.cells.domain.CellsApi
 import com.wire.kalium.cells.domain.CellsRepository
 import com.wire.kalium.cells.domain.MessageAttachmentDraftRepository
-import com.wire.kalium.cells.domain.NodeServiceBuilder
 import com.wire.kalium.cells.domain.SelfTeamIdProvider
 import com.wire.kalium.cells.domain.SelfTeamIdProviderImpl
+import com.wire.kalium.cells.domain.createNodeServiceApi
 import com.wire.kalium.cells.domain.usecase.AddAttachmentDraftUseCase
 import com.wire.kalium.cells.domain.usecase.AddAttachmentDraftUseCaseImpl
 import com.wire.kalium.cells.domain.usecase.CheckCellNodeAvailabilityUseCase
@@ -242,10 +242,7 @@ public class CellsScope(
 
         // Lock to ensure only one coroutine initializes
         return nodeServiceApiMutex.withLock {
-            _nodeServiceApi ?: NodeServiceBuilder
-                .withHttpClient(cellsClient)
-                .withCredentials(cellsCredentialsProvider)
-                .build()
+            _nodeServiceApi ?: createNodeServiceApi(cellsClient, cellsCredentialsProvider)
                 .also { _nodeServiceApi = it }
         }
     }
