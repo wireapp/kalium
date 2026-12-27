@@ -198,11 +198,9 @@ fi
 # binaries, original archives already unpacked by extractcode, opaque media,
 # debug source maps, or build-time metadata covered by sibling files.
 #
-# Deleting outright (instead of passing them to scancode via --ignore) is what
-# moves the needle: scancode still walks the full tree and runs libmagic on
-# every file before --ignore takes effect, so on a 478k-file artifact tree the
-# pre-scan inventory alone is non-trivial. Pruning shrinks the tree on disk so
-# scancode's traversal is also cheap.
+# Deleting outright (instead of passing them to scancode via --ignore) matters:
+# scancode walks the full tree and runs libmagic on every file before --ignore
+# takes effect.
 #
 # Verified against a full scan that the deletions below do NOT eliminate any
 # unique (package, license) pair — every package's attribution remains
@@ -211,9 +209,7 @@ fi
 PRUNE_PATTERNS=(
     # JVM / Kotlin / Android compiled bytecode
     '*.class' '*.dex' '*.kotlin_module' '*.kotlin_builtins' '*.kotlin_metadata'
-    # Kotlin/Native compiled metadata inside .klib-extract/*/linkdata trees —
-    # dominant share of the scan queue (~80k files in a full Kalium build),
-    # all opaque binary blobs with no readable licence text.
+    # Kotlin/Native compiled metadata inside .klib-extract/*/linkdata trees
     '*.knm' '*.knt' '*.knd' '*.knf' '*.knb'
     # Compiled native libraries and object files
     '*.so' '*.dylib' '*.dll' '*.jnilib' '*.o' '*.a' '*.obj' '*.lib' '*.wasm'
@@ -266,14 +262,8 @@ SCANCODE_ARGS=(
     --processes "$SCANCODE_PROCESSES"
     --json-pp "$OUTPUT_DIR/scan.json"
     --spdx-tv "$OUTPUT_DIR/scan.spdx"
+    --cyclonedx "$OUTPUT_DIR/scan.cdx.json"
 )
-# --cyclonedx is available in ScanCode-Toolkit >= 32; if not present, emit a
-# warning and continue rather than fail the whole run.
-if scancode --help 2>&1 | grep -q -- '--cyclonedx'; then
-    SCANCODE_ARGS+=(--cyclonedx "$OUTPUT_DIR/scan.cdx.json")
-else
-    echo "WARN: installed scancode lacks --cyclonedx; converting JSON afterwards (or skip)." >&2
-fi
 
 scancode "${SCANCODE_ARGS[@]}" "$ARTIFACTS_DIR"
 
@@ -339,13 +329,6 @@ fi
 # the punch list for the customer THIRD-PARTY-NOTICE.md — every entry needs
 # a manual fallback (POM <licenses>, upstream repo, etc.) before the
 # deliverable is complete.
-#
-# Dedup matters here: the same third-party jar (e.g. kotlin-stdlib-2.3.20.jar)
-# is resolved by every Kalium module that uses Kotlin and therefore appears
-# under many per-module paths in build/sbom/artifacts/. We collapse those to
-# one entry per unique package — basename for *-extract dirs, name (or
-# @scope/name) for npm packages, and a single "native/avs" entry for the
-# prebuilt AVS blob.
 echo
 echo "==> Auditing for LICENSE/NOTICE/COPYING files in each unique third-party package"
 if [[ -d "$ARTIFACTS_DIR" ]]; then
@@ -355,55 +338,30 @@ else
     echo "  Skipped (no $ARTIFACTS_DIR on disk)"
 fi
 
-# POM-derived license metadata. Every Maven POM materialised by Sbom.kt is
-# parsed for its <licenses> block — the authoritative SPDX-equivalent source
-# for license name + URL per package. This fills the gap for packages that
-# don't bundle a LICENSE file in their jar/aar/klib and is the structured
-# feedstock for the eventual customer THIRD-PARTY-NOTICE.md.
-echo
-echo "==> Parsing POM <licenses> metadata"
+# Both steps below need the PyYAML and licensedcode modules from .venv, which a
+# --skip-scan run does not set up.
+VENV_PY=".venv/bin/python3"
 POMS_DIR="$OUTPUT_DIR/poms"
-# Prefer the venv python — it has PyYAML installed transitively via
-# scancode-toolkit, which the override-loader needs. Fall back to a bare
-# python3 only if a yaml module is importable there too, otherwise skip
-# (rather than dying mid-pipeline on `import yaml`).
-POM_PY=""
-if [[ -x .venv/bin/python3 ]] && .venv/bin/python3 -c 'import yaml' 2>/dev/null; then
-    POM_PY=".venv/bin/python3"
-elif command -v python3 >/dev/null 2>&1 && python3 -c 'import yaml' 2>/dev/null; then
-    POM_PY="python3"
-fi
-if [[ ! -d "$POMS_DIR" ]]; then
-    echo "  Skipped (no $POMS_DIR — run Gradle artifact collection to materialise POMs)"
-elif [[ -z "$POM_PY" ]]; then
-    echo "  Skipped (no python3 with PyYAML available — run the full pipeline once to provision .venv)"
+if [[ ! -x "$VENV_PY" ]]; then
+    echo
+    echo "==> Skipping POM metadata and THIRD-PARTY-NOTICE.md (no $VENV_PY — run the full pipeline once)"
 else
-    POM_TSV="$OUTPUT_DIR/scan-pom-licenses.tsv"
-    POM_NOLIC="$OUTPUT_DIR/scan-pom-no-licenses.txt"
-    OVERRIDE_YAML="scripts/sbom-license-overrides.yaml"
-    "$POM_PY" scripts/parse-pom-licenses.py "$POMS_DIR" "$POM_TSV" "$POM_NOLIC" "$OVERRIDE_YAML"
-fi
+    echo
+    echo "==> Parsing POM <licenses> metadata"
+    if [[ ! -d "$POMS_DIR" ]]; then
+        echo "  Skipped (no $POMS_DIR — run Gradle artifact collection to materialise POMs)"
+    else
+        "$VENV_PY" scripts/parse-pom-licenses.py "$POMS_DIR" "$OUTPUT_DIR/scan-pom-licenses.tsv" \
+            "$OUTPUT_DIR/scan-pom-no-licenses.txt" scripts/sbom-license-overrides.yaml
+    fi
 
-# Customer-facing THIRD-PARTY-NOTICE.md. Concatenates per-package verbatim
-# LICENSE/NOTICE text from scan-license-files-found.txt and appends canonical
-# SPDX license text for every license referenced by the POM metadata. Long-tail
-# coverage comes for free: the appendix pulls from ScanCode-Toolkit's bundled
-# licensedcode database (~2000 licenses) so new dependencies with exotic
-# licenses don't need a code change.
-echo
-echo "==> Generating THIRD-PARTY-NOTICE.md"
-NOTICE_PY=""
-if [[ -x .venv/bin/python3 ]]; then
-    NOTICE_PY=".venv/bin/python3"
-fi
-if [[ -z "$NOTICE_PY" ]]; then
-    echo "  Skipped (no .venv/bin/python3 — run the full pipeline once to install scancode)"
-elif ! "$NOTICE_PY" -c 'from licensedcode.cache import get_licenses_db' 2>/dev/null; then
-    echo "  Skipped (scancode not importable from .venv — try 'pip install scancode-toolkit')"
-elif [[ ! -f "$OUTPUT_DIR/scan-pom-licenses.tsv" || ! -f "$OUTPUT_DIR/scan-license-files-found.txt" ]]; then
-    echo "  Skipped (missing upstream outputs in $OUTPUT_DIR — run earlier steps first)"
-else
-    "$NOTICE_PY" scripts/generate-third-party-notice.py "$OUTPUT_DIR" THIRD-PARTY-NOTICE.md
+    echo
+    echo "==> Generating THIRD-PARTY-NOTICE.md"
+    if [[ ! -f "$OUTPUT_DIR/scan-pom-licenses.tsv" || ! -f "$OUTPUT_DIR/scan-license-files-found.txt" ]]; then
+        echo "  Skipped (missing upstream outputs in $OUTPUT_DIR — run earlier steps first)"
+    else
+        "$VENV_PY" scripts/generate-third-party-notice.py "$OUTPUT_DIR" THIRD-PARTY-NOTICE.md
+    fi
 fi
 
 # Customer SBOM bundle: pack the four canonical deliverable files into a

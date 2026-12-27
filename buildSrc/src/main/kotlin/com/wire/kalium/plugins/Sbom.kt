@@ -28,10 +28,7 @@ import org.gradle.kotlin.dsl.register
 import org.gradle.maven.MavenModule
 import org.gradle.maven.MavenPomArtifact
 
-// Paths/names that are NOT part of the licensed Kalium deliverable.
-// This is intentionally separate from `excludedFromCoverage` in the root build script —
-// that list also contains removed modules (android, monkeys, testservice) and is keyed
-// by simple project name, which collides across the :sample / :tools / :test trees.
+// Paths that are NOT part of the licensed Kalium deliverable.
 private val SBOM_EXCLUDED_PATH_PREFIXES = listOf("sample/", "test/", "tools/")
 private val SBOM_EXCLUDED_PROJECT_PATHS = setOf("data/persistence-test")
 
@@ -82,10 +79,6 @@ private fun bucketFor(configName: String): String = when {
  * prebuilt AVS native libraries) into `build/sbom/artifacts/`. This output is the
  * input to `extractcode` + `scancode` (see `scripts/generate-sbom.sh`) for producing
  * the customer-facing file-level license/notice report.
- *
- * Must be called on the root project. Per-module copy tasks are registered lazily
- * inside `afterEvaluate` once each subproject's KMP targets and configurations are
- * known.
  */
 fun Project.registerSbomCollectionTasks() {
     require(this == rootProject) {
@@ -101,18 +94,11 @@ fun Project.registerSbomCollectionTasks() {
     }
 
     subprojects.filter { it.isInSbomScope() }.forEach { sub ->
-        // Nested afterEvaluate: the outer block fires after the subproject's
-        // own evaluation; the inner block is enqueued at that point and runs
-        // AFTER any other afterEvaluate blocks the KMP plugin registered
-        // during the subproject's main evaluation. The Apple target
-        // configurations (e.g. iosArm64MainResolvableDependenciesMetadata) are
-        // created inside one of those KMP afterEvaluate callbacks, so a single
-        // afterEvaluate registered at apply-time runs too early and findByName
-        // returns null. Two levels of afterEvaluate let our work land last.
+        // The KMP plugin creates the Apple target configurations in its own afterEvaluate.
+        // The nested afterEvaluate runs after that one, so findByName can see them.
         sub.afterEvaluate {
             sub.afterEvaluate {
                 SBOM_TARGET_CONFIG_NAMES.forEach { configName ->
-                    // findByName forces realization of lazy KMP target configurations.
                     // null means this module simply doesn't declare that target.
                     val cfg = configurations.findByName(configName) ?: return@forEach
                     if (!cfg.isCanBeResolved) return@forEach

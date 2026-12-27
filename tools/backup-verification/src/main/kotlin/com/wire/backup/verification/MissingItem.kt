@@ -19,7 +19,6 @@ package com.wire.backup.verification
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -29,61 +28,30 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.wire.backup.data.BackupConversation
-import com.wire.backup.data.BackupMessage
-import com.wire.backup.data.BackupUser
 
 @Composable
 fun MissingItemsTab(result: CompleteBackupComparisonResult.Success) = LazyColumn {
     item { Text("Conversations", fontSize = 20.sp, modifier = Modifier.padding(vertical = 8.dp)) }
     items(result.conversations.missingItems) { conversation ->
-        MissingConversationRow(conversation)
+        MissingRow("conversation", conversation, compareAcrossSources(conversation.presentIn))
     }
     item { Text("Users", fontSize = 20.sp, modifier = Modifier.padding(vertical = 8.dp)) }
     items(result.users.missingItems) { user ->
-        MissingUserRow(user)
+        MissingRow("user", user, compareAcrossSources(user.presentIn))
     }
     item { Text("Messages", fontSize = 20.sp, modifier = Modifier.padding(vertical = 8.dp)) }
     items(result.messages.missingItems) { message ->
-        MissingMessageRow(message)
+        MissingRow("message", message, compareAcrossSources(message.presentIn))
     }
 }
 
 @Composable
-fun MissingConversationRow(
-    item: Comparator.ItemMissing<BackupConversation>,
-) {
+private fun MissingRow(label: String, item: Comparator.ItemMissing<*>, comparison: Node) {
     Column {
-        Text("Missing conversation: ${item.itemId}")
+        Text("Missing $label: ${item.itemId}")
         Text("Missing from: ${item.missingFrom.joinToString { it.id }}")
         Text("Present in other sources: ${item.presentIn.keys.joinToString { it.id }}")
-        DiffItem(compareConversationAcrossSources(item.presentIn))
-    }
-    Spacer(Modifier.size(8.dp))
-}
-
-@Composable
-fun MissingMessageRow(
-    item: Comparator.ItemMissing<BackupMessage>,
-) {
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Text("Missing message: ${item.itemId}")
-        Text("Missing from: ${item.missingFrom.joinToString { it.id }}")
-        Text("Present in other sources: ${item.presentIn.keys.joinToString { it.id }}")
-        DiffItem(compareMessageAcrossSources(item.presentIn))
-    }
-    Spacer(Modifier.size(8.dp))
-}
-
-@Composable
-fun MissingUserRow(
-    item: Comparator.ItemMissing<BackupUser>,
-) {
-    Column {
-        Text("Missing user: ${item.itemId}")
-        Text("Missing from: ${item.missingFrom.joinToString { it.id }}")
-        Text("Present in other sources: ${item.presentIn.keys.joinToString { it.id }}")
-        DiffItem(compareUserAcrossSources(item.presentIn))
+        DiffItem(comparison)
     }
     Spacer(Modifier.size(8.dp))
 }

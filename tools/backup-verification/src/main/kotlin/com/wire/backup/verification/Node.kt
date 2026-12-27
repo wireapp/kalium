@@ -17,9 +17,6 @@
  */
 package com.wire.backup.verification
 
-import com.wire.backup.data.BackupConversation
-import com.wire.backup.data.BackupMessage
-import com.wire.backup.data.BackupUser
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -36,22 +33,7 @@ data class Node(
     val hasDisplayableTextValue = textValue.isNotEmpty()
 }
 
-fun buildTree(backupMessage: BackupMessage, sourceId: BackupId): Node {
-    val jsonElement = Json.encodeToJsonElement(backupMessage)
-    return jsonElementToNodeValue(jsonElement, sourceId = sourceId)
-}
-
-fun buildTree(backupUser: BackupUser, sourceId: BackupId): Node {
-    val jsonElement = Json.encodeToJsonElement(backupUser)
-    return jsonElementToNodeValue(jsonElement, sourceId = sourceId)
-}
-
-fun buildTree(backupConversation: BackupConversation, sourceId: BackupId): Node {
-    val jsonElement = Json.encodeToJsonElement(backupConversation)
-    return jsonElementToNodeValue(jsonElement, sourceId = sourceId)
-}
-
-private fun jsonElementToNodeValue(
+internal fun jsonElementToNodeValue(
     element: JsonElement,
     key: String = "",
     sourceId: BackupId
@@ -88,26 +70,10 @@ private fun jsonElementToNodeValue(
     }
 }
 
-fun compareMessageAcrossSources(
-    data: Map<BackupId, BackupMessage>
-): Node {
-    val trees = data.mapValues { (sourceId, message) -> buildTree(message, sourceId) }.toMap()
-    return buildMergedTree(trees)
-}
-
-fun compareUserAcrossSources(
-    data: Map<BackupId, BackupUser>
-): Node {
-    val trees = data.mapValues { (sourceId, user) -> buildTree(user, sourceId) }.toMap()
-    return buildMergedTree(trees)
-}
-
-fun compareConversationAcrossSources(
-    data: Map<BackupId, BackupConversation>
-): Node {
-    val trees = data.mapValues { (sourceId, conversation) -> buildTree(conversation, sourceId) }.toMap()
-    return buildMergedTree(trees)
-}
+internal inline fun <reified T> compareAcrossSources(data: Map<BackupId, T>): Node =
+    buildMergedTree(
+        data.mapValues { (sourceId, item) -> jsonElementToNodeValue(Json.encodeToJsonElement(item), sourceId = sourceId) }
+    )
 
 private fun markAllNodesAsAgreed(node: Node): Node {
     return Node(
@@ -118,7 +84,7 @@ private fun markAllNodesAsAgreed(node: Node): Node {
     )
 }
 
-private fun buildMergedTree(trees: Map<BackupId, Node>): Node = when (trees.size) {
+internal fun buildMergedTree(trees: Map<BackupId, Node>): Node = when (trees.size) {
     0 -> Node()
     1 -> markAllNodesAsAgreed(trees.values.first())
     else -> {

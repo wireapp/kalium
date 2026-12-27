@@ -1,16 +1,7 @@
-"""Shared loaders/helpers for SBOM override metadata.
+"""Loader and stale-entry report for scripts/sbom-license-overrides.yaml, shared
+by parse-pom-licenses.py and generate-third-party-notice.py. The YAML header
+documents the schema."""
 
-The override YAML (scripts/sbom-license-overrides.yaml) feeds two consumers:
-
-  - parse-pom-licenses.py uses license_names/license_urls for Maven
-    coordinates when emitting scan-pom-licenses.tsv;
-  - generate-third-party-notice.py additionally uses notes and license_text,
-    and consumes both Maven (groupId/artifactId) and npm (groupId='npm') rows.
-
-Loading and stale-entry reporting live here so a schema change touches one file.
-"""
-
-import os
 import sys
 
 import yaml
@@ -20,18 +11,14 @@ def load_overrides(path):
     """Read sbom-license-overrides.yaml into
     {gid:aid: {names, urls, notes, license_text}}.
 
-    Missing/malformed file is non-fatal — returns {} after a warning so a
-    fresh checkout without overrides still runs.
+    A missing or malformed file is fatal: without the overrides the notice
+    would be wrong.
     """
-    table = {}
-    if not path or not os.path.isfile(path):
-        print(f'  WARN: override table {path} not found; no overrides applied')
-        return table
     with open(path) as f:
-        data = yaml.safe_load(f) or []
+        data = yaml.safe_load(f)
     if not isinstance(data, list):
-        print(f'  WARN: {path} did not parse to a list of entries; no overrides applied')
-        return table
+        sys.exit(f'ERROR: {path} did not parse to a list of entries')
+    table = {}
     for entry in data:
         if not isinstance(entry, dict):
             continue

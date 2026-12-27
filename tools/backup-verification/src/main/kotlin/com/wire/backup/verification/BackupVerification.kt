@@ -22,6 +22,7 @@ import com.wire.backup.data.BackupMessage
 import com.wire.backup.data.BackupUser
 import com.wire.backup.ingest.BackupImportResult
 import com.wire.backup.ingest.BackupPeekResult
+import com.wire.backup.ingest.ImportDataPager
 import com.wire.backup.ingest.ImportResultPager
 import com.wire.backup.ingest.MPBackupImporter
 import kotlinx.coroutines.Dispatchers
@@ -80,34 +81,14 @@ suspend fun peekBackupFiles(backupFiles: List<File>): Map<File, BackupPeekResult
 }
 
 class BackupImport(val backupId: BackupId, private val importResult: ImportResultPager) {
-    val allMessages: List<BackupMessage> by lazy {
-        val pager = importResult.messagesPager
-        val content = mutableListOf<BackupMessage>()
-        while (pager.hasMorePages()) {
-            val currentPage = pager.nextPage()
-            content.addAll(currentPage)
-        }
-        content
-    }
+    val allMessages: List<BackupMessage> by lazy { readAll(importResult.messagesPager) }
+    val allConversations: List<BackupConversation> by lazy { readAll(importResult.conversationsPager) }
+    val allUsers: List<BackupUser> by lazy { readAll(importResult.usersPager) }
 
-    val allConversations: List<BackupConversation> by lazy {
-        val pager = importResult.conversationsPager
-        val content = mutableListOf<BackupConversation>()
+    private fun <T> readAll(pager: ImportDataPager<T>): List<T> = buildList {
         while (pager.hasMorePages()) {
-            val currentPage = pager.nextPage()
-            content.addAll(currentPage)
+            addAll(pager.nextPage())
         }
-        content
-    }
-
-    val allUsers: List<BackupUser> by lazy {
-        val pager = importResult.usersPager
-        val content = mutableListOf<BackupUser>()
-        while (pager.hasMorePages()) {
-            val currentPage = pager.nextPage()
-            content.addAll(currentPage)
-        }
-        content
     }
 }
 

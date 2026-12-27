@@ -139,8 +139,6 @@ jobs:
 
       - name: Setup Java and Gradle
         uses: ./.github/actions/setup-java-gradle
-        with:
-          enable-kvm: true
 
       - name: Run Android unit tests
         env:
@@ -168,22 +166,12 @@ jobs:
 
       - name: Setup Java and Gradle
         uses: ./.github/actions/setup-java-gradle
+        with:
+          enable-kvm: true
 
       - name: Build the samples
         run: |
           ./gradlew :sample:samples:compileAndroidDeviceTestSources
-
-      - name: Get AVD info
-        uses: ./.github/actions/get-avd-info
-        id: avd-info
-        with:
-          api-level: ${{ matrix.api-level }}
-
-      - name: Enable KVM group perms
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
 
       - name: Android Instrumentation Tests
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
@@ -192,8 +180,8 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         with:
           api-level: ${{ matrix.api-level }}
-          arch: ${{ steps.avd-info.outputs.arch }}
-          target: ${{ steps.avd-info.outputs.target }}
+          arch: x86_64
+          target: default
           cores: 4
           ram-size: 4096M
           heap-size: 2048M
