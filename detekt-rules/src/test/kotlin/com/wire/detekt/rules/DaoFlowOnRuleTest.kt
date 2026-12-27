@@ -12,20 +12,22 @@ import kotlin.test.assertTrue
 class DaoFlowOnRuleTest(private val env: KotlinCoreEnvironment) {
 
     @Test
-    fun `reports when asFlow is used without flowOn in DAOImpl`() {
-        val code = """
-            class MessageDAOImpl {
-                fun observeMessages() {
-                    return queries.selectAll()
-                        .asFlow()
-                        .mapToList()
+    fun `reports when asFlow is used without flowOn in DAO classes`() {
+        listOf("MessageDAOImpl", "MessageDAO", "MessageDao", "MessageDaoImpl").forEach { className ->
+            val code = """
+                class $className {
+                    fun observeMessages() {
+                        return queries.selectAll()
+                            .asFlow()
+                            .mapToList()
+                    }
                 }
-            }
-        """.trimIndent()
+            """.trimIndent()
 
-        val findings = DaoFlowOnRule(Config.empty).compileAndLintWithContext(env, code)
-        assertEquals(1, findings.size)
-        assertTrue(findings[0].message.contains("must be followed by"))
+            val findings = DaoFlowOnRule(Config.empty).compileAndLintWithContext(env, code)
+            assertEquals(1, findings.size, className)
+            assertTrue(findings[0].message.contains("must be followed by"), className)
+        }
     }
 
     @Test
@@ -91,57 +93,6 @@ class DaoFlowOnRuleTest(private val env: KotlinCoreEnvironment) {
 
         val findings = DaoFlowOnRule(Config.empty).compileAndLintWithContext(env, code)
         assertTrue(findings.isEmpty())
-    }
-
-    @Test
-    fun `reports when asFlow is used without flowOn in DAO class`() {
-        val code = """
-            class MessageDAO {
-                fun observeMessages() {
-                    return queries.selectAll()
-                        .asFlow()
-                        .mapToList()
-                }
-            }
-        """.trimIndent()
-
-        val findings = DaoFlowOnRule(Config.empty).compileAndLintWithContext(env, code)
-        assertEquals(1, findings.size)
-        assertTrue(findings[0].message.contains("must be followed by"))
-    }
-
-    @Test
-    fun `reports when asFlow is used without flowOn in Dao class`() {
-        val code = """
-            class MessageDao {
-                fun observeMessages() {
-                    return queries.selectAll()
-                        .asFlow()
-                        .mapToList()
-                }
-            }
-        """.trimIndent()
-
-        val findings = DaoFlowOnRule(Config.empty).compileAndLintWithContext(env, code)
-        assertEquals(1, findings.size)
-        assertTrue(findings[0].message.contains("must be followed by"))
-    }
-
-    @Test
-    fun `reports when asFlow is used without flowOn in DaoImpl class`() {
-        val code = """
-            class MessageDaoImpl {
-                fun observeMessages() {
-                    return queries.selectAll()
-                        .asFlow()
-                        .mapToList()
-                }
-            }
-        """.trimIndent()
-
-        val findings = DaoFlowOnRule(Config.empty).compileAndLintWithContext(env, code)
-        assertEquals(1, findings.size)
-        assertTrue(findings[0].message.contains("must be followed by"))
     }
 
     @Test

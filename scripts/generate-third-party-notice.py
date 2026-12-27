@@ -15,11 +15,6 @@ For each component the script emits a section with the verbatim LICENSE text
 from the artifact's distribution when available, or a reference to the
 canonical SPDX text in the document's appendix.
 
-Entries in sbom-license-overrides.yaml may also carry a free-form `notes`
-field. When present, the text renders inside the component's section after
-the metadata bullets and before the bundled or canonical license text —
-the slot the user sees when reading the notice top-to-bottom.
-
 Long-tail SPDX coverage: rather than maintaining a hardcoded license-text
 bundle, the appendix is populated from ScanCode-Toolkit's licensedcode
 database (already a dependency of the surrounding generate-sbom.sh pipeline).
@@ -343,6 +338,19 @@ def _read_package_json(path):
         return None
 
 
+def _walk_package_json(tree, skip_workspace_manifests=False):
+    """Yield (directory, parsed package.json) for every readable, non-empty
+    package.json under `tree`."""
+    for root, _dirs, files in os.walk(tree):
+        if skip_workspace_manifests and WORKSPACE_MANIFESTS_SUBDIR in root.split(os.sep):
+            continue
+        if "package.json" not in files:
+            continue
+        pj = _read_package_json(os.path.join(root, "package.json"))
+        if pj:
+            yield root, pj
+
+
 def compute_runtime_closure(artifacts_dir):
     """Compute the runtime-only npm package closure for the customer
     deliverable. Returns the set of package names safe to include;
@@ -372,14 +380,7 @@ def compute_runtime_closure(artifacts_dir):
 
     # Forward dep graph from every non-meta package.json in artifacts/npm/.
     forward = {}
-    for root, dirs, files in os.walk(npm_root):
-        if WORKSPACE_MANIFESTS_SUBDIR in root.split(os.sep):
-            continue
-        if "package.json" not in files:
-            continue
-        pj = _read_package_json(os.path.join(root, "package.json"))
-        if not pj:
-            continue
+    for _root, pj in _walk_package_json(npm_root, skip_workspace_manifests=True):
         name = pj.get("name")
         if not name:
             continue
@@ -387,12 +388,7 @@ def compute_runtime_closure(artifacts_dir):
 
     # Seeds: non-test workspace dependencies.
     seeds = set()
-    for root, _dirs, files in os.walk(manifests_dir):
-        if "package.json" not in files:
-            continue
-        pj = _read_package_json(os.path.join(root, "package.json"))
-        if not pj:
-            continue
+    for _root, pj in _walk_package_json(manifests_dir):
         name = pj.get("name", "")
         if not name or name.endswith("-test"):
             continue
@@ -425,14 +421,7 @@ def discover_npm_packages(artifacts_dir):
     npm_root = os.path.join(artifacts_dir, "npm")
     if not os.path.isdir(npm_root):
         return
-    for root, _dirs, files in os.walk(npm_root):
-        if WORKSPACE_MANIFESTS_SUBDIR in root.split(os.sep):
-            continue
-        if "package.json" not in files:
-            continue
-        pj = _read_package_json(os.path.join(root, "package.json"))
-        if not pj:
-            continue
+    for root, pj in _walk_package_json(npm_root, skip_workspace_manifests=True):
         name = pj.get("name")
         version = pj.get("version")
         if not name or not version:

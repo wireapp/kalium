@@ -18,12 +18,9 @@
 package com.wire.kalium.cli.commands
 
 import com.github.ajalt.clikt.core.CliktCommand
-import com.github.ajalt.clikt.core.PrintMessage
 import com.github.ajalt.clikt.core.requireObject
 import com.github.ajalt.mordant.terminal.Terminal
-import com.github.ajalt.mordant.terminal.prompt
-import com.wire.kalium.cli.listConversations
-import com.wire.kalium.logic.data.conversation.Conversation
+import com.wire.kalium.cli.selectConversation
 import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.message.Message
 import com.wire.kalium.logic.feature.UserSessionScope
@@ -108,16 +105,6 @@ class InteractiveCommand : CliktCommand(name = "interactive") {
         while (!finished) {
             displayConversation(currentConversationId ?: userSession.selectConversation().id)
         }
-    }
-
-    private suspend fun UserSessionScope.selectConversation(): Conversation {
-        syncManager.waitUntilLive()
-        val conversations = listConversations()
-        val selectedConversationIndex =
-            terminal.prompt("Enter conversation index", promptSuffix = ": ")
-                ?.toInt() ?: throw PrintMessage("Index must be an integer")
-
-        return conversations[selectedConversationIndex]
     }
 
     @OptIn(DelicateCoroutinesApi::class)

@@ -24,8 +24,4 @@ object Android {
         const val compile = 36
         const val target = compile
     }
-    object Ndk {
-        const val version = "25.1.8937393"
-        const val cMakeVersion = "3.18.1"
-    }
 }

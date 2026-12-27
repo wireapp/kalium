@@ -18,32 +18,21 @@
 
 package com.wire.kalium.benchmarks.android
 
-import androidx.benchmark.junit4.BenchmarkRule
 import androidx.benchmark.junit4.measureRepeated
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.wire.kalium.benchmarks.fixtures.BenchmarkEntities
-import com.wire.kalium.benchmarks.fixtures.MessageFixture
 import com.wire.kalium.persistence.dao.asset.AssetTransferStatusEntity
 import com.wire.kalium.persistence.dao.message.MessageEntityContent
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Before
-import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
-class AssetStatusBenchmark {
-    @get:Rule
-    val benchmarkRule = BenchmarkRule()
-    @get:Rule
-    val database = BenchmarkDbRule()
-    private val db get() = database.db
-    private val fixture = MessageFixture()
-
+class AssetStatusBenchmark : SeededMessageBenchmark() {
     @Before
-    fun setUp() = runBlocking {
-        fixture.seed(db)
+    fun uploadAssets() = runBlocking {
         BenchmarkEntities.messages(fixture.messageCount)
             .filter { it.content is MessageEntityContent.Asset }
             .forEach { db.messageDAO.updateAssetTransferStatus(AssetTransferStatusEntity.UPLOADED, it.id, it.conversationId) }

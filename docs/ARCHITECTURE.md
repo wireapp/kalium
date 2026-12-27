@@ -30,6 +30,7 @@ Persistence, networking, and model transformation:
 - `:data:network`: Ktor HTTP client, retry logic, authentication, WebSocket APIs
 - `:data:network-model`: request and response DTOs
 - `:data:network-util`: network state and shared network helpers
+- `:data:link-preview-fetch`: fetches preview URLs with public-address and resource limits
 - `:data:persistence`: SQLDelight databases and DAOs
 - `:data:persistence-test`: database test fixtures
 - `:data:data-mappers`: network/persistence/domain mappers
@@ -41,7 +42,8 @@ Data modules depend on core modules.
 
 Feature domains and business workflows:
 
-- `:domain:backup`
+- `:domain:backup`: cross-platform backup format; the legacy Android backup lives in the `androidMain` source sets of `:logic` and
+  `:data:persistence` (`backup.legacy` packages)
 - `:domain:calling`
 - `:domain:calling-notifications`: call notification decisions from AVS's event API, without a running call engine
 - `:domain:cells`

@@ -18,10 +18,8 @@
 
 package com.wire.kalium.benchmarks.android
 
-import androidx.benchmark.junit4.BenchmarkRule
 import androidx.benchmark.junit4.measureRepeated
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.wire.kalium.benchmarks.fixtures.MessageFixture
 import com.wire.kalium.persistence.dao.message.MessageEntity
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.cancelAndJoin
@@ -32,25 +30,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.yield
-import org.junit.Before
-import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
-class ConcurrentMessageBenchmark {
-    @get:Rule
-    val benchmarkRule = BenchmarkRule()
-    @get:Rule
-    val database = BenchmarkDbRule()
-    private val db get() = database.db
-    private val fixture = MessageFixture()
-
-    @Before
-    fun setUp() = runBlocking {
-        fixture.seed(db)
-    }
-
+class ConcurrentMessageBenchmark : SeededMessageBenchmark() {
     @Test
     fun insertMessagesWhileReading() {
         benchmarkRule.measureRepeated {

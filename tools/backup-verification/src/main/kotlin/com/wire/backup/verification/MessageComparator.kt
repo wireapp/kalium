@@ -22,7 +22,7 @@ import com.wire.backup.data.BackupMessage
 import com.wire.backup.data.BackupUser
 import java.io.File
 
-abstract class Comparator<T> {
+object Comparator {
     data class ComparisonResult<T>(
         val equalItems: List<ItemMatch> = emptyList(),
         val missingItems: List<ItemMissing<T>> = emptyList(),
@@ -45,24 +45,17 @@ abstract class Comparator<T> {
         val itemsBySource: Map<BackupId, T>
     )
 
-    protected abstract fun getItemId(item: T): String
+    private fun <T> areAllItemsEqual(items: List<T>): Boolean = items.all { it == items.first() }
 
-    protected abstract fun getAllItems(backupImport: BackupImport): List<T>
-
-    /**
-     * Checks if all items are equal
-     */
-    private fun areAllItemsEqual(items: List<T>): Boolean {
-        if (items.isEmpty()) return true
-        val first = items.first()
-        return items.all { it == first }
-    }
-
-    fun compare(backupImports: List<BackupImport>): ComparisonResult<T> {
+    fun <T> compare(
+        backupImports: List<BackupImport>,
+        itemsOf: (BackupImport) -> List<T>,
+        idOf: (T) -> String
+    ): ComparisonResult<T> {
         val allSources = backupImports.map { it.backupId }
         val allItemIds = backupImports
-            .flatMap { getAllItems(it) }
-            .map { getItemId(it) }
+            .flatMap { itemsOf(it) }
+            .map { idOf(it) }
             .toSet()
 
         val equalItems = mutableListOf<ItemMatch>()
@@ -71,8 +64,8 @@ abstract class Comparator<T> {
 
         for (itemId in allItemIds) {
             val matchingItemsForId = backupImports.associate { import ->
-                import.backupId to getAllItems(import).filter { item ->
-                    getItemId(item) == itemId
+                import.backupId to itemsOf(import).filter { item ->
+                    idOf(item) == itemId
                 }
             }
 
@@ -120,24 +113,6 @@ abstract class Comparator<T> {
     }
 }
 
-class MessageComparator : Comparator<BackupMessage>() {
-    override fun getItemId(item: BackupMessage): String = item.id
-
-    override fun getAllItems(backupImport: BackupImport): List<BackupMessage> = backupImport.allMessages
-}
-
-class UserComparator : Comparator<BackupUser>() {
-    override fun getItemId(item: BackupUser): String = item.id.toString()
-
-    override fun getAllItems(backupImport: BackupImport): List<BackupUser> = backupImport.allUsers
-}
-
-class ConversationComparator : Comparator<BackupConversation>() {
-    override fun getItemId(item: BackupConversation): String = item.id.toString()
-
-    override fun getAllItems(backupImport: BackupImport): List<BackupConversation> = backupImport.allConversations
-}
-
 sealed interface CompleteBackupComparisonResult {
     data class Success(
         val messages: Comparator.ComparisonResult<BackupMessage>,
@@ -153,13 +128,9 @@ sealed interface CompleteBackupComparisonResult {
 fun compareBackupMessages(
     messagesFromSources: List<BackupImport>
 ): CompleteBackupComparisonResult.Success {
-    val messageComparator = MessageComparator()
-    val userComparator = UserComparator()
-    val conversationComparator = ConversationComparator()
-
     return CompleteBackupComparisonResult.Success(
-        messages = messageComparator.compare(messagesFromSources),
-        users = userComparator.compare(messagesFromSources),
-        conversations = conversationComparator.compare(messagesFromSources)
+        messages = Comparator.compare(messagesFromSources, { it.allMessages }, { it.id }),
+        users = Comparator.compare(messagesFromSources, { it.allUsers }, { it.id.toString() }),
+        conversations = Comparator.compare(messagesFromSources, { it.allConversations }, { it.id.toString() })
     )
 }

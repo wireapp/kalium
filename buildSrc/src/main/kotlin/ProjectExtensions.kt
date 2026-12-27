@@ -16,28 +16,19 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
 
-import org.codehaus.groovy.runtime.ProcessGroovyMethods
 import org.gradle.api.Project
 import org.gradle.api.tasks.Copy
 import org.gradle.kotlin.dsl.register
 import java.util.Properties
-import java.util.concurrent.TimeUnit
 
 /**
  * Convenience method to obtain a property from `$projectRoot/local.properties` file
  * without passing the project param
  */
-fun <T> Project.getLocalProperty(propertyName: String, defaultValue: T): T {
-    return getLocalProperty(propertyName, defaultValue, this)
-}
-
-/**
- * Util to obtain property declared on `$projectRoot/local.properties` file or default
- */
 @Suppress("UNCHECKED_CAST")
-internal fun <T> getLocalProperty(propertyName: String, defaultValue: T, project: Project): T {
+fun <T> Project.getLocalProperty(propertyName: String, defaultValue: T): T {
     val localProperties = Properties().apply {
-        val localPropertiesFile = project.rootProject.file("local.properties")
+        val localPropertiesFile = rootProject.file("local.properties")
         if (localPropertiesFile.exists()) {
             load(localPropertiesFile.inputStream())
         }
@@ -49,18 +40,6 @@ internal fun <T> getLocalProperty(propertyName: String, defaultValue: T, project
     }
     return localValue
 }
-
-/**
- * Run command and return the [Process]
- */
-fun String.execute(): Process = ProcessGroovyMethods.execute(this).also {
-    it.waitFor(30, TimeUnit.SECONDS)
-}
-
-/**
- * Run command and return the output as text
- */
-fun Process.text(): String = ProcessGroovyMethods.getText(this)
 
 fun Project.registerCopyTestResourcesTask(target: String) {
     val targetName = target.replaceFirstChar { it.uppercase() }
