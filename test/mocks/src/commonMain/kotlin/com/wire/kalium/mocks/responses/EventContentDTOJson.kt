@@ -39,17 +39,16 @@ import kotlin.time.Instant
 
 object EventContentDTOJson {
 
+    private fun qualifiedIds(conversation: ConversationId, from: UserId) =
+        """
+        "qualified_conversation": { "id": "${conversation.value}", "domain": "${conversation.domain}" },
+        "qualified_from": { "id": "${from.value}", "domain": "${from.domain}" }
+        """.trim()
+
     private val jsonProviderAccessUpdate = { serializable: EventContentDTO.Conversation.AccessUpdate ->
         """
         |{
-        |  "qualified_conversation" : {
-        |    "id" : "${serializable.qualifiedConversation.value}",
-        |    "domain" : "${serializable.qualifiedConversation.domain}"
-        |  },
-        |  "qualified_from" : {
-        |     "id" : "${serializable.qualifiedFrom.value}",
-        |     "domain" : "${serializable.qualifiedFrom.domain}"
-        |  }, 
+        |  ${qualifiedIds(serializable.qualifiedConversation, serializable.qualifiedFrom)},
         |  "data" : {
         |       "access": [code],
         |       "access_role": [team_member]
@@ -62,14 +61,7 @@ object EventContentDTOJson {
         { serializable: EventContentDTO.Conversation.AccessUpdate ->
             """
         |{
-        |  "qualified_conversation" : {
-        |    "id" : "${serializable.qualifiedConversation.value}",
-        |    "domain" : "${serializable.qualifiedConversation.domain}"
-        |  },
-        |  "qualified_from" : {
-        |     "id" : "${serializable.qualifiedFrom.value}",
-        |     "domain" : "${serializable.qualifiedFrom.domain}"
-        |  }, 
+        |  ${qualifiedIds(serializable.qualifiedConversation, serializable.qualifiedFrom)},
         |  "data" : {
         |       "access": [code],
         |       "access_role_v2": [team_member],
@@ -82,14 +74,7 @@ object EventContentDTOJson {
     private val jsonProviderMemberJoin = { serializable: EventContentDTO.Conversation.MemberJoinDTO ->
         """
         |{
-        |  "qualified_conversation" : {
-        |    "id" : "${serializable.qualifiedConversation.value}",
-        |    "domain" : "${serializable.qualifiedConversation.domain}"
-        |  },
-        |  "qualified_from" : {
-        |     "id" : "${serializable.qualifiedFrom.value}",
-        |     "domain" : "${serializable.qualifiedFrom.domain}"
-        |  }, 
+        |  ${qualifiedIds(serializable.qualifiedConversation, serializable.qualifiedFrom)},
         |  "from" : "${serializable.from}",
         |  "time" : "${serializable.time}",
         |  "data" : {
@@ -103,14 +88,7 @@ object EventContentDTOJson {
     private val jsonProviderMemberLeave = { serializable: EventContentDTO.Conversation.MemberLeaveDTO ->
         """
         |{
-        |  "qualified_conversation" : {
-        |    "id" : "${serializable.qualifiedConversation.value}",
-        |    "domain" : "${serializable.qualifiedConversation.domain}"
-        |  },
-        |  "qualified_from" : {
-        |     "id" : "${serializable.qualifiedFrom.value}",
-        |     "domain" : "${serializable.qualifiedFrom.domain}"
-        |  }, 
+        |  ${qualifiedIds(serializable.qualifiedConversation, serializable.qualifiedFrom)},
         |  "from" : "${serializable.from}",
         |  "time" : "${serializable.time}",
         |  "data" : {
@@ -130,14 +108,7 @@ object EventContentDTOJson {
         |    "receipt_mode":1
         |  },
         |  "from":"${serializable.qualifiedFrom.value}",
-        |  "qualified_conversation": {
-        |    "id": "${serializable.qualifiedConversation.value}",
-        |    "domain": "${serializable.qualifiedConversation.domain}"
-        |  },
-        |  "qualified_from" : {
-        |     "id" : "${serializable.qualifiedFrom.value}",
-        |     "domain" : "${serializable.qualifiedFrom.domain}"
-        |  },
+        |  ${qualifiedIds(serializable.qualifiedConversation, serializable.qualifiedFrom)},
         |  "time":"${serializable.time}",
         |  "type":"conversation.receipt-mode-update"
         |}
@@ -152,14 +123,7 @@ object EventContentDTOJson {
         |    "protocol": "mixed"
         |  },
         |  "from":"${serializable.qualifiedFrom.value}",
-        |  "qualified_conversation": {
-        |    "id": "${serializable.qualifiedConversation.value}",
-        |    "domain": "${serializable.qualifiedConversation.domain}"
-        |  },
-        |  "qualified_from" : {
-        |     "id" : "${serializable.qualifiedFrom.value}",
-        |     "domain" : "${serializable.qualifiedFrom.domain}"
-        |  },
+        |  ${qualifiedIds(serializable.qualifiedConversation, serializable.qualifiedFrom)},
         |  "time":"2023-01-27T10:35:10.146Z",
         |  "type":"conversation.protocol-update"
         |}

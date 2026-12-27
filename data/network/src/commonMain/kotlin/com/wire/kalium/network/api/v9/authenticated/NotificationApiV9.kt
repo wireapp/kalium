@@ -35,7 +35,6 @@ import kotlinx.coroutines.channels.ClosedSendChannelException
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.CancellationException
-import com.wire.kalium.network.utils.deleteSensitiveItemsFromJson
 import com.wire.kalium.network.utils.mapSuccess
 import com.wire.kalium.network.utils.setWSSUrl
 import com.wire.kalium.network.utils.wrapRequest
@@ -153,8 +152,6 @@ internal class NotificationApiV9 internal constructor(
                     is Frame.Binary -> {
                         // assuming here the byteArray is an ASCII/UTF-8 character set
                         val jsonString = frame.data.decodeToString()
-
-                        logger.v("Binary frame content: '${deleteSensitiveItemsFromJson(jsonString)}'")
                         val event = KtxSerializer.json.decodeFromString<ConsumableNotificationResponse>(jsonString)
                         emit(WebSocketEvent.BinaryPayloadReceived(event))
                     }

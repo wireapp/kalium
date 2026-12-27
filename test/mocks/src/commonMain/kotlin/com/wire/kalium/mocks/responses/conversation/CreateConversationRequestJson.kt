@@ -46,132 +46,60 @@ object CreateConversationRequestJson {
         skipCreator = null,
     )
 
-    val v0 = ValidJsonProvider(
-        createConversationRequest
-    ) {
-        """
-        |{
-        |   "access": [
-        |       "${it.access?.get(0)}"
-        |   ],
-        |   "access_role_v2": [
-        |       "${it.accessRole?.get(0)}"
-        |   ],
-        |   "conversation_role": "${it.conversationRole}",
-        |   "message_timer": ${it.messageTimer},
-        |   "name": "${it.name}",
-        |   "protocol": "${it.protocol}",
-        |   "group_conv_type": "channel",
-        |   "add_permission": "admins",
-        |   "qualified_users": [
-        |       {
-        |           "domain": "${it.qualifiedUsers?.get(0)?.domain}",
-        |           "id": "${it.qualifiedUsers?.get(0)?.value}"
-        |       }
-        |   ],
-        |   "receipt_mode": ${it.receiptMode.value},
-        |   "team": {
-        |       "managed": false,
-        |       "teamid": "${it.convTeamInfo?.teamId}"
-        |   }
-        |}
-        """.trimMargin()
+    val v0 = ValidJsonProvider(createConversationRequest) {
+        requestBody(it, accessRoleKey = "access_role_v2", withAddPermission = true)
     }
 
     fun v3(accessRole: List<ConversationAccessRoleDTO>? = null) = ValidJsonProvider(
         createConversationRequest.copy(
             accessRole = accessRole ?: createConversationRequest.accessRole
         )
-    ) {
-        """
-        |{
-        |   "access": [
-        |       "${it.access?.get(0)}"
-        |   ],
-        |   "access_role": [
-        |       "${it.accessRole?.get(0)}"
-        |   ],
-        |   "conversation_role": "${it.conversationRole}",
-        |   "message_timer": ${it.messageTimer},
-        |   "name": "${it.name}",
-        |   "protocol": "${it.protocol}",
-        |   "group_conv_type": "channel",
-        |   "qualified_users": [
-        |       {
-        |           "domain": "${it.qualifiedUsers?.get(0)?.domain}",
-        |           "id": "${it.qualifiedUsers?.get(0)?.value}"
-        |       }
-        |   ],
-        |   "receipt_mode": ${it.receiptMode.value},
-        |   "team": {
-        |       "managed": false,
-        |       "teamid": "${it.convTeamInfo?.teamId}"
-        |   }
-        |}
-        """.trimMargin()
-    }
+    ) { requestBody(it) }
 
-    fun v8() = ValidJsonProvider(createConversationRequest) {
-        """
-        |{
-        |   "qualified_users": [
-        |       {
-        |           "id": "${it.qualifiedUsers?.get(0)?.value}",
-        |           "domain": "${it.qualifiedUsers?.get(0)?.domain}"
-        |       }
-        |   ],
-        |   "name": "${it.name}",
-        |   "access": [
-        |       "${it.access?.get(0)}"
-        |   ],
-        |   "access_role": [
-        |       "${it.accessRole?.get(0)}"
-        |   ],
-        |   "group_conv_type": "${it.groupConversationType?.name?.lowercase()}",
-        |   "team": {
-        |       "managed": false,
-        |       "teamid": "${it.convTeamInfo?.teamId}"
-        |   },
-        |   "message_timer": ${it.messageTimer},
-        |   "protocol": "${it.protocol}",
-        |   "add_permission": "${it.channelAddPermissionTypeDTO.name.lowercase()}",
-        |   "receipt_mode": ${it.receiptMode.value},
-        |   "conversation_role": "${it.conversationRole}"
-        |}
-        """.trimMargin()
-    }
+    fun v8() = ValidJsonProvider(createConversationRequest) { requestBody(it, withAddPermission = true) }
 
     fun v10() = ValidJsonProvider(
         createConversationRequest.copy(
             skipCreator = false
         )
-    ) {
-        """
+    ) { requestBody(it, withAddPermission = true, withSkipCreator = true) }
+
+    private fun requestBody(
+        request: CreateConversationRequest,
+        accessRoleKey: String = "access_role",
+        withAddPermission: Boolean = false,
+        withSkipCreator: Boolean = false,
+    ): String {
+        val addPermission = if (withAddPermission) {
+            """"add_permission": "${request.channelAddPermissionTypeDTO.name.lowercase()}","""
+        } else ""
+        val skipCreator = if (withSkipCreator) """"skip_creator": ${request.skipCreator},""" else ""
+        return """
         |{
+        |   $addPermission
+        |   $skipCreator
         |   "qualified_users": [
         |       {
-        |           "id": "${it.qualifiedUsers?.get(0)?.value}",
-        |           "domain": "${it.qualifiedUsers?.get(0)?.domain}"
+        |           "id": "${request.qualifiedUsers?.get(0)?.value}",
+        |           "domain": "${request.qualifiedUsers?.get(0)?.domain}"
         |       }
         |   ],
-        |   "name": "${it.name}",
+        |   "name": "${request.name}",
         |   "access": [
-        |       "${it.access?.get(0)}"
+        |       "${request.access?.get(0)}"
         |   ],
-        |   "access_role": [
-        |       "${it.accessRole?.get(0)}"
+        |   "$accessRoleKey": [
+        |       "${request.accessRole?.get(0)}"
         |   ],
-        |   "group_conv_type": "${it.groupConversationType?.name?.lowercase()}",
+        |   "group_conv_type": "${request.groupConversationType?.name?.lowercase()}",
         |   "team": {
         |       "managed": false,
-        |       "teamid": "${it.convTeamInfo?.teamId}"
+        |       "teamid": "${request.convTeamInfo?.teamId}"
         |   },
-        |   "message_timer": ${it.messageTimer},
-        |   "protocol": "${it.protocol}",
-        |   "add_permission": "${it.channelAddPermissionTypeDTO.name.lowercase()}",
-        |   "receipt_mode": ${it.receiptMode.value},
-        |   "conversation_role": "${it.conversationRole}",
-        |   "skip_creator": ${it.skipCreator}
+        |   "message_timer": ${request.messageTimer},
+        |   "protocol": "${request.protocol}",
+        |   "receipt_mode": ${request.receiptMode.value},
+        |   "conversation_role": "${request.conversationRole}"
         |}
         """.trimMargin()
     }

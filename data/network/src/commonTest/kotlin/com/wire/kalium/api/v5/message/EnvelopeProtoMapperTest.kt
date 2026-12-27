@@ -38,30 +38,14 @@ class EnvelopeProtoMapperTest {
 
     @Test
     fun givenEnvelopeWithData_whenMappingToProtobuf_thenBlobShouldMatch() {
-        val data = byteArrayOf(0x42, 0x13, 0x69)
-
-        val encoded = envelopeProtoMapper.encodeToProtobuf(
-            Parameters.QualifiedDefaultParameters(
-                sender = TEST_SENDER,
-                recipients = mapOf(),
-                nativePush = true,
-                priority = MessagePriority.HIGH,
-                transient = false,
-                externalBlob = data,
-                messageOption = QualifiedMessageOption.ReportAll
-            )
-        )
-        val newOtrMessage = QualifiedNewOtrMessage.decodeFromByteArray(encoded)
-
-        assertContentEquals(data, newOtrMessage.blob!!.array)
+        assertContentEquals(DATA, encodeAndDecode(externalBlob = DATA).blob!!.array)
     }
 
     @Test
     fun givenEnvelopeWithData_whenMappingToProtobuf_thenClientIdsShouldMatch() {
-        val user = UserId("0822753e-dead-4f1a-acfc-a55d223cc76b", "example.com")
         val recipients: QualifiedUserToClientToEncMsgMap = mapOf(
             Pair(
-                user, mapOf(
+                USER, mapOf(
                     Pair("241b5be49179d81b", ByteArray(0)),
                     Pair("8bdacec7398a982e", ByteArray(0)),
                     Pair("e47d908549239b72", ByteArray(0)),
@@ -70,19 +54,7 @@ class EnvelopeProtoMapperTest {
             )
         )
 
-        val encoded = envelopeProtoMapper.encodeToProtobuf(
-            Parameters.QualifiedDefaultParameters(
-                sender = TEST_SENDER,
-                recipients = recipients,
-                nativePush = true,
-                priority = MessagePriority.HIGH,
-                transient = false,
-                externalBlob = null,
-                messageOption = QualifiedMessageOption.ReportAll
-            )
-        )
-
-        val newOtrMessage = QualifiedNewOtrMessage.decodeFromByteArray(encoded)
+        val newOtrMessage = encodeAndDecode(recipients = recipients)
         val clients = newOtrMessage.recipients[0].entries[0].clients
 
         assertEquals(2601774246987946011L, clients[0].client.client)
@@ -94,49 +66,39 @@ class EnvelopeProtoMapperTest {
 
     @Test
     fun givenMessageWithIgnoreSomeFlag_whenMapping_thenItIsMappedCorrectly() {
-        val data = byteArrayOf(0x42, 0x13, 0x69)
-        val usersToIgnore = listOf(
-            UserId("0822753e-dead-4f1a-acfc-a55d223cc76b", "example.com")
-        )
-        val expected = usersToIgnore.map { QualifiedUserId(it.value, it.domain) }
-        val encoded = envelopeProtoMapper.encodeToProtobuf(
-            Parameters.QualifiedDefaultParameters(
-                sender = TEST_SENDER,
-                recipients = mapOf(),
-                nativePush = true,
-                priority = MessagePriority.HIGH,
-                transient = false,
-                externalBlob = data,
-                messageOption = QualifiedMessageOption.IgnoreSome(usersToIgnore)
-            )
-        )
-        val newOtrMessage = QualifiedNewOtrMessage.decodeFromByteArray(encoded)
-        assertEquals(expected, newOtrMessage.ignoreOnly?.userIds)
+        val newOtrMessage = encodeAndDecode(externalBlob = DATA, messageOption = QualifiedMessageOption.IgnoreSome(listOf(USER)))
+
+        assertEquals(listOf(QualifiedUserId(USER.value, USER.domain)), newOtrMessage.ignoreOnly?.userIds)
     }
 
     @Test
     fun givenMessageWithReportSomeSomeFlag_whenMapping_thenItIsMappedCorrectly() {
-        val data = byteArrayOf(0x42, 0x13, 0x69)
-        val usersToIgnore = listOf(
-            UserId("0822753e-dead-4f1a-acfc-a55d223cc76b", "example.com")
-        )
-        val expected = usersToIgnore.map { QualifiedUserId(it.value, it.domain) }
-        val encoded = envelopeProtoMapper.encodeToProtobuf(
+        val newOtrMessage = encodeAndDecode(externalBlob = DATA, messageOption = QualifiedMessageOption.ReportSome(listOf(USER)))
+
+        assertEquals(listOf(QualifiedUserId(USER.value, USER.domain)), newOtrMessage.reportOnly?.userIds)
+    }
+
+    private fun encodeAndDecode(
+        recipients: QualifiedUserToClientToEncMsgMap = mapOf(),
+        externalBlob: ByteArray? = null,
+        messageOption: QualifiedMessageOption = QualifiedMessageOption.ReportAll
+    ): QualifiedNewOtrMessage = QualifiedNewOtrMessage.decodeFromByteArray(
+        envelopeProtoMapper.encodeToProtobuf(
             Parameters.QualifiedDefaultParameters(
                 sender = TEST_SENDER,
-                recipients = mapOf(),
+                recipients = recipients,
                 nativePush = true,
                 priority = MessagePriority.HIGH,
                 transient = false,
-                externalBlob = data,
-                messageOption = QualifiedMessageOption.ReportSome(usersToIgnore)
+                externalBlob = externalBlob,
+                messageOption = messageOption
             )
         )
-        val newOtrMessage = QualifiedNewOtrMessage.decodeFromByteArray(encoded)
-        assertEquals(expected, newOtrMessage.reportOnly?.userIds)
-    }
+    )
 
     private companion object {
         const val TEST_SENDER = "344a178717a57757"
+        val DATA = byteArrayOf(0x42, 0x13, 0x69)
+        val USER = UserId("0822753e-dead-4f1a-acfc-a55d223cc76b", "example.com")
     }
 }

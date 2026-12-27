@@ -50,27 +50,12 @@ fun Any?.toJsonElement(): JsonElement {
     }
 }
 
-fun Array<*>.toJsonArray(): JsonArray {
-    val array = mutableListOf<JsonElement>()
-    this.forEach { array.add(it.toJsonElement()) }
-    return JsonArray(array)
-}
+fun Array<*>.toJsonArray(): JsonArray = JsonArray(map { it.toJsonElement() })
 
-fun List<*>.toJsonArray(): JsonArray {
-    val array = mutableListOf<JsonElement>()
-    this.forEach { array.add(it.toJsonElement()) }
-    return JsonArray(array)
-}
+fun List<*>.toJsonArray(): JsonArray = JsonArray(map { it.toJsonElement() })
 
-fun Map<*, *>.toJsonObject(): JsonObject {
-    val map = mutableMapOf<String, JsonElement>()
-    this.forEach {
-        if (it.key is String) {
-            map[it.key as String] = it.value.toJsonElement()
-        }
-    }
-    return JsonObject(map)
-}
+fun Map<*, *>.toJsonObject(): JsonObject =
+    JsonObject(entries.filter { it.key is String }.associate { (key, value) -> key as String to value.toJsonElement() })
 
 private fun JsonElement.toAnyOrNull(): Any? {
     return when (this) {

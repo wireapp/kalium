@@ -22,8 +22,6 @@ import com.wire.kalium.network.api.unauthenticated.domainregistration.Backend
 import com.wire.kalium.network.api.unauthenticated.domainregistration.DomainRedirect
 import com.wire.kalium.network.api.unauthenticated.domainregistration.DomainRegistrationDTO
 import com.wire.kalium.network.api.unauthenticated.domainregistration.DomainRegistrationDTOV10
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
 
 object DomainRegistrationResponseJson {
 
@@ -68,19 +66,11 @@ object DomainRegistrationResponseJson {
         }
     )
 
-    val invalidDomain = ValidJsonProvider(
-        serializableData = GenericAPIErrorResponse(
+    val invalidDomain = ErrorResponseJson.valid(
+        GenericAPIErrorResponse(
             code = 400,
             label = "invalid-domain",
             message = "invalid-domain"
-        ),
-        jsonProvider = { serializable ->
-            buildJsonObject {
-                put("code", serializable.code)
-                put("label", serializable.label)
-                put("message", serializable.message)
-            }.toString()
-        }
+        )
     )
-
 }

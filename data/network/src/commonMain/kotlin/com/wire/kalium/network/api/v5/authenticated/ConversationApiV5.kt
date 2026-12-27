@@ -62,7 +62,6 @@ import com.wire.kalium.network.api.model.QualifiedID
 import com.wire.kalium.network.api.model.ServiceAddedResponse
 import com.wire.kalium.network.api.model.SubconversationId
 import com.wire.kalium.network.api.model.UserId
-import com.wire.kalium.network.exceptions.APINotSupported
 import com.wire.kalium.network.exceptions.KaliumException
 import com.wire.kalium.network.utils.NetworkResponse
 import com.wire.kalium.network.utils.mapSuccess
@@ -445,13 +444,11 @@ internal open class ConversationApiV5 internal constructor(
     override suspend fun updateChannelAddPermission(
         conversationId: ConversationId,
         channelAddPermission: ChannelAddPermissionDTO
-    ): NetworkResponse<UpdateChannelAddPermissionResponse> = NetworkResponse.Error(
-        APINotSupported("updateChannelPermission api is only available on API V8")
-    )
+    ): NetworkResponse<UpdateChannelAddPermissionResponse> =
+        getApiNotSupportedError("updateChannelPermission", apiVersion = 8)
 
-    override suspend fun resetMlsConversation(groupId: String, epoch: ULong): NetworkResponse<Unit> = NetworkResponse.Error(
-        APINotSupported("resetMlsConversation api is only available on API V9")
-    )
+    override suspend fun resetMlsConversation(groupId: String, epoch: ULong): NetworkResponse<Unit> =
+        getApiNotSupportedError(::resetMlsConversation.name, apiVersion = 9)
 
     protected companion object {
         const val PATH_PROTOCOL = "protocol"

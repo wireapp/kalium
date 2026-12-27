@@ -5,18 +5,14 @@
  */
 package com.wire.kalium.network
 
-import com.wire.kalium.api.TEST_BACKEND_CONFIG
 import com.wire.kalium.api.TestSessionManager
 import com.wire.kalium.mocks.responses.conversation.ConversationResponseJson
 import com.wire.kalium.network.api.authenticated.meeting.CreateMeetingRequest
 import com.wire.kalium.network.api.authenticated.meeting.MeetingTypeDTO
 import com.wire.kalium.network.api.authenticated.meeting.UpdateMeetingRequest
 import com.wire.kalium.network.api.model.MeetingId
-import com.wire.kalium.network.api.model.UserId
 import com.wire.kalium.network.api.unbound.configuration.ApiVersionDTO
 import com.wire.kalium.network.api.unbound.versioning.VersionInfoDTO
-import com.wire.kalium.network.networkContainer.AuthenticatedNetworkContainer
-import com.wire.kalium.network.session.SessionManager
 import com.wire.kalium.network.utils.isSuccessful
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -24,7 +20,6 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.content.TextContent
 import io.ktor.http.headersOf
-import kotlinx.coroutines.job
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -71,21 +66,7 @@ class V19NetworkContainerTest {
             }
             respond(response, headers = headersOf(HttpHeaders.ContentType, "application/json"))
         }
-        val manager = object : SessionManager by TestSessionManager() {
-            override fun serverConfig() = TEST_BACKEND_CONFIG.copy(
-                metaData = TEST_BACKEND_CONFIG.metaData.copy(commonApiVersion = ApiVersionDTO.Valid(19))
-            )
-            override fun proxyCredentials() = null
-        }
-        val container = AuthenticatedNetworkContainer.create(
-            sessionManager = manager,
-            selfUserId = UserId("self", "wire.com"),
-            userAgent = "test",
-            httpEngineConfig = HttpEngineConfig(emptyMap(), mockEngine = { engine }),
-            mockWebSocketSession = null,
-            kaliumLogger = kaliumLogger,
-        )
-        try {
+        withAuthenticatedContainer(engine, version = 19) { container ->
             val created = container.meetingApi.createNewMeeting(
                 CreateMeetingRequest(start, end, "Europe/Warsaw", "Meeting", null, MeetingTypeDTO.IMMEDIATE, "secret")
             )
@@ -98,10 +79,6 @@ class V19NetworkContainerTest {
             )
             assertTrue(updated.isSuccessful())
             assertEquals(2, calls)
-        } finally {
-            container.close()
-            engine.close()
-            engine.coroutineContext.job.join()
         }
     }
 

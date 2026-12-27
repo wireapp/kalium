@@ -82,7 +82,7 @@ internal class ConversationAccessApiV5Test : ApiTest() {
     }
 
     @Test
-    fun whenUpdatingAccessRole_thenTheRequestShouldBeConfiguredCorrectly() = runTest {
+    fun givenAccessUnchangedResponse_whenUpdatingAccessRole_thenRequestIsConfiguredAndAccessUnchangedIsPropagated() = runTest {
         val accessRoles = UpdateConversationAccessRequest(
             setOf(ConversationAccessDTO.PRIVATE),
             setOf(ConversationAccessRoleDTO.TEAM_MEMBER)
@@ -98,30 +98,13 @@ internal class ConversationAccessApiV5Test : ApiTest() {
         )
 
         val conversationApi = ConversationApiV5(networkClient)
-        conversationApi.updateAccess(
+        val response = conversationApi.updateAccess(
             ConversationId("ebafd3d4-1548-49f2-ac4e-b2757e6ca44b", "anta.wire.link"),
             accessRoles
         )
-    }
 
-    @Test
-    fun givenAccessUnchangedResponse_whenUpdatingAccessRole_thenAccessUnchangedIsPropagated() = runTest {
-        val accessRoles = UpdateConversationAccessRequest(
-            setOf(ConversationAccessDTO.PRIVATE, ConversationAccessDTO.INVITE),
-            setOf()
-        )
-        val networkClient = mockAuthenticatedNetworkClient(
-            "",
-            statusCode = HttpStatusCode.NoContent
-        )
-
-        val conversationApi = ConversationApiV5(networkClient)
-        conversationApi.updateAccess(
-            ConversationId("ebafd3d4-1548-49f2-ac4e-b2757e6ca44b", "anta.wire.link"),
-            accessRoles
-        ).also {
-            assertIs<NetworkResponse.Success<UpdateConversationAccessResponse.AccessUnchanged>>(it)
-        }
+        assertIs<NetworkResponse.Success<UpdateConversationAccessResponse>>(response)
+        assertIs<UpdateConversationAccessResponse.AccessUnchanged>(response.value)
     }
 
     @Test

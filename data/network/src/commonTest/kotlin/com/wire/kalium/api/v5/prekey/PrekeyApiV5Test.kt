@@ -31,17 +31,6 @@ import kotlinx.coroutines.test.runTest
 internal class PrekeyApiV5Test : ApiTest() {
 
     @Test
-    fun givenTheServerReturnsOK_whenUploadingPreKeys_thenTheCorrectResponseIsReturned() = runTest {
-        val networkClient = mockAuthenticatedNetworkClient(
-            responseBody = "",
-            statusCode = HttpStatusCode.OK
-        )
-        val preKeyApi: PreKeyApi = PreKeyApiV5(networkClient)
-        val response = preKeyApi.uploadNewPrekeys("clientId", listOf())
-        assertTrue(response.isSuccessful())
-    }
-
-    @Test
     fun givenPreKeyAndClientId_whenUploadingPreKeys_thenTheRequestIsConfiguredCorrectly() = runTest {
         val preKeyDTO = PreKeyDTO(42, "testKey")
         val clientId = "testClientId"

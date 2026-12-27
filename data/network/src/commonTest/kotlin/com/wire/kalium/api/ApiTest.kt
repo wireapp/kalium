@@ -93,45 +93,27 @@ internal abstract class ApiTest {
         statusCode: HttpStatusCode,
         assertion: suspend (HttpRequestData.() -> Unit) = {},
         headers: Map<String, String>?,
-    ): AuthenticatedNetworkClient {
-        val head: Map<String, List<String>> = (headers?.let {
-            mutableMapOf(HttpHeaders.ContentType to "application/json").plus(headers).mapValues { listOf(it.value) }
-        } ?: run {
-            mapOf(HttpHeaders.ContentType to "application/json").mapValues { listOf(it.value) }
-        })
-        val mockEngine = MockEngine { request ->
-            request.assertion()
-            respond(
-                content = responseBody,
-                status = statusCode,
-                headers = HeadersImpl(head)
-            )
-        }
-        return AuthenticatedNetworkContainerImpl(
-            version = 5,
-            engine = mockEngine,
-            sessionManager = TEST_SESSION_MANAGER,
-            selfUserId = TestSessionManager.SESSION.userId,
-            ownsEngine = false,
-            kaliumLogger = kaliumLogger,
-            mockWebSocketSession = null
+    ): AuthenticatedNetworkClient =
+        authenticatedContainer(
+            createMockEngine(responseBody, statusCode, assertion, JSON_CONTENT_TYPE_HEADER + headers.orEmpty())
         ).networkClient
-    }
 
-    fun mockWebsocketClient(): AuthenticatedWebSocketClient {
-        val mockEngine = MockEngine {
-            TODO("It's not yet possible to mock WebSockets from the client side")
-        }
-        return AuthenticatedNetworkContainerImpl(
-            version = 5,
-            engine = mockEngine,
-            sessionManager = TEST_SESSION_MANAGER,
-            selfUserId = TestSessionManager.SESSION.userId,
-            ownsEngine = false,
-            kaliumLogger = kaliumLogger,
-            mockWebSocketSession = null
+    fun mockWebsocketClient(): AuthenticatedWebSocketClient =
+        authenticatedContainer(
+            MockEngine {
+                TODO("It's not yet possible to mock WebSockets from the client side")
+            }
         ).websocketClient
-    }
+
+    private fun authenticatedContainer(engine: MockEngine) = AuthenticatedNetworkContainerImpl(
+        version = 5,
+        engine = engine,
+        sessionManager = TEST_SESSION_MANAGER,
+        selfUserId = TestSessionManager.SESSION.userId,
+        ownsEngine = false,
+        kaliumLogger = kaliumLogger,
+        mockWebSocketSession = null
+    )
 
     fun mockAssetsHttpClient(
         responseBody: ByteReadChannel,
@@ -195,16 +177,11 @@ internal abstract class ApiTest {
     ): UnauthenticatedNetworkClient {
         val mockEngine = MockEngine { currentRequest ->
             expectedRequests.forEach { request ->
-                val head: Map<String, List<String>> = (request.headers?.let {
-                    mutableMapOf(HttpHeaders.ContentType to "application/json").plus(request.headers).mapValues { listOf(it.value) }
-                } ?: run {
-                    mapOf(HttpHeaders.ContentType to "application/json").mapValues { listOf(it.value) }
-                })
                 if (request.path == currentRequest.url.encodedPath) {
                     return@MockEngine respond(
                         content = ByteReadChannel(request.responseBody),
                         status = request.statusCode,
-                        headers = HeadersImpl(head)
+                        headers = (JSON_CONTENT_TYPE_HEADER + request.headers.orEmpty()).toHeaders()
                     )
                 }
             }
@@ -223,23 +200,8 @@ internal abstract class ApiTest {
         statusCode: HttpStatusCode,
         assertion: (HttpRequestData.() -> Unit) = {},
         headers: Map<String, String>? = null,
-        ): AuthenticatedNetworkClient {
-        val mockEngine = createMockEngine(
-            ByteReadChannel(responseBody),
-            statusCode,
-            assertion,
-            headers
-        )
-        return AuthenticatedNetworkContainerImpl(
-            version = 5,
-            engine = mockEngine,
-            sessionManager = TEST_SESSION_MANAGER,
-            selfUserId = TestSessionManager.SESSION.userId,
-            ownsEngine = false,
-            kaliumLogger = kaliumLogger,
-            mockWebSocketSession = null
-        ).networkClient
-    }
+    ): AuthenticatedNetworkClient =
+        authenticatedContainer(createMockEngine(ByteReadChannel(responseBody), statusCode, assertion, headers)).networkClient
 
     fun mockUnboundNetworkClient(
         responseBody: String,
@@ -261,24 +223,18 @@ internal abstract class ApiTest {
     private fun createMockEngine(
         responseBody: ByteReadChannel,
         statusCode: HttpStatusCode,
-        assertion: (HttpRequestData.() -> Unit) = {},
-        headers: Map<String, String>? = null
-    ): MockEngine {
-        val newHeaders: Map<String, List<String>> = (headers?.let {
-            headers.mapValues { listOf(it.value) }
-        } ?: run {
-            mapOf(HttpHeaders.ContentType to "application/json").mapValues { listOf(it.value) }
-        })
-
-        return MockEngine { request ->
-            request.assertion()
-            respond(
-                content = responseBody,
-                status = statusCode,
-                headers = HeadersImpl(newHeaders)
-            )
-        }
+        assertion: suspend (HttpRequestData.() -> Unit),
+        headers: Map<String, String>?
+    ): MockEngine = MockEngine { request ->
+        request.assertion()
+        respond(
+            content = responseBody,
+            status = statusCode,
+            headers = (headers ?: JSON_CONTENT_TYPE_HEADER).toHeaders()
+        )
     }
+
+    private fun Map<String, String>.toHeaders() = HeadersImpl(mapValues { listOf(it.value) })
 
     // query params assertions
     fun HttpRequestData.assertQueryExist(name: String) = assertFalse(this.url.parameters[name].isNullOrBlank())
@@ -337,4 +293,8 @@ internal abstract class ApiTest {
     // host
     fun HttpRequestData.assertHostEqual(expectedHost: String) = assertEquals(expected = expectedHost, actual = this.url.host)
     fun HttpRequestData.assertHttps() = assertEquals(expected = URLProtocol.HTTPS, actual = this.url.protocol)
+
+    private companion object {
+        val JSON_CONTENT_TYPE_HEADER = mapOf(HttpHeaders.ContentType to "application/json")
+    }
 }

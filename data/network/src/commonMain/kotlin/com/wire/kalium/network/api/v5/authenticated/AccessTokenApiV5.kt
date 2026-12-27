@@ -41,19 +41,12 @@ internal class AccessTokenApiV5 internal constructor(
                 parameter(CLIENT_ID_QUERY_KEY, clientId)
             }
         }.flatMap { accessTokenResponse ->
-            accessTokenResponse.cookies[RefreshTokenProperties.COOKIE_NAME].let { newRefreshToken ->
-                newRefreshToken?.let {
-                    NetworkResponse.Success(
-                        Pair(accessTokenResponse.value, RefreshTokenDTO(newRefreshToken)),
-                        accessTokenResponse.headers,
-                        accessTokenResponse.httpCode
-                    )
-                } ?: run {
-                    NetworkResponse.Success(
-                        Pair(accessTokenResponse.value, null), accessTokenResponse.headers, accessTokenResponse.httpCode
-                    )
-                }
-            }
+            val newRefreshToken = accessTokenResponse.cookies[RefreshTokenProperties.COOKIE_NAME]?.let(::RefreshTokenDTO)
+            NetworkResponse.Success(
+                Pair(accessTokenResponse.value, newRefreshToken),
+                accessTokenResponse.headers,
+                accessTokenResponse.httpCode
+            )
         }
 
     private companion object {

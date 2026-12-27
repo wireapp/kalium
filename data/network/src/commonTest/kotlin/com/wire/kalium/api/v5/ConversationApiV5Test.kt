@@ -42,7 +42,7 @@ import kotlin.test.assertTrue
 internal class ConversationApiV5Test : ApiTest() {
 
     @Test
-    fun givenRequest_whenFetchingSubconversationDetails_thenRequestIsConfiguredCorrectly() = runTest {
+    fun givenRequest_whenFetchingSubconversationDetails_thenRequestIsConfiguredAndResponseParsedCorrectly() = runTest {
         val networkClient = mockAuthenticatedNetworkClient(
             SubconversationDetailsResponseJson.v5.rawJson,
             statusCode = HttpStatusCode.OK,
@@ -58,25 +58,10 @@ internal class ConversationApiV5Test : ApiTest() {
         conversationApi.fetchSubconversationDetails(
             ConversationId("ebafd3d4-1548-49f2-ac4e-b2757e6ca44b", "anta.wire.link"),
             "sub"
-        )
-    }
-
-    @Test
-    fun givenSuccessSubconversationDetails_whenFetchingSubconversationDetails_thenResponseIsParsedCorrectly() =
-        runTest {
-            val networkClient = mockAuthenticatedNetworkClient(
-                SubconversationDetailsResponseJson.v5.rawJson,
-                statusCode = HttpStatusCode.OK
-            )
-
-            val conversationApi = ConversationApiV5(networkClient)
-            conversationApi.fetchSubconversationDetails(
-                ConversationId("ebafd3d4-1548-49f2-ac4e-b2757e6ca44b", "anta.wire.link"),
-                "sub"
-            ).also {
-                assertIs<NetworkResponse.Success<SubconversationResponse>>(it)
-            }
+        ).also {
+            assertIs<NetworkResponse.Success<SubconversationResponse>>(it)
         }
+    }
 
     @Test
     fun givenRequest_whenFetchingSubconversationGroupInfo_thenRequestIsConfiguredCorrectly() = runTest {
@@ -186,7 +171,7 @@ internal class ConversationApiV5Test : ApiTest() {
     }
 
     @Test
-    fun whenCallingFetchMlsOneToOneConversation_thenTheRequestShouldBeConfiguredOK() = runTest {
+    fun whenCallingFetchMlsOneToOneConversation_thenRequestIsConfiguredAndResponseParsedCorrectly() = runTest {
         val networkClient = mockAuthenticatedNetworkClient(
             FETCH_CONVERSATION_RESPONSE,
             statusCode = HttpStatusCode.OK,
@@ -195,13 +180,6 @@ internal class ConversationApiV5Test : ApiTest() {
                 assertPathEqual("${PATH_CONVERSATIONS}/one2one/${USER_ID.domain}/${USER_ID.value}")
             }
         )
-        val conversationApi = ConversationApiV5(networkClient)
-        conversationApi.fetchMlsOneToOneConversation(USER_ID)
-    }
-
-    @Test
-    fun given200Response_whenCallingFetchMlsOneToOneConversation_thenResponseIsParsedCorrectly() = runTest {
-        val networkClient = mockAuthenticatedNetworkClient(FETCH_CONVERSATION_RESPONSE, statusCode = HttpStatusCode.OK)
         val conversationApi = ConversationApiV5(networkClient)
 
         assertTrue(conversationApi.fetchMlsOneToOneConversation(USER_ID).isSuccessful())

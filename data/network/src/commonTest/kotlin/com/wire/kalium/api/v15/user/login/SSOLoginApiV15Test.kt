@@ -37,47 +37,30 @@ import kotlin.test.assertTrue
 internal class SSOLoginApiV15Test : ApiTest() {
 
     @Test
-    fun givenV15_whenCallingInitiateSSOEndpointWithRedirectAndLabel_thenRequestConfiguredCorrectly() = runTest {
+    fun givenV15_whenCallingInitiateSSOEndpointWithLabel_thenRequestConfiguredCorrectly() = runTest {
         val uuid = "uuid"
-        val param =
-            InitiateParam.WithRedirect(uuid = uuid, success = "wire://success", error = "wire://error", label = "shared-device")
-        val expectedPathAndQuery =
-            "$PATH_SSO_INITIATE/$uuid?label=shared-device&success_redirect=wire%3A%2F%2Fsuccess&error_redirect=wire%3A%2F%2Ferror"
-        val networkClient = mockUnauthenticatedNetworkClient(
-            "",
-            statusCode = HttpStatusCode.OK,
-            assertion = {
-                assertHead()
-                assertPathAndQueryEqual(expectedPathAndQuery)
-            }
-        )
-        val ssoApi: SSOLoginApi = SSOLoginApiV15(networkClient)
-        val actual = ssoApi.initiate(param)
+        val label = "shared-device"
+        listOf(
+            InitiateParam.WithRedirect(uuid = uuid, success = "wire://success", error = "wire://error", label = label) to
+                "$PATH_SSO_INITIATE/$uuid?label=shared-device&success_redirect=wire%3A%2F%2Fsuccess&error_redirect=wire%3A%2F%2Ferror",
+            InitiateParam.WithoutRedirect(uuid = uuid, label = label) to
+                "$PATH_SSO_INITIATE/$uuid?label=shared-device"
+        ).forEach { (param, expectedPathAndQuery) ->
+            val networkClient = mockUnauthenticatedNetworkClient(
+                "",
+                statusCode = HttpStatusCode.OK,
+                assertion = {
+                    assertHead()
+                    assertPathAndQueryEqual(expectedPathAndQuery)
+                }
+            )
+            val ssoApi: SSOLoginApi = SSOLoginApiV15(networkClient)
+            val actual = ssoApi.initiate(param)
 
-        assertIs<NetworkResponse.Success<String>>(actual)
-        assertEquals(expectedPathAndQuery, Url(actual.value).encodedPathAndQuery)
-        assertEquals("${Url(TEST_BACKEND.links.api).protocolWithAuthority}$expectedPathAndQuery", actual.value)
-    }
-
-    @Test
-    fun givenV15_whenCallingInitiateSSOEndpointWithNoRedirectAndLabel_thenRequestConfiguredCorrectly() = runTest {
-        val uuid = "uuid"
-        val param = InitiateParam.WithoutRedirect(uuid = uuid, label = "shared-device")
-        val expectedPathAndQuery = "$PATH_SSO_INITIATE/$uuid?label=shared-device"
-        val networkClient = mockUnauthenticatedNetworkClient(
-            "",
-            statusCode = HttpStatusCode.OK,
-            assertion = {
-                assertHead()
-                assertPathAndQueryEqual(expectedPathAndQuery)
-            }
-        )
-        val ssoApi: SSOLoginApi = SSOLoginApiV15(networkClient)
-        val actual = ssoApi.initiate(param)
-
-        assertIs<NetworkResponse.Success<String>>(actual)
-        assertEquals(expectedPathAndQuery, Url(actual.value).encodedPathAndQuery)
-        assertEquals("${Url(TEST_BACKEND.links.api).protocolWithAuthority}$expectedPathAndQuery", actual.value)
+            assertIs<NetworkResponse.Success<String>>(actual, "$param")
+            assertEquals(expectedPathAndQuery, Url(actual.value).encodedPathAndQuery)
+            assertEquals("${Url(TEST_BACKEND.links.api).protocolWithAuthority}$expectedPathAndQuery", actual.value)
+        }
     }
 
     @Test

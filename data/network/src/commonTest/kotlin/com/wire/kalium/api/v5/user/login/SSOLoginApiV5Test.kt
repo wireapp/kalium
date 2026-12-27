@@ -88,40 +88,26 @@ internal class SSOLoginApiV5Test : ApiTest() {
     }
 
     @Test
-    fun givenOlderApi_whenCallingInitiateSSOEndpointWithRedirectAndLabel_thenReturnApiNotSupported() = runTest {
+    fun givenOlderApi_whenCallingInitiateSSOEndpointWithLabel_thenReturnApiNotSupported() = runTest {
         val uuid = "uuid"
-        val param =
-            InitiateParam.WithRedirect(uuid = uuid, success = "wire://success", error = "wire://error", label = "shared-device")
-        val networkClient = mockUnauthenticatedNetworkClient(
-            "",
-            statusCode = HttpStatusCode.OK,
-            assertion = {
-                fail("Older API versions should not send a request when label is provided")
-            }
-        )
-        val ssoApi: SSOLoginApi = SSOLoginApiV5(networkClient)
-        val actual = ssoApi.initiate(param)
+        val label = "shared-device"
+        listOf(
+            InitiateParam.WithRedirect(uuid = uuid, success = "wire://success", error = "wire://error", label = label),
+            InitiateParam.WithoutRedirect(uuid = uuid, label = label)
+        ).forEach { param ->
+            val networkClient = mockUnauthenticatedNetworkClient(
+                "",
+                statusCode = HttpStatusCode.OK,
+                assertion = {
+                    fail("Older API versions should not send a request when label is provided")
+                }
+            )
+            val ssoApi: SSOLoginApi = SSOLoginApiV5(networkClient)
+            val actual = ssoApi.initiate(param)
 
-        assertIs<NetworkResponse.Error>(actual)
-        assertIs<APINotSupported>(actual.kException)
-    }
-
-    @Test
-    fun givenOlderApi_whenCallingInitiateSSOEndpointWithNoRedirectAndLabel_thenReturnApiNotSupported() = runTest {
-        val uuid = "uuid"
-        val param = InitiateParam.WithoutRedirect(uuid = uuid, label = "shared-device")
-        val networkClient = mockUnauthenticatedNetworkClient(
-            "",
-            statusCode = HttpStatusCode.OK,
-            assertion = {
-                fail("Older API versions should not send a request when label is provided")
-            }
-        )
-        val ssoApi: SSOLoginApi = SSOLoginApiV5(networkClient)
-        val actual = ssoApi.initiate(param)
-
-        assertIs<NetworkResponse.Error>(actual)
-        assertIs<APINotSupported>(actual.kException)
+            assertIs<NetworkResponse.Error>(actual, "$param")
+            assertIs<APINotSupported>(actual.kException, "$param")
+        }
     }
 
     @Test

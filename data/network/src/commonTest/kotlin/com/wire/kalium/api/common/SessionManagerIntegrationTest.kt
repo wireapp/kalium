@@ -44,7 +44,6 @@ import io.ktor.client.request.get
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.test.runTest
-import okio.FileSystem
 import okio.Path.Companion.toPath
 import okio.fakefilesystem.FakeFileSystem
 import kotlin.test.Test
@@ -61,142 +60,39 @@ class SessionManagerIntegrationTest {
 
     @Test
     fun givenClientWithAuth_whenServerReturns401_thenShouldTryAgainWithNewToken() = runTest {
-        val sessionManager = createFakeSessionManager()
-
-        val loadToken: suspend () -> BearerTokens? = {
-            val session = sessionManager.session()
-            BearerTokens(accessToken = session.accessToken, refreshToken = session.refreshToken)
-        }
-
-        val refreshToken: suspend RefreshTokensParams.() -> BearerTokens? = {
-            val newSession = sessionManager.updateToken(
-                accessTokenApi = AccessTokenApiV5(client),
-                oldRefreshToken = oldTokens?.refreshToken
-            )
-            newSession.let {
-                BearerTokens(accessToken = it.accessToken, refreshToken = it.refreshToken)
-            }
-        }
-
-        val bearerAuthProvider = BearerAuthProvider(refreshToken, loadToken, { true }, null)
-
-        var callCount = 0
-        var didFail = false
-        val mockEngine = MockEngine {
-            callCount++
-            // Fail only the first time, so the test can
-            // proceed when sessionManager is called again
-            if (!didFail) {
-                assertEquals("Bearer ${testCredentials.accessToken}", it.headers[HttpHeaders.Authorization])
-                didFail = true
-                respondError(status = HttpStatusCode.Unauthorized)
-            } else {
-                assertEquals("Bearer $UPDATED_ACCESS_TOKEN", it.headers[HttpHeaders.Authorization])
-                respondOk()
-            }
-        }
-
+        val mockEngine = failOnceEngine()
         val client = HttpClient(mockEngine) {
-            installAuth(bearerAuthProvider)
+            installAuth(bearerAuthProvider())
             expectSuccess = false
         }
 
         client.get(TEST_BACKEND_CONFIG.links.api)
-        assertEquals(2, callCount)
+        assertEquals(2, mockEngine.requestHistory.size)
     }
 
     @Test
     fun givenClientWithAuth_whenServerReturns401ForAssetDownload_thenShouldTryAgainWithNewToken() = runTest {
-        // setup the user agent provider
-        KaliumUserAgentProvider.setUserAgent("KaliumTest")
+        val mockEngine = failOnceEngine()
 
-        val sessionManager = createFakeSessionManager()
-
-        val loadToken: suspend () -> BearerTokens? = {
-            val session = sessionManager.session()
-            BearerTokens(accessToken = session.accessToken, refreshToken = session.refreshToken)
-        }
-
-        val refreshToken: suspend RefreshTokensParams.() -> BearerTokens? = {
-            val newSession = sessionManager.updateToken(
-                AccessTokenApiV5(client),
-                oldTokens!!.refreshToken ?: ""
-            )
-            newSession.let {
-                BearerTokens(accessToken = it.accessToken, refreshToken = it.refreshToken)
-            }
-        }
-
-        val bearerAuthProvider = BearerAuthProvider(refreshToken, loadToken, { true }, null)
-
-        var callCount = 0
-        var didFail = false
-        val mockEngine = MockEngine {
-            callCount++
-            // Fail only the first time, so the test can
-            // proceed when sessionManager is called again
-            if (!didFail) {
-                assertEquals("Bearer ${testCredentials.accessToken}", it.headers[HttpHeaders.Authorization])
-                didFail = true
-                respondError(status = HttpStatusCode.Unauthorized)
-            } else {
-                assertEquals("Bearer $UPDATED_ACCESS_TOKEN", it.headers[HttpHeaders.Authorization])
-                respondOk()
-            }
-        }
-
-        val client = AuthenticatedNetworkClient(
-            mockEngine,
-            sessionManager.serverConfig(),
-            bearerAuthProvider,
-            kaliumLogger,
-            false
-        )
-        val assetApi = AssetApiV5(client, testCredentials.userId)
-        val kaliumFileSystem: FileSystem = FakeFileSystem()
-        val tempPath = "some-dummy-path".toPath()
-        val tempOutputSink = kaliumFileSystem.sink(tempPath)
-
-        assetApi.downloadAsset("asset_id", "asset_domain", null, tempFileSink = tempOutputSink)
-        assertEquals(2, callCount)
+        downloadAsset(mockEngine, bearerAuthProvider())
+        assertEquals(2, mockEngine.requestHistory.size)
     }
 
     @Test
     fun givenRefreshTokenThrows_whenServerSignalTokenRefreshIsNeeded_thenShouldReturnFailure() = runTest {
-        KaliumUserAgentProvider.setUserAgent("KaliumTest")
-        val sessionManager = createFakeSessionManager()
-
-        val loadToken: suspend () -> BearerTokens? = {
-            val session = sessionManager.session()
-            BearerTokens(accessToken = session.accessToken, refreshToken = session.refreshToken)
-        }
-
         val expectedCause = Exception("Refresh token failed")
         var isThrowing = false
-        val refreshToken: suspend RefreshTokensParams.() -> BearerTokens? = {
-            isThrowing = true
-            throw expectedCause
-        }
-
-        val bearerAuthProvider = BearerAuthProvider(refreshToken, loadToken, { true }, null)
-
         val mockEngine = MockEngine {
             respondError(status = HttpStatusCode.Unauthorized)
         }
 
-        val client = AuthenticatedNetworkClient(
+        val result = downloadAsset(
             mockEngine,
-            sessionManager.serverConfig(),
-            bearerAuthProvider,
-            kaliumLogger,
-            false
+            bearerAuthProvider {
+                isThrowing = true
+                throw expectedCause
+            }
         )
-        val assetApi = AssetApiV5(client, testCredentials.userId)
-        val kaliumFileSystem: FileSystem = FakeFileSystem()
-        val tempPath = "some-dummy-path".toPath()
-        val tempOutputSink = kaliumFileSystem.sink(tempPath)
-
-        val result = assetApi.downloadAsset("asset_id", "asset_domain", null, tempFileSink = tempOutputSink)
         assertIs<NetworkResponse.Error>(result)
         val exception = result.kException
         assertIs<KaliumException.GenericError>(exception)
@@ -204,11 +100,40 @@ class SessionManagerIntegrationTest {
         assertTrue(isThrowing)
     }
 
-    private companion object {
-        const val UPDATED_ACCESS_TOKEN = "new access token"
+    private fun bearerAuthProvider(
+        refreshToken: suspend RefreshTokensParams.() -> BearerTokens? = {
+            sessionManager.updateToken(AccessTokenApiV5(client), oldTokens?.refreshToken).toBearerTokens()
+        }
+    ) = BearerAuthProvider(refreshToken, { sessionManager.session().toBearerTokens() }, { true }, null)
+
+    private fun SessionDTO.toBearerTokens() = BearerTokens(accessToken = accessToken, refreshToken = refreshToken)
+
+    /**
+     * Fails only the first time, so the test can proceed when [sessionManager] is called again.
+     */
+    private fun failOnceEngine(): MockEngine {
+        var didFail = false
+        return MockEngine {
+            if (!didFail) {
+                assertEquals("Bearer ${testCredentials.accessToken}", it.headers[HttpHeaders.Authorization])
+                didFail = true
+                respondError(status = HttpStatusCode.Unauthorized)
+            } else {
+                assertEquals("Bearer $UPDATED_ACCESS_TOKEN", it.headers[HttpHeaders.Authorization])
+                respondOk()
+            }
+        }
     }
 
-    private fun createFakeSessionManager() = object : SessionManager {
+    private suspend fun downloadAsset(engine: MockEngine, authProvider: BearerAuthProvider): NetworkResponse<Unit> {
+        KaliumUserAgentProvider.setUserAgent("KaliumTest")
+        val client = AuthenticatedNetworkClient(engine, sessionManager.serverConfig(), authProvider, kaliumLogger, false)
+        val tempOutputSink = FakeFileSystem().sink("some-dummy-path".toPath())
+        return AssetApiV5(client, testCredentials.userId)
+            .downloadAsset("asset_id", "asset_domain", null, tempFileSink = tempOutputSink)
+    }
+
+    private val sessionManager = object : SessionManager {
         override suspend fun session(): SessionDTO = testCredentials
         override fun serverConfig(): ServerConfigDTO = TEST_BACKEND_CONFIG
         override suspend fun updateToken(
@@ -217,5 +142,9 @@ class SessionManagerIntegrationTest {
         ): SessionDTO = testCredentials.copy(accessToken = UPDATED_ACCESS_TOKEN)
 
         override fun proxyCredentials(): ProxyCredentialsDTO? = ProxyCredentialsDTO("username", "password")
+    }
+
+    private companion object {
+        const val UPDATED_ACCESS_TOKEN = "new access token"
     }
 }

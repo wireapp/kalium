@@ -81,21 +81,7 @@ object ConnectionMocks {
         pagingState = "AQ=="
     )
 
-    val connection = ConnectionDTO(
-        conversationId = "addb6fbf-2bc3-4b59-b428-6fa4c594fb05",
-        from = "36ef84a9-837a-4f75-af81-5a2e70e06836",
-        lastUpdate = Instant.parse("2022-04-04T16:11:28.388Z"),
-        qualifiedConversationId = ConversationId(
-            domain = "staging.zinfra.io",
-            value = "addb6fbf-2bc3-4b59-b428-6fa4c594fb05"
-        ),
-        qualifiedToId = QualifiedID(
-            domain = "staging.zinfra.io",
-            value = "76ebeb16-a849-4be4-84a7-157654b492cf"
-        ),
-        status = ConnectionStateDTO.ACCEPTED,
-        toId = "76ebeb16-a849-4be4-84a7-157654b492cf"
-    )
+    val connection = connectionList.first()
 
     val emptyPaginationRequest = PaginationRequest(
         size = 500,

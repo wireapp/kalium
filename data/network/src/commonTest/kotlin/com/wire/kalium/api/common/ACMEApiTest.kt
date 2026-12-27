@@ -197,45 +197,28 @@ internal class ACMEApiTest : ApiTest() {
     }
 
     @Test
-    fun givenProxyAndCrl_whenGettingClientDomainCRL_thenUseProxyUrlWithCRLHostAddedToPath() = runTest {
+    fun givenCrlUrl_whenGettingClientDomainCRL_thenOnlyAProxyChangesTheUrlAndCRLHostIsAddedToItsPath() = runTest {
         val crlUrl = "https://crl.wire.com/crl"
         val proxyUrl = "https://proxy.wire:9000/proxy"
-        val expected = "$proxyUrl/crl.wire.com"
-        val networkClient = mockUnboundNetworkClient(
-            "",
-            statusCode = HttpStatusCode.OK,
-            assertion = {
-                assertJson()
-                assertUrlEqual(expected)
-                assertGet()
-                assertNoQueryParams()
+        listOf(
+            proxyUrl to "$proxyUrl/crl.wire.com",
+            null to crlUrl
+        ).forEach { (proxy, expected) ->
+            val networkClient = mockUnboundNetworkClient(
+                "",
+                statusCode = HttpStatusCode.OK,
+                assertion = {
+                    assertJson()
+                    assertUrlEqual(expected)
+                    assertGet()
+                    assertNoQueryParams()
+                }
+            )
+            val acmeApi: ACMEApi = ACMEApiImpl(networkClient)
+
+            acmeApi.getClientDomainCRL(url = crlUrl, proxyUrl = proxy).also { actual ->
+                assertIs<NetworkResponse.Success<CertificateChain>>(actual, "proxy=$proxy")
             }
-        )
-        val acmeApi: ACMEApi = ACMEApiImpl(networkClient)
-
-        acmeApi.getClientDomainCRL(url = crlUrl, proxyUrl = proxyUrl).also { actual ->
-            assertIs<NetworkResponse.Success<CertificateChain>>(actual)
-        }
-    }
-
-    @Test
-    fun givenCRLWithHttpsProtocol_whenGettingClientDomainCRL_thenItShouldNotBeChanged() = runTest {
-        val crlUrl = "https://crl.wire.com/crl"
-        val expected = crlUrl
-        val networkClient = mockUnboundNetworkClient(
-            "",
-            statusCode = HttpStatusCode.OK,
-            assertion = {
-                assertJson()
-                assertUrlEqual(expected)
-                assertGet()
-                assertNoQueryParams()
-            }
-        )
-        val acmeApi: ACMEApi = ACMEApiImpl(networkClient)
-
-        acmeApi.getClientDomainCRL(url = crlUrl, proxyUrl = null).also { actual ->
-            assertIs<NetworkResponse.Success<CertificateChain>>(actual)
         }
     }
 
