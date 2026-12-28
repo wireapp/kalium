@@ -51,6 +51,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.job
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import java.nio.file.Files
@@ -105,6 +107,27 @@ class AccountGraphTest {
         assertFalse(graph.runtime.backgroundWork.isInitialized())
         assertNull(networkProvider.get(UserIdDTO(userId.value, userId.domain)))
         assertTrue(cryptoPaths.isEmpty())
+    }
+
+    @Test
+    fun givenAnAccountWithoutCredentials_whenStartingIt_thenTheCallerGetsTheFailureAndNoWorkExists() = runTest {
+        val graph = createGraph()
+
+        assertFailsWith<IllegalStateException> { graph.runtime.start() }
+
+        assertFalse(graph.runtime.backgroundWork.isInitialized())
+    }
+
+    @Test
+    fun givenAnAccount_whenStartingIt_thenItsDatabaseIsOpenAndTheCallerDoesNotCreateTheWork() = runTest {
+        storeAccount()
+        val neverRuns = CoroutineScope(Job() + StandardTestDispatcher(TestCoroutineScheduler()))
+        val graph = createGraph(scope = neverRuns)
+
+        graph.runtime.start()
+
+        assertNotNull(storageProvider.get(userId))
+        assertFalse(graph.runtime.backgroundWork.isInitialized())
     }
 
     @Test
@@ -171,6 +194,7 @@ class AccountGraphTest {
     private fun createGraph(
         rootPathsProvider: RootPathsProvider = logic.rootPathsProvider,
         userStorageProvider: UserStorageProvider = storageProvider,
+        scope: CoroutineScope = accountScope,
     ): AccountGraph = createGraphFactory<AccountGraph.Factory>().create(
         AccountInputs(
             userId = userId,
@@ -193,7 +217,7 @@ class AccountGraphTest {
             logoutCallback = logic.logoutCallbackManager,
             coreCryptoCentralFactory = { _, _ -> error("Not expected to open CoreCrypto") },
         ),
-        coroutineScope = accountScope,
+        coroutineScope = scope,
     )
 
     private suspend fun storeAccount() {

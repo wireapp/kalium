@@ -31,6 +31,7 @@ import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.job
+import kotlinx.coroutines.launch
 
 /** Starts, pauses, stops and closes one account. Creating it starts nothing, and closing creates nothing. */
 @Inject
@@ -45,11 +46,12 @@ internal class AccountRuntime(
 ) {
     /**
      * Starts the work that runs for as long as the user is logged in. Call it once.
-     * The database comes first: an account that cannot open it fails with nothing else to close.
+     * An account without a usable database or credentials fails here, before any work exists.
+     * The caller does not wait for the work to be created.
      */
     fun start() {
-        resources.openStorage()
-        backgroundWork.value.start()
+        resources.open()
+        scope.launch { backgroundWork.value.start() }
     }
 
     /** The host must first cancel/join public account operations and account/global observers. */

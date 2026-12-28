@@ -31,8 +31,10 @@ internal class AccountResources(
     private val network: Lazy<AuthenticatedNetworkContainer>,
     private val storage: Lazy<UserStorage>,
 ) {
-    fun openStorage() {
+    /** The database comes first: if it cannot open, there is nothing else to close. */
+    fun open() {
         storage.value
+        network.value
     }
 
     suspend fun close() {
