@@ -22,13 +22,7 @@ import com.wire.kalium.logic.data.conversation.Conversation
 import com.wire.kalium.logic.data.id.ConversationId
 
 public sealed interface ConversationCreationResult {
-    /**
-     * Conversation created successfully.
-     */
     public class Success(
-        /**
-         * Details of the newly created conversation
-         */
         public val conversation: Conversation
     ) : ConversationCreationResult
 
@@ -46,13 +40,7 @@ public sealed interface ConversationCreationResult {
         public val cause: CoreFailure,
     ) : ConversationCreationResult
 
-    /**
-     * Other, unknown failure.
-     */
     public class UnknownFailure(
-        /**
-         * The root cause of the failure
-         */
         public val cause: CoreFailure
     ) : ConversationCreationResult
 

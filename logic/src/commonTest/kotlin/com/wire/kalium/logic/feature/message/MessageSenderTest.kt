@@ -1901,6 +1901,29 @@ class MessageSenderTest {
     }
 
     @Test
+    fun givenClientsNeverSettle_whenBroadcastingMessage_thenGiveUpAfterTwoRetries() {
+        // given
+        val failure = ProteusSendMessageFailure(emptyMap(), emptyMap(), emptyMap(), emptyMap())
+        val (arrangement, messageSender) = arrange {
+            withPrepareRecipientsForNewOutgoingMessage()
+            withCreateOutgoingBroadcastEnvelope()
+            // The success is out of reach: it only ends the test if the retries are not limited.
+            withBroadcastEnvelope(Either.Left(failure), Either.Left(failure), Either.Left(failure), Either.Right(TestMessage.TEST_DATE))
+            withAllRecipients(listOf(Arrangement.TEST_RECIPIENT_1) to listOf())
+            withHandleClientsHaveChangedFailure()
+        }
+        arrangement.testScope.runTest {
+            // when
+            val result = messageSender.broadcastMessage(TestMessage.BROADCAST_MESSAGE, BroadcastMessageTarget.AllUsers(100))
+            // then
+            assertEquals(Either.Left(failure), result)
+            verifySuspend(VerifyMode.exactly(3)) {
+                arrangement.messageRepository.broadcastEnvelope(any(), any())
+            }
+        }
+    }
+
+    @Test
     fun givenProteusSendMessageFailure_WhenBroadcastingMessage_ThenHandleFailureProperly() {
         // given
         val failure = ProteusSendMessageFailure(emptyMap(), emptyMap(), emptyMap(), emptyMap())

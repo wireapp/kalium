@@ -59,7 +59,6 @@ kotlin {
         val jvmMain by getting {
             addCommonKotlinJvmSourceDir()
             dependencies {
-                implementation(libs.jna)
                 implementation(libs.coreCryptoJvm)
             }
         }
@@ -67,7 +66,6 @@ kotlin {
         val androidMain by getting {
             addCommonKotlinJvmSourceDir()
             dependencies {
-                implementation(libs.work)
                 implementation(libs.coreCryptoAndroid.get().let { "${it.module}:${it.versionConstraint.requiredVersion}" }) {
                     exclude("androidx.core")
                     exclude("androidx.appcompat")

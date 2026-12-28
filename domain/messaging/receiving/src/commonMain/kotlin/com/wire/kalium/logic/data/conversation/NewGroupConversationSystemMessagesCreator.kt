@@ -131,18 +131,7 @@ class NewGroupConversationSystemMessagesCreatorImpl(
         creatorId: UserId,
         conversationId: ConversationId,
         instant: Instant = Clock.System.now()
-    ) = persistMessage(
-        Message.System(
-            id = Uuid.random().toString(),
-            content = MessageContent.ConversationCreated,
-            conversationId = conversationId,
-            date = instant,
-            senderUserId = creatorId,
-            status = Message.Status.Sent,
-            visibility = Message.Visibility.VISIBLE,
-            expirationData = null
-        )
-    )
+    ) = persistSystemMessage(Uuid.random().toString(), MessageContent.ConversationCreated, conversationId, instant, creatorId)
 
     override suspend fun conversationReadReceiptStatus(conversation: Conversation): Either<CoreFailure, Unit> = run {
         if (conversation.type !is Conversation.Type.Group || !isSelfATeamMember()) {
@@ -177,17 +166,12 @@ class NewGroupConversationSystemMessagesCreatorImpl(
         creatorId: UserId,
         receiptMode: Boolean,
         instant: Instant = Clock.System.now()
-    ) = persistMessage(
-        Message.System(
-            id = Uuid.random().toString(),
-            content = MessageContent.NewConversationReceiptMode(receiptMode = receiptMode),
-            conversationId = conversationId,
-            date = instant,
-            senderUserId = creatorId,
-            status = Message.Status.Sent,
-            visibility = Message.Visibility.VISIBLE,
-            expirationData = null
-        )
+    ) = persistSystemMessage(
+        id = Uuid.random().toString(),
+        content = MessageContent.NewConversationReceiptMode(receiptMode = receiptMode),
+        conversationId = conversationId,
+        date = instant,
+        senderUserId = creatorId
     )
 
     override suspend fun conversationResolvedMembersAdded(
@@ -196,17 +180,11 @@ class NewGroupConversationSystemMessagesCreatorImpl(
         instant: Instant
     ): Either<CoreFailure, Unit> = run {
         if (validUsers.isNotEmpty()) {
-            persistMessage(
-                Message.System(
-                    id = Uuid.random().toString(),
-                    content = MessageContent.MemberChange.CreationAdded(validUsers.toList()),
-                    conversationId = conversationId.toModel(),
-                    date = instant,
-                    senderUserId = selfUserId,
-                    status = Message.Status.Sent,
-                    visibility = Message.Visibility.VISIBLE,
-                    expirationData = null
-                )
+            persistSystemMessage(
+                id = Uuid.random().toString(),
+                content = MessageContent.MemberChange.CreationAdded(validUsers.toList()),
+                conversationId = conversationId.toModel(),
+                date = instant
             )
         }
         Either.Right(Unit)
@@ -218,17 +196,11 @@ class NewGroupConversationSystemMessagesCreatorImpl(
         type: MessageContent.MemberChange.FailedToAdd.Type,
     ): Either<CoreFailure, Unit> = run {
         if (userIdList.isNotEmpty()) {
-            persistMessage(
-                Message.System(
-                    Uuid.random().toString(),
-                    MessageContent.MemberChange.FailedToAdd(userIdList, type),
-                    conversationId,
-                    Clock.System.now(),
-                    selfUserId,
-                    Message.Status.Sent,
-                    Message.Visibility.VISIBLE,
-                    expirationData = null
-                )
+            persistSystemMessage(
+                id = Uuid.random().toString(),
+                content = MessageContent.MemberChange.FailedToAdd(userIdList, type),
+                conversationId = conversationId,
+                date = Clock.System.now()
             )
         }
         Either.Right(Unit)
@@ -236,29 +208,17 @@ class NewGroupConversationSystemMessagesCreatorImpl(
 
     override suspend fun conversationCellStatus(conversation: ConversationEntity): Either<CoreFailure, Unit> = run {
         conversation.wireCell?.let {
-            persistMessage(
-                Message.System(
-                    LocalId.generate(),
-                    MessageContent.NewConversationWithCellMessage,
-                    conversation.id.toModel(),
-                    Clock.System.now(),
-                    selfUserId,
-                    Message.Status.Sent,
-                    Message.Visibility.VISIBLE,
-                    expirationData = null
-                )
+            persistSystemMessage(
+                id = LocalId.generate(),
+                content = MessageContent.NewConversationWithCellMessage,
+                conversationId = conversation.id.toModel(),
+                date = Clock.System.now()
             )
-            persistMessage(
-                Message.System(
-                    LocalId.generate(),
-                    MessageContent.NewConversationWithCellSelfDeleteDisabledMessage,
-                    conversation.id.toModel(),
-                    Clock.System.now(),
-                    selfUserId,
-                    Message.Status.Sent,
-                    Message.Visibility.VISIBLE,
-                    expirationData = null
-                )
+            persistSystemMessage(
+                id = LocalId.generate(),
+                content = MessageContent.NewConversationWithCellSelfDeleteDisabledMessage,
+                conversationId = conversation.id.toModel(),
+                date = Clock.System.now()
             )
         } ?: Either.Right(Unit)
     }
@@ -276,17 +236,11 @@ class NewGroupConversationSystemMessagesCreatorImpl(
          val selfTeamId = selfTeamIdProvider().getOrNull()
         val isViewer = conversationTeamId != selfTeamId?.value
 
-        persistMessage(
-            Message.System(
-                messageId,
-                if (isViewer) MessageContent.CellViewerAccessMessage else MessageContent.CellEditorAccessMessage,
-                conversationId,
-                instant,
-                selfUserId,
-                Message.Status.Sent,
-                Message.Visibility.VISIBLE,
-                expirationData = null
-            )
+        persistSystemMessage(
+            id = messageId,
+            content = if (isViewer) MessageContent.CellViewerAccessMessage else MessageContent.CellEditorAccessMessage,
+            conversationId = conversationId,
+            date = instant
         )
     }
 
@@ -325,21 +279,35 @@ class NewGroupConversationSystemMessagesCreatorImpl(
         creatorId: UserId,
         isGroup: Boolean,
     ): Either<CoreFailure, Unit> = if (hasAppsAccessEnabled && isGroup) {
-        persistMessage(
-            Message.System(
-                eventId,
-                MessageContent.ConversationAppsEnabledChanged(isEnabled = true),
-                conversationId,
-                Clock.System.now(),
-                creatorId,
-                Message.Status.Sent,
-                Message.Visibility.VISIBLE,
-                expirationData = null
-            )
+        persistSystemMessage(
+            id = eventId,
+            content = MessageContent.ConversationAppsEnabledChanged(isEnabled = true),
+            conversationId = conversationId,
+            date = Clock.System.now(),
+            senderUserId = creatorId
         )
     } else {
         Unit.right()
     }
+
+    private suspend fun persistSystemMessage(
+        id: String,
+        content: MessageContent.System,
+        conversationId: ConversationId,
+        date: Instant,
+        senderUserId: UserId = selfUserId,
+    ): Either<CoreFailure, Unit> = persistMessage(
+        Message.System(
+            id = id,
+            content = content,
+            conversationId = conversationId,
+            date = date,
+            senderUserId = senderUserId,
+            status = Message.Status.Sent,
+            visibility = Message.Visibility.VISIBLE,
+            expirationData = null
+        )
+    )
 
     private suspend fun isSelfATeamMember() = selfTeamIdProvider().fold({ false }, { it != null })
 }

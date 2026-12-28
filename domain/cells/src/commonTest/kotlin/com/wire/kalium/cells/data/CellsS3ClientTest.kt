@@ -214,102 +214,45 @@ class CellsS3ClientTest {
     @Test
     fun givenNamespacedMultipartResponses_whenUploading_thenParsesAttributedElementsAndXmlEntities() = runTest {
         val (fileSystem, uploadPath) = createUploadFile("multipart".encodeToByteArray())
-        var partUploadId: String? = null
-        var completionUploadId: String? = null
-        val httpClient = HttpClient(
-            MockEngine { request ->
-                when {
-                    request.method == HttpMethod.Post && request.url.parameters.names().contains("uploads") -> respond(
-                        content = """
-                            <s3:InitiateMultipartUploadResult xmlns:s3="http://s3.amazonaws.com/doc/2006-03-01/">
-                                <s3:UploadId encoding="text"> upload&amp;&#45;id </s3:UploadId>
-                            </s3:InitiateMultipartUploadResult>
-                        """.trimIndent(),
-                        status = HttpStatusCode.OK,
-                    )
-
-                    request.method == HttpMethod.Put -> {
-                        partUploadId = request.url.parameters["uploadId"]
-                        respond(
-                            content = "",
-                            status = HttpStatusCode.OK,
-                            headers = headersOf(HttpHeaders.ETag, "etag-1"),
-                        )
-                    }
-
-                    request.method == HttpMethod.Post && request.url.parameters["uploadId"] != null -> {
-                        completionUploadId = request.url.parameters["uploadId"]
-                        respond(
-                            content = """
-                                <s3:CompleteMultipartUploadResult
-                                    xmlns:s3="http://s3.amazonaws.com/doc/2006-03-01/"
-                                    status="complete"
-                                />
-                            """.trimIndent(),
-                            status = HttpStatusCode.OK,
-                        )
-                    }
-
-                    else -> error("Unexpected request: ${request.method} ${request.url}")
-                }
-            }
+        val server = FakeMultipartS3Server(
+            createBody = {
+                """
+                    <s3:InitiateMultipartUploadResult xmlns:s3="http://s3.amazonaws.com/doc/2006-03-01/">
+                        <s3:UploadId encoding="text"> upload&amp;&#45;id </s3:UploadId>
+                    </s3:InitiateMultipartUploadResult>
+                """.trimIndent()
+            },
+            completeBody = { NAMESPACED_COMPLETED_BODY },
         )
         val client = createClient(
-            httpClient = httpClient,
+            httpClient = HttpClient(MockEngine { request -> server.answer(this, request) }),
             fileSystem = fileSystem,
             config = fixedDateConfig(maxRegularUploadSize = 1),
         )
 
         client.upload(uploadPath, cellNode(path = "upload.txt"), onProgressUpdate = {})
 
-        assertEquals("upload&-id", partUploadId)
-        assertEquals("upload&-id", completionUploadId)
+        assertEquals("upload&-id", server.parts.single().uploadId())
+        assertEquals("upload&-id", server.completions.single().uploadId())
+        assertTrue(server.aborts.isEmpty())
     }
 
     @Test
     fun givenFileSpanningSeveralMultipartChunks_whenUploading_thenSendsSequentialExactPartsAndEscapedCompletionXml() = runTest {
         val uploadBytes = ByteArray(10) { it.toByte() }
         val (fileSystem, uploadPath) = createUploadFile(uploadBytes)
-        val partNumbers = mutableListOf<Int>()
         val partBodies = mutableListOf<ByteArray>()
         val eTags = listOf("\"first&\"", "<second>", "third'")
         val progressUpdates = mutableListOf<Long>()
         var completionBody: String? = null
-        var abortCount = 0
+        val server = FakeMultipartS3Server(eTag = { partNumber -> eTags[partNumber - 1] })
         val httpClient = HttpClient(
             MockEngine { request ->
-                when {
-                    request.method == HttpMethod.Post && request.url.parameters.names().contains("uploads") -> respond(
-                        content = "<InitiateMultipartUploadResult><UploadId>upload-id</UploadId>" +
-                                "</InitiateMultipartUploadResult>",
-                        status = HttpStatusCode.OK,
-                    )
-
-                    request.method == HttpMethod.Put -> {
-                        val partNumber = assertNotNull(request.url.parameters["partNumber"]).toInt()
-                        assertEquals("upload-id", request.url.parameters["uploadId"])
-                        partNumbers += partNumber
-                        partBodies += request.body.toByteArray()
-                        respond(
-                            content = "",
-                            status = HttpStatusCode.OK,
-                            headers = headersOf(HttpHeaders.ETag, eTags[partNumber - 1]),
-                        )
-                    }
-
-                    request.method == HttpMethod.Post && request.url.parameters["uploadId"] != null -> {
-                        assertEquals("upload-id", request.url.parameters["uploadId"])
-                        completionBody = request.body.toByteArray().decodeToString()
-                        respond(content = "<CompleteMultipartUploadResult/>", status = HttpStatusCode.OK)
-                    }
-
-                    request.method == HttpMethod.Delete -> {
-                        abortCount++
-                        respond(content = "", status = HttpStatusCode.NoContent)
-                    }
-
-                    else -> error("Unexpected request: ${request.method} ${request.url}")
+                when (request.method) {
+                    HttpMethod.Put -> partBodies += request.body.toByteArray()
+                    HttpMethod.Post -> completionBody = request.body.toByteArray().decodeToString()
                 }
+                server.answer(this, request)
             }
         )
         val client = createClient(
@@ -323,8 +266,9 @@ class CellsS3ClientTest {
 
         client.upload(uploadPath, cellNode(path = "upload.txt")) { progressUpdates += it }
 
-        assertEquals(listOf(1, 2, 3), partNumbers)
-        assertEquals(0, abortCount)
+        assertEquals(listOf(1, 2, 3), server.parts.map { it.partNumber() })
+        (server.parts + server.completions).forEach { assertEquals("upload-id", it.uploadId()) }
+        assertTrue(server.aborts.isEmpty())
         val expectedPartBodies = listOf(
             byteArrayOf(0, 1, 2, 3),
             byteArrayOf(4, 5, 6, 7),
@@ -349,168 +293,79 @@ class CellsS3ClientTest {
     @Test
     fun givenNamespacedEmbeddedSlowDown_whenCreatingMultipartUpload_thenRetriesOnlyCreation() = runTest {
         val (fileSystem, uploadPath) = createUploadFile("multipart".encodeToByteArray())
-        var createCount = 0
-        var partCount = 0
-        var completionCount = 0
-        val httpClient = HttpClient(
-            MockEngine { request ->
-                when {
-                    request.method == HttpMethod.Post && request.url.parameters.names().contains("uploads") -> {
-                        createCount++
-                        respond(
-                            content = when (createCount) {
-                                1 -> """
-                                    <s3:Error xmlns:s3="http://s3.amazonaws.com/doc/2006-03-01/" status="503">
-                                        <s3:Code source="server">Slow&#68;own</s3:Code>
-                                    </s3:Error>
-                                """.trimIndent()
-                                else -> "<InitiateMultipartUploadResult><UploadId>upload-id</UploadId>" +
-                                        "</InitiateMultipartUploadResult>"
-                            },
-                            status = HttpStatusCode.OK,
-                        )
-                    }
-
-                    request.method == HttpMethod.Put -> {
-                        partCount++
-                        respond(
-                            content = "",
-                            status = HttpStatusCode.OK,
-                            headers = headersOf(HttpHeaders.ETag, "etag-1"),
-                        )
-                    }
-
-                    request.method == HttpMethod.Post && request.url.parameters["uploadId"] != null -> {
-                        completionCount++
-                        respond(content = "<CompleteMultipartUploadResult/>", status = HttpStatusCode.OK)
-                    }
-
-                    else -> error("Unexpected request: ${request.method} ${request.url}")
+        val server = FakeMultipartS3Server(
+            createBody = { attempt ->
+                when (attempt) {
+                    1 -> """
+                        <s3:Error xmlns:s3="http://s3.amazonaws.com/doc/2006-03-01/" status="503">
+                            <s3:Code source="server">Slow&#68;own</s3:Code>
+                        </s3:Error>
+                    """.trimIndent()
+                    else -> MULTIPART_CREATED_BODY
                 }
-            }
+            },
         )
         val client = createClient(
-            httpClient = httpClient,
+            httpClient = HttpClient(MockEngine { request -> server.answer(this, request) }),
             fileSystem = fileSystem,
             config = fixedDateConfig(maxRegularUploadSize = 1),
         )
 
         client.upload(uploadPath, cellNode(path = "upload.txt"), onProgressUpdate = {})
 
-        assertEquals(2, createCount)
-        assertEquals(1, partCount)
-        assertEquals(1, completionCount)
+        assertEquals(2, server.creations.size)
+        assertEquals(1, server.parts.size)
+        assertEquals(1, server.completions.size)
+        assertTrue(server.aborts.isEmpty())
     }
 
     @Test
     fun givenEmbeddedInternalError_whenCompletingMultipartUpload_thenRetriesOnlyCompletion() = runTest {
         val (fileSystem, uploadPath) = createUploadFile("multipart".encodeToByteArray())
-        var createCount = 0
-        var partCount = 0
-        var completionCount = 0
-        val httpClient = HttpClient(
-            MockEngine { request ->
-                when {
-                    request.method == HttpMethod.Post && request.url.parameters.names().contains("uploads") -> {
-                        createCount++
-                        respond(
-                            content = "<InitiateMultipartUploadResult><UploadId>upload-id</UploadId>" +
-                                    "</InitiateMultipartUploadResult>",
-                            status = HttpStatusCode.OK,
-                        )
-                    }
-
-                    request.method == HttpMethod.Put -> {
-                        partCount++
-                        respond(
-                            content = "",
-                            status = HttpStatusCode.OK,
-                            headers = headersOf(HttpHeaders.ETag, "etag-1"),
-                        )
-                    }
-
-                    request.method == HttpMethod.Post && request.url.parameters["uploadId"] != null -> {
-                        completionCount++
-                        respond(
-                            content = when (completionCount) {
-                                1 -> """
-                                    <s3:Error xmlns:s3="http://s3.amazonaws.com/doc/2006-03-01/" status="500">
-                                        <s3:Code source="server">InternalError</s3:Code>
-                                    </s3:Error>
-                                """.trimIndent()
-                                2 -> ""
-                                else -> """
-                                    <s3:CompleteMultipartUploadResult
-                                        xmlns:s3="http://s3.amazonaws.com/doc/2006-03-01/"
-                                        status="complete"
-                                    />
-                                """.trimIndent()
-                            },
-                            status = HttpStatusCode.OK,
-                        )
-                    }
-
-                    else -> error("Unexpected request: ${request.method} ${request.url}")
+        val server = FakeMultipartS3Server(
+            completeBody = { attempt ->
+                when (attempt) {
+                    1 -> """
+                        <s3:Error xmlns:s3="http://s3.amazonaws.com/doc/2006-03-01/" status="500">
+                            <s3:Code source="server">InternalError</s3:Code>
+                        </s3:Error>
+                    """.trimIndent()
+                    2 -> ""
+                    else -> NAMESPACED_COMPLETED_BODY
                 }
-            }
+            },
         )
         val client = createClient(
-            httpClient = httpClient,
+            httpClient = HttpClient(MockEngine { request -> server.answer(this, request) }),
             fileSystem = fileSystem,
             config = fixedDateConfig(maxRegularUploadSize = 1),
         )
 
         client.upload(uploadPath, cellNode(path = "upload.txt"), onProgressUpdate = {})
 
-        assertEquals(1, createCount)
-        assertEquals(1, partCount)
-        assertEquals(EXPECTED_ATTEMPTS, completionCount)
+        assertEquals(1, server.creations.size)
+        assertEquals(1, server.parts.size)
+        assertEquals(EXPECTED_ATTEMPTS, server.completions.size)
+        assertTrue(server.aborts.isEmpty())
     }
 
     @Test
     fun givenEmbeddedValidationError_whenCompletingMultipartUpload_thenDoesNotRetry() = runTest {
         val (fileSystem, uploadPath) = createUploadFile("multipart".encodeToByteArray())
-        var completionCount = 0
-        var abortCount = 0
-        val httpClient = HttpClient(
-            MockEngine { request ->
-                when {
-                    request.method == HttpMethod.Post && request.url.parameters.names().contains("uploads") -> respond(
-                        content = "<InitiateMultipartUploadResult><UploadId>upload-id</UploadId>" +
-                                "</InitiateMultipartUploadResult>",
-                        status = HttpStatusCode.OK,
-                    )
-
-                    request.method == HttpMethod.Put -> respond(
-                        content = "",
-                        status = HttpStatusCode.OK,
-                        headers = headersOf(HttpHeaders.ETag, "etag-1"),
-                    )
-
-                    request.method == HttpMethod.Delete -> {
-                        assertEquals("upload-id", request.url.parameters["uploadId"])
-                        abortCount++
-                        respond(content = "", status = HttpStatusCode.NoContent)
-                    }
-
-                    request.method == HttpMethod.Post && request.url.parameters["uploadId"] != null -> {
-                        completionCount++
-                        respond(
-                            content = """
-                                <s3:Error xmlns:s3="http://s3.amazonaws.com/doc/2006-03-01/" status="400">
-                                    <s3:Code source="server">InvalidPart</s3:Code>
-                                </s3:Error>
-                            """.trimIndent(),
-                            status = HttpStatusCode.OK,
-                        )
-                    }
-
-                    else -> error("Unexpected request: ${request.method} ${request.url}")
-                }
-            }.apply { config.dispatcher = StandardTestDispatcher(testScheduler) }
+        val server = FakeMultipartS3Server(
+            completeBody = {
+                """
+                    <s3:Error xmlns:s3="http://s3.amazonaws.com/doc/2006-03-01/" status="400">
+                        <s3:Code source="server">InvalidPart</s3:Code>
+                    </s3:Error>
+                """.trimIndent()
+            },
         )
         val client = createClient(
-            httpClient = httpClient,
+            httpClient = HttpClient(
+                MockEngine { request -> server.answer(this, request) }
+                    .apply { config.dispatcher = StandardTestDispatcher(testScheduler) }
+            ),
             fileSystem = fileSystem,
             config = fixedDateConfig(maxRegularUploadSize = 1),
         )
@@ -520,8 +375,8 @@ class CellsS3ClientTest {
         }
 
         assertContains(exception.message.orEmpty(), "InvalidPart")
-        assertEquals(1, completionCount)
-        assertEquals(1, abortCount)
+        assertEquals(1, server.completions.size)
+        assertEquals("upload-id", server.aborts.single().uploadId())
     }
 
     @Test
@@ -835,5 +690,11 @@ class CellsS3ClientTest {
         const val TEST_STREAM_CHUNK_SIZE = 1024
         val STREAM_ASSERTION_TIMEOUT_MILLIS = 5_000L.milliseconds
         const val PARTIAL_SINK_WRITE_SIZE = 3L
+        val NAMESPACED_COMPLETED_BODY = """
+            <s3:CompleteMultipartUploadResult
+                xmlns:s3="http://s3.amazonaws.com/doc/2006-03-01/"
+                status="complete"
+            />
+        """.trimIndent()
     }
 }

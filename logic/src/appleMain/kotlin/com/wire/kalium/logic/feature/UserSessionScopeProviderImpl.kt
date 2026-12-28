@@ -99,7 +99,7 @@ import com.wire.kalium.userstorage.di.PlatformUserStorageProperties
 import com.wire.kalium.userstorage.di.UserStorageProvider
 
 @Suppress("LongParameterList", "TooManyFunctions")
-internal actual open class UserSessionScopeProviderImpl(
+internal open class UserSessionScopeProviderImpl(
     private val authenticationScopeProvider: AuthenticationScopeProvider,
     private val rootPathsProvider: RootPathsProvider,
     private val globalScope: GlobalKaliumScope,
@@ -154,7 +154,7 @@ internal actual open class UserSessionScopeProviderImpl(
     private class NoExecution : Exception("The app has no execution time for this account")
 
     /** Readiness is durable: revoke it before a change the extension cannot detect, such as registration. */
-    actual override suspend fun invalidateReceiving(userId: UserId, originatingScope: CoroutineScope) {
+    override suspend fun invalidateReceiving(userId: UserId, originatingScope: CoroutineScope) {
         val account = checkNotNull(accounts[userId]) { "Account preparation requires ownership" }
         account.access.withAccess {
             account.mutex.withLock {
@@ -164,7 +164,7 @@ internal actual open class UserSessionScopeProviderImpl(
         }
     }
 
-    actual override suspend fun prepareReceiving(userId: UserId, originatingScope: CoroutineScope): Either<CoreFailure, Unit> {
+    override suspend fun prepareReceiving(userId: UserId, originatingScope: CoroutineScope): Either<CoreFailure, Unit> {
         val account = checkNotNull(accounts[userId]) { "Account preparation requires ownership" }
         return account.access.withAccess {
             account.mutex.withLock {
@@ -326,7 +326,7 @@ internal actual open class UserSessionScopeProviderImpl(
     }
 
     @Suppress("TooGenericExceptionCaught")
-    actual override suspend fun open(userId: UserId): UserSessionScope {
+    override suspend fun open(userId: UserId): UserSessionScope {
         val account = accounts.computeIfAbsent(userId) { OwnedAccount() }
         return withOwnedAccount(account, userId) {
             check(!account.unavailable) { "Account resources are unavailable until process exit" }
@@ -349,15 +349,15 @@ internal actual open class UserSessionScopeProviderImpl(
         }
     }
 
-    actual override fun get(userId: UserId): UserSessionScope? =
+    override fun get(userId: UserId): UserSessionScope? =
         accounts[userId]?.takeIf { !it.unavailable }?.let {
             super.get(userId)?.takeIf { scope -> scope.coroutineContext.job.isActive }
         }
 
-    actual override fun getOrCreate(userId: UserId): UserSessionScope =
+    override fun getOrCreate(userId: UserId): UserSessionScope =
         get(userId) ?: throw AccountSessionUnavailableException()
 
-    actual override suspend fun logout(
+    override suspend fun logout(
         userId: UserId,
         originatingScope: CoroutineScope,
         prepare: suspend () -> Unit,
@@ -465,7 +465,7 @@ internal actual open class UserSessionScopeProviderImpl(
     }
 
     /** The host must quiesce account use cases and global account collectors before requesting release. */
-    actual override suspend fun delete(userId: UserId) = withContext(NonCancellable) {
+    override suspend fun delete(userId: UserId) = withContext(NonCancellable) {
         val account = accounts[userId] ?: return@withContext
         withOwnedAccount(account, userId) {
             check(!account.unavailable) { "Account cleanup cannot be established until process exit" }
@@ -489,7 +489,7 @@ internal actual open class UserSessionScopeProviderImpl(
     }
 
     @Suppress("TooGenericExceptionCaught")
-    actual override suspend fun deleteSession(userId: UserId, sessionRepository: SessionRepository): Either<StorageFailure, Unit> {
+    override suspend fun deleteSession(userId: UserId, sessionRepository: SessionRepository): Either<StorageFailure, Unit> {
         val account = accounts.computeIfAbsent(userId) { OwnedAccount() }
         return withOwnedAccount(account, userId) {
             try {
@@ -523,7 +523,7 @@ internal actual open class UserSessionScopeProviderImpl(
 
     /** The host must quiesce public operations and collectors before replacing a cached session. */
     @Suppress("TooGenericExceptionCaught")
-    actual override suspend fun storeSession(
+    override suspend fun storeSession(
         session: StoreSessionParam,
         sessionRepository: SessionRepository,
     ): Either<StorageFailure, Unit> {

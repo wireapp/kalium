@@ -29,7 +29,6 @@ import kotlinx.coroutines.flow.map
 /**
  * Use case to fetch all the other user clients (devices) information from the local db for specific user
  */
-// todo(interface). extract interface for use case
 public class ObserveClientsByUserIdUseCase internal constructor(
     private val clientRepository: ClientRepository
 ) {

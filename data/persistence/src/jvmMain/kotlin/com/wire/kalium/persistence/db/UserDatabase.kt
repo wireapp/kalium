@@ -116,12 +116,14 @@ internal actual fun createEmptyDatabaseFile(
  *
  * @param userId The ID of the user for whom the database is created.
  * @param dispatcher The coroutine dispatcher to be used for executing database operations.
+ * @param rootPath The root path of the session. Each one has a database of its own for the same user.
  * @return The user database builder.
  */
 fun inMemoryDatabase(
     userId: UserIDEntity,
-    dispatcher: CoroutineDispatcher
-): UserDatabaseBuilder = InMemoryDatabaseCache.getOrCreate(userId) {
+    dispatcher: CoroutineDispatcher,
+    rootPath: String = ""
+): UserDatabaseBuilder = InMemoryDatabaseCache.getOrCreate(rootPath, userId) {
     val rawDriver = databaseDriver(uri = IN_MEMORY_DATABASE_URL, schema = UserDatabase.Schema.synchronous()) {
         isWALEnabled = false
         areForeignKeyConstraintsEnforced = true
@@ -141,8 +143,8 @@ fun inMemoryDatabase(
     UserDatabaseBuilder(userId, driver, dispatcher, PlatformDatabaseData(storageData), false, invalidationController)
 }
 
-fun clearInMemoryDatabase(userId: UserIDEntity): Boolean {
-    return InMemoryDatabaseCache.clearEntry(userId)
+fun clearInMemoryDatabase(userId: UserIDEntity, rootPath: String = ""): Boolean {
+    return InMemoryDatabaseCache.clearEntry(rootPath, userId)
 }
 
 internal actual fun nuke(

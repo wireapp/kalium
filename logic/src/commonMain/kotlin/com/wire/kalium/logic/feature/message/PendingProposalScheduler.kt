@@ -182,13 +182,8 @@ internal class PendingProposalSchedulerImpl(
                 ensureActive()
                 launch {
                     val secondsUntilFiring = timer.timestamp.minus(DateTimeUtil.currentInstant())
-                    if (secondsUntilFiring.inWholeSeconds > 0) {
-                        delay(secondsUntilFiring)
-                        ensureActive()
-                        send(scheduled)
-                    } else {
-                        send(scheduled)
-                    }
+                    if (secondsUntilFiring.inWholeSeconds > 0) delay(secondsUntilFiring)
+                    send(scheduled)
                 }
             }
     }

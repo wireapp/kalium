@@ -111,95 +111,31 @@ fun deleteUserProperties(
     }
 }
 
-@Suppress("LongMethod", "CyclomaticComplexMethod")
+@Suppress("CyclomaticComplexMethod")
 fun featureConfig(
     featureConfigMapper: FeatureConfigMapper,
     id: String,
     featureConfigUpdatedDTO: EventContentDTO.FeatureConfig.FeatureConfigUpdatedDTO,
-) = when (featureConfigUpdatedDTO.data) {
-    is FeatureConfigData.FileSharing -> Event.FeatureConfig.FileSharingUpdated(
-        id,
-        featureConfigMapper.fromDTO(featureConfigUpdatedDTO.data as FeatureConfigData.FileSharing)
-    )
-
-    is FeatureConfigData.SelfDeletingMessages -> Event.FeatureConfig.SelfDeletingMessagesConfig(
-        id,
-        featureConfigMapper.fromDTO(featureConfigUpdatedDTO.data as FeatureConfigData.SelfDeletingMessages)
-    )
-
-    is FeatureConfigData.MLS -> Event.FeatureConfig.MLSUpdated(
-        id,
-        featureConfigMapper.fromDTO(featureConfigUpdatedDTO.data as FeatureConfigData.MLS)
-    )
-
-    is FeatureConfigData.MLSMigration -> Event.FeatureConfig.MLSMigrationUpdated(
-        id,
-        featureConfigMapper.fromDTO(featureConfigUpdatedDTO.data as FeatureConfigData.MLSMigration)
-    )
-
-    is FeatureConfigData.ClassifiedDomains -> Event.FeatureConfig.ClassifiedDomainsUpdated(
-        id,
-        featureConfigMapper.fromDTO(featureConfigUpdatedDTO.data as FeatureConfigData.ClassifiedDomains)
-    )
-
-    is FeatureConfigData.ConferenceCalling -> Event.FeatureConfig.ConferenceCallingUpdated(
-        id,
-        featureConfigMapper.fromDTO(featureConfigUpdatedDTO.data as FeatureConfigData.ConferenceCalling)
-    )
-
-    is FeatureConfigData.ConversationGuestLinks -> Event.FeatureConfig.GuestRoomLinkUpdated(
-        id,
-        featureConfigMapper.fromDTO(featureConfigUpdatedDTO.data as FeatureConfigData.ConversationGuestLinks)
-    )
-
-    is FeatureConfigData.E2EI -> Event.FeatureConfig.MLSE2EIUpdated(
-        id,
-        featureConfigMapper.fromDTO(featureConfigUpdatedDTO.data as FeatureConfigData.E2EI)
-    )
-
-    is FeatureConfigData.AppLock -> Event.FeatureConfig.AppLockUpdated(
-        id,
-        featureConfigMapper.fromDTO(featureConfigUpdatedDTO.data as FeatureConfigData.AppLock)
-    )
-
-    is FeatureConfigData.AllowedGlobalOperations -> Event.FeatureConfig.AllowedGlobalOperationsUpdated(
-        id,
-        featureConfigMapper.fromDTO(featureConfigUpdatedDTO.data as FeatureConfigData.AllowedGlobalOperations)
-    )
-
-    is FeatureConfigData.Cells -> Event.FeatureConfig.CellsConfigUpdated(
-        id,
-        featureConfigMapper.fromDTO(featureConfigUpdatedDTO.data as FeatureConfigData.Cells)
-    )
-
-    is FeatureConfigData.CellsInternal -> Event.FeatureConfig.CellsInternalConfigUpdated(
-        id,
-        featureConfigMapper.fromDTO(featureConfigUpdatedDTO.data as FeatureConfigData.CellsInternal)
-    )
-    is FeatureConfigData.EnableUserProfileQRCode -> Event.FeatureConfig.EnableUserProfileQRCodeConfigUpdated(
-        id,
-        featureConfigMapper.fromDTO(featureConfigUpdatedDTO.data as FeatureConfigData.EnableUserProfileQRCode)
-    )
-
-    is FeatureConfigData.AssetAuditLog -> Event.FeatureConfig.AssetAuditLogConfigUpdated(
-        id,
-        (featureConfigUpdatedDTO.data as FeatureConfigData.AssetAuditLog).toModel()
-    )
-
-    is FeatureConfigData.PreventAdminlessGroups -> Event.FeatureConfig.PreventAdminlessGroupsConfigUpdated(
-        id,
-        (featureConfigUpdatedDTO.data as FeatureConfigData.PreventAdminlessGroups).toModel()
-    )
-
-    is FeatureConfigData.Meetings -> Event.FeatureConfig.MeetingsConfigUpdated(
-        id,
-        (featureConfigUpdatedDTO.data as FeatureConfigData.Meetings).toModel()
-    )
-
-    is FeatureConfigData.MeetingsPremium -> Event.FeatureConfig.MeetingsPremiumConfigUpdated(
-        id,
-        (featureConfigUpdatedDTO.data as FeatureConfigData.MeetingsPremium).toModel()
-    )
+) = when (val data = featureConfigUpdatedDTO.data) {
+    is FeatureConfigData.FileSharing -> Event.FeatureConfig.FileSharingUpdated(id, featureConfigMapper.fromDTO(data))
+    is FeatureConfigData.SelfDeletingMessages -> Event.FeatureConfig.SelfDeletingMessagesConfig(id, featureConfigMapper.fromDTO(data))
+    is FeatureConfigData.MLS -> Event.FeatureConfig.MLSUpdated(id, featureConfigMapper.fromDTO(data))
+    is FeatureConfigData.MLSMigration -> Event.FeatureConfig.MLSMigrationUpdated(id, featureConfigMapper.fromDTO(data))
+    is FeatureConfigData.ClassifiedDomains -> Event.FeatureConfig.ClassifiedDomainsUpdated(id, featureConfigMapper.fromDTO(data))
+    is FeatureConfigData.ConferenceCalling -> Event.FeatureConfig.ConferenceCallingUpdated(id, featureConfigMapper.fromDTO(data))
+    is FeatureConfigData.ConversationGuestLinks -> Event.FeatureConfig.GuestRoomLinkUpdated(id, featureConfigMapper.fromDTO(data))
+    is FeatureConfigData.E2EI -> Event.FeatureConfig.MLSE2EIUpdated(id, featureConfigMapper.fromDTO(data))
+    is FeatureConfigData.AppLock -> Event.FeatureConfig.AppLockUpdated(id, featureConfigMapper.fromDTO(data))
+    is FeatureConfigData.AllowedGlobalOperations ->
+        Event.FeatureConfig.AllowedGlobalOperationsUpdated(id, featureConfigMapper.fromDTO(data))
+    is FeatureConfigData.Cells -> Event.FeatureConfig.CellsConfigUpdated(id, featureConfigMapper.fromDTO(data))
+    is FeatureConfigData.CellsInternal -> Event.FeatureConfig.CellsInternalConfigUpdated(id, featureConfigMapper.fromDTO(data))
+    is FeatureConfigData.EnableUserProfileQRCode ->
+        Event.FeatureConfig.EnableUserProfileQRCodeConfigUpdated(id, featureConfigMapper.fromDTO(data))
+    is FeatureConfigData.AssetAuditLog -> Event.FeatureConfig.AssetAuditLogConfigUpdated(id, data.toModel())
+    is FeatureConfigData.PreventAdminlessGroups -> Event.FeatureConfig.PreventAdminlessGroupsConfigUpdated(id, data.toModel())
+    is FeatureConfigData.Meetings -> Event.FeatureConfig.MeetingsConfigUpdated(id, data.toModel())
+    is FeatureConfigData.MeetingsPremium -> Event.FeatureConfig.MeetingsPremiumConfigUpdated(id, data.toModel())
 
     // These features are NOT received through events. As FeatureConfig Events are deprecated
     is FeatureConfigData.ConsumableNotifications,

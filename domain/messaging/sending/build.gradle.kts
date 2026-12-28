@@ -15,24 +15,24 @@
  * You should have received a copy of the GNU General Public License
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
-import com.wire.kalium.plugins.FrequentModules
 
 plugins {
     id(libs.plugins.kalium.library.get().pluginId)
-    alias(libs.plugins.ksp)
 }
 
 kaliumLibrary {
-    multiplatform {
-        frequentDependenciesToAdd.set(FrequentModules.values().toList())
-    }
+    multiplatform()
 }
 
 kotlin {
     sourceSets {
         val commonMain by getting {
             dependencies {
+                implementation(projects.core.common)
                 implementation(projects.core.cryptography)
+                implementation(projects.core.data)
+                implementation(projects.core.logger)
+                implementation(projects.core.util)
                 implementation(projects.data.dataMappers)
                 implementation(projects.data.network)
                 implementation(projects.data.networkModel)

@@ -41,7 +41,6 @@ public sealed class SetUserHandleResult {
 /**
  * Sets the user's handle remotely and locally.
  */
-// todo(interface). extract interface for use case
 public class SetUserHandleUseCase internal constructor(
     private val accountRepository: AccountRepository,
     private val validateUserHandle: ValidateUserHandleUseCase,

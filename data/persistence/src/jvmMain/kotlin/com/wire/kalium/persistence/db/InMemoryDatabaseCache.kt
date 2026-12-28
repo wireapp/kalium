@@ -18,29 +18,32 @@
 package com.wire.kalium.persistence.db
 
 import com.wire.kalium.persistence.dao.UserIDEntity
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Provides an in-memory cache for in-memory databases.
  *
  * Useful to hold a database across logins and logouts without losing the data in between.
+ * Sessions with different root paths keep their crypto state apart, so they must not share a database either.
  */
 internal object InMemoryDatabaseCache {
-    private val cache = mutableMapOf<UserIDEntity, UserDatabaseBuilder>()
+    private data class Key(val rootPath: String, val userId: UserIDEntity)
 
+    private val cache = ConcurrentHashMap<Key, UserDatabaseBuilder>()
+
+    /** Returns the cached database, or the result of [create] if there is none or it was closed by a wipe. */
     fun getOrCreate(
-        userIDEntity: UserIDEntity,
+        rootPath: String,
+        userId: UserIDEntity,
         create: () -> UserDatabaseBuilder
-    ): UserDatabaseBuilder {
-        return cache.getOrPut(userIDEntity) { create() }
-    }
+    ): UserDatabaseBuilder = checkNotNull(
+        cache.compute(Key(rootPath, userId)) { _, cached -> cached?.takeUnless { it.isClosed } ?: create() }
+    )
 
     /**
-     * Clears an entry from the cache based on the provided [userIDEntity].
+     * Clears the entry of [userId] below [rootPath] from the cache.
      *
-     * @param userIDEntity The [UserIDEntity] representing the entry to be cleared.
      * @return `true` if the entry was successfully cleared, `false` if it didn't exist.
      */
-    fun clearEntry(userIDEntity: UserIDEntity): Boolean {
-        return cache.remove(userIDEntity) != null
-    }
+    fun clearEntry(rootPath: String, userId: UserIDEntity): Boolean = cache.remove(Key(rootPath, userId)) != null
 }

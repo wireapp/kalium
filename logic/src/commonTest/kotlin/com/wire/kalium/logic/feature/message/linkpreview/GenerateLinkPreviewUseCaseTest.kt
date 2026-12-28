@@ -33,7 +33,6 @@ import dev.mokkery.verify.VerifyMode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
@@ -63,8 +62,7 @@ class GenerateLinkPreviewUseCaseTest {
                 title = "How the Claude Code team does code review",
                 url = url,
                 description = "Code review at Anthropic",
-                imageUrls = emptyList(),
-                siteName = "claude.dev Blog"
+                imageUrls = emptyList()
             )
         )
         everySuspend { userPropertyRepository.getLinkPreviewsStatus() } returns true
@@ -95,8 +93,7 @@ class GenerateLinkPreviewUseCaseTest {
                 title = "Title",
                 url = "https://example.com/permalink",
                 description = "Description",
-                imageUrls = listOf("https://example.com/image.png"),
-                siteName = "Example"
+                imageUrls = listOf("https://example.com/image.png")
             )
         )
         everySuspend { repository.fetchImage("https://example.com/image.png") } returns Either.Right(expectedImage)
@@ -118,8 +115,7 @@ class GenerateLinkPreviewUseCaseTest {
                 title = "Title",
                 url = "https://example.com/permalink",
                 description = "Description",
-                imageUrls = emptyList(),
-                siteName = "Example"
+                imageUrls = emptyList()
             )
         )
         everySuspend { userPropertyRepository.getLinkPreviewsStatus() } returns true
@@ -140,8 +136,7 @@ class GenerateLinkPreviewUseCaseTest {
                 title = "Title",
                 url = "https://example.com/permalink",
                 description = "Description",
-                imageUrls = listOf("https://example.com/image.png"),
-                siteName = "Example"
+                imageUrls = listOf("https://example.com/image.png")
             )
         )
         everySuspend { repository.fetchImage("https://example.com/image.png") } returns Either.Left(
@@ -185,7 +180,6 @@ class GenerateLinkPreviewUseCaseTest {
         }
     }
 
-    @OptIn(ExperimentalCoroutinesApi::class)
     @Test
     fun givenAccountOrCallerCancellation_whenGenerating_thenAwaitsCleanupAndStopsAccountWork() = runTest {
         listOf(true, false).forEach { cancelAccount ->

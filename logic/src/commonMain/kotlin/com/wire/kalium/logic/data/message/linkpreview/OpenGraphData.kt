@@ -24,9 +24,7 @@ package com.wire.kalium.logic.data.message.linkpreview
  */
 internal data class OpenGraphData(
     val title: String?,
-    val type: String = "website",
     val url: String?,
     val description: String?,
-    val imageUrls: List<String> = emptyList(),
-    val siteName: String?
+    val imageUrls: List<String> = emptyList()
 )

@@ -342,10 +342,6 @@ public class DebugScope internal constructor(
             transactionProvider = transactionProvider
         )
 
-    /**
-     * Refills MLS key packages on the backend.
-     * This is a debug utility that wraps the internal crypto transaction logic.
-     */
     @OptIn(InternalKaliumApi::class)
     @Suppress("konsist.kaliumLogicModuleShouldNotExposeEitherTypesInPublicAPI")
     public suspend fun refillKeyPackages(): Either<CoreFailure, Unit> =

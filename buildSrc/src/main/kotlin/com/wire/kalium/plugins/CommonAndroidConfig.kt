@@ -23,20 +23,9 @@ import org.gradle.api.Project
 
 private const val BASE_NAMESPACE = "com.wire.kalium"
 
-/**
- * @param includeNativeInterop if true, this android library
- * will have the Android NDK and cmake enabled.
- * @param namespaceSuffix the suffix added to [BASE_NAMESPACE]
- * that this Kalium library will use for generating R and BuildConfig classes.
- * Invalid characters like "-" are replaced with a dot (.).
- */
-fun KotlinMultiplatformAndroidLibraryExtension.commonAndroidLibConfig(
-    project: Project,
-    includeNativeInterop: Boolean,
-    namespaceSuffix: String
-) {
-    val sanitizedSuffix = namespaceSuffix.replace('-', '.')
-    namespace = "$BASE_NAMESPACE.$sanitizedSuffix"
+/** The namespace, used for generating R and BuildConfig classes, is the [project] name, with "-" replaced by a dot (.). */
+fun KotlinMultiplatformAndroidLibraryExtension.commonAndroidLibConfig(project: Project) {
+    namespace = "$BASE_NAMESPACE.${project.name.replace('-', '.')}"
     compileSdk = Android.Sdk.compile
     minSdk = Android.Sdk.min
     lint.targetSdk = Android.Sdk.target
@@ -58,10 +47,5 @@ fun KotlinMultiplatformAndroidLibraryExtension.commonAndroidLibConfig(
 
     if (project.file("consumer-proguard-rules.pro").exists()) {
         optimization.consumerKeepRules.file("consumer-proguard-rules.pro")
-    }
-
-    if (includeNativeInterop) {
-        // Android-KMP does not expose the legacy externalNativeBuild DSL used with com.android.library.
-        // Native interop in Kalium is configured through module-level dependencies/targets.
     }
 }

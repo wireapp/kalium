@@ -65,9 +65,6 @@ public class ConnectionScope internal constructor(
             transactionProvider
         )
 
-    internal val markConnectionRequestAsNotified: MarkConnectionRequestAsNotifiedUseCase
-        get() = MarkConnectionRequestAsNotifiedUseCaseImpl(connectionRepository)
-
     public val blockUser: BlockUserUseCase
         get() = BlockUserUseCaseImpl(connectionRepository, transactionProvider)
 

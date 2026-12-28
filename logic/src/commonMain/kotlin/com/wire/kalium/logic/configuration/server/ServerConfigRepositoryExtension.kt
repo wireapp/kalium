@@ -31,9 +31,6 @@ import com.wire.kalium.network.api.unbound.configuration.ApiVersionDTO
 import com.wire.kalium.persistence.daokaliumdb.ServerConfigurationDAO
 import io.ktor.http.Url
 
-/**
- * Common operations for the server configuration repository.
- */
 internal abstract class ServerConfigRepositoryExtension(
     open val versionApi: VersionApi,
     open val serverConfigurationDAO: ServerConfigurationDAO,
@@ -45,10 +42,8 @@ internal abstract class ServerConfigRepositoryExtension(
         metadata: ServerConfig.MetaData
     ): Either<StorageFailure, ServerConfig> =
         wrapStorageRequest {
-            // check if such config is already inserted
             val storedConfigId = serverConfigurationDAO.configByLinks(serverConfigMapper.toEntity(links))?.id
             if (storedConfigId != null) {
-                // if already exists then just update it
                 serverConfigurationDAO.updateServerMetaData(
                     id = storedConfigId,
                     federation = metadata.federation,
@@ -57,7 +52,6 @@ internal abstract class ServerConfigRepositoryExtension(
                 if (metadata.federation) serverConfigurationDAO.setFederationToTrue(storedConfigId)
                 storedConfigId
             } else {
-                // otherwise insert new config
                 val newId = Uuid.random().toString()
                 serverConfigurationDAO.insert(
                     ServerConfigurationDAO.InsertData(

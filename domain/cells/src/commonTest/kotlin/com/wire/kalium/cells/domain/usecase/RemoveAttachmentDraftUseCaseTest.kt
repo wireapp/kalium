@@ -40,7 +40,7 @@ import kotlin.test.assertEquals
 class RemoveAttachmentDraftUseCaseTest {
 
     @Test
-    fun given_attachment_with_UPLOADING_status_when_removing_then_upload_is_cancelled() = runTest {
+    fun given_attachment_with_UPLOADING_status_when_removing_then_upload_is_cancelled_and_attachment_is_removed() = runTest {
         val uuid = Uuid.random().toString()
         val (arrangement, removeAttachment) = Arrangement()
             .withRepository()
@@ -54,27 +54,13 @@ class RemoveAttachmentDraftUseCaseTest {
         verifySuspend(VerifyMode.exactly(1)) {
             arrangement.uploadManager.cancelUpload(uuid)
         }
-    }
-
-    @Test
-    fun given_attachment_with_UPLOADING_status_when_removing_then_attachment_is_removed() = runTest {
-        val uuid = Uuid.random().toString()
-        val (arrangement, removeAttachment) = Arrangement()
-            .withRepository()
-            .withUploadManager()
-            .withCellsRepository()
-            .withAttachment(uuid, AttachmentUploadStatus.UPLOADING)
-            .arrange()
-
-        removeAttachment(uuid)
-
         verifySuspend(VerifyMode.exactly(1)) {
             arrangement.attachmentsRepository.remove(uuid)
         }
     }
 
     @Test
-    fun given_attachment_with_UPLOADED_status_when_removing_then_attachment_draft_is_cancelled() = runTest {
+    fun given_attachment_with_UPLOADED_status_when_removing_then_attachment_draft_is_cancelled_and_attachment_is_removed() = runTest {
         val uuid = Uuid.random().toString()
         val (arrangement, removeAttachment) = Arrangement()
             .withRepository()
@@ -88,20 +74,6 @@ class RemoveAttachmentDraftUseCaseTest {
         verifySuspend(VerifyMode.exactly(1)) {
             arrangement.cellsRepository.cancelDraft(uuid, "")
         }
-    }
-
-    @Test
-    fun given_attachment_with_UPLOADED_status_when_removing_then_attachment_is_removed() = runTest {
-        val uuid = Uuid.random().toString()
-        val (arrangement, removeAttachment) = Arrangement()
-            .withRepository()
-            .withUploadManager()
-            .withCellsRepository()
-            .withAttachment(uuid, AttachmentUploadStatus.UPLOADED)
-            .arrange()
-
-        removeAttachment(uuid)
-
         verifySuspend(VerifyMode.exactly(1)) {
             arrangement.attachmentsRepository.remove(uuid)
         }

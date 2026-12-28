@@ -30,8 +30,6 @@ public interface DeleteConversationLocallyUseCase {
      * - Remove conversation
      * - Send Signal message to other clients to do the same
      *
-     * @param conversationId - id of conversation to delete
-     *
      * @return [ClearConversationContentUseCase.Result] of the operation, indicating success or failure.
      */
     public suspend operator fun invoke(conversationId: ConversationId): ClearConversationContentUseCase.Result

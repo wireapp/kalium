@@ -17,10 +17,10 @@
  */
 package com.wire.backup.envelope.header
 
-import com.wire.backup.envelope.HashData
 import com.wire.backup.envelope.HashData.Companion.HASHED_USER_ID_SIZE_IN_BYTES
 import com.wire.backup.envelope.HashData.Companion.MINIMUM_MEMORY_LIMIT
 import com.wire.backup.envelope.HashData.Companion.SALT_SIZE_IN_BYTES
+import com.wire.backup.util.testHashData
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertFailsWith
@@ -29,23 +29,13 @@ class HashDataTest {
 
     @Test
     fun givenPassingParameters_thenShouldNotThrowException() {
-        HashData(
-            hashedUserId = UByteArray(HASHED_USER_ID_SIZE_IN_BYTES) { 1U },
-            salt = UByteArray(SALT_SIZE_IN_BYTES) { 2U },
-            operationsLimit = 8U,
-            hashingMemoryLimit = MINIMUM_MEMORY_LIMIT
-        )
+        testHashData()
     }
 
     @Test
     fun givenShortHashedUserId_thenShouldThrowException() {
         val exception = assertFailsWith<IllegalArgumentException> {
-            HashData(
-                hashedUserId = UByteArray(HASHED_USER_ID_SIZE_IN_BYTES - 1) { 1U },
-                salt = UByteArray(SALT_SIZE_IN_BYTES) { 2U },
-                operationsLimit = 8U,
-                hashingMemoryLimit = MINIMUM_MEMORY_LIMIT
-            )
+            testHashData().copy(hashedUserId = UByteArray(HASHED_USER_ID_SIZE_IN_BYTES - 1) { 1U })
         }
         assertContains(exception.message!!, "user ID")
     }
@@ -53,12 +43,7 @@ class HashDataTest {
     @Test
     fun givenLongHashedUserId_thenShouldThrowException() {
         val exception = assertFailsWith<IllegalArgumentException> {
-            HashData(
-                hashedUserId = UByteArray(HASHED_USER_ID_SIZE_IN_BYTES + 1) { 1U },
-                salt = UByteArray(SALT_SIZE_IN_BYTES) { 2U },
-                operationsLimit = 8U,
-                hashingMemoryLimit = MINIMUM_MEMORY_LIMIT
-            )
+            testHashData().copy(hashedUserId = UByteArray(HASHED_USER_ID_SIZE_IN_BYTES + 1) { 1U })
         }
         assertContains(exception.message!!, "user ID")
     }
@@ -66,12 +51,7 @@ class HashDataTest {
     @Test
     fun givenShortSalt_thenShouldThrowException() {
         val exception = assertFailsWith<IllegalArgumentException> {
-            HashData(
-                hashedUserId = UByteArray(HASHED_USER_ID_SIZE_IN_BYTES) { 1U },
-                salt = UByteArray(SALT_SIZE_IN_BYTES - 1) { 2U },
-                operationsLimit = 8U,
-                hashingMemoryLimit = MINIMUM_MEMORY_LIMIT
-            )
+            testHashData().copy(salt = UByteArray(SALT_SIZE_IN_BYTES - 1) { 2U })
         }
         assertContains(exception.message!!, "Salt")
     }
@@ -79,12 +59,7 @@ class HashDataTest {
     @Test
     fun givenLongSalt_thenShouldThrowException() {
         val exception = assertFailsWith<IllegalArgumentException> {
-            HashData(
-                hashedUserId = UByteArray(HASHED_USER_ID_SIZE_IN_BYTES) { 1U },
-                salt = UByteArray(SALT_SIZE_IN_BYTES + 1) { 2U },
-                operationsLimit = 8U,
-                hashingMemoryLimit = MINIMUM_MEMORY_LIMIT
-            )
+            testHashData().copy(salt = UByteArray(SALT_SIZE_IN_BYTES + 1) { 2U })
         }
         assertContains(exception.message!!, "Salt")
     }
@@ -93,12 +68,7 @@ class HashDataTest {
     @Test
     fun givenMemoryLimitIsTooLow_thenShouldThrowException() {
         val exception = assertFailsWith<IllegalArgumentException> {
-            HashData(
-                hashedUserId = UByteArray(HASHED_USER_ID_SIZE_IN_BYTES) { 1U },
-                salt = UByteArray(SALT_SIZE_IN_BYTES) { 2U },
-                operationsLimit = 8U,
-                hashingMemoryLimit = MINIMUM_MEMORY_LIMIT - 1
-            )
+            testHashData().copy(hashingMemoryLimit = MINIMUM_MEMORY_LIMIT - 1)
         }
         assertContains(exception.message!!, "Memory Limit")
     }

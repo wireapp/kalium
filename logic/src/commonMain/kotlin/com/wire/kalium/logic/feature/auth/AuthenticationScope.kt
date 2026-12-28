@@ -40,8 +40,6 @@ import com.wire.kalium.logic.data.auth.verification.SecondFactorVerificationRepo
 import com.wire.kalium.logic.data.register.RegisterAccountDataSource
 import com.wire.kalium.logic.data.register.RegisterAccountRepository
 import com.wire.kalium.logic.di.MapperProvider
-import com.wire.kalium.logic.feature.appVersioning.CheckIfUpdateRequiredUseCase
-import com.wire.kalium.logic.feature.appVersioning.CheckIfUpdateRequiredUseCaseImpl
 import com.wire.kalium.logic.feature.auth.sso.SSOLoginScope
 import com.wire.kalium.logic.feature.auth.verification.RequestSecondFactorVerificationCodeUseCase
 import com.wire.kalium.logic.feature.register.RegisterScope
@@ -135,7 +133,7 @@ public class AuthenticationScope internal constructor(
     private val validateEmailUseCase: ValidateEmailUseCase get() = ValidateEmailUseCaseImpl()
     private val validateUserHandleUseCase: ValidateUserHandleUseCase get() = ValidateUserHandleUseCaseImpl()
 
-    private val appVersionRepository: AppVersionRepository
+    internal val appVersionRepository: AppVersionRepository
         get() = AppVersionRepositoryImpl(unauthenticatedNetworkContainer.appVersioningApi)
 
     public val getLoginFlowForDomainUseCase: GetLoginFlowForDomainUseCase
@@ -172,8 +170,6 @@ public class AuthenticationScope internal constructor(
             )
         }
     )
-    internal val checkIfUpdateRequired: CheckIfUpdateRequiredUseCase
-        get() = CheckIfUpdateRequiredUseCaseImpl(appVersionRepository)
 
     public val domainLookup: DomainLookupUseCase
         get() = DomainLookupUseCase(

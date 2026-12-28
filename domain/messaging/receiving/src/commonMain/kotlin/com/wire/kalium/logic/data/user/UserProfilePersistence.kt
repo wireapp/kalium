@@ -142,6 +142,7 @@ fun UserProfileDTO.toAppEntity() = AppEntity(
 
 private const val TEAM_MEMBER_BATCH_SIZE = 500
 
+/** Default values and marked as [UserEntity.hasIncompleteMetadata] = true, so that they can be fetched again later. */
 fun NetworkQualifiedId.toIncompleteUserEntity(): UserEntity {
     return UserEntity(
         id = toDao(),

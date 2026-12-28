@@ -33,7 +33,6 @@ import com.wire.kalium.persistence.daokaliumdb.ServerConfigurationDAO
 /**
  * Gets the server configuration for the given user.
  */
-// todo(interface). extract interface for use case
 public class ServerConfigForAccountUseCase internal constructor(
     private val dao: ServerConfigurationDAO,
     private val serverConfigMapper: ServerConfigMapper = MapperProvider.serverConfigMapper()

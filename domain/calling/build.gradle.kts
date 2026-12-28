@@ -16,11 +16,9 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
 
-@Suppress("DSL_SCOPE_VIOLATION")
 plugins {
     id(libs.plugins.kalium.library.get().pluginId)
     id("com.wire.kalium.apple-avs-runtime")
-    alias(libs.plugins.ksp)
 }
 
 kaliumLibrary {
@@ -35,12 +33,6 @@ kotlin {
     }
 
     sourceSets {
-        val androidDeviceTest by getting {
-            dependencies {
-                implementation(libs.androidtest.runner)
-                implementation(libs.androidtest.rules)
-            }
-        }
         val androidMain by getting {
             addCommonKotlinJvmSourceDir()
             dependencies {
@@ -93,9 +85,5 @@ kotlin {
             iosTargetMain.kotlin.srcDir(appleAvsIosMainSourceDir)
         }
         getByName("macosArm64Main").kotlin.srcDir("src/appleAvsMacosMain/kotlin")
-
-        val commonTest by getting {
-            dependencies { }
-        }
     }
 }

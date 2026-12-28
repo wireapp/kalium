@@ -18,8 +18,6 @@
 
 package com.wire.kalium.logic.feature.session
 
-import com.wire.kalium.common.error.StorageFailure
-import com.wire.kalium.common.functional.fold
 import com.wire.kalium.logic.data.session.SessionRepository
 
 /**
@@ -27,19 +25,8 @@ import com.wire.kalium.logic.data.session.SessionRepository
  *
  * @see [GetAllSessionsResult.Success.sessions]
  */
-// todo(interface). extract interface for use case
 public class GetSessionsUseCase internal constructor(
     private val sessionRepository: SessionRepository
 ) {
-    public suspend operator fun invoke(): GetAllSessionsResult = sessionRepository.allValidSessions().fold(
-        {
-            when (it) {
-                StorageFailure.DataNotFound -> GetAllSessionsResult.Failure.NoSessionFound
-                is StorageFailure.Generic -> GetAllSessionsResult.Failure.Generic(it)
-            }
-        },
-        {
-            GetAllSessionsResult.Success(it)
-        }
-    )
+    public suspend operator fun invoke(): GetAllSessionsResult = sessionRepository.allValidSessions().toGetAllSessionsResult()
 }

@@ -59,7 +59,7 @@ internal class LinkPreviewRepositoryImpl(
     }
 
     private suspend fun FetchedPreviewImage.toLinkPreviewAsset(imageUrl: String): LinkPreviewAsset? {
-        val metadata = readImageMetadata(bytes, mimeType) ?: return null
+        val metadata = readImageMetadata(bytes) ?: return null
         val tempPath = kaliumFileSystem.tempFilePath("link-preview-${Uuid.random()}")
         val source = Buffer().write(bytes)
         val sink = kaliumFileSystem.sink(tempPath, mustCreate = true)
@@ -70,7 +70,7 @@ internal class LinkPreviewRepositoryImpl(
         )
 
         return LinkPreviewAsset(
-            mimeType = metadata.mimeType,
+            mimeType = mimeType,
             assetDataPath = tempPath,
             assetDataSize = bytes.size.toLong(),
             assetHeight = metadata.height,

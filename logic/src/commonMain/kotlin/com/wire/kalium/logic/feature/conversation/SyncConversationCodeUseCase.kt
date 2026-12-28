@@ -25,7 +25,6 @@ import com.wire.kalium.logic.data.id.ConversationId
  * Use case to sync the conversation code.
  * This use case is used to update the conversation code in the database.
  */
-// todo(interface). extract interface for use case
 public class SyncConversationCodeUseCase internal constructor(
     private val conversationGroupRepository: ConversationGroupRepository,
     private val serverConfigLinks: ServerConfig.Links

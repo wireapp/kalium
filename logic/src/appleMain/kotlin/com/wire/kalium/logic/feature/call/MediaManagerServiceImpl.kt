@@ -19,12 +19,9 @@
 package com.wire.kalium.logic.feature.call
 
 import com.wire.kalium.calling.AppleAvsSpeaker
-import com.wire.kalium.logic.util.PlatformContext
 import kotlinx.coroutines.flow.Flow
 
-internal actual open class MediaManagerServiceImpl(
-    platformContext: PlatformContext
-) : MediaManagerService {
+internal actual open class MediaManagerServiceImpl : MediaManagerService {
     private val speaker = AppleAvsSpeaker()
 
     actual override suspend fun turnLoudSpeakerOn() {

@@ -128,8 +128,6 @@ internal class ConnectionDataSource(
                 syncConnectionsStatuses(transactionContext, it.connections)
                 lastPagingState = it.pagingState
                 hasMore = it.hasMore
-            }.onFailure {
-                Either.Left(it)
             }.map { }
         }
 

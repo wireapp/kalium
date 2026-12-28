@@ -30,8 +30,6 @@ import com.wire.kalium.logic.framework.TestEvent.wrapInEnvelope
 import com.wire.kalium.logic.sync.KaliumSyncException
 import com.wire.kalium.logic.sync.incremental.EventGathererTest.Arrangement.Companion.testScope
 import com.wire.kalium.logic.test_util.TestKaliumDispatcher
-import com.wire.kalium.logic.util.ServerTimeHandler
-import com.wire.kalium.network.api.base.authenticated.notification.WebSocketEvent
 import dev.mokkery.answering.returns
 import dev.mokkery.answering.sequentiallyReturns
 import dev.mokkery.every
@@ -167,8 +165,6 @@ class EventGathererTest {
 
     @Test
     fun givenWebSocketOpens_whenGatheringAndAsyncNotificationsCapable_thenShouldNotFetchLastEvent() = runTest(testScope) {
-        val liveEventsChannel = Channel<WebSocketEvent<IncrementalSyncPhase>>(capacity = Channel.UNLIMITED)
-
         val (arrangement, eventGatherer) = Arrangement()
             .withIsClientAsyncNotificationsCapableReturning(true)
             .withLastEventIdReturning(Either.Right("lastEventId"))
@@ -182,21 +178,12 @@ class EventGathererTest {
 
             advanceUntilIdle()
 
-            // Open Websocket should trigger fetching pending events
-            liveEventsChannel.send(WebSocketEvent.Open(shouldProcessPendingEvents = false))
-
-            advanceUntilIdle()
-
             verifySuspend(VerifyMode.exactly(1)) {
                 arrangement.eventRepository.liveEvents()
             }
 
             verifySuspend(VerifyMode.not) {
                 arrangement.eventRepository.lastSavedEventId()
-            }
-
-            verifySuspend(VerifyMode.not) {
-                arrangement.serverTimeHandler.computeTimeOffset(any())
             }
 
             cancelAndIgnoreRemainingEvents()
@@ -208,7 +195,6 @@ class EventGathererTest {
         runTest(testScope) {
             val (_, eventGatherer) = Arrangement()
                 .withIsClientAsyncNotificationsCapableReturning(false)
-                .withLastEventIdReturning(Either.Right("lastEventId"))
                 .withLastEventIdReturning(Either.Left(StorageFailure.DataNotFound))
                 .arrange()
 
@@ -290,7 +276,6 @@ class EventGathererTest {
         }
     }
 
-
     private class Arrangement {
 
         companion object {
@@ -300,7 +285,6 @@ class EventGathererTest {
 
         val eventRepository = mock<EventRepository>()
         val isClientAsyncNotificationsCapableProvider = mock<IsClientAsyncNotificationsCapableProvider>()
-        val serverTimeHandler = mock<ServerTimeHandler>()
 
         init {
             runBlocking {

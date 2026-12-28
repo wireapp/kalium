@@ -58,6 +58,5 @@ internal class TimestampKeyRepositoryImpl(
 internal enum class TimestampKeys {
     LAST_KEYING_MATERIAL_UPDATE_CHECK,
     LAST_KEY_PACKAGE_COUNT_CHECK,
-    LAST_MISSING_METADATA_SYNC_CHECK,
     LAST_MLS_MIGRATION_CHECK
 }

@@ -17,19 +17,12 @@
  */
 package com.wire.kalium.logic.feature.call.scenario
 
-import com.wire.kalium.logic.data.call.Call
 import com.wire.kalium.logic.data.call.CallHelper
 import com.wire.kalium.logic.data.call.CallRepository
-import com.wire.kalium.logic.data.call.CallStatus
 import com.wire.kalium.logic.data.call.ParticipantMinimized
 import com.wire.kalium.logic.data.call.mapper.ParticipantMapper
-import com.wire.kalium.logic.data.conversation.Conversation
-import com.wire.kalium.logic.data.id.ConversationId
-import com.wire.kalium.logic.data.id.GroupID
 import com.wire.kalium.logic.data.id.QualifiedID
 import com.wire.kalium.logic.data.id.QualifiedIdMapper
-import com.wire.kalium.logic.data.mls.CipherSuite
-import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.framework.TestUser
 import com.wire.kalium.network.tools.KtxSerializer
 import dev.mokkery.MockMode
@@ -41,19 +34,15 @@ import dev.mokkery.verifySuspend
 import dev.mokkery.every
 import dev.mokkery.mock
 import dev.mokkery.verify
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.yield
-import kotlin.time.Clock
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-@OptIn(ExperimentalCoroutinesApi::class)
 class OnParticipantListChangedTest {
 
     @BeforeTest
@@ -88,8 +77,6 @@ class OnParticipantListChangedTest {
         testScope.runTest {
             val (arrangement, onParticipantListChanged) = Arrangement()
                 .withParticipantMapper()
-                .withProtocol()
-                .withEstablishedCall()
                 .withShouldEndSFTOneOnOneCall(true)
                 .arrange()
 
@@ -108,8 +95,6 @@ class OnParticipantListChangedTest {
         testScope.runTest {
             val (arrangement, onParticipantListChanged) = Arrangement()
                 .withParticipantMapper()
-                .withProtocol()
-                .withEstablishedCall()
                 .withShouldEndSFTOneOnOneCall(false)
                 .arrange()
 
@@ -168,18 +153,6 @@ class OnParticipantListChangedTest {
             every {
                 participantMapper.fromCallMemberToParticipantMinimized(any())
             } returns (participant)
-        }
-
-        fun withProtocol() = apply {
-            every {
-                callRepository.currentCallProtocol(any())
-            } returns (mlsProtocolInfo)
-        }
-
-        suspend fun withEstablishedCall() = apply {
-            everySuspend {
-                callRepository.establishedCallsFlow()
-            } returns (flowOf(listOf(call)))
         }
 
         suspend fun withShouldEndSFTOneOnOneCall(result: Boolean) = apply {
@@ -245,28 +218,6 @@ class OnParticipantListChangedTest {
             isCameraOn = false,
             isSharingScreen = false,
             hasEstablishedAudio = true
-        )
-        val mlsProtocolInfo = Conversation.ProtocolInfo.MLS(
-            GroupID("groupid"),
-            Conversation.ProtocolInfo.MLSCapable.GroupState.ESTABLISHED,
-            1UL,
-            Clock.System.now(),
-            CipherSuite.MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519
-        )
-        private val conversationId = ConversationId("conversationId", "domainId")
-
-        private val call = Call(
-            conversationId = conversationId,
-            status = CallStatus.ESTABLISHED,
-            callerId = UserId("called-id", "domain"),
-            isMuted = false,
-            isCameraOn = false,
-            isCbrEnabled = false,
-            conversationName = null,
-            conversationType = Conversation.Type.OneOnOne,
-            callerName = null,
-            callerTeamName = null,
-            establishedTime = null
         )
     }
 }

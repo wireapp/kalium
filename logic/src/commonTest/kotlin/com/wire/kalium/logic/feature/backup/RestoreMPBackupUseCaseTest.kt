@@ -23,6 +23,7 @@ import com.wire.backup.data.BackupMessage
 import com.wire.backup.data.BackupQualifiedId
 import com.wire.backup.data.BackupReaction
 import com.wire.backup.data.BackupUser
+import com.wire.backup.ingest.BackupImportResult
 import com.wire.kalium.common.functional.right
 import com.wire.kalium.common.functional.left
 import com.wire.kalium.common.error.StorageFailure
@@ -44,7 +45,6 @@ import com.wire.kalium.logic.feature.backup.mapper.toBackupMessage
 import com.wire.kalium.logic.feature.backup.mapper.toBackupUser
 import com.wire.kalium.logic.feature.backup.provider.BackupImporter
 import com.wire.kalium.logic.feature.backup.provider.ImportDataPagerForMocking
-import com.wire.kalium.logic.feature.backup.provider.ImportResult
 import com.wire.kalium.logic.feature.backup.provider.ImportResultPagerForMocking
 import com.wire.kalium.logic.feature.backup.provider.MPBackupImporterProvider
 import com.wire.kalium.logic.framework.TestMessage
@@ -66,6 +66,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -217,70 +218,25 @@ class RestoreMPBackupUseCaseTest {
     }
 
     @Test
-    fun givenAValidEncryptedBackupFile_whenRestoring_thenTheBackupIsRestoredCorrectly() = runTest {
+    fun givenImportFailure_whenRestoring_thenTheMatchingErrorIsReturned() = runTest {
+        listOf(
+            BackupImportResult.Failure.MissingOrWrongPassphrase to
+                RestoreBackupResult.BackupRestoreFailure.InvalidPassword,
+            BackupImportResult.Failure.ParsingFailure to
+                RestoreBackupResult.BackupRestoreFailure.BackupIOFailure("Parsing failure"),
+            BackupImportResult.Failure.UnzippingError("Unzipping error") to
+                RestoreBackupResult.BackupRestoreFailure.BackupIOFailure("Unzipping error"),
+            BackupImportResult.Failure.UnknownError("Unknown error") to
+                RestoreBackupResult.BackupRestoreFailure.BackupIOFailure("Unknown error"),
+        ).forEach { (importFailure, expected) ->
+            val (arrangement, useCase) = Arrangement(backgroundScope)
+                .withImportFailure(importFailure)
+                .arrange()
 
-        val (arrangement, useCase) = Arrangement(backgroundScope)
-            .withSuccessImport()
-            .arrange()
+            val result = useCase(arrangement.storedPath, "invalid_password") {}
 
-        useCase(arrangement.storedPath, "test_password") {}
-
-        verifySuspend(VerifyMode.exactly(1)) { arrangement.backupRepository.insertUsers(any()) }
-        verifySuspend(VerifyMode.exactly(1)) { arrangement.backupRepository.insertConversations(any()) }
-        verifySuspend(VerifyMode.exactly(1)) { arrangement.backupRepository.insertMessages(any(), any()) }
-        verifySuspend(VerifyMode.exactly(1)) { arrangement.backupRepository.insertReactions(any()) }
-    }
-
-    @Test
-    fun givenInvalidPassword_whenRestoring_thenTheErrorReturned() = runTest {
-
-        val (arrangement, useCase) = Arrangement(backgroundScope)
-            .withInvalidPassword()
-            .arrange()
-
-        val result = useCase(arrangement.storedPath, "invalid_password") {}
-
-        assertTrue(result is RestoreBackupResult.Failure)
-        assertEquals(RestoreBackupResult.BackupRestoreFailure.InvalidPassword, result.failure)
-    }
-
-    @Test
-    fun givenParsingError_whenRestoring_thenTheErrorReturned() = runTest {
-
-        val (arrangement, useCase) = Arrangement(backgroundScope)
-            .withParsingFailure()
-            .arrange()
-
-        val result = useCase(arrangement.storedPath, "invalid_password") {}
-
-        assertTrue(result is RestoreBackupResult.Failure)
-        assertEquals(RestoreBackupResult.BackupRestoreFailure.BackupIOFailure("Parsing failure"), result.failure)
-    }
-
-    @Test
-    fun givenUnzipError_whenRestoring_thenTheErrorReturned() = runTest {
-
-        val (arrangement, useCase) = Arrangement(backgroundScope)
-            .withUnzipFailure()
-            .arrange()
-
-        val result = useCase(arrangement.storedPath, "invalid_password") {}
-
-        assertTrue(result is RestoreBackupResult.Failure)
-        assertEquals(RestoreBackupResult.BackupRestoreFailure.BackupIOFailure("Unzipping error"), result.failure)
-    }
-
-    @Test
-    fun givenOtherError_whenRestoring_thenTheErrorReturned() = runTest {
-
-        val (arrangement, useCase) = Arrangement(backgroundScope)
-            .withOtherFailure()
-            .arrange()
-
-        val result = useCase(arrangement.storedPath, "invalid_password") {}
-
-        assertTrue(result is RestoreBackupResult.Failure)
-        assertEquals(RestoreBackupResult.BackupRestoreFailure.BackupIOFailure("Unknown error"), result.failure)
+            assertEquals(RestoreBackupResult.Failure(expected), result, "import failure: $importFailure")
+        }
     }
 
     @Test
@@ -310,26 +266,76 @@ class RestoreMPBackupUseCaseTest {
 
     @Test
     fun givenCancellationDuringPagePersistence_whenPageFinishes_thenNoNextPageIsPersisted() = runTest {
-        val pageStarted = CompletableDeferred<Unit>()
-        val finishPage = CompletableDeferred<Unit>()
         var insertedPageCount = 0
-        val (arrangement, useCase) = Arrangement(backgroundScope)
-            .withSuccessImport()
-            .withImporterWorkFile()
-            .withUsersPages(
+        val arrangement = cancelDuringPagePersistence { awaitPageFinish ->
+            withImporterWorkFile()
+            withUsersPages(
                 arrayOf(testUser.toBackupUser()),
                 arrayOf(testUser.toBackupUser()),
             )
-            .withUsersInsertAction {
+            withUsersInsertAction {
                 insertedPageCount++
-                pageStarted.complete(Unit)
-                finishPage.await()
+                awaitPageFinish()
+            }
+        }
+
+        assertEquals(1, insertedPageCount)
+        verify(VerifyMode.exactly(1)) { arrangement.usersPager.nextPage() }
+        verify(VerifyMode.exactly(1)) { arrangement.resultPager.close() }
+        verifySuspend(VerifyMode.exactly(0)) { arrangement.backupRepository.insertConversations(any()) }
+        assertFalse(arrangement.fileSystem.exists(arrangement.importerWorkFile))
+    }
+
+    @Test
+    fun givenCancellationDuringFinalPagePersistence_whenPageFinishes_thenCancellationWinsOverSuccess() = runTest {
+        val progress = mutableListOf<Float>()
+        val arrangement = cancelDuringPagePersistence(onProgress = { progress.add(it) }) { awaitPageFinish ->
+            withReactionsInsertAction(awaitPageFinish)
+        }
+
+        assertEquals(listOf(0.25f, 0.5f, 0.75f), progress)
+        verifySuspend(VerifyMode.exactly(1)) { arrangement.backupRepository.insertReactions(any()) }
+    }
+
+    @Test
+    fun givenCancellationDuringConversationPersistence_whenPageFinishes_thenMessagesDoNotStart() = runTest {
+        val arrangement = cancelDuringPagePersistence { awaitPageFinish ->
+            withConversationsInsertAction(awaitPageFinish)
+        }
+
+        verifySuspend(VerifyMode.exactly(1)) { arrangement.backupRepository.insertConversations(any()) }
+        verifySuspend(VerifyMode.exactly(0)) { arrangement.backupRepository.insertMessages(any(), any()) }
+    }
+
+    @Test
+    fun givenCancellationDuringMessagePersistence_whenPageFinishes_thenReactionsDoNotStart() = runTest {
+        val arrangement = cancelDuringPagePersistence { awaitPageFinish ->
+            messagePageCount = 2
+            withMessagesInsertAction(awaitPageFinish)
+        }
+
+        verifySuspend(VerifyMode.exactly(1)) { arrangement.backupRepository.insertMessages(any(), any()) }
+        verify(VerifyMode.exactly(1)) { arrangement.messagesPager.nextPage() }
+        verifySuspend(VerifyMode.exactly(0)) { arrangement.backupRepository.insertReactions(any()) }
+    }
+
+    private suspend fun TestScope.cancelDuringPagePersistence(
+        onProgress: (Float) -> Unit = {},
+        configure: Arrangement.(awaitPageFinish: suspend () -> Unit) -> Unit,
+    ): Arrangement {
+        val pageStarted = CompletableDeferred<Unit>()
+        val finishPage = CompletableDeferred<Unit>()
+        val (arrangement, useCase) = Arrangement(backgroundScope)
+            .withSuccessImport()
+            .apply {
+                configure {
+                    pageStarted.complete(Unit)
+                    finishPage.await()
+                }
             }
             .arrange()
 
-        val restoreJob = launch {
-            useCase(arrangement.storedPath, null) {}
-        }
+        val restoreJob = launch { useCase(arrangement.storedPath, null, onProgress) }
         pageStarted.await()
 
         restoreJob.cancel()
@@ -340,94 +346,7 @@ class RestoreMPBackupUseCaseTest {
         runCurrent()
         assertEquals(0, arrangement.refreshCalls)
         assertTrue(restoreJob.isCancelled)
-        assertEquals(1, insertedPageCount)
-        verify(VerifyMode.exactly(1)) { arrangement.usersPager.nextPage() }
-        verify(VerifyMode.exactly(1)) { arrangement.resultPager.close() }
-        verifySuspend(VerifyMode.exactly(0)) { arrangement.backupRepository.insertConversations(any()) }
-        assertFalse(arrangement.fileSystem.exists(arrangement.importerWorkFile))
-    }
-
-    @Test
-    fun givenCancellationDuringFinalPagePersistence_whenPageFinishes_thenCancellationWinsOverSuccess() = runTest {
-        val pageStarted = CompletableDeferred<Unit>()
-        val finishPage = CompletableDeferred<Unit>()
-        val progress = mutableListOf<Float>()
-        val (arrangement, useCase) = Arrangement(backgroundScope)
-            .withSuccessImport()
-            .withReactionsInsertAction {
-                pageStarted.complete(Unit)
-                finishPage.await()
-            }
-            .arrange()
-
-        val restoreJob = launch {
-            useCase(arrangement.storedPath, null, progress::add)
-        }
-        pageStarted.await()
-
-        restoreJob.cancel()
-        finishPage.complete(Unit)
-        restoreJob.join()
-
-        runCurrent()
-        assertEquals(0, arrangement.refreshCalls)
-        assertTrue(restoreJob.isCancelled)
-        assertEquals(listOf(0.25f, 0.5f, 0.75f), progress)
-        verifySuspend(VerifyMode.exactly(1)) { arrangement.backupRepository.insertReactions(any()) }
-    }
-
-    @Test
-    fun givenCancellationDuringConversationPersistence_whenPageFinishes_thenMessagesDoNotStart() = runTest {
-        val pageStarted = CompletableDeferred<Unit>()
-        val finishPage = CompletableDeferred<Unit>()
-        val (arrangement, useCase) = Arrangement(backgroundScope)
-            .withSuccessImport()
-            .withConversationsInsertAction {
-                pageStarted.complete(Unit)
-                finishPage.await()
-            }
-            .arrange()
-
-        val restoreJob = launch { useCase(arrangement.storedPath, null) {} }
-        pageStarted.await()
-
-        restoreJob.cancel()
-        finishPage.complete(Unit)
-        restoreJob.join()
-
-        runCurrent()
-        assertEquals(0, arrangement.refreshCalls)
-        assertTrue(restoreJob.isCancelled)
-        verifySuspend(VerifyMode.exactly(1)) { arrangement.backupRepository.insertConversations(any()) }
-        verifySuspend(VerifyMode.exactly(0)) { arrangement.backupRepository.insertMessages(any(), any()) }
-    }
-
-    @Test
-    fun givenCancellationDuringMessagePersistence_whenPageFinishes_thenReactionsDoNotStart() = runTest {
-        val pageStarted = CompletableDeferred<Unit>()
-        val finishPage = CompletableDeferred<Unit>()
-        val (arrangement, useCase) = Arrangement(backgroundScope)
-            .withSuccessImport()
-            .apply { messagePageCount = 2 }
-            .withMessagesInsertAction {
-                pageStarted.complete(Unit)
-                finishPage.await()
-            }
-            .arrange()
-
-        val restoreJob = launch { useCase(arrangement.storedPath, null) {} }
-        pageStarted.await()
-
-        restoreJob.cancel()
-        finishPage.complete(Unit)
-        restoreJob.join()
-
-        runCurrent()
-        assertEquals(0, arrangement.refreshCalls)
-        assertTrue(restoreJob.isCancelled)
-        verifySuspend(VerifyMode.exactly(1)) { arrangement.backupRepository.insertMessages(any(), any()) }
-        verify(VerifyMode.exactly(1)) { arrangement.messagesPager.nextPage() }
-        verifySuspend(VerifyMode.exactly(0)) { arrangement.backupRepository.insertReactions(any()) }
+        return arrangement
     }
 
     @Test
@@ -543,7 +462,7 @@ class RestoreMPBackupUseCaseTest {
 
     @Test
     fun givenInvalidBackup_whenRestoreFails_thenMetadataIsNotFetched() = runTest {
-        val (arrangement, useCase) = Arrangement(backgroundScope).withParsingFailure().arrange()
+        val (arrangement, useCase) = Arrangement(backgroundScope).withImportFailure(BackupImportResult.Failure.ParsingFailure).arrange()
         assertTrue(useCase(arrangement.storedPath, null) {} is RestoreBackupResult.Failure)
         runCurrent()
         assertEquals(0, arrangement.refreshCalls)
@@ -588,7 +507,10 @@ class RestoreMPBackupUseCaseTest {
 
     @Test
     fun givenCleanupFails_whenRestoreFails_thenOriginalFailureIsPreserved() = runTest {
-        val (arrangement, useCase) = Arrangement(backgroundScope).withParsingFailure().withCleanupFailure().arrange()
+        val (arrangement, useCase) = Arrangement(backgroundScope)
+            .withImportFailure(BackupImportResult.Failure.ParsingFailure)
+            .withCleanupFailure()
+            .arrange()
 
         assertEquals(
             RestoreBackupResult.Failure(RestoreBackupResult.BackupRestoreFailure.BackupIOFailure("Parsing failure")),
@@ -696,34 +618,12 @@ class RestoreMPBackupUseCaseTest {
         suspend fun withSuccessImport() = apply {
             everySuspend { importer.importFromFile(any(), any()) } calls {
                 importerAction()
-                ImportResult.Success(resultPager)
+                BackupImportResult.Success(resultPager)
             }
         }
 
-        suspend fun withInvalidPassword() = apply {
-            everySuspend { importer.importFromFile(any(), any()) } returns (
-                ImportResult.Failure.MissingOrWrongPassphrase
-            )
-        }
-
-        suspend fun withParsingFailure() = apply {
-            everySuspend { importer.importFromFile(any(), any()) } calls {
-                importerAction()
-                ImportResult.Failure.ParsingFailure
-            }
-        }
-
-        suspend fun withUnzipFailure() = apply {
-            everySuspend { importer.importFromFile(any(), any()) } returns (
-                ImportResult.Failure.UnzippingError("Unzipping error")
-            )
-        }
-
-
-        suspend fun withOtherFailure() = apply {
-            everySuspend { importer.importFromFile(any(), any()) } returns (
-                ImportResult.Failure.UnknownError("Unknown error")
-            )
+        suspend fun withImportFailure(failure: BackupImportResult.Failure) = apply {
+            everySuspend { importer.importFromFile(any(), any()) } returns failure
         }
 
         suspend fun withCancellation() = apply {

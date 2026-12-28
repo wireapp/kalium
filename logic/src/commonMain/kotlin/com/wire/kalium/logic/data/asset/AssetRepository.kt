@@ -59,17 +59,7 @@ import okio.Sink
 import okio.use
 
 internal interface AssetRepository {
-    /**
-     * Method used to upload and persist to local memory a public asset
-     * @param mimeType type of the asset to be uploaded
-     * @param assetDataPath the path of the unencrypted data to be uploaded
-     * @param assetDataSize the size of the unencrypted data to be uploaded
-     * @param conversationId optional conversation ID for audit logging
-     * @param filename optional filename for audit logging
-     * @param filetype optional file type for audit logging
-     * @return [Either] a [CoreFailure] if anything went wrong, or the [UploadedAssetId] of the asset if successful
-     */
-
+    /** [assetDataPath] is plaintext. [conversationId], [filename] and [filetype] are only for audit logging. */
     @Suppress("LongParameterList")
     suspend fun uploadAndPersistPublicAsset(
         mimeType: String,
@@ -81,13 +71,8 @@ internal interface AssetRepository {
     ): Either<CoreFailure, UploadedAssetId>
 
     /**
-     * Method used to upload the encrypted data and persist to local memory the already decoded asset
-     * @param mimeType type of the asset to be uploaded
-     * @param assetDataPath the path of the encrypted data to be uploaded
-     * @param otrKey the [AES256Key] that will be used to encrypt the data living in [assetDataPath]
-     * @param extension extension of the asset to be uploaded
-     * @return [Either] a [CoreFailure] if anything went wrong, or the [UploadedAssetId] of the newly created asset and the [SHA256Key] of
-     * the encrypted asset if successful
+     * Encrypts the plaintext at [assetDataPath] with [otrKey] before the upload; the returned SHA-256 is of the encrypted data.
+     * [conversationId], [filename] and [filetype] are only for audit logging.
      */
     @Suppress("LongParameterList")
     suspend fun uploadAndPersistPrivateAsset(
@@ -101,15 +86,6 @@ internal interface AssetRepository {
         retainSource: Boolean = false,
     ): Either<CoreFailure, Pair<UploadedAssetId, SHA256Key>>
 
-    /**
-     * Method used to persist to local memory the decoded asset
-     * @param assetId key of the asset to be persisted
-     * @param assetDomain domain of the asset to be persisted
-     * @param decodedDataPath  the path of the unencrypted data to be persisted
-     * @param assetDataSize the size of the unencrypted data to be persisted
-     * @param extension extension of the asset to be persisted
-     * @return [Either] a [CoreFailure] if anything went wrong, or the [Path] of the persisted asset
-     */
     suspend fun persistAsset(
         assetId: String,
         assetDomain: String?,
@@ -126,24 +102,8 @@ internal interface AssetRepository {
         extension: String?,
     ): Either<CoreFailure, Path>
 
-    /**
-     * Method used to download and persist to local memory a public asset
-     * @param assetId the asset identifier
-     * @return [Either] a [CoreFailure] if anything went wrong, or the [FetchedAssetData] which consists of [Path] to the decoded asset
-     * and a [Boolean] indicating whether the asset has just been downloaded (true) or was already present locally (false)
-     */
     suspend fun downloadPublicAsset(assetId: String, assetDomain: String?): Either<CoreFailure, FetchedAssetData>
 
-    /**
-     * Method used to fetch the [Path] of a decoded private asset
-     * @param assetId the asset identifier
-     * @param assetName the name of the original asset
-     * @param assetToken the asset token used to provide an extra layer of asset/user authentication
-     * @param encryptionKey the asset encryption key used to decrypt an extra layer of asset/user authentication
-     * @param downloadIfNeeded flag determining whether it should make a request do download an asset if it's not available locally
-     * @return [Either] a [CoreFailure] if anything went wrong, or the [FetchedAssetData] which consists of [Path] to the decoded asset
-     * and a [Boolean] indicating whether the asset has just been downloaded (true) or was already present locally (false)
-     */
     @Suppress("LongParameterList")
     suspend fun fetchPrivateDecodedAsset(
         assetId: String,
@@ -156,14 +116,9 @@ internal interface AssetRepository {
         downloadIfNeeded: Boolean = true
     ): Either<CoreFailure, FetchedAssetData>
 
-    /**
-     * Method used to delete asset locally and externally
-     */
+    /** Deletes the asset locally and on the backend. */
     suspend fun deleteAsset(assetId: String, assetDomain: String?, assetToken: String?): Either<CoreFailure, Unit>
 
-    /**
-     * Method used to delete asset only locally
-     */
     suspend fun deleteAssetLocally(assetId: String): Either<CoreFailure, Unit>
 
     /** Delete only the cached asset matching the normalized remote domain. */
@@ -662,6 +617,7 @@ private fun buildFileName(name: String, extension: String?): String =
 
 private const val PUBLIC_ASSET_CONVERSATION_ID = "00000000-0000-0000-0000-000000000000"
 
+/** [justDownloaded] is false when the asset was already stored locally. */
 internal data class FetchedAssetData(val path: Path, val justDownloaded: Boolean)
 
 /** A throwing sink stops the streaming HTTP reader before an oversized response reaches disk. */

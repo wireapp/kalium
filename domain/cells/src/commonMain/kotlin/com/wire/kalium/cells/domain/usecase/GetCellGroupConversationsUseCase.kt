@@ -29,14 +29,6 @@ public interface GetCellGroupConversationsUseCase {
     public suspend operator fun invoke(): GetCellGroupConversationsUseCaseResult
 }
 
-/**
- * Implementation of [GetCellGroupConversationsUseCase] that retrieves the list of conversations
- * including their channel status and access level from the repository and maps them
- * to [CellConversation] objects. The use case returns a [GetCellGroupConversationsUseCaseResult]
- * containing a list of [CellConversation] objects on success, or a [CoreFailure] on failure.
- *
- * @param conversationRepository The repository to fetch the conversation data.
- */
 internal class GetCellGroupConversationsUseCaseImpl(
     private val conversationRepository: CellConversationRepository,
 ) : GetCellGroupConversationsUseCase {

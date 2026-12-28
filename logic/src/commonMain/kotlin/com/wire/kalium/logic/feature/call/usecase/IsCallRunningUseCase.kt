@@ -28,7 +28,6 @@ import kotlinx.coroutines.flow.map
  * This use case is responsible for checking if there is a call running.
  * @see [runningCalls]
  */
-// todo(interface). extract interface for use case
 public class IsCallRunningUseCase internal constructor(
     private val callRepository: CallRepository
 ) {

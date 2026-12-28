@@ -36,14 +36,8 @@ import kotlinx.coroutines.flow.onStart
  * @see MissingRequirement
  */
 internal interface SyncCriteriaResolution {
-    /**
-     * All criteria are satisfied and Sync is free to start or keep going.
-     */
     data object Ready : SyncCriteriaResolution
 
-    /**
-     * At least a criterion is not satisfied
-     */
     data class MissingRequirement(val cause: String) : SyncCriteriaResolution
 }
 
@@ -53,10 +47,6 @@ internal interface SyncCriteriaResolution {
  */
 internal interface SlowSyncCriteriaProvider {
 
-    /**
-     * Returns a flow that says whether Sync
-     * can be executed or should be stopped.
-     */
     suspend fun syncCriteriaFlow(): Flow<SyncCriteriaResolution>
 }
 
@@ -87,11 +77,6 @@ internal class SlowSlowSyncCriteriaProviderImpl(
                 ?: Ready
         }
 
-    /**
-     * Handles the [clientId], returning a
-     * [MissingRequirement] if appropriate,
-     * or null otherwise.
-     */
     private fun handleClientId(clientId: ClientId?) = if (clientId == null) {
         MissingRequirement("Client is not registered")
     } else {
@@ -104,20 +89,6 @@ internal class SlowSlowSyncCriteriaProviderImpl(
         null
     }
 
-    /**
-     * Handles the current [logoutReason], returning a
-     * [MissingRequirement] if appropriate,
-     * or null otherwise.
-     */
     private fun handleLogoutReason(logoutReason: LogoutReason?): MissingRequirement? =
-        when (logoutReason) {
-            LogoutReason.SELF_SOFT_LOGOUT -> "Logout: SELF_SOFT_LOGOUT"
-            LogoutReason.SELF_HARD_LOGOUT -> "Logout: SELF_HARD_LOGOUT"
-            LogoutReason.SESSION_EXPIRED -> "Logout: SESSION_EXPIRED"
-            LogoutReason.REMOVED_CLIENT -> "Logout: REMOVED_CLIENT"
-            LogoutReason.DELETED_ACCOUNT -> "Logout: DELETED_ACCOUNT"
-            LogoutReason.MIGRATION_TO_CC_FAILED -> "Logout: MIGRATION_TO_CC_FAILED"
-            null -> null
-        }?.let { MissingRequirement(it) }
-
+        logoutReason?.let { MissingRequirement("Logout: ${it.name}") }
 }

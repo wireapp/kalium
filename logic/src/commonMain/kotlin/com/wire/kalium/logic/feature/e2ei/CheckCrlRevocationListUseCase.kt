@@ -23,7 +23,6 @@ import com.wire.kalium.logic.data.e2ei.E2EIRepository
 import com.wire.kalium.logic.feature.user.IsE2EIEnabledUseCase
 
 /** Check installed X.509 credentials, forcing a check even when E2EI is currently disabled. */
-// todo(interface). extract interface for use case
 public class CheckCrlRevocationListUseCase internal constructor(
     private val e2eiRepository: E2EIRepository,
     private val isE2EIEnabledUseCase: IsE2EIEnabledUseCase,

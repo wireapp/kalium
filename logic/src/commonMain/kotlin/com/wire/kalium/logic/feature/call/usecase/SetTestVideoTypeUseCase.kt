@@ -23,7 +23,6 @@ import com.wire.kalium.logic.feature.call.CallManager
 /**
  * This use case is responsible for enabling the test preview.
  */
-// todo(interface). extract interface for use case
 public class SetTestVideoTypeUseCase internal constructor(
     private val callManager: Lazy<CallManager>
 ) {

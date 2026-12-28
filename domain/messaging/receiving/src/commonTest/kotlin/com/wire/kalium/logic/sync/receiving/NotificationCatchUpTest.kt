@@ -20,8 +20,6 @@ package com.wire.kalium.logic.sync.receiving
 import com.wire.kalium.logic.sync.receiving.FakeNotificationApi.Companion.event
 import com.wire.kalium.logic.sync.receiving.FakeNotificationApi.Companion.page
 import com.wire.kalium.network.api.authenticated.notification.ConsumableNotificationResponse
-import com.wire.kalium.network.api.authenticated.notification.EventDataDTO
-import com.wire.kalium.network.api.authenticated.notification.SynchronizationDataDTO
 import com.wire.kalium.network.api.base.authenticated.notification.WebSocketEvent
 import com.wire.kalium.network.exceptions.KaliumException
 import kotlinx.coroutines.awaitCancellation
@@ -105,12 +103,8 @@ class NotificationCatchUpTest {
                     WebSocketEvent.Open(shouldProcessPendingEvents = false),
                     consumableEvent("A", 1UL),
                     // Another session's marker does not end this catch-up.
-                    WebSocketEvent.BinaryPayloadReceived(
-                        ConsumableNotificationResponse.SynchronizationNotification(SynchronizationDataDTO(9UL, "foreign"))
-                    ),
-                    WebSocketEvent.BinaryPayloadReceived(
-                        ConsumableNotificationResponse.SynchronizationNotification(SynchronizationDataDTO(2UL, marker))
-                    ),
+                    synchronizationMarker(9UL, "foreign"),
+                    synchronizationMarker(2UL, marker),
                     consumableEvent("B", 3UL),
                 )
             }
@@ -181,10 +175,6 @@ class NotificationCatchUpTest {
     private fun catchUp(api: FakeNotificationApi, database: UserDatabaseBuilder) = NotificationCatchUp(
         EventIngestion(api, database.eventDAO, database.metadataDAO, CLIENT_ID),
         closeWebSockets = { api.requests += "close" },
-    )
-
-    private fun consumableEvent(id: String, deliveryTag: ULong) = WebSocketEvent.BinaryPayloadReceived<ConsumableNotificationResponse>(
-        ConsumableNotificationResponse.EventNotification(EventDataDTO(deliveryTag, event(id)))
     )
 
     private companion object {

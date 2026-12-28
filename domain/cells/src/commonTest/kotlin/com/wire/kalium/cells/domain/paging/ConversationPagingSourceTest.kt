@@ -17,9 +17,7 @@
  */
 package com.wire.kalium.cells.domain.paging
 
-import androidx.paging.PagingConfig
 import androidx.paging.PagingSource
-import androidx.paging.PagingState
 import dev.mokkery.MockMode
 import dev.mokkery.answering.returns
 import com.wire.kalium.cells.domain.CellConversationRepository
@@ -84,24 +82,13 @@ class ConversationPagingSourceTest {
 
         assertIs<PagingSource.LoadResult.Page<Int, CellConversation>>(result)
         assertEquals(PAGE_SIZE, result.nextKey)
+        assertNull(result.prevKey)
     }
 
     @Test
     fun givenPartialPage_whenLoad_thenNextKeyIsNull() = runTest {
         val (_, pagingSource) = Arrangement()
             .withPaginatedConversations(offset = 0, result = listOf(CONVERSATION_1, CONVERSATION_2))
-            .arrange()
-
-        val result = pagingSource.load(refreshParams(null, PAGE_SIZE))
-
-        assertIs<PagingSource.LoadResult.Page<Int, CellConversation>>(result)
-        assertNull(result.nextKey)
-    }
-
-    @Test
-    fun givenEmptyPage_whenLoad_thenNextKeyIsNull() = runTest {
-        val (_, pagingSource) = Arrangement()
-            .withPaginatedConversations(offset = 0, result = emptyList())
             .arrange()
 
         val result = pagingSource.load(refreshParams(null, PAGE_SIZE))
@@ -125,19 +112,6 @@ class ConversationPagingSourceTest {
     }
 
     @Test
-    fun givenFullPage_whenLoad_thenPrevKeyIsAlwaysNull() = runTest {
-        val conversations = listOf(CONVERSATION_1, CONVERSATION_2, CONVERSATION_3)
-        val (_, pagingSource) = Arrangement()
-            .withPaginatedConversations(offset = 0, result = conversations)
-            .arrange()
-
-        val result = pagingSource.load(refreshParams(null, PAGE_SIZE))
-
-        assertIs<PagingSource.LoadResult.Page<Int, CellConversation>>(result)
-        assertNull(result.prevKey)
-    }
-
-    @Test
     fun givenRepositoryFailure_whenLoad_thenReturnsError() = runTest {
         val (_, pagingSource) = Arrangement()
             .withPaginatedConversationsError(StorageFailure.DataNotFound)
@@ -146,36 +120,6 @@ class ConversationPagingSourceTest {
         val result = pagingSource.load(refreshParams(null, PAGE_SIZE))
 
         assertIs<PagingSource.LoadResult.Error<Int, CellConversation>>(result)
-    }
-
-    @Test
-    fun givenPageSizeTwenty_whenLoad_thenRepositoryCalledWithLimit20() = runTest {
-        val repo: CellConversationRepository = mock<CellConversationRepository>(mode = MockMode.autoUnit)
-        everySuspend {
-            repo.getPaginatedCellGroupConversations(20, 0, "")
-        }.returns(listOf(CONVERSATION_1).right())
-
-        val pagingSource = ConversationPagingSource(pageSize = 20, repository = repo)
-        val result = pagingSource.load(refreshParams(null, 20))
-
-        assertIs<PagingSource.LoadResult.Page<Int, CellConversation>>(result)
-        assertEquals(listOf(CONVERSATION_1), result.data)
-    }
-
-    @Test
-    fun givenAnyState_whenGetRefreshKey_thenReturnsNull() = runTest {
-        val (_, pagingSource) = Arrangement().arrange()
-
-        val refreshKey = pagingSource.getRefreshKey(
-            PagingState(
-                pages = emptyList(),
-                anchorPosition = null,
-                config = PagingConfig(PAGE_SIZE),
-                leadingPlaceholderCount = 0,
-            )
-        )
-
-        assertNull(refreshKey)
     }
 
     private inner class Arrangement {

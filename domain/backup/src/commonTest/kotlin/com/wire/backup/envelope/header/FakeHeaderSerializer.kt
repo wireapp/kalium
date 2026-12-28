@@ -19,30 +19,18 @@ package com.wire.backup.envelope.header
 
 import com.wire.backup.envelope.BackupHeader
 import com.wire.backup.envelope.BackupHeaderSerializer
-import com.wire.backup.envelope.HashData
 import com.wire.backup.envelope.HeaderParseResult
+import com.wire.backup.util.testHeader
 import okio.Source
 
 internal class FakeHeaderSerializer(
-    private val bytes: ByteArray = byteArrayOf(),
-    private val parseResult: HeaderParseResult = HeaderParseResult.Success(fakeBackupHeader())
+    private val parseResult: HeaderParseResult = HeaderParseResult.Success(testHeader())
 ) : BackupHeaderSerializer {
     override fun headerToBytes(header: BackupHeader): ByteArray {
-        return bytes
+        return byteArrayOf()
     }
 
     override fun parseHeader(source: Source): HeaderParseResult {
         return parseResult
     }
 }
-
-internal fun fakeBackupHeader() = BackupHeader(
-    version = 1,
-    isEncrypted = true,
-    hashData = HashData(
-        hashedUserId = UByteArray(HashData.HASHED_USER_ID_SIZE_IN_BYTES),
-        salt = UByteArray(HashData.SALT_SIZE_IN_BYTES),
-        operationsLimit = 4UL,
-        hashingMemoryLimit = HashData.MINIMUM_MEMORY_LIMIT
-    )
-)

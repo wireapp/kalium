@@ -31,10 +31,6 @@ public interface CreateRegularGroupUseCase {
     public suspend fun discardPendingMLSGroupCreation(conversationId: ConversationId): Boolean
 }
 
-/**
- * Implementation of [CreateRegularGroupUseCase].
- * @param createGroupConversation the use case to create a group conversation
- */
 internal class CreateRegularGroupUseCaseImpl(
     private val createGroupConversation: GroupConversationCreator
 ) : CreateRegularGroupUseCase {

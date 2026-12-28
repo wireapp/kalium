@@ -50,7 +50,6 @@ internal class CellAttachmentDraftUploadImpl(private val released: (String) -> U
     private val ownerReady = CompletableDeferred<Unit>()
     override val isClaimed: Boolean get() = claimed.value
 
-    /** Call only after acquiring the account lease and native background lifetime. */
     override fun claim() {
         claimed.value = true
         ownerReady.complete(Unit)
@@ -59,7 +58,6 @@ internal class CellAttachmentDraftUploadImpl(private val released: (String) -> U
 
     override suspend fun awaitCompletion(): CellAttachmentDraftUploadResult = completion.await()
 
-    /** Includes precheck, late-created node cancellation, transfer join, and draft status cleanup. */
     override suspend fun cancelAndAwait() {
         claimed.value = true
         job.cancelAndJoin()

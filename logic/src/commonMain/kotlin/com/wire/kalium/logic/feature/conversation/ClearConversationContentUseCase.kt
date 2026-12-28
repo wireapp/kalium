@@ -74,7 +74,6 @@ internal class ClearConversationContentUseCaseImpl(
                             time = DateTimeUtil.currentInstant(),
                             needToRemoveLocally = needToRemoveConversation
                         ),
-                        // sending the message to clear this conversation
                         conversationId = selfConversationId,
                         date = Clock.System.now(),
                         senderUserId = selfUserId,

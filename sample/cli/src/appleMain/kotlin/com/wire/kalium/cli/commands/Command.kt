@@ -70,12 +70,6 @@ sealed class Command(
 
         override fun resultDescription(): String =
             selection?.let {
-                val unreadCount = when (it.conversationDetails) {
-                    is ConversationDetails.Group -> it.unreadEventCount[UnreadEventType.MESSAGE]
-                    is ConversationDetails.OneOne -> it.unreadEventCount[UnreadEventType.MESSAGE]
-                    else -> null
-                }
-
                 "[${indexDescription()}] ${nameDescription()} ${unreadCountDescription()}"
             } ?: "no result"
 

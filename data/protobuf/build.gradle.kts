@@ -18,7 +18,6 @@
 
 import org.jetbrains.dokka.gradle.DokkaExtension
 
-@Suppress("DSL_SCOPE_VIOLATION")
 plugins {
     id(libs.plugins.kalium.library.get().pluginId)
 }
@@ -57,31 +56,6 @@ kotlin {
             kotlin.srcDir(prepareProtobufSources)
             dependencies {
                 api(libs.pbandk.runtime.common)
-            }
-        }
-        val commonTest by getting {
-            dependencies { }
-        }
-        val androidDeviceTest by getting {
-            dependencies {
-                implementation(libs.androidtest.runner)
-                implementation(libs.androidtest.rules)
-            }
-        }
-        val iosArm64Main by getting {
-            dependencies {
-                api(libs.pbandk.runtime.iosArm64)
-            }
-        }
-        val iosSimulatorArm64Main by getting {
-            dependencies {
-                api(libs.pbandk.runtime.iosSimulatorArm64)
-            }
-        }
-
-        val macosArm64Main by getting {
-            dependencies {
-                api(libs.pbandk.runtime.macArm64)
             }
         }
     }

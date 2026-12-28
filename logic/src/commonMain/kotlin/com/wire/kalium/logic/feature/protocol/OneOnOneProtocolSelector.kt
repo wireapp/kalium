@@ -18,7 +18,6 @@
 package com.wire.kalium.logic.feature.protocol
 
 import com.wire.kalium.common.error.CoreFailure
-import com.wire.kalium.logic.configuration.UserConfigRepository
 import com.wire.kalium.logic.data.user.SupportedProtocol
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.data.user.UserRepository
@@ -26,7 +25,6 @@ import com.wire.kalium.logic.data.user.selectOneOnOneProtocol
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.functional.flatMap
 import com.wire.kalium.common.functional.getOrElse
-import com.wire.kalium.common.functional.getOrNull
 import com.wire.kalium.common.functional.left
 import com.wire.kalium.common.logger.kaliumLogger
 
@@ -35,8 +33,7 @@ internal interface OneOnOneProtocolSelector {
 }
 
 internal class OneOnOneProtocolSelectorImpl(
-    private val userRepository: UserRepository,
-    private val userConfigRepository: UserConfigRepository
+    private val userRepository: UserRepository
 ) : OneOnOneProtocolSelector {
     override suspend fun getProtocolForUser(userId: UserId): Either<CoreFailure, SupportedProtocol> =
         userRepository.userById(userId).flatMap { otherUser ->
@@ -45,16 +42,12 @@ internal class OneOnOneProtocolSelectorImpl(
                 return@flatMap it.left()
             }
 
-            val teamDefaultProtocol = userConfigRepository.getDefaultProtocol().getOrNull()
             val selfUserProtocols = selfUser.supportedProtocols.orEmpty()
             val otherUserProtocols = otherUser.supportedProtocols.orEmpty()
-            val commonProtocols = selfUserProtocols.intersect(otherUserProtocols)
 
             kaliumLogger.withTextTag(TAG).d(
-                "teamDefaultProtocol = $teamDefaultProtocol, " +
-                        "selfUserProtocols = $selfUserProtocols, " +
-                        "otherUserProtocols = $otherUserProtocols, " +
-                        "commonProtocols = $commonProtocols"
+                "selfUserProtocols = $selfUserProtocols, " +
+                        "otherUserProtocols = $otherUserProtocols"
             )
 
             return selectOneOnOneProtocol(selfUserProtocols, otherUserProtocols)

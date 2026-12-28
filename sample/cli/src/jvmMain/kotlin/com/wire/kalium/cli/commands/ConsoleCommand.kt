@@ -105,28 +105,9 @@ class ConsoleCommand : CliktCommand(name = "console") {
                     // and send it on the os...
                     os.close()
                 }
-                createContext("/command") { http ->
-                    val command = http.requestURI.query
-                    echo("*** REST-COMMAND=$command")
-                    val job = GlobalScope.launch(Dispatchers.Default) {
-                        // executeCommand(userSession, stroke);
-                    }
-                    http.responseHeaders.add("Content-type", "text/plain")
-                    http.sendResponseHeaders(OK_STATUS, 0)
-                    val os = http.responseBody
-                    // We should get the response from the command here....
-                    // and send it on the os...
-                    os.close()
-                }
                 start()
             }
         }
-
-        var avsFlags: Int = 0
-        if (avsTest)
-            avsFlags = AVS_FLAG_TEST
-        if (avsNoise)
-            avsFlags = AVS_FLAG_NOISE
 
         var videoType = if (avsTest || avsNoise) TestVideoType.FAKE else TestVideoType.PLATFORM
         userSession.calls.setTestVideoType(videoType)
@@ -226,7 +207,5 @@ class ConsoleCommand : CliktCommand(name = "console") {
 
     companion object {
         const val OK_STATUS = 200
-        const val AVS_FLAG_TEST = 2
-        const val AVS_FLAG_NOISE = 8
     }
 }

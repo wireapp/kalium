@@ -25,6 +25,8 @@ import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.engine.ProxyBuilder
 import io.ktor.client.engine.darwin.Darwin
 import io.ktor.client.engine.darwin.certificates.CertificatePinner
+import platform.Foundation.NSURLSessionConfiguration
+import platform.Security.tls_protocol_version_TLSv12
 
 actual fun defaultHttpEngine(
     serverConfigDTOApiProxy: ServerConfigDTO.ApiProxy?,
@@ -36,6 +38,7 @@ actual fun defaultHttpEngine(
 ): HttpClientEngine {
     return Darwin.create {
         pipelining = true
+        configureSession { requireRestrictedTlsVersions() }
         serverConfigDTOApiProxy?.let { apiProxy ->
             proxy = ProxyBuilder.socks(apiProxy.host, apiProxy.port)
             configureSession {
@@ -55,6 +58,14 @@ actual fun defaultHttpEngine(
         }
 
     }
+}
+
+/**
+ * Refuses anything older than TLS 1.2, like OkHttp's `ConnectionSpec.RESTRICTED_TLS` on JVM and Android. The maximum
+ * stays the system's, TLS 1.3. URLSession chooses cipher suites itself and has no API to restrict them.
+ */
+internal fun NSURLSessionConfiguration.requireRestrictedTlsVersions() {
+    TLSMinimumSupportedProtocolVersion = tls_protocol_version_TLSv12
 }
 
 actual class PlatformHttpEngineConfig actual constructor()

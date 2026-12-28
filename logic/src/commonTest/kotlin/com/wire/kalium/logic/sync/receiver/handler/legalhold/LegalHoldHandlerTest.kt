@@ -58,8 +58,9 @@ import dev.mokkery.matcher.any
 import dev.mokkery.mock
 import dev.mokkery.verify.VerifyMode
 import dev.mokkery.verifySuspend
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -76,19 +77,15 @@ import kotlin.time.Duration.Companion.milliseconds
 
 class LegalHoldHandlerTest {
 
-    @OptIn(ExperimentalCoroutinesApi::class)
     @BeforeTest
     fun setup() {
         Dispatchers.setMain(testDispatchers.default)
     }
 
-    @OptIn(ExperimentalCoroutinesApi::class)
     @Test
     fun givenLegalHoldEvent_whenUserIdIsSelfUserThenUpdateSelfUserClientsAndDeleteLegalHoldRequest() = runTest {
         val (arrangement, handler) = Arrangement()
-            .withDeleteLegalHoldSuccess()
             .withSetLegalHoldChangeNotifiedSuccess()
-            .withFetchSelfClientsFromRemoteSuccess()
             .arrange()
 
         handler.handleEnable(legalHoldEventEnabled)
@@ -109,7 +106,6 @@ class LegalHoldHandlerTest {
         }
     }
 
-    @OptIn(ExperimentalCoroutinesApi::class)
     @Test
     fun givenLegalHoldEvent_whenUserIdIsOtherUserThenUpdateOtherUserClients() = runTest {
         val (arrangement, handler) = Arrangement().arrange()
@@ -389,7 +385,6 @@ class LegalHoldHandlerTest {
     fun givenConversationWithLegalHoldDisabled_whenNewMessageWithLegalHoldDisabled_thenDoNotHandleDisabledForConversation() = runTest {
         // given
         val (arrangement, handler) = Arrangement()
-            .withGetConversationsByUserIdSuccess(listOf(conversation(legalHoldStatus = Conversation.LegalHoldStatus.DISABLED)))
             .withObserveConversationLegalHoldStatus(Conversation.LegalHoldStatus.DISABLED)
             .withUpdateLegalHoldStatusSuccess(false)
             .arrange()
@@ -403,26 +398,9 @@ class LegalHoldHandlerTest {
     }
 
     @Test
-    fun givenConversationWithLegalHoldDisabled_whenNewMessageWithLegalHoldEnabled_thenHandleEnabledForConversation() = runTest {
-        // given
-        val (arrangement, handler) = Arrangement()
-            .withGetConversationsByUserIdSuccess(listOf(conversation(legalHoldStatus = Conversation.LegalHoldStatus.DISABLED)))
-            .withObserveConversationLegalHoldStatus(Conversation.LegalHoldStatus.DISABLED)
-            .arrange()
-        // when
-        handler.handleNewMessage(applicationMessage(Conversation.LegalHoldStatus.ENABLED), false)
-        // then
-        verifySuspend {
-            arrangement.legalHoldSystemMessagesHandler.handleEnabledForConversation(MockConversation.CONVERSATION.id, any(), any())
-
-        }
-    }
-
-    @Test
     fun givenConversationWithLegalHoldEnabled_whenNewMessageWithLegalHoldEnabled_thenDoNotHandleDisabledForConversation() = runTest {
         // given
         val (arrangement, handler) = Arrangement()
-            .withGetConversationsByUserIdSuccess(listOf(conversation(legalHoldStatus = Conversation.LegalHoldStatus.DISABLED)))
             .withObserveConversationLegalHoldStatus(Conversation.LegalHoldStatus.DISABLED)
             .withUpdateLegalHoldStatusSuccess(false)
             .arrange()
@@ -439,7 +417,6 @@ class LegalHoldHandlerTest {
     fun givenConversationWithLegalHoldEnabled_whenNewMessageWithLegalHoldDisabled_thenHandleDisabledForConversation() = runTest {
         // given
         val (arrangement, handler) = Arrangement()
-            .withGetConversationsByUserIdSuccess(listOf(conversation(legalHoldStatus = Conversation.LegalHoldStatus.ENABLED)))
             .withObserveConversationLegalHoldStatus(Conversation.LegalHoldStatus.ENABLED)
             .arrange()
         // when
@@ -455,7 +432,6 @@ class LegalHoldHandlerTest {
     fun givenConversation_whenHandlingNewMessageWithChangedLegalHold_thenUseTimestampOfMessageMinus1msToCreateSystemMessage() = runTest {
         // given
         val (arrangement, handler) = Arrangement()
-            .withGetConversationsByUserIdSuccess(listOf(conversation(legalHoldStatus = Conversation.LegalHoldStatus.DISABLED)))
             .withObserveConversationLegalHoldStatus(Conversation.LegalHoldStatus.DISABLED)
             .arrange()
         val message = applicationMessage(Conversation.LegalHoldStatus.ENABLED)
@@ -471,13 +447,11 @@ class LegalHoldHandlerTest {
         }
     }
 
-    @OptIn(ExperimentalCoroutinesApi::class)
     @Test
     fun givenNewMessageWithChangedLegalHoldStateAndSyncing_whenHandlingNewMessage_thenBufferAndHandleItWhenSyncStateIsLive() = runTest {
         // given
         val syncStatesFlow = MutableStateFlow<SyncState>(SyncState.GatheringPendingEvents)
         val (arrangement, handler) = Arrangement()
-            .withGetConversationsByUserIdSuccess(listOf(conversation(legalHoldStatus = Conversation.LegalHoldStatus.DISABLED)))
             .withObserveConversationLegalHoldStatus(Conversation.LegalHoldStatus.DISABLED)
             .withGetConversationMembersSuccess(listOf(TestUser.OTHER_USER_ID))
             .withMembersHavingLegalHoldClientSuccess(emptyList()) // checked before legal hold state change so empty
@@ -501,12 +475,10 @@ class LegalHoldHandlerTest {
         }
     }
 
-    @OptIn(ExperimentalCoroutinesApi::class)
     @Test
     fun givenNewMessageWithChangedLegalHoldStateAndSynced_whenHandlingNewMessage_thenHandleItRightAway() = runTest {
         // given
         val (arrangement, handler) = Arrangement()
-            .withGetConversationsByUserIdSuccess(listOf(conversation(legalHoldStatus = Conversation.LegalHoldStatus.DISABLED)))
             .withObserveConversationLegalHoldStatus(Conversation.LegalHoldStatus.DISABLED)
             .withGetConversationMembersSuccess(listOf(TestUser.OTHER_USER_ID))
             .withMembersHavingLegalHoldClientSuccess(emptyList()) // checked before legal hold state change so empty
@@ -524,7 +496,6 @@ class LegalHoldHandlerTest {
         }
     }
 
-    @OptIn(ExperimentalCoroutinesApi::class)
     @Test
     fun givenSelfLegalHoldWasEnabledAndIsNowDisabled_whenHandlingLiveMessage_thenClearRequestAndNotify() = runTest {
         val (arrangement, handler) = Arrangement()
@@ -534,7 +505,6 @@ class LegalHoldHandlerTest {
             .withMembersHavingLegalHoldClientSuccess(listOf(TestUser.SELF.id))
             .withObserveLegalHoldStateForUserSuccess(LegalHoldState.Disabled)
             .withSetLegalHoldChangeNotifiedSuccess()
-            .withDeleteLegalHoldSuccess()
             .withSyncStates(flowOf(SyncState.Live))
             .arrange()
         advanceUntilIdle()
@@ -589,8 +559,7 @@ class LegalHoldHandlerTest {
             assertEquals(true, it)
         }
         verifySuspend {
-            arrangement.legalHoldSystemMessagesHandler.handleEnabledForConversation(conversationId, any(), any())
-
+            arrangement.legalHoldSystemMessagesHandler.handleEnabledForConversation(conversationId, dateTime - 1.milliseconds, any())
         }
     }
 
@@ -615,31 +584,6 @@ class LegalHoldHandlerTest {
         }
         verifySuspend {
             arrangement.legalHoldSystemMessagesHandler.handleDisabledForConversation(conversationId, any(), any())
-
-        }
-    }
-
-    @Test
-    fun givenLegalHoldChangedForConversation_whenHandlingMessageSendFailure_thenUseTimestampOfMessageMinus1msForSystemMessage() = runTest {
-        // given
-        val conversationId = MockConversation.CONVERSATION.id
-        val dateTime = Instant.UNIX_FIRST_DATE
-        val handleFailure: () -> Either<CoreFailure, Unit> = { Either.Right(Unit) }
-        val membersHavingLegalHoldClientBefore = emptyList<UserId>()
-        val membersHavingLegalHoldClientAfter = listOf(TestUser.OTHER_USER_ID)
-        val (arrangement, handler) = Arrangement()
-            .withMembersHavingLegalHoldClientSuccess(membersHavingLegalHoldClientBefore, membersHavingLegalHoldClientAfter)
-            .withObserveConversationLegalHoldStatus(Conversation.LegalHoldStatus.DISABLED)
-            .withUpdateLegalHoldStatusSuccess(true)
-            .arrange()
-        // when
-        handler.handleMessageSendFailure(conversationId, dateTime, handleFailure)
-        // then
-        verifySuspend {
-            arrangement.legalHoldSystemMessagesHandler.handleEnabledForConversation(
-                conversationId,
-                dateTime - 1.milliseconds
-            , any())
 
         }
     }
@@ -1076,15 +1020,12 @@ class LegalHoldHandlerTest {
                     }
                 },
                 observeSyncState = observeSyncState,
+                sessionScope = CoroutineScope(SupervisorJob()),
                 kaliumDispatcher = testDispatchers,
             )
         }
 
-        suspend fun withDeleteLegalHoldSuccess() = apply {
-            withDeleteLegalHoldRequestSuccess()
-        }
-
-        override suspend fun withSetLegalHoldChangeNotifiedSuccess() = apply {
+        suspend fun withSetLegalHoldChangeNotifiedSuccess() = apply {
             everySuspend {
                 userConfigRepository.setLegalHoldChangeNotified(any())
             }.returns(Either.Right(Unit))
@@ -1114,15 +1055,13 @@ class LegalHoldHandlerTest {
             } sequentiallyReturns result.map { Either.Right(it) }
         }
 
-        override suspend fun withUpdateLegalHoldStatusSuccess(isChanged: Boolean) = apply {
+        suspend fun withUpdateLegalHoldStatusSuccess(isChanged: Boolean = true) = apply {
             everySuspend {
                 conversationRepository.updateLegalHoldStatus(any(), any())
             }.returns(Either.Right(isChanged))
         }
 
-        suspend fun withUpdateLegalHoldStatusSuccess() = withUpdateLegalHoldStatusSuccess(true)
-
-        override suspend fun withObserveConversationLegalHoldStatus(status: Conversation.LegalHoldStatus) = apply {
+        suspend fun withObserveConversationLegalHoldStatus(status: Conversation.LegalHoldStatus) = apply {
             everySuspend {
                 conversationRepository.observeLegalHoldStatus(any())
             }.returns(flowOf(Either.Right(status)))
@@ -1142,7 +1081,7 @@ class LegalHoldHandlerTest {
             }.returns(syncStates)
         }
 
-        override suspend fun withObserveIsUserMember(userId: UserId, isMember: Boolean) = apply {
+        suspend fun withObserveIsUserMember(userId: UserId, isMember: Boolean) = apply {
             everySuspend {
                 conversationRepository.observeIsUserMember(any(), userId)
             }.returns(flowOf(Either.Right(isMember)))

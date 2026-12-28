@@ -36,7 +36,7 @@ fun DifferentItemsTab(result: CompleteBackupComparisonResult.Success) = LazyColu
     items(result.conversations.differentItems) { conversation ->
         Column {
             Text("Different conversation: ${conversation.itemId}", fontSize = 20.sp)
-            DiffItem(compareConversationAcrossSources(conversation.itemsBySource))
+            DiffItem(compareAcrossSources(conversation.itemsBySource))
         }
         Divider(modifier = Modifier.padding(vertical = 8.dp))
     }
@@ -44,7 +44,7 @@ fun DifferentItemsTab(result: CompleteBackupComparisonResult.Success) = LazyColu
     items(result.users.differentItems) { user ->
         Column {
             Text("Different user: ${user.itemId}", fontSize = 20.sp)
-            DiffItem(compareUserAcrossSources(user.itemsBySource))
+            DiffItem(compareAcrossSources(user.itemsBySource))
         }
         Divider(modifier = Modifier.padding(vertical = 8.dp))
     }
@@ -52,7 +52,7 @@ fun DifferentItemsTab(result: CompleteBackupComparisonResult.Success) = LazyColu
     items(result.messages.differentItems) { message ->
         Column {
             Text("Different message: ${message.itemId}", fontSize = 20.sp)
-            DiffItem(compareMessageAcrossSources(message.itemsBySource))
+            DiffItem(compareAcrossSources(message.itemsBySource))
         }
         Divider(modifier = Modifier.padding(vertical = 8.dp))
     }

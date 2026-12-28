@@ -23,6 +23,7 @@ import com.github.ajalt.clikt.core.PrintMessage
 import com.github.ajalt.clikt.core.requireObject
 import com.github.ajalt.clikt.parameters.options.option
 import com.github.ajalt.clikt.parameters.options.prompt
+import com.wire.kalium.cli.promptForIndex
 import com.wire.kalium.logic.data.client.DeleteClientParam
 import com.wire.kalium.logic.feature.UserSessionScope
 import com.wire.kalium.logic.feature.client.DeleteClientResult
@@ -45,7 +46,7 @@ class DeleteClientCommand : CliktCommand(name = "delete-client") {
             echo("$index) ${client.model ?: "Unknown"}(${client.label ?: "-"}) ${client.registrationTime}")
         }
 
-        val clientIndex = prompt("Enter client index", promptSuffix = ": ")?.toInt() ?: throw PrintMessage("Index must be an integer")
+        val clientIndex = promptForIndex("Enter client index")
         val deleteClientResult =
             userSession.client.deleteClient(DeleteClientParam(password, selfClientsResult.clients[clientIndex].id))
 

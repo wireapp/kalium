@@ -37,17 +37,12 @@ import com.wire.kalium.persistence.model.LogoutReason as LogoutReasonEntity
 
 @Suppress("TooManyFunctions")
 internal interface SessionMapper {
-    fun toSessionDTO(authSession: AccountTokens): SessionDTO
-    fun fromEntityToSessionDTO(authTokenEntity: AuthTokenEntity): SessionDTO
     fun fromSessionDTO(sessionDTO: SessionDTO): AccountTokens
     fun fromAccountInfoEntity(accountInfoEntity: AccountInfoEntity): AccountInfo
     fun toLogoutReasonEntity(reason: LogoutReason): LogoutReasonEntity
-    fun toSsoIdEntity(ssoId: SsoId?): SsoIdEntity?
     fun toAuthTokensEntity(authSession: AccountTokens): AuthTokenEntity
-    fun toAccountTokens(authSession: AuthTokenEntity): AccountTokens
     fun fromSsoIdEntity(ssoIdEntity: SsoIdEntity?): SsoId?
     fun toLogoutReason(reason: LogoutReasonEntity): LogoutReason
-    fun fromEntityToProxyCredentialsDTO(proxyCredentialsEntity: ProxyCredentialsEntity): ProxyCredentialsDTO
     fun formEntityToProxyModel(proxyCredentialsEntity: ProxyCredentialsEntity): ProxyCredentials
     fun fromPersistentWebSocketStatusEntity(
         persistentWebSocketStatusEntity: PersistentWebSocketStatusEntity
@@ -60,10 +55,6 @@ internal interface SessionMapper {
 
 @Suppress("TooManyFunctions")
 internal class SessionMapperImpl : SessionMapper {
-
-    override fun toSessionDTO(authSession: AccountTokens): SessionDTO = authSession.toSessionDTO()
-
-    override fun fromEntityToSessionDTO(authTokenEntity: AuthTokenEntity): SessionDTO = authTokenEntity.toSessionDTO()
 
     override fun fromSessionDTO(sessionDTO: SessionDTO): AccountTokens = with(sessionDTO) {
         AccountTokens(
@@ -93,9 +84,6 @@ internal class SessionMapperImpl : SessionMapper {
             LogoutReason.MIGRATION_TO_CC_FAILED -> LogoutReasonEntity.MIGRATION_TO_CC_FAILED
         }
 
-    override fun toSsoIdEntity(ssoId: SsoId?): SsoIdEntity? =
-        ssoId?.let { SsoIdEntity(scimExternalId = it.scimExternalId, subject = it.subject, tenant = it.tenant) }
-
     override fun toAuthTokensEntity(authSession: AccountTokens): AuthTokenEntity = with(authSession) {
         AuthTokenEntity(
             userId = userId.toDao(),
@@ -105,8 +93,6 @@ internal class SessionMapperImpl : SessionMapper {
             cookieLabel = cookieLabel
         )
     }
-
-    override fun toAccountTokens(authSession: AuthTokenEntity): AccountTokens = authSession.toAccountTokens()
 
     override fun fromSsoIdEntity(ssoIdEntity: SsoIdEntity?): SsoId? =
         ssoIdEntity?.let { SsoId(scimExternalId = it.scimExternalId, subject = it.subject, tenant = it.tenant) }
@@ -120,9 +106,6 @@ internal class SessionMapperImpl : SessionMapper {
             LogoutReasonEntity.SESSION_EXPIRED -> LogoutReason.SESSION_EXPIRED
             LogoutReasonEntity.MIGRATION_TO_CC_FAILED -> LogoutReason.MIGRATION_TO_CC_FAILED
         }
-
-    override fun fromEntityToProxyCredentialsDTO(proxyCredentialsEntity: ProxyCredentialsEntity): ProxyCredentialsDTO =
-        proxyCredentialsEntity.toProxyCredentialsDTO()
 
     override fun formEntityToProxyModel(proxyCredentialsEntity: ProxyCredentialsEntity): ProxyCredentials =
         ProxyCredentials(

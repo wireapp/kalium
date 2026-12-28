@@ -24,9 +24,6 @@ import com.wire.kalium.common.functional.isRight
 
 /**
  * Operation that indicates if we have one-o-one Conversation with specific [UserId].
- *
- * @param otherUserId [UserId] private conversation with which we are interested in.
- * @return true
  */
 public interface IsOneToOneConversationCreatedUseCase {
     public suspend operator fun invoke(otherUserId: UserId): Boolean

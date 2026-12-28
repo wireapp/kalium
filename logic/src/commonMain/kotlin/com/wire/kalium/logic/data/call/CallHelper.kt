@@ -23,9 +23,6 @@ import com.wire.kalium.logic.data.conversation.Conversation
 import com.wire.kalium.logic.data.id.ConversationId
 import kotlinx.coroutines.flow.firstOrNull
 
-/**
- * Helper class to handle call related operations.
- */
 internal interface CallHelper {
 
     /**

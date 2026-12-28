@@ -13,18 +13,8 @@ dependencies {
 }
 ```
 
-The coordinate is `com.wire.kalium:detekt-rules`, not `com.wire:detekt-rules`. wire-android and wire-prism still
-pin the external jar `com.wire:detekt-rules:<version>`. If this build used the same coordinate, Gradle would replace
-that jar with these sources as soon as the app bumps its Kalium pointer, and rules missing here, such as
-`EnforceTestCoreUIWaitRule`, would stop running without any error.
-
-### Switch an app to these rules
-
-An app opts in by changing `detektPlugins("com.wire:detekt-rules:<version>")` to
-`detektPlugins("com.wire.kalium:detekt-rules")`, and by deleting its `wireDetektRulesRepo()` ivy repository. Do this
-in the same change that moves `EnforceTestCoreUIWaitRule` into an app-side rule set, so no rule stops running. Bumping
-the Kalium pointer alone changes nothing for the app. Never declare both coordinates: both jars ship
-`com.wire.detekt.WireRuleSetProvider`, only one is loaded, and the other jar's rules silently stop running.
+Never declare the old external `com.wire:detekt-rules` jar next to it: only one of the two is loaded, and the rules of the
+other silently stop running. ADR 0019 has the reason for the coordinate and the steps to switch an app.
 
 The rules are in the `WireRuleSet` rule set. Configure them under `WireRuleSet:` in `detekt/detekt.yml`.
 

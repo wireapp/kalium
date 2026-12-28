@@ -22,33 +22,18 @@ import com.wire.kalium.persistence.dao.UserTypeEntity
 
 internal class DomainUserTypeMapperImpl : DomainUserTypeMapper {
 
-    internal val guest: UserType
-        get() = UserType.GUEST
-    internal val federated: UserType
-        get() = UserType.FEDERATED
-    internal val external: UserType
-        get() = UserType.EXTERNAL
-    internal val standard: UserType
-        get() = UserType.INTERNAL
-    internal val admin: UserType
-        get() = UserType.ADMIN
-    internal val owner: UserType
-        get() = UserType.OWNER
-    internal val none: UserType
-        get() = UserType.NONE
-
     override fun fromUserTypeEntity(userTypeEntity: UserTypeEntity?): UserTypeInfo {
         return when (userTypeEntity) {
-            UserTypeEntity.STANDARD -> UserTypeInfo.Regular(standard)
-            UserTypeEntity.EXTERNAL -> UserTypeInfo.Regular(external)
-            UserTypeEntity.FEDERATED -> UserTypeInfo.Regular(federated)
-            UserTypeEntity.GUEST -> UserTypeInfo.Regular(guest)
-            UserTypeEntity.NONE -> UserTypeInfo.Regular(none)
-            UserTypeEntity.OWNER -> UserTypeInfo.Regular(owner)
-            UserTypeEntity.ADMIN -> UserTypeInfo.Regular(admin)
+            UserTypeEntity.STANDARD -> UserTypeInfo.Regular(UserType.INTERNAL)
+            UserTypeEntity.EXTERNAL -> UserTypeInfo.Regular(UserType.EXTERNAL)
+            UserTypeEntity.FEDERATED -> UserTypeInfo.Regular(UserType.FEDERATED)
+            UserTypeEntity.GUEST -> UserTypeInfo.Regular(UserType.GUEST)
+            UserTypeEntity.NONE -> UserTypeInfo.Regular(UserType.NONE)
+            UserTypeEntity.OWNER -> UserTypeInfo.Regular(UserType.OWNER)
+            UserTypeEntity.ADMIN -> UserTypeInfo.Regular(UserType.ADMIN)
             UserTypeEntity.SERVICE -> UserTypeInfo.Bot
             UserTypeEntity.APP -> UserTypeInfo.App
-            null -> UserTypeInfo.Regular(none)
+            null -> UserTypeInfo.Regular(UserType.NONE)
         }
     }
 }

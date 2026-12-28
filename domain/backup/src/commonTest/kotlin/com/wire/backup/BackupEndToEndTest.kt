@@ -109,38 +109,12 @@ class BackupEndToEndTest {
 
     @Test
     fun givenBackupWithPassword_whenPeeking_thenShouldBeEncrypted() = runTest {
-        val result = subject.exportPeekTest(BackupQualifiedId("userId", "domain"), "password") {
-            add(
-                BackupMessage(
-                    id = "id",
-                    conversationId = BackupQualifiedId("convId", "domain"),
-                    senderUserId = BackupQualifiedId("senderId", "domain"),
-                    senderClientId = "clientId",
-                    creationDate = BackupDateTime(0L),
-                    content = BackupMessageContent.Text("test", listOf(TEST_MENTION), quotedMessageId = "321")
-                )
-            )
-        }
-        assertIs<BackupPeekResult.Success>(result)
-        assertEquals(true, result.isEncrypted)
+        assertPeekedEncryption(password = "password", expectedIsEncrypted = true)
     }
 
     @Test
     fun givenBackupWithoutPassword_whenPeeking_thenShouldNotBeEncrypted() = runTest {
-        val result = subject.exportPeekTest(BackupQualifiedId("userId", "domain"), "") {
-            add(
-                BackupMessage(
-                    id = "id",
-                    conversationId = BackupQualifiedId("convId", "domain"),
-                    senderUserId = BackupQualifiedId("senderId", "domain"),
-                    senderClientId = "clientId",
-                    creationDate = BackupDateTime(0L),
-                    content = BackupMessageContent.Text("test", listOf(TEST_MENTION), quotedMessageId = "123")
-                )
-            )
-        }
-        assertIs<BackupPeekResult.Success>(result)
-        assertEquals(false, result.isEncrypted)
+        assertPeekedEncryption(password = "", expectedIsEncrypted = false)
     }
 
     @Test
@@ -196,14 +170,24 @@ class BackupEndToEndTest {
         while (pager.messagesPager.hasMorePages()) {
             allMessages.addAll(pager.messagesPager.nextPage())
         }
-        val firstMessage = allMessages.first()
-        assertEquals(expectedMessage.conversationId, firstMessage.conversationId)
-        assertEquals(expectedMessage.id, firstMessage.id)
-        assertEquals(expectedMessage.senderClientId, firstMessage.senderClientId)
-        assertEquals(expectedMessage.senderUserId, firstMessage.senderUserId)
-        assertEquals(expectedMessage.creationDate, firstMessage.creationDate)
-        assertEquals(expectedMessage.content, firstMessage.content)
         assertContentEquals(arrayOf(expectedMessage), allMessages.toTypedArray())
+    }
+
+    private suspend fun assertPeekedEncryption(password: String, expectedIsEncrypted: Boolean) {
+        val result = subject.exportPeekTest(BackupQualifiedId("userId", "domain"), password) {
+            add(
+                BackupMessage(
+                    id = "id",
+                    conversationId = BackupQualifiedId("convId", "domain"),
+                    senderUserId = BackupQualifiedId("senderId", "domain"),
+                    senderClientId = "clientId",
+                    creationDate = BackupDateTime(0L),
+                    content = BackupMessageContent.Text("test", listOf(TEST_MENTION), quotedMessageId = "321")
+                )
+            )
+        }
+        assertIs<BackupPeekResult.Success>(result)
+        assertEquals(expectedIsEncrypted, result.isEncrypted)
     }
 
     private companion object {

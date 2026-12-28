@@ -30,7 +30,6 @@ import kotlinx.coroutines.withContext
 /**
  * This use case is responsible for requesting video streams for a call to avs.
  */
-// todo(interface). extract interface for use case
 public class RequestVideoStreamsUseCase internal constructor(
     private val callManager: Lazy<CallManager>,
     private val dispatchers: KaliumDispatcher = KaliumDispatcherImpl

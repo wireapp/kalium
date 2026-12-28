@@ -42,7 +42,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
-import kotlin.test.assertTrue
 
 class CellsDataSourceTest {
 
@@ -58,7 +57,7 @@ class CellsDataSourceTest {
     }
 
     @Test
-    fun givenDownloadSucceeds_whenDownloadingFile_thenContentIsWrittenToTargetPath() = runTest {
+    fun givenDownloadSucceeds_whenDownloadingFile_thenContentIsWrittenToTargetPathAndPartFileIsNotLeftBehind() = runTest {
         val (arrangement, dataSource) = Arrangement()
             .withDownloadWriting(FILE_CONTENT)
             .arrange()
@@ -67,16 +66,6 @@ class CellsDataSourceTest {
 
         assertIs<Either.Right<Unit>>(result)
         assertEquals(FILE_CONTENT, arrangement.readFile(TARGET_PATH))
-    }
-
-    @Test
-    fun givenDownloadSucceeds_whenDownloadingFile_thenPartFileIsNotLeftBehind() = runTest {
-        val (arrangement, dataSource) = Arrangement()
-            .withDownloadWriting(FILE_CONTENT)
-            .arrange()
-
-        dataSource.downloadFile(TARGET_PATH, CELL_PATH) {}
-
         assertFalse { arrangement.fileSystem.exists(PART_PATH) }
     }
 
@@ -147,48 +136,28 @@ class CellsDataSourceTest {
     }
 
     @Test
-    fun givenPathWithoutParent_whenDownloadingFile_thenFailureIsReturned() = runTest {
-        val (_, dataSource) = Arrangement()
+    fun givenPathWithoutParent_whenDownloadingFile_thenFailureIsReturnedAndAwsClientIsNotCalled() = runTest {
+        val (arrangement, dataSource) = Arrangement()
             .withDownloadWriting(FILE_CONTENT)
             .arrange()
 
         val result = dataSource.downloadFile(ROOT_PATH, CELL_PATH) {}
 
         assertIs<Either.Left<NetworkFailure.ServerMiscommunication>>(result)
-    }
-
-    @Test
-    fun givenPathWithoutParent_whenDownloadingFile_thenAwsClientIsNotCalled() = runTest {
-        val (arrangement, dataSource) = Arrangement()
-            .withDownloadWriting(FILE_CONTENT)
-            .arrange()
-
-        dataSource.downloadFile(ROOT_PATH, CELL_PATH) {}
-
         verifySuspend(VerifyMode.not) {
             arrangement.awsClient.download(any(), any(), any())
         }
     }
 
     @Test
-    fun givenAwsClientFails_whenDownloadingFile_thenFailureIsReturned() = runTest {
-        val (_, dataSource) = Arrangement()
+    fun givenAwsClientFails_whenDownloadingFile_thenFailureIsReturnedAndNoFilesAreLeftBehind() = runTest {
+        val (arrangement, dataSource) = Arrangement()
             .withDownloadFailure(IllegalStateException("access denied"))
             .arrange()
 
         val result = dataSource.downloadFile(TARGET_PATH, CELL_PATH) {}
 
         assertIs<Either.Left<NetworkFailure.ServerMiscommunication>>(result)
-    }
-
-    @Test
-    fun givenAwsClientFails_whenDownloadingFile_thenPartAndTargetFilesAreNotLeftBehind() = runTest {
-        val (arrangement, dataSource) = Arrangement()
-            .withDownloadFailure(IllegalStateException("access denied"))
-            .arrange()
-
-        dataSource.downloadFile(TARGET_PATH, CELL_PATH) {}
-
         assertFalse { arrangement.fileSystem.exists(PART_PATH) }
         assertFalse { arrangement.fileSystem.exists(TARGET_PATH) }
     }
@@ -219,23 +188,14 @@ class CellsDataSourceTest {
     }
 
     @Test
-    fun givenDownloadIsCancelled_whenDownloadingFile_thenCancellationIsRethrown() = runTest {
-        val (_, dataSource) = Arrangement()
-            .withDownloadFailure(CancellationException("cancelled"))
+    fun givenDownloadIsCancelled_whenDownloadingFile_thenCancellationIsRethrownAndPartFileIsDeleted() = runTest {
+        val (arrangement, dataSource) = Arrangement()
+            .withDownloadWriting("partial") { throw CancellationException("cancelled") }
             .arrange()
 
         assertFailsWith<CancellationException> {
             dataSource.downloadFile(TARGET_PATH, CELL_PATH) {}
         }
-    }
-
-    @Test
-    fun givenDownloadIsCancelled_whenDownloadingFile_thenPartFileIsDeleted() = runTest {
-        val (arrangement, dataSource) = Arrangement()
-            .withDownloadWriting("partial") { throw CancellationException("cancelled") }
-            .arrange()
-
-        assertTrue { runCatching { dataSource.downloadFile(TARGET_PATH, CELL_PATH) {} }.isFailure }
 
         assertFalse { arrangement.fileSystem.exists(PART_PATH) }
         assertFalse { arrangement.fileSystem.exists(TARGET_PATH) }

@@ -35,7 +35,6 @@ import com.wire.kalium.logic.util.arrangement.provider.CryptoTransactionProvider
 import com.wire.kalium.persistence.TestUserDatabase
 import dev.mokkery.answering.calls
 import dev.mokkery.answering.returns
-import dev.mokkery.every
 import dev.mokkery.everySuspend
 import dev.mokkery.matcher.any
 import dev.mokkery.mock
@@ -195,7 +194,6 @@ class EventBatchProcessorTest {
         var batches: List<List<EventEnvelope>> = emptyList()
 
         init {
-            every { eventProcessor.disableEventProcessing } returns false
             runBlocking {
                 withEventProcessorReturning(Either.Right(null))
                 withSetEventsAsProcessedReturning(Either.Right(Unit))
@@ -217,7 +215,7 @@ class EventBatchProcessorTest {
 
         suspend fun arrange(): Pair<Arrangement, EventBatchProcessor> {
             withTransactionReturning(Either.Right(Unit))
-            val processor = EventBatchProcessor.standard(eventProcessor, cryptoTransactionProvider, database.builder, eventRepository)
+            val processor = EventBatchProcessorImpl(eventProcessor, cryptoTransactionProvider, database.builder, eventRepository)
             return this to processor
         }
     }

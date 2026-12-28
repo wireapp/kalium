@@ -19,11 +19,8 @@ package com.wire.kalium.cells.data
 
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
-import io.ktor.client.engine.mock.MockRequestHandleScope
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.engine.mock.toByteArray
-import io.ktor.client.request.HttpRequestData
-import io.ktor.client.request.HttpResponseData
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
@@ -44,11 +41,12 @@ class CellsS3ClientAuthRetryTest {
         val (fileSystem, uploadPath) = createUploadFile(ByteArray(MULTIPART_UPLOAD_SIZE) { it.toByte() })
         val credentialsProvider = FakeS3CredentialsProvider()
         val authorizationHeaders = mutableListOf<String>()
+        val server = FakeMultipartS3Server()
         val client = createClient(
             httpClient = HttpClient(
                 MockEngine { request ->
                     authorizationHeaders += assertNotNull(request.headers[HttpHeaders.Authorization])
-                    respondToMultipartRequest(request)
+                    server.answer(this, request)
                 }
             ),
             fileSystem = fileSystem,
@@ -60,6 +58,7 @@ class CellsS3ClientAuthRetryTest {
 
         // Creation, one request per part and completion.
         assertEquals(MULTIPART_REQUEST_COUNT, authorizationHeaders.size)
+        assertTrue(server.aborts.isEmpty())
         assertEquals(0, credentialsProvider.refreshCount)
         authorizationHeaders.forEach { authorization ->
             assertContains(authorization, "Credential=$TEST_ACCESS_TOKEN/")
@@ -72,18 +71,17 @@ class CellsS3ClientAuthRetryTest {
         val credentialsProvider = FakeS3CredentialsProvider()
         val partAuthorizationHeaders = mutableListOf<String>()
         val progressUpdates = mutableListOf<Long>()
+        val server = FakeMultipartS3Server()
         val client = createClient(
             httpClient = HttpClient(
                 MockEngine { request ->
                     if (request.method == HttpMethod.Put) {
                         partAuthorizationHeaders += assertNotNull(request.headers[HttpHeaders.Authorization])
-                        if (partAuthorizationHeaders.size == 1) {
-                            respond(content = "", status = HttpStatusCode.Unauthorized)
-                        } else {
-                            respondToMultipartRequest(request)
-                        }
+                    }
+                    if (request.method == HttpMethod.Put && partAuthorizationHeaders.size == 1) {
+                        respond(content = "", status = HttpStatusCode.Unauthorized)
                     } else {
-                        respondToMultipartRequest(request)
+                        server.answer(this, request)
                     }
                 }
             ),
@@ -98,6 +96,7 @@ class CellsS3ClientAuthRetryTest {
         assertEquals(listOf(TEST_ACCESS_TOKEN), credentialsProvider.rejectedAccessKeyIds)
         // The rejected part is sent again, the remaining part is sent once.
         assertEquals(MULTIPART_PART_COUNT + 1, partAuthorizationHeaders.size)
+        assertTrue(server.aborts.isEmpty())
         assertContains(partAuthorizationHeaders.first(), "Credential=$TEST_ACCESS_TOKEN/")
         partAuthorizationHeaders.drop(1).forEach { authorization ->
             assertContains(authorization, "Credential=${REFRESHED_TOKEN_PREFIX}1/")
@@ -192,26 +191,6 @@ class CellsS3ClientAuthRetryTest {
         assertEquals(1, credentialsProvider.refreshCount)
         assertContains(authorizationHeaders.first(), "Credential=$TEST_ACCESS_TOKEN/")
         assertContains(authorizationHeaders.last(), "Credential=${REFRESHED_TOKEN_PREFIX}1/")
-    }
-
-    private fun MockRequestHandleScope.respondToMultipartRequest(request: HttpRequestData): HttpResponseData = when {
-        request.method == HttpMethod.Post && request.url.parameters.names().contains("uploads") -> respond(
-            content = "<InitiateMultipartUploadResult><UploadId>upload-id</UploadId></InitiateMultipartUploadResult>",
-            status = HttpStatusCode.OK,
-        )
-
-        request.method == HttpMethod.Put -> respond(
-            content = "",
-            status = HttpStatusCode.OK,
-            headers = headersOf(HttpHeaders.ETag, "etag-${request.url.parameters["partNumber"]}"),
-        )
-
-        request.method == HttpMethod.Post && request.url.parameters["uploadId"] != null -> respond(
-            content = "<CompleteMultipartUploadResult/>",
-            status = HttpStatusCode.OK,
-        )
-
-        else -> error("Unexpected request: ${request.method} ${request.url}")
     }
 
     private companion object {

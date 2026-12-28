@@ -18,18 +18,16 @@
 
 package com.wire.kalium.logic.data.message
 
-import com.wire.kalium.logic.data.id.IdMapper
+import com.wire.kalium.logic.data.connection.ConnectionStatusMapper
 import com.wire.kalium.logic.data.id.QualifiedID
 import com.wire.kalium.logic.data.message.reaction.MessageReaction
 import com.wire.kalium.logic.data.message.reaction.ReactionsMapperImpl
 import com.wire.kalium.logic.data.user.AvailabilityStatusMapper
 import com.wire.kalium.logic.data.user.ConnectionState
-import com.wire.kalium.logic.data.user.ConnectionStateMapper
 import com.wire.kalium.logic.data.user.UserAvailabilityStatus
 import com.wire.kalium.logic.data.user.type.DomainUserTypeMapper
 import com.wire.kalium.logic.data.user.type.UserType
 import com.wire.kalium.logic.data.user.type.UserTypeInfo
-import com.wire.kalium.persistence.MessageDetailsReactions
 import com.wire.kalium.persistence.dao.ConnectionEntity
 import com.wire.kalium.persistence.dao.QualifiedIDEntity
 import com.wire.kalium.persistence.dao.UserAvailabilityStatusEntity
@@ -44,50 +42,6 @@ import kotlin.test.assertEquals
 import kotlinx.coroutines.test.runTest
 
 class ReactionsMapperTest {
-
-    @Test
-    fun givenMessageDetailsReactions_whenMappingToEntity_thenReturnMessageReactionEntity() = runTest {
-        // given
-        val messageDetailsReactions = MessageDetailsReactions(
-            emoji = "🤯",
-            messageId = "messageId",
-            conversationId = CONVERSATION_ID,
-            userId = USER_ID,
-            name = "User Name",
-            handle = "userhandle",
-            previewAssetId = null,
-            userType = UserTypeEntity.STANDARD,
-            deleted = false,
-            connectionStatus = ConnectionEntity.State.ACCEPTED,
-            userAvailabilityStatus = UserAvailabilityStatusEntity.NONE,
-            accentId = 0
-        )
-
-        val expectedMessageReactionEntity = MessageReactionEntity(
-            emoji = "🤯",
-            userId = USER_ID,
-            name = "User Name",
-            handle = "userhandle",
-            previewAssetIdEntity = null,
-            userTypeEntity = UserTypeEntity.STANDARD,
-            deleted = false,
-            connectionStatus = ConnectionEntity.State.ACCEPTED,
-            availabilityStatus = UserAvailabilityStatusEntity.NONE,
-            accentId = 0
-        )
-
-        val (_, reactionsMapper) = Arrangement()
-            .arrange()
-
-        // when
-        val result = reactionsMapper.fromDAOToEntity(messageReaction = messageDetailsReactions)
-
-        // then
-        assertEquals(
-            expectedMessageReactionEntity,
-            result
-        )
-    }
 
     @Test
     fun givenMessageReactionEntity_whenMappingToModel_thenReturnMessageReaction() = runTest {
@@ -141,9 +95,8 @@ class ReactionsMapperTest {
     }
 
     private class Arrangement {
-        val idMapper = IdMapper()
         val availabilityStatusMapper = mock<AvailabilityStatusMapper>(mode = MockMode.autoUnit)
-        val connectionStateMapper = mock<ConnectionStateMapper>(mode = MockMode.autoUnit)
+        val connectionStatusMapper = mock<ConnectionStatusMapper>(mode = MockMode.autoUnit)
         val domainUserTypeMapper = mock<DomainUserTypeMapper>(mode = MockMode.autoUnit)
 
         fun withDomainUserTypeStandard() = apply {
@@ -154,7 +107,7 @@ class ReactionsMapperTest {
 
         fun withConnectionStateAccepted() = apply {
             every {
-                connectionStateMapper.fromDaoConnectionStateToUser(ConnectionEntity.State.ACCEPTED)
+                connectionStatusMapper.fromDaoModel(ConnectionEntity.State.ACCEPTED)
             }.returns(ConnectionState.ACCEPTED)
         }
 
@@ -165,15 +118,11 @@ class ReactionsMapperTest {
         }
 
         fun arrange() = this to ReactionsMapperImpl(
-            idMapper, availabilityStatusMapper, connectionStateMapper, domainUserTypeMapper
+            availabilityStatusMapper, connectionStatusMapper, domainUserTypeMapper
         )
     }
 
     private companion object {
-        val CONVERSATION_ID = QualifiedIDEntity(
-            value = "convValue",
-            domain = "convDomain"
-        )
         val SELF_USER_ID = QualifiedID(
             value = "selfUserValue",
             domain = "selfUserDomain"
@@ -181,10 +130,6 @@ class ReactionsMapperTest {
         val SELF_USER_ID_ENTITY = QualifiedIDEntity(
             value = "selfUserValue",
             domain = "selfUserDomain"
-        )
-        val USER_ID = QualifiedIDEntity(
-            value = "userValue",
-            domain = "userDomain"
         )
     }
 }

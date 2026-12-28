@@ -20,7 +20,6 @@ package com.wire.kalium.logic.data.message.linkpreview
 internal const val MAX_PREVIEW_TITLE_LENGTH = 300
 internal const val MAX_PREVIEW_DESCRIPTION_LENGTH = 1_000
 internal const val MAX_PREVIEW_URL_LENGTH = 2_048
-internal const val MAX_PREVIEW_SITE_NAME_LENGTH = 120
 internal const val MAX_PREVIEW_ASSET_NAME_LENGTH = 255
 
 internal expect fun normalizePreviewUnicode(input: String): String

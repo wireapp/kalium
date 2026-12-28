@@ -24,7 +24,6 @@ import com.wire.kalium.common.error.ProteusFailure
 import com.wire.kalium.common.error.StorageFailure
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.functional.right
-import com.wire.kalium.cryptography.MLSClient
 import com.wire.kalium.cryptography.PreKeyCrypto
 import com.wire.kalium.cryptography.exceptions.ProteusException
 import com.wire.kalium.logic.data.auth.verification.FakeSecondFactorVerificationRepository
@@ -33,7 +32,6 @@ import com.wire.kalium.logic.data.client.Client
 import com.wire.kalium.logic.data.client.ClientCapability
 import com.wire.kalium.logic.data.client.ClientRepository
 import com.wire.kalium.logic.data.client.RegisterClientParameters
-import com.wire.kalium.logic.data.keypackage.KeyPackageLimitsProvider
 import com.wire.kalium.logic.data.prekey.PreKeyRepository
 import com.wire.kalium.logic.data.session.SessionRepository
 import com.wire.kalium.logic.data.user.SelfUser
@@ -48,7 +46,6 @@ import com.wire.kalium.util.DelicateKaliumApi
 import com.wire.kalium.util.KaliumDispatcher
 import dev.mokkery.MockMode
 import dev.mokkery.answering.returns
-import dev.mokkery.every
 import dev.mokkery.everySuspend
 import dev.mokkery.matcher.any
 import dev.mokkery.matcher.matches
@@ -379,12 +376,7 @@ class RegisterClientUseCaseTest {
         }
     }
 
-    // mls returns e2ei is required
-    // make sure we invoked the team settings fetched
-    // finalizing the client registration
-
     private companion object {
-        const val KEY_PACKAGE_LIMIT = 100
         const val TEST_PASSWORD = "password"
         const val SECOND_FACTOR_CODE = "123456"
         const val SELF_USER_EMAIL = "user@example.org"
@@ -401,16 +393,12 @@ class RegisterClientUseCaseTest {
             preKeys = PRE_KEYS,
             lastKey = LAST_KEY,
             capabilities = TEST_CAPABILITIES,
-            deviceType = null,
-            label = null,
             model = null,
             clientType = null,
             cookieLabel = "cookieLabel",
             secondFactorVerificationCode = SECOND_FACTOR_CODE
         )
         val CLIENT = TestClient.CLIENT
-        val MLS_CLIENT: MLSClient = mock(mode = MockMode.autoUnit)
-        val MLS_PUBLIC_KEY = "public_key".encodeToByteArray()
         val TEST_FAILURE = NetworkFailure.ServerMiscommunication(KaliumException.GenericError(IOException("no internet")))
         const val TEST_COOKIE_LABEL = "cookieLabel"
     }
@@ -420,7 +408,6 @@ class RegisterClientUseCaseTest {
         val isAllowedToRegisterMLSClient: IsAllowedToRegisterMLSClientUseCase = mock(mode = MockMode.autoUnit)
         val clientRepository: ClientRepository = mock(mode = MockMode.autoUnit)
         val preKeyRepository: PreKeyRepository = mock(mode = MockMode.autoUnit)
-        val keyPackageLimitsProvider: KeyPackageLimitsProvider = mock(mode = MockMode.autoUnit)
         val sessionRepository: SessionRepository = mock(mode = MockMode.autoUnit)
         val userRepository: UserRepository = mock(mode = MockMode.autoUnit)
         val registerMLSClient: RegisterMLSClientUseCase = mock(mode = MockMode.autoUnit)
@@ -441,10 +428,6 @@ class RegisterClientUseCaseTest {
         init {
             runBlocking {
                 withSelfUser(SELF_USER)
-                every {
-                    keyPackageLimitsProvider.refillAmount()
-                } returns KEY_PACKAGE_LIMIT
-
                 everySuspend {
                     preKeyRepository.generateNewPreKeysAuto(any())
                 } returns Either.Right(PRE_KEYS)
@@ -486,12 +469,6 @@ class RegisterClientUseCaseTest {
         fun withGenerateNewLastKey(result: Either<ProteusFailure, PreKeyCrypto>) = apply {
             everySuspend {
                 preKeyRepository.generateNewLastResortKey()
-            } returns result
-        }
-
-        fun withIsAllowedToRegisterMLSClient(result: Boolean) = apply {
-            everySuspend {
-                isAllowedToRegisterMLSClient.invoke()
             } returns result
         }
 

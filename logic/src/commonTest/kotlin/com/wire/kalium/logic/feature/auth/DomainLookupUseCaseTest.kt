@@ -20,10 +20,8 @@ package com.wire.kalium.logic.feature.auth
 import com.wire.kalium.common.error.NetworkFailure
 import com.wire.kalium.logic.configuration.server.CustomServerConfigRepository
 import com.wire.kalium.logic.configuration.server.ServerConfig
-import com.wire.kalium.logic.data.auth.login.DomainLookupResult
 import com.wire.kalium.logic.data.auth.login.SSOLoginRepository
 import com.wire.kalium.common.functional.Either
-import com.wire.kalium.common.functional.left
 import com.wire.kalium.common.functional.right
 import com.wire.kalium.logic.util.stubs.newServerConfig
 import dev.mokkery.MockMode
@@ -42,43 +40,16 @@ import kotlin.test.assertIs
 class DomainLookupUseCaseTest {
 
     @Test
-    fun givenEmail_whenInvoked_thenLookupForTheEmailDomainOnly() = runTest {
-        val userEmail = "cool-person@wire.com"
-        val (arrangement, useCases) = Arrangement()
-            .withDomainLookupResult(Either.Left(NetworkFailure.NoNetworkConnection(IOException())))
-            .arrange()
-        useCases(userEmail)
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.ssoLoginRepository.domainLookup("wire.com")
-        }
-    }
-
-    @Test
     fun givenDomain_whenInvoked_thenUserInputIsNotChangedForLookup() = runTest {
         val userEmail = "wire.com"
         val (arrangement, useCases) = Arrangement()
             .withDomainLookupResult(Either.Left(NetworkFailure.NoNetworkConnection(IOException())))
             .arrange()
-        useCases(userEmail)
+        val result = useCases(userEmail)
 
+        assertIs<DomainLookupUseCase.Result.Failure>(result)
         verifySuspend(VerifyMode.exactly(1)) {
             arrangement.ssoLoginRepository.domainLookup("wire.com")
-        }
-    }
-
-    @Test
-    fun givenSuccessForDomainLookup_whenLookup_thenFetchServerConfigUsingTheServerConfigUrl() = runTest {
-        val userEmail = "cool-person@wire.com"
-
-        val (arrangement, useCases) = Arrangement()
-            .withDomainLookupResult(Either.Right(DomainLookupResult("https://wire.com", "https://wire.com")))
-            .withFetchServerConfigResult(NetworkFailure.NoNetworkConnection(IOException()).left())
-            .arrange()
-        useCases(userEmail)
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.customServerConfigRepository.fetchRemoteConfig("https://wire.com")
         }
     }
 
@@ -88,7 +59,7 @@ class DomainLookupUseCaseTest {
         val expectedServerLinks = newServerConfig(1).links
 
         val (arrangement, useCases) = Arrangement()
-            .withDomainLookupResult(Either.Right(DomainLookupResult("https://wire.com", "https://wire.com")))
+            .withDomainLookupResult(Either.Right("https://wire.com/config.json"))
             .withFetchServerConfigResult(expectedServerLinks.right())
             .arrange()
 
@@ -102,7 +73,7 @@ class DomainLookupUseCaseTest {
         }
 
         verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.customServerConfigRepository.fetchRemoteConfig("https://wire.com")
+            arrangement.customServerConfigRepository.fetchRemoteConfig("https://wire.com/config.json")
         }
     }
 
@@ -116,7 +87,7 @@ class DomainLookupUseCaseTest {
             ssoLoginRepository
         )
 
-        suspend fun withDomainLookupResult(result: Either<NetworkFailure, DomainLookupResult>) = apply {
+        suspend fun withDomainLookupResult(result: Either<NetworkFailure, String>) = apply {
             everySuspend {
                 ssoLoginRepository.domainLookup(any())
             } returns result

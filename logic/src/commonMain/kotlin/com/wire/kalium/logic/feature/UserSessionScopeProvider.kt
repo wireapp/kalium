@@ -63,7 +63,6 @@ internal interface UserSessionScopeProvider {
     suspend fun open(userId: UserId): UserSessionScope
     suspend fun <T> open(userId: UserId, action: UserSessionScope.() -> T): T
     fun getOrCreate(userId: UserId): UserSessionScope
-    fun <T> getOrCreate(userId: UserId, action: UserSessionScope.() -> T): T
     suspend fun logout(
         userId: UserId,
         originatingScope: CoroutineScope,
@@ -80,7 +79,9 @@ internal abstract class UserSessionScopeProviderCommon(
     private val userStorageProvider: UserStorageProvider,
     private val removeAuthenticatedNetworkForUser: suspend (UserId) -> Unit,
     protected val userAgent: String,
-    private val onStorageRemoved: (UserStorage) -> Unit = {}
+    private val onStorageRemoved: (UserStorage) -> Unit = {},
+    /** Releases what a logged out session still holds, once its work has stopped and its local data is cleared. */
+    private val closeLoggedOut: suspend (UserSessionScope) -> Unit = {}
 ) : UserSessionScopeProvider {
 
     override suspend fun invalidateReceiving(userId: UserId, originatingScope: CoroutineScope) = Unit
@@ -109,8 +110,6 @@ internal abstract class UserSessionScopeProviderCommon(
             scopes.getOrPut(userId) { create(userId) }
         }
 
-    override fun <T> getOrCreate(userId: UserId, action: UserSessionScope.() -> T): T = getOrCreate(userId).action()
-
     override fun get(userId: UserId): UserSessionScope? = userScopeStorage.get(userId)
 
     override suspend fun storeSession(session: StoreSessionParam, sessionRepository: SessionRepository): Either<StorageFailure, Unit> =
@@ -129,13 +128,18 @@ internal abstract class UserSessionScopeProviderCommon(
         clearLocalData: suspend () -> Unit,
     ): Boolean {
         prepare()
-        try {
-            get(userId)?.stopAccountWork()
+        val scope = get(userId)
+        val hasStopped = try {
+            scope?.stopAccountWork()
+            true
         } catch (timeout: TimeoutCancellationException) {
             // Don't let a stuck account worker block logout.
             kaliumLogger.w("Account work did not stop within ${LogoutUseCaseImpl.SCOPE_DRAIN_TIMEOUT_MS}ms; logging out anyway", timeout)
+            false
         }
         clearLocalData()
+        // Work that did not stop may still be using the clients.
+        if (scope != null && hasStopped) closeLoggedOut(scope)
         delete(userId)
         return true
     }
@@ -155,23 +159,4 @@ internal abstract class UserSessionScopeProviderCommon(
     }
 
     internal abstract fun create(userId: UserId): UserSessionScope
-}
-
-internal expect class UserSessionScopeProviderImpl : UserSessionScopeProvider {
-    override suspend fun invalidateReceiving(userId: UserId, originatingScope: CoroutineScope)
-    override suspend fun prepareReceiving(userId: UserId, originatingScope: CoroutineScope): Either<CoreFailure, Unit>
-    override fun get(userId: UserId): UserSessionScope?
-    override suspend fun open(userId: UserId): UserSessionScope
-    override suspend fun <T> open(userId: UserId, action: UserSessionScope.() -> T): T
-    override fun getOrCreate(userId: UserId): UserSessionScope
-    override fun <T> getOrCreate(userId: UserId, action: UserSessionScope.() -> T): T
-    override suspend fun logout(
-        userId: UserId,
-        originatingScope: CoroutineScope,
-        prepare: suspend () -> Unit,
-        clearLocalData: suspend () -> Unit,
-    ): Boolean
-    override suspend fun delete(userId: UserId)
-    override suspend fun deleteSession(userId: UserId, sessionRepository: SessionRepository): Either<StorageFailure, Unit>
-    override suspend fun storeSession(session: StoreSessionParam, sessionRepository: SessionRepository): Either<StorageFailure, Unit>
 }

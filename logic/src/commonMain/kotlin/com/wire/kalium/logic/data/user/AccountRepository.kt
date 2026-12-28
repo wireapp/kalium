@@ -38,8 +38,6 @@ internal interface AccountRepository {
     suspend fun updateSelfAccentColor(accentId: Int): Either<CoreFailure, Unit>
 
     /**
-     * Updates the self user's email address.
-     * @param email the new email address
      * @return [Either.Right] with [Boolean] true if the verify email was sent and false if there are no change,
      * otherwise [Either.Left] with [NetworkFailure]
      */

@@ -38,7 +38,6 @@ import okio.Path.Companion.toPath
  * data, packed like an unencrypted legacy Android backup (see `LegacyBackupArchive`).
  * TO BE USED FOR DEBUGGING PURPOSES ONLY.
  */
-// todo(interface). extract interface for use case
 @DelicateKaliumApi("This class is used for debugging purposes only")
 public class CreateObfuscatedCopyUseCase internal constructor(
     private val userRepository: UserRepository,

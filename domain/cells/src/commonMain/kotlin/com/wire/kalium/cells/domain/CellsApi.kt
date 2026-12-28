@@ -62,7 +62,6 @@ internal interface CellsApi {
     suspend fun preCheck(path: String): NetworkResponse<PreCheckResultDTO>
     suspend fun cancelDraft(nodeUuid: String, versionUuid: String): NetworkResponse<Unit>
     suspend fun publishDraft(nodeUuid: String, versionId: String): NetworkResponse<Unit>
-    suspend fun delete(nodeUuid: String, permanentDelete: Boolean = false): NetworkResponse<Unit>
     suspend fun createPublicLink(uuid: String, fileName: String): NetworkResponse<PublicLink>
     suspend fun delete(paths: List<String>, permanentDelete: Boolean = false): NetworkResponse<Unit>
     suspend fun deleteNodes(uuids: List<String>, permanentDelete: Boolean = false): NetworkResponse<Unit>
@@ -90,7 +89,6 @@ internal interface CellsApi {
         targetPath: String,
     ): NetworkResponse<Unit>
 
-    suspend fun restoreNode(uuid: String): NetworkResponse<Unit>
     suspend fun restoreNodes(uuids: List<String>): NetworkResponse<Unit>
     suspend fun restoreNodeVersion(
         uuid: String,

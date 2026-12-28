@@ -40,7 +40,6 @@ import com.wire.kalium.protobuf.messages.Text
 import dev.mokkery.MockMode
 import dev.mokkery.answering.calls
 import dev.mokkery.answering.returns
-import dev.mokkery.every
 import dev.mokkery.everySuspend
 import dev.mokkery.matcher.any
 import dev.mokkery.mock
@@ -105,7 +104,6 @@ class InvalidApplicationMessageSyncTest {
             applications, mock(), { _, _ -> }, { _, _ -> }, TestUser.SELF.id, mock(), mock(), mock(), mock(),
         )
         val eventProcessor = mock<EventProcessor>()
-        every { eventProcessor.disableEventProcessing } returns false
         everySuspend { eventProcessor.flushPendingSideEffects() } returns Either.Right(Unit)
         everySuspend { eventProcessor.processEvent(any(), any()) } calls { call ->
             val context = call.args[0] as CryptoTransactionContext
@@ -133,7 +131,7 @@ class InvalidApplicationMessageSyncTest {
             database.eventDAO.markEventsAsProcessed(call.args[0] as List<String>)
             Either.Right(Unit)
         }
-        val processor = EventBatchProcessor.standard(eventProcessor, crypto.cryptoTransactionProvider, database, repository)
+        val processor = EventBatchProcessorImpl(eventProcessor, crypto.cryptoTransactionProvider, database, repository)
 
         processor.processBatch(envelopes)
 

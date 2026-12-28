@@ -24,7 +24,6 @@ import kotlinx.coroutines.flow.Flow
 /**
  * Use case to observe the state of the database logger.
  */
-// todo(interface). extract interface for use case
 @DebugKaliumApi("Debug-only API for observing database logger state.")
 public class ObserveDatabaseLoggerStateUseCase internal constructor(
     private val userStorage: UserStorage,

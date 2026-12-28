@@ -17,7 +17,7 @@
  */
 package com.wire.kalium.logic.feature.conversation
 
-import com.wire.kalium.logic.data.conversation.LegalHoldStatusMapperImpl
+import com.wire.kalium.logic.data.conversation.toModel
 import com.wire.kalium.logic.data.user.LegalHoldStatus
 import com.wire.kalium.network.api.model.LegalHoldStatusDTO
 import kotlin.test.Test
@@ -27,22 +27,16 @@ class LegalHoldStatusMapperTest {
 
     @Test
     fun givenDTOLegalHoldStatus_whenMappingToDomain_thenMapCorrectly() {
-        val legalHoldStatusMapper = Arrangement().legalHoldStatusMapper
-
-        val resultDisabled = legalHoldStatusMapper.fromApiModel(LegalHoldStatusDTO.DISABLED)
+        val resultDisabled = LegalHoldStatusDTO.DISABLED.toModel()
         assertEquals(LegalHoldStatus.DISABLED, resultDisabled)
 
-        val resultEnabled = legalHoldStatusMapper.fromApiModel(LegalHoldStatusDTO.ENABLED)
+        val resultEnabled = LegalHoldStatusDTO.ENABLED.toModel()
         assertEquals(LegalHoldStatus.ENABLED, resultEnabled)
 
-        val resultNonConsent = legalHoldStatusMapper.fromApiModel(LegalHoldStatusDTO.NO_CONSENT)
+        val resultNonConsent = LegalHoldStatusDTO.NO_CONSENT.toModel()
         assertEquals(LegalHoldStatus.NO_CONSENT, resultNonConsent)
 
-        val resultPending = legalHoldStatusMapper.fromApiModel(LegalHoldStatusDTO.PENDING)
+        val resultPending = LegalHoldStatusDTO.PENDING.toModel()
         assertEquals(LegalHoldStatus.PENDING, resultPending)
-    }
-
-    private class Arrangement {
-        val legalHoldStatusMapper = LegalHoldStatusMapperImpl
     }
 }

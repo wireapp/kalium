@@ -182,11 +182,6 @@ public class WrapperWorkerFactory(
                 LEGACY_AUDIO_NORMALIZED_LOUDNESS_WORKER_CLASS_NAME
             ) -> WORKER_TYPE_AUDIO_NORMALIZED_LOUDNESS
 
-            innerWorkerClassName.matchesWorkerClass(
-                MeetingOccurrencesSyncWorker::class.java.canonicalName,
-                LEGACY_MEETING_OCCURRENCES_SYNC_WORKER_CLASS_NAME
-            ) -> WORKER_TYPE_USER_CONFIG_SYNC
-
             else -> null
         }
     }
@@ -329,8 +324,6 @@ public class WrapperWorkerFactory(
             "com.wire.kalium.logic.sync.periodic.UpdateApiVersionsWorker"
         private const val LEGACY_AUDIO_NORMALIZED_LOUDNESS_WORKER_CLASS_NAME =
             "com.wire.kalium.logic.sync.receiver.asset.AudioNormalizedLoudnessWorker"
-        private const val LEGACY_MEETING_OCCURRENCES_SYNC_WORKER_CLASS_NAME =
-            "com.wire.kalium.logic.sync.periodic.MeetingOccurrencesSyncWorker"
 
         private const val WORK_MANAGER_EVENT_FALLBACK = "wm_wrapper_fallback"
         private const val WORK_MANAGER_EVENT_SESSION_SCOPE = "wm_wrapper_session_scope"

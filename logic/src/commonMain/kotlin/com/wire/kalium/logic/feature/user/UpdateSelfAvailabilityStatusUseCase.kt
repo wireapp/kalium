@@ -38,7 +38,6 @@ import kotlin.time.Clock
  * Updates the current user's [UserAvailabilityStatus] status.
  * @see [UserAvailabilityStatus]
  */
-// todo(interface). extract interface for use case
 public class UpdateSelfAvailabilityStatusUseCase internal constructor(
     private val accountRepository: AccountRepository,
     private val messageSender: MessageSender,

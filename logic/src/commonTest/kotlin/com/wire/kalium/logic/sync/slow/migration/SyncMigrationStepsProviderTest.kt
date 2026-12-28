@@ -17,14 +17,13 @@
  */
 package com.wire.kalium.logic.sync.slow.migration
 
+import com.wire.kalium.logic.data.user.AccountRepository
 import com.wire.kalium.logic.sync.slow.migration.steps.SyncMigrationStep_10_11
 import com.wire.kalium.logic.sync.slow.migration.steps.SyncMigrationStep_6_7
 import com.wire.kalium.logic.util.arrangement.provider.SelfTeamIdProviderArrangement
 import com.wire.kalium.logic.util.arrangement.provider.SelfTeamIdProviderArrangementImpl
-import com.wire.kalium.logic.util.arrangement.repository.AccountRepositoryArrangement
-import com.wire.kalium.logic.util.arrangement.repository.AccountRepositoryArrangementImpl
-import com.wire.kalium.persistence.config.FakeUserConfigStorage
 import com.wire.kalium.persistence.config.inMemoryUserConfigStorage
+import dev.mokkery.mock
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -57,14 +56,14 @@ class SyncMigrationStepsProviderTest {
         }
     }
 
-    private class Arrangement : AccountRepositoryArrangement by AccountRepositoryArrangementImpl(),
-        SelfTeamIdProviderArrangement by SelfTeamIdProviderArrangementImpl() {
+    private class Arrangement : SelfTeamIdProviderArrangement by SelfTeamIdProviderArrangementImpl() {
 
+        private val accountRepository = mock<AccountRepository>()
         private val provider: SyncMigrationStepsProvider = SyncMigrationStepsProviderImpl(
             accountRepository = lazy { accountRepository },
             selfTeamIdProvider = selfTeamIdProvider,
             oldUserConfigStorage = lazy { inMemoryUserConfigStorage() },
-            newUserConfigStorage = lazy { FakeUserConfigStorage() }
+            newUserConfigStorage = lazy { inMemoryUserConfigStorage() }
         )
 
         fun arrange(block: Arrangement.() -> Unit = { }) = apply(block).let { this to provider }

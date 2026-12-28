@@ -287,11 +287,7 @@ internal class CellsS3Client(
         var uploaded = resumeOffset
         var partNumber = alreadyCompleted.size + 1
 
-        // Local-source failures are classified right where they happen (openUploadSource/skipToResumeOffset/
-        // readPart all throw UploadSourceException on their own), instead of via a catch-all around this
-        // whole block: uploadPart() below is a genuine network call, and on the JVM okio.IOException and
-        // every network IOException share the same java.io.IOException runtime type, so a blanket catch here
-        // would misclassify a real connectivity failure (e.g. wifi dropping) as a local file problem.
+        // No catch-all here: a network failure in uploadPart() must not count as a local file problem, see isConnectivityFailure.
         openUploadSource(path).use { source ->
             skipToResumeOffset(source, resumeOffset)
             while (uploaded < length) {
@@ -743,21 +739,13 @@ private class UnauthorizedS3Exception(message: String) : S3RequestException(mess
 
 private class UploadSourceException(message: String, cause: Throwable? = null) : S3RequestException(message, cause)
 
-/**
- * Thrown by [CellsS3Client.upload] once every retry attempt for a transport-level failure (timeout, dropped
- * connection, failed write channel) has been exhausted, so [CellsDataSource.uploadFile] can tell this apart
- * from a failure the server itself reported (wrong credentials, bad request, 5xx) without needing to know
- * about any of the private exception types above.
- */
+/** Thrown by [CellsS3Client.upload] when the retries of a transport failure, not one the server reported, are exhausted. */
 internal class NoNetworkConnectionException(cause: Throwable) : Exception(cause)
 
 /**
- * Whether [this] indicates the device lost its connection, as opposed to the server rejecting the request
- * or a local file problem. [S3RequestException] (and its subtypes, including [UploadSourceException]) is
- * checked explicitly and before the generic IOException case below: on the JVM, [okio.IOException] and
- * [KtorIOException] are both `actual typealias`-ed to `java.io.IOException`, so without this, any S3
- * protocol error or local file-read failure — both of which extend [S3RequestException], which itself
- * extends [okio.IOException] — would otherwise be wrongly classified as a connectivity failure too.
+ * Whether the device lost its connection, as opposed to the server rejecting the request or a local file problem.
+ * [S3RequestException] must be checked before [KtorIOException]: on the JVM, okio's and Ktor's IOException are both
+ * `java.io.IOException`, so S3 protocol errors and local read failures would count as lost connections too.
  */
 private fun Throwable.isConnectivityFailure(): Boolean = when (this) {
     is ConnectTimeoutException, is SocketTimeoutException, is RetryableTransportException -> true

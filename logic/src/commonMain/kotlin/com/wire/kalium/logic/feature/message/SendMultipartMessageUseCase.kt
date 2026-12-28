@@ -75,7 +75,6 @@ import kotlin.uuid.Uuid
  * Sends Multipart message with multiple attachments in conversations with Cell Feature enabled.
  * For regular conversations, each attachment is sent as a separate Asset message.
  */
-// todo(interface). extract interface for use case
 @Suppress("LongParameterList")
 public class SendMultipartMessageUseCase internal constructor(
     private val persistMessage: PersistMessageUseCase,

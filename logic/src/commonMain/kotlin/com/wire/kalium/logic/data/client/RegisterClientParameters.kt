@@ -23,8 +23,6 @@ internal data class RegisterClientParameters(
     val password: String?,
     val preKeys: List<PreKeyCrypto>,
     val lastKey: PreKeyCrypto,
-    val deviceType: DeviceType?,
-    val label: String?,
     val capabilities: List<ClientCapability>?,
     val clientType: ClientType?,
     val model: String?,

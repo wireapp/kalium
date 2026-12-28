@@ -27,9 +27,5 @@ class AllowedGlobalOperationsHandler(
     private val userConfigRepository: UserConfigRepository
 ) {
     suspend fun handle(model: AllowedGlobalOperationsModel): Either<CoreFailure, Unit> =
-        if (model.status == Status.ENABLED) {
-            userConfigRepository.setMlsConversationsResetEnabled(model.mlsConversationsReset)
-        } else {
-            userConfigRepository.setMlsConversationsResetEnabled(false)
-        }
+        userConfigRepository.setMlsConversationsResetEnabled(model.status == Status.ENABLED && model.mlsConversationsReset)
 }

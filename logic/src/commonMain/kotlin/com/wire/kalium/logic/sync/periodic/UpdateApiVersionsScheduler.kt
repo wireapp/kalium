@@ -35,8 +35,7 @@ public interface UpdateApiVersionsScheduler {
      *
      *  **When** it's gonna to be executed may vary depending on the platform and/or implementation.
      *
-     *  One of the criteria in order to attempt sending a message is that there's
-     *  an established internet connection. So the scheduler *may* take this into consideration.
+     *  The check needs an internet connection, so the scheduler *may* take this into consideration.
      */
     public fun schedulePeriodicApiVersionUpdate()
 

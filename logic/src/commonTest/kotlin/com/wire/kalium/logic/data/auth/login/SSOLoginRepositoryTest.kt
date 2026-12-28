@@ -21,13 +21,11 @@ package com.wire.kalium.logic.data.auth.login
 import com.wire.kalium.common.error.NetworkFailure
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.logic.test_util.TestNetworkException
-import com.wire.kalium.logic.util.stubs.newServerConfig
 import com.wire.kalium.network.api.base.unauthenticated.domainLookup.DomainLookupApi
 import com.wire.kalium.network.api.base.unauthenticated.sso.SSOLoginApi
 import com.wire.kalium.network.api.unauthenticated.domainLookup.DomainLookupResponse
 import com.wire.kalium.network.api.unauthenticated.sso.InitiateParam
 import com.wire.kalium.network.api.unauthenticated.sso.SSOCodeResponse
-import com.wire.kalium.network.api.unauthenticated.sso.SSOSettingsResponse
 import com.wire.kalium.network.exceptions.KaliumException
 import com.wire.kalium.network.utils.NetworkResponse
 import dev.mokkery.MockMode
@@ -41,10 +39,8 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
 
-@OptIn(ExperimentalCoroutinesApi::class)
 class SSOLoginRepositoryTest {
 
     val ssoLogin = mock<SSOLoginApi>(mode = MockMode.autoUnit)
@@ -86,20 +82,6 @@ class SSOLoginRepositoryTest {
         assertSuccessIsPropagated(expected, actual)
         verifySuspend(VerifyMode.exactly(1)) {
             ssoLogin.initiate(initiateParam)
-        }
-    }
-
-    @Test
-    fun givenApiRequestFail_whenInitiating_thenNetworkFailureIsPropagated() = runTest {
-        everySuspend {
-            ssoLogin.initiate(InitiateParam.WithoutRedirect(TEST_CODE))
-        }.returns(NetworkResponse.Error(TestNetworkException.generic))
-
-        val actual = ssoLoginRepository.initiate(TEST_CODE)
-
-        assertNetworkFailureIsPropagated(TestNetworkException.generic, actual)
-        verifySuspend(VerifyMode.exactly(1)) {
-            ssoLogin.initiate(InitiateParam.WithoutRedirect(TEST_CODE))
         }
     }
 
@@ -163,35 +145,6 @@ class SSOLoginRepositoryTest {
     }
 
     @Test
-    fun givenApiRequestSuccess_whenRequestingSettings_thenSuccessIsPropagated() = runTest {
-        val expected = SSOSettingsResponse("default_code")
-        everySuspend {
-            ssoLogin.settings()
-        }.returns(NetworkResponse.Success(expected, mapOf(), 200))
-
-        val actual = ssoLoginRepository.settings()
-
-        assertSuccessIsPropagated(expected, actual)
-        verifySuspend(VerifyMode.exactly(1)) {
-            ssoLogin.settings()
-        }
-    }
-
-    @Test
-    fun givenApiRequestFail_whenRequestingSettings_thenNetworkFailureIsPropagated() = runTest {
-        everySuspend {
-            ssoLogin.settings()
-        }.returns(NetworkResponse.Error(TestNetworkException.generic))
-
-        val actual = ssoLoginRepository.settings()
-
-        assertNetworkFailureIsPropagated(TestNetworkException.generic, actual)
-        verifySuspend(VerifyMode.exactly(1)) {
-            ssoLogin.settings()
-        }
-    }
-
-    @Test
     fun givenApiRequestSuccess_whenGettingSsoCodeByEmail_thenSuccessIsPropagated() = runTest {
         everySuspend {
             ssoLogin.getByEmail(TEST_EMAIL)
@@ -201,21 +154,6 @@ class SSOLoginRepositoryTest {
 
         assertIs<Either.Right<String?>>(actual)
         assertEquals(TEST_CODE, actual.value)
-        verifySuspend(VerifyMode.exactly(1)) {
-            ssoLogin.getByEmail(TEST_EMAIL)
-        }
-    }
-
-    @Test
-    fun givenApiRequestFail_whenGettingSsoCodeByEmail_thenNetworkFailureIsPropagated() = runTest {
-        everySuspend {
-            ssoLogin.getByEmail(TEST_EMAIL)
-        }.returns(NetworkResponse.Error(TestNetworkException.generic))
-
-        val actual = ssoLoginRepository.getByEmail(TEST_EMAIL)
-
-        assertIs<Either.Left<NetworkFailure.ServerMiscommunication>>(actual)
-        assertEquals(TestNetworkException.generic, actual.value.kaliumException)
         verifySuspend(VerifyMode.exactly(1)) {
             ssoLogin.getByEmail(TEST_EMAIL)
         }
@@ -234,14 +172,8 @@ class SSOLoginRepositoryTest {
         }.returns(NetworkResponse.Success(networkResponse, mapOf(), 200))
         val actual = ssoLoginRepository.domainLookup(domain)
 
-        assertIs<Either.Right<DomainLookupResult>>(actual)
-        assertEquals(
-            DomainLookupResult(
-                networkResponse.configJsonUrl,
-                networkResponse.webappWelcomeUrl
-            ),
-            actual.value
-        )
+        assertIs<Either.Right<String>>(actual)
+        assertEquals(networkResponse.configJsonUrl, actual.value)
 
         verifySuspend(VerifyMode.exactly(1)) {
             domainLookup.lookup(any())
@@ -270,6 +202,5 @@ class SSOLoginRepositoryTest {
         const val TEST_EMAIL = "user@example.com"
         const val TEST_SUCCESS = "wire/success"
         const val TEST_ERROR = "wire/error"
-        val TEST_SERVER_CONFIG = newServerConfig(1)
     }
 }

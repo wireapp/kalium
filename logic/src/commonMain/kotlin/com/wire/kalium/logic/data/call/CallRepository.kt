@@ -58,6 +58,7 @@ import com.wire.kalium.logic.data.id.QualifiedID
 import com.wire.kalium.logic.data.id.QualifiedIdMapper
 import com.wire.kalium.logic.data.id.SubconversationId
 import com.wire.kalium.logic.data.id.toCrypto
+import com.wire.kalium.logic.data.id.toDao
 import com.wire.kalium.logic.data.message.Message
 import com.wire.kalium.logic.data.message.MessageContent
 import com.wire.kalium.logic.data.message.PersistMessageUseCase
@@ -162,7 +163,6 @@ internal interface CallRepository {
     suspend fun leaveMlsConference(conversationId: ConversationId)
     suspend fun observeEpochInfo(conversationId: ConversationId): Either<CoreFailure, Flow<EpochInfo>>
     suspend fun advanceEpoch(conversationId: ConversationId)
-    fun currentCallProtocol(conversationId: ConversationId): Conversation.ProtocolInfo?
 
     suspend fun updateRecentlyEndedCallMetadata(recentlyEndedCallMetadata: RecentlyEndedCallMetadata)
     suspend fun observeRecentlyEndedCallMetadata(): Flow<RecentlyEndedCallMetadata>
@@ -370,7 +370,6 @@ internal class CallDataSource(
                             "| isGroupCall: [$isGroupCall] | isOneOnOneCall: [$isOneOnOneCall]"
                 )
 
-                // Save into database
                 wrapStorageRequest {
                     callDAO.insertCall(call = callEntity)
                 }
@@ -384,7 +383,6 @@ internal class CallDataSource(
                 callingLogger.i("[CallRepository][createCall] -> Update Call with same status")
             } else if (currentSessionLastCallStatus !in activePersistedCallStatuses || (status == CallStatus.STARTED)) {
                 callingLogger.i("[CallRepository][createCall] -> Insert Call")
-                // Save into database
                 wrapStorageRequest {
                     callDAO.insertCall(call = callEntity)
                 }
@@ -424,13 +422,10 @@ internal class CallDataSource(
     }
 
     private suspend fun updateCallStatusInDatabaseById(conversationId: ConversationId, status: CallStatus) {
-        // Update Call in Database
         wrapStorageRequest {
             callDAO.updateLastCallStatusByConversationId(
                 status = callMapper.toCallEntityStatus(callStatus = status),
-                conversationId = callMapper.fromConversationIdToQualifiedIDEntity(
-                    conversationId = conversationId
-                )
+                conversationId = conversationId.toDao()
             )
             callingLogger.i(
                 "[CallRepository][UpdateCallStatusById] ->" +
@@ -446,7 +441,7 @@ internal class CallDataSource(
             "[CallRepository] -> Persisting Missed Call for conversation : conversationId: " +
                     conversationId.toLogString()
         )
-        val qualifiedIDEntity = callMapper.fromConversationIdToQualifiedIDEntity(conversationId = conversationId)
+        val qualifiedIDEntity = conversationId.toDao()
         callDAO.getCallerIdByConversationId(conversationId = qualifiedIDEntity)?.let { callerId ->
             val qualifiedUserId = qualifiedIdMapper.fromStringToQualifiedID(callerId)
 
@@ -629,9 +624,7 @@ internal class CallDataSource(
 
     override fun getLastClosedCallCreatedByConversationId(conversationId: ConversationId): Flow<String?> =
         callDAO.getLastClosedCallByConversationId(
-            conversationId = callMapper.fromConversationIdToQualifiedIDEntity(
-                conversationId = conversationId
-            )
+            conversationId = conversationId.toDao()
         )
 
     override fun setStaleOpenCallsCleanupFinished() {
@@ -823,9 +816,6 @@ internal class CallDataSource(
                 .onFailure { callingLogger.e("[CallRepository] -> Failure generating new epoch: $it") }
         } ?: callingLogger.w("[CallRepository] -> Requested new epoch but there's no conference subconversation")
     }
-
-    override fun currentCallProtocol(conversationId: ConversationId): Conversation.ProtocolInfo? =
-        _callMetadataProfile[conversationId]?.protocol
 
     override suspend fun fetchServerTime(): Instant? {
         val result = serverTimeApi.getServerTime()

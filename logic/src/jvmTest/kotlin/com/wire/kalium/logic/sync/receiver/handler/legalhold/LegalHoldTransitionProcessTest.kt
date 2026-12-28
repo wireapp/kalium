@@ -27,6 +27,8 @@ import dev.mokkery.answering.returns
 import dev.mokkery.everySuspend
 import dev.mokkery.matcher.any
 import dev.mokkery.mock
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
@@ -142,7 +144,7 @@ private suspend fun legalHoldProcessHandler(db: UserDatabaseBuilder, barrier: su
         mock<com.wire.kalium.logic.data.client.LegalHoldClients>(),
         object : ObserveSyncStateUseCase {
             override fun invoke() = flowOf(SyncState.GatheringPendingEvents)
-        })
+        }, CoroutineScope(SupervisorJob()))
 }
 
 object LegalHoldTransitionProcessProbe {

@@ -37,9 +37,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.async
 
-/**
- * Logs out the user from the current session
- */
 public interface LogoutUseCase {
     /**
      * @param reason the reason for the logout performed
@@ -163,8 +160,6 @@ internal class LogoutUseCaseImpl @Suppress("LongParameterList") constructor(
         clientRepository.clearHasRegisteredMLSClient()
         clientRepository.clearNewClients()
 
-        // After logout we need to mark the Firebase token as invalid
-        // locally so that we can register a new one on the next login.
         pushTokenRepository.setUpdateFirebaseTokenFlag(true)
     }
 

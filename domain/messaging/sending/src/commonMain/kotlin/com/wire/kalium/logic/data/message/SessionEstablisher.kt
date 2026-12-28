@@ -31,7 +31,7 @@ import com.wire.kalium.cryptography.ProteusCoreCryptoContext
 import com.wire.kalium.logic.data.conversation.ClientId
 import com.wire.kalium.logic.data.conversation.Recipient
 import com.wire.kalium.logic.data.id.IdMapper
-import com.wire.kalium.logic.data.prekey.PreKeyMapper
+import com.wire.kalium.logic.data.prekey.PreKeyMapperImpl
 import com.wire.kalium.logic.data.prekey.ProteusSessionCreator
 import com.wire.kalium.logic.data.prekey.UsersWithoutSessions
 import com.wire.kalium.logic.data.user.UserId
@@ -110,46 +110,39 @@ class SessionEstablisherImpl(
     }
 }
 
-interface CryptoSessionMapper {
-    fun getMapOfSessionIdsToPreKeysAndMarkNullClientsAsInvalid(
-        preKeyInfoMap: Map<String, Map<String, Map<String, PreKeyDTO?>>>
-    ): FilteredRecipient
-}
-
 data class FilteredRecipient(
     val valid: Map<String, Map<String, Map<String, PreKeyCrypto>>>,
     val invalid: List<Pair<QualifiedIDEntity, List<String>>>
 )
 
-class CryptoSessionMapperImpl(
-    private val preKeyMapper: PreKeyMapper
-) : CryptoSessionMapper {
-    override fun getMapOfSessionIdsToPreKeysAndMarkNullClientsAsInvalid(
-        preKeyInfoMap: Map<String, Map<String, Map<String, PreKeyDTO?>>>
-    ): FilteredRecipient {
-        val invalidList: MutableList<Pair<QualifiedIDEntity, String>> = mutableListOf()
-        val validAccumulator: Map<String, Map<String, Map<String, PreKeyCrypto>>> =
-            preKeyInfoMap.mapValues { (domain, userIdToClientToPrekeyMap) ->
-                userIdToClientToPrekeyMap.mapValues { (userId, clientIdToPreKeyMap) ->
-                    clientIdToPreKeyMap.filter { (clientId, prekey) ->
-                        if (prekey == null) {
-                            invalidList.add(QualifiedIDEntity(userId, domain) to clientId)
-                            false
-                        } else {
-                            true
-                        }
-                    }.mapValues { (_, prekeyDTO) ->
-                        preKeyMapper.fromPreKeyDTO(prekeyDTO!!) // null pre-keys are filtered in the step above
+private val preKeyMapper = PreKeyMapperImpl()
+
+/** Splits the clients by whether the backend returned a pre-key for them. */
+fun getMapOfSessionIdsToPreKeysAndMarkNullClientsAsInvalid(
+    preKeyInfoMap: Map<String, Map<String, Map<String, PreKeyDTO?>>>
+): FilteredRecipient {
+    val invalidList: MutableList<Pair<QualifiedIDEntity, String>> = mutableListOf()
+    val validAccumulator: Map<String, Map<String, Map<String, PreKeyCrypto>>> =
+        preKeyInfoMap.mapValues { (domain, userIdToClientToPrekeyMap) ->
+            userIdToClientToPrekeyMap.mapValues { (userId, clientIdToPreKeyMap) ->
+                clientIdToPreKeyMap.filter { (clientId, prekey) ->
+                    if (prekey == null) {
+                        invalidList.add(QualifiedIDEntity(userId, domain) to clientId)
+                        false
+                    } else {
+                        true
                     }
+                }.mapValues { (_, prekeyDTO) ->
+                    preKeyMapper.fromPreKeyDTO(prekeyDTO!!) // null pre-keys are filtered in the step above
                 }
             }
-        return FilteredRecipient(
-            validAccumulator,
-            invalidList.groupBy {
-                it.first
-            }.mapValues {
-                it.value.map { it.second }
-            }.toList()
-        )
-    }
+        }
+    return FilteredRecipient(
+        validAccumulator,
+        invalidList.groupBy {
+            it.first
+        }.mapValues {
+            it.value.map { it.second }
+        }.toList()
+    )
 }

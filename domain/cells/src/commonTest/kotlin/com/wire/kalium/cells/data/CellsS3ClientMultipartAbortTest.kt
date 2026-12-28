@@ -49,7 +49,6 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
-@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class CellsS3ClientMultipartAbortTest {
 
     @Test
@@ -264,11 +263,10 @@ class CellsS3ClientMultipartAbortTest {
             failPart = { partNumber -> SocketTimeoutException("simulated connection drop").takeIf { partNumber == 2 } },
         )
 
-        val exception = assertFailsWith<NoNetworkConnectionException> {
+        assertFailsWith<NoNetworkConnectionException> {
             client.upload(uploadPath, cellNode(path = "upload.txt"), onProgressUpdate = {})
         }
 
-        assertTrue(exception is NoNetworkConnectionException)
         assertTrue(recorder.abortedUploadIds.isEmpty())
         assertEquals(listOf(1), recorder.partNumbers)
         assertEquals(0, recorder.completeCount)
@@ -278,8 +276,7 @@ class CellsS3ClientMultipartAbortTest {
     fun givenGenericNetworkIOExceptionDuringPartUpload_whenUploadingMultipart_thenItIsClassifiedAsConnectivityFailure() = runTest {
         // Regression test: an android.net wifi-off failure (UnknownHostException, ConnectException, ...) is
         // on the JVM a plain java.io.IOException, not Ktor's ConnectTimeoutException/SocketTimeoutException
-        // specifically. A previous version of uploadParts()'s error handling caught this generic case and
-        // wrongly reclassified it as a local file problem instead of a connectivity one.
+        // specifically. It must be classified as a connectivity failure, not as a local file problem.
         val (fileSystem, uploadPath) = createMultipartUploadFile()
         val recorder = MultipartRecorder()
         val client = multipartClient(
@@ -288,11 +285,10 @@ class CellsS3ClientMultipartAbortTest {
             failPart = { partNumber -> KtorIOException("simulated network drop").takeIf { partNumber == 2 } },
         )
 
-        val exception = assertFailsWith<NoNetworkConnectionException> {
+        assertFailsWith<NoNetworkConnectionException> {
             client.upload(uploadPath, cellNode(path = "upload.txt"), onProgressUpdate = {})
         }
 
-        assertTrue(exception is NoNetworkConnectionException)
         assertTrue(recorder.abortedUploadIds.isEmpty())
     }
 

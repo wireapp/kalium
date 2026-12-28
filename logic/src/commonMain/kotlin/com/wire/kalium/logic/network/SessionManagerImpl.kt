@@ -33,8 +33,9 @@ import com.wire.kalium.logic.data.id.toApi
 import com.wire.kalium.logic.data.id.toDao
 import com.wire.kalium.logic.data.auth.Account
 import com.wire.kalium.logic.data.logout.LogoutReason
-import com.wire.kalium.logic.data.session.SessionMapper
 import com.wire.kalium.logic.data.session.SessionRepository
+import com.wire.kalium.logic.data.session.toProxyCredentialsDTO
+import com.wire.kalium.logic.data.session.toSessionDTO
 import com.wire.kalium.logic.di.MapperProvider
 import com.wire.kalium.logic.feature.session.token.AccessTokenRefresherFactory
 import com.wire.kalium.network.api.base.authenticated.AccessTokenApi
@@ -62,7 +63,6 @@ internal class SessionManagerImpl internal constructor(
     private val tokenStorage: AuthTokenStorage,
     private val logout: suspend (LogoutReason) -> Unit,
     private val coroutineContext: CoroutineContext = KaliumDispatcherImpl.default.limitedParallelism(1),
-    private val sessionMapper: SessionMapper = MapperProvider.sessionMapper(),
     private val serverConfigMapper: ServerConfigMapper = MapperProvider.serverConfigMapper()
 ) : SessionManager {
 
@@ -71,7 +71,7 @@ internal class SessionManagerImpl internal constructor(
 
     override suspend fun session(): SessionDTO? = withContext(coroutineContext) {
         wrapStorageRequest { tokenStorage.getToken(userId.toDao()) }
-            .map { sessionMapper.fromEntityToSessionDTO(it) }
+            .map { it.toSessionDTO() }
             .nullableFold(
                 { failure ->
                     when (failure) {
@@ -167,7 +167,7 @@ internal class SessionManagerImpl internal constructor(
         wrapStorageRequest { tokenStorage.proxyCredentials(userId.toDao()) }.nullableFold({
             null
         }, {
-            sessionMapper.fromEntityToProxyCredentialsDTO(it)
+            it.toProxyCredentialsDTO()
         })
 
     private fun account(): Account = account ?: runBlocking {

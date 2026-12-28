@@ -117,7 +117,7 @@ internal class CellsDataSource internal constructor(
 
     override suspend fun deleteFile(nodeUuid: String, permanentDelete: Boolean) = withContext(dispatchers.io) {
         wrapApiRequest {
-            cellsApi.delete(nodeUuid, permanentDelete)
+            cellsApi.deleteNodes(listOf(nodeUuid), permanentDelete)
         }
     }
 
@@ -278,7 +278,7 @@ internal class CellsDataSource internal constructor(
     override suspend fun restoreNode(uuid: String): Either<NetworkFailure, Unit> =
         withContext(dispatchers.io) {
             wrapApiRequest {
-                cellsApi.restoreNode(uuid = uuid)
+                cellsApi.restoreNodes(uuids = listOf(uuid))
             }
         }
 
