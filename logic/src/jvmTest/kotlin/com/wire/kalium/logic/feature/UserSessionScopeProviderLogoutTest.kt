@@ -34,7 +34,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.cancelChildren
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.TimeoutCancellationException
@@ -352,9 +352,9 @@ class UserSessionScopeProviderLogoutTest {
 
     private suspend fun UserSessionScope.stopBackgroundWork() {
         val job = coroutineContext.job
+        // Work that is still starting can add jobs, so wait only for the ones that were cancelled.
         while (job.children.any()) {
-            job.cancelChildren()
-            job.children.forEach { it.join() }
+            job.children.toList().forEach { it.cancelAndJoin() }
         }
     }
 
