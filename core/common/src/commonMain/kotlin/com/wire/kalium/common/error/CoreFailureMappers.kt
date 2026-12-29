@@ -136,20 +136,12 @@ inline fun <T : Any> wrapProteusRequest(proteusRequest: () -> T): Either<Proteus
     return try {
         Either.Right(proteusRequest())
     } catch (e: ProteusException) {
-        kaliumLogger.e(
-            """{ "ProteusException": "${e.message},"
-                |"cause": ${e.cause} }",
-                |"stackTrace": ${e.stackTraceToString()} """.trimMargin()
-        )
+        kaliumLogger.e("""{ "ProteusException": "${e.code}", "stackTrace": ${e.toLogString()} }""")
         Either.Left(ProteusFailure(e))
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        kaliumLogger.e(
-            """{ "Unknown ProteusException": "${e.message},"
-                |"cause": ${e.cause} },
-                |"stackTrace": ${e.stackTraceToString()} """.trimMargin()
-        )
+        kaliumLogger.e("""{ "Unknown ProteusException": ${e.toLogString()} }""")
         Either.Left(ProteusFailure(ProteusException(e.message, ProteusException.Code.UNKNOWN_ERROR, null, e.cause)))
     }
 }
@@ -160,19 +152,12 @@ inline fun <T> wrapMLSRequest(mlsRequest: () -> T): Either<MLSFailure, T> {
     } catch (e: CancellationException) {
         throw e
     } catch (e: CommonizedMLSException) {
-        kaliumLogger.e(
-            """{ "MLSException": "${e.message},"
-                |"cause": ${e.cause} }",
-                |"stackTrace": ${e.stackTraceToString()} """.trimMargin()
-        )
+        kaliumLogger.e("""{ "MLSException": "${e.failure}", "stackTrace": ${e.toLogString()} }""")
         Either.Left(e.failure)
     } catch (e: Exception) {
-        kaliumLogger.e(
-            """{ "MLSException": "${e.message},"
-                |"cause": ${e.cause} }",
-                |"stackTrace": ${e.stackTraceToString()} """.trimMargin()
-        )
-        Either.Left(commonizeMLSException(e).failure)
+        val failure = commonizeMLSException(e).failure
+        kaliumLogger.e("""{ "MLSException": "$failure", "stackTrace": ${e.toLogString()} }""")
+        Either.Left(failure)
     }
 }
 
@@ -182,11 +167,7 @@ inline fun <T> wrapE2EIRequest(e2eiRequest: () -> T): Either<E2EIFailure, T> {
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        kaliumLogger.e(
-            """{ "E2EIException": "${e.message},"
-                |"cause": ${e.cause} }",
-                |"stackTrace": ${e.stackTraceToString()} """.trimMargin()
-        )
+        kaliumLogger.e("""{ "E2EIException": ${e.toLogString()} }""")
         Either.Left(E2EIFailure.Generic(e))
     }
 }
@@ -226,7 +207,7 @@ inline fun <T : Any> wrapStorageNullableRequest(storageRequest: () -> T?): Eithe
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        kaliumLogger.e(e.stackTraceToString())
+        kaliumLogger.e(e.toLogString())
         Either.Left(StorageFailure.Generic(e))
     }
 }
