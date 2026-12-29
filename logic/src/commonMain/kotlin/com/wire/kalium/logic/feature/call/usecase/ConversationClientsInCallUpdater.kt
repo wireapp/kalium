@@ -60,7 +60,7 @@ internal class ConversationClientsInCallUpdaterImpl(
         }.map {
             CallClientList(it)
         }.onSuccess {
-            callingLogger.d("[ConversationClientsInCallUpdater] -> Sending recipients $it")
+            callingLogger.d("[ConversationClientsInCallUpdater] -> Sending recipients of ${it.clients.size} clients")
             val callClients = it.toJsonString()
             withContext(dispatchers.default) {
                 callManager.value.updateConversationClients(conversationId, callClients)

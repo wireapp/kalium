@@ -18,6 +18,7 @@
 
 package com.wire.kalium.logic.data.conversation
 
+import com.wire.kalium.logger.toLogId
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.descriptors.PrimitiveKind
@@ -36,7 +37,7 @@ import kotlinx.serialization.encoding.Encoder
 data class ClientId(val value: String) {
     override fun toString(): String = value
 
-    fun toLogString(): String = value
+    fun toLogString(): String = value.toLogId()
 }
 
 internal object ClientIdSerializer : KSerializer<ClientId> {

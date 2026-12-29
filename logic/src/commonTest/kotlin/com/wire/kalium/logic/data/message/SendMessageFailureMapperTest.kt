@@ -18,6 +18,7 @@
 
 package com.wire.kalium.logic.data.message
 
+import com.wire.kalium.logic.data.id.QualifiedID
 import com.wire.kalium.logic.data.conversation.ClientId
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.failure.ProteusSendMessageFailure
@@ -34,6 +35,22 @@ class SendMessageFailureMapperTest {
     @Test
     fun testFromDTOMapping() {
         assertEquals(RESULT, mapper.fromDTO(ERROR_DTO))
+    }
+
+    @Test
+    fun givenClientsInFailure_whenConvertingToString_thenIdsAreHinted() {
+        val user = QualifiedID("9a1d6c0e-3b5f-4c5e-8f2a-1e0f7b6d4c3a", "example.com")
+        val failure = ProteusSendMessageFailure(
+            missingClientsOfUsers = mapOf(user to listOf(ClientId("5f2b9e7c4d1a"))),
+            redundantClientsOfUsers = emptyMap(),
+            deletedClientsOfUsers = emptyMap(),
+            failedClientsOfUsers = null
+        )
+
+        assertEquals(
+            "ProteusSendMessageFailure(missing={9a1d6c0***@example.com=[5f2b9e7***]}, redundant={}, deleted={}, failed=null)",
+            failure.toString()
+        )
     }
 
     companion object {

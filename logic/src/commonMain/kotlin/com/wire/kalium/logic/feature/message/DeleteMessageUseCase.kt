@@ -219,7 +219,11 @@ public class DeleteMessageUseCase internal constructor(
         }
 
     private fun logDeleteFailure(message: Message, failure: CoreFailure) {
-        kaliumLogger.withFeatureId(MESSAGES).w("delete message failure: $message")
+        val logMessage = when (message) {
+            is Message.Sendable -> message.toLogString()
+            is Message.System -> message.toLogString()
+        }
+        kaliumLogger.withFeatureId(MESSAGES).w("delete message failure: $logMessage")
         if (failure is CoreFailure.Unknown) {
             failure.rootCause?.printStackTrace()
         }

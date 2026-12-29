@@ -53,6 +53,8 @@ import kotlin.time.Instant
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
+import kotlin.test.assertTrue
+import com.wire.kalium.logic.util.captureLogs
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class EpochInfoUpdaterTest {
@@ -93,6 +95,25 @@ class EpochInfoUpdaterTest {
         verifySuspend(VerifyMode.not) {
             arrangement.callManager.updateEpochInfo(conversationId, any())
         }
+    }
+
+    @Test
+    fun givenMixedConversation_whenSkippingUpdate_thenOnlyTheProtocolNameIsLogged() = runTest {
+        val mixed = Conversation.ProtocolInfo.Mixed(
+            groupId = GroupID("mixed-group-id"),
+            groupState = Conversation.ProtocolInfo.MLSCapable.GroupState.ESTABLISHED,
+            epoch = 1.toULong(),
+            keyingMaterialLastUpdate = Instant.DISTANT_PAST,
+            cipherSuite = CipherSuite.fromTag(1)
+        )
+        val (_, epochInfoUpdater) = Arrangement(testDispatcher.testKaliumDispatcher())
+            .withCallMetadataReturning(callMetadata.copy(protocol = mixed))
+            .arrange()
+
+        val messages = captureLogs { epochInfoUpdater(conversationId) }
+
+        assertTrue(messages.any { it.endsWith("| Protocol: Mixed") }, "$messages")
+        assertTrue(messages.none { "mixed-group-id" in it }, "$messages")
     }
 
     @Test

@@ -151,6 +151,7 @@ class RepairFaultyRemovalKeysUseCaseTest {
         assertIs<RepairResult.RepairPerformed>(result)
         assertEquals(0, result.successfullyRepairedConversations)
         assertEquals(1, result.failedRepairs.size)
+        assertEquals(listOf(MockConversation.MLS_CONVERSATION.id.toString()), result.failedRepairs)
     }
 
     @OptIn(ExperimentalStdlibApi::class)

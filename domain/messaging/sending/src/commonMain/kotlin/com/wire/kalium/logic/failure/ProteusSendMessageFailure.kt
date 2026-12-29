@@ -27,4 +27,12 @@ data class ProteusSendMessageFailure(
     val redundantClientsOfUsers: Map<UserId, List<ClientId>>,
     val deletedClientsOfUsers: Map<UserId, List<ClientId>>,
     val failedClientsOfUsers: Map<UserId, List<ClientId>>?
-) : CoreFailure.FeatureFailure()
+) : CoreFailure.FeatureFailure() {
+    override fun toString(): String = "ProteusSendMessageFailure(missing=${missingClientsOfUsers.toLogString()}, " +
+            "redundant=${redundantClientsOfUsers.toLogString()}, deleted=${deletedClientsOfUsers.toLogString()}, " +
+            "failed=${failedClientsOfUsers?.toLogString()})"
+}
+
+private fun Map<UserId, List<ClientId>>.toLogString(): String = entries.joinToString(prefix = "{", postfix = "}") { (user, clients) ->
+    "${user.toLogString()}=${clients.map { it.toLogString() }}"
+}

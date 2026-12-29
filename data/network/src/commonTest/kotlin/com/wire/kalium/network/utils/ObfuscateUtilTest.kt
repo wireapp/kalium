@@ -109,6 +109,8 @@ class ObfuscateUtilTest {
         "v9/notifications?since=$UUID&client=5f2b9e7c4d1a&client_id=5f2b9e7c4d1a&sync_marker=abcdef12" to
             "v9/notifications?since=9a1d6c0***&client=5f2b9e7***&client_id=5f2b9e7***&sync_marker=abcdef1***",
         "v9/self?team=$UUID" to "v9/self?team=9a1d6c0***",
+        "v9/mls/key-packages/claim/acme-corp.com/$UUID?skip_own=5f2b9e7c4d1a" to
+            "v9/mls/key-packages/claim/acme-corp.com/9a1d6c0***?skip_own=5f2b9e7***",
         "v9/notifications?since=a%26b%3Dcdefgh" to "v9/notifications?since=a%26b%3Dcde***",
     )
 
@@ -125,6 +127,14 @@ class ObfuscateUtilTest {
         "v9/join?access_token=eyJhbGci&refresh_token=eyJhbGci&push_token=APA91bHxyz&Device-Token=abcdefgh" to
             "v9/join?access_token=***&refresh_token=***&push_token=***&Device-Token=***",
         "v9/join?CODE=123456&Key=7890&token=42" to "v9/join?CODE=***&Key=***&token=***",
+    )
+
+    @Test
+    fun givenSignedLink_whenObfuscatingPath_thenSignatureAndCredentialAreMaskedAndSizePageAndCursorStay() = assertLoggedPaths(
+        "v9/files?X-Amz-Signature=abcdef123&X-Amz-Credential=AKIAEXAMPLE%2F20261229&size=20&page=2&cursor=eyJwYWdl" to
+            "v9/files?X-Amz-Signature=***&X-Amz-Credential=***&size=20&page=2&cursor=eyJwYWdl",
+        "v9/files?x-goog-signature=abcdef123&x-goog-credential=svc%40example.com&Signature=abc&credential=abc" to
+            "v9/files?x-goog-signature=***&x-goog-credential=***&Signature=***&credential=***",
     )
 
     @Test

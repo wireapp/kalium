@@ -144,7 +144,7 @@ internal class CallManagerImpl internal constructor(
         currentClientIdProvider().fold({ failure ->
             error("Cannot initialize iOS calling without self client id: $failure")
         }, {
-            callingLogger.d("$tagWithUserId: clientId: $it")
+            callingLogger.d("$tagWithUserId: clientId: ${it.toLogString()}")
             it
         })
     }
