@@ -328,30 +328,15 @@ class UnnotifiedMessageAlertsTest {
                 supportedProtocols = setOf(SupportedProtocolEntity.PROTEUS),
                 activeOneOnOneConversationId = null
             )
-        val conversation = ConversationEntity(
-            id = QualifiedIDEntity("conversation", "wire.com"),
+        val conversation = testConversation(QualifiedIDEntity("conversation", "wire.com"), creatorId = "someValue").copy(
             name = "conversation1",
-            type = ConversationEntity.Type.ONE_ON_ONE,
             teamId = "teamID",
-            protocolInfo = ConversationEntity.ProtocolInfo.Proteus,
-            creatorId = "someValue",
-            lastNotificationDate = null,
             lastModifiedDate = Instant.parse("2022-03-30T15:36:00.000Z"),
             lastReadDate = Instant.parse("2000-01-01T12:00:00.000Z"),
             access = listOf(ConversationEntity.Access.LINK, ConversationEntity.Access.INVITE),
             accessRole = listOf(ConversationEntity.AccessRole.NON_TEAM_MEMBER, ConversationEntity.AccessRole.TEAM_MEMBER),
-            receiptMode = ConversationEntity.ReceiptMode.DISABLED,
-            messageTimer = null,
-            userMessageTimer = null,
-            archived = false,
-            archivedInstant = null,
-            mlsVerificationStatus = ConversationEntity.VerificationStatus.NOT_VERIFIED,
-            proteusVerificationStatus = ConversationEntity.VerificationStatus.NOT_VERIFIED,
-            legalHoldStatus = ConversationEntity.LegalHoldStatus.DISABLED,
             channelAccess = ConversationEntity.ChannelAccess.PRIVATE,
             channelAddPermission = ConversationEntity.ChannelAddPermission.EVERYONE,
-            wireCell = null,
-            historySharingRetentionSeconds = 0,
         )
         fun message(id: String, date: Instant) = MessageEntity.Regular(
             id = id, content = MessageEntityContent.Text("private text"), conversationId = conversation.id,

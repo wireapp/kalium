@@ -25,7 +25,6 @@ import com.wire.kalium.logic.util.PlatformView
 /**
  * This use case is responsible for setting the video preview on and off, in an ongoing call.
  */
-// todo(interface). extract interface for use case
 public class SetVideoPreviewUseCase internal constructor(private val flowManagerService: FlowManagerService) {
 
     /**

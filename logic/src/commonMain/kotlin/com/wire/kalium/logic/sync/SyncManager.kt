@@ -85,9 +85,6 @@ public interface SyncStateObserver {
     public suspend fun waitUntilStartedOrFailure(): Either<NetworkFailure.NoNetworkConnection, Unit>
 }
 
-@Deprecated("Use SyncStateObserverImpl instead", ReplaceWith("SyncStateObserverImpl"))
-internal typealias SyncManagerImpl = SyncStateObserverImpl
-
 @Suppress("LongParameterList")
 internal class SyncStateObserverImpl(
     private val slowSyncRepository: SlowSyncRepository,

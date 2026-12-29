@@ -152,9 +152,6 @@ public data class TargetedRepairParam(
     val faultyKeys: List<String>
 )
 
-/**
- * Result of the repair operation for faulty removal keys.
- */
 @DebugKaliumApi("Debug-only result for targeted faulty removal-key repair.")
 public sealed interface RepairResult {
     @DebugKaliumApi("Debug-only error result for targeted faulty removal-key repair.")

@@ -305,13 +305,6 @@ class UserDAOImpl internal constructor(
             .mapToOneOrNull()
             .flowOn(readDispatcher.value)
 
-    override suspend fun getUserMinimizedByQualifiedID(qualifiedID: QualifiedIDEntity): UserEntityMinimized? =
-        withContext(readDispatcher.value) {
-            userQueries.selectMinimizedByQualifiedId(listOf(qualifiedID)) { qualifiedId, name, completeAssetId, userType, accentId ->
-                mapper.toModelMinimized(qualifiedId, name, completeAssetId, userType, accentId)
-            }.awaitAsOneOrNull()
-        }
-
     override suspend fun getUsersMinimizedByQualifiedIDs(qualifiedIDs: List<QualifiedIDEntity>): List<UserEntityMinimized> =
         withContext(readDispatcher.value) {
             userQueries.selectMinimizedByQualifiedId(qualifiedIDs) { qualifiedId, name, completeAssetId, userType, accentId ->

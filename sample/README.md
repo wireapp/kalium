@@ -2,9 +2,7 @@
 
 Example applications demonstrating Kalium library usage.
 
-**Modules:**
-- `cli` - Command-line interface application for testing and debugging
-- `samples` - Sample code and usage examples
+**Modules:** see [Architecture](../docs/ARCHITECTURE.md#support-modules)
 
 **Dependencies:** Can depend on all production modules (logic, domain, data, core)
 

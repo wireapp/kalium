@@ -101,9 +101,6 @@ internal class UploadAssetUseCaseImpl(
             }
 
         }.flatMap { (assetId, sha256) ->
-            // We update the message with the remote data (assetId & sha256 key) obtained by the successful asset upload,
-            // we also update the generated audio normalized loudness if applicable,
-            // and we persist and update the message on the DB layer to display the changes on the Conversation screen
             val updatedAssetMessageContent = metadata.copy(
                 sha256Key = sha256,
                 preview = assetDataSource.uploadPreviewIfNeeded(metadata.preview, message.conversationId),
@@ -129,7 +126,6 @@ internal class UploadAssetUseCaseImpl(
                     )
                 }.flatMap {
                     updateAssetMessageTransferStatus(AssetTransferStatus.UPLOADED, message.conversationId, message.id)
-                    // Finally we try to send the Asset Message to the recipients of the given conversation
                     sendMessage(updatedMessage)
                 }
         }

@@ -62,43 +62,22 @@ internal class MigrateFromPersonalToTeamUseCaseImpl internal constructor(
         teamName: String,
     ): MigrateFromPersonalToTeamResult {
         return userRepository.migrateUserToTeam(teamName).fold({ error ->
-            return when (error) {
-                is NetworkFailure.ServerMiscommunication -> {
-                    if (error.kaliumException is KaliumException.InvalidRequestError) {
-                        val response = (error.kaliumException as KaliumException.InvalidRequestError).errorResponse
-                        if (response.label == MigrateFromPersonalToTeamFailure.UserAlreadyInTeam.ERROR_LABEL) {
-                            MigrateFromPersonalToTeamResult.Error(
-                                MigrateFromPersonalToTeamFailure.UserAlreadyInTeam()
-                            )
-                        } else {
-                            MigrateFromPersonalToTeamResult.Error(
-                                MigrateFromPersonalToTeamFailure.UnknownError(error)
-                            )
-                        }
-                    } else {
-                        MigrateFromPersonalToTeamResult.Error(
-                            MigrateFromPersonalToTeamFailure.UnknownError(error)
-                        )
-                    }
-                }
-
-                is NetworkFailure.NoNetworkConnection -> {
-                    MigrateFromPersonalToTeamResult.Error(MigrateFromPersonalToTeamFailure.NoNetwork)
-                }
-
-                else -> {
-                    MigrateFromPersonalToTeamResult.Error(
-                        MigrateFromPersonalToTeamFailure.UnknownError(
-                            error
-                        )
-                    )
-                }
+            val failure = when {
+                error is NetworkFailure.NoNetworkConnection -> MigrateFromPersonalToTeamFailure.NoNetwork
+                error.isUserAlreadyInTeam() -> MigrateFromPersonalToTeamFailure.UserAlreadyInTeam()
+                else -> MigrateFromPersonalToTeamFailure.UnknownError(error)
             }
+            MigrateFromPersonalToTeamResult.Error(failure)
         }, { user ->
             userRepository.updateTeamId(selfUserId, TeamId(user.teamId))
             invalidateTeamId()
             syncContacts()
             MigrateFromPersonalToTeamResult.Success
         })
+    }
+
+    private fun CoreFailure.isUserAlreadyInTeam(): Boolean {
+        val requestError = (this as? NetworkFailure.ServerMiscommunication)?.kaliumException as? KaliumException.InvalidRequestError
+        return requestError?.errorResponse?.label == MigrateFromPersonalToTeamFailure.UserAlreadyInTeam.ERROR_LABEL
     }
 }

@@ -17,9 +17,6 @@
  */
 package com.wire.backup.verification
 
-import com.wire.backup.data.BackupConversation
-import com.wire.backup.data.BackupMessage
-import com.wire.backup.data.BackupUser
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -29,7 +26,6 @@ import kotlinx.serialization.json.encodeToJsonElement
 
 data class Node(
     val key: String = "",
-    val presentInSources: Set<BackupId> = emptySet(),
     val children: Map<String, Node> = emptyMap(),
     val textValue: Map<BackupId, String?> = emptyMap(),
     val allSourcesAgree: Boolean = false
@@ -37,22 +33,7 @@ data class Node(
     val hasDisplayableTextValue = textValue.isNotEmpty()
 }
 
-fun buildTree(backupMessage: BackupMessage, sourceId: BackupId): Node {
-    val jsonElement = Json.encodeToJsonElement(backupMessage)
-    return jsonElementToNodeValue(jsonElement, sourceId = sourceId)
-}
-
-fun buildTree(backupUser: BackupUser, sourceId: BackupId): Node {
-    val jsonElement = Json.encodeToJsonElement(backupUser)
-    return jsonElementToNodeValue(jsonElement, sourceId = sourceId)
-}
-
-fun buildTree(backupConversation: BackupConversation, sourceId: BackupId): Node {
-    val jsonElement = Json.encodeToJsonElement(backupConversation)
-    return jsonElementToNodeValue(jsonElement, sourceId = sourceId)
-}
-
-private fun jsonElementToNodeValue(
+internal fun jsonElementToNodeValue(
     element: JsonElement,
     key: String = "",
     sourceId: BackupId
@@ -66,19 +47,15 @@ private fun jsonElementToNodeValue(
         else -> mapOf(sourceId to null)
     }
 
-    val presentInSources = setOf(sourceId)
-
     return when (element) {
         is JsonPrimitive -> Node(
             key = key,
             textValue = textValue,
-            presentInSources = presentInSources,
             children = mapOf(),
         )
 
         is JsonObject -> Node(
             key = key,
-            presentInSources = presentInSources,
             children = element.entries.associate { (k, v) ->
                 k to jsonElementToNodeValue(v, k, sourceId)
             },
@@ -86,7 +63,6 @@ private fun jsonElementToNodeValue(
 
         is JsonArray -> Node(
             key = key,
-            presentInSources = presentInSources,
             children = element.mapIndexed { index, jsonElement ->
                 index.toString() to jsonElementToNodeValue(jsonElement, index.toString(), sourceId)
             }.toMap(),
@@ -94,38 +70,21 @@ private fun jsonElementToNodeValue(
     }
 }
 
-fun compareMessageAcrossSources(
-    data: Map<BackupId, BackupMessage>
-): Node {
-    val trees = data.mapValues { (sourceId, message) -> buildTree(message, sourceId) }.toMap()
-    return buildMergedTree(trees)
-}
-
-fun compareUserAcrossSources(
-    data: Map<BackupId, BackupUser>
-): Node {
-    val trees = data.mapValues { (sourceId, user) -> buildTree(user, sourceId) }.toMap()
-    return buildMergedTree(trees)
-}
-
-fun compareConversationAcrossSources(
-    data: Map<BackupId, BackupConversation>
-): Node {
-    val trees = data.mapValues { (sourceId, conversation) -> buildTree(conversation, sourceId) }.toMap()
-    return buildMergedTree(trees)
-}
+internal inline fun <reified T> compareAcrossSources(data: Map<BackupId, T>): Node =
+    buildMergedTree(
+        data.mapValues { (sourceId, item) -> jsonElementToNodeValue(Json.encodeToJsonElement(item), sourceId = sourceId) }
+    )
 
 private fun markAllNodesAsAgreed(node: Node): Node {
     return Node(
         key = node.key,
-        presentInSources = node.presentInSources,
         textValue = node.textValue,
         children = node.children.mapValues { (_, child) -> markAllNodesAsAgreed(child) },
         allSourcesAgree = true
     )
 }
 
-private fun buildMergedTree(trees: Map<BackupId, Node>): Node = when (trees.size) {
+internal fun buildMergedTree(trees: Map<BackupId, Node>): Node = when (trees.size) {
     0 -> Node()
     1 -> markAllNodesAsAgreed(trees.values.first())
     else -> {
@@ -141,9 +100,6 @@ private fun buildMergedTree(trees: Map<BackupId, Node>): Node = when (trees.size
 }
 
 private fun mergeNodes(allSources: Set<BackupId>, node1: Node, node2: Node): Node {
-    // Merge presence information
-    val mergedPresentInSources = node1.presentInSources + node2.presentInSources
-
     // Merge text values
     val mergedTextValue = node1.textValue.toMutableMap().apply {
         putAll(node2.textValue)
@@ -169,7 +125,6 @@ private fun mergeNodes(allSources: Set<BackupId>, node1: Node, node2: Node): Nod
 
     return Node(
         key = node1.key,
-        presentInSources = mergedPresentInSources,
         textValue = mergedTextValue,
         children = mergedChildren,
         allSourcesAgree = allSourcesAgree

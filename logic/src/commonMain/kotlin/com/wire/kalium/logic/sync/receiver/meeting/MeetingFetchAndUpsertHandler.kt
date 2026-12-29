@@ -36,34 +36,20 @@ internal suspend fun MeetingRepository.handleMeetingFetchAndUpsert(
 ): Either<CoreFailure, Meeting?> = fetchAndPersistMeeting(meetingId)
     .onSuccess { eventLogger.logSuccess() }
     .flatMapLeft { failure ->
-        when {
-            failure is NetworkFailure.FeatureNotSupported -> {
-                eventLogger.logComplete(
-                    status = EventLoggingStatus.SKIPPED,
-                    extraInfo = arrayOf("info" to "Meetings feature not supported by current API version")
-                )
-                Either.Right(null)
-            }
-
-            failure is MeetingDataSource.MeetingNotSupportedFailure -> {
-                eventLogger.logComplete(
-                    status = EventLoggingStatus.SKIPPED,
-                    extraInfo = arrayOf("info" to "Meeting not supported by current API version")
-                )
-                Either.Right(null)
-            }
-
-            failure.isMeetingNotFound() -> {
-                eventLogger.logComplete(
-                    status = EventLoggingStatus.SKIPPED,
-                    extraInfo = arrayOf("info" to "Meeting not found on server")
-                )
-                Either.Right(null)
-            }
-
-            else -> {
-                eventLogger.logFailure(failure = failure)
-                Either.Left(failure)
-            }
+        val skipReason = when {
+            failure is NetworkFailure.FeatureNotSupported -> "Meetings feature not supported by current API version"
+            failure is MeetingDataSource.MeetingNotSupportedFailure -> "Meeting not supported by current API version"
+            failure.isMeetingNotFound() -> "Meeting not found on server"
+            else -> null
+        }
+        if (skipReason != null) {
+            eventLogger.logComplete(
+                status = EventLoggingStatus.SKIPPED,
+                extraInfo = arrayOf("info" to skipReason)
+            )
+            Either.Right(null)
+        } else {
+            eventLogger.logFailure(failure = failure)
+            Either.Left(failure)
         }
     }

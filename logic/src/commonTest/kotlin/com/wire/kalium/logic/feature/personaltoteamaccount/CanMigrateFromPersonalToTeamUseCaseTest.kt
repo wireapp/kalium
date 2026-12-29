@@ -18,7 +18,6 @@
 package com.wire.kalium.logic.feature.personaltoteamaccount
 
 import com.wire.kalium.common.error.CoreFailure
-import com.wire.kalium.logic.configuration.server.ServerConfigRepository
 import com.wire.kalium.logic.data.id.SelfTeamIdProvider
 import com.wire.kalium.logic.data.id.TeamId
 import com.wire.kalium.common.functional.Either
@@ -40,7 +39,6 @@ class CanMigrateFromPersonalToTeamUseCaseTest {
     @Test
     fun givenAPIVersionBelowMinimumAndUserNotInATeam_whenInvoking_thenReturnsFalse() = runTest {
         val (_, useCase) = Arrangement()
-            .withRepositoryReturningMinimumApiVersion()
             .withTeamId(Either.Right(null))
             .withServerConfig(6)
             .arrange()
@@ -54,7 +52,6 @@ class CanMigrateFromPersonalToTeamUseCaseTest {
     fun givenAPIVersionEqualToMinimumAndUserNotInATeam_whenInvoking_thenReturnsTrue() =
         runTest {
             val (_, useCase) = Arrangement()
-                .withRepositoryReturningMinimumApiVersion()
                 .withServerConfig(7)
                 .withTeamId(Either.Right(null))
                 .arrange()
@@ -67,7 +64,6 @@ class CanMigrateFromPersonalToTeamUseCaseTest {
     @Test
     fun givenAPIVersionAboveMinimumAndUserInATeam_whenInvoking_thenReturnsFalse() = runTest {
         val (_, useCase) = Arrangement()
-            .withRepositoryReturningMinimumApiVersion()
             .withTeamId(Either.Right(TeamId("teamId")))
             .withServerConfig(9)
             .arrange()
@@ -81,7 +77,6 @@ class CanMigrateFromPersonalToTeamUseCaseTest {
     @Test
     fun givenSelfTeamIdProviderFailure_whenInvoking_thenReturnsFalse() = runTest {
         val (_, useCase) = Arrangement()
-            .withRepositoryReturningMinimumApiVersion()
             .withTeamId(Either.Left(CoreFailure.MissingClientRegistration))
             .withServerConfig(9)
             .arrange()
@@ -93,7 +88,6 @@ class CanMigrateFromPersonalToTeamUseCaseTest {
 
     private class Arrangement {
         
-        val serverConfigRepository = mock<ServerConfigRepository>(mode = MockMode.autoUnit)
         val sessionManager = mock<SessionManager>(mode = MockMode.autoUnit)
         val selfTeamIdProvider = mock<SelfTeamIdProvider>(mode = MockMode.autoUnit)
 
@@ -101,12 +95,6 @@ class CanMigrateFromPersonalToTeamUseCaseTest {
             everySuspend {
                 selfTeamIdProvider()
             } returns result
-        }
-
-        fun withRepositoryReturningMinimumApiVersion() = apply {
-            every {
-                serverConfigRepository.minimumApiVersionForPersonalToTeamAccountMigration
-            } returns MIN_API_VERSION
         }
 
         fun withServerConfig(apiVersion: Int) = apply {
@@ -122,12 +110,7 @@ class CanMigrateFromPersonalToTeamUseCaseTest {
 
         fun arrange() = this to CanMigrateFromPersonalToTeamUseCaseImpl(
             sessionManager = sessionManager,
-            serverConfigRepository = serverConfigRepository,
             selfTeamIdProvider = selfTeamIdProvider
         )
-    }
-
-    companion object {
-        private const val MIN_API_VERSION = 7
     }
 }

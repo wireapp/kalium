@@ -20,7 +20,6 @@ package com.wire.kalium.logic.data.connection
 
 import com.wire.kalium.logic.data.conversation.Conversation.ProtocolInfo
 import com.wire.kalium.logic.data.conversation.ConversationDetails
-import com.wire.kalium.logic.data.id.IdMapper
 import com.wire.kalium.logic.data.id.toDao
 import com.wire.kalium.logic.data.id.toModel
 import com.wire.kalium.logic.data.user.Connection
@@ -33,7 +32,6 @@ import com.wire.kalium.network.api.authenticated.connection.ConnectionDTO
 import com.wire.kalium.persistence.dao.ConnectionEntity
 
 internal interface ConnectionMapper {
-    fun fromApiToDao(state: ConnectionDTO): ConnectionEntity
     fun fromDaoToModel(connection: ConnectionEntity): Connection
     fun fromDaoToConversationDetails(connection: ConnectionEntity): ConversationDetails.Connection
     fun fromApiToModel(state: ConnectionDTO): Connection
@@ -41,21 +39,10 @@ internal interface ConnectionMapper {
 }
 
 internal class ConnectionMapperImpl(
-    private val idMapper: IdMapper = MapperProvider.idMapper(),
     private val statusMapper: ConnectionStatusMapper = MapperProvider.connectionStatusMapper(),
     private val userMapper: UserMapper = MapperProvider.userMapper(),
     private val userTypeMapper: DomainUserTypeMapper = MapperProvider.userTypeMapper(),
 ) : ConnectionMapper {
-    override fun fromApiToDao(state: ConnectionDTO): ConnectionEntity = ConnectionEntity(
-        conversationId = state.conversationId,
-        from = state.from,
-        lastUpdateDate = state.lastUpdate,
-        qualifiedConversationId = idMapper.fromApiToDao(state.qualifiedConversationId),
-        qualifiedToId = idMapper.fromApiToDao(state.qualifiedToId),
-        status = statusMapper.fromApiToDao(state.status),
-        toId = state.toId,
-    )
-
     override fun fromDaoToModel(connection: ConnectionEntity) = with(connection) {
         Connection(
             conversationId = conversationId,

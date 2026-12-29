@@ -264,14 +264,17 @@ class MessageSenderImpl(
 
                             else -> false
                         }
-                        messages.promoteMessageToSentUpdatingServerTime(
-                            conversationId = processedMessage.conversationId,
-                            messageUuid = processedMessage.id,
-                            // if it's edit then we don't want to change the original message creation time, it's already a server date
-                            serverDate = if (!isEditMessage) serverDate else null,
-                            millis = millis,
-                            clientCreatedAtMillis = (processedMessage as? Message.Regular)?.clientCreatedAtMillis
-                        )
+                        // Signaling has no stored row, except edits, which were just moved to the new id.
+                        if (processedMessage is Message.Regular || isEditMessage) {
+                            messages.promoteMessageToSentUpdatingServerTime(
+                                conversationId = processedMessage.conversationId,
+                                messageUuid = processedMessage.id,
+                                // if it's edit then we don't want to change the original message creation time, it's already a server date
+                                serverDate = if (!isEditMessage) serverDate else null,
+                                millis = millis,
+                                clientCreatedAtMillis = (processedMessage as? Message.Regular)?.clientCreatedAtMillis
+                            )
+                        }
                         processedMessage
                     }
                 }
@@ -338,14 +341,14 @@ internal suspend fun <T> SendingSession.encryptionTransaction(
     if (message.isUserContent() && !isLive()) Either.Left(NotLive) else block(transactionContext)
 }
 
+internal fun delayedWritingTime(clientCreatedAtMillis: Long?, now: Instant): Long? =
+    clientCreatedAtMillis?.takeIf { now - Instant.fromEpochMilliseconds(it) > 5.minutes }
+
 /**
  * What the user writes, edits or reacts never goes out from a view of the conversation that still has events to
  * process. Calls, receipts and other signaling don't wait, and neither do deletions: an expiring self-deleting
  * message sends its deletion on its own.
  */
-internal fun delayedWritingTime(clientCreatedAtMillis: Long?, now: Instant): Long? =
-    clientCreatedAtMillis?.takeIf { now - Instant.fromEpochMilliseconds(it) > 5.minutes }
-
 private fun Message.Sendable.isUserContent() = this is Message.Regular || content is MessageContent.TextEdited ||
     content is MessageContent.MultipartEdited || content is MessageContent.Reaction
 

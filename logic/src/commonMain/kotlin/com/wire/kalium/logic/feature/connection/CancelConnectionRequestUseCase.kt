@@ -32,12 +32,6 @@ import com.wire.kalium.logic.data.client.CryptoTransactionProvider
  *
  */
 public interface CancelConnectionRequestUseCase {
-    /**
-     * Use case [CancelConnectionRequestUseCase] operation
-     *
-     * @param userId the target user with whom to cancel the connection request
-     * @return a [CancelConnectionRequestUseCaseResult] indicating the operation result
-     */
     public suspend operator fun invoke(userId: UserId): CancelConnectionRequestUseCaseResult
 }
 

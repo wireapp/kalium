@@ -33,15 +33,10 @@ import org.gradle.jvm.toolchain.JavaLanguageVersion
  *
  * @see commonDokkaConfig
  */
-@Suppress("LongParameterList")
 internal fun Project.configureDefaultMultiplatform(
-    enableApple: Boolean,
     enableJs: Boolean,
     enableJsTests: Boolean,
     includeNativeInterop: Boolean,
-    enableIntegrationTests: Boolean,
-    dependenciesToAdd: Set<FrequentModules>,
-    androidNamespaceSuffix: String = this.name,
     jsModuleNameOverride: String? = null,
 ) {
     val kotlinExtension = extensions.findByType(KotlinMultiplatformExtension::class.java)
@@ -60,10 +55,10 @@ internal fun Project.configureDefaultMultiplatform(
 
         applyDefaultHierarchyTemplate()
 
-        jvm { commonJvmConfig(includeNativeInterop, enableIntegrationTests) }
+        jvm { commonJvmConfig(includeNativeInterop) }
 
         targets.withType(KotlinMultiplatformAndroidLibraryTarget::class.java).configureEach {
-            commonAndroidLibConfig(this@configureDefaultMultiplatform, includeNativeInterop, androidNamespaceSuffix)
+            commonAndroidLibConfig(this@configureDefaultMultiplatform)
             // ⇣ DO NOT open a `dependencies {}` block here; add to the project instead:
             project.dependencies.add("coreLibraryDesugaring", library("desugarJdkLibs"))
         }
@@ -100,14 +95,10 @@ internal fun Project.configureDefaultMultiplatform(
         if (enableJs) {
             js { commonJsConfig(jsModuleNameOverride, enableJsTests) }
         }
-        if (enableApple) {
-            commonAppleMultiplatformConfig()
-        }
+        commonAppleMultiplatformConfig()
     }
 
-    val androidDeviceTest = kotlinExtension.sourceSets.findByName("androidDeviceTest")
-        ?: kotlinExtension.sourceSets.findByName("androidInstrumentedTest")
-    androidDeviceTest?.dependencies {
+    kotlinExtension.sourceSets.findByName("androidDeviceTest")?.dependencies {
         implementation(library("androidtest.core"))
         implementation(library("androidtest.runner"))
         implementation(library("androidtest.rules"))
@@ -116,13 +107,6 @@ internal fun Project.configureDefaultMultiplatform(
     val commonTest = kotlinExtension.sourceSets.getByName("commonTest")
     commonTest.dependencies {
         implementation(library("kotlin.test"))
-    }
-
-    val commonMain = kotlinExtension.sourceSets.getByName("commonMain")
-    commonMain.dependencies {
-        dependenciesToAdd.forEach {
-            implementation(project(":${it.projectName}"))
-        }
     }
 
     // Resolution strategy tweaks

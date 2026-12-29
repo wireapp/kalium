@@ -45,18 +45,20 @@ class HttpTrafficObserverContainerTest {
                 }
                 val authenticated = AuthenticatedNetworkContainer.create(
                     manager, selfUserId = UserId("self", "wire.com"), userAgent = "test",
-                    certificatePinning = emptyMap(), mockEngine = null, mockWebSocketSession = null,
-                    kaliumLogger = kaliumLogger, httpTrafficObserver = observer,
+                    httpEngineConfig = HttpEngineConfig(emptyMap(), observer), mockWebSocketSession = null,
+                    kaliumLogger = kaliumLogger,
                 )
                 try {
                     assertInterceptorCount(authenticated.cellsHttpClient, observer)
                 } finally {
                     authenticated.close()
                 }
-                val unauthenticated = UnauthenticatedNetworkContainer.create(config, null, "test", false, emptyMap(), null, observer)
+                val unauthenticated = UnauthenticatedNetworkContainer.create(
+                    config, null, "test", false, HttpEngineConfig(emptyMap(), observer)
+                )
                 closeAfterAssertion((unauthenticated as UnauthenticatedNetworkClientProvider).unauthenticatedNetworkClient.httpClient, observer)
             }
-            val unbound = UnboundNetworkContainerCommon("test", false, emptyMap(), null, false, observer)
+            val unbound = UnboundNetworkContainerCommon("test", false, HttpEngineConfig(emptyMap(), observer), false)
             closeAfterAssertion(unbound.cellsClient, observer)
         }
     }

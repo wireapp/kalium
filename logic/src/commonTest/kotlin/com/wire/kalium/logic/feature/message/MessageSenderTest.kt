@@ -1741,6 +1741,17 @@ class MessageSenderTest {
     }
 
     @Test
+    fun givenASuccess_WhenSendingSignalingMessage_ThenDoNotPromoteIt() {
+        val (arrangement, messageSender) = arrange { withSendProteusMessage(); withPromoteMessageToSentUpdatingServerTime() }
+        arrangement.testScope.runTest {
+            messageSender.sendMessage(Arrangement.TEST_SIGNALING_MESSAGE).shouldSucceed()
+            verifySuspend(VerifyMode.not) {
+                arrangement.messageRepository.promoteMessageToSentUpdatingServerTime(any(), any(), any(), any(), any())
+            }
+        }
+    }
+
+    @Test
     fun givenASuccess_WhenSendingRegularMessage_ThenDoNotUpdateMessageIdButUpdateCreationDateToServerDate() {
         // given
         val (arrangement, messageSender) = arrange {
@@ -1885,6 +1896,29 @@ class MessageSenderTest {
             }
             verifySuspend(VerifyMode.exactly(1)) {
                 arrangement.legalHoldHandler.handleMessageSendFailure(message.conversationId, message.date, any())
+            }
+        }
+    }
+
+    @Test
+    fun givenClientsNeverSettle_whenBroadcastingMessage_thenGiveUpAfterTwoRetries() {
+        // given
+        val failure = ProteusSendMessageFailure(emptyMap(), emptyMap(), emptyMap(), emptyMap())
+        val (arrangement, messageSender) = arrange {
+            withPrepareRecipientsForNewOutgoingMessage()
+            withCreateOutgoingBroadcastEnvelope()
+            // The success is out of reach: it only ends the test if the retries are not limited.
+            withBroadcastEnvelope(Either.Left(failure), Either.Left(failure), Either.Left(failure), Either.Right(TestMessage.TEST_DATE))
+            withAllRecipients(listOf(Arrangement.TEST_RECIPIENT_1) to listOf())
+            withHandleClientsHaveChangedFailure()
+        }
+        arrangement.testScope.runTest {
+            // when
+            val result = messageSender.broadcastMessage(TestMessage.BROADCAST_MESSAGE, BroadcastMessageTarget.AllUsers(100))
+            // then
+            assertEquals(Either.Left(failure), result)
+            verifySuspend(VerifyMode.exactly(3)) {
+                arrangement.messageRepository.broadcastEnvelope(any(), any())
             }
         }
     }

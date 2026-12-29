@@ -33,10 +33,6 @@ import kotlinx.coroutines.flow.map
  * This use case will return the details of a client.
  */
 public interface ObserveClientDetailsUseCase {
-    /**
-     * @param clientId the id of the client to get the details for
-     * @return the [GetClientDetailsResult] with the client details, otherwise a [CoreFailure]
-     */
     public suspend operator fun invoke(userId: UserId, clientId: ClientId): Flow<GetClientDetailsResult>
 }
 
@@ -49,11 +45,7 @@ internal class ObserveClientDetailsUseCaseImpl(
             .map {
                 it.fold(
                     { GetClientDetailsResult.Failure.Generic(it) },
-                    { client ->
-                        provideClientId.invoke().getOrNull()?.let { currentClientId ->
-                            GetClientDetailsResult.Success(client, currentClientId.value == clientId.value)
-                        } ?: GetClientDetailsResult.Success(client, false)
-                    }
+                    { client -> GetClientDetailsResult.Success(client, provideClientId().getOrNull() == clientId) }
                 )
             }
 }

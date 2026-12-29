@@ -15,7 +15,6 @@
  * You should have received a copy of the GNU General Public License
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
-@file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
 @file:Suppress("TooManyFunctions", "LongMethod", "NestedBlockDepth", "ComplexMethod", "ReturnCount")
 
 package com.wire.kalium.logic.util

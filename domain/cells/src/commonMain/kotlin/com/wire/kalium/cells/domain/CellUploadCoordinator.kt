@@ -112,9 +112,6 @@ public data class CellUploadRequest(
     val destinationFolderPath: String,
 )
 
-/**
- * Lifecycle of a single upload.
- */
 public sealed interface CellUploadState {
     public data class Preparing(val fileName: String) : CellUploadState
     public data object Queued : CellUploadState

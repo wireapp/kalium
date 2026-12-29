@@ -35,7 +35,6 @@ import kotlinx.coroutines.flow.map
  * @see PagingData
  * @see ConversationDetailsWithEvents
  */
-// todo(interface). extract interface for use case
 public class GetPaginatedFlowOfConversationDetailsWithEventsBySearchQueryUseCase internal constructor(
     private val dispatcher: KaliumDispatcher,
     private val conversationRepository: ConversationRepository,

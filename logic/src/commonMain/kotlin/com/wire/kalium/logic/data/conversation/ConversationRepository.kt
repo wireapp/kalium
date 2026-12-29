@@ -67,7 +67,6 @@ import com.wire.kalium.persistence.dao.client.ClientDAO
 import com.wire.kalium.persistence.dao.conversation.ConversationDAO
 import com.wire.kalium.persistence.dao.conversation.ConversationDetailsWithEventsEntity
 import com.wire.kalium.persistence.dao.conversation.ConversationEntity
-import com.wire.kalium.persistence.dao.conversation.ConversationMetaDataDAO
 import com.wire.kalium.persistence.dao.member.MemberDAO
 import com.wire.kalium.persistence.dao.message.MessageDAO
 import com.wire.kalium.persistence.dao.message.draft.MessageDraftDAO
@@ -269,9 +268,6 @@ internal interface ConversationRepository : SendingConversations {
         channelAddPermission: ChannelAddPermission
     ): Either<NetworkFailure, UpdateChannelAddPermissionResponse>
 
-    /**
-     * Deletes all conversation messages
-     */
     suspend fun clearContent(conversationId: ConversationId): Either<CoreFailure, Unit>
     fun observeIsUserMember(conversationId: ConversationId, userId: UserId): Flow<Either<CoreFailure, Boolean>>
     suspend fun whoDeletedMe(conversationId: ConversationId): Either<CoreFailure, UserId?>
@@ -289,11 +285,6 @@ internal interface ConversationRepository : SendingConversations {
 
     suspend fun getConversationUnreadEventsCount(conversationId: ConversationId): Either<StorageFailure, Long>
     suspend fun updateUserSelfDeletionTimer(conversationId: ConversationId, selfDeletionTimer: SelfDeletionTimer): Either<CoreFailure, Unit>
-    suspend fun isInformedAboutDegradedMLSVerification(conversationId: ConversationId): Either<StorageFailure, Boolean>
-    suspend fun setInformedAboutDegradedMLSVerificationFlag(
-        conversationId: ConversationId,
-        isInformed: Boolean
-    ): Either<StorageFailure, Unit>
 
     suspend fun getGroupConversationsWithMembersWithBothDomains(
         firstDomain: String,
@@ -336,13 +327,10 @@ internal interface ConversationRepository : SendingConversations {
     ): Either<CoreFailure, ConversationProtocolUpdateStatus>
 
     /**
-     * Update a conversation's protocol locally.
+     * Fetches the group ID and cipher suite from the backend, then stores the protocol.
+     * If the fetch fails, the protocol change is not persisted.
      *
-     * This also fetches the newly assigned `groupID` from the backend, if this operation fails the whole
-     * operation is cancelled and protocol change is not persisted.
-     *
-     * @return [ConversationProtocolUpdateStatus] with hasUpdated **true** if the protocol was changed
-     * or **false** if the protocol was unchanged.
+     * @return `hasUpdated` is false if the protocol was unchanged.
      */
     @ConversationPersistenceApi
     suspend fun updateProtocolLocally(
@@ -404,7 +392,6 @@ internal class ConversationDataSource internal constructor(
     private val messageDraftDAO: MessageDraftDAO,
     private val clientDAO: ClientDAO,
     private val clientApi: ClientApi,
-    private val conversationMetaDataDAO: ConversationMetaDataDAO,
     private val idMapper: IdMapper = MapperProvider.idMapper(),
     private val conversationMapper: ConversationMapper = MapperProvider.conversationMapper(selfUserId),
     private val memberMapper: MemberMapper = MapperProvider.memberMapper(),
@@ -479,7 +466,6 @@ internal class ConversationDataSource internal constructor(
             }
                 .onFailure {
                     kaliumLogger.withFeatureId(CONVERSATIONS).e("Error fetching conversation ids $it")
-                    Either.Left(it)
                 }
         }
     }
@@ -672,7 +658,7 @@ internal class ConversationDataSource internal constructor(
         groupState: GroupState
     ): Either<StorageFailure, List<Conversation>> =
         wrapStorageRequest {
-            conversationDAO.getConversationsByGroupState(conversationMapper.toDAOGroupState(groupState))
+            conversationDAO.getConversationsByGroupState(groupState.toDao())
                 .map(conversationMapper::fromDaoModel)
         }
 
@@ -767,9 +753,7 @@ internal class ConversationDataSource internal constructor(
     override suspend fun updateConversationReadDate(qualifiedID: QualifiedID, date: Instant): Either<StorageFailure, Unit> =
         wrapStorageRequest { conversationDAO.updateConversationReadDate(qualifiedID.toDao(), date) }
 
-    /**
-     * Fetches a list of all recipients for a given conversation including this very client
-     */
+    /** The recipients include this very client. */
     override suspend fun getConversationRecipients(conversationId: ConversationId): Either<CoreFailure, List<Recipient>> =
         wrapStorageRequest {
             clientDAO.conversationRecipient(conversationId.toDao())
@@ -782,9 +766,7 @@ internal class ConversationDataSource internal constructor(
         clientDAO.recipientsIfTheyArePartOfConversation(conversationId.toDao(), userIDList.map(UserId::toDao).toSet())
     }.map(memberMapper::fromMapOfClientsEntityToRecipients)
 
-    /**
-     * Fetches a list of all recipients for a given conversation including this very client
-     */
+    /** Unlike [getConversationRecipients], this asks the backend for the clients of the members. Includes this very client. */
     override suspend fun getConversationRecipientsForCalling(conversationId: ConversationId): Either<CoreFailure, List<Recipient>> =
         getConversationMembers(conversationId).map { it.map { userId -> userId.toApi() } }.flatMap {
             wrapApiRequest { clientApi.listClientsOfUsers(it) }.map { memberMapper.fromMapOfClientsResponseToRecipients(it) }
@@ -853,9 +835,6 @@ internal class ConversationDataSource internal constructor(
         )
     }
 
-    /**
-     * Updates the conversation member role, both remotely and local
-     */
     override suspend fun updateConversationMemberRole(
         conversationId: ConversationId,
         userId: UserId,
@@ -1012,19 +991,6 @@ internal class ConversationDataSource internal constructor(
             channelAddPermission = ChannelAddPermissionDTO(channelAddPermission.toApi())
         )
     }
-
-    override suspend fun isInformedAboutDegradedMLSVerification(conversationId: ConversationId): Either<StorageFailure, Boolean> =
-        wrapStorageRequest {
-            conversationMetaDataDAO.isInformedAboutDegradedMLSVerification(conversationId.toDao())
-        }
-
-    override suspend fun setInformedAboutDegradedMLSVerificationFlag(
-        conversationId: ConversationId,
-        isInformed: Boolean
-    ): Either<StorageFailure, Unit> =
-        wrapStorageRequest {
-            conversationMetaDataDAO.setInformedAboutDegradedMLSVerificationFlag(conversationId.toDao(), isInformed)
-        }
 
     override suspend fun getGroupConversationsWithMembersWithBothDomains(
         firstDomain: String,

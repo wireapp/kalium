@@ -181,6 +181,12 @@ class UserDatabaseBuilder internal constructor(
     var isClosed: Boolean = false
         private set
 
+    // Installed only for JVM file databases, which may have multiple cache owners.
+    internal var wipeLock: Mutex? = null
+
+    /** Includes the interval after the driver closes and before the file has been deleted. */
+    val isWiping: Boolean get() = wipeLock?.isLocked == true
+
     internal val database: UserDatabase = UserDatabase(
         driver = sqlDriver,
         AdminlessGroupDeleteAdapter = TableMapper.adminlessGroupDeleteAdapter,
@@ -519,6 +525,20 @@ class UserDatabaseBuilder internal constructor(
      * drops DB connection and delete the DB file
      */
     fun nuke(): Boolean {
+        val lock = wipeLock
+        return when {
+            lock == null -> closeAndDelete()
+            !lock.tryLock() -> false
+            else -> try {
+                // A stale owner must not unlink a replacement database opened at the same path.
+                if (isClosed) false else closeAndDelete()
+            } finally {
+                lock.unlock()
+            }
+        }
+    }
+
+    private fun closeAndDelete(): Boolean {
         close()
         return nuke(userId, platformDatabaseData)
     }

@@ -20,15 +20,13 @@ package com.wire.kalium.network.networkContainer
 
 import com.wire.kalium.logger.KaliumLogger
 import com.wire.kalium.network.AuthenticatedNetworkClient
-import com.wire.kalium.network.HttpTrafficObserver
+import com.wire.kalium.network.HttpEngineConfig
 import com.wire.kalium.network.WireClientInfo
 import com.wire.kalium.network.api.base.authenticated.SystemSettingsApi
 import com.wire.kalium.network.api.base.authenticated.SystemSettingsApiImpl
 import com.wire.kalium.network.api.model.ProxyCredentialsDTO
 import com.wire.kalium.network.api.model.SessionDTO
 import com.wire.kalium.network.api.unbound.configuration.ServerConfigDTO
-import com.wire.kalium.network.defaultHttpEngine
-import com.wire.kalium.network.session.CertificatePinning
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.plugins.auth.providers.BearerAuthProvider
 import io.ktor.client.plugins.auth.providers.BearerTokens
@@ -65,20 +63,13 @@ class TransientAuthenticatedNetworkContainer private constructor(
             serverConfigDTO: ServerConfigDTO,
             proxyCredentials: ProxyCredentialsDTO?,
             userAgent: String,
-            certificatePinning: CertificatePinning,
-            mockEngine: HttpClientEngine?,
+            httpEngineConfig: HttpEngineConfig,
             kaliumLogger: KaliumLogger,
-            httpTrafficObserver: HttpTrafficObserver? = null,
             wireClientInfo: WireClientInfo? = null,
         ): TransientAuthenticatedNetworkContainer {
             KaliumUserAgentProvider.setUserAgent(userAgent)
 
-            val engine = mockEngine ?: defaultHttpEngine(
-                serverConfigDTOApiProxy = serverConfigDTO.links.apiProxy,
-                proxyCredentials = proxyCredentials,
-                certificatePinning = certificatePinning,
-                httpTrafficObserver = httpTrafficObserver,
-            )
+            val engine = httpEngineConfig.newEngine(serverConfigDTO.links.apiProxy, proxyCredentials)
             return try {
                 val bearerAuthProvider = BearerAuthProvider(
                     refreshTokens = { null },

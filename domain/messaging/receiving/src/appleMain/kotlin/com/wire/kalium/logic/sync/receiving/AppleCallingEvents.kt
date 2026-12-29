@@ -1,5 +1,4 @@
 /* Wire, Copyright (C) 2026 Wire Swiss GmbH, SPDX-License-Identifier: GPL-3.0-or-later */
-@file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
 package com.wire.kalium.logic.sync.receiving
 
 import com.wire.kalium.calling.notifications.AvsCallNotification
@@ -158,11 +157,8 @@ internal suspend fun evaluateCallingEvents(
         val missedClaimed = missed && signalJournal.claimMissedNotification(checkNotNull(source).id)
         val callContinues = result.closeReason == AvsCallNotificationClosedReason.StillOngoing.value ||
             source?.isGroup == true && result.closeReason == AvsCallNotificationClosedReason.AnsweredElsewhere.value
-        if (source != null && result.type == ReceivedCallType.MISSED) {
-            completed += source
-        } else if (source != null && result.type == ReceivedCallType.CLOSED && !callContinues) {
-            completed += source
-        }
+        val callEnded = result.type == ReceivedCallType.MISSED || result.type == ReceivedCallType.CLOSED && !callContinues
+        if (source != null && callEnded) completed += source
         val shouldNotify = missedClaimed && missedCallShouldNotify(
             conversation = conversation,
             self = self,
@@ -221,11 +217,6 @@ internal fun callSignalSource(
     result: ReceivedCallResult,
 ): CallSignalRecord? {
     result.handoffId?.let { id -> return journal.firstOrNull { it.id == id } }
-    val matchesIdentity: (CallSignalRecord) -> Boolean = {
-        it.conversationValue == result.conversationValue && it.conversationDomain == result.conversationDomain &&
-            it.senderValue == result.callerValue && it.senderDomain == result.callerDomain &&
-            it.timeMillis / MILLISECONDS_PER_SECOND == result.messageTimeSeconds
-    }
     return if (result.type != ReceivedCallType.CLOSED) {
         journal.incomingCallSource(
             IncomingCallReference(
@@ -239,7 +230,9 @@ internal fun callSignalSource(
         journal.lastOrNull {
             it.messageId in pendingMessageIds &&
                 (result.callerClientId == null || it.senderClientId == result.callerClientId) &&
-                matchesIdentity(it)
+                it.conversationValue == result.conversationValue && it.conversationDomain == result.conversationDomain &&
+                it.senderValue == result.callerValue && it.senderDomain == result.callerDomain &&
+                it.timeMillis / MILLISECONDS_PER_SECOND == result.messageTimeSeconds
         }
     }
 }

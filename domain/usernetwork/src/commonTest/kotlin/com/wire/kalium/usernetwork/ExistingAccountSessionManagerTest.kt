@@ -23,6 +23,7 @@ import com.wire.kalium.logic.configuration.server.ServerConfig
 import com.wire.kalium.logic.data.conversation.ClientId
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.common.logger.kaliumLogger
+import com.wire.kalium.network.HttpEngineConfig
 import com.wire.kalium.network.networkContainer.AuthenticatedNetworkContainer
 import com.wire.kalium.network.api.model.QualifiedID
 import io.ktor.client.engine.mock.MockEngine
@@ -129,7 +130,8 @@ class ExistingAccountSessionManagerTest {
             }
         }
         val container = AuthenticatedNetworkContainer.create(
-            manager(storage), QualifiedID("self", "wire.test"), "prepared-test", emptyMap(), engine, null, kaliumLogger
+            manager(storage), QualifiedID("self", "wire.test"), "prepared-test",
+            HttpEngineConfig(emptyMap(), mockEngine = { engine }), null, kaliumLogger
         )
         try {
             assertIs<NetworkResponse.Success<*>>(container.clientApi.fetchSelfUserClient())

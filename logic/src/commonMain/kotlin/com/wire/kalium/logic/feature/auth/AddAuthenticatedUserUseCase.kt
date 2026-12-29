@@ -37,7 +37,6 @@ import com.wire.kalium.persistence.daokaliumdb.ServerConfigurationDAO
  * Adds an authenticated user to the session
  * In case of the new session having a different server configurations, the new session should not be added
  */
-// todo(interface). extract interface for use case
 public class AddAuthenticatedUserUseCase internal constructor(
     private val sessionRepository: SessionRepository,
     private val serverConfigurationDAO: ServerConfigurationDAO,
@@ -56,9 +55,7 @@ public class AddAuthenticatedUserUseCase internal constructor(
     public suspend operator fun invoke(
         session: StoreSessionParam,
         replace: Boolean = false,
-    ): Result = addSession(session, replace)
-
-    private suspend fun addSession(session: StoreSessionParam, replace: Boolean): Result =
+    ): Result =
         sessionRepository.doesValidSessionExist(session.accountTokens.userId).fold(
             { Result.Failure.Generic(it) },
             { doesValidSessionExist ->
@@ -105,7 +102,6 @@ public class AddAuthenticatedUserUseCase internal constructor(
             { Result.Success(session.accountTokens.userId) }
         )
 
-    // In case of the new session have a different server configurations the new session should not be added
     private suspend fun onUserExist(
         session: StoreSessionParam,
         replace: Boolean,

@@ -23,20 +23,8 @@ import com.sun.jna.Pointer
 import com.wire.kalium.calling.types.Uint32_t
 
 /**
- * REASON_NORMAL             = 0
- * REASON_ERROR              = 1
- * REASON_TIMEOUT            = 2
- * REASON_LOST_MEDIA         = 3
- * REASON_CANCELED           = 4
- * REASON_ANSWERED_ELSEWHERE = 5
- * REASON_IO_ERROR           = 6
- * REASON_STILL_ONGOING      = 7
- * REASON_TIMEOUT_ECONN      = 8
- * REASON_DATACHANNEL        = 9
- * REASON_REJECTED           = 10
- * REASON_OUTDATED_CLIENT    = 11
- * REASON_NOONE_JOINED       = 12
- * REASON_EVERYONE_LEFT      = 13
+ * The reasons are listed in [com.wire.kalium.calling.CallClosedReason]. AVS also sends these, which map to `UNKNOWN`:
+ * REASON_OUTDATED_CLIENT = 11, REASON_NOONE_JOINED = 12, REASON_EVERYONE_LEFT = 13
  */
 @Suppress("LongParameterList")
 fun interface CloseCallHandler : Callback {

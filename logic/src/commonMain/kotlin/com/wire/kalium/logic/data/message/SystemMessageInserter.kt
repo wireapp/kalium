@@ -70,53 +70,33 @@ internal class SystemMessageInserterImpl(
         senderUserId: UserId,
         protocol: Conversation.Protocol
     ) {
-        val message = Message.System(
-            Uuid.random().toString(),
-            MessageContent.ConversationProtocolChanged(
-                protocol = protocol
-            ),
-            conversationId,
-            Clock.System.now(),
-            senderUserId,
-            Message.Status.Sent,
-            Message.Visibility.VISIBLE,
-            null
-        )
-
-        persistMessage(message)
+        persistSystemMessage(conversationId, senderUserId, MessageContent.ConversationProtocolChanged(protocol = protocol))
     }
 
     override suspend fun insertProtocolChangedDuringACallSystemMessage(
         conversationId: ConversationId,
         senderUserId: UserId
     ) {
-        val message = Message.System(
-            Uuid.random().toString(),
-            MessageContent.ConversationProtocolChangedDuringACall,
-            conversationId,
-            Clock.System.now(),
-            senderUserId,
-            Message.Status.Sent,
-            Message.Visibility.VISIBLE,
-            null
-        )
-
-        persistMessage(message)
+        persistSystemMessage(conversationId, senderUserId, MessageContent.ConversationProtocolChangedDuringACall)
     }
 
     override suspend fun insertHistoryLostProtocolChangedSystemMessage(conversationId: ConversationId) {
-        val message = Message.System(
-            Uuid.random().toString(),
-            MessageContent.HistoryLostProtocolChanged,
-            conversationId,
-            Clock.System.now(),
-            selfUserId,
-            Message.Status.Sent,
-            Message.Visibility.VISIBLE,
-            null
-        )
+        persistSystemMessage(conversationId, selfUserId, MessageContent.HistoryLostProtocolChanged)
+    }
 
-        persistMessage(message)
+    private suspend fun persistSystemMessage(conversationId: ConversationId, senderUserId: UserId, content: MessageContent.System) {
+        persistMessage(
+            Message.System(
+                id = Uuid.random().toString(),
+                content = content,
+                conversationId = conversationId,
+                date = Clock.System.now(),
+                senderUserId = senderUserId,
+                status = Message.Status.Sent,
+                visibility = Message.Visibility.VISIBLE,
+                expirationData = null
+            )
+        )
     }
 
     override suspend fun insertLostCommitSystemMessage(

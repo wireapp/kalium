@@ -42,7 +42,6 @@ import kotlin.uuid.Uuid
 /**
  * Sending a location message to a conversation
  */
-// todo(interface). extract interface for use case
 @Suppress("LongParameterList")
 public class SendLocationUseCase internal constructor(
     private val persistMessage: PersistMessageUseCase,
@@ -55,17 +54,6 @@ public class SendLocationUseCase internal constructor(
     private val dispatcher: KaliumDispatcher = KaliumDispatcherImpl,
 ) {
 
-    /**
-     * Operation to send a location message to a conversation.
-     *
-     * @param conversationId the id of the conversation to send the location to
-     * @param latitude the latitude of the location
-     * @param longitude the longitude of the location
-     * @param name the address line or name of the location to send
-     * @param zoom the zoom level of the location
-     *
-     * @return [MessageOperationResult] indicating success or failure.
-     */
     public suspend operator fun invoke(
         conversationId: ConversationId,
         latitude: Float,

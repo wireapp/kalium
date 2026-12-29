@@ -18,6 +18,4 @@
 
 package com.wire.kalium.logic.util
 
-internal actual class CurrentPlatform(
-    val type: PlatformType = PlatformType.JVM
-)
+internal const val IS_ANDROID: Boolean = false

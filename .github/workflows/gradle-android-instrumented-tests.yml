@@ -50,49 +50,8 @@ jobs:
 
       - name: Setup Java and Gradle
         uses: ./.github/actions/setup-java-gradle
-
-      # - name: AVD cache
-      #      - name: AVD cache
-      #        uses: actions/cache@v4
-      #        id: avd-cache
-      #        with:
-      #          path: |
-      #            ~/.android/avd/*
-      #            ~/.android/adb*
-      #          key: avd-${{ matrix.api-level }}
-      #
-      #      - name: Create AVD and generate snapshot for caching
-      #        if: steps.avd-cache.outputs.cache-hit != 'true'
-      #        uses: reactivecircus/android-emulator-runner@v2.31.0
-      #        env:
-      #          GITHUB_USER: ${{ github.actor }}
-      #          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      #        with:
-      #          api-level: ${{ matrix.api-level }}
-      #          force-avd-creation: false
-      #          target: aosp_atd
-      #          arch: x86_64
-      #          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-      #          cores: 4
-      #          ram-size: 4096M
-      #          heap-size: 2048M
-      #          disable-animations: false
-      #          script: echo "Generated AVD snapshot for caching."
-
-        # API 30+ emulators only have x86_64 system images.
-      - name: Get AVD info
-        if: steps.tested-merge.outputs.skip-tests != 'true'
-        uses: ./.github/actions/get-avd-info
-        id: avd-info
         with:
-          api-level: ${{ matrix.api-level }}
-
-      - name: Enable KVM group perms
-        if: steps.tested-merge.outputs.skip-tests != 'true'
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
+          enable-kvm: true
 
       - name: Prebuild Android test APKs
         env:
@@ -108,8 +67,8 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           api-level: ${{ matrix.api-level }}
-          arch: ${{ steps.avd-info.outputs.arch }}
-          target: ${{ steps.avd-info.outputs.target }}
+          arch: x86_64 # API 30+ emulators only have x86_64 system images.
+          target: default
           cores: 4
           ram-size: 4096M
           heap-size: 2048M

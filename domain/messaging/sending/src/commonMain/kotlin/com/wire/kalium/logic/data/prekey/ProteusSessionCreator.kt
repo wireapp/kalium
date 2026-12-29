@@ -29,8 +29,7 @@ import com.wire.kalium.cryptography.ProteusCoreCryptoContext
 import com.wire.kalium.cryptography.createSessions
 import com.wire.kalium.logic.data.conversation.ClientId
 import com.wire.kalium.logic.data.id.toModel
-import com.wire.kalium.logic.data.message.CryptoSessionMapper
-import com.wire.kalium.logic.data.message.CryptoSessionMapperImpl
+import com.wire.kalium.logic.data.message.getMapOfSessionIdsToPreKeysAndMarkNullClientsAsInvalid
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.network.api.base.authenticated.prekey.DomainToUserIdToClientsToPreKeyMap
 import com.wire.kalium.network.api.base.authenticated.prekey.PreKeyApi
@@ -43,7 +42,6 @@ import com.wire.kalium.persistence.dao.client.ClientDAO
 class ProteusSessionCreator(
     private val preKeyApi: PreKeyApi,
     private val clientDAO: ClientDAO,
-    private val cryptoSessionMapper: CryptoSessionMapper = CryptoSessionMapperImpl(PreKeyMapperImpl()),
 ) {
     /** Returns the users whose pre-keys the backend could not list, for sending to a partial set of users. */
     suspend fun establishSessions(
@@ -67,7 +65,7 @@ class ProteusSessionCreator(
         proteusContext: ProteusCoreCryptoContext,
         preKeyInfoList: DomainToUserIdToClientsToPreKeyMap
     ): Either<CoreFailure, Unit> {
-        val (valid, invalid) = cryptoSessionMapper.getMapOfSessionIdsToPreKeysAndMarkNullClientsAsInvalid(preKeyInfoList)
+        val (valid, invalid) = getMapOfSessionIdsToPreKeysAndMarkNullClientsAsInvalid(preKeyInfoList)
         return wrapProteusRequest {
             proteusContext.createSessions(valid)
         }.also {

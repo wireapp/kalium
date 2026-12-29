@@ -9,7 +9,6 @@ import io.gitlab.arturbosch.detekt.api.config
 import org.jetbrains.kotlin.psi.KtCallExpression
 import org.jetbrains.kotlin.psi.KtClass
 import org.jetbrains.kotlin.psi.KtDotQualifiedExpression
-import org.jetbrains.kotlin.psi.KtLambdaArgument
 
 /**
  * This rule enforces that in DAO classes, any call to `.asFlow()` must be followed

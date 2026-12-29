@@ -113,6 +113,7 @@ class CallManagerIncomingLifecycleTest {
                             federated, qualified, com.wire.kalium.logic.data.call.VideoStateCheckerImpl(), mock(MockMode.autoUnit), mock(MockMode.autoUnit), network, types, config, KaliumConfigs(),
                             mock(MockMode.autoUnit), mock(MockMode.autoUnit), mock(MockMode.autoUnit), self, avs = native)
                         val journal = mock<CallSignalStore>()
+                        everySuspend { journal.markAllSignalsReady() } returns Unit
                         everySuspend { journal.deferMissedCall(any()) } returns Unit
                         everySuspend { journal.flushMissedCalls(any()) } returns Unit
                         val signals = mutableListOf<CallSignalRecord>()
@@ -131,6 +132,7 @@ class CallManagerIncomingLifecycleTest {
                             signals[index] = signals[index].copy(submittedGeneration = it.arg(1))
                         }
                         val incomingReferences = Channel<IncomingCallReference>(Channel.UNLIMITED)
+                        everySuspend { journal.retireSupersededIncoming(any()) } returns Unit
                         everySuspend { journal.incoming(any(), any(), any(), any()) } calls {
                             incomingReferences.send(it.arg(0))
                             null

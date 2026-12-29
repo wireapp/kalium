@@ -22,7 +22,6 @@ import KaliumBuild
 import org.gradle.api.Action
 import org.gradle.api.Plugin
 import org.gradle.api.Project
-import org.gradle.api.provider.ListProperty
 import org.gradle.api.provider.Property
 import org.gradle.api.tasks.Nested
 
@@ -43,13 +42,10 @@ class LibraryPlugin : Plugin<Project> {
 
     abstract class Extension(private val project: Project) {
         interface MultiplatformConfiguration {
-            val enableApple: Property<Boolean>
             val enableJs: Property<Boolean>
             val jsModuleName: Property<String>
             val enableJsTests: Property<Boolean>
             val includeNativeInterop: Property<Boolean>
-            val enableIntegrationTests: Property<Boolean>
-            val frequentDependenciesToAdd: ListProperty<FrequentModules>
         }
 
         @get:Nested
@@ -60,13 +56,10 @@ class LibraryPlugin : Plugin<Project> {
         fun multiplatform(action: Action<MultiplatformConfiguration> = defaultConfiguration) {
             action.execute(multiplatformConfiguration)
             project.configureDefaultMultiplatform(
-                enableApple = multiplatformConfiguration.enableApple.getOrElse(true),
                 enableJs = multiplatformConfiguration.enableJs.getOrElse(true),
                 jsModuleNameOverride = multiplatformConfiguration.jsModuleName.orNull,
                 enableJsTests = multiplatformConfiguration.enableJsTests.getOrElse(true),
                 includeNativeInterop = multiplatformConfiguration.includeNativeInterop.getOrElse(false),
-                enableIntegrationTests = multiplatformConfiguration.enableIntegrationTests.getOrElse(false),
-                dependenciesToAdd = multiplatformConfiguration.frequentDependenciesToAdd.orNull?.toSet() ?: emptySet(),
             )
         }
     }

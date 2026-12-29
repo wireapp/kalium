@@ -63,21 +63,7 @@ class DownloadNodeFileUseCaseTest {
     }
 
     @Test
-    fun given_Asset_whenAssetPathFound_thenDownloadStarted() = runTest {
-        val (arrangement, useCase) = Arrangement()
-            .withAssetPath()
-            .withDownloadSuccess()
-            .arrange()
-
-        useCase(assetId, conversationId, outFilePath, assetSize, remoteFilePath, onProgressUpdate = progressListener)
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.cellsRepository.downloadFile(outFilePath, remoteFilePath, progressListener)
-        }
-    }
-
-    @Test
-    fun given_Asset_whenDownloadStarted_thenTransferStatusUpdated() = runTest {
+    fun given_Asset_whenDownloadSuccess_thenRemotePathPreferredAndStatusAndLocalPathUpdated() = runTest {
         val (arrangement, useCase) = Arrangement()
             .withAssetPath()
             .withDownloadSuccess()
@@ -88,19 +74,28 @@ class DownloadNodeFileUseCaseTest {
         verifySuspend(VerifyMode.exactly(1)) {
             arrangement.attachmentsRepository.setAssetTransferStatus(assetId, AssetTransferStatus.DOWNLOAD_IN_PROGRESS)
         }
+        verifySuspend(VerifyMode.exactly(1)) {
+            arrangement.cellsRepository.downloadFile(outFilePath, remoteFilePath, progressListener)
+        }
+        verifySuspend(VerifyMode.exactly(1)) {
+            arrangement.attachmentsRepository.setAssetTransferStatus(assetId, AssetTransferStatus.SAVED_INTERNALLY)
+        }
+        verifySuspend(VerifyMode.exactly(1)) {
+            arrangement.attachmentsRepository.saveLocalPath(assetId, outFilePath.toString())
+        }
     }
 
     @Test
-    fun given_AssetRemotePath_whenDownloadStarted_thenRemotePathPreferred() = runTest {
+    fun given_AssetWithoutRemotePath_whenDownloadStarted_thenStoredPathUsed() = runTest {
         val (arrangement, useCase) = Arrangement()
             .withAssetPath()
             .withDownloadSuccess()
             .arrange()
 
-        useCase(assetId, conversationId, outFilePath, assetSize, remoteFilePath, onProgressUpdate = progressListener)
+        useCase(assetId, conversationId, outFilePath, assetSize, null, onProgressUpdate = progressListener)
 
         verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.cellsRepository.downloadFile(outFilePath, remoteFilePath, progressListener)
+            arrangement.cellsRepository.downloadFile(outFilePath, assetPath, progressListener)
         }
     }
 
@@ -114,34 +109,6 @@ class DownloadNodeFileUseCaseTest {
         val result = useCase(assetId, conversationId, outFilePath, assetSize, null, onProgressUpdate = progressListener)
 
         assertTrue { result.isLeft() }
-    }
-
-    @Test
-    fun given_Asset_whenDownloadSuccess_thenStatusUpdated() = runTest {
-        val (arrangement, useCase) = Arrangement()
-            .withAssetPath()
-            .withDownloadSuccess()
-            .arrange()
-
-        useCase(assetId, conversationId, outFilePath, assetSize, remoteFilePath, onProgressUpdate = progressListener)
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.attachmentsRepository.setAssetTransferStatus(assetId, AssetTransferStatus.SAVED_INTERNALLY)
-        }
-    }
-
-    @Test
-    fun given_Asset_whenDownloadSuccess_thenLocalPathUpdated() = runTest {
-        val (arrangement, useCase) = Arrangement()
-            .withAssetPath()
-            .withDownloadSuccess()
-            .arrange()
-
-        useCase(assetId, conversationId, outFilePath, assetSize, remoteFilePath, onProgressUpdate = progressListener)
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.attachmentsRepository.saveLocalPath(assetId, outFilePath.toString())
-        }
     }
 
     @Test
@@ -159,7 +126,7 @@ class DownloadNodeFileUseCaseTest {
     }
 
     @Test
-    fun given_Asset_whenDownloadCancelled_thenStatusResetToNotDownloaded() = runTest {
+    fun given_Asset_whenDownloadCancelled_thenStatusResetToNotDownloadedAndLocalPathNotSaved() = runTest {
         val (arrangement, useCase) = Arrangement()
             .withAssetPath()
             .withDownloadCancelled()
@@ -176,21 +143,6 @@ class DownloadNodeFileUseCaseTest {
         }
         verifySuspend(VerifyMode.exactly(0)) {
             arrangement.attachmentsRepository.setAssetTransferStatus(assetId, AssetTransferStatus.FAILED_DOWNLOAD)
-        }
-    }
-
-    @Test
-    fun given_Asset_whenDownloadCancelled_thenLocalPathIsNotSaved() = runTest {
-        val (arrangement, useCase) = Arrangement()
-            .withAssetPath()
-            .withDownloadCancelled()
-            .arrange()
-
-        assertFailsWith<CancellationException> {
-            useCase(assetId, conversationId, outFilePath, assetSize, remoteFilePath, onProgressUpdate = progressListener)
-        }
-
-        verifySuspend(VerifyMode.exactly(0)) {
             arrangement.attachmentsRepository.saveLocalPath(any(), any())
         }
     }
@@ -230,7 +182,7 @@ class DownloadNodeFileUseCaseTest {
     }
 
     @Test
-    fun given_Asset_whenAssetNotFound_thenRemotePathUsedForDownload() = runTest {
+    fun given_Asset_whenAssetNotFound_thenRemotePathUsedForDownloadAndStandaloneAssetSaved() = runTest {
         val (arrangement, useCase) = Arrangement()
             .withAssetNotFound()
             .withDownloadSuccess()
@@ -240,6 +192,14 @@ class DownloadNodeFileUseCaseTest {
 
         verifySuspend(VerifyMode.exactly(1)) {
             arrangement.cellsRepository.downloadFile(outFilePath, remoteFilePath, progressListener)
+        }
+        verifySuspend(VerifyMode.exactly(1)) {
+            arrangement.attachmentsRepository.saveStandaloneAssetPath(
+                assetId, conversationId, outFilePath.toString(), assetSize, null, null, remoteFilePath
+            )
+        }
+        verifySuspend(VerifyMode.exactly(1)) {
+            arrangement.attachmentsRepository.setStandaloneAssetTransferStatus(assetId, AssetTransferStatus.SAVED_INTERNALLY)
         }
     }
 
@@ -253,34 +213,6 @@ class DownloadNodeFileUseCaseTest {
         val result = useCase(assetId, conversationId, outFilePath, assetSize, null, onProgressUpdate = progressListener)
 
         assertTrue { result.isLeft() }
-    }
-
-    @Test
-    fun given_Asset_whenStandaloneDownloadSuccess_thenStandaloneAssetPathSaved() = runTest {
-        val (arrangement, useCase) = Arrangement()
-            .withAssetNotFound()
-            .withDownloadSuccess()
-            .arrange()
-
-        useCase(assetId, conversationId, outFilePath, assetSize, remoteFilePath, onProgressUpdate = progressListener)
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.attachmentsRepository.saveStandaloneAssetPath(assetId, conversationId, outFilePath.toString(), assetSize, null, null, remoteFilePath)
-        }
-    }
-
-    @Test
-    fun given_Asset_whenStandaloneDownloadSuccess_thenStandaloneTransferStatusUpdated() = runTest {
-        val (arrangement, useCase) = Arrangement()
-            .withAssetNotFound()
-            .withDownloadSuccess()
-            .arrange()
-
-        useCase(assetId, conversationId, outFilePath, assetSize, remoteFilePath, onProgressUpdate = progressListener)
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.attachmentsRepository.setStandaloneAssetTransferStatus(assetId, AssetTransferStatus.SAVED_INTERNALLY)
-        }
     }
 
     private class Arrangement {

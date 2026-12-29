@@ -30,7 +30,6 @@ import kotlinx.coroutines.withContext
 /**
  * This use case will reject a call for the given conversation.
  */
-// todo(interface). extract interface for use case
 public class RejectCallUseCase internal constructor(
     private val callManager: Lazy<CallManager>,
     private val callRepository: CallRepository,

@@ -32,6 +32,6 @@ public interface ObserveNewWorkUseCase {
     public suspend operator fun invoke(): Flow<Work>
 }
 
-internal fun ObserveNewWorkUseCase(repository: WorkRepository): ObserveNewWorkUseCase = object : ObserveNewWorkUseCase {
+internal fun ObserveNewWorkUseCase(repository: InMemoryWorkRepository): ObserveNewWorkUseCase = object : ObserveNewWorkUseCase {
     override suspend fun invoke(): Flow<Work> = repository.observeNewWorks()
 }

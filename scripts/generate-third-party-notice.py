@@ -15,11 +15,6 @@ For each component the script emits a section with the verbatim LICENSE text
 from the artifact's distribution when available, or a reference to the
 canonical SPDX text in the document's appendix.
 
-Entries in sbom-license-overrides.yaml may also carry a free-form `notes`
-field. When present, the text renders inside the component's section after
-the metadata bullets and before the bundled or canonical license text —
-the slot the user sees when reading the notice top-to-bottom.
-
 Long-tail SPDX coverage: rather than maintaining a hardcoded license-text
 bundle, the appendix is populated from ScanCode-Toolkit's licensedcode
 database (already a dependency of the surrounding generate-sbom.sh pipeline).
@@ -72,7 +67,6 @@ ACCEPTED_SPDX_LICENSES = frozenset([
     "GPL-3.0-or-later",
     "ISC",
     "MIT",
-    "Unicode-DFS-2016",
     "Zlib"
 ])
 
@@ -159,63 +153,23 @@ POM_NAME_SYNONYMS = {
     # MIT
     "mit": "MIT",
     "mit license": "MIT",
-    # BSD family — "BSD License" alone is intentionally NOT mapped (ambiguous
+    # BSD — "BSD License" alone is intentionally NOT mapped (ambiguous
     # between 2-clause and 3-clause; surface to manual review).
-    "bsd 2-clause": "BSD-2-Clause",
-    "bsd-2-clause": "BSD-2-Clause",
-    "bsd 2-clause license": "BSD-2-Clause",
     "bsd 3-clause": "BSD-3-Clause",
     "bsd-3-clause": "BSD-3-Clause",
     "bsd 3-clause license": "BSD-3-Clause",
     "new bsd license": "BSD-3-Clause",
     "modified bsd license": "BSD-3-Clause",
-    # GPL / LGPL
-    "gpl-2.0": "GPL-2.0-only",
-    "gpl-2.0-or-later": "GPL-2.0-or-later",
+    # GPL
     "gpl-3.0": "GPL-3.0-only",
     "gpl-3.0-or-later": "GPL-3.0-or-later",
-    "lgpl-2.1": "LGPL-2.1-only",
-    "lgpl-2.1-or-later": "LGPL-2.1-or-later",
-    "lgpl-3.0": "LGPL-3.0-only",
-    "lgpl-3.0-or-later": "LGPL-3.0-or-later",
-    "gnu lesser general public license, version 2.1": "LGPL-2.1-only",
-    "gnu lesser general public license v2.1": "LGPL-2.1-only",
-    "gnu general public license v2.0": "GPL-2.0-only",
     "gnu general public license v3.0": "GPL-3.0-only",
     # Eclipse
-    "epl 1.0": "EPL-1.0",
-    "epl 2.0": "EPL-2.0",
-    "epl-1.0": "EPL-1.0",
-    "epl-2.0": "EPL-2.0",
-    "eclipse public license 1.0": "EPL-1.0",
-    "eclipse public license 2.0": "EPL-2.0",
-    "eclipse public license - v 1.0": "EPL-1.0",
-    "eclipse public license - v 2.0": "EPL-2.0",
     "eclipse distribution license - v 1.0": "BSD-3-Clause",
-    # Mozilla
-    "mpl 1.1": "MPL-1.1",
-    "mpl 2.0": "MPL-2.0",
-    "mozilla public license 1.1": "MPL-1.1",
-    "mozilla public license 2.0": "MPL-2.0",
-    "mozilla public license, version 2.0": "MPL-2.0",
-    # CDDL
-    "cddl": "CDDL-1.0",
-    "cddl 1.0": "CDDL-1.0",
-    "cddl 1.1": "CDDL-1.1",
-    "common development and distribution license 1.0": "CDDL-1.0",
-    # ISC / CC0 / Unlicense / Boost
+    # ISC
     "isc": "ISC",
     "isc license": "ISC",
-    "cc0": "CC0-1.0",
-    "cc0 1.0 universal": "CC0-1.0",
-    "creative commons zero": "CC0-1.0",
-    "the unlicense": "Unlicense",
-    "unlicense": "Unlicense",
-    "boost software license": "BSL-1.0",
-    "boost software license 1.0": "BSL-1.0",
-    "bsl-1.0": "BSL-1.0",
     # Misc that frequently appear
-    "wtfpl": "WTFPL",
     "zlib": "Zlib",
     "zlib/libpng license": "Zlib",
 }
@@ -384,6 +338,19 @@ def _read_package_json(path):
         return None
 
 
+def _walk_package_json(tree, skip_workspace_manifests=False):
+    """Yield (directory, parsed package.json) for every readable, non-empty
+    package.json under `tree`."""
+    for root, _dirs, files in os.walk(tree):
+        if skip_workspace_manifests and WORKSPACE_MANIFESTS_SUBDIR in root.split(os.sep):
+            continue
+        if "package.json" not in files:
+            continue
+        pj = _read_package_json(os.path.join(root, "package.json"))
+        if pj:
+            yield root, pj
+
+
 def compute_runtime_closure(artifacts_dir):
     """Compute the runtime-only npm package closure for the customer
     deliverable. Returns the set of package names safe to include;
@@ -413,14 +380,7 @@ def compute_runtime_closure(artifacts_dir):
 
     # Forward dep graph from every non-meta package.json in artifacts/npm/.
     forward = {}
-    for root, dirs, files in os.walk(npm_root):
-        if WORKSPACE_MANIFESTS_SUBDIR in root.split(os.sep):
-            continue
-        if "package.json" not in files:
-            continue
-        pj = _read_package_json(os.path.join(root, "package.json"))
-        if not pj:
-            continue
+    for _root, pj in _walk_package_json(npm_root, skip_workspace_manifests=True):
         name = pj.get("name")
         if not name:
             continue
@@ -428,12 +388,7 @@ def compute_runtime_closure(artifacts_dir):
 
     # Seeds: non-test workspace dependencies.
     seeds = set()
-    for root, _dirs, files in os.walk(manifests_dir):
-        if "package.json" not in files:
-            continue
-        pj = _read_package_json(os.path.join(root, "package.json"))
-        if not pj:
-            continue
+    for _root, pj in _walk_package_json(manifests_dir):
         name = pj.get("name", "")
         if not name or name.endswith("-test"):
             continue
@@ -466,14 +421,7 @@ def discover_npm_packages(artifacts_dir):
     npm_root = os.path.join(artifacts_dir, "npm")
     if not os.path.isdir(npm_root):
         return
-    for root, _dirs, files in os.walk(npm_root):
-        if WORKSPACE_MANIFESTS_SUBDIR in root.split(os.sep):
-            continue
-        if "package.json" not in files:
-            continue
-        pj = _read_package_json(os.path.join(root, "package.json"))
-        if not pj:
-            continue
+    for root, pj in _walk_package_json(npm_root, skip_workspace_manifests=True):
         name = pj.get("name")
         version = pj.get("version")
         if not name or not version:

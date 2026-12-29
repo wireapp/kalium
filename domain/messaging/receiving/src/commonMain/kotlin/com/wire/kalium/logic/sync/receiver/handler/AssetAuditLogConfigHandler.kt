@@ -27,8 +27,5 @@ class AssetAuditLogConfigHandler(
     private val userConfigRepository: UserConfigRepository
 ) {
     suspend fun handle(model: AssetAuditLogConfigModel?): Either<CoreFailure, Unit> =
-        when {
-            model == null -> userConfigRepository.setAssetAuditLogEnabled(false)
-            else -> userConfigRepository.setAssetAuditLogEnabled(model.status == Status.ENABLED)
-        }
+        userConfigRepository.setAssetAuditLogEnabled(model?.status == Status.ENABLED)
 }

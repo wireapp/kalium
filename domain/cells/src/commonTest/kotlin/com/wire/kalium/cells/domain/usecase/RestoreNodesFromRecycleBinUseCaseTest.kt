@@ -37,7 +37,7 @@ import kotlin.test.assertEquals
 class RestoreNodesFromRecycleBinUseCaseTest {
 
     @Test
-    fun givenNodes_whenRestoreSucceeds_thenRestoreAllInOneRequestAndReturnRight() = runTest {
+    fun givenNodes_whenRestoreSucceeds_thenRestoreAllAndRefreshTheirAttachmentStatusInOneRequestEachAndReturnRight() = runTest {
         val (arrangement, useCase) = Arrangement()
             .withRestoreReturning(Unit.right())
             .arrange()
@@ -46,16 +46,6 @@ class RestoreNodesFromRecycleBinUseCaseTest {
 
         assertEquals(Unit.right(), result)
         verifySuspend(VerifyMode.exactly(1)) { arrangement.cellsRepository.restoreNodes(UUIDS) }
-    }
-
-    @Test
-    fun givenNodes_whenRestoreSucceeds_thenRefreshTheAttachmentStatusOfAllOfThemAtOnce() = runTest {
-        val (arrangement, useCase) = Arrangement()
-            .withRestoreReturning(Unit.right())
-            .arrange()
-
-        useCase(UUIDS)
-
         verifySuspend(VerifyMode.exactly(1)) { arrangement.attachmentsRepository.refreshRestoredAttachmentStatus(UUIDS) }
     }
 

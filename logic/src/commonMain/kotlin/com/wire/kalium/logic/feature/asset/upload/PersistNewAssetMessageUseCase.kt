@@ -70,7 +70,6 @@ internal class PersistNewAssetMessageUseCaseImpl(
         writtenAtMillis: Long
     ): Either<CoreFailure, Pair<UploadAssetMessageMetadata, Message.Regular>> = currentClientIdProvider().flatMap { currentClientId ->
 
-        // Create  temporary asset key and domain
         val (generatedAssetUuid, tempAssetDomain) = Uuid.random().toString() to ""
         val expectsReadConfirmation = userPropertyRepository.getReadReceiptsStatus()
 
@@ -87,7 +86,6 @@ internal class PersistNewAssetMessageUseCaseImpl(
                 asset.assetName.fileExtension()
             )
                 .flatMap { persistedAssetDataPath ->
-                    // Generate the otr asymmetric key that will be used to encrypt the data
                     val currentAssetMessageContent = asset.createTempAssetMetadata(generatedAssetUuid, persistedAssetDataPath)
                         .copy(preview = persistPreview(asset))
 

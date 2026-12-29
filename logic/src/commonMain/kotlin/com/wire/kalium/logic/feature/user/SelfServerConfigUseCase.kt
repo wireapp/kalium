@@ -28,9 +28,6 @@ import com.wire.kalium.logic.data.user.UserId
  * This use case is responsible for retrieving the current user's server configuration.
  */
 public interface SelfServerConfigUseCase {
-    /**
-     * @return [ServerConfig] or [CoreFailure]
-     */
     public suspend operator fun invoke(): Result
 
     public sealed class Result {

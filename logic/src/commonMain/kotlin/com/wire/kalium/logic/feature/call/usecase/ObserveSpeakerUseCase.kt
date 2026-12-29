@@ -24,7 +24,6 @@ import kotlinx.coroutines.flow.Flow
 /**
  * This use case is responsible for observing the speaker state, returns true if the speaker is on, false otherwise.
  */
-// todo(interface). extract interface for use case
 public class ObserveSpeakerUseCase internal constructor(private val mediaManagerService: MediaManagerService) {
 
     public operator fun invoke(): Flow<Boolean> = mediaManagerService.observeSpeaker()

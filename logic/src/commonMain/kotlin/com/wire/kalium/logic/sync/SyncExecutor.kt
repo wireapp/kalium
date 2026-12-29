@@ -77,10 +77,6 @@ public abstract class SyncExecutor {
 
         private var isEndless = false
 
-        /**
-         * Releases/Stops the Sync Request.
-         * Sync will continue ongoing / the device will keep attempting to stay online while at least one [Request] is still ongoing.
-         */
         internal fun release() {
             if (isEndless) {
                 logger.logSyncTelemetry(
@@ -373,13 +369,6 @@ internal class SyncExecutorImpl(
             }
     }
 
-    /**
-     * Launches and returns a SyncRequest, making sure sync attempts to stay live / "online".
-     * The caller should eventually cancel the returned SyncRequest, in order to go offline.
-     *
-     * Sync will continue ongoing / will keep attempting to stay online while at least one [Request] is still active.
-     *
-     */
     private fun startNewSyncRequest(): Request {
         val syncJob = scope.launch {
             syncRequestDemandFlow.collect()

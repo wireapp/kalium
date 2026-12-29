@@ -30,6 +30,7 @@ import com.wire.kalium.cells.data.CellsDataSource
 import com.wire.kalium.cells.data.FileDownloader
 import com.wire.kalium.cells.data.MessageAttachmentDraftDataSource
 import com.wire.kalium.cells.data.cellsAwsClient
+import com.wire.kalium.cells.data.installCellsS3HttpTimeout
 import com.wire.kalium.cells.data.fileDownloader
 import com.wire.kalium.cells.domain.CellAttachmentDraftUploads
 import com.wire.kalium.cells.domain.CellAttachmentDraftUploadsImpl
@@ -43,9 +44,9 @@ import com.wire.kalium.cells.domain.CellUsersRepository
 import com.wire.kalium.cells.domain.CellsApi
 import com.wire.kalium.cells.domain.CellsRepository
 import com.wire.kalium.cells.domain.MessageAttachmentDraftRepository
-import com.wire.kalium.cells.domain.NodeServiceBuilder
 import com.wire.kalium.cells.domain.SelfTeamIdProvider
 import com.wire.kalium.cells.domain.SelfTeamIdProviderImpl
+import com.wire.kalium.cells.domain.createNodeServiceApi
 import com.wire.kalium.cells.domain.usecase.AddAttachmentDraftUseCase
 import com.wire.kalium.cells.domain.usecase.AddAttachmentDraftUseCaseImpl
 import com.wire.kalium.cells.domain.usecase.CheckCellNodeAvailabilityUseCase
@@ -177,6 +178,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpRedirect
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.job
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import okio.FileSystem
@@ -203,6 +205,8 @@ public class CellsScope(
         val userConfigDAO: UserConfigDAO,
     )
 
+    override val coroutineContext: CoroutineContext = SupervisorJob()
+
     /**
      * A dedicated minimalist HttpClient for downloads
      */
@@ -212,16 +216,21 @@ public class CellsScope(
             checkHttpMethod = false
             allowHttpsDowngrade = false
         }
-    }
-
-    override val coroutineContext: CoroutineContext = SupervisorJob()
+    }.closedWithScope()
 
     private val cellsCredentialsProvider: CellsCredentialsProvider by lazy {
         CellsCredentialsProviderImpl(getCellConfig)
     }
 
     private val cellAwsClient: CellsAwsClient by lazy {
-        cellsAwsClient(cellsClient.engine, cellsCredentialsProvider, sessionManager, accessTokenApi)
+        val s3Client = HttpClient(cellsClient.engine) { installCellsS3HttpTimeout() }.closedWithScope()
+        cellsAwsClient(s3Client, cellsCredentialsProvider, sessionManager, accessTokenApi)
+    }
+
+    /** The account's engine cannot finish closing while a client created on it is open. */
+    private fun HttpClient.closedWithScope(): HttpClient {
+        this@CellsScope.coroutineContext.job.invokeOnCompletion { close() }
+        return this
     }
 
     private val nodeServiceApiMutex = Mutex()
@@ -233,10 +242,7 @@ public class CellsScope(
 
         // Lock to ensure only one coroutine initializes
         return nodeServiceApiMutex.withLock {
-            _nodeServiceApi ?: NodeServiceBuilder
-                .withHttpClient(cellsClient)
-                .withCredentials(cellsCredentialsProvider)
-                .build()
+            _nodeServiceApi ?: createNodeServiceApi(cellsClient, cellsCredentialsProvider)
                 .also { _nodeServiceApi = it }
         }
     }

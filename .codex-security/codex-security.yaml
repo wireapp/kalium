@@ -1,0 +1,13 @@
+# Trusted like CLI options: changes need CODEOWNERS review.
+# Git-ignored files (build output) are skipped automatically.
+scan:
+  mode: standard
+  exclude_paths:
+    - test
+    - sample
+    - detekt
+    - detekt-rules
+    - docs
+    - dokka
+    - kotlin-js-store
+    - changelog.d

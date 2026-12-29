@@ -33,9 +33,6 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import okio.Path
 
-/**
- * Download an asset file from the wire cell server.
- */
 public interface DownloadCellFileUseCase {
     /**
      * Download an asset file from the wire cell server.

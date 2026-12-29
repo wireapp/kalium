@@ -106,16 +106,6 @@ class DefaultAvsCallNotificationProcessorTest {
         assertEquals(listOf("start", "process:first:0", "end"), gateway.calls)
     }
 
-    @Test
-    fun givenProcessorClosed_whenClosing_thenNativeGatewayIsClosed() {
-        val gateway = FakeAvsCallNotificationNativeGateway()
-        val processor = DefaultAvsCallNotificationProcessor(gateway)
-
-        processor.close()
-
-        assertEquals(listOf("close"), gateway.calls)
-    }
-
     private fun event(id: String, payload: ByteArray = byteArrayOf(1)): AvsCallNotification = AvsCallNotification(
         payload = payload,
         currentTimeSeconds = 10u,
@@ -157,10 +147,6 @@ class DefaultAvsCallNotificationProcessorTest {
         override fun end(): AvsCallNotificationNativeResult {
             calls += "end"
             return endResult
-        }
-
-        override fun close() {
-            calls += "close"
         }
     }
 }

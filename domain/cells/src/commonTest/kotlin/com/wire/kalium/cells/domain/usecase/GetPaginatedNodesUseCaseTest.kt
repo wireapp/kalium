@@ -30,8 +30,7 @@ import com.wire.kalium.cells.domain.model.CellNodeType
 import com.wire.kalium.cells.domain.model.ConversationMetadata
 import com.wire.kalium.cells.domain.model.Node
 import com.wire.kalium.cells.domain.model.PaginatedList
-import com.wire.kalium.common.functional.getOrNull
-import com.wire.kalium.common.functional.isRight
+import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.functional.right
 import com.wire.kalium.logic.data.asset.AssetTransferStatus
 import com.wire.kalium.logic.data.message.AssetContent
@@ -46,89 +45,25 @@ import dev.mokkery.verifySuspend
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class GetPaginatedNodesUseCaseTest {
 
     @Test
-    fun givenSuccessResponse_whenUseCaseInvoked_thenDraftsAreFiltered() = runTest {
+    fun givenSuccessResponse_whenUseCaseInvoked_thenDraftsAreFilteredAndNodesHaveLocalData() = runTest {
         val (_, useCase) = Arrangement().arrange()
 
-        val result = useCase(
-            conversationId = null,
-            query = "",
-            limit = 100,
-            offset = 0,
-            fileFilters = FileFilters()
-        )
+        val files = useCase.getNodes().map { it as Node.File }
 
-        assertTrue(result.isRight())
-        assertEquals(2, result.getOrNull()?.data?.size)
-    }
-
-    @Test
-    fun givenSuccessResponse_whenUseCaseInvoked_thenLocalPathIsUsed() = runTest {
-        val (_, useCase) = Arrangement().arrange()
-
-        val result = useCase(
-            conversationId = null,
-            query = "",
-            limit = 100,
-            offset = 0,
-            fileFilters = FileFilters()
-        )
-
-        assertTrue(result.isRight())
-        assertEquals(result.getOrNull()?.data?.all { (it as Node.File).localPath == "local_path" }, true)
-    }
-
-    @Test
-    fun givenSuccessResponse_whenUseCaseInvoked_thenMetadataIsUsed() = runTest {
-        val (_, useCase) = Arrangement().arrange()
-
-        val result = useCase(
-            conversationId = null,
-            query = "",
-            limit = 100,
-            offset = 0,
-            fileFilters = FileFilters(),
-        )
-
-        assertTrue(result.isRight())
-        assertEquals(result.getOrNull()?.data?.all { (it as Node.File).metadata is AssetContent.AssetMetadata.Image }, true)
-    }
-
-    @Test
-    fun givenSuccessResponse_whenUseCaseInvoked_thenUserNameIsUsed() = runTest {
-        val (_, useCase) = Arrangement().arrange()
-
-        val result = useCase(
-            conversationId = null,
-            query = "",
-            limit = 100,
-            offset = 0,
-            fileFilters = FileFilters()
-        )
-
-        assertTrue(result.isRight())
-        assertEquals(result.getOrNull()?.data?.all { it.userName == "user_name" }, true)
-    }
-
-    @Test
-    fun givenSuccessResponse_whenUseCaseInvoked_thenConversationNameIsUsed() = runTest {
-        val (_, useCase) = Arrangement().arrange()
-
-        val result = useCase(
-            conversationId = null,
-            query = "",
-            limit = 100,
-            offset = 0,
-            fileFilters = FileFilters()
-        )
-
-        assertTrue(result.isRight())
-        assertEquals(result.getOrNull()?.data?.all { it.conversationName == "conversation_name" }, true)
+        assertEquals(listOf("uuid_1", "uuid_3"), files.map { it.uuid })
+        files.forEach { file ->
+            assertEquals("local_path", file.localPath)
+            assertIs<AssetContent.AssetMetadata.Image>(file.metadata)
+            assertEquals("user_name", file.userName)
+            assertEquals(CONVERSATION_NAME, file.conversationName)
+        }
     }
 
     @Test
@@ -137,16 +72,8 @@ class GetPaginatedNodesUseCaseTest {
             .withGuestConversations("conversation_id")
             .arrange()
 
-        val result = useCase(
-            conversationId = null,
-            query = "",
-            limit = 100,
-            offset = 0,
-            fileFilters = FileFilters()
-        )
+        val data = useCase.getNodes()
 
-        assertTrue(result.isRight())
-        val data = result.getOrNull()?.data.orEmpty()
         assertEquals(true, (data.first { it.uuid == "uuid_1" } as Node.File).isViewerOnly)
         assertEquals(false, (data.first { it.uuid == "uuid_3" } as Node.File).isViewerOnly)
     }
@@ -155,16 +82,7 @@ class GetPaginatedNodesUseCaseTest {
     fun givenSelfIsNotGuestInAnyConversation_whenUseCaseInvoked_thenNoNodeIsViewerOnly() = runTest {
         val (_, useCase) = Arrangement().arrange()
 
-        val result = useCase(
-            conversationId = null,
-            query = "",
-            limit = 100,
-            offset = 0,
-            fileFilters = FileFilters()
-        )
-
-        assertTrue(result.isRight())
-        assertEquals(result.getOrNull()?.data?.none { (it as Node.File).isViewerOnly }, true)
+        assertTrue(useCase.getNodes().none { (it as Node.File).isViewerOnly })
     }
 
     @Test
@@ -175,16 +93,8 @@ class GetPaginatedNodesUseCaseTest {
             .arrange()
 
         // browsing a nested folder: the argument is a path whose root segment is the conversation id
-        val result = useCase(
-            conversationId = "conversation_id/folder_uuid",
-            query = "",
-            limit = 100,
-            offset = 0,
-            fileFilters = FileFilters()
-        )
+        val data = useCase.getNodes(conversationId = "conversation_id/folder_uuid")
 
-        assertTrue(result.isRight())
-        val data = result.getOrNull()?.data.orEmpty()
         assertEquals(true, (data.first { it.uuid == "uuid_1" } as Node.File).isViewerOnly)
         assertEquals(CONVERSATION_NAME, data.first { it.uuid == "uuid_1" }.conversationName)
     }
@@ -195,13 +105,7 @@ class GetPaginatedNodesUseCaseTest {
             .withNodes(testNodes + folderNode)
             .arrange()
 
-        useCase(
-            conversationId = null,
-            query = "",
-            limit = 100,
-            offset = 0,
-            fileFilters = FileFilters()
-        )
+        useCase.getNodes()
 
         // uuid_2 is a draft and folder_uuid is a folder: neither should be queried
         verifySuspend(VerifyMode.exactly(1)) {
@@ -219,15 +123,8 @@ class GetPaginatedNodesUseCaseTest {
             .withAssetPaths(listOf(CellFileLocalPath("uuid_1", "standalone_path")))
             .arrange()
 
-        val result = useCase(
-            conversationId = null,
-            query = "",
-            limit = 100,
-            offset = 0,
-            fileFilters = FileFilters()
-        )
+        val data = useCase.getNodes()
 
-        val data = result.getOrNull()?.data.orEmpty()
         assertEquals("standalone_path", (data.first { it.uuid == "uuid_1" } as Node.File).localPath)
         assertNull((data.first { it.uuid == "uuid_3" } as Node.File).localPath)
         assertNull((data.first { it.uuid == "uuid_1" } as Node.File).metadata)
@@ -244,16 +141,20 @@ class GetPaginatedNodesUseCaseTest {
             )
             .arrange()
 
-        val result = useCase(
-            conversationId = null,
+        val data = useCase.getNodes()
+
+        assertEquals("first_path", (data.first { it.uuid == "uuid_1" } as Node.File).localPath)
+    }
+
+    private suspend fun GetPaginatedNodesUseCase.getNodes(conversationId: String? = null): List<Node> {
+        val result = invoke(
+            conversationId = conversationId,
             query = "",
             limit = 100,
             offset = 0,
             fileFilters = FileFilters()
         )
-
-        val data = result.getOrNull()?.data.orEmpty()
-        assertEquals("first_path", (data.first { it.uuid == "uuid_1" } as Node.File).localPath)
+        return assertIs<Either.Right<PaginatedList<Node>>>(result).value.data
     }
 
     private inner class Arrangement {
@@ -267,7 +168,7 @@ class GetPaginatedNodesUseCaseTest {
         private var guestConversations: Set<String> = emptySet()
         private var nodes: List<CellNode> = testNodes
         private var attachments: List<MessageAttachment> = testAttachments
-        private var assetPaths: List<CellFileLocalPath> = testAssetPaths
+        private var assetPaths: List<CellFileLocalPath> = emptyList()
 
         fun withGuestConversations(vararg conversationIds: String) = apply {
             guestConversations = conversationIds.toSet()
@@ -400,13 +301,6 @@ class GetPaginatedNodesUseCaseTest {
             "conversation_id_2",
             "conversation_id_3",
             "conversation_id_4",
-        )
-
-        val testAssetPaths = listOf(
-            CellFileLocalPath("attachment_id", "local_path"),
-            CellFileLocalPath("attachment_id_2", "local_path_2"),
-            CellFileLocalPath("attachment_id_3", "local_path_3"),
-            CellFileLocalPath("attachment_id_4", "local_path_4"),
         )
 
         val testAttachments = listOf(

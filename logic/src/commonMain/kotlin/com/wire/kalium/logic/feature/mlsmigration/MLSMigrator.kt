@@ -26,14 +26,15 @@ import com.wire.kalium.logic.data.conversation.ConversationRepository
 import com.wire.kalium.logic.data.conversation.MLSConversationRepository
 import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.id.SelfTeamIdProvider
+import com.wire.kalium.logic.data.id.TeamId
 import com.wire.kalium.logic.data.message.SystemMessageInserter
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.data.user.UserRepository
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.functional.flatMap
-import com.wire.kalium.common.functional.flatMapLeft
 import com.wire.kalium.common.functional.fold
 import com.wire.kalium.common.functional.foldToEitherWhileRight
+import com.wire.kalium.common.functional.onFailure
 import com.wire.kalium.common.functional.right
 import com.wire.kalium.common.logger.kaliumLogger
 import com.wire.kalium.cryptography.CryptoTransactionContext
@@ -63,9 +64,7 @@ internal class MLSMigratorImpl(
 ) : MLSMigrator {
 
     override suspend fun migrateProteusConversations(): Either<CoreFailure, Unit> =
-        selfTeamIdProvider().flatMap {
-            it?.let { Either.Right(it) } ?: Either.Left(StorageFailure.DataNotFound)
-        }.flatMap { teamId ->
+        requireTeamId().flatMap { teamId ->
             // TODO: Add support for channels here. Although... channels should always be MLS
             conversationRepository.getConversationIds(Conversation.Type.Group.Regular, Protocol.PROTEUS, teamId)
                 .flatMap { conversations ->
@@ -82,35 +81,21 @@ internal class MLSMigratorImpl(
         }
 
     override suspend fun finaliseAllProteusConversations(): Either<CoreFailure, Unit> =
-        selfTeamIdProvider().flatMap {
-            it?.let { Either.Right(it) } ?: Either.Left(StorageFailure.DataNotFound)
-        }.flatMap { teamId ->
+        requireTeamId().flatMap { teamId ->
             // TODO: Add support for channels here. Although... channels should always be MLS
             transactionProvider.transaction("finaliseAllProteusConversations") { transactionContext ->
                 conversationRepository.getConversationIds(Conversation.Type.Group.Regular, Protocol.MIXED, teamId)
-                    .flatMap {
-                        it.forEach { conversationId ->
-                            finalise(transactionContext, conversationId)
-                        }
-                        Either.Right(Unit)
-                    }
+                    .flatMap { finaliseAll(transactionContext, it) }
             }
         }
 
     override suspend fun finaliseProteusConversations(): Either<CoreFailure, Unit> =
-        selfTeamIdProvider().flatMap {
-            it?.let { Either.Right(it) } ?: Either.Left(StorageFailure.DataNotFound)
-        }.flatMap { teamId ->
+        requireTeamId().flatMap { teamId ->
             userRepository.fetchAllOtherUsers()
                 .flatMap {
                     transactionProvider.transaction("finaliseProteusConversations") { transactionContext ->
                         conversationRepository.getTeamConversationIdsReadyToCompleteMigration(teamId)
-                            .flatMap {
-                                it.forEach { conversationId ->
-                                    finalise(transactionContext, conversationId)
-                                }
-                                Either.Right(Unit)
-                            }
+                            .flatMap { finaliseAll(transactionContext, it) }
                     }
                 }
         }
@@ -134,9 +119,8 @@ internal class MLSMigratorImpl(
                 }
                 kaliumLogger.i("migrating ${conversationId.toLogString()} to mls")
                 establishConversation(transactionContext, conversationId)
-            }.flatMapLeft { failure ->
+            }.onFailure { failure ->
                 kaliumLogger.w("failed to migrate ${conversationId.toLogString()} to mixed: $failure")
-                Either.Left(failure)
             }
     }
 
@@ -156,6 +140,18 @@ internal class MLSMigratorImpl(
                 }
                 Either.Right(Unit)
             })
+    }
+
+    private suspend fun requireTeamId(): Either<CoreFailure, TeamId> = selfTeamIdProvider().flatMap {
+        it?.let { Either.Right(it) } ?: Either.Left(StorageFailure.DataNotFound)
+    }
+
+    private suspend fun finaliseAll(
+        transactionContext: CryptoTransactionContext,
+        conversationIds: List<ConversationId>
+    ): Either<CoreFailure, Unit> {
+        conversationIds.forEach { finalise(transactionContext, it) }
+        return Either.Right(Unit)
     }
 
     private suspend fun establishConversation(transactionContext: CryptoTransactionContext, conversationId: ConversationId) =

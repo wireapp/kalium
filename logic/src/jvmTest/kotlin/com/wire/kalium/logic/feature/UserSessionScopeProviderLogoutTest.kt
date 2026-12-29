@@ -19,6 +19,7 @@ package com.wire.kalium.logic.feature
 
 import com.wire.kalium.logic.CoreLogic
 import com.wire.kalium.logic.data.user.UserId
+import com.wire.kalium.logic.feature.session.GetAllSessionsResult
 import com.wire.kalium.logic.featureFlags.KaliumConfigs
 import com.wire.kalium.persistence.dao.UserIDEntity
 import com.wire.kalium.persistence.daokaliumdb.ServerConfigurationDAO
@@ -26,12 +27,17 @@ import com.wire.kalium.persistence.db.PlatformDatabaseData
 import com.wire.kalium.persistence.db.StorageData
 import com.wire.kalium.persistence.db.globalDatabaseProvider
 import com.wire.kalium.util.KaliumDispatcherImpl
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
@@ -39,12 +45,53 @@ import java.io.File
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFails
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class UserSessionScopeProviderLogoutTest {
+
+    @Test
+    fun anotherProvidersWipeInvalidatesTheCachedSession() = runTest {
+        // Session release drains with withTimeout; run on a real dispatcher so it is not measured in virtual time.
+        withContext(Dispatchers.Default) { assertWipeInvalidatesOtherProvidersCachedSession() }
+    }
+
+    private suspend fun assertWipeInvalidatesOtherProvidersCachedSession() {
+        val root = Files.createTempDirectory("shared-wipe").toFile()
+        val userId = UserId("shared-wipe", "example.com")
+        storeAccount(root, userId)
+        fun newCore() = CoreLogic(root.absolutePath, KaliumConfigs(enableCalling = false, mockedRequests = emptyList()), "wipe-test")
+        val first = newCore()
+        val second = newCore()
+        try {
+            val owner = first.getSessionScope(userId)
+            val cached = second.getSessionScope(userId)
+            val database = owner.userStorage.database
+            // Only GLOBAL shares the builder. LOCAL providers have independent connections.
+            if (database !== cached.userStorage.database) return
+            database.metadataDAO.insertValue("old", "test")
+            // A database may only be closed once nothing uses it. The cached session itself stays active.
+            listOf(owner, cached).forEach { it.stopBackgroundWork() }
+            assertTrue(cached.coroutineContext.job.isActive)
+            assertTrue(database.nuke())
+            assertNull(second.userSessionScopeProvider.value.get(userId))
+            assertTrue(cached.coroutineContext.job.isCancelled)
+            val replacement = second.getSessionScope(userId)
+            assertTrue(cached !== replacement)
+            first.deleteSessionScope(userId)
+            assertNull(replacement.userStorage.database.metadataDAO.valueByKey("test"))
+        } finally {
+            first.deleteSessionScope(userId)
+            second.deleteSessionScope(userId)
+            first.getGlobalScope().coroutineContext.job.cancel()
+            second.getGlobalScope().coroutineContext.job.cancel()
+            root.deleteRecursively()
+        }
+    }
 
     @Test
     fun givenAccountWorkDoesNotStop_whenLoggingOut_thenLocalDataIsStillCleared() = runTest {
@@ -132,6 +179,112 @@ class UserSessionScopeProviderLogoutTest {
         }
     }
 
+    @Test
+    fun logoutClosesTheCryptoClient() = runTest {
+        val root = Files.createTempDirectory("logout-crypto").toFile()
+        val userId = UserId("user", "example.com")
+        storeAccount(root, userId)
+        val logic = CoreLogic(
+            rootPath = root.absolutePath,
+            kaliumConfigs = KaliumConfigs(enableCalling = false, mockedRequests = emptyList()),
+            userAgent = "kalium-logout-test"
+        )
+        val provider = logic.userSessionScopeProvider.value
+        try {
+            withContext(Dispatchers.Default) {
+                val scope = provider.getOrCreate(userId)
+                val proteus = scope.proteusClientProvider.getOrCreate()
+                proteus.transaction("fingerprint") { it.getLocalFingerprint() }
+                assertTrue(provider.logout(userId, scope, prepare = {}, clearLocalData = {}))
+                assertFails { proteus.transaction("fingerprint") { it.getLocalFingerprint() } }
+            }
+        } finally {
+            provider.delete(userId)
+            logic.getGlobalScope().coroutineContext.job.cancel()
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun shutdownDrainsWorkAndClosesBothDatabasesWithoutLoggingOut() = runTest {
+        val root = Files.createTempDirectory("core-shutdown").toFile()
+        val userId = UserId("shutdown", "example.com")
+        storeAccount(root, userId)
+        fun newCore() = CoreLogic(
+            rootPath = root.absolutePath,
+            kaliumConfigs = KaliumConfigs(enableCalling = false, mockedRequests = emptyList()),
+            userAgent = "kalium-shutdown-test"
+        )
+        val logic = newCore()
+        try {
+            val global = logic.getGlobalScope()
+            val sessions = global.getAllSessions
+            assertIs<GetAllSessionsResult.Success>(sessions())
+            val scope = logic.getSessionScope(userId)
+            val metadata = scope.userStorage.database.metadataDAO
+            metadata.insertValue("kept", "test")
+            val worker = scope.launch(start = CoroutineStart.UNDISPATCHED) { awaitCancellation() }
+
+            List(2) { async(Dispatchers.Default) { logic.shutdown() } }.awaitAll()
+            assertTrue(global.coroutineContext.job.isCompleted)
+            assertTrue(worker.isCompleted)
+            assertNull(logic.userStorageProvider.get(userId))
+            assertIs<GetAllSessionsResult.Failure.Generic>(sessions())
+            assertFailsWith<IllegalStateException> { metadata.valueByKey("test") }
+            assertFailsWith<IllegalStateException> { logic.getGlobalScope() }
+            assertFailsWith<IllegalStateException> { logic.getSessionScope(userId) }
+            assertFailsWith<IllegalStateException> { logic.openSessionScope(userId) }
+
+            val reopened = newCore()
+            try {
+                assertEquals("kept", reopened.getSessionScope(userId).userStorage.database.metadataDAO.valueByKey("test"))
+            } finally {
+                reopened.shutdown()
+            }
+        } finally {
+            logic.shutdown()
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun slowShutdownReportsCleanupFailureWithoutCancellingTheCaller() = runTest {
+        val root = Files.createTempDirectory("slow-shutdown").toFile()
+        val userId = UserId("slow-shutdown", "example.com")
+        storeAccount(root, userId)
+        val logic = CoreLogic(root.absolutePath, KaliumConfigs(enableCalling = false, mockedRequests = emptyList()), "shutdown-test")
+        val scope = logic.getSessionScope(userId)
+        val release = CompletableDeferred<Unit>()
+        val worker = scope.launch(start = CoroutineStart.UNDISPATCHED) { withContext(NonCancellable) { release.await() } }
+        try {
+            repeat(2) {
+                val failure = assertFailsWith<IllegalStateException> { logic.shutdown() }
+                assertFalse(failure is CancellationException)
+                // Coroutine stack trace recovery may wrap the original exception on dispatcher changes.
+                assertTrue(generateSequence<Throwable>(failure) { it.cause }.any { it is TimeoutCancellationException })
+            }
+            assertTrue(scope.userStorage.database.isClosed)
+        } finally {
+            release.complete(Unit)
+            worker.join()
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun shutdownBeforeFirstUseDoesNotCreateSessionProvider() = runTest {
+        val root = Files.createTempDirectory("unused-core").toFile()
+        try {
+            val logic = CoreLogic(root.absolutePath, KaliumConfigs(enableCalling = false), "kalium-shutdown-test")
+            logic.shutdown()
+            assertFalse(logic.userSessionScopeProvider.isInitialized())
+            assertFailsWith<IllegalStateException> { logic.getSessionScope(UserId("unused", "example.com")) }
+            assertFalse(logic.userSessionScopeProvider.isInitialized())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
     private suspend fun storeAccount(root: File, userId: UserId) {
         val database = globalDatabaseProvider(
             platformDatabaseData = PlatformDatabaseData(StorageData.FileBacked(File(root, "global-storage"))),
@@ -150,6 +303,14 @@ class UserSessionScopeProviderLogoutTest {
             database.accountsDAO.insertOrReplace(UserIDEntity(userId.value, userId.domain), null, null, SERVER_CONFIG_ID, false)
         } finally {
             database.close()
+        }
+    }
+
+    private suspend fun UserSessionScope.stopBackgroundWork() {
+        val job = coroutineContext.job
+        while (job.children.any()) {
+            job.cancelChildren()
+            job.children.forEach { it.join() }
         }
     }
 

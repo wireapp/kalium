@@ -257,14 +257,8 @@ internal class JoinExistingMLSConversationsUseCaseImpl(
                 Either.Right(Unit)
             }
 
-            is MLSFailure.MessageRejected -> {
-                if (failure.cause == NetworkFailure.MlsMessageRejectedFailure.StaleMessage) {
-                    enqueueForForegroundRecovery(conversation.id, failure)
-                } else {
-                    kaliumLogger.w(
-                        "Failed to establish mls group for ${conversation.id.toLogString()} due to $failure, skipping.."
-                    )
-                }
+            is MLSFailure -> {
+                enqueueForForegroundRecovery(conversation.id, failure)
                 Either.Right(Unit)
             }
 

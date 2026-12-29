@@ -19,6 +19,7 @@
 
 package com.wire.kalium.logic.feature
 
+import com.wire.kalium.common.logger.kaliumLogger
 import com.wire.kalium.logic.GlobalKaliumScope
 import com.wire.kalium.logic.data.asset.AssetsStorageFolder
 import com.wire.kalium.logic.data.asset.CacheFolder
@@ -39,10 +40,14 @@ import com.wire.kalium.usernetwork.di.UserAuthenticatedNetworkProvider
 import com.wire.kalium.userstorage.di.DatabaseStorageType
 import com.wire.kalium.userstorage.di.PlatformUserStorageProperties
 import com.wire.kalium.userstorage.di.UserStorageProvider
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import java.io.File
+import kotlin.coroutines.cancellation.CancellationException
 
 @Suppress("LongParameterList")
-internal actual open class UserSessionScopeProviderImpl(
+internal open class UserSessionScopeProviderImpl(
     private val authenticationScopeProvider: AuthenticationScopeProvider,
     private val rootPathsProvider: RootPathsProvider,
     private val globalScope: GlobalKaliumScope,
@@ -62,9 +67,33 @@ internal actual open class UserSessionScopeProviderImpl(
     userStorageProvider,
     { userId -> userAuthenticatedNetworkProvider.remove(userId.toApi()) },
     userAgent,
-    onStorageRemoved = { if (!useInMemoryDatabase) it.database.close() }
+    onStorageRemoved = { if (!useInMemoryDatabase) it.database.close() },
+    closeLoggedOut = ::closeCryptoOfLoggedOut
 ),
     UserSessionScopeProvider {
+
+    override fun getOrCreate(userId: UserId): UserSessionScope {
+        if (!useInMemoryDatabase) discardInvalidatedSession(userId)
+        return super<UserSessionScopeProviderCommon>.getOrCreate(userId)
+    }
+
+    override fun get(userId: UserId): UserSessionScope? {
+        if (!useInMemoryDatabase) discardInvalidatedSession(userId)
+        return super<UserSessionScopeProviderCommon>.get(userId)
+    }
+
+    private fun discardInvalidatedSession(userId: UserId) {
+        // Both local caches reference the wiped database. Detach them together before a new scope can open.
+        val (stale, calls) = userScopeStorage.block { scopes ->
+            val scope = scopes[userId] ?: return@block null
+            val database = scope.userStorage.database
+            if (!database.isClosed && !database.isWiping) return@block null
+            scopes.remove(userId)
+            scope to globalCallManager.detachCallManager(userId)
+        } ?: return
+        stale.cancel()
+        if (calls != null) globalScope.launch(start = CoroutineStart.UNDISPATCHED) { calls.cancelJobs() }
+    }
 
     override fun create(userId: UserId): UserSessionScope {
         val rootAccountPath = rootPathsProvider.rootAccountPath(userId)
@@ -99,5 +128,17 @@ internal actual open class UserSessionScopeProviderImpl(
             userAgent,
             syncShutdownCoordinator,
         )
+    }
+}
+
+@Suppress("TooGenericExceptionCaught")
+private suspend fun closeCryptoOfLoggedOut(scope: UserSessionScope) {
+    try {
+        scope.closeCryptoClients()
+    } catch (cancellation: CancellationException) {
+        throw cancellation
+    } catch (failure: Exception) {
+        // The account is logged out either way; only its native resources stay behind.
+        kaliumLogger.w("Could not close the crypto clients of a logged out session", failure)
     }
 }

@@ -30,7 +30,6 @@ import com.wire.kalium.logic.data.auth.verification.SecondFactorVerificationRepo
 import com.wire.kalium.logic.data.client.Client
 import com.wire.kalium.logic.data.client.ClientCapability
 import com.wire.kalium.logic.data.client.ClientRepository
-import com.wire.kalium.logic.data.client.ClientType
 import com.wire.kalium.logic.data.client.RegisterClientParameters
 import com.wire.kalium.logic.data.prekey.PreKeyRepository
 import com.wire.kalium.logic.data.session.SessionRepository
@@ -110,20 +109,11 @@ internal class RegisterClientUseCaseImpl @OptIn(DelicateKaliumApi::class) intern
     @OptIn(DelicateKaliumApi::class)
     override suspend operator fun invoke(
         registerClientParam: RegisterClientParam
-    ): RegisterClientResult = with(registerClientParam) {
+    ): RegisterClientResult {
         val verificationCode = registerClientParam.secondFactorVerificationCode ?: currentlyStoredVerificationCode()
-        sessionRepository.cookieLabel(selfUserId)
+        return sessionRepository.cookieLabel(selfUserId)
             .flatMap { cookieLabel ->
-                generateProteusPreKeys(
-                    preKeysToSend,
-                    password,
-                    capabilities,
-                    clientType,
-                    model,
-                    cookieLabel,
-                    verificationCode,
-                    modelPostfix,
-                )
+                generateProteusPreKeys(registerClientParam, cookieLabel, verificationCode)
             }.fold({ error ->
                 kaliumLogger.withTextTag(TAG).e("There was an error while registering the client $error")
                 RegisterClientResult.Failure.Generic(error)
@@ -206,31 +196,22 @@ internal class RegisterClientUseCaseImpl @OptIn(DelicateKaliumApi::class) intern
     }
 
     private suspend fun generateProteusPreKeys(
-        preKeysToSend: Int,
-        password: String?,
-        capabilities: List<ClientCapability>?,
-        clientType: ClientType? = null,
-        model: String? = null,
+        param: RegisterClientParam,
         cookieLabel: String?,
-        secondFactorVerificationCode: String? = null,
-        modelPostfix: String?
+        verificationCode: String?,
     ) = withContext(dispatchers.io) {
-        preKeyRepository.generateNewPreKeysAuto(preKeysToSend).flatMap { preKeys ->
-            preKeyRepository.generateNewLastResortKey().flatMap { lastKey ->
-                Either.Right(
-                    RegisterClientParameters(
-                        password = password,
-                        capabilities = capabilities,
-                        preKeys = preKeys,
-                        lastKey = lastKey,
-                        deviceType = null,
-                        label = null,
-                        model = model,
-                        clientType = clientType,
-                        cookieLabel = cookieLabel,
-                        secondFactorVerificationCode = secondFactorVerificationCode,
-                        modelPostfix = modelPostfix
-                    )
+        preKeyRepository.generateNewPreKeysAuto(param.preKeysToSend).flatMap { preKeys ->
+            preKeyRepository.generateNewLastResortKey().map { lastKey ->
+                RegisterClientParameters(
+                    password = param.password,
+                    capabilities = param.capabilities,
+                    preKeys = preKeys,
+                    lastKey = lastKey,
+                    model = param.model,
+                    clientType = param.clientType,
+                    cookieLabel = cookieLabel,
+                    secondFactorVerificationCode = verificationCode,
+                    modelPostfix = param.modelPostfix
                 )
             }
         }

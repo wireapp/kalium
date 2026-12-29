@@ -20,7 +20,9 @@ package com.wire.kalium.logic.feature.user
 
 import com.wire.kalium.logic.data.user.UserAvailabilityStatus
 
-/** Saves a local availability selection and schedules it for delivery. */
+/**
+ * Saves the current user's [UserAvailabilityStatus] locally and schedules it for delivery.
+ */
 public class UpdateSelfAvailabilityStatusUseCase internal constructor(
     private val synchronization: SelfAvailabilityStatusSync,
 ) {

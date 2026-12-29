@@ -107,7 +107,6 @@ internal class OneOnOneResolverImpl(
     private val pendingActionsRepository: PendingActionsRepository,
     private val conversationRepository: ConversationRepository,
     private val mlsConversationRepository: MLSConversationRepository,
-    private val maxConcurrentResolutions: Int = DEFAULT_MAX_CONCURRENT_RESOLUTIONS,
     private val maxThrottleRetries: Int = DEFAULT_MAX_THROTTLE_RETRIES,
     private val throttleRetryDelayMs: Long = DEFAULT_THROTTLE_RETRY_DELAY_MS,
 ) : OneOnOneResolver {
@@ -120,7 +119,7 @@ internal class OneOnOneResolverImpl(
         fetchAllOtherUsersIfNeeded(synchronizeUsers).flatMap {
             val usersWithOneOnOne = userRepository.getUsersWithOneOnOneConversation()
             kaliumLogger.i("Resolving one-on-one protocol for ${usersWithOneOnOne.size} user(s)")
-            usersWithOneOnOne.chunked(maxConcurrentResolutions).foldToEitherWhileRight(Unit) { batch, _ ->
+            usersWithOneOnOne.chunked(DEFAULT_MAX_CONCURRENT_RESOLUTIONS).foldToEitherWhileRight(Unit) { batch, _ ->
                 resolveBatch(transactionContext, batch, allowJoinByExternalCommit)
             }
         }
@@ -204,8 +203,8 @@ internal class OneOnOneResolverImpl(
             }
         }
 
-        failure is MLSFailure.MessageRejected -> {
-            kaliumLogger.e("Resolving one-on-one failed $failure, skipping")
+        failure is MLSFailure -> {
+            enqueueForForegroundRecovery(user.id, failure)
             Either.Right(Unit)
         }
 

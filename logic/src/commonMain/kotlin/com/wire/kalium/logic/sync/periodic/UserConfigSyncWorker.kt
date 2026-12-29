@@ -44,10 +44,7 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
 /**
- *  Worker that is responsible for syncing/refreshing user configurations:
- *  - feature configs
- *  - MLS public keys
- *  - Proteus pre-keys
+ *  Worker that syncs feature configs, MLS public keys, Proteus pre-keys and ACME certificates.
  *
  *  API version is also part of the user config, but it is updated by [UpdateApiVersionsWorker] and not here.
  */

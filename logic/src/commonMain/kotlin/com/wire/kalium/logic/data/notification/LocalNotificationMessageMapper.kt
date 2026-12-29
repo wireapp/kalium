@@ -30,32 +30,12 @@ import com.wire.kalium.logic.data.user.User
 import com.wire.kalium.persistence.dao.conversation.ConversationEntity
 import com.wire.kalium.persistence.dao.message.NotificationMessageEntity
 
-internal interface LocalNotificationMessageMapper {
-    fun fromPublicUserToLocalNotificationMessageAuthor(author: OtherUser?): LocalNotificationMessageAuthor
-    fun fromConnectionToLocalNotificationConversation(connection: ConversationDetails.Connection): LocalNotification
-    fun fromConversationEventToLocalNotification(
-        conversationEvent: Event.Conversation,
-        conversation: Conversation,
-        author: User?
-    ): LocalNotification
+internal class LocalNotificationMessageMapper {
 
-    fun fromMessageToMessageDeletedLocalNotification(message: Message): LocalNotification
-    fun fromMessageToMessageEditedLocalNotification(message: Message, messageContent: MessageContent.TextEdited): LocalNotification
-    fun fromMessageToMessageEditedLocalNotification(message: Message, messageContent: MessageContent.MultipartEdited): LocalNotification
-    fun toConversationSeen(conversationId: ConversationId): LocalNotification
-    fun fromEntitiesToLocalNotifications(
-        list: List<NotificationMessageEntity>,
-        messageSizePerConversation: Int,
-        mapMessage: (NotificationMessageEntity) -> LocalNotificationMessage?
-    ): List<LocalNotification.Conversation>
-}
-
-internal class LocalNotificationMessageMapperImpl : LocalNotificationMessageMapper {
-
-    override fun fromPublicUserToLocalNotificationMessageAuthor(author: OtherUser?) =
+    private fun fromPublicUserToLocalNotificationMessageAuthor(author: OtherUser?) =
         LocalNotificationMessageAuthor(author?.name ?: "", null)
 
-    override fun fromConnectionToLocalNotificationConversation(connection: ConversationDetails.Connection): LocalNotification {
+    fun fromConnectionToLocalNotificationConversation(connection: ConversationDetails.Connection): LocalNotification {
         val author = fromPublicUserToLocalNotificationMessageAuthor(connection.otherUser)
         val message = LocalNotificationMessage.ConnectionRequest(
             "",
@@ -72,41 +52,35 @@ internal class LocalNotificationMessageMapperImpl : LocalNotificationMessageMapp
         )
     }
 
-    override fun fromConversationEventToLocalNotification(
-        conversationEvent: Event.Conversation,
+    fun fromConversationEventToLocalNotification(
+        conversationEvent: Event.Conversation.DeletedConversation,
         conversation: Conversation,
         author: User?
     ): LocalNotification {
-        return when (conversationEvent) {
-            is Event.Conversation.DeletedConversation -> {
-                val notificationMessage = LocalNotificationMessage.ConversationDeleted(
-                    messageId = "",
-                    author = LocalNotificationMessageAuthor(author?.name ?: "", null),
-                    time = conversationEvent.dateTime
-                )
-                LocalNotification.Conversation(
-                    id = conversation.id,
-                    conversationName = conversation.name ?: "",
-                    messages = listOf(notificationMessage),
-                    isOneToOneConversation = false
-                )
-            }
-
-            else -> throw IllegalArgumentException("This event is not supported yet as a onetime notification")
-        }
+        val notificationMessage = LocalNotificationMessage.ConversationDeleted(
+            messageId = "",
+            author = LocalNotificationMessageAuthor(author?.name ?: "", null),
+            time = conversationEvent.dateTime
+        )
+        return LocalNotification.Conversation(
+            id = conversation.id,
+            conversationName = conversation.name ?: "",
+            messages = listOf(notificationMessage),
+            isOneToOneConversation = false
+        )
     }
 
-    override fun toConversationSeen(conversationId: ConversationId): LocalNotification =
+    fun toConversationSeen(conversationId: ConversationId): LocalNotification =
         LocalNotification.ConversationSeen(conversationId = conversationId)
 
-    override fun fromMessageToMessageDeletedLocalNotification(message: Message): LocalNotification =
+    fun fromMessageToMessageDeletedLocalNotification(message: Message): LocalNotification =
         LocalNotification.UpdateMessage(
             message.conversationId,
             message.id,
             LocalNotificationUpdateMessageAction.Delete
         )
 
-    override fun fromMessageToMessageEditedLocalNotification(
+    fun fromMessageToMessageEditedLocalNotification(
         message: Message,
         messageContent: MessageContent.TextEdited
     ): LocalNotification =
@@ -116,7 +90,7 @@ internal class LocalNotificationMessageMapperImpl : LocalNotificationMessageMapp
             LocalNotificationUpdateMessageAction.Edit(messageContent.newContent, message.id)
         )
 
-    override fun fromMessageToMessageEditedLocalNotification(
+    fun fromMessageToMessageEditedLocalNotification(
         message: Message,
         messageContent: MessageContent.MultipartEdited
     ): LocalNotification =
@@ -126,7 +100,7 @@ internal class LocalNotificationMessageMapperImpl : LocalNotificationMessageMapp
             LocalNotificationUpdateMessageAction.Edit(messageContent.newTextContent ?: "", message.id)
         )
 
-    override fun fromEntitiesToLocalNotifications(
+    fun fromEntitiesToLocalNotifications(
         list: List<NotificationMessageEntity>,
         messageSizePerConversation: Int,
         mapMessage: (NotificationMessageEntity) -> LocalNotificationMessage?

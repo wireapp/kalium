@@ -22,11 +22,8 @@ import com.wire.kalium.logic.data.client.ClientType
 
 /**
  * The required data needed to register a client
- * password
- * capabilities :Hints provided by the client for the backend so it can behave in a backwards-compatible way.
- * ex : legalHoldConsent
- * preKeysToSend : the initial public keys to start a conversation with another client
- * @see [RegisterClientParam]
+ *
+ * @param capabilities Hints for the backend so it can behave in a backwards-compatible way, for example legalHoldConsent.
  */
 public data class RegisterClientParam(
     val password: String?,

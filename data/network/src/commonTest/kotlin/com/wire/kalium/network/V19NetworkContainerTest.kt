@@ -81,8 +81,7 @@ class V19NetworkContainerTest {
             sessionManager = manager,
             selfUserId = UserId("self", "wire.com"),
             userAgent = "test",
-            certificatePinning = emptyMap(),
-            mockEngine = engine,
+            httpEngineConfig = HttpEngineConfig(emptyMap(), mockEngine = { engine }),
             mockWebSocketSession = null,
             kaliumLogger = kaliumLogger,
         )

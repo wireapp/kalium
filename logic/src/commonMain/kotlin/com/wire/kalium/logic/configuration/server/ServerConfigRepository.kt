@@ -28,7 +28,6 @@ import com.wire.kalium.common.functional.map
 import com.wire.kalium.logic.data.id.toDao
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.di.MapperProvider
-import com.wire.kalium.network.api.base.authenticated.UpgradePersonalToTeamApi.Companion.MIN_API_VERSION
 import com.wire.kalium.network.api.base.unbound.versioning.VersionApi
 import com.wire.kalium.persistence.daokaliumdb.ServerConfigurationDAO
 import com.wire.kalium.util.KaliumDispatcher
@@ -36,29 +35,19 @@ import com.wire.kalium.util.KaliumDispatcherImpl
 import kotlinx.coroutines.withContext
 
 internal interface ServerConfigRepository {
-    val minimumApiVersionForPersonalToTeamAccountMigration: Int
-
     suspend fun getOrFetchMetadata(serverLinks: ServerConfig.Links): Either<CoreFailure, ServerConfig>
     suspend fun storeConfig(links: ServerConfig.Links, metadata: ServerConfig.MetaData): Either<StorageFailure, ServerConfig>
 
     /**
      * calculate the app/server common api version for a new non stored config and store it locally if the version is valid
-     * can return a ServerConfigFailure in case of an invalid version
-     * @param links
      * @return ServerConfigFailure in case of an invalid version
      * @return NetworkFailure in case of remote communication error
      * @return StorageFailure in case of DB errors when storing configuration
      */
     suspend fun fetchApiVersionAndStore(links: ServerConfig.Links): Either<CoreFailure, ServerConfig>
 
-    /**
-     * update the api version and federation status of a locally stored config
-     */
     suspend fun updateConfigMetaData(serverConfig: ServerConfig): Either<CoreFailure, Unit>
 
-    /**
-     * Return the server links and metadata for the given userId
-     */
     suspend fun configForUser(userId: UserId): Either<StorageFailure, ServerConfig>
     suspend fun commonApiVersion(domain: String): Either<CoreFailure, Int>
     suspend fun getTeamUrlForUser(userId: UserId): String?
@@ -75,8 +64,6 @@ internal class ServerConfigDataSource(
     serverConfigurationDAO = serverConfigurationDAO,
     serverConfigMapper = serverConfigMapper
 ) {
-
-    override val minimumApiVersionForPersonalToTeamAccountMigration = MIN_API_VERSION
 
     override suspend fun getOrFetchMetadata(serverLinks: ServerConfig.Links): Either<CoreFailure, ServerConfig> =
         wrapStorageRequest { serverConfigurationDAO.configByLinks(serverConfigMapper.toEntity(serverLinks)) }.fold({

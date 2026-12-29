@@ -189,7 +189,6 @@ import com.wire.kalium.logic.data.notification.PushTokenDataSource
 import com.wire.kalium.logic.data.notification.PushTokenRepository
 import com.wire.kalium.logic.data.prekey.PreKeyDataSource
 import com.wire.kalium.logic.data.prekey.PreKeyRepository
-import com.wire.kalium.logic.data.properties.ConversationFoldersPropertyDataSource
 import com.wire.kalium.logic.data.properties.LinkPreviewsPropertyDataSource
 import com.wire.kalium.logic.data.properties.ReadReceiptsPropertyDataSource
 import com.wire.kalium.logic.data.properties.ScreenshotCensoringPropertyDataSource
@@ -385,8 +384,6 @@ import com.wire.kalium.logic.feature.selfDeletingMessages.PersistNewSelfDeletion
 import com.wire.kalium.logic.feature.selfDeletingMessages.PersistNewSelfDeletionTimerUseCaseImpl
 import com.wire.kalium.logic.feature.server.GetTeamUrlUseCase
 import com.wire.kalium.logic.feature.service.ServiceScope
-import com.wire.kalium.logic.feature.session.GetProxyCredentialsUseCase
-import com.wire.kalium.logic.feature.session.GetProxyCredentialsUseCaseImpl
 import com.wire.kalium.logic.feature.session.UpgradeCurrentSessionUseCaseImpl
 import com.wire.kalium.logic.feature.session.token.AccessTokenRefresher
 import com.wire.kalium.logic.feature.session.token.AccessTokenRefresherFactory
@@ -468,7 +465,7 @@ import com.wire.kalium.logic.sync.SyncShutdownCoordinator
 import com.wire.kalium.logic.sync.SyncStateObserver
 import com.wire.kalium.logic.sync.SyncStateObserverImpl
 import com.wire.kalium.logic.sync.UserSessionWorkScheduler
-import com.wire.kalium.logic.sync.incremental.EventBatchProcessor
+import com.wire.kalium.logic.sync.incremental.EventBatchProcessorImpl
 import com.wire.kalium.logic.sync.incremental.EventGatherer
 import com.wire.kalium.logic.sync.incremental.EventGathererImpl
 import com.wire.kalium.logic.sync.incremental.EventProcessor
@@ -607,7 +604,6 @@ import com.wire.kalium.network.NetworkState
 import com.wire.kalium.network.NetworkStateObserver
 import com.wire.kalium.network.networkContainer.AuthenticatedNetworkContainer
 import com.wire.kalium.network.session.SessionManager
-import com.wire.kalium.network.utils.MockUnboundNetworkClient
 import com.wire.kalium.persistence.client.ClientRegistrationStorage
 import com.wire.kalium.persistence.client.ClientRegistrationStorageImpl
 import com.wire.kalium.persistence.dao.message.NotificationMessageKey
@@ -800,11 +796,9 @@ public class UserSessionScope internal constructor(
                     sessionManager = sessionManager,
                     selfUserId = UserIdDTO(userId.value, userId.domain),
                     userAgent = userAgent,
-                    certificatePinning = kaliumConfigs.certPinningConfig,
-                    mockEngine = kaliumConfigs.mockedRequests?.let { MockUnboundNetworkClient.createMockEngine(it) },
+                    httpEngineConfig = globalScope.httpEngineConfig,
                     mockWebSocketSession = kaliumConfigs.mockedWebSocket?.session,
                     kaliumLogger = userScopedLogger,
-                    httpTrafficObserver = kaliumConfigs.httpTrafficObserver,
                     wireClientInfo = kaliumConfigs.wireClientInfo,
                 )
             )
@@ -841,7 +835,6 @@ public class UserSessionScope internal constructor(
             linkPreviews = LinkPreviewsPropertyDataSource(authenticatedNetworkContainer.propertiesApi, userConfigRepository),
             screenshotCensoring = ScreenshotCensoringPropertyDataSource(authenticatedNetworkContainer.propertiesApi, userConfigRepository),
             userPropertiesSync = UserPropertiesSyncDataSource(authenticatedNetworkContainer.propertiesApi, userConfigRepository),
-            conversationFolders = ConversationFoldersPropertyDataSource(authenticatedNetworkContainer.propertiesApi, userId),
         )
 
     private val keyPackageLimitsProvider: KeyPackageLimitsProvider
@@ -936,10 +929,18 @@ public class UserSessionScope internal constructor(
 
     internal suspend fun closeAccountResources() {
         stopAccountWork()
-        if (proteusClientProviderDelegate.isInitialized()) proteusClientProviderDelegate.value.close()
-        if (mlsClientProviderDelegate.isInitialized()) mlsClientProviderDelegate.value.close()
+        closeCryptoClients()
         authenticatedNetworkContainer.close()
         userStorage.database.close()
+    }
+
+    /**
+     * CoreCrypto keeps the scope that observes its epochs reachable until it is closed, so a scope that is only
+     * cancelled is never freed. Call after [stopAccountWork].
+     */
+    internal suspend fun closeCryptoClients() {
+        if (proteusClientProviderDelegate.isInitialized()) proteusClientProviderDelegate.value.close()
+        if (mlsClientProviderDelegate.isInitialized()) mlsClientProviderDelegate.value.close()
     }
 
     private val mlsMutex: Mutex = Mutex()
@@ -1002,7 +1003,6 @@ public class UserSessionScope internal constructor(
             userStorage.database.messageDraftDAO,
             userStorage.database.clientDAO,
             authenticatedNetworkContainer.clientApi,
-            userStorage.database.conversationMetaDataDAO,
         )
 
     private val conversationMetaDataRepository: ConversationMetaDataRepository
@@ -1094,6 +1094,7 @@ public class UserSessionScope internal constructor(
             ),
             observeSyncState = observeSyncState,
             legalHoldSystemMessagesHandler = legalHoldSystemMessagesHandler,
+            sessionScope = this,
         )
     }
 
@@ -1639,7 +1640,7 @@ public class UserSessionScope internal constructor(
     internal fun createIncrementalSyncWorker(eventGatherer: EventGatherer = this.eventGatherer): IncrementalSyncWorker =
         IncrementalSyncWorkerImpl(
             eventGatherer,
-            batchProcessor = EventBatchProcessor.standard(
+            batchProcessor = EventBatchProcessorImpl(
                 eventProcessor = eventProcessor,
                 transactionProvider = cryptoTransactionProvider,
                 databaseBuilder = userStorage.database,
@@ -1755,7 +1756,8 @@ public class UserSessionScope internal constructor(
         lazy { clientRepository },
         lazy { client.refillKeyPackages },
         lazy { client.mlsKeyPackageCountUseCase },
-        lazy { users.timestampKeyRepository }
+        lazy { users.timestampKeyRepository },
+        this,
     )
 
     internal val keyingMaterialsManager: KeyingMaterialsManager
@@ -1833,7 +1835,6 @@ public class UserSessionScope internal constructor(
             userId = userId,
             callRepository = callRepository,
             currentClientIdProvider = clientIdProvider,
-            conversationRepository = conversationRepository,
             userConfigRepository = userConfigRepository,
             selfConversationIdProvider = selfConversationIdProvider,
             messageSender = messages.messageSender,
@@ -2073,12 +2074,13 @@ public class UserSessionScope internal constructor(
 
     private val newConversationHandler: NewConversationEventHandler
         get() = NewConversationEventHandlerImpl(
-            conversationRepository,
-            userRepository,
-            selfTeamId,
-            newGroupConversationSystemMessagesCreator,
-            oneOnOneResolver,
-            persistConversationUseCase
+            conversationRepository = conversationRepository,
+            userRepository = userRepository,
+            selfTeamIdProvider = selfTeamId,
+            newGroupConversationSystemMessagesCreator = newGroupConversationSystemMessagesCreator,
+            pendingActionsRepository = pendingActionsRepository,
+            resolvePendingOneOnOnes = { pendingOneOnOneResolutionRequests.trySend(Unit) },
+            persistConversation = persistConversationUseCase
         )
     private val deletedConversationHandler: DeletedConversationEventHandler
         get() = DeletedConversationEventHandlerImpl(
@@ -2446,7 +2448,6 @@ public class UserSessionScope internal constructor(
             clientIdProvider,
             userStorage.database.prekeyDAO,
             userStorage.database.clientDAO,
-            userStorage.database.metadataDAO,
         )
     private val certificateRevocationListRepository: CertificateRevocationListRepository
         get() = CertificateRevocationListRepositoryDataSource(
@@ -2536,10 +2537,7 @@ public class UserSessionScope internal constructor(
         get() = ProtoContentMapperImpl(selfUserId = userId)
 
     private val oneOnOneProtocolSelector: OneOnOneProtocolSelector
-        get() = OneOnOneProtocolSelectorImpl(
-            userRepository,
-            userConfigRepository
-        )
+        get() = OneOnOneProtocolSelectorImpl(userRepository)
 
     private val acmeCertificatesSyncUseCase: ACMECertificatesSyncUseCase by lazy {
         ACMECertificatesSyncUseCaseImpl(
@@ -3031,7 +3029,6 @@ public class UserSessionScope internal constructor(
             currentClientIdProvider = clientIdProvider,
             userConfigRepository = userConfigRepository,
             getCallConversationType = getCallConversationType,
-            conversationClientsInCallUpdater = conversationClientsInCallUpdater,
             kaliumConfigs = kaliumConfigs,
             inCallReactionsRepository = inCallReactionsRepository,
             callModerationActionsRepository = callModerationActionsRepository,
@@ -3099,8 +3096,7 @@ public class UserSessionScope internal constructor(
     public val migrateFromPersonalToTeam: MigrateFromPersonalToTeamUseCase
         get() = MigrateFromPersonalToTeamUseCaseImpl(userId, userRepository, syncContacts, invalidateTeamId)
 
-    internal val getProxyCredentials: GetProxyCredentialsUseCase
-        get() = GetProxyCredentialsUseCaseImpl(sessionManager)
+    internal fun proxyCredentials() = sessionManager.getProxyCredentials()
 
     private fun createPushTokenUpdater() = PushTokenUpdater(
         clientRepository,

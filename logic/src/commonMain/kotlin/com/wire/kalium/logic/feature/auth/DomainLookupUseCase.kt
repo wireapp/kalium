@@ -30,7 +30,6 @@ import com.wire.kalium.common.functional.fold
  * if the domain is not found then it will return a failure.
  * @param email the email to lookup
  */
-// todo(interface). extract interface for use case
 public class DomainLookupUseCase internal constructor(
     private val customServerConfigRepository: CustomServerConfigRepository,
     private val ssoLoginRepository: SSOLoginRepository
@@ -42,7 +41,7 @@ public class DomainLookupUseCase internal constructor(
         }
 
         return ssoLoginRepository.domainLookup(domain).flatMap {
-            customServerConfigRepository.fetchRemoteConfig(it.configJsonUrl)
+            customServerConfigRepository.fetchRemoteConfig(it)
         }.fold(Result::Failure, Result::Success)
     }
 

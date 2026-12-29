@@ -23,11 +23,7 @@ import com.wire.kalium.common.error.wrapApiRequest
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.functional.flatMap
 import com.wire.kalium.common.functional.fold
-import com.wire.kalium.common.functional.map
 import com.wire.kalium.logic.configuration.UserConfigRepository
-import com.wire.kalium.logic.data.conversation.FolderWithConversations
-import com.wire.kalium.logic.data.conversation.folders.toFolder
-import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.network.api.authenticated.properties.PropertyKey
 import com.wire.kalium.network.api.base.authenticated.properties.PropertiesApi
 import kotlinx.coroutines.flow.Flow
@@ -67,17 +63,12 @@ internal interface UserPropertiesSyncRepository {
     suspend fun syncPropertiesStatuses(): Either<CoreFailure, Unit>
 }
 
-internal interface ConversationFoldersPropertyRepository {
-    suspend fun getConversationFolders(): Either<CoreFailure, List<FolderWithConversations>>
-}
-
 internal interface UserPropertyRepository :
     ReadReceiptsPropertyRepository,
     TypingIndicatorPropertyRepository,
     LinkPreviewsPropertyRepository,
     ScreenshotCensoringPropertyRepository,
-    UserPropertiesSyncRepository,
-    ConversationFoldersPropertyRepository
+    UserPropertiesSyncRepository
 
 internal class UserPropertyDataSource(
     readReceipts: ReadReceiptsPropertyRepository,
@@ -85,14 +76,12 @@ internal class UserPropertyDataSource(
     linkPreviews: LinkPreviewsPropertyRepository,
     screenshotCensoring: ScreenshotCensoringPropertyRepository,
     userPropertiesSync: UserPropertiesSyncRepository,
-    conversationFolders: ConversationFoldersPropertyRepository,
 ) : UserPropertyRepository,
     ReadReceiptsPropertyRepository by readReceipts,
     TypingIndicatorPropertyRepository by typingIndicator,
     LinkPreviewsPropertyRepository by linkPreviews,
     ScreenshotCensoringPropertyRepository by screenshotCensoring,
-    UserPropertiesSyncRepository by userPropertiesSync,
-    ConversationFoldersPropertyRepository by conversationFolders
+    UserPropertiesSyncRepository by userPropertiesSync
 
 internal class ReadReceiptsPropertyDataSource(
     private val propertiesApi: PropertiesApi,
@@ -208,18 +197,6 @@ internal class UserPropertiesSyncDataSource(
                 .flatMap { userConfigRepository.setLinkPreviewsStatus(linkPreviewsEnabled) }
                 .flatMap { userConfigRepository.setScreenshotCensoringConfig(screenshotCensoringEnabled) }
         }
-}
-
-internal class ConversationFoldersPropertyDataSource(
-    private val propertiesApi: PropertiesApi,
-    private val selfUserId: UserId,
-) : ConversationFoldersPropertyRepository {
-
-    override suspend fun getConversationFolders(): Either<CoreFailure, List<FolderWithConversations>> = wrapApiRequest {
-        propertiesApi.getLabels()
-    }.map { labelListResponse ->
-        labelListResponse.labels.map { label -> label.toFolder(selfUserId.domain) }
-    }
 }
 
 private fun JsonObject.findIntValue(propertyKey: PropertyKey): Int? = this[propertyKey.key].toIntOrNull()

@@ -47,16 +47,11 @@ internal class RecoverPendingOneOnOneResolutionsUseCaseImpl(
         val pendingUserIds = pendingActionsRepository.getPendingOneOnOneResolutions()
         if (pendingUserIds.isEmpty()) return
 
-        val successfulRecoveries = transactionProvider.transaction("recoverPendingOneOnOneResolutions") { transactionContext ->
+        transactionProvider.transaction("recoverPendingOneOnOneResolutions") { transactionContext ->
             Either.Right(recoverPendingUsers(transactionContext, pendingUserIds))
-        }
-
-        when (successfulRecoveries) {
-            is Either.Left -> Unit
-            is Either.Right -> {
-                if (successfulRecoveries.value.isNotEmpty()) {
-                    pendingActionsRepository.acknowledgePendingOneOnOneResolutions(successfulRecoveries.value)
-                }
+        }.onSuccess { recoveredUserIds ->
+            if (recoveredUserIds.isNotEmpty()) {
+                pendingActionsRepository.acknowledgePendingOneOnOneResolutions(recoveredUserIds)
             }
         }
     }

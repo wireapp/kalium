@@ -26,7 +26,6 @@ import com.wire.kalium.logic.data.id.ConversationId
  * This use case is responsible for updating and caching the video state of a call.
  * @see [VideoState]
  */
-// todo(interface). extract interface for use case
 public class UpdateVideoStateUseCase internal constructor(
     private val callRepository: CallRepository
 ) {

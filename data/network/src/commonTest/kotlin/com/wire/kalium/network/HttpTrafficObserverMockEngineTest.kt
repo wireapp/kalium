@@ -56,8 +56,8 @@ class HttpTrafficObserverMockEngineTest {
                 }
                 val authenticated = AuthenticatedNetworkContainer.create(
                     manager, selfUserId = UserId("self", "wire.com"), userAgent = "test",
-                    certificatePinning = emptyMap(), mockEngine = engine, mockWebSocketSession = null,
-                    kaliumLogger = kaliumLogger, httpTrafficObserver = observer,
+                    httpEngineConfig = HttpEngineConfig(emptyMap(), observer, mockEngine = { engine }), mockWebSocketSession = null,
+                    kaliumLogger = kaliumLogger,
                 )
                 try {
                     assertSame(engine, authenticated.cellsHttpClient.engine)
@@ -66,7 +66,9 @@ class HttpTrafficObserverMockEngineTest {
                     authenticated.close()
                 }
                 assertTrue(engine.coroutineContext.job.isActive)
-                val unauthenticated = UnauthenticatedNetworkContainer.create(config, null, "test", false, emptyMap(), engine, observer)
+                val unauthenticated = UnauthenticatedNetworkContainer.create(
+                    config, null, "test", false, HttpEngineConfig(emptyMap(), observer, mockEngine = { engine })
+                )
                 val client = (unauthenticated as UnauthenticatedNetworkClientProvider).unauthenticatedNetworkClient.httpClient
                 try {
                     assertSame(engine, client.engine)
@@ -75,7 +77,9 @@ class HttpTrafficObserverMockEngineTest {
                     client.close()
                 }
             }
-            val unbound = UnboundNetworkContainerCommon("test", false, emptyMap(), engine, false, observer)
+            val unbound = UnboundNetworkContainerCommon(
+                "test", false, HttpEngineConfig(emptyMap(), observer, mockEngine = { engine }), false
+            )
             try {
                 assertSame(engine, unbound.cellsClient.engine)
                 assertEquals("mock response", unbound.cellsClient.get("https://wire.com/test").bodyAsText())

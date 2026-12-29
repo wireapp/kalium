@@ -311,7 +311,6 @@ public class UserScope internal constructor(
     public val isPersonalToTeamAccountSupportedByBackend: CanMigrateFromPersonalToTeamUseCase by lazy {
         CanMigrateFromPersonalToTeamUseCaseImpl(
             sessionManager = sessionManager,
-            serverConfigRepository = serverConfigRepository,
             selfTeamIdProvider = selfTeamIdProvider
         )
     }

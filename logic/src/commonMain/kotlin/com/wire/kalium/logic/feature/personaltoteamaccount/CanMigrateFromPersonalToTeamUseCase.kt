@@ -20,9 +20,9 @@
 
 package com.wire.kalium.logic.feature.personaltoteamaccount
 
-import com.wire.kalium.logic.configuration.server.ServerConfigRepository
 import com.wire.kalium.logic.data.id.SelfTeamIdProvider
 import com.wire.kalium.common.functional.fold
+import com.wire.kalium.network.api.base.authenticated.UpgradePersonalToTeamApi
 import com.wire.kalium.network.session.SessionManager
 
 /**
@@ -35,15 +35,13 @@ public interface CanMigrateFromPersonalToTeamUseCase {
 
 internal class CanMigrateFromPersonalToTeamUseCaseImpl(
     val sessionManager: SessionManager,
-    val serverConfigRepository: ServerConfigRepository,
     val selfTeamIdProvider: SelfTeamIdProvider
 ) : CanMigrateFromPersonalToTeamUseCase {
     override suspend fun invoke(): Boolean {
         val commonApiVersion = sessionManager.serverConfig().metaData.commonApiVersion.version
-        val minApi = serverConfigRepository.minimumApiVersionForPersonalToTeamAccountMigration
         return selfTeamIdProvider().fold(
             { false },
-            { teamId -> teamId == null && commonApiVersion >= minApi }
+            { teamId -> teamId == null && commonApiVersion >= UpgradePersonalToTeamApi.MIN_API_VERSION }
         )
     }
 }

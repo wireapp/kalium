@@ -150,9 +150,9 @@ internal class RecoverPendingMLSGroupJoinsUseCaseImpl(
             }
         }
     }
+}
 
-    private fun Conversation.isMLSEstablished(): Boolean {
-        val mlsProtocol = protocol as? Conversation.ProtocolInfo.MLSCapable
-        return mlsProtocol?.groupState == Conversation.ProtocolInfo.MLSCapable.GroupState.ESTABLISHED
-    }
+internal fun Conversation.isMLSEstablished(): Boolean {
+    val mlsProtocol = protocol as? Conversation.ProtocolInfo.MLSCapable
+    return mlsProtocol?.groupState == Conversation.ProtocolInfo.MLSCapable.GroupState.ESTABLISHED
 }

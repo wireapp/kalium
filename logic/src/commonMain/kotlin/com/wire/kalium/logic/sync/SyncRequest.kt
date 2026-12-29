@@ -26,17 +26,12 @@ public interface SyncRequest {
     /**
      * Suspends execution until the specified [syncState] is reached or a failure occurs.
      *
-     * @see
      * @param syncState The desired [SyncState] to wait for.
      * @return [SyncRequestResult] that it's either a [SyncRequestResult.Failure] if [SyncState.Failed] is encountered,
      * or [SyncRequestResult.Success] if the specified [syncState] is reached.
      */
     public suspend fun waitUntilOrFailure(syncState: SyncState): SyncRequestResult
 
-    /**
-     * Shortcut for [waitUntilOrFailure] with Live state.
-     * @see waitUntilOrFailure
-     */
     public suspend fun waitUntilLiveOrFailure(): SyncRequestResult
 
     /**

@@ -19,13 +19,18 @@
 package com.wire.kalium.logger
 
 private const val START_INDEX = 0
-private const val END_INDEX_ID = 7
 private const val END_INDEX_DOMAIN = 3
 private const val END_INDEX_URL_PATH = 3
 
+/** IDs are logged as their first [ID_HINT_LENGTH] characters, then `***`. */
+const val ID_HINT_LENGTH = 7
+
+/** Matches a UUID in its canonical hyphenated form. */
+val UUID_REGEX = Regex("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
+
 fun String.obfuscateId(): String {
-    return if (this.length >= END_INDEX_ID) {
-        this.substring(START_INDEX, END_INDEX_ID) + "***"
+    return if (this.length >= ID_HINT_LENGTH) {
+        this.substring(START_INDEX, ID_HINT_LENGTH) + "***"
     } else {
         this
     }

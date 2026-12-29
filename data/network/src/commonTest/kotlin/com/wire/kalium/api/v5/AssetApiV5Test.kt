@@ -18,7 +18,11 @@
 
 package com.wire.kalium.api.v5
 
+import co.touchlab.kermit.LogWriter
+import co.touchlab.kermit.Severity
 import com.wire.kalium.api.ApiTest
+import com.wire.kalium.logger.KaliumLogLevel
+import com.wire.kalium.logger.KaliumLogger
 import com.wire.kalium.mocks.extensions.toJsonString
 import com.wire.kalium.mocks.mocks.asset.AssetMocks
 import com.wire.kalium.network.AuthenticatedNetworkClient
@@ -38,11 +42,13 @@ import io.ktor.client.engine.mock.toByteArray
 import io.ktor.client.plugins.auth.providers.BearerAuthProvider
 import io.ktor.client.plugins.auth.providers.BearerTokens
 import io.ktor.http.ContentType
+import io.ktor.http.Headers
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import io.ktor.utils.io.ByteReadChannel
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -107,6 +113,79 @@ internal class AssetApiV5Test : ApiTest() {
         val assetIdFallback = assetId.copy(domain = "")
         val response = assetApi.downloadAsset(assetIdFallback.value, assetIdFallback.domain, ASSET_TOKEN, tempFileSink)
         assertIs<NetworkResponse.Success<Unit>>(response)
+    }
+
+    @Test
+    fun givenA401WithAWWWAuthenticateHeader_whenDownloadingAnAsset_thenOnlyTheHeaderPresenceIsLogged() = runTest {
+        val logs = logsOfUnauthorizedDownload(headersOf(HttpHeaders.WWWAuthenticate, "Bearer realm=\"sample-secret-realm\""))
+
+        assertContains(logs, "ASSETS 401: WWW-Authenticate header present=true")
+        assertFalse(logs.any { "sample-secret-realm" in it })
+    }
+
+    @Test
+    fun givenA401WithoutAWWWAuthenticateHeader_whenDownloadingAnAsset_thenTheAbsenceIsLogged() = runTest {
+        val logs = logsOfUnauthorizedDownload(headersOf())
+
+        assertContains(logs, "ASSETS 401: WWW-Authenticate header present=false")
+    }
+
+    @Test
+    fun givenANon401StatusWithAnUnauthorizedBody_whenDownloadingAnAsset_thenTheHeaderValueIsNotLogged() = runTest {
+        val logs = logsOfUnauthorizedDownload(
+            headersOf(HttpHeaders.WWWAuthenticate, "Bearer realm=\"sample-secret-realm\""),
+            HttpStatusCode.Forbidden
+        )
+
+        assertFalse(logs.any { "sample-secret-realm" in it })
+    }
+
+    private suspend fun logsOfUnauthorizedDownload(
+        responseHeaders: Headers,
+        status: HttpStatusCode = HttpStatusCode.Unauthorized
+    ): List<String> {
+        val logs = mutableListOf<String>()
+        val previousLogger = kaliumLogger
+        kaliumLogger = KaliumLogger(
+            config = KaliumLogger.Config(
+                KaliumLogLevel.VERBOSE,
+                listOf(object : LogWriter() {
+                    override fun log(severity: Severity, message: String, tag: String, throwable: Throwable?) {
+                        logs += message
+                    }
+                })
+            ),
+            tag = "AssetApiV5Test"
+        )
+        try {
+            val engine = MockEngine {
+                respond(
+                    """{"code":401,"message":"Unauthorized","label":"unauthorized"}""",
+                    status,
+                    responseHeaders
+                )
+            }
+            val client = AuthenticatedNetworkClient(
+                engine = engine,
+                serverConfigDTO = TEST_SESSION_MANAGER.serverConfig(),
+                bearerAuthProvider = BearerAuthProvider(
+                    refreshTokens = { null },
+                    loadTokens = { BearerTokens("access", "refresh") },
+                    sendWithoutRequestCallback = { true },
+                    realm = null
+                ),
+                kaliumLogger = kaliumLogger
+            )
+            try {
+                val response = AssetApiV5(client, userId).downloadAsset(assetId.value, assetId.domain, ASSET_TOKEN, tempFileSink)
+                assertIs<NetworkResponse.Error>(response)
+            } finally {
+                client.httpClient.close()
+            }
+        } finally {
+            kaliumLogger = previousLogger
+        }
+        return logs
     }
 
     @Test

@@ -16,6 +16,9 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
 
+@file:OptIn(kotlinx.cinterop.BetaInteropApi::class)
+@file:Suppress("NoWildcardImports", "WildcardImport")
+
 package com.wire.kalium.logic.util
 
 import com.wire.kalium.common.functional.Either
@@ -28,6 +31,15 @@ import okio.Sink
 import okio.Source
 import okio.buffer
 import okio.use
+import platform.Foundation.NSPipe
+import platform.Foundation.NSString
+import platform.Foundation.NSTask
+import platform.Foundation.NSURL
+import platform.Foundation.NSUTF8StringEncoding
+import platform.Foundation.create
+// Wildcard needed: fileHandleForReading, readDataToEndOfFile, waitUntilExit are ObjC
+// category extensions that cannot be imported individually in Kotlin/Native.
+import platform.Foundation.*
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -243,8 +255,16 @@ class BackupUtilsTest {
     }
 
     private fun listZipEntries(zipPath: Path): List<String> {
-        val result = execCommand(args = listOf("/usr/bin/unzip", "-Z1", zipPath.toString()))
-        return result.stdout.lines().filter { it.isNotBlank() }
+        val stdout = NSPipe()
+        val task = NSTask()
+        task.executableURL = NSURL.fileURLWithPath("/usr/bin/unzip")
+        task.arguments = listOf("-Z1", zipPath.toString())
+        task.standardOutput = stdout
+        task.standardError = NSPipe()
+        task.launchAndReturnError(null)
+        task.waitUntilExit()
+        val output = stdout.fileHandleForReading.readDataToEndOfFile()
+        return NSString.create(data = output, encoding = NSUTF8StringEncoding)?.toString().orEmpty().lines().filter { it.isNotBlank() }
     }
 
     private fun zip64StoredFixture(fileName: String, content: ByteArray): Source {

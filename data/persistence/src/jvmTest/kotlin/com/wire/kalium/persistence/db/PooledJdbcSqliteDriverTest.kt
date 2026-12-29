@@ -122,19 +122,82 @@ class PooledJdbcSqliteDriverTest {
         val writer = DriverManager.getConnection(databaseUrl)
         PooledJdbcSqliteDriver({ writer }, 0).use { driver ->
             driver.createTable()
-            assertFailsWith<SQLException> {
-                driver.transacter().transaction {
-                    driver.insert("uncommitted")
-                    ProgressHandler.setHandler(writer, 1, object : ProgressHandler() {
-                        override fun progress(): Int = 1
-                    })
-                    rollback()
-                }
-            }
-            assertTrue(writer.isClosed)
+            driver.interruptRollback()
             assertFailsWith<IllegalStateException> { driver.insert("late") }
         }
         databaseDriver(databaseUrl).use { assertEquals(0L, it.count()) }
+    }
+
+    @Test
+    fun failedRollbackReplacesFileWriterWithoutReplayingTheTransaction() {
+        for (wal in listOf(false, true)) {
+            val url = "jdbc:sqlite:${directory.resolve("recovery-$wal.db").absolutePath}"
+            databaseDriver(url) { isWALEnabled = wal }.use { driver ->
+                driver.createTable()
+                driver.insert("committed")
+                assertEquals(1L, driver.count())
+                (driver as PooledJdbcSqliteDriver).interruptRollback()
+                executor.submit { driver.transacter().transaction { driver.insert("next") } }
+                    .get(TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                assertEquals(2L, driver.count())
+            }
+        }
+    }
+
+    @Test
+    fun explicitCreateModeAllowsWalReadsAndWriterRecovery() {
+        val uri = "jdbc:sqlite:file:${directory.resolve("mode.db").absolutePath}?cache=private&mode=rwc"
+        databaseDriver(uri) { isWALEnabled = true }.use { driver ->
+            driver.createTable()
+            driver.insert("kept")
+            assertEquals(1L, driver.count())
+            (driver as PooledJdbcSqliteDriver).interruptRollback()
+            driver.insert("next")
+            assertEquals(2L, driver.count())
+        }
+    }
+
+    @Test
+    fun failedReopenDoesNotCreateAMissingFileOrKeepTheWriterLocked() {
+        databaseDriver(databaseUrl) { isWALEnabled = false }.use { driver ->
+            driver.createTable()
+            (driver as PooledJdbcSqliteDriver).interruptRollback()
+            val file = directory.resolve("test.db")
+            val moved = directory.resolve("moved.db")
+            assertTrue(file.renameTo(moved))
+            assertFailsWith<SQLException> { driver.insert("must fail") }
+            assertTrue(!file.exists())
+            assertTrue(moved.renameTo(file))
+            executor.submit { driver.insert("restored") }.get(TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            assertEquals("restored", driver.singleValue())
+        }
+    }
+
+    @Test
+    fun failedRollbackCannotReplacePrivateOrAttachedDatabases() {
+        for (url in listOf(IN_MEMORY_DATABASE_URL, databaseUrl)) {
+            databaseDriver(url).use { driver ->
+                driver.createTable()
+                if (url == databaseUrl) driver.execute(null, "ATTACH DATABASE ':memory:' AS other", 0)
+                (driver as PooledJdbcSqliteDriver).interruptRollback()
+                assertFailsWith<IllegalStateException> { driver.insert("late") }
+            }
+        }
+    }
+
+    private fun PooledJdbcSqliteDriver.interruptRollback() {
+        val writer = getConnection()
+        closeConnection(writer)
+        assertFailsWith<SQLException> {
+            transacter().transaction {
+                insert("discarded")
+                ProgressHandler.setHandler(writer, 1, object : ProgressHandler() {
+                    override fun progress(): Int = 1
+                })
+                rollback()
+            }
+        }
+        assertTrue(writer.isClosed)
     }
 
     @Test

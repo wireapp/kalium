@@ -30,9 +30,6 @@ internal interface SecondFactorVerificationRepository {
         verifiableAction: VerifiableAction,
     ): Either<NetworkFailure, Unit>
 
-    /**
-     * Stores the verification code in the local storage for the given email address.
-     */
     fun storeVerificationCode(
         email: String,
         verificationCode: String
@@ -46,11 +43,6 @@ internal interface SecondFactorVerificationRepository {
         email: String
     ): String?
 
-    /**
-     * Clears the stored verification code for the given email address.
-     * @see storeVerificationCode
-     * @see getStoredVerificationCode
-     */
     suspend fun clearStoredVerificationCode(
         email: String
     )

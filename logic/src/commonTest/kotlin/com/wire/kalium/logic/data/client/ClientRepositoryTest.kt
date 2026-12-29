@@ -22,7 +22,6 @@ import app.cash.turbine.test
 import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.common.error.NetworkFailure
 import com.wire.kalium.common.functional.Either
-import com.wire.kalium.cryptography.PreKeyCrypto
 import com.wire.kalium.logic.data.client.remote.ClientRemoteRepository
 import com.wire.kalium.logic.data.conversation.ClientId
 import com.wire.kalium.logic.data.id.ConversationId
@@ -38,10 +37,8 @@ import com.wire.kalium.logic.util.shouldSucceed
 import com.wire.kalium.network.api.authenticated.client.ClientDTO
 import com.wire.kalium.network.api.authenticated.client.ClientTypeDTO
 import com.wire.kalium.network.api.authenticated.client.DeviceTypeDTO
-import com.wire.kalium.network.api.authenticated.client.SimpleClientResponse
 import com.wire.kalium.network.api.base.authenticated.client.ClientApi
 import com.wire.kalium.network.api.model.GenericAPIErrorResponse
-import com.wire.kalium.network.api.model.UserId as UserIdDTO
 import com.wire.kalium.network.exceptions.KaliumException
 import com.wire.kalium.network.utils.NetworkResponse
 import com.wire.kalium.persistence.client.ClientRegistrationStorage
@@ -65,7 +62,6 @@ import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
-import kotlin.test.assertSame
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.asFlow
@@ -94,50 +90,6 @@ class ClientRepositoryTest {
 
         verifySuspend(VerifyMode.exactly(1)) {
             arrangement.clientRegistrationStorage.setHasRegisteredMLSClient()
-        }
-    }
-
-    @Test
-    fun givenClientParams_whenRegisteringClient_thenParamsShouldBePassedCorrectly() = runTest {
-
-        val (arrangement, clientRepository) = Arrangement()
-            .withRegisterClient(Either.Right(CLIENT_RESULT))
-            .arrange()
-
-        clientRepository.registerClient(REGISTER_CLIENT_PARAMS)
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.clientRemoteRepository.registerClient(REGISTER_CLIENT_PARAMS)
-        }
-    }
-
-    @Test
-    fun givingRemoteDataSourceFails_whenRegisteringClient_thenTheFailureShouldBePropagated() = runTest {
-        val failure = Either.Left(TEST_FAILURE)
-
-        val (_, clientRepository) = Arrangement()
-            .withRegisterClient(failure)
-            .arrange()
-
-        val result = clientRepository.registerClient(REGISTER_CLIENT_PARAMS)
-
-        result.shouldFail {
-            assertSame(failure.value, it)
-        }
-    }
-
-    @Test
-    fun givenRemoteDataSourceSucceed_whenRegisteringClient_thenTheSuccessShouldBePropagated() = runTest {
-        val clientResult = Either.Right(CLIENT_RESULT)
-
-        val (_, clientRepository) = Arrangement()
-            .withRegisterClient(clientResult)
-            .arrange()
-
-        val result = clientRepository.registerClient(REGISTER_CLIENT_PARAMS)
-
-        result.shouldSucceed {
-            assertSame(clientResult.value, it)
         }
     }
 
@@ -483,23 +435,9 @@ class ClientRepositoryTest {
 
     private companion object {
         val selfUserId = UserId("self-user-id", "domain")
-        const val SECOND_FACTOR_CODE = "123456"
-        val REGISTER_CLIENT_PARAMS = RegisterClientParameters(
-            password = "pass",
-            preKeys = listOf(),
-            lastKey = PreKeyCrypto(2, "2"),
-            deviceType = null,
-            label = null,
-            capabilities = listOf(),
-            clientType = null,
-            model = null,
-            cookieLabel = "cookieLabel",
-            secondFactorVerificationCode = SECOND_FACTOR_CODE,
-        )
         val MLS_PUBLIC_KEY = "public_key".encodeToByteArray()
         val MLS_CIPHER_SUITE = CipherSuite.MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519
         val CLIENT_ID = TestClient.CLIENT_ID
-        val CLIENT_RESULT = TestClient.CLIENT
         val TEST_FAILURE = NetworkFailure.ServerMiscommunication(
             KaliumException.InvalidRequestError(
                 GenericAPIErrorResponse(
@@ -541,24 +479,6 @@ class ClientRepositoryTest {
             }.returns(flowOf(result))
         }
 
-        suspend fun withSuccessfulResponse(expectedResponse: Map<UserIdDTO, List<SimpleClientResponse>>) = apply {
-            everySuspend {
-                clientApi.listClientsOfUsers(any())
-            }.returns(
-                NetworkResponse.Success(expectedResponse, mapOf(), 200)
-            )
-        }
-
-        suspend fun withErrorResponse(kaliumException: KaliumException) = apply {
-            everySuspend {
-                clientApi.listClientsOfUsers(any())
-            }.returns(
-                NetworkResponse.Error(
-                    kaliumException
-                )
-            )
-        }
-
         suspend fun withDeleteClientReportedly(resultL: Either<NetworkFailure, Unit>) = apply {
             everySuspend {
                 clientRemoteRepository.deleteClient(any())
@@ -568,12 +488,6 @@ class ClientRepositoryTest {
         suspend fun witGgetRegisteredClientId(result: String?) = apply {
             everySuspend {
                 clientRegistrationStorage.getRegisteredClientId()
-            }.returns(result)
-        }
-
-        suspend fun withRegisterClient(result: Either<NetworkFailure, Client>) = apply {
-            everySuspend {
-                clientRemoteRepository.registerClient(any())
             }.returns(result)
         }
 

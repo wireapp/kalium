@@ -73,13 +73,11 @@ internal open class AssetApiV5 internal constructor(
             if (httpResponse.status.isSuccess()) {
                 handleAssetContentDownload(httpResponse, tempFileSink)
             } else {
-                interceptUnsuccessfulResponse(httpResponse).also {
-                    if (it.kException is KaliumException.InvalidRequestError &&
-                        it.kException.errorResponse.code == HttpStatusCode.Unauthorized.value
-                    ) {
-                        kaliumLogger.d("""ASSETS 401: "WWWAuthenticate header": "${httpResponse.headers[HttpHeaders.WWWAuthenticate]}"""")
-                    }
+                if (httpResponse.status == HttpStatusCode.Unauthorized) {
+                    val hasChallenge = HttpHeaders.WWWAuthenticate in httpResponse.headers
+                    kaliumLogger.d("ASSETS 401: WWW-Authenticate header present=$hasChallenge")
                 }
+                interceptUnsuccessfulResponse(httpResponse)
             }
         }
     }.getOrElse { unhandledException ->

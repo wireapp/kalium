@@ -19,13 +19,14 @@
 package com.wire.kalium.logic.data.message.receipt
 
 import com.wire.kalium.logic.sync.receiver.handler.toMessageStatus
+import com.wire.kalium.logic.sync.receiver.handler.toReceiptEntity
+import com.wire.kalium.logic.data.connection.ConnectionStatusMapperImpl
 import com.wire.kalium.logic.data.id.QualifiedID
 import com.wire.kalium.logic.data.message.UserSummary
-import com.wire.kalium.logic.data.user.AvailabilityStatusMapper
+import com.wire.kalium.logic.data.user.AvailabilityStatusMapperImpl
 import com.wire.kalium.logic.data.user.ConnectionState
-import com.wire.kalium.logic.data.user.ConnectionStateMapper
 import com.wire.kalium.logic.data.user.UserAvailabilityStatus
-import com.wire.kalium.logic.data.user.type.DomainUserTypeMapper
+import com.wire.kalium.logic.data.user.type.DomainUserTypeMapperImpl
 import com.wire.kalium.logic.data.user.type.UserType
 import com.wire.kalium.logic.data.user.type.UserTypeInfo
 import com.wire.kalium.persistence.dao.ConnectionEntity
@@ -36,78 +37,29 @@ import com.wire.kalium.persistence.dao.message.MessageEntity
 import com.wire.kalium.persistence.dao.receipt.DetailedReceiptEntity
 import com.wire.kalium.persistence.dao.receipt.ReceiptTypeEntity
 import com.wire.kalium.util.DateTimeUtil
-import dev.mokkery.MockMode
-import dev.mokkery.answering.returns
-import dev.mokkery.every
-import dev.mokkery.mock
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlinx.coroutines.test.runTest
 
 class ReceiptsMapperTest {
 
+    private val receiptsMapper = ReceiptsMapperImpl(
+        AvailabilityStatusMapperImpl(), ConnectionStatusMapperImpl(), DomainUserTypeMapperImpl()
+    )
+
     @Test
-    fun givenREADReceiptType_whenMappingToEntity_thenReturnREADReceiptTypeEntity() = runTest {
-        // given
-        val (_, receiptsMapper) = Arrangement().arrange()
-
-        // when
-        val result = receiptsMapper.toTypeEntity(type = ReceiptType.READ)
-
-        // then
-        assertEquals(
-            ReceiptTypeEntity.READ,
-            result
-        )
+    fun givenReceiptType_whenMappingToEntity_thenReturnMatchingReceiptTypeEntity() {
+        assertEquals(ReceiptTypeEntity.READ, ReceiptType.READ.toReceiptEntity())
+        assertEquals(ReceiptTypeEntity.DELIVERY, ReceiptType.DELIVERED.toReceiptEntity())
     }
 
     @Test
-    fun givenDELIVERYReceiptType_whenMappingToEntity_thenReturnDELIVERYReceiptTypeEntity() = runTest {
-        // given
-        val (_, receiptsMapper) = Arrangement().arrange()
-
-        // when
-        val result = receiptsMapper.toTypeEntity(type = ReceiptType.DELIVERED)
-
-        // then
-        assertEquals(
-            ReceiptTypeEntity.DELIVERY,
-            result
-        )
+    fun givenReceiptTypeEntity_whenMappingFromEntity_thenReturnMatchingReceiptType() {
+        assertEquals(ReceiptType.READ, receiptsMapper.fromTypeEntity(type = ReceiptTypeEntity.READ))
+        assertEquals(ReceiptType.DELIVERED, receiptsMapper.fromTypeEntity(type = ReceiptTypeEntity.DELIVERY))
     }
 
     @Test
-    fun givenREADReceiptTypeEntity_whenMappingFromEntity_thenReturnREADReceiptType() = runTest {
-        // given
-        val (_, receiptsMapper) = Arrangement().arrange()
-
-        // when
-        val result = receiptsMapper.fromTypeEntity(type = ReceiptTypeEntity.READ)
-
-        // then
-        assertEquals(
-            ReceiptType.READ,
-            result
-        )
-    }
-
-    @Test
-    fun givenDELIVERYReceiptTypeEntity_whenMappingFromEntity_thenReturnDELIVERYReceiptType() = runTest {
-        // given
-        val (_, receiptsMapper) = Arrangement().arrange()
-
-        // when
-        val result = receiptsMapper.fromTypeEntity(type = ReceiptTypeEntity.DELIVERY)
-
-        // then
-        assertEquals(
-            ReceiptType.DELIVERED,
-            result
-        )
-    }
-
-    @Test
-    fun givenDetailedReceiptEntity_whenMappingToModel_thenReturnDetailedReceipt() = runTest {
+    fun givenDetailedReceiptEntity_whenMappingToModel_thenReturnDetailedReceipt() {
         // given
         val date = DateTimeUtil.currentInstant()
         val detailedReceiptEntity = DetailedReceiptEntity(
@@ -140,9 +92,6 @@ class ReceiptsMapperTest {
             )
         )
 
-        val (_, receiptsMapper) = Arrangement().withDomainUserTypeStandard().withConnectionStateAccepted().withAvailabilityStatusNone()
-            .arrange()
-
         // when
         val result = receiptsMapper.fromEntityToModel(detailedReceiptEntity)
 
@@ -154,61 +103,9 @@ class ReceiptsMapperTest {
     }
 
     @Test
-    fun givenReadReceiptType_whenMappingToMessageEntityStatus_thenReturnReadStatus() = runTest {
-        // given
-        val (_, receiptsMapper) = Arrangement().arrange()
-
-        // when
-        val result = ReceiptType.READ.toMessageStatus()
-
-        // then
-        assertEquals(
-            MessageEntity.Status.READ,
-            result
-        )
-    }
-
-    @Test
-    fun givenDeliveryReceiptType_whenMappingToMessageEntityStatus_thenReturnDeliveryStatus() = runTest {
-        // given
-        val (_, receiptsMapper) = Arrangement().arrange()
-
-        // when
-        val result = receiptsMapper.fromTypeEntity(type = ReceiptTypeEntity.DELIVERY)
-
-        // then
-        assertEquals(
-            ReceiptType.DELIVERED,
-            result
-        )
-    }
-
-    private class Arrangement {
-        val availabilityStatusMapper = mock<AvailabilityStatusMapper>(mode = MockMode.autoUnit)
-        val connectionStateMapper = mock<ConnectionStateMapper>(mode = MockMode.autoUnit)
-        val domainUserTypeMapper = mock<DomainUserTypeMapper>(mode = MockMode.autoUnit)
-
-        fun withDomainUserTypeStandard() = apply {
-            every {
-                domainUserTypeMapper.fromUserTypeEntity(UserTypeEntity.STANDARD)
-            }.returns(UserTypeInfo.Regular(UserType.INTERNAL))
-        }
-
-        fun withConnectionStateAccepted() = apply {
-            every {
-                connectionStateMapper.fromDaoConnectionStateToUser(ConnectionEntity.State.ACCEPTED)
-            }.returns(ConnectionState.ACCEPTED)
-        }
-
-        fun withAvailabilityStatusNone() = apply {
-            every {
-                availabilityStatusMapper.fromDaoAvailabilityStatusToModel(UserAvailabilityStatusEntity.NONE)
-            }.returns(UserAvailabilityStatus.NONE)
-        }
-
-        fun arrange() = this to ReceiptsMapperImpl(
-            availabilityStatusMapper, connectionStateMapper, domainUserTypeMapper
-        )
+    fun givenReceiptType_whenMappingToMessageEntityStatus_thenReturnMatchingStatus() {
+        assertEquals(MessageEntity.Status.READ, ReceiptType.READ.toMessageStatus())
+        assertEquals(MessageEntity.Status.DELIVERED, ReceiptType.DELIVERED.toMessageStatus())
     }
 
     private companion object {

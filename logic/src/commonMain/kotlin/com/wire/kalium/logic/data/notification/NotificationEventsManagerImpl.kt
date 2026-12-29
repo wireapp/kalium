@@ -135,12 +135,8 @@ internal interface NotificationEventsManager {
     suspend fun scheduleMeetingNotification(notification: LocalNotification.Meeting)
 }
 
-/**
- * Class to pass some data to this manager and later being able to map it to the correct types.
- * We can expand this class later when we have more cases for ephemeral notifications.
- */
 internal data class EphemeralConversationNotification(
-    val conversationEvent: Event.Conversation,
+    val conversationEvent: Event.Conversation.DeletedConversation,
     val conversation: Conversation,
     val user: User?
 )

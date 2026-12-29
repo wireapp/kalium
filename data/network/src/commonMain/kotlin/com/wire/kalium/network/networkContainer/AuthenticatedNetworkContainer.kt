@@ -23,7 +23,7 @@ import com.wire.kalium.network.AuthenticatedNetworkClient
 import com.wire.kalium.network.AuthenticatedWebSocketClient
 import com.wire.kalium.network.DevelopmentApiVersions
 import com.wire.kalium.network.FailableRequests
-import com.wire.kalium.network.HttpTrafficObserver
+import com.wire.kalium.network.HttpEngineConfig
 import com.wire.kalium.network.SupportedApiVersions
 import com.wire.kalium.network.UnboundNetworkClient
 import com.wire.kalium.network.WireClientInfo
@@ -58,8 +58,6 @@ import com.wire.kalium.network.api.model.UserId
 import com.wire.kalium.network.api.unbound.configuration.ServerConfigDTO
 import com.wire.kalium.network.api.vcommon.GiphyApiImpl
 import com.wire.kalium.network.api.vcommon.SFTApiImpl
-import com.wire.kalium.network.defaultHttpEngine
-import com.wire.kalium.network.session.CertificatePinning
 import com.wire.kalium.network.session.SessionManager
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngine
@@ -159,11 +157,9 @@ interface AuthenticatedNetworkContainer {
             sessionManager: SessionManager,
             selfUserId: UserId,
             userAgent: String,
-            certificatePinning: CertificatePinning,
-            mockEngine: HttpClientEngine?,
+            httpEngineConfig: HttpEngineConfig,
             mockWebSocketSession: WebSocketSession?,
             kaliumLogger: KaliumLogger,
-            httpTrafficObserver: HttpTrafficObserver? = null,
             wireClientInfo: WireClientInfo? = null,
         ): AuthenticatedNetworkContainer {
             val config = sessionManager.serverConfig()
@@ -171,19 +167,14 @@ interface AuthenticatedNetworkContainer {
             if (version !in SupportedApiVersions && version !in DevelopmentApiVersions) error("Unsupported version: $version")
 
             KaliumUserAgentProvider.setUserAgent(userAgent)
-            val engine = mockEngine ?: defaultHttpEngine(
-                serverConfigDTOApiProxy = config.links.apiProxy,
-                proxyCredentials = sessionManager.proxyCredentials(),
-                certificatePinning = certificatePinning,
-                httpTrafficObserver = httpTrafficObserver,
-            )
+            val engine = httpEngineConfig.newEngine(config.links.apiProxy, sessionManager.proxyCredentials())
 
             return AuthenticatedNetworkContainerImpl(
                 version = version,
                 engine = engine,
                 sessionManager = sessionManager,
                 selfUserId = selfUserId,
-                ownsEngine = mockEngine == null,
+                ownsEngine = httpEngineConfig.mockEngine == null,
                 mockWebSocketSession = mockWebSocketSession,
                 kaliumLogger = kaliumLogger,
                 wireClientInfo = wireClientInfo,

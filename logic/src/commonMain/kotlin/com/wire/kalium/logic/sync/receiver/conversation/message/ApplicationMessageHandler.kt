@@ -266,12 +266,7 @@ internal class ApplicationMessageHandlerImpl(
         message: Message.Regular,
         messageContent: MessageContent.Multipart
     ) {
-        val quotedReference = messageContent.quotedMessageReference
-        val adjustedQuoteReference = if (quotedReference != null) {
-            verifyMessageQuote(quotedReference, message)
-        } else {
-            messageContent.quotedMessageReference
-        }
+        val adjustedQuoteReference = messageContent.quotedMessageReference?.let { verifyMessageQuote(it, message) }
         val adjustedMessage = message.copy(
             content = messageContent.copy(quotedMessageReference = adjustedQuoteReference)
         )

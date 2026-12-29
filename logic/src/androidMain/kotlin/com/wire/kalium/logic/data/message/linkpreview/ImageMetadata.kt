@@ -19,14 +19,13 @@ package com.wire.kalium.logic.data.message.linkpreview
 
 import android.graphics.BitmapFactory
 
-internal actual fun readImageMetadata(bytes: ByteArray, fallbackMimeType: String): ImageMetadata? {
+internal actual fun readImageMetadata(bytes: ByteArray): ImageMetadata? {
     val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
     if (options.outWidth <= 0 || options.outHeight <= 0) return null
 
     return ImageMetadata(
         width = options.outWidth,
-        height = options.outHeight,
-        mimeType = fallbackMimeType
+        height = options.outHeight
     )
 }

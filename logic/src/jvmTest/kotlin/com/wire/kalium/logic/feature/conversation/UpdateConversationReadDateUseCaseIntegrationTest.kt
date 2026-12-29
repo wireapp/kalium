@@ -17,7 +17,6 @@
  */
 package com.wire.kalium.logic.feature.conversation
 
-import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.common.error.StorageFailure
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.logger.kaliumLogger
@@ -28,20 +27,18 @@ import com.wire.kalium.logic.data.conversation.ConversationRepository
 import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.id.CurrentClientIdProvider
 import com.wire.kalium.logic.data.id.QualifiedID
-import com.wire.kalium.logic.data.message.Message
 import com.wire.kalium.logic.feature.message.MessageOperationResult
 import com.wire.kalium.logic.feature.message.receipt.ParallelConversationWorkQueue
 import com.wire.kalium.logic.feature.message.receipt.SendConfirmationUseCase
 import com.wire.kalium.logic.framework.TestClient
 import com.wire.kalium.logic.framework.TestTeam
 import com.wire.kalium.logic.framework.TestUser
-import com.wire.kalium.logic.util.stubs.ClientApiStub
-import com.wire.kalium.logic.util.stubs.ConversationApiStub
-import com.wire.kalium.messaging.sending.BroadcastMessage
-import com.wire.kalium.messaging.sending.BroadcastMessageTarget
 import com.wire.kalium.messaging.sending.MessageSender
+import com.wire.kalium.network.api.base.authenticated.client.ClientApi
+import com.wire.kalium.network.api.base.authenticated.conversation.ConversationApi
 import com.wire.kalium.persistence.TestUserDatabase
 import com.wire.kalium.persistence.dao.UserIDEntity
+import dev.mokkery.mock
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestDispatcher
@@ -142,7 +139,7 @@ class UpdateConversationReadDateUseCaseIntegrationTest {
             sessionScope = sessionScope,
             subject = UpdateConversationReadDateUseCase(
                 conversationRepository = repository,
-                messageSender = FakeMessageSender(),
+                messageSender = mock<MessageSender>(),
                 currentClientIdProvider = CurrentClientIdProvider { Either.Right(TestClient.CLIENT_ID) },
                 selfUserId = selfUserId,
                 selfConversationIdProvider = SelfConversationIdProvider { Either.Right(emptyList()) },
@@ -164,12 +161,11 @@ class UpdateConversationReadDateUseCaseIntegrationTest {
             selfUserId = selfUserId,
             conversationDAO = database.builder.conversationDAO,
             memberDAO = database.builder.memberDAO,
-            conversationApi = ConversationApiStub(),
+            conversationApi = mock<ConversationApi>(),
             messageDAO = database.builder.messageDAO,
             messageDraftDAO = database.builder.messageDraftDAO,
             clientDAO = database.builder.clientDAO,
-            clientApi = ClientApiStub(),
-            conversationMetaDataDAO = database.builder.conversationMetaDataDAO,
+            clientApi = mock<ClientApi>(),
         )
         return object : ConversationRepository by delegate {
             override suspend fun getConversationLastReadDate(conversationId: ConversationId): Either<StorageFailure, Instant> =
@@ -190,32 +186,4 @@ class UpdateConversationReadDateUseCaseIntegrationTest {
     )
 
     private fun stableNow(): Instant = Instant.fromEpochMilliseconds(Clock.System.now().toEpochMilliseconds())
-
-    private class FakeMessageSender : MessageSender {
-        override suspend fun sendMessageWithOutcome(
-            message: Message.Sendable,
-            messageTarget: com.wire.kalium.messaging.sending.MessageTarget,
-            transient: Boolean
-        ): Either<CoreFailure, Boolean> = error("Not used by these tests")
-
-        override suspend fun cancelPendingMessage(conversationId: ConversationId, messageUuid: String): Either<CoreFailure, Boolean> =
-            error("Not used by read-receipt tests")
-
-        override suspend fun sendPendingMessage(
-            conversationId: ConversationId, messageUuid: String,
-        ): Either<CoreFailure, Unit> =
-            Either.Right(Unit)
-
-        override suspend fun sendMessage(
-            message: Message.Sendable,
-            messageTarget: com.wire.kalium.messaging.sending.MessageTarget,
-            transient: Boolean
-        ): Either<CoreFailure, Unit> = Either.Right(Unit)
-
-        override suspend fun broadcastMessage(
-            message: BroadcastMessage,
-            target: BroadcastMessageTarget,
-            shouldRetry: suspend () -> Boolean,
-        ): Either<CoreFailure, Unit> = Either.Right(Unit)
-    }
 }

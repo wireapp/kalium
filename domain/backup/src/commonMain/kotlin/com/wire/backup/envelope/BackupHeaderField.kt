@@ -46,7 +46,6 @@ internal interface BackupHeaderField<Format : Any> {
         }
     }
 
-    @OptIn(ExperimentalUnsignedTypes::class)
     class UByteArray private constructor(sizeInBytes: Long) : ArbitrarySize<kotlin.UByteArray>(sizeInBytes) {
         override fun fromBytes(bytes: ByteArray): kotlin.UByteArray = bytes.toUByteArray()
         override fun toBytes(data: kotlin.UByteArray): ByteArray = data.toByteArray()

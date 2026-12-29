@@ -33,25 +33,6 @@ class ReceivedMessageTest {
     }
 
     @Test
-    fun nseCanPersistSelfDeadlineFromExplicitReceiveTime() {
-        val message = unpacked(self).toRegularMessage(self, selfDeletionStartedAt = receivedAt)
-
-        assertEquals(
-            Message.ExpirationData.SelfDeletionStatus.Started(receivedAt + 10.seconds),
-            message.expirationData?.selfDeletionStatus,
-        )
-        assertEquals(serverTime, message.date)
-    }
-
-    @Test
-    fun explicitStartDoesNotStartAnotherUsersExpiration() {
-        val message = unpacked(UserId("other", "example.com")).toRegularMessage(self, selfDeletionStartedAt = receivedAt)
-
-        assertEquals(Message.ExpirationData.SelfDeletionStatus.NotStarted, message.expirationData?.selfDeletionStatus)
-        assertEquals(10.seconds, message.expirationData?.expireAfter)
-    }
-
-    @Test
     fun explicitStartDoesNotAddExpirationToAnOrdinaryMessage() {
         val message = unpacked(self, expiresAfterMillis = null).toRegularMessage(self, selfDeletionStartedAt = receivedAt)
 

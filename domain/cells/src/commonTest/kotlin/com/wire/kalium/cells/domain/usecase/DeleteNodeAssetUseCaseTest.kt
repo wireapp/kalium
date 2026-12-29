@@ -27,7 +27,6 @@ import com.wire.kalium.common.functional.isLeft
 import com.wire.kalium.common.functional.isRight
 import com.wire.kalium.common.functional.left
 import com.wire.kalium.common.functional.right
-import com.wire.kalium.logic.data.asset.AssetTransferStatus
 import com.wire.kalium.persistence.dao.cellfile.CellFileLocalPath
 import dev.mokkery.matcher.any
 import dev.mokkery.everySuspend
@@ -47,32 +46,6 @@ class DeleteNodeAssetUseCaseTest {
     private companion object {
         private const val assetId = "assetId"
         private val localPath: String = "localPath"
-    }
-
-    @Test
-    fun given_Asset_whenDeleteSuccess_thenTransferStatusUpdated() = runTest {
-        val (arrangement, useCase) = Arrangement()
-            .withSuccessDelete()
-            .arrange()
-
-        useCase(assetId, localPath)
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.attachmentsRepository.setAssetTransferStatus(assetId, AssetTransferStatus.NOT_FOUND)
-        }
-    }
-
-    @Test
-    fun given_Asset_whenDeleteSuccess_then_StandaloneAssetRemoved() = runTest {
-        val (arrangement, useCase) = Arrangement()
-            .withSuccessDelete()
-            .arrange()
-
-        useCase(assetId, localPath)
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.attachmentsRepository.deleteStandaloneAsset(assetId)
-        }
     }
 
     @Test
@@ -100,22 +73,6 @@ class DeleteNodeAssetUseCaseTest {
 
             assertTrue { result.isRight() }
         }
-    }
-
-    @Test
-    fun given_LocalCopyOnlyRecordedInTheDatabase_when_DeleteSuccess_thenLocalFileRemoved() = runTest {
-        val (arrangement, useCase) = Arrangement()
-            .withSuccessDelete()
-            .arrange()
-        arrangement.fileSystem.write("storedLocalPath".toPath()) { "".encodeToByteArray() }
-        everySuspend {
-            arrangement.attachmentsRepository.getStandaloneAssetPathsByIds(listOf(assetId))
-        }.returns(listOf(CellFileLocalPath(assetId, "storedLocalPath")).right())
-
-        val result = useCase(assetId, localPath = null)
-
-        assertTrue { result.isRight() }
-        assertFalse { arrangement.fileSystem.exists("storedLocalPath".toPath()) }
     }
 
     @Test

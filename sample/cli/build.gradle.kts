@@ -19,8 +19,6 @@
 import com.wire.kalium.plugins.commonDokkaConfig
 import com.wire.kalium.plugins.commonJvmConfig
 
-@Suppress("DSL_SCOPE_VIOLATION")
-
 plugins {
     kotlin("multiplatform")
 }
@@ -49,34 +47,20 @@ kotlin {
         val commonMain by sourceSets.getting {
             dependencies {
                 implementation(projects.data.network)
-                implementation(projects.core.cryptography)
                 implementation(projects.logic)
                 implementation(projects.core.util)
 
                 implementation(libs.cliKt)
-                implementation(libs.ktor.utils)
                 implementation(libs.coroutines.core)
-                implementation(libs.ktxDateTime)
                 implementation(libs.mordant)
                 implementation(libs.ktxSerialization)
                 implementation(libs.ktxIO)
-            }
-        }
-        val jvmMain by getting {
-            dependencies {
-                implementation(libs.ktor.okHttp)
-                implementation(libs.okhttp.loggingInterceptor)
             }
         }
         val jvmTest by getting {
             dependencies {
                 implementation(kotlin("test"))
                 implementation(libs.coroutines.test)
-            }
-        }
-        val macosMain by getting {
-            dependencies {
-                implementation(libs.ktor.iosHttp)
             }
         }
     }

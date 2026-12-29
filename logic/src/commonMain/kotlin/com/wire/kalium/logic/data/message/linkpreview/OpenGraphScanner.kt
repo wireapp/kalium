@@ -29,15 +29,7 @@ import com.fleeksoft.ksoup.nodes.Element
  */
 internal object OpenGraphScanner {
 
-    private const val MAX_PREVIEW_TYPE_LENGTH = 64
-
-    /**
-     * Parses HTML head section and extracts Open Graph data.
-     *
-     * @param htmlHead The HTML head section (can be partial or full).
-     * @param originalUrl The original URL (used as fallback for og:url).
-     * @return OpenGraphData with extracted metadata, or null if critical fields are missing.
-     */
+    /** Falls back to [originalUrl] when og:url is missing. Returns null when there is no title. */
     fun scan(htmlHead: String, originalUrl: String): OpenGraphData? {
         return try {
             val document = Ksoup.parse(htmlHead)
@@ -97,15 +89,6 @@ internal object OpenGraphScanner {
             ogData["og:description"],
             MAX_PREVIEW_DESCRIPTION_LENGTH
         )
-        val siteName = sanitizePreviewText(
-            ogData["og:site_name"],
-            MAX_PREVIEW_SITE_NAME_LENGTH
-        )
-        val type = sanitizePreviewText(
-            ogData["og:type"],
-            MAX_PREVIEW_TYPE_LENGTH,
-            collapseWhitespace = false
-        ) ?: "website"
         val imageUrl = sanitizePreviewText(
             firstImageUrl,
             MAX_PREVIEW_URL_LENGTH,
@@ -116,11 +99,9 @@ internal object OpenGraphScanner {
 
         return OpenGraphData(
             title = title,
-            type = type,
             url = url,
             description = description,
-            imageUrls = imageUrl?.let { listOf(it) } ?: emptyList(),
-            siteName = siteName
+            imageUrls = imageUrl?.let { listOf(it) } ?: emptyList()
         )
     }
 }

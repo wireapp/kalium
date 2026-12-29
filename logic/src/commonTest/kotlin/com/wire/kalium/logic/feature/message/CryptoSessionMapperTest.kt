@@ -18,25 +18,15 @@
 
 package com.wire.kalium.logic.feature.message
 
+import com.wire.kalium.logic.data.message.getMapOfSessionIdsToPreKeysAndMarkNullClientsAsInvalid
 import kotlin.test.Test
 import com.wire.kalium.cryptography.PreKeyCrypto
-import com.wire.kalium.logic.data.message.CryptoSessionMapper
-import com.wire.kalium.logic.data.message.CryptoSessionMapperImpl
-import com.wire.kalium.logic.data.prekey.PreKeyMapperImpl
 import com.wire.kalium.network.api.authenticated.prekey.PreKeyDTO
 import com.wire.kalium.persistence.dao.QualifiedIDEntity
 import com.wire.kalium.persistence.dao.UserIDEntity
-import kotlin.test.BeforeTest
 import kotlin.test.assertEquals
 
 class CryptoSessionMapperTest {
-
-    private lateinit var cryptoSessionMapper: CryptoSessionMapper
-
-    @BeforeTest
-    fun setup() {
-        cryptoSessionMapper = CryptoSessionMapperImpl(PreKeyMapperImpl())
-    }
 
     @Test
     fun givenListOfQualifiedUserPreKeyInfo_whenMappingToCryptoSessions_thenValidClientsAreSeperatedFromInvalid() {
@@ -71,7 +61,7 @@ class CryptoSessionMapperTest {
             UserIDEntity("user1", "domain1") to listOf("client1_null"),
             UserIDEntity("user2", "domain1") to listOf("client1_null", "client2_null"),
         )
-        cryptoSessionMapper.getMapOfSessionIdsToPreKeysAndMarkNullClientsAsInvalid(domainToUserIdTOClientIdToPrekeyMap).also { actual ->
+        getMapOfSessionIdsToPreKeysAndMarkNullClientsAsInvalid(domainToUserIdTOClientIdToPrekeyMap).also { actual ->
             assertEquals(expectedValid, actual.valid)
             assertEquals(expectedInvalid, actual.invalid)
         }

@@ -1,0 +1,10 @@
+{
+  "components": [
+    { "name": "crypto-core",    "paths": ["core"] },
+    { "name": "data",           "paths": ["data"] },
+    { "name": "domain",         "paths": ["domain"] },
+    { "name": "logic",          "paths": ["logic"] },
+    { "name": "app-extensions", "paths": ["nse", "share"] },
+    { "name": "build-and-ci",   "paths": [".github", "buildSrc", "plugins", "scripts", "tools", "gradle", "build.gradle.kts", "settings.gradle.kts"] }
+  ]
+}

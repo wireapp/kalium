@@ -6,7 +6,9 @@ import com.wire.kalium.persistence.dao.QualifiedIDEntity
 import com.wire.kalium.persistence.dao.UserAvailabilityStatusEntity
 import com.wire.kalium.persistence.dao.conversation.ConversationEntity
 import com.wire.kalium.persistence.dao.message.MessageEntityContent
+import com.wire.kalium.persistence.db.UserDatabaseBuilder
 import com.wire.kalium.persistence.withTestUserDatabase
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -15,21 +17,17 @@ import kotlin.test.assertNull
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlin.time.Clock
-import kotlin.time.Instant
 import kotlin.time.Duration.Companion.seconds
 
 class AppleMissedCallPersistenceTest {
     @Test
     fun extensionPersistsMissedConferenceWithoutRingingForMutedOrAwayUsers() = runTest(timeout = TEST_TIMEOUT) {
         for (muted in listOf(false, true)) {
-            withTestUserDatabase(SELF) { database ->
-                val db = database.builder
-                db.userDAO.insertOrIgnoreIncompleteUsers(listOf(SELF, SENDER))
+            withCallDatabase(conversation.copy(
+                type = ConversationEntity.Type.GROUP,
+                mutedStatus = if (muted) ConversationEntity.MutedStatus.ALL_MUTED else ConversationEntity.MutedStatus.ALL_ALLOWED,
+            )) { db ->
                 db.userDAO.updateUserAvailabilityStatus(SELF, if (muted) UserAvailabilityStatusEntity.NONE else UserAvailabilityStatusEntity.AWAY)
-                db.conversationDAO.insertConversation(conversation().copy(
-                    type = ConversationEntity.Type.GROUP,
-                    mutedStatus = if (muted) ConversationEntity.MutedStatus.ALL_MUTED else ConversationEntity.MutedStatus.ALL_ALLOWED,
-                ))
                 val start = event("start", "GROUPSTART")
                 val end = event("end", "CONFEND").copy(time = start.time)
                 val journal = CallSignalJournal(db)
@@ -50,10 +48,7 @@ class AppleMissedCallPersistenceTest {
 
     @Test
     fun lateOneToOneStartPersistsMissedCallWithoutCallKit() = runTest(timeout = TEST_TIMEOUT) {
-        withTestUserDatabase(SELF) { database ->
-            val db = database.builder
-            db.userDAO.insertOrIgnoreIncompleteUsers(listOf(SELF, SENDER))
-            db.conversationDAO.insertConversation(conversation())
+        withCallDatabase { db ->
             val start = event("late-start", "SETUP").copy(
                 payload = """{"version":"3.0","type":"SETUP","sessid":"late-call","resp":false,"sdp":"v=0","props":{"videosend":"false"}}""",
                 time = Clock.System.now() - 90.seconds,
@@ -72,10 +67,7 @@ class AppleMissedCallPersistenceTest {
     @Test
     fun delayedAnswerOrRejectionOnAnotherDeviceDoesNotBecomeMissed() = runTest(timeout = TEST_TIMEOUT) {
         for (type in listOf("SETUP", "REJECT")) {
-            withTestUserDatabase(SELF) { database ->
-                val db = database.builder
-                db.userDAO.insertOrIgnoreIncompleteUsers(listOf(SELF, SENDER))
-                db.conversationDAO.insertConversation(conversation())
+            withCallDatabase { db ->
                 val start = oneToOneStart("answered-start")
                 val answer = start.copy(
                     messageId = "handled", senderId = SELF, senderClientId = "other-client", time = start.time + 5.seconds,
@@ -100,10 +92,7 @@ class AppleMissedCallPersistenceTest {
 
     @Test
     fun delayedConferenceWaitsForEndBeforeRecordingMissedCall() = runTest(timeout = TEST_TIMEOUT) {
-        withTestUserDatabase(SELF) { database ->
-            val db = database.builder
-            db.userDAO.insertOrIgnoreIncompleteUsers(listOf(SELF, SENDER))
-            db.conversationDAO.insertConversation(conversation().copy(type = ConversationEntity.Type.GROUP))
+        withCallDatabase(conversation.copy(type = ConversationEntity.Type.GROUP)) { db ->
             val start = event("late-conference", "GROUPSTART").copy(time = Clock.System.now() - 90.seconds)
             val journal = CallSignalJournal(db)
             journal.append(start)
@@ -130,10 +119,7 @@ class AppleMissedCallPersistenceTest {
 
     @Test
     fun startAndCancellationReceivedTogetherPersistEvenWithoutNativeMissedCallback() = runTest(timeout = TEST_TIMEOUT) {
-        withTestUserDatabase(SELF) { database ->
-            val db = database.builder
-            db.userDAO.insertOrIgnoreIncompleteUsers(listOf(SELF, SENDER))
-            db.conversationDAO.insertConversation(conversation())
+        withCallDatabase { db ->
             val start = oneToOneStart("cancelled-start").copy(time = Clock.System.now() - 10.seconds)
             val end = start.copy(
                 messageId = "cancelled-end", time = start.time,
@@ -151,10 +137,7 @@ class AppleMissedCallPersistenceTest {
 
     @Test
     fun ownConferenceAnswerOverridesTheLightweightMissedVerdict() = runTest(timeout = TEST_TIMEOUT) {
-        withTestUserDatabase(SELF) { database ->
-            val db = database.builder
-            db.userDAO.insertOrIgnoreIncompleteUsers(listOf(SELF, SENDER))
-            db.conversationDAO.insertConversation(conversation().copy(type = ConversationEntity.Type.GROUP))
+        withCallDatabase(conversation.copy(type = ConversationEntity.Type.GROUP)) { db ->
             val start = event("answered-conference", "GROUPSTART").copy(time = Clock.System.now() - 10.seconds)
             val answer = start.copy(
                 messageId = "conference-answer", time = start.time + 1.seconds, senderId = SELF, senderClientId = "other-client",
@@ -189,13 +172,10 @@ class AppleMissedCallPersistenceTest {
     fun conferenceEndAfterRetentionUsesStoredIdentityAndOtherDeviceAnswer() = runTest(timeout = TEST_TIMEOUT) {
         for ((startType, isGroup) in listOf("GROUPSTART" to true, "CONFSTART" to false)) {
             for (answered in listOf(false, true)) {
-                withTestUserDatabase(SELF) { database ->
-                    val db = database.builder
-                    db.userDAO.insertOrIgnoreIncompleteUsers(listOf(SELF, SENDER))
-                    db.conversationDAO.insertConversation(conversation().copy(
-                        type = if (isGroup) ConversationEntity.Type.GROUP else ConversationEntity.Type.ONE_ON_ONE,
-                        mutedStatus = ConversationEntity.MutedStatus.ALL_MUTED,
-                    ))
+                withCallDatabase(conversation.copy(
+                    type = if (isGroup) ConversationEntity.Type.GROUP else ConversationEntity.Type.ONE_ON_ONE,
+                    mutedStatus = ConversationEntity.MutedStatus.ALL_MUTED,
+                )) { db ->
                     val start = event("long-conference", startType).copy(isGroup = isGroup)
                     val answer = start.copy(
                         messageId = "laptop-answer", senderId = SELF, senderClientId = "laptop", time = start.time + 1.seconds,
@@ -230,10 +210,7 @@ class AppleMissedCallPersistenceTest {
 
     @Test
     fun answeredConferenceDoesNotBecomeMissedWhenAppTimesOutAfterExtensionCleanup() = runTest(timeout = TEST_TIMEOUT) {
-        withTestUserDatabase(SELF) { database ->
-            val db = database.builder
-            db.userDAO.insertOrIgnoreIncompleteUsers(listOf(SELF, SENDER))
-            db.conversationDAO.insertConversation(conversation())
+        withCallDatabase { db ->
             val start = event("answered-before-timeout", "CONFSTART").copy(isGroup = false)
             val answer = start.copy(
                 messageId = "other-device-answer", senderId = SELF, senderClientId = "laptop", time = start.time + 1.seconds,
@@ -276,21 +253,20 @@ class AppleMissedCallPersistenceTest {
         time = Clock.System.now() - 1.seconds, isGroup = true, isMLS = true, messageId = id,
     )
 
-    private fun conversation() = ConversationEntity(
-        id = CONVERSATION, name = "Conversation", type = ConversationEntity.Type.ONE_ON_ONE,
-        teamId = null, protocolInfo = ConversationEntity.ProtocolInfo.Proteus, creatorId = SENDER.value,
-        lastNotificationDate = null, lastModifiedDate = Instant.DISTANT_PAST, lastReadDate = Instant.DISTANT_PAST,
-        access = emptyList(), accessRole = emptyList(), receiptMode = ConversationEntity.ReceiptMode.DISABLED,
-        messageTimer = null, userMessageTimer = null, archived = false, archivedInstant = null,
-        mlsVerificationStatus = ConversationEntity.VerificationStatus.NOT_VERIFIED,
-        proteusVerificationStatus = ConversationEntity.VerificationStatus.NOT_VERIFIED,
-        legalHoldStatus = ConversationEntity.LegalHoldStatus.DISABLED, channelAccess = null, channelAddPermission = null,
-        wireCell = null, historySharingRetentionSeconds = 0,
-    )
+    private suspend fun TestScope.withCallDatabase(
+        conversation: ConversationEntity = Companion.conversation,
+        block: suspend (UserDatabaseBuilder) -> Unit,
+    ) = withTestUserDatabase(SELF) { database ->
+        val db = database.builder
+        db.userDAO.insertOrIgnoreIncompleteUsers(listOf(SELF, SENDER))
+        db.conversationDAO.insertConversation(conversation)
+        block(db)
+    }
 
     private companion object {
         val SELF = QualifiedIDEntity("self", "example.com")
         val SENDER = QualifiedIDEntity("caller", "example.com")
         val CONVERSATION = QualifiedIDEntity("conversation", "example.com")
+        val conversation = testConversation(CONVERSATION, creatorId = SENDER.value)
     }
 }

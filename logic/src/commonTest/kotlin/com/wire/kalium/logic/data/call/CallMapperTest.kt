@@ -29,7 +29,6 @@ import com.wire.kalium.logic.data.conversation.Recipient
 import com.wire.kalium.logic.data.id.QualifiedIdMapper
 import com.wire.kalium.logic.framework.TestCall
 import com.wire.kalium.messaging.sending.MessageTarget
-import com.wire.kalium.persistence.dao.call.CallEntity
 import com.wire.kalium.persistence.dao.conversation.ConversationEntity
 import kotlinx.coroutines.test.runTest
 import kotlin.test.BeforeTest
@@ -165,105 +164,10 @@ class CallMapperTest {
     }
 
     @Test
-    fun givenACallStatusSTARTED_whenMappingToCallEntityStatus_thenReturnCorrectCallEntityStatus() = runTest {
-        val result = callMapper.toCallEntityStatus(callStatus = CallStatus.STARTED)
-
-        assertEquals(
-            CallEntity.Status.STARTED,
-            result
-        )
-    }
-
-    @Test
-    fun givenACallStatusCLOSED_INTERNALLY_whenMappingToCallEntityStatus_thenReturnCorrectCallEntityStatus() = runTest {
-        val result = callMapper.toCallEntityStatus(callStatus = CallStatus.CLOSED_INTERNALLY)
-
-        assertEquals(
-            CallEntity.Status.CLOSED_INTERNALLY,
-            result
-        )
-    }
-
-    @Test
-    fun givenACallStatusINCOMING_whenMappingToCallEntityStatus_thenReturnCorrectCallEntityStatus() = runTest {
-        val result = callMapper.toCallEntityStatus(callStatus = CallStatus.INCOMING)
-
-        assertEquals(
-            CallEntity.Status.INCOMING,
-            result
-        )
-    }
-
-    @Test
-    fun givenACallStatusMISSED_whenMappingToCallEntityStatus_thenReturnCorrectCallEntityStatus() = runTest {
-        val result = callMapper.toCallEntityStatus(callStatus = CallStatus.MISSED)
-
-        assertEquals(
-            CallEntity.Status.MISSED,
-            result
-        )
-    }
-
-    @Test
-    fun givenACallStatusANSWERED_whenMappingToCallEntityStatus_thenReturnCorrectCallEntityStatus() = runTest {
-        val result = callMapper.toCallEntityStatus(callStatus = CallStatus.ANSWERED)
-
-        assertEquals(
-            CallEntity.Status.ANSWERED,
-            result
-        )
-    }
-
-    @Test
-    fun givenACallStatusESTABLISHED_whenMappingToCallEntityStatus_thenReturnCorrectCallEntityStatus() = runTest {
-        val result = callMapper.toCallEntityStatus(callStatus = CallStatus.ESTABLISHED)
-
-        assertEquals(
-            CallEntity.Status.ESTABLISHED,
-            result
-        )
-    }
-
-    @Test
-    fun givenACallStatusSTILL_ONGOING_whenMappingToCallEntityStatus_thenReturnCorrectCallEntityStatus() = runTest {
-        val result = callMapper.toCallEntityStatus(callStatus = CallStatus.STILL_ONGOING)
-
-        assertEquals(
-            CallEntity.Status.STILL_ONGOING,
-            result
-        )
-    }
-
-    @Test
-    fun givenACallStatusCLOSED_whenMappingToCallEntityStatus_thenReturnCorrectCallEntityStatus() = runTest {
-        val result = callMapper.toCallEntityStatus(callStatus = CallStatus.CLOSED)
-
-        assertEquals(
-            CallEntity.Status.CLOSED,
-            result
-        )
-    }
-
-    @Test
-    fun givenACallStatusREJECTED_whenMappingToCallEntityStatus_thenReturnCorrectCallEntityStatus() = runTest {
-        val result = callMapper.toCallEntityStatus(callStatus = CallStatus.REJECTED)
-
-        assertEquals(
-            CallEntity.Status.REJECTED,
-            result
-        )
-    }
-
-    @Test
-    fun givenAConversationId_whenMappingToQualifiedIDEntity_thenReturnCorrectQualifiedIDEntity() = runTest {
-        val result = callMapper.fromConversationIdToQualifiedIDEntity(
-            conversationId = TestCall.CONVERSATION_ID
-        )
-
-        assertEquals(
-            TestCall.qualifiedIdEntity(),
-            result
-        )
+    fun givenAnyCallStatus_whenMappingToCallEntityStatus_thenReturnTheStatusWithTheSameName() {
+        CallStatus.entries.forEach { status ->
+            assertEquals(status.name, callMapper.toCallEntityStatus(status).name)
+        }
     }
 
     @Test

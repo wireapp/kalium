@@ -62,9 +62,12 @@ internal class NetworkContainerVersionTest {
             }
             val engine = MockEngine { error("Unexpected request") }
             val auth = AuthenticatedNetworkContainer.create(
-                manager, TestSessionManager.SESSION.userId, "test", emptyMap(), engine, null, kaliumLogger
+                manager, TestSessionManager.SESSION.userId, "test", HttpEngineConfig(emptyMap(), mockEngine = { engine }), null,
+                kaliumLogger
             )
-            val guest = UnauthenticatedNetworkContainer.create(config, null, "test", false, emptyMap(), engine)
+            val guest = UnauthenticatedNetworkContainer.create(
+                config, null, "test", false, HttpEngineConfig(emptyMap(), mockEngine = { engine })
+            )
 
             fun expect(api: Any, vararg implementations: Pair<Int, KClass<*>>) {
                 assertEquals(implementations.last { it.first <= version }.second, api::class, "API v$version")

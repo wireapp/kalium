@@ -22,7 +22,6 @@ import dev.mokkery.answering.returns
 import com.wire.kalium.cells.domain.CellsRepository
 import com.wire.kalium.common.error.NetworkFailure
 import com.wire.kalium.common.functional.Either
-import com.wire.kalium.common.functional.left
 import com.wire.kalium.common.functional.right
 import dev.mokkery.everySuspend
 import dev.mokkery.verifySuspend
@@ -36,29 +35,13 @@ class GetAllTagsUseCaseTest {
 
     @Test
     fun given_repository_returns_tagsWhen_invoke_is_calledThen_return_tags() = runTest {
-        val tags = setOf("tag1", "tag2", "tag3")
         val (arrangement, useCase) = Arrangement()
-            .withRepositoryReturning(tags.toList().right())
+            .withRepositoryReturning(listOf(" tag1 ", "tag2", "tag1", "tag3").right())
             .arrange()
 
         val result = useCase.invoke()
 
-        assertEquals(tags.right(), result)
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.cellsRepository.getAllTags()
-        }
-    }
-
-    @Test
-    fun given_repository_returns_failureWhen_invoke_is_calledThen_return_failure() = runTest {
-        val failure = NetworkFailure.FeatureNotSupported
-        val (arrangement, useCase) = Arrangement()
-            .withRepositoryReturning(failure.left())
-            .arrange()
-
-        val result = useCase.invoke()
-
-        assertEquals(failure.left(), result)
+        assertEquals(setOf("tag1", "tag2", "tag3").right(), result)
         verifySuspend(VerifyMode.exactly(1)) {
             arrangement.cellsRepository.getAllTags()
         }

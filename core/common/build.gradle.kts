@@ -40,6 +40,12 @@ kotlin {
             }
         }
 
+        commonTest {
+            dependencies {
+                implementation(libs.coroutines.test)
+            }
+        }
+
         fun org.jetbrains.kotlin.gradle.plugin.KotlinSourceSet.addCommonKotlinJvmSourceDir() {
             kotlin.srcDir("src/commonJvmAndroid/kotlin")
         }
@@ -47,12 +53,12 @@ kotlin {
         val appleMain by getting {
             dependencies {
                 implementation(libs.coreCryptoKmp)
+                implementation(libs.sqldelight.nativeDriver)
             }
         }
         val jvmMain by getting {
             addCommonKotlinJvmSourceDir()
             dependencies {
-                implementation(libs.jna)
                 implementation(libs.coreCryptoJvm)
             }
         }
@@ -60,11 +66,15 @@ kotlin {
         val androidMain by getting {
             addCommonKotlinJvmSourceDir()
             dependencies {
-                implementation(libs.work)
                 implementation(libs.coreCryptoAndroid.get().let { "${it.module}:${it.versionConstraint.requiredVersion}" }) {
                     exclude("androidx.core")
                     exclude("androidx.appcompat")
                 }
+            }
+        }
+        val androidHostTest by getting {
+            dependencies {
+                implementation(libs.robolectric)
             }
         }
     }

@@ -122,7 +122,6 @@ internal class LoginUseCaseImpl internal constructor(
         cookieLabel: String?,
         secondFactorVerificationCode: String?,
     ): AuthenticationResult {
-        // remove White Spaces around userIdentifier
         val cleanUserIdentifier = userIdentifier.trim()
         val isEmail = validateEmailUseCase(cleanUserIdentifier)
         val clean2FACode = secondFactorVerificationCode?.trim()?.takeIf { it.isNotBlank() }

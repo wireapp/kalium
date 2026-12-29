@@ -48,6 +48,15 @@ class MPBackupImporterTest {
         override suspend fun unzipAllEntries() = unzipEntries()
     }
 
+    private fun fakeStream(result: DecryptionResult) =
+        object : EncryptedStream<XChaChaPoly1305AuthenticationData> by EncryptedStream.XChaCha20Poly1305 {
+            override suspend fun decrypt(
+                source: Source,
+                outputSink: Sink,
+                authenticationData: XChaChaPoly1305AuthenticationData
+            ): DecryptionResult = result
+        }
+
     @Test
     fun givenFailureToParseHeader_whenImporting_thenFailureIsReturned() = runTest {
         val subject = createSubject(
@@ -69,36 +78,10 @@ class MPBackupImporterTest {
     }
 
     @Test
-    fun givenDecryptionFailsForUnknownReason_whenImporting_thenFailureIsReturned() = runTest {
-        val decryptionResult = DecryptionResult.Failure.Unknown("Oopsie")
-        val subject = createSubject(
-            headerSerializer = FakeHeaderSerializer(),
-            encryptedStream = object : EncryptedStream<XChaChaPoly1305AuthenticationData> by EncryptedStream.XChaCha20Poly1305 {
-                override suspend fun decrypt(
-                    source: Source,
-                    outputSink: Sink,
-                    authenticationData: XChaChaPoly1305AuthenticationData
-                ): DecryptionResult = decryptionResult
-            }
-        )
-        val result = subject.importBackup(Buffer(), "pass")
-
-        assertIs<BackupImportResult.Failure.UnknownError>(result)
-        assertEquals(decryptionResult.message, result.message)
-    }
-
-    @Test
     fun givenDecryptionFailsDueToWrongPassword_whenImporting_thenFailureIsReturned() = runTest {
-        val decryptionResult = DecryptionResult.Failure.AuthenticationFailure
         val subject = createSubject(
             headerSerializer = FakeHeaderSerializer(),
-            encryptedStream = object : EncryptedStream<XChaChaPoly1305AuthenticationData> by EncryptedStream.XChaCha20Poly1305 {
-                override suspend fun decrypt(
-                    source: Source,
-                    outputSink: Sink,
-                    authenticationData: XChaChaPoly1305AuthenticationData
-                ): DecryptionResult = decryptionResult
-            }
+            encryptedStream = fakeStream(DecryptionResult.Failure.AuthenticationFailure)
         )
         val result = subject.importBackup(Buffer(), "pass")
 
@@ -110,13 +93,7 @@ class MPBackupImporterTest {
         val throwable = IllegalStateException("something went wrong")
         val subject = createSubject(
             unzipEntries = { throw throwable },
-            encryptedStream = object : EncryptedStream<XChaChaPoly1305AuthenticationData> by EncryptedStream.XChaCha20Poly1305 {
-                override suspend fun decrypt(
-                    source: Source,
-                    outputSink: Sink,
-                    authenticationData: XChaChaPoly1305AuthenticationData
-                ): DecryptionResult = DecryptionResult.Success
-            },
+            encryptedStream = fakeStream(DecryptionResult.Success),
             headerSerializer = FakeHeaderSerializer()
         )
         val result = subject.importBackup(Buffer(), "pass")

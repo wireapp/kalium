@@ -50,7 +50,7 @@ internal interface LoginRepository {
     ): Either<NetworkFailure, AuthenticationResult>
 
     suspend fun getDomainRegistration(email: String): Either<NetworkFailure, LoginDomainPath>
-    suspend fun fetchDomainRedirectCustomBackendConfig(backendUrl: String): Either<NetworkFailure, DomainLookupResult>
+    suspend fun fetchDomainRedirectCustomBackendConfig(backendUrl: String): Either<NetworkFailure, String>
 }
 
 internal class LoginRepositoryImpl internal constructor(
@@ -91,11 +91,11 @@ internal class LoginRepositoryImpl internal constructor(
         domainRegistrationMapper.fromApiModel(it, email)
     }
 
-    override suspend fun fetchDomainRedirectCustomBackendConfig(backendUrl: String): Either<NetworkFailure, DomainLookupResult> =
+    override suspend fun fetchDomainRedirectCustomBackendConfig(backendUrl: String): Either<NetworkFailure, String> =
         wrapApiRequest {
             getDomainRegistrationApi.customBackendConfig(backendUrl)
         }.map {
-            DomainLookupResult(it.configJsonUrl, it.webappWelcomeUrl)
+            it.configJsonUrl
         }
 
     private suspend fun login(

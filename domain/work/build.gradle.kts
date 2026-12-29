@@ -1,5 +1,3 @@
-import com.wire.kalium.plugins.FrequentModules
-
 /*
  * Wire
  * Copyright (C) 2025 Wire Swiss GmbH
@@ -23,9 +21,7 @@ plugins {
 }
 
 kaliumLibrary {
-    multiplatform {
-        frequentDependenciesToAdd.set(FrequentModules.values().toList())
-    }
+    multiplatform()
 }
 
 kotlin {

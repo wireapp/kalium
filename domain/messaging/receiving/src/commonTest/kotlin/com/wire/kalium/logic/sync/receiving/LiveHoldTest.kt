@@ -21,8 +21,6 @@ package com.wire.kalium.logic.sync.receiving
 import com.wire.kalium.logic.sync.receiving.FakeNotificationApi.Companion.event
 import com.wire.kalium.logic.sync.receiving.FakeNotificationApi.Companion.page
 import com.wire.kalium.network.api.authenticated.notification.ConsumableNotificationResponse
-import com.wire.kalium.network.api.authenticated.notification.EventDataDTO
-import com.wire.kalium.network.api.authenticated.notification.SynchronizationDataDTO
 import com.wire.kalium.network.api.base.authenticated.notification.WebSocketEvent
 import com.wire.kalium.network.exceptions.KaliumException
 import com.wire.kalium.network.utils.NetworkResponse
@@ -117,14 +115,7 @@ class LiveHoldTest {
     fun consumableHoldAcknowledgesEventsWhileTheWorkRuns() = runTest {
         withDatabase { database ->
             val api = FakeNotificationApi(emptyList(), emptyMap())
-            api.consumable = { marker ->
-                flow {
-                    emit(WebSocketEvent.Open(shouldProcessPendingEvents = false))
-                    emit(WebSocketEvent.BinaryPayloadReceived(synchronization(2UL, marker)))
-                    emit(consumableEvent("B", 3UL))
-                    awaitCancellation()
-                }
-            }
+            api.consumable = ::liveStream
 
             val held = hold(api, database).run(CONNECT, consumable = true) { started ->
                 delay(1.seconds)
@@ -141,14 +132,7 @@ class LiveHoldTest {
     fun consumableFailureAfterLiveIsReportedWhenTheHoldCloses() = runTest {
         withDatabase { database ->
             val api = FakeNotificationApi(emptyList(), emptyMap())
-            api.consumable = { marker ->
-                flow {
-                    emit(WebSocketEvent.Open(shouldProcessPendingEvents = false))
-                    emit(WebSocketEvent.BinaryPayloadReceived(synchronization(2UL, marker)))
-                    emit(consumableEvent("B", 3UL))
-                    awaitCancellation()
-                }
-            }
+            api.consumable = ::liveStream
             api.acknowledge = { request ->
                 if (request.data?.deliveryTag == 3UL) NetworkResponse.Error(KaliumException.NoNetwork())
                 else NetworkResponse.Success(Unit, emptyMap(), 200)
@@ -187,12 +171,13 @@ class LiveHoldTest {
         closeWebSockets = { api.requests += "close" },
     )
 
-    private fun synchronization(deliveryTag: ULong, marker: String) =
-        ConsumableNotificationResponse.SynchronizationNotification(SynchronizationDataDTO(deliveryTag, marker))
-
-    private fun consumableEvent(id: String, deliveryTag: ULong) = WebSocketEvent.BinaryPayloadReceived<ConsumableNotificationResponse>(
-        ConsumableNotificationResponse.EventNotification(EventDataDTO(deliveryTag, event(id)))
-    )
+    /** Goes live at the session's marker, delivers one more event and stays open. */
+    private fun liveStream(marker: String) = flow<WebSocketEvent<ConsumableNotificationResponse>> {
+        emit(WebSocketEvent.Open(shouldProcessPendingEvents = false))
+        emit(synchronizationMarker(2UL, marker))
+        emit(consumableEvent("B", 3UL))
+        awaitCancellation()
+    }
 
     private companion object {
         const val CLIENT_ID = "client"

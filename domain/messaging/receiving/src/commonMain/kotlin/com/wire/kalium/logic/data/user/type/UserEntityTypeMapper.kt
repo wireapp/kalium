@@ -30,19 +30,6 @@ class UserEntityTypeMapperImpl : UserEntityTypeMapper {
     val app: UserTypeEntity
         get() = UserTypeEntity.APP
 
-    /**
-     * Maps API user type combined with inference logic to determine the specific user type.
-     *
-     * The API provides a high-level type hint (REGULAR, APP, BOT), and we combine it with
-     * team and domain information to determine the specific domain user type.
-     *
-     * @param apiUserTypeDTO The user type from the API (nullable for backward compatibility)
-     * @param otherUserDomain The domain of the other user
-     * @param selfUserTeamId The team ID of the self user
-     * @param otherUserTeamId The team ID of the other user
-     * @param selfUserDomain The domain of the self user
-     * @return The specific domain user type
-     */
     @Suppress("ReturnCount", "LongParameterList")
     override fun fromApiTypeAndTeamAndDomain(
         apiUserTypeDTO: UserTypeDTO?,
@@ -56,8 +43,7 @@ class UserEntityTypeMapperImpl : UserEntityTypeMapper {
             UserTypeDTO.APP -> app
             UserTypeDTO.BOT -> service
             UserTypeDTO.REGULAR, null -> {
-                // For REGULAR users or when type is not provided (backward compatibility),
-                // use the existing inference logic
+                // Older backends send no type, so infer it as for REGULAR.
                 fromTeamAndDomain(
                     otherUserDomain = otherUserDomain,
                     selfUserTeamId = selfUserTeamId,

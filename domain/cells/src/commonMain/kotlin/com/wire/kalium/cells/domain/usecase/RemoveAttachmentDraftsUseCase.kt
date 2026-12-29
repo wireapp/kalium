@@ -18,19 +18,10 @@
 package com.wire.kalium.cells.domain.usecase
 
 import com.wire.kalium.cells.domain.MessageAttachmentDraftRepository
-import com.wire.kalium.common.error.CoreFailure
-import com.wire.kalium.common.functional.Either
 import com.wire.kalium.logic.data.id.ConversationId
 
 public interface RemoveAttachmentDraftsUseCase {
-    /**
-     * Removes the draft attachment from conversation.
-     * If the attachment is in the process of uploading, the upload will be cancelled.
-     * If the attachment is already uploaded, the attachment draft will be removed from the server.
-     *
-     * @param uuid UUID of the attachment
-     * @return [Either] with [Unit] or [CoreFailure]
-     */
+    /** Deletes the local attachment drafts of the conversation. Does not cancel uploads or remove drafts from the server. */
     public suspend operator fun invoke(conversationId: ConversationId)
 }
 

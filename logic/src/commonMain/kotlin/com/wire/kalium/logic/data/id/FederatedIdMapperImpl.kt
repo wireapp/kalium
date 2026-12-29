@@ -28,12 +28,6 @@ public interface FederatedIdMapper {
     public suspend fun parseToFederatedId(qualifiedStringID: String): String
 }
 
-/**
- * Mapper that enables parsing [QualifiedID] into a [String] having in consideration federation.
- *
- * In detail, if [isFederationEnabled] is [true] then the full qualified form will be used
- * otherwise the plain value will be used
- */
 internal class FederatedIdMapperImpl internal constructor(
     private val selfUserId: UserId,
     private val qualifiedIdMapper: QualifiedIdMapper,

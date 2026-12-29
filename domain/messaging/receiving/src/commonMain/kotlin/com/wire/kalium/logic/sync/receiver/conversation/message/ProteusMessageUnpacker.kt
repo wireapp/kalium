@@ -26,12 +26,14 @@ import com.wire.kalium.common.functional.flatMap
 import com.wire.kalium.common.functional.map
 import com.wire.kalium.common.functional.onFailure
 import com.wire.kalium.common.logger.kaliumLogger
+import com.wire.kalium.common.logger.logStructuredJson
 import com.wire.kalium.cryptography.CryptoClientId
 import com.wire.kalium.cryptography.CryptoSessionId
 import com.wire.kalium.cryptography.ProteusCoreCryptoContext
 import com.wire.kalium.cryptography.utils.AES256Key
 import com.wire.kalium.cryptography.utils.EncryptedData
 import com.wire.kalium.cryptography.utils.decryptDataWithAES256
+import com.wire.kalium.logger.KaliumLogLevel
 import com.wire.kalium.logger.KaliumLogger
 import com.wire.kalium.logger.obfuscateId
 import com.wire.kalium.logic.data.event.Event
@@ -100,31 +102,28 @@ class ProteusMessageUnpackerImpl(
             is CoreFailure.Unknown -> logger.e("UnknownFailure when processing message: $it", it.rootCause)
 
             is ProteusFailure -> {
-                val loggableException = """
-                    {
-                      "code": "${it.proteusException.code.name}",
-                      "intCode": "${it.proteusException.intCode}",
-                      "message": "${it.proteusException.message}",
-                      "error": "${it.proteusException.stackTraceToString()}",
-                      "senderClientId": "${event.senderClientId.value.obfuscateId()}",
-                      "senderUserId": "${event.senderUserId.value.obfuscateId()}",
-                      "cryptoClientId": "${cryptoSessionId.cryptoClientId.value.obfuscateId()}",
-                      "cryptoUserId": "${cryptoSessionId.userId.value.obfuscateId()}"
-                    }
-                    """.trimIndent()
-                when (ProteusMessageFailureHandler.handleFailure(it)) {
-                    ProteusMessageFailureResolution.Ignore -> {
-                        logger.i("Ignoring duplicate ProteusFailure when processing message: $loggableException")
-                    }
-
-                    ProteusMessageFailureResolution.RecoverSession -> {
-                        logger.w("ProteusFailure requires session recovery: $loggableException")
-                    }
-
-                    ProteusMessageFailureResolution.InformUser -> {
-                        logger.e("ProteusFailure when processing message: $loggableException")
-                    }
+                val (level, leadingMessage) = when (ProteusMessageFailureHandler.handleFailure(it)) {
+                    ProteusMessageFailureResolution.Ignore ->
+                        KaliumLogLevel.INFO to "Ignoring duplicate ProteusFailure when processing message"
+                    ProteusMessageFailureResolution.RecoverSession ->
+                        KaliumLogLevel.WARN to "ProteusFailure requires session recovery"
+                    ProteusMessageFailureResolution.InformUser ->
+                        KaliumLogLevel.ERROR to "ProteusFailure when processing message"
                 }
+                logger.logStructuredJson(
+                    level,
+                    leadingMessage,
+                    mapOf(
+                        "code" to it.proteusException.code.name,
+                        "intCode" to "${it.proteusException.intCode}",
+                        "message" to "${it.proteusException.message}",
+                        "error" to it.proteusException.stackTraceToString(),
+                        "senderClientId" to event.senderClientId.value.obfuscateId(),
+                        "senderUserId" to event.senderUserId.value.obfuscateId(),
+                        "cryptoClientId" to cryptoSessionId.cryptoClientId.value.obfuscateId(),
+                        "cryptoUserId" to cryptoSessionId.userId.value.obfuscateId(),
+                    )
+                )
             }
 
             else -> logger.e("Failure when processing message: $it")

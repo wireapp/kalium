@@ -18,33 +18,17 @@
 
 package com.wire.kalium.benchmarks.android
 
-import androidx.benchmark.junit4.BenchmarkRule
 import androidx.benchmark.junit4.measureRepeated
 import androidx.paging.PagingConfig
-import com.wire.kalium.benchmarks.fixtures.MessageFixture
 import com.wire.kalium.benchmarks.fixtures.firstPage
 import com.wire.kalium.persistence.dao.message.MessageEntity
 import kotlinx.coroutines.runBlocking
-import org.junit.Before
-import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.Parameterized
 
 @RunWith(Parameterized::class)
-class MessagePagingBenchmark(private val offset: Int) {
-    @get:Rule
-    val benchmarkRule = BenchmarkRule()
-    @get:Rule
-    val database = BenchmarkDbRule()
-    private val db get() = database.db
-    private val fixture = MessageFixture()
-
-    @Before
-    fun setUp() = runBlocking {
-        fixture.seed(db)
-    }
-
+class MessagePagingBenchmark(private val offset: Int) : SeededMessageBenchmark() {
     @Test
     fun loadInitialOrRestoredPage() {
         benchmarkRule.measureRepeated {

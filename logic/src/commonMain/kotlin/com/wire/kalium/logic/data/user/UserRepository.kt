@@ -90,7 +90,6 @@ internal interface UserRepository : SelfUserObservationProvider {
     suspend fun getSelfUser(): Either<StorageFailure, SelfUser>
     suspend fun observeAllKnownUsers(): Flow<Either<StorageFailure, List<OtherUser>>>
     suspend fun getKnownUser(userId: UserId): Flow<OtherUser?>
-    suspend fun getKnownUserMinimized(userId: UserId): Either<StorageFailure, OtherUserMinimized>
     suspend fun getUsersWithOneOnOneConversation(): List<OtherUser>
     suspend fun observeUser(userId: UserId): Flow<User?>
     suspend fun userById(userId: UserId): Either<CoreFailure, OtherUser>
@@ -127,9 +126,6 @@ internal interface UserRepository : SelfUserObservationProvider {
      */
     suspend fun removeUserBrokenAsset(qualifiedID: QualifiedID): Either<CoreFailure, Unit>
 
-    /**
-     * Gets users summary by their ids.
-     */
     suspend fun getUsersSummaryByIds(userIds: List<QualifiedID>): Either<StorageFailure, List<UserSummary>>
 
     suspend fun updateSupportedProtocols(protocols: Set<SupportedProtocol>): Either<CoreFailure, Unit>
@@ -169,7 +165,6 @@ internal class UserDataSource internal constructor(
     private val idMapper: IdMapper = MapperProvider.idMapper(),
     private val userMapper: UserMapper = MapperProvider.userMapper(),
     private val teamMapper: TeamMapper = MapperProvider.teamMapper(),
-    private val availabilityStatusMapper: AvailabilityStatusMapper = MapperProvider.availabilityStatusMapper(),
     private val userTypeEntityMapper: UserEntityTypeMapper = MapperProvider.userTypeEntityMapper(),
     private val memberMapper: MemberMapper = MapperProvider.memberMapper(),
 ) : UserRepository {
@@ -261,7 +256,7 @@ internal class UserDataSource internal constructor(
         fetchProfileTeamMembers(userProfileList, selfUserId, selfTeamIdProvider().getOrNull()?.value, teamsApi)
 
     private suspend fun persistIncompleteUsers(usersFailed: List<NetworkQualifiedId>) = wrapStorageRequest {
-        userDAO.insertOrIgnoreUsers(usersFailed.map { userMapper.fromFailedUserToEntity(it) })
+        userDAO.insertOrIgnoreUsers(usersFailed.map { it.toIncompleteUserEntity() })
     }
 
     private suspend fun persistUsers(
@@ -333,14 +328,6 @@ internal class UserDataSource internal constructor(
                     .filter { it.id != selfUserId && !it.deleted && !it.hasIncompleteMetadata }
                     .map { userEntity -> userMapper.fromUserDetailsEntityToOtherUser(userEntity) }
             }
-    }
-
-    override suspend fun getKnownUserMinimized(userId: UserId) = wrapStorageRequest {
-        userDAO.getUserMinimizedByQualifiedID(
-            qualifiedID = userId.toDao()
-        )?.let {
-            userMapper.fromUserEntityToOtherUserMinimized(it)
-        }
     }
 
     override suspend fun getUsersMinimizedByQualifiedIDs(userIds: List<UserId>) = wrapStorageRequest {
@@ -531,10 +518,5 @@ internal class UserDataSource internal constructor(
 
     override suspend fun isClientMlsCapable(userId: UserId, clientId: ClientId): Either<StorageFailure, Boolean> = wrapStorageRequest {
         clientDAO.isMLSCapable(userId.toDao(), clientId.value)
-    }
-
-    companion object {
-
-        internal const val BATCH_SIZE = 500
     }
 }

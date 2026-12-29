@@ -38,7 +38,10 @@ import com.wire.kalium.logic.feature.call.GlobalCallManager
 import com.wire.kalium.logic.featureFlags.KaliumConfigs
 import com.wire.kalium.logic.sync.SyncShutdownCoordinator
 import com.wire.kalium.logic.sync.WorkSchedulerProvider
+import com.wire.kalium.network.HttpEngineConfig
 import com.wire.kalium.network.NetworkStateObserver
+import com.wire.kalium.network.PlatformHttpEngineConfig
+import com.wire.kalium.network.utils.MockUnboundNetworkClient
 import com.wire.kalium.persistence.db.GlobalDatabaseBuilder
 import com.wire.kalium.persistence.kmmSettings.GlobalPrefProvider
 import com.wire.kalium.persistence.util.configurePersistenceDebug
@@ -50,7 +53,8 @@ public abstract class CoreLogicCommon internal constructor(
     protected val rootPath: String,
     protected val userAgent: String,
     protected val kaliumConfigs: KaliumConfigs,
-    protected val idMapper: IdMapper = MapperProvider.idMapper()
+    protected val idMapper: IdMapper = MapperProvider.idMapper(),
+    platformHttpEngineConfig: PlatformHttpEngineConfig = PlatformHttpEngineConfig(),
 ) {
     init {
         configurePersistenceDebug(kaliumConfigs.isDebug)
@@ -72,12 +76,14 @@ public abstract class CoreLogicCommon internal constructor(
     internal abstract val userSessionScopeProvider: Lazy<UserSessionScopeProvider>
     internal val userStorageProvider: UserStorageProvider = PlatformUserStorageProvider()
 
+    private val httpEngineConfig = kaliumConfigs.httpEngineConfig(platformHttpEngineConfig)
+
     internal val rootPathsProvider: RootPathsProvider = PlatformRootPathsProvider(rootPath)
     internal val authenticationScopeProvider: AuthenticationScopeProvider =
-        AuthenticationScopeProvider(userAgent)
+        AuthenticationScopeProvider(userAgent, httpEngineConfig)
     internal val syncShutdownCoordinator = SyncShutdownCoordinator()
 
-    private val globalKaliumScope by lazy {
+    internal open val globalKaliumScope: GlobalKaliumScope by lazy {
         GlobalKaliumScope(
             userAgent,
             globalDatabaseBuilder,
@@ -87,7 +93,8 @@ public abstract class CoreLogicCommon internal constructor(
             authenticationScopeProvider,
             logoutCallbackManager,
             workSchedulerProvider,
-            audioNormalizedLoudnessBuilder
+            audioNormalizedLoudnessBuilder,
+            httpEngineConfig,
         )
     }
 
@@ -124,13 +131,6 @@ public abstract class CoreLogicCommon internal constructor(
     // TODO: make globalScope a singleton
     public inline fun <T> globalScope(action: GlobalKaliumScope.() -> T): T = getGlobalScope().action()
 
-    internal inline fun <T> authenticationScope(
-        serverConfig: ServerConfig,
-        proxyCredentials: ProxyCredentials?,
-        action: AuthenticationScope.() -> T
-    ): T =
-        getAuthenticationScope(serverConfig, proxyCredentials).action()
-
     public inline fun <T> sessionScope(
         userId: UserId,
         action: UserSessionScope.() -> T
@@ -152,3 +152,10 @@ public abstract class CoreLogicCommon internal constructor(
 
     internal abstract val audioNormalizedLoudnessBuilder: AudioNormalizedLoudnessBuilder
 }
+
+internal fun KaliumConfigs.httpEngineConfig(platform: PlatformHttpEngineConfig = PlatformHttpEngineConfig()) = HttpEngineConfig(
+    certificatePinning = certPinningConfig,
+    httpTrafficObserver = httpTrafficObserver,
+    mockEngine = mockedRequests?.let { requests -> { MockUnboundNetworkClient.createMockEngine(requests) } },
+    platform = platform,
+)

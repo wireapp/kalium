@@ -40,20 +40,20 @@ import com.wire.kalium.logic.data.auth.verification.SecondFactorVerificationRepo
 import com.wire.kalium.logic.data.register.RegisterAccountDataSource
 import com.wire.kalium.logic.data.register.RegisterAccountRepository
 import com.wire.kalium.logic.di.MapperProvider
-import com.wire.kalium.logic.feature.appVersioning.CheckIfUpdateRequiredUseCase
-import com.wire.kalium.logic.feature.appVersioning.CheckIfUpdateRequiredUseCaseImpl
 import com.wire.kalium.logic.feature.auth.sso.SSOLoginScope
 import com.wire.kalium.logic.feature.auth.verification.RequestSecondFactorVerificationCodeUseCase
 import com.wire.kalium.logic.feature.register.RegisterScope
 import com.wire.kalium.logic.featureFlags.KaliumConfigs
+import com.wire.kalium.logic.httpEngineConfig
+import com.wire.kalium.network.HttpEngineConfig
 import com.wire.kalium.network.networkContainer.UnauthenticatedNetworkContainer
 import com.wire.kalium.network.networkContainer.TransientAuthenticatedNetworkContainer
-import com.wire.kalium.network.utils.MockUnboundNetworkClient
 import com.wire.kalium.persistence.db.GlobalDatabaseBuilder
 import com.wire.kalium.util.InternalKaliumApi
 
 internal class AuthenticationScopeProvider internal constructor(
-    private val userAgent: String
+    private val userAgent: String,
+    private val httpEngineConfig: HttpEngineConfig,
 ) {
 
     private val authenticationScopeStorage: ConcurrentMutableMap<
@@ -76,7 +76,8 @@ internal class AuthenticationScopeProvider internal constructor(
                 serverConfig,
                 proxyCredentials,
                 kaliumConfigs = kaliumConfigs,
-                globalDatabase = globalDatabase
+                globalDatabase = globalDatabase,
+                httpEngineConfig = httpEngineConfig,
             )
         }
 }
@@ -87,6 +88,7 @@ public class AuthenticationScope internal constructor(
     private val proxyCredentials: ProxyCredentials?,
     private val globalDatabase: GlobalDatabaseBuilder,
     private val kaliumConfigs: KaliumConfigs,
+    private val httpEngineConfig: HttpEngineConfig = kaliumConfigs.httpEngineConfig(),
 ) {
 
     private val unauthenticatedNetworkContainer: UnauthenticatedNetworkContainer by lazy {
@@ -95,9 +97,7 @@ public class AuthenticationScope internal constructor(
             proxyCredentials = proxyCredentials?.let { MapperProvider.sessionMapper().fromModelToProxyCredentialsDTO(it) },
             userAgent = userAgent,
             developmentApiEnabled = kaliumConfigs.developmentApiEnabled,
-            certificatePinning = kaliumConfigs.certPinningConfig,
-            mockEngine = kaliumConfigs.mockedRequests?.let { MockUnboundNetworkClient.createMockEngine(it) },
-            httpTrafficObserver = kaliumConfigs.httpTrafficObserver,
+            httpEngineConfig = httpEngineConfig,
             wireClientInfo = kaliumConfigs.wireClientInfo,
         )
     }
@@ -133,7 +133,7 @@ public class AuthenticationScope internal constructor(
     private val validateEmailUseCase: ValidateEmailUseCase get() = ValidateEmailUseCaseImpl()
     private val validateUserHandleUseCase: ValidateUserHandleUseCase get() = ValidateUserHandleUseCaseImpl()
 
-    private val appVersionRepository: AppVersionRepository
+    internal val appVersionRepository: AppVersionRepository
         get() = AppVersionRepositoryImpl(unauthenticatedNetworkContainer.appVersioningApi)
 
     public val getLoginFlowForDomainUseCase: GetLoginFlowForDomainUseCase
@@ -164,16 +164,12 @@ public class AuthenticationScope internal constructor(
                     MapperProvider.sessionMapper().fromModelToProxyCredentialsDTO(it)
                 },
                 userAgent = userAgent,
-                certificatePinning = kaliumConfigs.certPinningConfig,
-                mockEngine = kaliumConfigs.mockedRequests?.let { MockUnboundNetworkClient.createMockEngine(it) },
+                httpEngineConfig = httpEngineConfig,
                 kaliumLogger = kaliumLogger,
-                httpTrafficObserver = kaliumConfigs.httpTrafficObserver,
                 wireClientInfo = kaliumConfigs.wireClientInfo,
             )
         }
     )
-    internal val checkIfUpdateRequired: CheckIfUpdateRequiredUseCase
-        get() = CheckIfUpdateRequiredUseCaseImpl(appVersionRepository)
 
     public val domainLookup: DomainLookupUseCase
         get() = DomainLookupUseCase(

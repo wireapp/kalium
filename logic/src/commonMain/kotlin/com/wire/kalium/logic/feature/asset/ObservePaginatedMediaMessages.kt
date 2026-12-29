@@ -31,7 +31,6 @@ import kotlinx.coroutines.flow.flowOn
  * @see PagingData
  * @see Message
  */
-// todo(interface). extract interface for use case
 public class ObservePaginatedMediaMessages internal constructor(
     private val dispatcher: KaliumDispatcher,
     private val messageRepository: MessageRepository

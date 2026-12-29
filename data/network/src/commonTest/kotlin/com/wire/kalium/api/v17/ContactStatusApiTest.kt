@@ -22,6 +22,7 @@ import com.wire.kalium.api.TEST_BACKEND_CONFIG
 import com.wire.kalium.api.TestSessionManager
 import com.wire.kalium.mocks.responses.ListUsersResponseJson
 import com.wire.kalium.network.DevelopmentApiVersions
+import com.wire.kalium.network.HttpEngineConfig
 import com.wire.kalium.network.SupportedApiVersions
 import com.wire.kalium.network.api.authenticated.userDetails.ListUserRequest
 import com.wire.kalium.network.api.authenticated.userDetails.qualifiedIds
@@ -76,8 +77,9 @@ internal class ContactStatusApiTest : ApiTest() {
                 respond(body, headers = headersOf(HttpHeaders.ContentType, "application/json"))
             }
             val container = AuthenticatedNetworkContainer.create(
-                sessionManager = manager, selfUserId = profile.id, userAgent = "test", certificatePinning = emptyMap(),
-                mockEngine = engine, mockWebSocketSession = null, kaliumLogger = kaliumLogger,
+                sessionManager = manager, selfUserId = profile.id, userAgent = "test",
+                httpEngineConfig = HttpEngineConfig(emptyMap(), mockEngine = { engine }),
+                mockWebSocketSession = null, kaliumLogger = kaliumLogger,
             )
             try {
                 assertTrue(container.userDetailsApi.getUserInfo(profile.id).isSuccessful())

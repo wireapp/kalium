@@ -65,7 +65,7 @@ internal class RegisterAccountDataSource internal constructor(
     private val sessionMapper: SessionMapper = MapperProvider.sessionMapper()
 ) : RegisterAccountRepository {
     override suspend fun requestEmailActivationCode(email: String): Either<NetworkFailure, Unit> =
-        requestActivation(RequestActivationCodeParam.Email(email))
+        wrapApiRequest { registerApi.requestActivationCode(RequestActivationCodeParam.Email(email)) }
 
     override suspend fun verifyActivationCode(
         email: String,
@@ -110,10 +110,6 @@ internal class RegisterAccountDataSource internal constructor(
                 teamIcon = teamIcon
             )
         )
-
-    private suspend fun requestActivation(
-        param: RequestActivationCodeParam
-    ): Either<NetworkFailure, Unit> = wrapApiRequest { registerApi.requestActivationCode(param) }
 
     private suspend fun activateUser(param: ActivationParam): Either<NetworkFailure, Unit> =
         wrapApiRequest { registerApi.activate(param) }

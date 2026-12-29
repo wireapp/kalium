@@ -32,7 +32,7 @@ class LocalNotificationMessageMapperTest {
 
     @BeforeTest
     fun setup() {
-        notificationMapper = LocalNotificationMessageMapperImpl()
+        notificationMapper = LocalNotificationMessageMapper()
     }
 
     @Test
