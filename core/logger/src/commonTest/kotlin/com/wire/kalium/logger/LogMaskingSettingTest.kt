@@ -22,6 +22,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertSame
 
+@OptIn(DelicateLogMaskingApi::class)
 class LogMaskingSettingTest {
 
     private val writer = CapturingLogWriter()
