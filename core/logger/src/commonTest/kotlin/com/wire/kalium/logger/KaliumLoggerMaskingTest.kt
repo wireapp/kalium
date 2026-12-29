@@ -81,7 +81,8 @@ class KaliumLoggerMaskingTest {
         assertFalse(UUID in line.message, line.message)
         assertFalse("/data/user/" in line.message, line.message)
         assertTrue(frames.isNotEmpty())
-        frames.forEach { assertContains(line.message, it) }
+        // Native and JS frames can end in a source path under a local root, which is masked.
+        frames.forEach { assertContains(line.message, it.substringBefore("(/").substringBefore(" /")) }
     }
 
     @Test
@@ -141,18 +142,13 @@ class KaliumLoggerMaskingTest {
         "from /tmp/a: to /tmp/b: done" to "from ***: to ***: done",
         "[/sdcard/a] (path=/mnt/b)" to "[***",
         "at /data/data/com.wire/a.txt" to "at ***",
-        "    at /home/someone/a.txt" to "    at ***",
-        "at 3 /home/someone/a.txt" to "at 3 ***",
-        "at run (/home/someone/test.js:1:22)" to "at run (***",
-        "    in run (/home/someone/test.js:1:22)" to "    in run (***",
-        "    at step 0x1 /home/someone/a.txt" to "    at step 0x1 ***",
-        "    at 3 /data/user/0/x" to "    at 3 ***",
-        "    at 3 /data/user/0/x 0x1" to "    at 3 ***",
+        "    at 3   test.kexe   0x0000000104   kfun:example#run(){} + 12 (/Users/someone/src/File.kt:12:34)" to
+            "    at 3   test.kexe   0x0000000104   kfun:example#run(){} + 12 (***",
+        "    at run (/home/someone/test.js:1:22)\nopen /tmp/a\n\tat com.wire.Example.run(Example.kt:12)" to
+            "    at run (***\nopen ***\n\tat com.wire.Example.run(Example.kt:12)",
         "{\"error\":\"cannot open \\\"/data/user/0/a/a.jpg\\\"\",\"code\":5}" to
             "{\"error\":\"cannot open \\\"***\\\"\",\"code\":5}",
         "\\\\\\\"/tmp/a\\\\\\\" done" to "\\\\\\\"***\\\\\\\" done",
-        "    at run (/home/someone/test.js:1:22)\nopen /tmp/a\n    at run (/home/someone/test.js:1:22)" to
-            "    at run (/home/someone/test.js:1:22)\nopen ***\n    at run (/home/someone/test.js:1:22)",
         "user $UUID at /var/mobile/$UUID/a.txt" to "user $HINT at ***",
     )
 
@@ -188,10 +184,6 @@ class KaliumLoggerMaskingTest {
         "files/home/a.txt and ./tmp/a.txt",
         "content://media/external/1",
         "a-/tmp/x a%/tmp/x a_/tmp/x a./tmp/x",
-        "    at 3   test.kexe   0x0000000104   kfun:example#run(){} + 12 (/Users/someone/src/File.kt:12:34)",
-        "    at 4   test.kexe   0x0000000104   kfun:example#run(){} + 12 /Users/someone/src/File.kt",
-        "    at run (/home/someone/test.js:1:22)",
-        "    at /private/var/folders/x/test.js:1:22",
         "\tat com.wire.Example.run(Example.kt:12)",
     ).let { texts -> assertLogged(*(texts + texts.joinToString("\n")).map { it to it }.toTypedArray()) }
 

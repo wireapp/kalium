@@ -66,7 +66,6 @@ private val localRoots = listOf(
 )
 private const val FILE_SCHEME = "file://"
 private const val PATH_PUNCTUATION = "/._-%"
-private val frameLocation = Regex(":\\d+:\\d+\\)?$")
 
 /**
  * Whether this exception, a cause or a suppressed one has text to mask. It reads their texts, not the stack trace,
@@ -101,7 +100,6 @@ private fun maskIdsAndLocalPaths(text: String): String {
     }
 
     var index = 0
-    val stackFrames = StackFrames(text)
     while (index < text.length) {
         val char = text[index]
         if (char == '-') {
@@ -109,7 +107,7 @@ private fun maskIdsAndLocalPaths(text: String): String {
             if (start >= copiedUntil && text.hasUuidAt(start)) {
                 replace(start + ID_HINT_LENGTH, start + UUID_SHAPE.length, MASK)
             }
-        } else if (char == '/' && text.hasLocalPathAt(index) && !stackFrames.holdsSourcePathAt(index)) {
+        } else if (char == '/' && text.hasLocalPathAt(index)) {
             replace(index, text.localPathEnd(index), MASK)
         }
         index = maxOf(index + 1, copiedUntil)
@@ -144,35 +142,4 @@ private fun String.localPathEnd(start: Int): Int {
         while (this[end - 1] == '\\') end--
     }
     return end
-}
-
-/**
- * Kotlin/Native and JavaScript stack frames hold source paths, which name the code and not the user's files. This
- * works a line out once, at the first index asked for in it, so the indexes must come in ascending order.
- */
-private class StackFrames(private val text: String) {
-    private var lineEnd = -1
-    private var sourcePathsStart = Int.MAX_VALUE
-
-    fun holdsSourcePathAt(index: Int): Boolean {
-        if (index > lineEnd) {
-            val lineStart = text.lastIndexOf('\n', index) + 1
-            lineEnd = text.indexOf('\n', index).let { if (it < 0) text.length else it }
-            sourcePathsStart = sourcePathsStart(lineStart, text.substring(lineStart, lineEnd).trimEnd())
-        }
-        return index >= sourcePathsStart
-    }
-
-    /** The index from which the paths of [line] are source paths, or [Int.MAX_VALUE] when none is. */
-    private fun sourcePathsStart(lineStart: Int, line: String): Int {
-        val frame = line.trimStart()
-        // A native frame has a number, then an address, then the path.
-        val address = if (frame.getOrNull("at ".length)?.isDigit() == true) line.indexOf(" 0x") else -1
-        return when {
-            frame.length == line.length || !frame.startsWith("at ") -> Int.MAX_VALUE
-            frameLocation.containsMatchIn(frame) -> lineStart
-            address >= 0 -> lineStart + address
-            else -> Int.MAX_VALUE
-        }
-    }
 }
