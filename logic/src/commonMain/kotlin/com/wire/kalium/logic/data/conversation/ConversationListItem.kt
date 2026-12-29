@@ -92,10 +92,17 @@ public sealed interface ConversationListItem {
         override val adminlessGroupDeletionTimestamp: Instant? = null,
     ) : Group
 
+    /**
+     * A 1:1 is listed unless another 1:1 with the same person replaces it, for example after an MLS migration.
+     *
+     * [otherUser] is null when nothing identifies the other person: no member and no single other sender in the
+     * recent history, as in a restored 1:1 where only the self user wrote. Render it like a deleted account
+     * ("Deleted account" placeholder, no profile link) and treat the conversation as read-only.
+     */
     public data class OneOnOne(
         override val conversationId: ConversationId,
         override val activityTime: Instant,
-        public val otherUser: ConversationListUser,
+        public val otherUser: ConversationListUser?,
         override val mutedStatus: MutedConversationStatus,
         override val legalHoldStatus: Conversation.LegalHoldStatus,
         override val unreadState: ConversationListUnreadState,

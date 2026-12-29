@@ -71,13 +71,10 @@ WHERE
     ConversationDetails.type IS NOT 'SELF'
     AND (
         ConversationDetails.type IN ('GROUP', 'CHANNEL', 'MEETING')
-        OR (ConversationDetails.type IS 'ONE_ON_ONE' AND (ConversationDetails.name IS NOT NULL AND ConversationDetails.otherUserId IS NOT NULL)) -- show 1:1 convos if they have user metadata
-        OR (ConversationDetails.type IS 'ONE_ON_ONE' AND ConversationDetails.userDeleted = 1) -- show deleted 1:1 convos to maintain prev, logic
+        OR (ConversationDetails.type IS 'ONE_ON_ONE' AND ConversationDetails.isListed)
         OR (ConversationDetails.type IS 'CONNECTION_PENDING' AND ConversationDetails.otherUserId IS NOT NULL) -- show connection requests even without metadata
     )
-    AND ConversationDetails.isActive
-    AND ConversationDetails.deletedLocally = 0
-GROUP BY ConversationDetails.qualifiedId;
+    AND ConversationDetails.deletedLocally = 0;
 
 selectConversationDetailsWithEvents:
 -- @CustomKey conversation_list_membership
@@ -85,29 +82,31 @@ selectConversationDetailsWithEvents:
 -- @CustomKey conversation_list_last_message
 -- @CustomKey conversation_list_unread
 -- @CustomKey conversation_list_folders
-SELECT * FROM ConversationDetailsWithEvents
-WHERE
-    archived = :fromArchive
-    -- :strict_mls is 0 or 1
-    AND (
-      protocol IN ('PROTEUS','MIXED')
-      OR (
-        protocol = 'MLS'
-        AND ( :strict_mls = 0
-              OR mls_group_state IN ('ESTABLISHED','PENDING_AFTER_RESET') )
-      )
-    )
-    AND CASE
-        -- Meetings are synchronized but not shown in the conversation list.
-        WHEN :conversationFilter = 'ALL' THEN type IN ('GROUP', 'CHANNEL', 'ONE_ON_ONE', 'CONNECTION_PENDING')
-        -- When filter is GROUPS, filter only group conversations
-        WHEN :conversationFilter = 'GROUPS' THEN type = 'GROUP'
-        -- When filter is ONE_ON_ONE, filter only one-on-one conversations
-        WHEN :conversationFilter = 'ONE_ON_ONE' THEN type = 'ONE_ON_ONE'
-        WHEN :conversationFilter = 'CHANNELS' THEN type = 'CHANNEL'
-        ELSE 1 = 0
-    END
-    AND CASE WHEN :onlyInteractionsEnabled THEN interactionEnabled = 1 ELSE 1 END
+-- Pick the page from the sort keys alone, then build full rows (last message, draft) for it only.
+SELECT ConversationDetailsWithEvents.* FROM (
+    SELECT qualifiedId AS pageId FROM ConversationDetailsWithEvents
+    WHERE
+        archived = :fromArchive
+        -- :strict_mls is 0 or 1
+        AND (
+          protocol IN ('PROTEUS','MIXED')
+          OR (
+            protocol = 'MLS'
+            AND ( :strict_mls = 0
+                  OR mls_group_state IN ('ESTABLISHED','PENDING_AFTER_RESET') )
+          )
+        )
+        AND CASE
+            -- Meetings are synchronized but not shown in the conversation list.
+            WHEN :conversationFilter = 'ALL' THEN type IN ('GROUP', 'CHANNEL', 'ONE_ON_ONE', 'CONNECTION_PENDING')
+            -- When filter is GROUPS, filter only group conversations
+            WHEN :conversationFilter = 'GROUPS' THEN type = 'GROUP'
+            -- When filter is ONE_ON_ONE, filter only one-on-one conversations
+            WHEN :conversationFilter = 'ONE_ON_ONE' THEN type = 'ONE_ON_ONE'
+            WHEN :conversationFilter = 'CHANNELS' THEN type = 'CHANNEL'
+            ELSE 1 = 0
+        END
+        AND CASE WHEN :onlyInteractionsEnabled THEN interactionEnabled = 1 ELSE 1 END
     ORDER BY
         CASE
             WHEN :newActivitiesOnTop AND qualifiedId IN :ongoingCallConversationIds THEN 1
@@ -116,40 +115,12 @@ WHERE
         CASE WHEN :newActivitiesOnTop THEN hasNewActivitiesToShow ELSE 0 END DESC,
         lastModifiedDate DESC,
         name IS NULL,
-        name COLLATE NOCASE ASC
+        name COLLATE NOCASE ASC,
+        qualifiedId ASC
     LIMIT :limit
-    OFFSET :offset;
-
-selectConversationDetailsWithEventsFromSearch:
--- @CustomKey conversation_list_membership
--- @CustomKey conversation_list_order
--- @CustomKey conversation_list_last_message
--- @CustomKey conversation_list_unread
--- @CustomKey conversation_list_folders
-SELECT * FROM ConversationDetailsWithEvents
-WHERE
-    archived = :fromArchive
-    -- :strict_mls is 0 or 1
-    AND (
-      protocol IN ('PROTEUS','MIXED')
-      OR (
-        protocol = 'MLS'
-        AND ( :strict_mls = 0
-              OR mls_group_state IN ('ESTABLISHED','PENDING_AFTER_RESET') )
-      )
-    )
-    AND CASE
-        -- Meetings are synchronized but not shown in the conversation list.
-        WHEN :conversationFilter = 'ALL' THEN type IN ('GROUP', 'CHANNEL', 'ONE_ON_ONE', 'CONNECTION_PENDING')
-        -- When filter is GROUPS, filter only group conversations
-        WHEN :conversationFilter = 'GROUPS' THEN type = 'GROUP'
-        -- When filter is ONE_ON_ONE, filter only one-on-one conversations
-        WHEN :conversationFilter = 'ONE_ON_ONE' THEN type = 'ONE_ON_ONE'
-        WHEN :conversationFilter = 'CHANNELS' THEN type = 'CHANNEL'
-        ELSE 1 = 0
-    END
-    AND CASE WHEN :onlyInteractionsEnabled THEN interactionEnabled = 1 ELSE 1 END
-    AND name LIKE ('%' || :searchQuery || '%')
+    OFFSET :offset
+) AS page
+JOIN ConversationDetailsWithEvents ON ConversationDetailsWithEvents.qualifiedId = page.pageId
 ORDER BY
     CASE
         WHEN :newActivitiesOnTop AND qualifiedId IN :ongoingCallConversationIds THEN 1
@@ -158,9 +129,65 @@ ORDER BY
     CASE WHEN :newActivitiesOnTop THEN hasNewActivitiesToShow ELSE 0 END DESC,
     lastModifiedDate DESC,
     name IS NULL,
-    name COLLATE NOCASE ASC
-LIMIT :limit
-OFFSET :offset;
+    name COLLATE NOCASE ASC,
+    qualifiedId ASC;
+
+selectConversationDetailsWithEventsFromSearch:
+-- @CustomKey conversation_list_membership
+-- @CustomKey conversation_list_order
+-- @CustomKey conversation_list_last_message
+-- @CustomKey conversation_list_unread
+-- @CustomKey conversation_list_folders
+-- Pick the page from the sort keys alone, then build full rows (last message, draft) for it only.
+SELECT ConversationDetailsWithEvents.* FROM (
+    SELECT qualifiedId AS pageId FROM ConversationDetailsWithEvents
+    WHERE
+        archived = :fromArchive
+        -- :strict_mls is 0 or 1
+        AND (
+          protocol IN ('PROTEUS','MIXED')
+          OR (
+            protocol = 'MLS'
+            AND ( :strict_mls = 0
+                  OR mls_group_state IN ('ESTABLISHED','PENDING_AFTER_RESET') )
+          )
+        )
+        AND CASE
+            -- Meetings are synchronized but not shown in the conversation list.
+            WHEN :conversationFilter = 'ALL' THEN type IN ('GROUP', 'CHANNEL', 'ONE_ON_ONE', 'CONNECTION_PENDING')
+            -- When filter is GROUPS, filter only group conversations
+            WHEN :conversationFilter = 'GROUPS' THEN type = 'GROUP'
+            -- When filter is ONE_ON_ONE, filter only one-on-one conversations
+            WHEN :conversationFilter = 'ONE_ON_ONE' THEN type = 'ONE_ON_ONE'
+            WHEN :conversationFilter = 'CHANNELS' THEN type = 'CHANNEL'
+            ELSE 1 = 0
+        END
+        AND CASE WHEN :onlyInteractionsEnabled THEN interactionEnabled = 1 ELSE 1 END
+        AND name LIKE ('%' || :searchQuery || '%')
+    ORDER BY
+        CASE
+            WHEN :newActivitiesOnTop AND qualifiedId IN :ongoingCallConversationIds THEN 1
+            ELSE 0
+        END DESC,
+        CASE WHEN :newActivitiesOnTop THEN hasNewActivitiesToShow ELSE 0 END DESC,
+        lastModifiedDate DESC,
+        name IS NULL,
+        name COLLATE NOCASE ASC,
+        qualifiedId ASC
+    LIMIT :limit
+    OFFSET :offset
+) AS page
+JOIN ConversationDetailsWithEvents ON ConversationDetailsWithEvents.qualifiedId = page.pageId
+ORDER BY
+    CASE
+        WHEN :newActivitiesOnTop AND qualifiedId IN :ongoingCallConversationIds THEN 1
+        ELSE 0
+    END DESC,
+    CASE WHEN :newActivitiesOnTop THEN hasNewActivitiesToShow ELSE 0 END DESC,
+    lastModifiedDate DESC,
+    name IS NULL,
+    name COLLATE NOCASE ASC,
+    qualifiedId ASC;
 
 countConversations:
 -- @CustomKey conversation_list_membership
@@ -199,12 +226,10 @@ WHERE
     ConversationDetails.type IS NOT 'SELF'
     AND (
         ConversationDetails.type IN ('GROUP', 'CHANNEL', 'MEETING')
-        OR (ConversationDetails.type IS 'ONE_ON_ONE' AND (ConversationDetails.name IS NOT NULL AND ConversationDetails.otherUserId IS NOT NULL)) -- show 1:1 convos if they have user metadata
-        OR (ConversationDetails.type IS 'ONE_ON_ONE' AND ConversationDetails.userDeleted = 1) -- show deleted 1:1 convos to maintain prev, logic
+        OR (ConversationDetails.type IS 'ONE_ON_ONE' AND ConversationDetails.isListed)
         OR (ConversationDetails.type IS 'CONNECTION_PENDING' AND ConversationDetails.otherUserId IS NOT NULL) -- show connection requests even without metadata
     )
     AND (ConversationDetails.protocol IS 'PROTEUS' OR ConversationDetails.protocol IS 'MIXED' OR (ConversationDetails.protocol IS 'MLS' AND ConversationDetails.mls_group_state IS 'ESTABLISHED'))
-    AND ConversationDetails.isActive
     AND ConversationDetails.deletedLocally = 0
     AND archived = :fromArchive
     AND CASE
@@ -235,12 +260,10 @@ WHERE
     ConversationDetails.type IS NOT 'SELF'
     AND (
         ConversationDetails.type IN ('GROUP', 'CHANNEL', 'MEETING')
-        OR (ConversationDetails.type IS 'ONE_ON_ONE' AND (ConversationDetails.name IS NOT NULL AND ConversationDetails.otherUserId IS NOT NULL)) -- show 1:1 convos if they have user metadata
-        OR (ConversationDetails.type IS 'ONE_ON_ONE' AND ConversationDetails.userDeleted = 1) -- show deleted 1:1 convos to maintain prev, logic
+        OR (ConversationDetails.type IS 'ONE_ON_ONE' AND ConversationDetails.isListed)
         OR (ConversationDetails.type IS 'CONNECTION_PENDING' AND ConversationDetails.otherUserId IS NOT NULL) -- show connection requests even without metadata
     )
     AND (ConversationDetails.protocol IS 'PROTEUS' OR ConversationDetails.protocol IS 'MIXED' OR (ConversationDetails.protocol IS 'MLS' AND ConversationDetails.mls_group_state IS 'ESTABLISHED'))
-    AND ConversationDetails.isActive
     AND ConversationDetails.deletedLocally = 0
     AND archived = :fromArchive
     AND CASE

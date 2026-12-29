@@ -36,6 +36,7 @@ import com.wire.kalium.persistence.dao.message.MessagePreviewEntityContent
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Instant
@@ -106,12 +107,22 @@ class ConversationListItemMapperTest {
         val oneOnOne = assertIs<ConversationListItem.OneOnOne>(mapper.fromListItemEntity(row.copy(
             type = ConversationEntity.Type.ONE_ON_ONE, otherUser = user,
         )))
-        assertEquals(user.id.toModel(), oneOnOne.otherUser.id)
-        assertNull(oneOnOne.otherUser.name)
-        assertEquals(7, oneOnOne.otherUser.accentId)
+        val otherUser = assertNotNull(oneOnOne.otherUser)
+        assertEquals(user.id.toModel(), otherUser.id)
+        assertNull(otherUser.name)
+        assertEquals(7, otherUser.accentId)
         val pending = assertIs<ConversationListItem.PendingConnection>(mapper.fromListItemEntity(row.copy(
             type = ConversationEntity.Type.CONNECTION_PENDING, otherUser = user,
         )))
-        assertEquals(oneOnOne.otherUser, pending.otherUser)
+        assertEquals(otherUser, pending.otherUser)
+    }
+
+    @Test
+    fun oneOnOneWithUnknownOtherPersonKeepsItsHistory() {
+        val oneOnOne = assertIs<ConversationListItem.OneOnOne>(mapper.fromListItemEntity(row.copy(
+            type = ConversationEntity.Type.ONE_ON_ONE, otherUser = null,
+        )))
+        assertNull(oneOnOne.otherUser)
+        assertEquals(row.position.conversationId.toModel(), oneOnOne.conversationId)
     }
 }
