@@ -300,7 +300,7 @@ class MessageSenderImpl(
         shouldRetry: suspend () -> Boolean,
     ): Either<CoreFailure, Unit> =
         withContext(scope.coroutineContext) {
-            proteusMessageSender.broadcast(message, target, remainingAttempts = 1, shouldRetry = shouldRetry).map { }
+            proteusMessageSender.broadcast(message, target, remainingAttempts = 2, shouldRetry = shouldRetry).map { }
         }
 
     private suspend fun attemptToSend(
