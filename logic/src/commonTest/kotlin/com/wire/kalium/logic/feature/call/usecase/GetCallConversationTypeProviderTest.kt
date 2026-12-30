@@ -94,6 +94,25 @@ class GetCallConversationTypeProviderTest {
     }
 
     @Test
+    fun directMlsConversationDoesNotUseAConferenceWhenSftIsDisabled() = runTest {
+        val (_, provider) = arrange {
+            withGetConversationTypeAndProtocolInfoSuccess(
+                type = Conversation.Type.OneOnOne,
+                protocolInfo = Conversation.ProtocolInfo.MLS(
+                    GroupID("group"), Conversation.ProtocolInfo.MLSCapable.GroupState.ESTABLISHED,
+                    1uL, kotlin.time.Instant.DISTANT_PAST, CipherSuite.fromTag(1)
+                )
+            )
+            withShouldNotUseSFTForOneOnOneCalls()
+        }
+
+        assertEquals(
+            GetCallConversationTypeProvider.Result(ConversationTypeCalling.OneOnOne, false, ConversationTypeCalling.ConferenceMls),
+            provider(ConversationId("some-id", "some-domain"))
+        )
+    }
+
+    @Test
     fun givenProteusOneOnOneConversationWithSFTEnabled_whenGettingCallType_thenReturnConference() = runTest {
         // Given
         val (arrangement, provider) = arrange {

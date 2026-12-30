@@ -51,7 +51,9 @@ data class CallMetadata(
     val activeSpeakers: Map<UserId, List<String>> = mapOf(),
     val users: List<OtherUserMinimized> = listOf(),
     val screenShareMetadata: CallScreenSharingMetadata = CallScreenSharingMetadata(),
-    val handState: CallHandState? = null
+    val handState: CallHandState? = null,
+    // The AVS route can be direct or forwarded for the same one-to-one MLS conversation.
+    val callRoute: ConversationTypeForCall = ConversationTypeForCall.Unknown,
 ) {
     fun getFullParticipants(): List<Participant> = participants.map { participant ->
         val user = users.firstOrNull { it.id == participant.userId }

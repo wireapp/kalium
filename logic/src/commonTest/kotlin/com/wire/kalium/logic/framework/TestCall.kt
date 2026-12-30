@@ -20,6 +20,7 @@ package com.wire.kalium.logic.framework
 
 import com.wire.kalium.logic.data.call.Call
 import com.wire.kalium.logic.data.call.CallMetadata
+import com.wire.kalium.logic.data.call.ConversationTypeForCall
 import com.wire.kalium.logic.data.call.CallQualityData
 import com.wire.kalium.logic.data.call.CallStatus
 import com.wire.kalium.logic.data.call.Participant
@@ -71,6 +72,7 @@ object TestCall {
     const val CALLER_TEAM_NAME = "caller team name"
 
     fun oneOnOneCallMetadata() = CallMetadata(
+        callRoute = ConversationTypeForCall.OneOnOne,
         isMuted = true,
         isCameraOn = false,
         isCbrEnabled = false,
