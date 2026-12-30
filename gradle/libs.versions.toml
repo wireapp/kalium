@@ -29,7 +29,7 @@ sqldelight = "0.0.9-2.4.1"
 # renovate: datasource=npm depName=@cashapp/sqldelight-sqljs-worker
 sqldelightSqljsWorker = "2.3.2"
 # renovate: datasource=npm depName=sql.js
-sqlJs = "1.14.1"
+sqlJs = "1.17.0"
 # renovate: datasource=npm depName=@js-joda/timezone
 jsJodaTimezone = "2.3.0"
 # renovate: datasource=maven depName=org.threeten:threetenbp
