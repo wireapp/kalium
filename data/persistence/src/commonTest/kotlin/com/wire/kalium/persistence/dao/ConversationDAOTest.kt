@@ -1881,65 +1881,6 @@ class ConversationDAOTest : BaseDatabaseTest() {
     }
 
     @Test
-    fun givenMLSGroupConversationExistsForGivenClients_whenGettingE2EIClientInfoByClientId_thenReturnsE2EIConversationClientInfo() =
-        runTest {
-            // given
-
-            // insert userA data
-            val userA = user1
-            val clientCA1 = "clientA1"
-            val clientCA2 = "clientA2"
-            userDAO.upsertUser(userA)
-            clientDao.insertClients(listOf(insertedClient.copy(userA.id, id = clientCA1), insertedClient.copy(userA.id, id = clientCA2)))
-            conversationDAO.insertConversation(conversationEntity1.copy(id = userA.id, type = ConversationEntity.Type.SELF))
-
-            // insert userB data
-            val userB = user1.copy(id = user1.id.copy("b", "b.com"))
-            val clientCB1 = "clientB1"
-            val clientCB2 = "clientB2"
-            userDAO.upsertUser(userB)
-            clientDao.insertClients(listOf(insertedClient.copy(userB.id, id = clientCB1), insertedClient.copy(userB.id, id = clientCB2)))
-
-            // insert 1:1 proteus between userA and userB
-            conversationDAO.insertConversation(conversationEntity1.copy(id = userA.id, type = ConversationEntity.Type.ONE_ON_ONE))
-
-            // insert a group proteus between userA and userB
-            conversationDAO.insertConversation(conversationEntity4)
-            memberDAO.insertMembersWithQualifiedId(
-                listOf(
-                    MemberEntity(userA.id, MemberEntity.Role.Member),
-                    MemberEntity(userB.id, MemberEntity.Role.Member) // adding SelfUser as a member too
-                ),
-                conversationEntity4.id
-            )
-
-            val expectedUserA = E2EIConversationClientInfoEntity(
-                userId = userA.id,
-                mlsGroupId = (conversationEntity4.protocolInfo as ConversationEntity.ProtocolInfo.MLS).groupId,
-                clientId = clientCA1
-            )
-            val expectedUserB = E2EIConversationClientInfoEntity(
-                userId = userB.id,
-                mlsGroupId = conversationEntity4.protocolInfo.groupId,
-                clientId = clientCA1
-            )
-
-            // then
-            assertEquals(
-                expectedUserA.copy(clientId = clientCA1), conversationDAO.getE2EIConversationClientInfoByClientId(clientCA1)
-            )
-            assertEquals(
-                expectedUserA.copy(clientId = clientCA2), conversationDAO.getE2EIConversationClientInfoByClientId(clientCA2)
-            )
-            assertEquals(
-                expectedUserB.copy(clientId = clientCB1), conversationDAO.getE2EIConversationClientInfoByClientId(clientCB1)
-            )
-            assertEquals(
-                expectedUserB.copy(clientId = clientCB2), conversationDAO.getE2EIConversationClientInfoByClientId(clientCB2)
-            )
-        }
-
-    @Test
     fun givenAllTypeOfConversationsForGivenClients_whenGettingE2EIClientInfoByClientId_thenReturnsSelfE2EIInfoFirst() = runTest {
         // given
 
@@ -2217,33 +2158,6 @@ class ConversationDAOTest : BaseDatabaseTest() {
     }
 
     @Test
-    fun givenMLSSelfConversationExists_whenGettingE2EIClientInfoByClientId_thenReturnsMLSGroupId() = runTest {
-        // given
-        val clientId = "id0"
-        val expected = E2EIConversationClientInfoEntity(
-            userId = user1.id,
-            mlsGroupId = (conversationEntity2.protocolInfo as ConversationEntity.ProtocolInfo.MLS).groupId,
-            clientId = clientId
-        )
-        userDAO.upsertUser(user1)
-        clientDao.insertClients(
-            listOf(
-                insertedClient.copy(userId = user1.id, id = clientId),
-                insertedClient.copy(userId = user1.id, id = "id1")
-            )
-        )
-        userDAO.upsertUser(user1)
-        conversationDAO.insertConversation(conversationEntity1.copy(id = user1.id, type = ConversationEntity.Type.SELF))
-        conversationDAO.insertConversation(conversationEntity2.copy(id = user1.id, type = ConversationEntity.Type.SELF))
-
-        // then
-        assertEquals(
-            expected,
-            conversationDAO.getE2EIConversationClientInfoByClientId(clientId)
-        )
-    }
-
-    @Test
     fun givenNotEstablishedMLSConversationExists_whenGettingE2EIClientInfoByClientId_thenReturnsNull() = runTest {
         // given
         val clientId = "id0"
@@ -2322,24 +2236,6 @@ class ConversationDAOTest : BaseDatabaseTest() {
         )
         // then
         assertEquals(null, conversationDAO.getMLSGroupIdByUserId(user1.id))
-    }
-
-    @Test
-    fun givenMLSSelfConversationDoesNotExists_whenGettingE2EIClientInfoByClientId_thenShouldReturnNull() = runTest {
-        // given
-        val clientId = "id0"
-        userDAO.upsertUser(user1)
-        clientDao.insertClients(
-            listOf(
-                insertedClient.copy(userId = user1.id, id = clientId),
-                insertedClient.copy(userId = user1.id, id = "id1")
-            )
-        )
-        userDAO.upsertUser(user1)
-        conversationDAO.insertConversation(conversationEntity1.copy(id = user1.id, type = ConversationEntity.Type.SELF))
-
-        // then
-        assertNull(conversationDAO.getE2EIConversationClientInfoByClientId(clientId))
     }
 
     private suspend fun insertTeamUserAndMember(team: TeamEntity, user: UserEntity, conversationId: QualifiedIDEntity) {

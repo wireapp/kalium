@@ -290,7 +290,6 @@ internal suspend fun MeetingsQueries.insertGeneratedOccurrences(
     // Cached rows can cover different date ranges. Recompute the requested range and retain existing IDs.
     val occurrences = MeetingOccurrencesGenerator.generate(
         meetings = meetings,
-        lastGeneratedStarts = emptyMap(),
         limit = limit,
     )
     occurrences.forEach { occurrence ->
