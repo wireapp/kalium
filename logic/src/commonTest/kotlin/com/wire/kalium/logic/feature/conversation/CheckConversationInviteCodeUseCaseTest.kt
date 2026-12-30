@@ -108,136 +108,29 @@ class CheckConversationInviteCodeUseCaseTest {
     }
 
     @Test
-    fun givenErrorCode400_whenFetchingConversationInfoViaCode_thenInvalidCodeError() = runTest {
-        val (code, key, domain) = Triple("code", "key", "domain")
+    fun givenKnownBackendError_whenFetchingConversationInfoViaCode_thenTheMatchingFailureIsReturned() = runTest {
+        listOf(
+            TestNetworkException.badRequest to CheckConversationInviteCodeUseCase.Result.Failure.InvalidCodeOrKey,
+            TestNetworkException.noTeamMember to CheckConversationInviteCodeUseCase.Result.Failure.RequestingUserIsNotATeamMember,
+            TestNetworkException.noConversation to CheckConversationInviteCodeUseCase.Result.Failure.ConversationNotFound,
+            TestNetworkException.noConversationCode to CheckConversationInviteCodeUseCase.Result.Failure.ConversationNotFound,
+            TestNetworkException.guestLinkDisables to CheckConversationInviteCodeUseCase.Result.Failure.GuestLinksDisabled,
+        ).forEach { (exception, expected) ->
+            val (arrangement, useCase) = Arrangement()
+                .withFetchLimitedInfoViaInviteCodeResult(
+                    "code",
+                    "key",
+                    Either.Left(NetworkFailure.ServerMiscommunication(exception))
+                )
+                .arrange()
 
-        val (arrangement, useCase) = Arrangement()
-            .withFetchLimitedInfoViaInviteCodeResult(
-                code,
-                key,
-                Either.Left(NetworkFailure.ServerMiscommunication(TestNetworkException.badRequest))
-            )
-            .arrange()
+            assertEquals(expected, useCase("code", "key", "domain"), "error: ${exception.errorResponse.label}")
 
-        useCase(code, key, domain).also { result ->
-            assertIs<CheckConversationInviteCodeUseCase.Result.Failure.InvalidCodeOrKey>(result)
-        }
-
-        with(arrangement) {
             verifySuspend(VerifyMode.exactly(1)) {
-                conversationGroupRepository.fetchLimitedInfoViaInviteCode(any(), any())
+                arrangement.conversationGroupRepository.fetchLimitedInfoViaInviteCode(any(), any())
             }
-
             verifySuspend(VerifyMode.not) {
-                conversationRepository.observeIsUserMember(any(), any())
-            }
-        }
-    }
-
-    @Test
-    fun givenErrorNoTeamMember_whenFetchingConversationInfoViaCode_thenRequestingUserIsNotATeamMemberIsReturned() = runTest {
-        val (code, key, domain) = Triple("code", "key", "domain")
-
-        val (arrangement, useCase) = Arrangement()
-            .withFetchLimitedInfoViaInviteCodeResult(
-                code,
-                key,
-                Either.Left(NetworkFailure.ServerMiscommunication(TestNetworkException.noTeamMember))
-            )
-            .arrange()
-
-        useCase(code, key, domain).also { result ->
-            assertIs<CheckConversationInviteCodeUseCase.Result.Failure.RequestingUserIsNotATeamMember>(result)
-        }
-
-        with(arrangement) {
-            verifySuspend(VerifyMode.exactly(1)) {
-                conversationGroupRepository.fetchLimitedInfoViaInviteCode(any(), any())
-            }
-
-            verifySuspend(VerifyMode.not) {
-                conversationRepository.observeIsUserMember(any(), any())
-            }
-        }
-    }
-
-    @Test
-    fun givenErrorNoConversation_whenFetchingConversationInfoViaCode_thenConversationNotFoundIsReturned() = runTest {
-        val (code, key, domain) = Triple("code", "key", "domain")
-
-        val (arrangement, useCase) = Arrangement()
-            .withFetchLimitedInfoViaInviteCodeResult(
-                code,
-                key,
-                Either.Left(NetworkFailure.ServerMiscommunication(TestNetworkException.noConversation))
-            )
-            .arrange()
-
-        useCase(code, key, domain).also { result ->
-            assertIs<CheckConversationInviteCodeUseCase.Result.Failure.ConversationNotFound>(result)
-        }
-
-        with(arrangement) {
-            verifySuspend(VerifyMode.exactly(1)) {
-                conversationGroupRepository.fetchLimitedInfoViaInviteCode(any(), any())
-            }
-
-            verifySuspend(VerifyMode.not) {
-                conversationRepository.observeIsUserMember(any(), any())
-            }
-        }
-    }
-
-    @Test
-    fun givenErrorNoConversationCode_whenFetchingConversationInfoViaCode_thenConversationNotFoundIsReturned() = runTest {
-        val (code, key, domain) = Triple("code", "key", "domain")
-
-        val (arrangement, useCase) = Arrangement()
-            .withFetchLimitedInfoViaInviteCodeResult(
-                code,
-                key,
-                Either.Left(NetworkFailure.ServerMiscommunication(TestNetworkException.noConversationCode))
-            )
-            .arrange()
-
-        useCase(code, key, domain).also { result ->
-            assertIs<CheckConversationInviteCodeUseCase.Result.Failure.ConversationNotFound>(result)
-        }
-
-        with(arrangement) {
-            verifySuspend(VerifyMode.exactly(1)) {
-                conversationGroupRepository.fetchLimitedInfoViaInviteCode(any(), any())
-            }
-
-            verifySuspend(VerifyMode.not) {
-                conversationRepository.observeIsUserMember(any(), any())
-            }
-        }
-    }
-
-    @Test
-    fun givenGuestLinkDisabled_whenFetchingConversationInfoViaCode_thenGuestLinksDisabledIsReturned() = runTest {
-        val (code, key, domain) = Triple("code", "key", "domain")
-
-        val (arrangement, useCase) = Arrangement()
-            .withFetchLimitedInfoViaInviteCodeResult(
-                code,
-                key,
-                Either.Left(NetworkFailure.ServerMiscommunication(TestNetworkException.guestLinkDisables))
-            )
-            .arrange()
-
-        useCase(code, key, domain).also { result ->
-            assertIs<CheckConversationInviteCodeUseCase.Result.Failure.GuestLinksDisabled>(result)
-        }
-
-        with(arrangement) {
-            verifySuspend(VerifyMode.exactly(1)) {
-                conversationGroupRepository.fetchLimitedInfoViaInviteCode(any(), any())
-            }
-
-            verifySuspend(VerifyMode.not) {
-                conversationRepository.observeIsUserMember(any(), any())
+                arrangement.conversationRepository.observeIsUserMember(any(), any())
             }
         }
     }

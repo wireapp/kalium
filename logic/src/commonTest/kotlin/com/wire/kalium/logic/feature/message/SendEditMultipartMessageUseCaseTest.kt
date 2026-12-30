@@ -45,6 +45,7 @@ import com.wire.kalium.messaging.sending.MessageSender
 import com.wire.kalium.messaging.sending.MessageTarget
 import com.wire.kalium.persistence.dao.message.MessageEntity
 import com.wire.kalium.util.KaliumDispatcher
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import kotlin.time.Instant
 import kotlin.test.Test
@@ -54,47 +55,20 @@ class SendEditMultipartMessageUseCaseTest {
 
     @Test
     fun givenAValidMessage_whenSendingEditMultipartIsSuccessful_thenMarkMessageAsSentAndReturnSuccess() = runTest {
-
-        val originalMessageId = "message id"
-        val editedMessageId = "edited message id"
-        val editedMessageText = "text"
-
-        var updateCalled = 0
-        var updateStatusCalled = 0
-        var handleFailureCalled = 0
-        var sendCalled = 0
-
-        // Given
-        val (_, sendEditTextMessage) = Arrangement(testKaliumDispatcher)
-            .withUpdateMessage { messageId ->
-                if (messageId == originalMessageId) updateCalled++
-            }
-            .withUpdateMessageStatus { status->
-                if (status == MessageEntity.Status.PENDING) updateStatusCalled++
-            }
-            .withHandleMessageFailure { handleFailureCalled++ }
-            .withSendMessage {
-                sendCalled++
-                Unit.right()
-            }
-            .arrange()
-
-        // When
-        val result = sendEditTextMessage(MockConversation.ID, originalMessageId, editedMessageText, listOf(), editedMessageId)
-
-        // Then
-        result.toEither().shouldSucceed()
-
-        assertEquals(1, updateCalled)
-        assertEquals(1, updateStatusCalled)
-        assertEquals(0, handleFailureCalled)
-        assertEquals(1, sendCalled)
+        sendEditAndVerifyCalls(sendResult = Unit.right(), expectedHandledFailures = 0).shouldSucceed()
     }
 
     @Test
     fun givenAValidMessage_whenSendingEditMultipartIsFailed_thenMarkMessageAsFailedAndReturnFailure() = runTest {
+        val failure = CoreFailure.Unknown(IllegalStateException("Test exception"))
 
+        sendEditAndVerifyCalls(sendResult = failure.left(), expectedHandledFailures = 1).shouldFail()
+    }
 
+    private suspend fun TestScope.sendEditAndVerifyCalls(
+        sendResult: Either<CoreFailure, Unit>,
+        expectedHandledFailures: Int,
+    ): Either<CoreFailure, Unit> {
         val originalMessageId = "message id"
         val editedMessageId = "edited message id"
         val editedMessageText = "text"
@@ -113,13 +87,13 @@ class SendEditMultipartMessageUseCaseTest {
                     error("Must not happen in this test")
                 }
             }
-            .withUpdateMessageStatus { status->
+            .withUpdateMessageStatus { status ->
                 if (status == MessageEntity.Status.PENDING) updateStatusCalled++
             }
             .withHandleMessageFailure { handleFailureCalled++ }
             .withSendMessage {
                 sendCalled++
-                CoreFailure.Unknown(IllegalStateException("Test exception")).left()
+                sendResult
             }
             .arrange()
 
@@ -127,12 +101,11 @@ class SendEditMultipartMessageUseCaseTest {
         val result = sendEditTextMessage(MockConversation.ID, originalMessageId, editedMessageText, listOf(), editedMessageId)
 
         // Then
-        result.toEither().shouldFail()
-
         assertEquals(1, updateCalled)
         assertEquals(1, updateStatusCalled)
-        assertEquals(1, handleFailureCalled)
+        assertEquals(expectedHandledFailures, handleFailureCalled)
         assertEquals(1, sendCalled)
+        return result.toEither()
     }
 
     private class Arrangement(var dispatcher: KaliumDispatcher = TestKaliumDispatcher) {

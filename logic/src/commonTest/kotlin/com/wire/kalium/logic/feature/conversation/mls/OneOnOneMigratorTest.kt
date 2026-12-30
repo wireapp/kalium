@@ -40,7 +40,6 @@ import com.wire.kalium.logic.util.arrangement.provider.CryptoTransactionProvider
 import com.wire.kalium.logic.util.arrangement.provider.CryptoTransactionProviderArrangementImpl
 import com.wire.kalium.logic.util.shouldFail
 import com.wire.kalium.logic.util.shouldSucceed
-import com.wire.kalium.util.DateTimeUtil
 import com.wire.kalium.network.api.authenticated.client.SimpleClientResponse
 import dev.mokkery.MockMode
 import dev.mokkery.answering.returns
@@ -296,32 +295,6 @@ class OneOnOneMigratorTest {
     }
 
     @Test
-    fun givenResolvedMLSConversation_whenMigratingToMLS_thenShouldMoveMessagesCorrectly() = runTest {
-        val originalConversationId = ConversationId("someRandomConversationId", "testDomain")
-        val resolvedConversationId = ConversationId("resolvedMLSConversationId", "anotherDomain")
-        val user = TestUser.OTHER.copy(
-            activeOneOnOneConversationId = null
-        )
-        val (arrangement, oneOneMigrator) = arrange {
-            withResolveConversationReturning(Either.Right(resolvedConversationId))
-            withGetOneOnOneConversationsWithOtherUserReturning(Either.Right(listOf(originalConversationId)))
-            withMoveMessagesToAnotherConversation(Either.Right(Unit))
-            withUpdateOneOnOneConversationReturning(Either.Right(Unit))
-        }
-
-        oneOneMigrator.migrateToMLS(arrangement.transactionContext, user)
-            .shouldSucceed()
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.messageRepository.moveMessagesToAnotherConversation(originalConversationId, resolvedConversationId)
-        }
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.systemMessageInserter.insertProtocolChangedSystemMessage(any(), any(), any())
-        }
-    }
-
-    @Test
     fun givenResolvedMLSConversation_whenMigratingToMLS_thenCallRepositoryWithCorrectArguments() = runTest {
         val originalConversationId = ConversationId("someRandomConversationId", "testDomain")
         val resolvedConversationId = ConversationId("resolvedMLSConversationId", "anotherDomain")
@@ -343,38 +316,21 @@ class OneOnOneMigratorTest {
         }
 
         verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.systemMessageInserter.insertProtocolChangedSystemMessage(any(), any(), any())
+            arrangement.messageRepository.moveMessagesToAnotherConversation(originalConversationId, resolvedConversationId)
         }
-    }
-
-    @Test
-    fun givenProteusConversation_whenMigratingToMLS_thenUpdateLastModifiedDateFromOriginalConversation() = runTest {
-        val lastModified = DateTimeUtil.currentInstant()
-        val originalConversation = MockConversation.CONVERSATION.copy(
-            id = ConversationId("someRandomConversationId", "testDomain"),
-            lastModifiedDate = lastModified
-        )
-        val resolvedConversationId = ConversationId("resolvedMLSConversationId", "anotherDomain")
-        val user = TestUser.OTHER.copy(activeOneOnOneConversationId = originalConversation.id)
-        val (arrangement, oneOneMigrator) = arrange {
-            withResolveConversationReturning(Either.Right(resolvedConversationId))
-            withGetOneOnOneConversationsWithOtherUserReturning(Either.Right(listOf(originalConversation.id)))
-            withMoveMessagesToAnotherConversation(Either.Right(Unit))
-            withUpdateOneOnOneConversationReturning(Either.Right(Unit))
-        }
-
-        oneOneMigrator.migrateToMLS(arrangement.transactionContext, user)
-            .shouldSucceed()
 
         verifySuspend(VerifyMode.exactly(1)) {
             arrangement.conversationRepository.updateConversationModifiedDateToMaxOfSources(resolvedConversationId, any())
+        }
+
+        verifySuspend(VerifyMode.exactly(1)) {
+            arrangement.systemMessageInserter.insertProtocolChangedSystemMessage(any(), any(), any())
         }
     }
 
     @Test
     fun givenNoProteusConversation_whenMigratingToMLS_thenUpdateLastModifiedDateNotUpdated() = runTest {
         val resolvedConversationId = ConversationId("resolvedMLSConversationId", "anotherDomain")
-        val lastModified = DateTimeUtil.currentInstant()
         val user = TestUser.OTHER.copy(activeOneOnOneConversationId = null)
         val (arrangement, oneOneMigrator) = arrange {
             withResolveConversationReturning(Either.Right(resolvedConversationId))
@@ -386,7 +342,7 @@ class OneOnOneMigratorTest {
             .shouldSucceed()
 
         verifySuspend(VerifyMode.not) {
-            arrangement.conversationRepository.updateConversationModifiedDate(resolvedConversationId, lastModified)
+            arrangement.conversationRepository.updateConversationModifiedDateToMaxOfSources(any(), any())
         }
     }
 

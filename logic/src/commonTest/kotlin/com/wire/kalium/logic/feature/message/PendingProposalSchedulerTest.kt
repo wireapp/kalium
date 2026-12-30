@@ -197,79 +197,41 @@ class PendingProposalSchedulerTest {
     }
 
     @Test
-    fun givenExpiredProposalTimer_whenCommitFailsWithConversationNotFound_thenTimerIsCleared() = runTest {
-        val (arrangement, _) = Arrangement()
-            .withScheduledProposalTimers(listOf(ProposalTimer(MockConversation.GROUP_ID, Arrangement.INSTANT_PAST)))
-            .withCommitPendingProposalsFailing(MLSFailure.ConversationNotFound)
-            .arrange(testDispatcher())
-
-        arrangement.incrementalSyncRepository.updateIncrementalSyncState(IncrementalSyncStatus.Live)
-        yield()
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.mlsConversationRepository.commitPendingProposals(any(), MockConversation.GROUP_ID)
-        }
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.mlsConversationRepository.clearProposalTimer(MockConversation.GROUP_ID)
-        }
-    }
+    fun givenExpiredProposalTimer_whenCommitFailsWithConversationNotFound_thenTimerIsCleared() =
+        testCommitFailure(MLSFailure.ConversationNotFound, isTimerCleared = true)
 
     @Test
     fun givenExpiredProposalTimer_whenCommitFailsWithServerConversationNotFound_thenTimerIsCleared() =
-        runTest {
-            val (arrangement, _) = Arrangement()
-                .withScheduledProposalTimers(listOf(ProposalTimer(MockConversation.GROUP_ID, Arrangement.INSTANT_PAST)))
-                .withCommitPendingProposalsFailing(NetworkFailure.ServerMiscommunication(TestNetworkException.noConversation))
-                .arrange(testDispatcher())
+        testCommitFailure(NetworkFailure.ServerMiscommunication(TestNetworkException.noConversation), isTimerCleared = true)
 
-            arrangement.incrementalSyncRepository.updateIncrementalSyncState(IncrementalSyncStatus.Live)
-            yield()
+    @Test
+    fun givenExpiredProposalTimer_whenCommitFailsWithStaleProposal_thenTimerIsCleared() =
+        testCommitFailure(MLSFailure.StaleProposal, isTimerCleared = true)
 
-            verifySuspend(VerifyMode.exactly(1)) {
-                arrangement.mlsConversationRepository.commitPendingProposals(any(), MockConversation.GROUP_ID)
-            }
+    @Test
+    fun givenExpiredProposalTimer_whenCommitFailsWithOtherError_thenTimerIsNotCleared() =
+        testCommitFailure(CoreFailure.Unknown(null), isTimerCleared = false)
 
+    private fun testCommitFailure(failure: CoreFailure, isTimerCleared: Boolean) = runTest {
+        val (arrangement, _) = Arrangement()
+            .withScheduledProposalTimers(listOf(ProposalTimer(MockConversation.GROUP_ID, Arrangement.INSTANT_PAST)))
+            .withCommitPendingProposalsFailing(failure)
+            .arrange(testDispatcher())
+
+        arrangement.incrementalSyncRepository.updateIncrementalSyncState(IncrementalSyncStatus.Live)
+        yield()
+
+        verifySuspend(VerifyMode.exactly(1)) {
+            arrangement.mlsConversationRepository.commitPendingProposals(any(), MockConversation.GROUP_ID)
+        }
+        if (isTimerCleared) {
             verifySuspend(VerifyMode.exactly(1)) {
                 arrangement.mlsConversationRepository.clearProposalTimer(MockConversation.GROUP_ID)
             }
-        }
-
-    @Test
-    fun givenExpiredProposalTimer_whenCommitFailsWithStaleProposal_thenTimerIsCleared() = runTest {
-        val (arrangement, _) = Arrangement()
-            .withScheduledProposalTimers(listOf(ProposalTimer(MockConversation.GROUP_ID, Arrangement.INSTANT_PAST)))
-            .withCommitPendingProposalsFailing(MLSFailure.StaleProposal)
-            .arrange(testDispatcher())
-
-        arrangement.incrementalSyncRepository.updateIncrementalSyncState(IncrementalSyncStatus.Live)
-        yield()
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.mlsConversationRepository.commitPendingProposals(any(), MockConversation.GROUP_ID)
-        }
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.mlsConversationRepository.clearProposalTimer(MockConversation.GROUP_ID)
-        }
-    }
-
-    @Test
-    fun givenExpiredProposalTimer_whenCommitFailsWithOtherError_thenTimerIsNotCleared() = runTest {
-        val (arrangement, _) = Arrangement()
-            .withScheduledProposalTimers(listOf(ProposalTimer(MockConversation.GROUP_ID, Arrangement.INSTANT_PAST)))
-            .withCommitPendingProposalsFailing(CoreFailure.Unknown(null))
-            .arrange(testDispatcher())
-
-        arrangement.incrementalSyncRepository.updateIncrementalSyncState(IncrementalSyncStatus.Live)
-        yield()
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.mlsConversationRepository.commitPendingProposals(any(), MockConversation.GROUP_ID)
-        }
-
-        verifySuspend(VerifyMode.not) {
-            arrangement.mlsConversationRepository.clearProposalTimer(any())
+        } else {
+            verifySuspend(VerifyMode.not) {
+                arrangement.mlsConversationRepository.clearProposalTimer(any())
+            }
         }
     }
 

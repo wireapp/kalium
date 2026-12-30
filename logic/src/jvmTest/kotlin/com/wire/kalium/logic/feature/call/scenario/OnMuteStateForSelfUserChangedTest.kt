@@ -17,10 +17,7 @@
  */
 package com.wire.kalium.logic.feature.call.scenario
 
-import com.wire.kalium.logic.data.call.Call
 import com.wire.kalium.logic.data.call.CallRepository
-import com.wire.kalium.logic.data.call.CallStatus
-import com.wire.kalium.logic.data.conversation.Conversation
 import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.feature.call.scenario.OnMuteStateForSelfUserChanged
 import com.wire.kalium.logic.framework.TestCall
@@ -47,6 +44,8 @@ class OnMuteStateForSelfUserChangedTest {
             .arrange()
 
         onMuteStateForSelfUserChanged.onMuteStateChanged(1, null)
+
+        yield()
 
         verify(VerifyMode.not) {
             arrangement.callRepository.updateIsMutedById(any(), any())
@@ -94,19 +93,7 @@ class OnMuteStateForSelfUserChangedTest {
         }
 
         companion object {
-            private val call = Call(
-                conversationId = conversationId,
-                status = CallStatus.ESTABLISHED,
-                callerId = TestCall.CALLER_ID,
-                isMuted = false,
-                isCameraOn = false,
-                isCbrEnabled = false,
-                conversationName = null,
-                conversationType = Conversation.Type.Group.Regular,
-                callerName = null,
-                callerTeamName = null,
-                establishedTime = null
-            )
+            private val call = TestCall.oneOnOneEstablishedCall().copy(conversationId = conversationId)
         }
     }
 }

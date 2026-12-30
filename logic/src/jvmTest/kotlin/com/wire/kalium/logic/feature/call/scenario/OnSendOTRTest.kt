@@ -18,15 +18,10 @@
 package com.wire.kalium.logic.feature.call.scenario
 
 import com.sun.jna.Memory
-import com.wire.kalium.calling.Calling
 import com.wire.kalium.calling.types.Size_t
-import com.wire.kalium.common.error.StorageFailure
-import com.wire.kalium.common.functional.Either
-import com.wire.kalium.logic.cache.SelfConversationIdProvider
 import com.wire.kalium.logic.data.MockConversation
 import com.wire.kalium.logic.data.call.mapper.CallMapperImpl
 import com.wire.kalium.logic.data.conversation.ClientId
-import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.id.QualifiedIdMapper
 import com.wire.kalium.logic.feature.call.CallManagerImpl
 import com.wire.kalium.logic.framework.TestTeam
@@ -34,10 +29,8 @@ import com.wire.kalium.logic.framework.TestUser
 import com.wire.kalium.logic.test_util.TestKaliumDispatcher
 import com.wire.kalium.network.tools.KtxSerializer
 import dev.mokkery.MockMode
-import dev.mokkery.answering.returns
 import dev.mokkery.verify.VerifyMode
 import dev.mokkery.matcher.any
-import dev.mokkery.everySuspend
 import dev.mokkery.verifySuspend
 import dev.mokkery.matcher.ofType
 import dev.mokkery.mock
@@ -49,28 +42,9 @@ class OnSendOTRTest {
 
     @Test
     fun givenMyClientsOnlyIsTrue_whenSending_messageIsSentInSelfConversations() = runTest(TestKaliumDispatcher.main) {
-        val (arrangement, onSendOTR) = Arrangement()
-            .givenSelfConversationIdProviderReturns(Either.Right(listOf(Arrangement.selfConversationId)))
-            .givenSendMessageSuccessful()
-            .arrange()
+        val (arrangement, onSendOTR) = Arrangement().arrange()
 
-        val content = "calling_content"
-        val memory = Memory((content.length + 1).toLong())
-        memory.setString(0, content, CallManagerImpl.UTF8_ENCODING)
-
-        onSendOTR.onSend(
-            context = null,
-            remoteConversationId = Arrangement.conversationId.toString(),
-            remoteSelfUserId = Arrangement.selfUserId.toString(),
-            remoteClientIdSelf = Arrangement.selfUserClientId.value,
-            targetRecipientsJson = null,
-            clientIdDestination = null,
-            data = memory.share(0),
-            length = Size_t(memory.size()),
-            isTransient = true,
-            myClientsOnly = true,
-            arg = null
-        )
+        onSendOTR.sendMessage(myClientsOnly = true)
         yield()
 
         verifySuspend(VerifyMode.exactly(1)) {
@@ -87,27 +61,9 @@ class OnSendOTRTest {
 
     @Test
     fun givenMyClientsOnlyIsFalse_whenSending_messageIsSentInTargetConversation() = runTest(TestKaliumDispatcher.main) {
-        val (arrangement, onSendOTR) = Arrangement()
-            .givenSendMessageSuccessful()
-            .arrange()
+        val (arrangement, onSendOTR) = Arrangement().arrange()
 
-        val content = "calling_content"
-        val memory = Memory((content.length + 1).toLong())
-        memory.setString(0, content, CallManagerImpl.UTF8_ENCODING)
-
-        onSendOTR.onSend(
-            context = null,
-            remoteConversationId = Arrangement.conversationId.toString(),
-            remoteSelfUserId = Arrangement.selfUserId.toString(),
-            remoteClientIdSelf = Arrangement.selfUserClientId.value,
-            targetRecipientsJson = null,
-            clientIdDestination = null,
-            data = memory.share(0),
-            length = Size_t(memory.size()),
-            isTransient = true,
-            myClientsOnly = false,
-            arg = null
-        )
+        onSendOTR.sendMessage(myClientsOnly = false)
         yield()
 
         verifySuspend(VerifyMode.exactly(1)) {
@@ -122,9 +78,27 @@ class OnSendOTRTest {
         }
     }
 
+    private fun OnSendOTR.sendMessage(myClientsOnly: Boolean) {
+        val content = "calling_content"
+        val memory = Memory((content.length + 1).toLong())
+        memory.setString(0, content, CallManagerImpl.UTF8_ENCODING)
+
+        onSend(
+            context = null,
+            remoteConversationId = Arrangement.conversationId.toString(),
+            remoteSelfUserId = Arrangement.selfUserId.toString(),
+            remoteClientIdSelf = Arrangement.selfUserClientId.value,
+            targetRecipientsJson = null,
+            clientIdDestination = null,
+            data = memory.share(0),
+            length = Size_t(memory.size()),
+            isTransient = true,
+            myClientsOnly = myClientsOnly,
+            arg = null
+        )
+    }
+
     internal class Arrangement {
-        val calling = mock<Calling>(mode = MockMode.autoUnit)
-        val selfConversationIdProvider = mock<SelfConversationIdProvider>(mode = MockMode.autoUnit)
         val messageSender = mock<CallingMessageSender>(mode = MockMode.autoUnit)
 
         val qualifiedIdMapper = QualifiedIdMapper(TestUser.SELF.id)
@@ -142,29 +116,8 @@ class OnSendOTRTest {
 
         companion object {
             val conversationId = MockConversation.group(teamId = TestTeam.TEAM_ID).id
-            val selfConversationId = MockConversation.self(teamId = TestTeam.TEAM_ID).id
             val selfUserId = TestUser.SELF.id
             val selfUserClientId = ClientId("self_client")
         }
-
-        suspend fun givenSelfConversationIdProviderReturns(result: Either<StorageFailure, List<ConversationId>>) = apply {
-            everySuspend {
-                selfConversationIdProvider.invoke()
-            } returns (result)
-        }
-
-        suspend fun givenSendMessageSuccessful() = apply {
-            everySuspend {
-                messageSender.enqueueSendingOfCallingMessage(
-                    context = any(),
-                    callHostConversationId = any(),
-                    messageString = any(),
-                    avsSelfUserId = any(),
-                    avsSelfClientId = any(),
-                    messageTarget = any(),
-                )
-            } returns (Unit)
-        }
     }
-
 }

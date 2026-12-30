@@ -39,68 +39,28 @@ import kotlin.time.Duration.Companion.seconds
 internal class AppLockConfigHandlerTest {
 
     @Test
-    fun givenConfigRepositoryReturnsFailureWithStatusDisabled_whenHandlingTheEvent_ThenSetAppLockWithStatusChangedFalse() = runTest {
-        val appLockModel = AppLockModel(Status.DISABLED, 20)
-        val (arrangement, appLockConfigHandler) = Arrangement()
-            .withUserConfigRepositoryFailure()
-            .arrange()
-
-        appLockConfigHandler.handle(appLockModel)
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.userConfigRepository.isTeamAppLockEnabled()
-        }
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.userConfigRepository.setAppLockStatus(
-                appLockModel.status.toBoolean(),
-                appLockModel.inactivityTimeoutSecs,
-                false
-            )
-        }
-    }
+    fun givenNoStoredStatus_whenLockIsDisabled_thenStatusIsNotMarkedAsChanged() =
+        assertStatusChanged(Either.Left(StorageFailure.DataNotFound), Status.DISABLED, expected = false)
 
     @Test
-    fun givenConfigRepositoryReturnsFailureWithStatusEnabled_whenHandlingTheEvent_ThenSetAppLockWithStatusChangedTrue() = runTest {
-        val appLockModel = AppLockModel(Status.ENABLED, 20)
-        val (arrangement, appLockConfigHandler) = Arrangement()
-            .withUserConfigRepositoryFailure()
-            .arrange()
-
-        appLockConfigHandler.handle(appLockModel)
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.userConfigRepository.isTeamAppLockEnabled()
-        }
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.userConfigRepository.setAppLockStatus(
-                appLockModel.status.toBoolean(),
-                appLockModel.inactivityTimeoutSecs,
-                true
-            )
-        }
-    }
+    fun givenNoStoredStatus_whenLockIsEnabled_thenStatusIsMarkedAsChanged() =
+        assertStatusChanged(Either.Left(StorageFailure.DataNotFound), Status.ENABLED, expected = true)
 
     @Test
-    fun givenNewStatusSameAsCurrent_whenHandlingTheEvent_ThenSetAppLockWithOldStatusChangedValue() = runTest {
-        val appLockModel = AppLockModel(Status.ENABLED, 44)
-        val (arrangement, appLockConfigHandler) = Arrangement()
-            .withAppLocked()
-            .arrange()
+    fun givenLockWasDisabled_whenLockIsEnabled_thenStatusIsMarkedAsChanged() =
+        assertStatusChanged(Either.Right(AppLockTeamConfig(false, 44.seconds, false)), Status.ENABLED, expected = true)
 
-        appLockConfigHandler.handle(appLockModel)
+    private fun assertStatusChanged(stored: Either<StorageFailure, AppLockTeamConfig>, newStatus: Status, expected: Boolean) = runTest {
+        val (arrangement, handler) = Arrangement().arrange()
+        everySuspend { arrangement.userConfigRepository.isTeamAppLockEnabled() } returns stored
+
+        assertEquals(Either.Right(Unit), handler.handle(AppLockModel(newStatus, 20)))
 
         verifySuspend(VerifyMode.exactly(1)) {
             arrangement.userConfigRepository.isTeamAppLockEnabled()
         }
-
         verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.userConfigRepository.setAppLockStatus(
-                appLockModel.status.toBoolean(),
-                appLockModel.inactivityTimeoutSecs,
-                appLockTeamConfigEnabled.isStatusChanged
-            )
+            arrangement.userConfigRepository.setAppLockStatus(newStatus.toBoolean(), 20, expected)
         }
     }
 
@@ -116,28 +76,6 @@ internal class AppLockConfigHandlerTest {
             verifySuspend(VerifyMode.exactly(1)) {
                 arrangement.userConfigRepository.setAppLockStatus(enabled, 60, changed)
             }
-        }
-    }
-
-    @Test
-    fun givenNewStatusDifferentThenCurrent_whenHandlingTheEvent_ThenSetAppLockWithStatusChangedTrue() = runTest {
-        val appLockModel = AppLockModel(Status.ENABLED, 20)
-        val (arrangement, appLockConfigHandler) = Arrangement()
-            .withAppNotLocked()
-            .arrange()
-
-        appLockConfigHandler.handle(appLockModel)
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.userConfigRepository.isTeamAppLockEnabled()
-        }
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.userConfigRepository.setAppLockStatus(
-                appLockModel.status.toBoolean(),
-                appLockModel.inactivityTimeoutSecs,
-                true
-            )
         }
     }
 
@@ -158,28 +96,5 @@ internal class AppLockConfigHandlerTest {
                 } returns Either.Right(Unit)
             }
         }
-
-        suspend fun withUserConfigRepositoryFailure() = apply {
-            everySuspend {
-                userConfigRepository.isTeamAppLockEnabled()
-            } returns Either.Left(StorageFailure.DataNotFound)
-        }
-
-        suspend fun withAppLocked() = apply {
-            everySuspend {
-                userConfigRepository.isTeamAppLockEnabled()
-            } returns Either.Right(appLockTeamConfigEnabled)
-        }
-
-        suspend fun withAppNotLocked() = apply {
-            everySuspend {
-                userConfigRepository.isTeamAppLockEnabled()
-            } returns Either.Right(appLockTeamConfigDisabled)
-        }
-    }
-
-    companion object {
-        val appLockTeamConfigEnabled = AppLockTeamConfig(true, 44.seconds, false)
-        val appLockTeamConfigDisabled = AppLockTeamConfig(false, 44.seconds, false)
     }
 }

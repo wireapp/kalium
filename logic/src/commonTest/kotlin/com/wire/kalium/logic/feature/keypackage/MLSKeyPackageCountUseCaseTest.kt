@@ -32,6 +32,7 @@ import com.wire.kalium.logic.data.keypackage.KeyPackageRepository
 import com.wire.kalium.logic.data.mls.CipherSuite
 import com.wire.kalium.logic.configuration.UserConfigRepository
 import com.wire.kalium.logic.feature.keypackage.MLSKeyPackageCountUseCaseTest.Arrangement.Companion.CLIENT_FETCH_ERROR
+import com.wire.kalium.logic.feature.keypackage.MLSKeyPackageCountUseCaseTest.Arrangement.Companion.EXPECTED_CIPHER_SUITE
 import com.wire.kalium.logic.feature.keypackage.MLSKeyPackageCountUseCaseTest.Arrangement.Companion.KEY_PACKAGE_COUNT
 import com.wire.kalium.logic.feature.keypackage.MLSKeyPackageCountUseCaseTest.Arrangement.Companion.KEY_PACKAGE_COUNT_DTO
 import com.wire.kalium.logic.feature.keypackage.MLSKeyPackageCountUseCaseTest.Arrangement.Companion.NETWORK_FAILURE
@@ -56,19 +57,14 @@ class MLSKeyPackageCountUseCaseTest {
 
     @Test
     fun givenClientIdIsNotRegistered_ThenReturnGenericError() = runTest {
-        val expectedCipherSuite = CipherSuite.MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519
-
         val (arrangement, keyPackageCountUseCase) = Arrangement()
             .withClientId(Either.Left(CLIENT_FETCH_ERROR))
-            .withDefaultCipherSuite(expectedCipherSuite)
-            .arrange {
-                withGetMLSEnabledReturning(true.right())
-            }
+            .arrange {}
 
         val actual = keyPackageCountUseCase()
 
         verifySuspend(VerifyMode.not) {
-            arrangement.keyPackageRepository.getAvailableKeyPackageCount(TestClient.CLIENT_ID, expectedCipherSuite)
+            arrangement.keyPackageRepository.getAvailableKeyPackageCount(TestClient.CLIENT_ID, EXPECTED_CIPHER_SUITE)
         }
 
         assertIs<MLSKeyPackageCountResult.Failure.FetchClientIdFailure>(actual)
@@ -77,12 +73,10 @@ class MLSKeyPackageCountUseCaseTest {
 
     @Test
     fun givenClientId_whenCallingKeyPackageCountReturnValue_ThenReturnKeyPackageCountSuccess() = runTest {
-        val expectedCipherSuite = CipherSuite.MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519
-
         val (arrangement, keyPackageCountUseCase) = Arrangement()
             .withAvailableKeyPackageCountReturn(Either.Right(KEY_PACKAGE_COUNT_DTO))
             .withClientId(Either.Right(TestClient.CLIENT_ID))
-            .withDefaultCipherSuite(expectedCipherSuite)
+            .withDefaultCipherSuite(EXPECTED_CIPHER_SUITE)
             .withKeyPackageLimitSucceed()
             .arrange {
                 withGetMLSEnabledReturning(true.right())
@@ -91,20 +85,17 @@ class MLSKeyPackageCountUseCaseTest {
         val actual = keyPackageCountUseCase()
 
         verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.keyPackageRepository.getAvailableKeyPackageCount(TestClient.CLIENT_ID, expectedCipherSuite)
+            arrangement.keyPackageRepository.getAvailableKeyPackageCount(TestClient.CLIENT_ID, EXPECTED_CIPHER_SUITE)
         }
-        assertIs<MLSKeyPackageCountResult.Success>(actual)
         assertEquals(actual, MLSKeyPackageCountResult.Success(TestClient.CLIENT_ID, KEY_PACKAGE_COUNT, true))
     }
 
     @Test
     fun givenClientID_whenCallingKeyPackageCountReturnError_ThenReturnKeyPackageCountFailure() = runTest {
-        val expectedCipherSuite = CipherSuite.MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519
-
         val (arrangement, keyPackageCountUseCase) = Arrangement()
             .withAvailableKeyPackageCountReturn(Either.Left(NETWORK_FAILURE))
             .withClientId(Either.Right(TestClient.CLIENT_ID))
-            .withDefaultCipherSuite(expectedCipherSuite)
+            .withDefaultCipherSuite(EXPECTED_CIPHER_SUITE)
             .arrange {
                 withGetMLSEnabledReturning(true.right())
             }
@@ -112,7 +103,7 @@ class MLSKeyPackageCountUseCaseTest {
         val actual = keyPackageCountUseCase()
 
         verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.keyPackageRepository.getAvailableKeyPackageCount(TestClient.CLIENT_ID, expectedCipherSuite)
+            arrangement.keyPackageRepository.getAvailableKeyPackageCount(TestClient.CLIENT_ID, EXPECTED_CIPHER_SUITE)
         }
         assertIs<MLSKeyPackageCountResult.Failure.NetworkCallFailure>(actual)
         assertEquals(actual.networkFailure, NETWORK_FAILURE)
@@ -120,11 +111,8 @@ class MLSKeyPackageCountUseCaseTest {
 
     @Test
     fun givenClientID_whenCallingGetMLSEnabledReturnFalse_ThenReturnKeyPackageCountNotEnabledFailure() = runTest {
-        val expectedCipherSuite = CipherSuite.MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519
         val (arrangement, keyPackageCountUseCase) = Arrangement()
-            .withAvailableKeyPackageCountReturn(Either.Right(KEY_PACKAGE_COUNT_DTO))
             .withClientId(Either.Right(TestClient.CLIENT_ID))
-            .withDefaultCipherSuite(expectedCipherSuite)
             .arrange {
                 withGetMLSEnabledReturning(false.right())
             }
@@ -136,7 +124,7 @@ class MLSKeyPackageCountUseCaseTest {
         }
 
         verifySuspend(VerifyMode.not) {
-            arrangement.keyPackageRepository.getAvailableKeyPackageCount(TestClient.CLIENT_ID, expectedCipherSuite)
+            arrangement.keyPackageRepository.getAvailableKeyPackageCount(TestClient.CLIENT_ID, EXPECTED_CIPHER_SUITE)
         }
         assertIs<MLSKeyPackageCountResult.Failure.NotEnabled>(actual)
     }
@@ -195,6 +183,7 @@ class MLSKeyPackageCountUseCaseTest {
         companion object {
             val NETWORK_FAILURE = NetworkFailure.NoNetworkConnection(null)
 
+            val EXPECTED_CIPHER_SUITE = CipherSuite.MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519
             val CLIENT_FETCH_ERROR = CoreFailure.MissingClientRegistration
             const val KEY_PACKAGE_COUNT = 10
             val KEY_PACKAGE_COUNT_DTO = KeyPackageCountDTO(KEY_PACKAGE_COUNT)

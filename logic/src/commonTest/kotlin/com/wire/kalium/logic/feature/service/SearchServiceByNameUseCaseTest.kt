@@ -18,6 +18,7 @@
 package com.wire.kalium.logic.feature.service
 
 import com.wire.kalium.common.error.StorageFailure
+import com.wire.kalium.logic.data.app.TestApp
 import com.wire.kalium.logic.data.service.ServiceDetails
 import com.wire.kalium.logic.data.service.ServiceId
 import com.wire.kalium.logic.data.service.ServiceRepository
@@ -38,8 +39,8 @@ class SearchServiceByNameUseCaseTest {
     @Test
     fun givenSuccess_whenSearchingServiceByName_thenResultIsServiceDetails() = runTest {
         val expected: List<ServiceDetails> = listOf(
-            serviceDetails.copy(id = ServiceId("id1", "providerId")),
-            serviceDetails.copy(id = ServiceId("id2", "providerId"))
+            TestApp.SERVICE_DETAILS.copy(id = ServiceId("id1", "providerId")),
+            TestApp.SERVICE_DETAILS.copy(id = ServiceId("id2", "providerId"))
         )
         val (_, searchServiceByNameUseCase) = Arrangement()
             .withSearchServiceByName("query", flowOf(Either.Right(expected)))
@@ -60,21 +61,6 @@ class SearchServiceByNameUseCaseTest {
         searchServiceByNameUseCase("query").first().also {
             assertEquals(emptyList(), it)
         }
-    }
-
-    private companion object {
-        val serviceId = ServiceId("serviceId", "providerId")
-
-        val serviceDetails = ServiceDetails(
-            id = serviceId,
-            name = "name",
-            description = "description",
-            completeAssetId = null,
-            previewAssetId = null,
-            enabled = true,
-            summary = "summary",
-            tags = emptyList()
-        )
     }
 
     private class Arrangement {

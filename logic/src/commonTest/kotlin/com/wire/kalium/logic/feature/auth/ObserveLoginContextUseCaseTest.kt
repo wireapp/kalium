@@ -77,13 +77,15 @@ class ObserveLoginContextUseCaseTest {
     }
 
     @Test
-    fun givenLinks_whenInvokedAndError_thenBubbleUpError() = runTest {
+    fun givenServerConfigCannotBeObserved_whenInvoked_thenReturnFallback() = runTest {
         val (arrangement, useCase) = Arrangement()
             .withObserveServerConfigByLinks(flowOf(NetworkFailure.ServerMiscommunication(RuntimeException()).left()))
             .arrange()
 
-        useCase(ServerConfig.DUMMY)
-
+        useCase(ServerConfig.DUMMY).test {
+            assertEquals(LoginContext.FallbackLogin, awaitItem())
+            cancelAndConsumeRemainingEvents()
+        }
         verifySuspend { arrangement.serverConfigRepository.observeServerConfigByLinks(ServerConfig.DUMMY) }
     }
 

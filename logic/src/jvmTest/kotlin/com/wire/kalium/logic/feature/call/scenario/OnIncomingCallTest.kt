@@ -42,37 +42,14 @@ class OnIncomingCallTest {
     val testScope = TestScope()
 
     @Test
-    fun givenNewIncomingCall_whenIncomingCall_thenCreateCallWithStatusIncoming() = testScope.runTest() {
-        val (arrangement, callback) = Arrangement(testScope)
-            .arrange()
-
-        callback.onIncomingCall(
-            conversationId = MockConversation.CONVERSATION.id.toString(),
-            messageTime = Uint32_t(value = 1),
-            userId = TestUser.USER_ID.toString(),
-            clientId = TestClient.CLIENT_ID.value,
-            isVideoCall = false,
-            shouldRing = true,
-            conversationType = ConversationTypeCalling.Conference.avsValue,
-            arg = null
-        )
-        advanceUntilIdle()
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.callRepository.createCall(
-                MockConversation.CONVERSATION.id,
-                ConversationTypeForCall.Conference,
-                CallStatus.INCOMING,
-                TestUser.USER_ID,
-                true,
-                false,
-                false
-            )
-        }
-    }
+    fun givenNewIncomingCall_whenIncomingCall_thenCreateCallWithStatusIncoming() =
+        testIncomingCall(shouldRing = true, expectedStatus = CallStatus.INCOMING)
 
     @Test
-    fun givenOngoingCall_whenIncomingCall_thenCreateCallWithStatusStillOngoing() = testScope.runTest() {
+    fun givenOngoingCall_whenIncomingCall_thenCreateCallWithStatusStillOngoing() =
+        testIncomingCall(shouldRing = false, expectedStatus = CallStatus.STILL_ONGOING)
+
+    private fun testIncomingCall(shouldRing: Boolean, expectedStatus: CallStatus) = testScope.runTest {
         val (arrangement, callback) = Arrangement(testScope)
             .arrange()
 
@@ -82,7 +59,7 @@ class OnIncomingCallTest {
             userId = TestUser.USER_ID.toString(),
             clientId = TestClient.CLIENT_ID.value,
             isVideoCall = false,
-            shouldRing = false,
+            shouldRing = shouldRing,
             conversationType = ConversationTypeCalling.Conference.avsValue,
             arg = null
         )
@@ -92,7 +69,7 @@ class OnIncomingCallTest {
             arrangement.callRepository.createCall(
                 MockConversation.CONVERSATION.id,
                 ConversationTypeForCall.Conference,
-                CallStatus.STILL_ONGOING,
+                expectedStatus,
                 TestUser.USER_ID,
                 true,
                 false,

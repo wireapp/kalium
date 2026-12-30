@@ -192,21 +192,7 @@ class RefillKeyPackageUseCaseTest {
         verifySuspend(VerifyMode.exactly(11)) {
             arrangement.cryptoTransactionProvider.mlsTransaction<Any?>(any(), any())
         }
-    }
-
-    @Test
-    fun givenBatches_whenRefilling_thenEachBatchIsUploadedOnlyAfterItsTransactionHasReturned() = runTest {
-        val (arrangement, refillKeyPackagesUseCase) = Arrangement()
-            .withExistingSelfClientId()
-            .withKeyPackagePool(Arrangement.MIGRATION_POOL_SIZE)
-            .withKeyPackageCount(0)
-            .withSetShouldJoinPendingMLSConversationsResult(Either.Right(Unit))
-            .withUploadKeyPackagesSuccessful()
-            .withDefaultCipherSuite(CipherSuite.fromTag(1))
-            .arrange()
-
-        refillKeyPackagesUseCase()
-
+        // Each batch is uploaded only after its transaction has returned.
         assertEquals(List(10) { false }, arrangement.uploadsInsideTransaction)
     }
 

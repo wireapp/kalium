@@ -39,6 +39,7 @@ import dev.mokkery.verify.VerifyMode
 import dev.mokkery.verifySuspend
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertSame
 
@@ -73,39 +74,20 @@ class DeleteClientUseCaseTest {
     }
 
     @Test
-    fun givenRepositoryDeleteClientFailsDueToWrongPassword_whenDeleting_thenInvalidCredentialsErrorShouldBeReturned() = runTest {
-        val wrongPasswordFailure = NetworkFailure.ServerMiscommunication(TestNetworkException.invalidCredentials)
-        val (_, deleteClient) = arrange {
-            withDeleteClient(Either.Left(wrongPasswordFailure))
+    fun givenRepositoryDeleteClientFailsDueToInvalidRequest_whenDeleting_thenMatchingErrorShouldBeReturned() = runTest {
+        listOf(
+            TestNetworkException.invalidCredentials to DeleteClientResult.Failure.InvalidCredentials,
+            TestNetworkException.missingAuth to DeleteClientResult.Failure.PasswordAuthRequired,
+            TestNetworkException.badRequest to DeleteClientResult.Failure.InvalidCredentials,
+        ).forEach { (exception, expected) ->
+            val (_, deleteClient) = arrange {
+                withDeleteClient(Either.Left(NetworkFailure.ServerMiscommunication(exception)))
+            }
+
+            val result = deleteClient(DELETE_CLIENT_PARAMETERS)
+
+            assertEquals<DeleteClientResult>(expected, result, "Wrong result for $exception")
         }
-
-        val result = deleteClient(DELETE_CLIENT_PARAMETERS)
-
-        assertIs<DeleteClientResult.Failure.InvalidCredentials>(result)
-    }
-
-    @Test
-    fun givenRepositoryDeleteClientFailsDueToMissingPassword_whenDeleting_thenPasswordAuthRequiredErrorShouldBeReturned() = runTest {
-        val missingPasswordFailure = NetworkFailure.ServerMiscommunication(TestNetworkException.missingAuth)
-        val (_, deleteClient) = arrange {
-            withDeleteClient(Either.Left(missingPasswordFailure))
-        }
-
-        val result = deleteClient(DELETE_CLIENT_PARAMETERS)
-
-        assertIs<DeleteClientResult.Failure.PasswordAuthRequired>(result)
-    }
-
-    @Test
-    fun givenRepositoryDeleteClientFailsDueToBadRequest_whenDeleting_thenInvalidCredentialsErrorShouldBeReturned() = runTest {
-        val badRequest = NetworkFailure.ServerMiscommunication(TestNetworkException.badRequest)
-        val (_, deleteClient) = arrange {
-            withDeleteClient(Either.Left(badRequest))
-        }
-
-        val result = deleteClient(DELETE_CLIENT_PARAMETERS)
-
-        assertIs<DeleteClientResult.Failure.InvalidCredentials>(result)
     }
 
     @Test

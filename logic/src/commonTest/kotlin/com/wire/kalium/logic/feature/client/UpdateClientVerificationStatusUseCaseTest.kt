@@ -39,22 +39,6 @@ import kotlin.test.assertIs
 class UpdateClientVerificationStatusUseCaseTest {
 
     @Test
-    fun givenAClientIdAndAUserId_whenUpdatingTheVerificationStatus_thenTheClientRepositoryIsCalled() = runTest {
-        val userId = UserId("userId", "domain")
-        val clientID = ClientId("clientId")
-
-        val (arrangement, useCase) = arrange {
-            withUpdateClientProteusVerificationStatus(Either.Right(Unit))
-        }
-
-        useCase(userId, clientID, true)
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.clientRepository.updateClientProteusVerificationStatus(userId, clientID, true)
-        }
-    }
-
-    @Test
     fun givenSuccess_whenUpdatingTheVerificationStatus_thenReturnSuccess() = runTest {
         val userId = UserId("userId", "domain")
         val clientID = ClientId("clientId")

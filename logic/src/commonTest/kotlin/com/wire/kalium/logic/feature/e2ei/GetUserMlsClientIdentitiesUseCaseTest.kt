@@ -17,14 +17,12 @@
  */
 package com.wire.kalium.logic.feature.e2ei
 
-import com.wire.kalium.cryptography.CredentialType
 import com.wire.kalium.cryptography.CryptoCertificateStatus
-import com.wire.kalium.cryptography.CryptoQualifiedClientId
 import com.wire.kalium.cryptography.WireIdentity
 import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.common.error.MLSFailure
 import com.wire.kalium.logic.data.conversation.MLSConversationRepository
-import com.wire.kalium.logic.data.id.toCrypto
+import com.wire.kalium.logic.data.conversation.mls.NameAndHandle
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.feature.e2ei.usecase.GetUserMlsClientIdentitiesUseCaseImpl
 import com.wire.kalium.common.functional.Either
@@ -40,7 +38,6 @@ import dev.mokkery.verify.VerifyMode
 import dev.mokkery.verifySuspend
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
-import kotlin.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -78,11 +75,11 @@ class GetUserMlsClientIdentitiesUseCaseTest {
         runTest {
             val identity1 = WIRE_IDENTITY
             val identity2 = WIRE_IDENTITY.copy(
-                clientId = CRYPTO_QUALIFIED_CLIENT_ID.copy("id_2"),
+                clientId = WIRE_IDENTITY.clientId.copy("id_2"),
                 status = CryptoCertificateStatus.EXPIRED
             )
             val identity3 = WIRE_IDENTITY.copy(
-                clientId = CRYPTO_QUALIFIED_CLIENT_ID.copy("id_3"),
+                clientId = WIRE_IDENTITY.clientId.copy("id_3"),
                 status = CryptoCertificateStatus.REVOKED
             )
             val (_, getUserMlsClientIdentities) = arrange {
@@ -148,24 +145,6 @@ class GetUserMlsClientIdentitiesUseCaseTest {
         fun arrange(configuration: suspend Arrangement.() -> Unit) = Arrangement(configuration).arrange()
 
         private val USER_ID = UserId("value", "domain")
-        private val CRYPTO_QUALIFIED_CLIENT_ID =
-            CryptoQualifiedClientId("clientId", USER_ID.toCrypto())
-        private val WIRE_IDENTITY = WireIdentity(
-            CRYPTO_QUALIFIED_CLIENT_ID,
-            status = CryptoCertificateStatus.VALID,
-            thumbprint = "thumbprint",
-            credentialType = CredentialType.X509,
-            x509Identity = WireIdentity.X509Identity(
-                WireIdentity.Handle(
-                    scheme = "wireapp", handle = "userHandle", domain = "domain1"
-                ),
-                displayName = "user displayName",
-                domain = "domain.com",
-                certificate = "cert1",
-                serialNumber = "serial1",
-                notBefore = Instant.DISTANT_PAST.epochSeconds,
-                notAfter = Instant.DISTANT_FUTURE.epochSeconds
-            )
-        )
+        private val WIRE_IDENTITY = getMockedIdentity(USER_ID, NameAndHandle("user displayName", "userHandle"))
     }
 }

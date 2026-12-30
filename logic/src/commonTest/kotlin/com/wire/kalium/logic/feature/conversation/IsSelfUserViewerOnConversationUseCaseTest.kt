@@ -37,78 +37,35 @@ import dev.mokkery.mock
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
-import kotlin.test.assertFalse
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class IsSelfUserViewerOnConversationUseCaseTest {
 
     @Test
-    fun givenNonCellsGroupConversation_whenChecking_thenReturnsTrue() =
-        runTest(TestKaliumDispatcher.main) {
-            val conversation = MockConversation.group(teamId = TestTeam.TEAM_ID).copy(teamId = TeamId("some-team"))
-            val conversationDetails = ConversationDetails.Group.Regular(
-                conversation = conversation,
-                isSelfUserMember = true,
-                selfRole = Conversation.Member.Role.Member,
-                wireCell = null,
-            )
-            val selfUser = TestUser.SELF.copy(teamId = TeamId("some-team"))
-
-            val (_, useCase) = Arrangement()
-                .withSelfTeamIdProviderReturning(Either.Right(selfUser.teamId))
-                .withConversationDetailsReturning(Either.Right(conversationDetails))
-                .arrange()
-
-            val result = useCase(MockConversation.ID)
-
-            assertTrue(result)
-        }
-
-    @Test
-    fun givenCellsConversationOwnedBySelfTeam_whenChecking_thenReturnsTrue() =
+    fun givenGroupConversation_whenChecking_thenReturnsFalseOnlyForCellsConversationOfForeignTeam() =
         runTest(TestKaliumDispatcher.main) {
             val selfTeamId = TeamId("self-team")
-            val conversation = MockConversation.group(teamId = TestTeam.TEAM_ID).copy(teamId = selfTeamId)
-            val conversationDetails = ConversationDetails.Group.Regular(
-                conversation = conversation,
-                isSelfUserMember = true,
-                selfRole = Conversation.Member.Role.Member,
-                wireCell = "wire-cell-id",
-            )
-            val selfUser = TestUser.SELF.copy(teamId = selfTeamId)
+            listOf(
+                Triple(null, selfTeamId, true),
+                Triple("wire-cell-id", selfTeamId, true),
+                Triple("wire-cell-id", TeamId("foreign-team"), false)
+            ).forEach { (wireCell, conversationTeamId, expected) ->
+                val conversationDetails = ConversationDetails.Group.Regular(
+                    conversation = MockConversation.group(teamId = conversationTeamId),
+                    isSelfUserMember = true,
+                    selfRole = Conversation.Member.Role.Member,
+                    wireCell = wireCell,
+                )
+                val (_, useCase) = Arrangement()
+                    .withSelfTeamIdProviderReturning(Either.Right(selfTeamId))
+                    .withConversationDetailsReturning(Either.Right(conversationDetails))
+                    .arrange()
 
-            val (_, useCase) = Arrangement()
-                .withSelfTeamIdProviderReturning(Either.Right(selfUser.teamId))
-                .withConversationDetailsReturning(Either.Right(conversationDetails))
-                .arrange()
+                val result = useCase(MockConversation.ID)
 
-            val result = useCase(MockConversation.ID)
-
-            assertTrue(result)
-        }
-
-    @Test
-    fun givenCellsConversationOwnedByForeignTeam_whenChecking_thenReturnsFalse() =
-        runTest(TestKaliumDispatcher.main) {
-            val selfTeamId = TeamId("self-team")
-            val foreignTeamId = TeamId("foreign-team")
-            val conversation = MockConversation.group(teamId = TestTeam.TEAM_ID).copy(teamId = foreignTeamId)
-            val conversationDetails = ConversationDetails.Group.Regular(
-                conversation = conversation,
-                isSelfUserMember = true,
-                selfRole = Conversation.Member.Role.Member,
-                wireCell = "wire-cell-id",
-            )
-            val selfUser = TestUser.SELF.copy(teamId = selfTeamId)
-
-            val (_, useCase) = Arrangement()
-                .withSelfTeamIdProviderReturning(Either.Right(selfUser.teamId))
-                .withConversationDetailsReturning(Either.Right(conversationDetails))
-                .arrange()
-
-            val result = useCase(MockConversation.ID)
-
-            assertFalse(result)
+                assertEquals(expected, result, "wireCell: $wireCell, conversation team: $conversationTeamId")
+            }
         }
 
     @Test

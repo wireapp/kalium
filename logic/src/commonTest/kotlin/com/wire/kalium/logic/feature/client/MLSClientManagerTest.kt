@@ -119,23 +119,6 @@ class MLSClientManagerTest {
         }
 
     @Test
-    fun givenMLSClientIsRegistered_whenObservingSyncFinishes_thenMLSClientIsNotRegistered() =
-        testScope.runTest {
-            val (arrangement, mlsClientManager) = Arrangement()
-                .withIsAllowedToRegisterMLSClient(true)
-                .withSyncStates(Unit.right())
-                .withHasRegisteredMLSClient(Either.Right(true))
-                .arrange(testScope)
-
-            mlsClientManager.invoke()
-            advanceUntilIdle()
-
-            verifySuspend(VerifyMode.not) {
-                arrangement.registerMLSClient.invoke(any())
-            }
-        }
-
-    @Test
     fun givenMLSClientIsRegistered_whenObservingSyncFinishes_thenDoNotEvenCheckIfIsAllowedToRegisterMLSClient() =
         testScope.runTest {
             val (arrangement, mlsClientManager) = Arrangement()
@@ -148,6 +131,9 @@ class MLSClientManagerTest {
 
             verifySuspend(VerifyMode.not) {
                 arrangement.isAllowedToRegisterMLSClient()
+            }
+            verifySuspend(VerifyMode.not) {
+                arrangement.registerMLSClient.invoke(any())
             }
         }
 

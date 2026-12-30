@@ -18,7 +18,6 @@
 
 package com.wire.kalium.logic.feature.call.usecase
 
-import com.wire.kalium.logic.data.call.Call
 import com.wire.kalium.logic.data.call.CallStatus
 import com.wire.kalium.logic.data.conversation.Conversation
 import com.wire.kalium.logic.data.id.ConversationId
@@ -103,18 +102,11 @@ class AnswerCallUseCaseTest {
             value = "value1",
             domain = "domain1"
         )
-        val call = Call(
+        val call = TestCall.oneOnOneEstablishedCall().copy(
             conversationId = conversationId,
             status = CallStatus.INCOMING,
             isMuted = true,
-            isCameraOn = false,
-            isCbrEnabled = false,
-            callerId = TestCall.CALLER_ID,
-            conversationName = "caller-name",
-            conversationType = Conversation.Type.Group.Regular,
-            callerName = "Name",
-            callerTeamName = "group",
-            establishedTime = null
+            conversationType = Conversation.Type.Group.Regular
         )
     }
 }

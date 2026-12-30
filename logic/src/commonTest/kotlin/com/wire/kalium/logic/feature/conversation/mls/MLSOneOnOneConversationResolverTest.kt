@@ -75,7 +75,7 @@ class MLSOneOnOneConversationResolverTest {
         }
 
         verifySuspend(VerifyMode.not) {
-            arrangement.conversationRepository.fetchMlsOneToOneConversation(mokkeryAny())
+            arrangement.fetchMLSOneToOneConversation(mokkeryAny(), mokkeryAny())
         }
 
         verifySuspend(VerifyMode.not) {

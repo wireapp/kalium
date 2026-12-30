@@ -107,9 +107,9 @@ class UpdateConversationAccessUseCaseTest {
     }
 
     @Test
-    fun givenAnGuestAccessRole_whenInvokingUpdateAccessInfo_thenRevokeGuestLinkShouldNotBeInvoked() = runTest {
-        val accessRoles = setOf(Conversation.AccessRole.GUEST)
-
+    fun givenGuestsAllowed_whenInvokingUpdateAccessInfo_thenAccessIsUpdatedAndGuestLinkIsNotRevoked() = runTest {
+        val accessRoles = Conversation.accessRolesFor(guestAllowed = true, servicesAllowed = false, nonTeamMembersAllowed = true)
+        val access = Conversation.accessFor(guestsAllowed = true)
         val expected = ConversationGuestLink("guestLink", false)
 
         val (arrangement, updateConversationAccessRole) = Arrangement()
@@ -118,13 +118,15 @@ class UpdateConversationAccessUseCaseTest {
             .withUpdateAccessInfoRetuning(Either.Right(Unit))
             .arrange()
 
-        val result = updateConversationAccessRole(MockConversation.ID, accessRoles, setOf())
+        val result = updateConversationAccessRole(MockConversation.ID, accessRoles, access)
         assertIs<UpdateConversationAccessRoleUseCase.Result.Success>(result)
 
+        verifySuspend(VerifyMode.exactly(1)) {
+            arrangement.conversationRepository.updateAccessInfo(MockConversation.ID, access, accessRoles)
+        }
         verifySuspend(VerifyMode.not) {
             arrangement.conversationGroupRepository.revokeGuestRoomLink(any())
         }
-
     }
 
     @Test

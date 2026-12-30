@@ -29,21 +29,31 @@ import dev.mokkery.verifySuspend
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
-import kotlin.test.assertTrue
+import kotlin.test.assertEquals
 
 class ObserveTypingIndicatorEnabledUseCaseTest {
 
     @Test
-    fun givenATypingIndicatorState_whenInvokingObserveTypingIndicatorEnabled_thenShouldReturnsSuccessResult() = runTest {
+    fun givenTypingIndicatorEnabled_whenObserving_thenReturnTrue() =
+        assertTypingIndicatorEnabled(expected = true, storedStatus = Either.Right(true))
+
+    @Test
+    fun givenATypingIndicatorState_whenInvokingObserveTypingIndicatorEnabled_thenShouldReturnsSuccessResult() =
+        assertTypingIndicatorEnabled(expected = false, storedStatus = Either.Right(false))
+
+    @Test
+    fun givenATypingIndicatorState_whenFailureInvokingObserveTypingIndicatorEnabled_thenShouldReturnsTrueAndSuccessAsFallbackResult() =
+        assertTypingIndicatorEnabled(expected = true, storedStatus = Either.Left(StorageFailure.DataNotFound))
+
+    private fun assertTypingIndicatorEnabled(expected: Boolean, storedStatus: Either<StorageFailure, Boolean>) = runTest {
         val (arrangement, observeTypingIndicatorEnabled) = Arrangement()
-            .withSuccessfulState()
+            .withTypingIndicatorStatus(storedStatus)
             .arrange()
 
         val result = observeTypingIndicatorEnabled()
 
         result.test {
-            val item = awaitItem()
-            assertTrue(item)
+            assertEquals(expected, awaitItem())
 
             verifySuspend(VerifyMode.exactly(1)) {
                 arrangement.userPropertyRepository.observeTypingIndicatorStatus()
@@ -53,47 +63,16 @@ class ObserveTypingIndicatorEnabledUseCaseTest {
         }
     }
 
-    @Test
-    fun givenATypingIndicatorState_whenFailureInvokingObserveTypingIndicatorEnabled_thenShouldReturnsTrueAndSuccessAsFallbackResult() =
-        runTest {
-            val (arrangement, observeTypingIndicatorEnabled) = Arrangement()
-                .withFailureState()
-                .arrange()
-
-            val result = observeTypingIndicatorEnabled()
-
-            result.test {
-                val item = awaitItem()
-                assertTrue(item)
-
-                verifySuspend(VerifyMode.exactly(1)) {
-                    arrangement.userPropertyRepository.observeTypingIndicatorStatus()
-                }
-
-                awaitComplete()
-            }
-        }
-
     private class Arrangement {
 
         val userPropertyRepository = mock<UserPropertyRepository>()
 
         val observeTypingIndicatorEnabled = ObserveTypingIndicatorEnabledUseCaseImpl(userPropertyRepository)
 
-        suspend fun withSuccessfulState(): Arrangement = apply {
+        suspend fun withTypingIndicatorStatus(status: Either<StorageFailure, Boolean>) = apply {
             everySuspend {
                 userPropertyRepository.observeTypingIndicatorStatus()
-            } returns flowOf(Either.Right(true))
-
-            return this
-        }
-
-        suspend fun withFailureState(): Arrangement = apply {
-            everySuspend {
-                userPropertyRepository.observeTypingIndicatorStatus()
-            } returns flowOf(Either.Left(StorageFailure.DataNotFound))
-
-            return this
+            } returns flowOf(status)
         }
 
         fun arrange() = this to observeTypingIndicatorEnabled

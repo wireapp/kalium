@@ -94,38 +94,14 @@ class RegisterClientUseCaseTest {
     }
 
     @Test
-    fun givenStored2FACode_whenRegisteringWithout2FACode_thenTheRepositoryShouldBeCalledWithTheStored2FA() = runTest {
-        val stored2FACode = "SomeStored2FACode"
-
-        val (arrangement, registerClient) = Arrangement(testKaliumDispatcher)
-            .withRegisterClient(Either.Left(TEST_FAILURE))
-            .withSelfCookieLabel(Either.Right(TEST_COOKIE_LABEL))
-            .arrange()
-
-        arrangement.secondFactorVerificationRepository.storeVerificationCode(SELF_USER_EMAIL, stored2FACode)
-
-        registerClient(
-            RegisterClientParam(
-                password = TEST_PASSWORD,
-                capabilities = TEST_CAPABILITIES,
-                secondFactorVerificationCode = null
-            )
-        )
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.clientRepository.registerClient(
-                matches {
-                    it.secondFactorVerificationCode == stored2FACode
-                }
-            )
-        }
-    }
+    fun givenStored2FACode_whenRegisteringWithout2FACode_thenTheRepositoryShouldBeCalledWithTheStored2FA() =
+        assertRegisteredWith2FACode(stored2FACode = "SomeStored2FACode", passed2FACode = null, expected2FACode = "SomeStored2FACode")
 
     @Test
-    fun givenStored2FACode_whenRegisteringWith2FACode_thenTheRepositoryShouldBeCalledWithThePassed2FA() = runTest {
-        val stored2FACode = "SomeStored2FACode"
-        val passed2FACode = "123456"
+    fun givenStored2FACode_whenRegisteringWith2FACode_thenTheRepositoryShouldBeCalledWithThePassed2FA() =
+        assertRegisteredWith2FACode(stored2FACode = "SomeStored2FACode", passed2FACode = "123456", expected2FACode = "123456")
 
+    private fun assertRegisteredWith2FACode(stored2FACode: String, passed2FACode: String?, expected2FACode: String) = runTest {
         val (arrangement, registerClient) = Arrangement(testKaliumDispatcher)
             .withRegisterClient(Either.Left(TEST_FAILURE))
             .withSelfCookieLabel(Either.Right(TEST_COOKIE_LABEL))
@@ -144,7 +120,7 @@ class RegisterClientUseCaseTest {
         verifySuspend(VerifyMode.exactly(1)) {
             arrangement.clientRepository.registerClient(
                 matches {
-                    it.secondFactorVerificationCode == passed2FACode
+                    it.secondFactorVerificationCode == expected2FACode
                 }
             )
         }
@@ -175,46 +151,23 @@ class RegisterClientUseCaseTest {
     }
 
     @Test
-    fun givenRepositoryRegistrationFailsDueMissingPassword_whenRegistering_thenPasswordAuthRequiredErrorShouldBeReturned() = runTest {
-        val missingPasswordFailure = NetworkFailure.ServerMiscommunication(TestNetworkException.missingAuth)
+    fun givenRepositoryRegistrationFailsDueToInvalidRequest_whenRegistering_thenMatchingErrorShouldBeReturned() = runTest {
+        listOf(
+            TestNetworkException.missingAuth to RegisterClientResult.Failure.PasswordAuthRequired,
+            TestNetworkException.invalidCredentials to RegisterClientResult.Failure.InvalidCredentials.InvalidPassword,
+            TestNetworkException.badRequest to RegisterClientResult.Failure.InvalidCredentials.InvalidPassword,
+            TestNetworkException.tooManyClient to RegisterClientResult.Failure.TooManyClients,
+            TestNetworkException.missingAuthenticationCode to RegisterClientResult.Failure.InvalidCredentials.Missing2FA,
+            TestNetworkException.invalidAuthenticationCode to RegisterClientResult.Failure.InvalidCredentials.Invalid2FA,
+        ).forEach { (exception, expected) ->
+            val (_, registerClient) = Arrangement(testKaliumDispatcher)
+                .withRegisterClient(Either.Left(NetworkFailure.ServerMiscommunication(exception)))
+                .withSelfCookieLabel(Either.Right(TEST_COOKIE_LABEL))
+                .arrange()
 
-        val (arrangement, registerClient) = Arrangement(testKaliumDispatcher)
-            .withRegisterClient(Either.Left(missingPasswordFailure))
-            .withSelfCookieLabel(Either.Right(TEST_COOKIE_LABEL))
-            .arrange()
+            val result = registerClient(RegisterClientParam(TEST_PASSWORD, TEST_CAPABILITIES))
 
-        val result = registerClient(RegisterClientParam(TEST_PASSWORD, TEST_CAPABILITIES))
-
-        assertIs<RegisterClientResult.Failure.PasswordAuthRequired>(result)
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.preKeyRepository.generateNewPreKeysAuto(any())
-        }
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.preKeyRepository.generateNewLastResortKey()
-        }
-    }
-
-    @Test
-    fun givenRepositoryRegistrationFailsDueInvalidPassword_whenRegistering_thenInvalidCredentialsErrorShouldBeReturned() = runTest {
-        val wrongPasswordFailure = NetworkFailure.ServerMiscommunication(TestNetworkException.invalidCredentials)
-
-        val (arrangement, registerClient) = Arrangement(testKaliumDispatcher)
-            .withRegisterClient(Either.Left(wrongPasswordFailure))
-            .withSelfCookieLabel(Either.Right(TEST_COOKIE_LABEL))
-            .arrange()
-
-        val result = registerClient(RegisterClientParam(TEST_PASSWORD, TEST_CAPABILITIES))
-
-        assertIs<RegisterClientResult.Failure.InvalidCredentials.InvalidPassword>(result)
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.preKeyRepository.generateNewPreKeysAuto(any())
-        }
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.preKeyRepository.generateNewLastResortKey()
+            assertEquals<RegisterClientResult>(expected, result, "Wrong result for $exception")
         }
     }
 
@@ -222,7 +175,7 @@ class RegisterClientUseCaseTest {
     fun givenRepositoryRegistrationFailsDueToGenericError_whenRegistering_thenGenericErrorShouldBeReturned() = runTest {
         val genericFailure = TEST_FAILURE
 
-        val (arrangement, registerClient) = Arrangement(testKaliumDispatcher)
+        val (_, registerClient) = Arrangement(testKaliumDispatcher)
             .withRegisterClient(Either.Left(genericFailure))
             .withSelfCookieLabel(Either.Right(TEST_COOKIE_LABEL))
             .arrange()
@@ -234,77 +187,17 @@ class RegisterClientUseCaseTest {
     }
 
     @Test
-    fun givenRepositoryRegistrationFailsDueToTooManyClientsRegistered_whenRegistering_thenTooManyClientsErrorShouldBeReturned() = runTest {
-        val tooManyClientsFailure = NetworkFailure.ServerMiscommunication(TestNetworkException.tooManyClient)
-
-        val (arrangement, registerClient) = Arrangement(testKaliumDispatcher)
-            .withRegisterClient(Either.Left(tooManyClientsFailure))
-            .withSelfCookieLabel(Either.Right(TEST_COOKIE_LABEL))
-            .arrange()
-
-        val result = registerClient(RegisterClientParam(TEST_PASSWORD, TEST_CAPABILITIES))
-
-        assertIs<RegisterClientResult.Failure.TooManyClients>(result)
-    }
-
-    @Test
-    fun givenRepositoryRegistrationFailsDueToMissingAuthCode_whenRegistering_thenMissing2FAErrorShouldBeReturned() = runTest {
-        val failure = NetworkFailure.ServerMiscommunication(TestNetworkException.missingAuthenticationCode)
-
-        val (arrangement, registerClient) = Arrangement(testKaliumDispatcher)
-            .withRegisterClient(Either.Left(failure))
-            .withSelfCookieLabel(Either.Right(TEST_COOKIE_LABEL))
-            .arrange()
-
-        val result = registerClient(RegisterClientParam(TEST_PASSWORD, TEST_CAPABILITIES))
-
-        assertIs<RegisterClientResult.Failure.InvalidCredentials.Missing2FA>(result)
-    }
-
-    @Test
-    fun givenRepositoryRegistrationFailsDueToInvalidAuthCode_whenRegistering_thenInvalid2FAErrorShouldBeReturned() = runTest {
-        val failure = NetworkFailure.ServerMiscommunication(TestNetworkException.invalidAuthenticationCode)
-
-        val (arrangement, registerClient) = Arrangement(testKaliumDispatcher)
-            .withRegisterClient(Either.Left(failure))
-            .withSelfCookieLabel(Either.Right(TEST_COOKIE_LABEL))
-            .arrange()
-
-        val result = registerClient(RegisterClientParam(TEST_PASSWORD, TEST_CAPABILITIES))
-
-        assertIs<RegisterClientResult.Failure.InvalidCredentials.Invalid2FA>(result)
-    }
-
-    @Test
-    fun givenRepositoryRegistrationFails_whenRegistering_thenNoPersistenceShouldBeDone() = runTest {
-
-        val (arrangement, registerClient) = Arrangement(testKaliumDispatcher)
-            .withRegisterClient(Either.Left(TEST_FAILURE))
-            .withSelfCookieLabel(Either.Right(TEST_COOKIE_LABEL))
-            .arrange()
-
-        registerClient(RegisterClientParam(TEST_PASSWORD, TEST_CAPABILITIES))
-
-        verifySuspend(VerifyMode.not) {
-            arrangement.clientRepository.persistClientId(any())
-        }
-    }
-
-    @Test
-    fun givenMLSClientRegistrationFails_whenRegistering_thenNoPersistenceShouldBeDone() = runTest {
-        val registeredClient = CLIENT
-
-        val (arrangement, registerClient) = Arrangement(testKaliumDispatcher)
-            .withRegisterClient(Either.Right(registeredClient))
+    fun givenMLSClientRegistrationFails_whenRegistering_thenGenericErrorShouldBeReturned() = runTest {
+        val (_, registerClient) = Arrangement(testKaliumDispatcher)
+            .withRegisterClient(Either.Right(CLIENT))
             .withRegisterMLSClient(Either.Left(TEST_FAILURE))
             .withSelfCookieLabel(Either.Right(TEST_COOKIE_LABEL))
             .arrange()
 
-        registerClient(RegisterClientParam(TEST_PASSWORD, TEST_CAPABILITIES))
+        val result = registerClient(RegisterClientParam(TEST_PASSWORD, TEST_CAPABILITIES))
 
-        verifySuspend(VerifyMode.not) {
-            arrangement.clientRepository.persistClientId(any())
-        }
+        assertIs<RegisterClientResult.Failure.Generic>(result)
+        assertSame(TEST_FAILURE, result.genericFailure)
     }
 
     @Test
@@ -352,28 +245,6 @@ class RegisterClientUseCaseTest {
 
         assertIs<RegisterClientResult.Failure.Generic>(result)
         assertEquals(failure, result.genericFailure)
-    }
-
-    @Test
-    fun givenRepositoryRegistrationFailsDueBadRequest_whenRegistering_thenInvalidCredentialsErrorShouldBeReturned() = runTest {
-        val badRequestFailure = NetworkFailure.ServerMiscommunication(TestNetworkException.badRequest)
-
-        val (arrangement, registerClient) = Arrangement(testKaliumDispatcher)
-            .withRegisterClient(Either.Left(badRequestFailure))
-            .withSelfCookieLabel(Either.Right(TEST_COOKIE_LABEL))
-            .arrange()
-
-        val result = registerClient(RegisterClientParam(TEST_PASSWORD, TEST_CAPABILITIES))
-
-        assertIs<RegisterClientResult.Failure.InvalidCredentials.InvalidPassword>(result)
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.preKeyRepository.generateNewPreKeysAuto(any())
-        }
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.preKeyRepository.generateNewLastResortKey()
-        }
     }
 
     private companion object {

@@ -21,7 +21,6 @@ package com.wire.kalium.logic.feature.conversation
 import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.common.error.MLSFailure
 import com.wire.kalium.common.error.NetworkFailure
-import com.wire.kalium.logic.data.MockConversation
 import com.wire.kalium.logic.data.client.ClientRepository
 import com.wire.kalium.logic.data.conversation.Conversation
 import com.wire.kalium.logic.data.conversation.ConversationRepository
@@ -30,19 +29,17 @@ import com.wire.kalium.logic.data.conversation.JoinExistingMLSConversationsUseCa
 import com.wire.kalium.logic.data.conversation.mls.PendingActionsRepository
 import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.id.GroupID
-import com.wire.kalium.logic.data.mls.CipherSuite
 import com.wire.kalium.logic.data.sync.SlowSyncProgress
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.featureFlags.FeatureSupport
 import com.wire.kalium.common.functional.Either
-import com.wire.kalium.logic.framework.TestTeam
+import com.wire.kalium.logic.data.conversation.Conversation.ProtocolInfo.MLSCapable.GroupState
 import com.wire.kalium.logic.util.arrangement.provider.CryptoTransactionProviderArrangement
 import com.wire.kalium.logic.util.arrangement.provider.CryptoTransactionProviderArrangementImpl
 import com.wire.kalium.logic.util.shouldFail
 import com.wire.kalium.logic.util.shouldSucceed
 import com.wire.kalium.network.api.model.GenericAPIErrorResponse
 import com.wire.kalium.network.exceptions.KaliumException
-import com.wire.kalium.util.DateTimeUtil
 import dev.mokkery.MockMode
 import dev.mokkery.answering.calls
 import dev.mokkery.answering.returns
@@ -80,7 +77,7 @@ class JoinExistingMLSConversationsUseCaseTest {
 
     @Test
     fun givenNoMLSClientIsRegistered_whenInvokingUseCase_ThenRequestToJoinConversationIsNotCalled() = runTest {
-        val (arrangement, joinExistingMLSConversationsUseCase) = Arrangement().withIsMLSSupported(true).withHasRegisteredMLSClient(false)
+        val (arrangement, joinExistingMLSConversationsUseCase) = Arrangement().withHasRegisteredMLSClient(false)
             .withJoinExistingMLSConversationSuccessful().withGetConversationsByGroupStateSuccessful().arrange()
 
         joinExistingMLSConversationsUseCase().shouldSucceed()
@@ -92,7 +89,7 @@ class JoinExistingMLSConversationsUseCaseTest {
 
     @Test
     fun givenExistingConversations_whenInvokingUseCase_ThenRequestToJoinConversationIsCalledForAllConversations() = runTest {
-        val (arrangement, joinExistingMLSConversationsUseCase) = Arrangement().withIsMLSSupported(true).withHasRegisteredMLSClient(true)
+        val (arrangement, joinExistingMLSConversationsUseCase) = Arrangement()
             .withJoinExistingMLSConversationSuccessful().withGetConversationsByGroupStateSuccessful().arrange()
 
         joinExistingMLSConversationsUseCase().shouldSucceed()
@@ -105,8 +102,6 @@ class JoinExistingMLSConversationsUseCaseTest {
     @Test
     fun givenPendingAfterResetConversation_whenInvokingUseCase_thenRequestToJoinConversationIsCalled() = runTest {
         val (arrangement, joinExistingMLSConversationsUseCase) = Arrangement()
-            .withIsMLSSupported(true)
-            .withHasRegisteredMLSClient(true)
             .withGetConversationsByGroupStateSuccessful(emptyList())
             .withPendingAfterResetConversations(listOf(Arrangement.MLS_PENDING_AFTER_RESET_CONVERSATION))
             .withJoinExistingMLSConversationSuccessful()
@@ -127,8 +122,6 @@ class JoinExistingMLSConversationsUseCaseTest {
     @Test
     fun givenPendingCreationConversation_whenInvokingUseCase_thenRequestToJoinConversationIsCalled() = runTest {
         val (arrangement, joinExistingMLSConversationsUseCase) = Arrangement()
-            .withIsMLSSupported(true)
-            .withHasRegisteredMLSClient(true)
             .withGetConversationsByGroupStateSuccessful(emptyList())
             .withPendingCreationConversations(listOf(Arrangement.MLS_PENDING_CREATION_CONVERSATION))
             .withJoinExistingMLSConversationSuccessful()
@@ -149,8 +142,6 @@ class JoinExistingMLSConversationsUseCaseTest {
     @Test
     fun givenPendingConversationWithoutSelfMembership_whenInvokingUseCase_thenConversationIsSkipped() = runTest {
         val (arrangement, joinExistingMLSConversationsUseCase) = Arrangement()
-            .withIsMLSSupported(true)
-            .withHasRegisteredMLSClient(true)
             .withGetConversationsByGroupStateSuccessful(emptyList())
             .withPendingAfterResetConversations(listOf(Arrangement.MLS_PENDING_AFTER_RESET_CONVERSATION))
             .withConversationMembers(Arrangement.MLS_PENDING_AFTER_RESET_CONVERSATION.id, emptyList())
@@ -166,8 +157,10 @@ class JoinExistingMLSConversationsUseCaseTest {
 
     @Test
     fun givenNoKeyPackagesAvailable_WhenJoinExistingMLSConversationUseCase_ThenReturnUnit() = runTest {
-        val (arrangement, joinExistingMLSConversationsUseCase) = Arrangement().withIsMLSSupported(true).withHasRegisteredMLSClient(true)
-            .withGetConversationsByGroupStateSuccessful().withNoKeyPackagesAvailable().arrange()
+        val (arrangement, joinExistingMLSConversationsUseCase) = Arrangement()
+            .withGetConversationsByGroupStateSuccessful()
+            .withJoinExistingMLSConversationFailure(CoreFailure.MissingKeyPackages(setOf()))
+            .arrange()
 
         joinExistingMLSConversationsUseCase().shouldSucceed()
 
@@ -181,62 +174,32 @@ class JoinExistingMLSConversationsUseCaseTest {
     }
 
     @Test
-    fun givenRetryableFederatedFailure_WhenJoinExistingMLSConversationUseCase_ThenEnqueueForegroundRecovery() = runTest {
-        val (arrangement, joinExistingMLSConversationsUseCase) = Arrangement()
-            .withIsMLSSupported(true)
-            .withHasRegisteredMLSClient(true)
-            .withGetConversationsByGroupStateSuccessful(listOf(Arrangement.MLS_CONVERSATION1))
-            .withJoinExistingMLSConversationFailure(
-                NetworkFailure.FederatedBackendFailure.FailedDomains(listOf(Arrangement.MLS_CONVERSATION1.id.domain))
-            )
-            .arrange()
+    fun givenRetryableFailure_WhenJoinExistingMLSConversationUseCase_ThenEnqueueForegroundRecovery() = runTest {
+        listOf(
+            NetworkFailure.FederatedBackendFailure.FailedDomains(listOf(Arrangement.MLS_CONVERSATION1.id.domain)),
+            MLSFailure.MessageRejected(NetworkFailure.MlsMessageRejectedFailure.StaleMessage),
+            MLSFailure.Other("The conversation with the specified id is pending")
+        ).forEach { failure ->
+            val (arrangement, joinExistingMLSConversationsUseCase) = Arrangement()
+                .withGetConversationsByGroupStateSuccessful(listOf(Arrangement.MLS_CONVERSATION1))
+                .withJoinExistingMLSConversationFailure(failure)
+                .arrange()
+            val enqueued = mutableListOf<ConversationId>()
+            everySuspend { arrangement.pendingActionsRepository.enqueuePendingMLSGroupJoin(any()) } calls {
+                enqueued += it.args[0] as ConversationId
+            }
 
-        joinExistingMLSConversationsUseCase().shouldSucceed()
+            assertEquals(Either.Right(Unit), joinExistingMLSConversationsUseCase(), "$failure")
 
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.pendingActionsRepository.enqueuePendingMLSGroupJoin(Arrangement.MLS_CONVERSATION1.id)
-        }
-    }
-
-    @Test
-    fun givenStaleMessageFailure_WhenJoinExistingMLSConversationUseCase_ThenEnqueueForegroundRecovery() = runTest {
-        val (arrangement, joinExistingMLSConversationsUseCase) = Arrangement()
-            .withIsMLSSupported(true)
-            .withHasRegisteredMLSClient(true)
-            .withGetConversationsByGroupStateSuccessful(listOf(Arrangement.MLS_CONVERSATION1))
-            .withJoinExistingMLSConversationFailure(
-                MLSFailure.MessageRejected(NetworkFailure.MlsMessageRejectedFailure.StaleMessage)
-            )
-            .arrange()
-
-        joinExistingMLSConversationsUseCase().shouldSucceed()
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.pendingActionsRepository.enqueuePendingMLSGroupJoin(Arrangement.MLS_CONVERSATION1.id)
-        }
-    }
-
-    @Test
-    fun givenPendingGroupFailure_WhenJoinExistingMLSConversationUseCase_ThenEnqueueForegroundRecovery() = runTest {
-        val (arrangement, joinExistingMLSConversationsUseCase) = Arrangement()
-            .withIsMLSSupported(true)
-            .withHasRegisteredMLSClient(true)
-            .withGetConversationsByGroupStateSuccessful(listOf(Arrangement.MLS_CONVERSATION1))
-            .withJoinExistingMLSConversationFailure(MLSFailure.Other("The conversation with the specified id is pending"))
-            .arrange()
-
-        joinExistingMLSConversationsUseCase().shouldSucceed()
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.pendingActionsRepository.enqueuePendingMLSGroupJoin(Arrangement.MLS_CONVERSATION1.id)
+            assertEquals(listOf(Arrangement.MLS_CONVERSATION1.id), enqueued, "$failure")
         }
     }
 
     @Test
     fun givenNetworkFailure_WhenJoinExistingMLSConversationUseCase_ThenPropagateFailure() = runTest {
-        val (arrangement, joinExistingMLSConversationsUseCase) = Arrangement().withIsMLSSupported(true).withHasRegisteredMLSClient(true)
+        val (arrangement, joinExistingMLSConversationsUseCase) = Arrangement()
             .withGetConversationsByGroupStateSuccessful(listOf(Arrangement.MLS_CONVERSATION1))
-            .withJoinExistingMLSConversationNetworkFailure().arrange()
+            .withJoinExistingMLSConversationFailure(NetworkFailure.NoNetworkConnection(null)).arrange()
 
         joinExistingMLSConversationsUseCase().shouldFail {
             assertIs<NetworkFailure>(it)
@@ -248,7 +211,7 @@ class JoinExistingMLSConversationsUseCaseTest {
 
     @Test
     fun givenOtherFailure_WhenJoinExistingMLSConversationUseCase_ThenReturnUnit() = runTest {
-        val (arrangement, joinExistingMLSConversationsUseCase) = Arrangement().withIsMLSSupported(true).withHasRegisteredMLSClient(true)
+        val (arrangement, joinExistingMLSConversationsUseCase) = Arrangement()
             .withGetConversationsByGroupStateSuccessful().withJoinExistingMLSConversationFailure().arrange()
 
         joinExistingMLSConversationsUseCase().shouldSucceed()
@@ -264,10 +227,8 @@ class JoinExistingMLSConversationsUseCaseTest {
     @Test
     fun givenServerMiscommunicationWithNonThrottleInvalidRequestError_WhenJoiningMLSConversation_ThenSkipConversation() = runTest {
         val (arrangement, joinExistingMLSConversationsUseCase) = Arrangement()
-            .withIsMLSSupported(true)
-            .withHasRegisteredMLSClient(true)
             .withGetConversationsByGroupStateSuccessful()
-            .withJoinExistingMLSConversationReturningInvalidRequestServerMiscommunication()
+            .withJoinExistingMLSConversationFailure(Arrangement.INVALID_LEAF_NODE_FAILURE)
             .arrange()
 
         joinExistingMLSConversationsUseCase().shouldSucceed()
@@ -280,10 +241,8 @@ class JoinExistingMLSConversationsUseCaseTest {
     @Test
     fun givenThrottleInvalidRequestErrorWithoutRetry_WhenJoiningMLSConversation_ThenPropagateFailure() = runTest {
         val (arrangement, joinExistingMLSConversationsUseCase) = Arrangement()
-            .withIsMLSSupported(true)
-            .withHasRegisteredMLSClient(true)
             .withGetConversationsByGroupStateSuccessful(listOf(Arrangement.MLS_CONVERSATION1))
-            .withJoinExistingMLSConversationReturningThrottleServerMiscommunication()
+            .withJoinExistingMLSConversationFailure(Arrangement.THROTTLE_FAILURE)
             .arrange()
 
         joinExistingMLSConversationsUseCase(keepRetryingOnFailure = false).shouldFail {
@@ -301,10 +260,8 @@ class JoinExistingMLSConversationsUseCaseTest {
             maxThrottleRetries = 2,
             throttleRetryDelayMs = 1,
         )
-            .withIsMLSSupported(true)
-            .withHasRegisteredMLSClient(true)
             .withGetConversationsByGroupStateSuccessful(listOf(Arrangement.MLS_CONVERSATION1))
-            .withJoinExistingMLSConversationReturningThrottleServerMiscommunication()
+            .withJoinExistingMLSConversationFailure(Arrangement.THROTTLE_FAILURE)
             .arrange()
 
         joinExistingMLSConversationsUseCase().shouldFail {
@@ -319,8 +276,6 @@ class JoinExistingMLSConversationsUseCaseTest {
     @Test
     fun givenExternalCommitJoinDisabled_whenInvokingUseCase_thenForwardFlagToPerConversationJoin() = runTest {
         val (arrangement, joinExistingMLSConversationsUseCase) = Arrangement()
-            .withIsMLSSupported(true)
-            .withHasRegisteredMLSClient(true)
             .withGetConversationsByGroupStateSuccessful(listOf(Arrangement.MLS_CONVERSATION1))
             .withJoinExistingMLSConversationSuccessful()
             .arrange()
@@ -335,8 +290,6 @@ class JoinExistingMLSConversationsUseCaseTest {
     @Test
     fun givenPendingWelcomeConversation_whenInvokingUseCaseWithoutIncludingThem_thenConversationIsNotJoined() = runTest {
         val (arrangement, joinExistingMLSConversationsUseCase) = Arrangement()
-            .withIsMLSSupported(true)
-            .withHasRegisteredMLSClient(true)
             .withGetConversationsByGroupStateSuccessful(emptyList())
             .withPendingWelcomeConversations(listOf(Arrangement.MLS_PENDING_WELCOME_CONVERSATION))
             .withJoinExistingMLSConversationSuccessful()
@@ -355,8 +308,6 @@ class JoinExistingMLSConversationsUseCaseTest {
     @Test
     fun givenPendingWelcomeConversation_whenInvokingUseCaseIncludingThem_thenConversationIsJoined() = runTest {
         val (arrangement, joinExistingMLSConversationsUseCase) = Arrangement()
-            .withIsMLSSupported(true)
-            .withHasRegisteredMLSClient(true)
             .withGetConversationsByGroupStateSuccessful(listOf(Arrangement.MLS_CONVERSATION1))
             .withPendingWelcomeConversations(listOf(Arrangement.MLS_PENDING_WELCOME_CONVERSATION))
             .withJoinExistingMLSConversationSuccessful()
@@ -380,8 +331,6 @@ class JoinExistingMLSConversationsUseCaseTest {
     @Test
     fun givenConversations_whenJoining_thenReportsProcessedCountsOncePerConversation() = runTest {
         val (_, useCase) = Arrangement()
-            .withIsMLSSupported(true)
-            .withHasRegisteredMLSClient(true)
             .withGetConversationsByGroupStateSuccessful()
             .withJoinExistingMLSConversationSuccessful()
             .arrange()
@@ -396,10 +345,8 @@ class JoinExistingMLSConversationsUseCaseTest {
     @Test
     fun givenDeferredConversations_whenJoining_thenCountsProcessedWorkWithoutExtraRetries() = runTest {
         val (_, useCase) = Arrangement()
-            .withIsMLSSupported(true)
-            .withHasRegisteredMLSClient(true)
             .withGetConversationsByGroupStateSuccessful()
-            .withNoKeyPackagesAvailable()
+            .withJoinExistingMLSConversationFailure(CoreFailure.MissingKeyPackages(setOf()))
             .arrange()
         val progress = mutableListOf<SlowSyncProgress>()
 
@@ -411,8 +358,6 @@ class JoinExistingMLSConversationsUseCaseTest {
     @Test
     fun givenNoConversations_whenJoining_thenReportsEmptyWork() = runTest {
         val (_, useCase) = Arrangement()
-            .withIsMLSSupported(true)
-            .withHasRegisteredMLSClient(true)
             .withGetConversationsByGroupStateSuccessful(emptyList())
             .arrange()
         val progress = mutableListOf<SlowSyncProgress>()
@@ -425,10 +370,8 @@ class JoinExistingMLSConversationsUseCaseTest {
     @Test
     fun givenNetworkFailure_whenJoining_thenDoesNotCountFailedConversations() = runTest {
         val (_, useCase) = Arrangement()
-            .withIsMLSSupported(true)
-            .withHasRegisteredMLSClient(true)
             .withGetConversationsByGroupStateSuccessful()
-            .withJoinExistingMLSConversationNetworkFailure()
+            .withJoinExistingMLSConversationFailure(NetworkFailure.NoNetworkConnection(null))
             .arrange()
         val progress = mutableListOf<SlowSyncProgress>()
 
@@ -445,8 +388,6 @@ class JoinExistingMLSConversationsUseCaseTest {
         val started = mutableListOf<ConversationId>()
         val releaseJoin = conversations.associate { it.id to CompletableDeferred<Unit>() }
         val (_, useCase) = Arrangement(maxConcurrentJoins = 2)
-            .withIsMLSSupported(true)
-            .withHasRegisteredMLSClient(true)
             .withGetConversationsByGroupStateSuccessful(conversations)
             .withJoinExistingMLSConversationAnswer { conversationId ->
                 started += conversationId
@@ -492,8 +433,6 @@ class JoinExistingMLSConversationsUseCaseTest {
         val releaseActiveJoin = CompletableDeferred<Unit>()
         val failure = NetworkFailure.NoNetworkConnection(null)
         val (_, useCase) = Arrangement(maxConcurrentJoins = 2)
-            .withIsMLSSupported(true)
-            .withHasRegisteredMLSClient(true)
             .withGetConversationsByGroupStateSuccessful(conversations)
             .withJoinExistingMLSConversationAnswer { conversationId ->
                 started += conversationId
@@ -533,8 +472,6 @@ class JoinExistingMLSConversationsUseCaseTest {
         val started = mutableListOf<ConversationId>()
         val cancelled = mutableListOf<ConversationId>()
         val (_, useCase) = Arrangement(maxConcurrentJoins = 2)
-            .withIsMLSSupported(true)
-            .withHasRegisteredMLSClient(true)
             .withGetConversationsByGroupStateSuccessful(conversations)
             .withJoinExistingMLSConversationAnswer { conversationId ->
                 started += conversationId
@@ -570,6 +507,11 @@ class JoinExistingMLSConversationsUseCaseTest {
         val conversationRepository = mock<ConversationRepository>(mode = MockMode.autoUnit)
         val joinExistingMLSConversationUseCase = mock<JoinExistingMLSConversationUseCase>(mode = MockMode.autoUnit)
         val pendingActionsRepository = mock<PendingActionsRepository>(mode = MockMode.autoUnit)
+
+        init {
+            withIsMLSSupported(true)
+            withHasRegisteredMLSClient(true)
+        }
 
         suspend fun arrange() = this to JoinExistingMLSConversationsUseCaseImpl(
             featureSupport = featureSupport,
@@ -644,12 +586,6 @@ class JoinExistingMLSConversationsUseCaseTest {
             } calls { answer(it.args[1] as ConversationId) }
         }
 
-        suspend fun withJoinExistingMLSConversationNetworkFailure() = apply {
-            everySuspend {
-                joinExistingMLSConversationUseCase.invoke(any(), any(), any(), any())
-            } returns Either.Left(NetworkFailure.NoNetworkConnection(null))
-        }
-
         suspend fun withJoinExistingMLSConversationFailure(
             failure: CoreFailure = CoreFailure.NotSupportedByProteus
         ) = apply {
@@ -658,111 +594,47 @@ class JoinExistingMLSConversationsUseCaseTest {
             } returns Either.Left(failure)
         }
 
-        suspend fun withNoKeyPackagesAvailable() = apply {
-            everySuspend {
-                joinExistingMLSConversationUseCase.invoke(any(), any(), any(), any())
-            } returns Either.Left(CoreFailure.MissingKeyPackages(setOf()))
-        }
-
         fun withIsMLSSupported(supported: Boolean) = apply {
             every {
                 featureSupport.isMLSSupported
             } returns supported
         }
 
-        suspend fun withHasRegisteredMLSClient(result: Boolean) = apply {
+        fun withHasRegisteredMLSClient(result: Boolean) = apply {
             everySuspend {
                 clientRepository.hasRegisteredMLSClient()
             } returns Either.Right(result)
         }
 
-        suspend fun withJoinExistingMLSConversationReturningInvalidRequestServerMiscommunication() = apply {
-            everySuspend {
-                joinExistingMLSConversationUseCase.invoke(any(), any(), any(), any())
-            } returns(
-                Either.Left(
-                    NetworkFailure.ServerMiscommunication(
-                        KaliumException.InvalidRequestError(
-                            errorResponse = GenericAPIErrorResponse(400, "Invalid LeafNode signature", "mls-protocol-error")
-                        )
-                    )
-                )
-            )
-        }
-
-        suspend fun withJoinExistingMLSConversationReturningThrottleServerMiscommunication() = apply {
-            everySuspend {
-                joinExistingMLSConversationUseCase.invoke(any(), any(), any(), any())
-            } returns(
-                Either.Left(
-                    NetworkFailure.ServerMiscommunication(
-                        KaliumException.InvalidRequestError(
-                            errorResponse = GenericAPIErrorResponse(420, "unknown status code", "throttled by ingress")
-                        )
-                    )
-                )
-            )
-        }
-
         companion object {
             val SELF_USER_ID = UserId("self", "domain")
+            val INVALID_LEAF_NODE_FAILURE = NetworkFailure.ServerMiscommunication(
+                KaliumException.InvalidRequestError(
+                    errorResponse = GenericAPIErrorResponse(400, "Invalid LeafNode signature", "mls-protocol-error")
+                )
+            )
+            val THROTTLE_FAILURE = NetworkFailure.ServerMiscommunication(
+                KaliumException.InvalidRequestError(
+                    errorResponse = GenericAPIErrorResponse(420, "unknown status code", "throttled by ingress")
+                )
+            )
+
             val GROUP_ID1 = GroupID("group1")
             val GROUP_ID2 = GroupID("group2")
 
-            val MLS_CONVERSATION1 = MockConversation.group(
-                teamId = TestTeam.TEAM_ID,
-                protocolInfo = Conversation.ProtocolInfo.MLS(
-                    GROUP_ID1,
-                    Conversation.ProtocolInfo.MLSCapable.GroupState.PENDING_JOIN,
-                    epoch = 1UL,
-                    keyingMaterialLastUpdate = DateTimeUtil.currentInstant(),
-                    cipherSuite = CipherSuite.MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519
-                ),
-            ).copy(id = ConversationId("id1", "domain"))
-
-            val MLS_CONVERSATION2 = MockConversation.group(
-                teamId = TestTeam.TEAM_ID,
-                protocolInfo = Conversation.ProtocolInfo.MLS(
-                    GROUP_ID2,
-                    Conversation.ProtocolInfo.MLSCapable.GroupState.PENDING_JOIN,
-                    epoch = 1UL,
-                    keyingMaterialLastUpdate = DateTimeUtil.currentInstant(),
-                    cipherSuite = CipherSuite.MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519
-                ),
-            ).copy(id = ConversationId("id2", "domain"))
-
-            val MLS_PENDING_AFTER_RESET_CONVERSATION = MockConversation.group(
-                teamId = TestTeam.TEAM_ID,
-                protocolInfo = Conversation.ProtocolInfo.MLS(
-                    GroupID("group-after-reset"),
-                    Conversation.ProtocolInfo.MLSCapable.GroupState.PENDING_AFTER_RESET,
-                    epoch = 1UL,
-                    keyingMaterialLastUpdate = DateTimeUtil.currentInstant(),
-                    cipherSuite = CipherSuite.MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519
-                ),
-            ).copy(id = ConversationId("id-after-reset", "domain"))
-
-            val MLS_PENDING_CREATION_CONVERSATION = MockConversation.group(
-                teamId = TestTeam.TEAM_ID,
-                protocolInfo = Conversation.ProtocolInfo.MLS(
-                    GroupID("group-pending-creation"),
-                    Conversation.ProtocolInfo.MLSCapable.GroupState.PENDING_CREATION,
-                    epoch = 0UL,
-                    keyingMaterialLastUpdate = DateTimeUtil.currentInstant(),
-                    cipherSuite = CipherSuite.MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519
-                ),
-            ).copy(id = ConversationId("id-pending-creation", "domain"))
-
-            val MLS_PENDING_WELCOME_CONVERSATION = MockConversation.group(
-                teamId = TestTeam.TEAM_ID,
-                protocolInfo = Conversation.ProtocolInfo.MLS(
+            val MLS_CONVERSATION1 = mlsGroupConversation("id1", GROUP_ID1, GroupState.PENDING_JOIN, epoch = 1UL)
+            val MLS_CONVERSATION2 = mlsGroupConversation("id2", GROUP_ID2, GroupState.PENDING_JOIN, epoch = 1UL)
+            val MLS_PENDING_AFTER_RESET_CONVERSATION =
+                mlsGroupConversation("id-after-reset", GroupID("group-after-reset"), GroupState.PENDING_AFTER_RESET, epoch = 1UL)
+            val MLS_PENDING_CREATION_CONVERSATION =
+                mlsGroupConversation("id-pending-creation", GroupID("group-pending-creation"), GroupState.PENDING_CREATION, epoch = 0UL)
+            val MLS_PENDING_WELCOME_CONVERSATION =
+                mlsGroupConversation(
+                    "id-pending-welcome",
                     GroupID("group-pending-welcome"),
-                    Conversation.ProtocolInfo.MLSCapable.GroupState.PENDING_WELCOME_MESSAGE,
-                    epoch = 0UL,
-                    keyingMaterialLastUpdate = DateTimeUtil.currentInstant(),
-                    cipherSuite = CipherSuite.MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519
-                ),
-            ).copy(id = ConversationId("id-pending-welcome", "domain"))
+                    GroupState.PENDING_WELCOME_MESSAGE,
+                    epoch = 0UL
+                )
         }
     }
 }

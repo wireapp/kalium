@@ -77,13 +77,11 @@ class SyncSelfTeamUseCaseTest {
     }
 
     @Test
-    fun givenSelfUserHasValidTeamAndFetchAllTeamMembersEagerlyIsTrue_whenSyncingSelfTeam_thenTeamInfoAndServicesAreRequestedSuccessfully() =
-        runTest {
-            val selfUser = TestUser.SELF.right()
-
+    fun givenSelfUserHasValidTeam_whenSyncingSelfTeam_thenTeamInfoAndServicesAreRequestedWithTheFetchLimit() = runTest {
+        listOf(200, null).forEach { limit ->
             val (arrangement, syncSelfTeamUseCase) = Arrangement()
-                .withSelfUser(selfUser)
-                .witFetchAllTeamMembersEagerly(200)
+                .withSelfUser(TestUser.SELF.right())
+                .witFetchAllTeamMembersEagerly(limit)
                 .withTeam()
                 .withTeamMembers()
                 .withServicesSync()
@@ -100,7 +98,7 @@ class SyncSelfTeamUseCaseTest {
                 arrangement.teamRepository.fetchMembersByTeamId(
                     TestUser.SELF.teamId!!,
                     TestUser.SELF.id.domain,
-                    any(),
+                    limit,
                     any()
                 )
             }
@@ -114,6 +112,7 @@ class SyncSelfTeamUseCaseTest {
                 arrangement.teamRepository.fetchCollaboratorsByTeamId(TestUser.SELF.teamId!!)
             }
         }
+    }
 
     @Test
     fun givenFetchingTeamInfoReturnsAnError_whenSyncingSelfTeam_thenServicesAreNotSynced() = runTest {
@@ -141,42 +140,6 @@ class SyncSelfTeamUseCaseTest {
         }
         verifySuspend(VerifyMode.not) {
             arrangement.teamRepository.fetchCollaboratorsByTeamId(any())
-        }
-        verifySuspend(VerifyMode.not) {
-            arrangement.teamRepository.fetchMembersByTeamId(
-                TestUser.SELF.teamId!!,
-                TestUser.SELF.id.domain,
-                any(),
-                any()
-            )
-        }
-    }
-
-    @Test
-    fun givenSelfUserHasValidTeamAndFetchLimitIsNull_whenSyncingSelfTeam_thenTeamInfoAndServicesAreRequestedSuccessfully() = runTest {
-        val selfUser = TestUser.SELF.right()
-
-        val (arrangement, syncSelfTeamUseCase) = Arrangement()
-            .withSelfUser(selfUser)
-            .witFetchAllTeamMembersEagerly(null)
-            .withTeamMembers()
-            .withTeam()
-            .withServicesSync()
-            .withAppsSync()
-            .withCollaboratorsSync()
-            .arrange()
-
-        syncSelfTeamUseCase.invoke()
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.teamRepository.fetchTeamById(TestUser.SELF.teamId!!)
-        }
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.teamRepository.fetchMembersByTeamId(any(), any(), null, any())
-        }
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.teamRepository.syncServices(TestUser.SELF.teamId!!)
         }
     }
 

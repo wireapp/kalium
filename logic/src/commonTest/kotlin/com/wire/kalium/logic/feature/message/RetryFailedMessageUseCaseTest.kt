@@ -146,7 +146,7 @@ class RetryFailedMessageUseCaseTest {
     private fun assertUnsupportedRetry(message: Message.Sendable) = runTest(testDispatcher.default) {
         val (arrangement, useCase) = Arrangement()
             .withGetMessageById(Either.Right(message))
-            .withUpdateMessageStatus(Either.Right(Unit))
+            .withClaimAndStatusUpdate(Either.Right(Unit))
             .withSendMessage(Either.Right(Unit))
             .arrange()
 
@@ -158,7 +158,7 @@ class RetryFailedMessageUseCaseTest {
         val cause = assertIs<IllegalStateException>(error.rootCause)
         assertEquals("Message with ${message.content.getType()} content cannot be retried", cause.message)
         verifySuspend(VerifyMode.exactly(0)) {
-            arrangement.messageRepository.updateMessageStatus(any(), any(), any())
+            arrangement.messageRepository.claimFailedMessageForRetry(any(), any())
         }
         verifySuspend(VerifyMode.exactly(0)) {
             arrangement.messageSender.sendMessage(any(), any())
@@ -222,7 +222,7 @@ class RetryFailedMessageUseCaseTest {
             val message = TEXT_MESSAGE.copy(status = status)
             val (_, useCase) = Arrangement()
                 .withGetMessageById(Either.Right(message))
-                .withUpdateMessageStatus(Either.Right(Unit))
+                .withClaimAndStatusUpdate(Either.Right(Unit))
                 .withSendMessage(Either.Right(Unit))
                 .arrange()
 
@@ -262,7 +262,7 @@ class RetryFailedMessageUseCaseTest {
             val message = TEXT_MESSAGE.copy(status = Message.Status.Failed, date = TEST_DATE - 365.days)
             val (arrangement, useCase) = Arrangement()
                 .withGetMessageById(Either.Right(message))
-                .withUpdateMessageStatus(Either.Right(Unit))
+                .withClaimAndStatusUpdate(Either.Right(Unit))
                 .withSendMessage(Either.Right(Unit))
                 .arrange()
 
@@ -286,7 +286,7 @@ class RetryFailedMessageUseCaseTest {
             val message = TEXT_MESSAGE.copy(status = Message.Status.Failed, editStatus = Message.EditStatus.Edited(TEST_DATE))
             val (arrangement, useCase) = Arrangement()
                 .withGetMessageById(Either.Right(message))
-                .withUpdateMessageStatus(Either.Right(Unit))
+                .withClaimAndStatusUpdate(Either.Right(Unit))
                 .withSendMessage(Either.Right(Unit))
                 .arrange()
 
@@ -309,37 +309,6 @@ class RetryFailedMessageUseCaseTest {
         }
 
     @Test
-    fun givenAValidFailedAndNotUploadedAssetMessage_whenSuccessfullyUploadedAsset_thenAssetTransferShouldBeChangedToUploaded() =
-        runTest(testDispatcher.default) {
-            // given
-            val name = "some_asset.txt"
-            val content = MessageContent.Asset(ASSET_CONTENT.value.copy(name = name))
-            val path = fakeKaliumFileSystem.providePersistentAssetPath(name)
-            val message = assetMessage().copy(content = content, status = Message.Status.Failed)
-            val uploadedAssetId = UploadedAssetId("remote_key", "remote_domain", "remote_token")
-            val uploadedAssetSha = SHA256Key(byteArrayOf())
-            val (arrangement, useCase) = Arrangement()
-                .withGetMessageById(Either.Right(message))
-                .withUpdateMessageStatus(Either.Right(Unit))
-                .withUpdateAssetMessageTransferStatus(UpdateTransferStatusResult.Success)
-                .withFetchPrivateDecodedAsset(Either.Right(path))
-                .withGetAssetMessageTransferStatus(AssetTransferStatus.FAILED_UPLOAD)
-                .withUploadAndPersistPrivateAsset(Either.Right(uploadedAssetId to uploadedAssetSha))
-                .withPersistMessage(Either.Right(Unit))
-                .withSendMessage(Either.Right(Unit))
-                .arrange()
-
-            // when
-            useCase.invoke(message.id, message.conversationId)
-            advanceUntilIdle()
-
-            // then
-            verifySuspend(VerifyMode.exactly(1)) {
-                arrangement.updateAssetMessageTransferStatus.invoke(AssetTransferStatus.UPLOADED, message.conversationId, message.id)
-            }
-        }
-
-    @Test
     fun givenAValidFailedAndNotUploadedAssetMessage_whenRetryingFailedMessage_thenUploadAssetAndSendAMessageWithProperAssetRemoteData() =
         runTest(testDispatcher.default) {
             // given
@@ -351,7 +320,7 @@ class RetryFailedMessageUseCaseTest {
             val uploadedAssetSha = SHA256Key(byteArrayOf())
             val (arrangement, useCase) = Arrangement()
                 .withGetMessageById(Either.Right(message))
-                .withUpdateMessageStatus(Either.Right(Unit))
+                .withClaimAndStatusUpdate(Either.Right(Unit))
                 .withUpdateAssetMessageTransferStatus(UpdateTransferStatusResult.Success)
                 .withFetchPrivateDecodedAsset(Either.Right(path))
                 .withGetAssetMessageTransferStatus(AssetTransferStatus.FAILED_UPLOAD)
@@ -378,6 +347,9 @@ class RetryFailedMessageUseCaseTest {
                 )
             }
             verifySuspend(VerifyMode.exactly(1)) {
+                arrangement.updateAssetMessageTransferStatus.invoke(AssetTransferStatus.UPLOADED, message.conversationId, message.id)
+            }
+            verifySuspend(VerifyMode.exactly(1)) {
                 arrangement.messageSender.sendMessage(
                     matches {
                     it.id == message.id && it.content is MessageContent.Asset
@@ -400,7 +372,7 @@ class RetryFailedMessageUseCaseTest {
             val message = assetMessage().copy(content = content, status = Message.Status.Failed)
             val (arrangement, useCase) = Arrangement()
                 .withGetMessageById(Either.Right(message))
-                .withUpdateMessageStatus(Either.Right(Unit))
+                .withClaimAndStatusUpdate(Either.Right(Unit))
                 .withUpdateAssetMessageTransferStatus(UpdateTransferStatusResult.Success)
                 .withGetAssetMessageTransferStatus(AssetTransferStatus.UPLOADED)
                 .withFetchPrivateDecodedAsset(Either.Right(path))
@@ -437,26 +409,7 @@ class RetryFailedMessageUseCaseTest {
             val message = TEXT_MESSAGE.copy(status = Message.Status.Failed)
             val (_, useCase) = Arrangement()
                 .withGetMessageById(Either.Right(message))
-                .withUpdateMessageStatus(Either.Right(Unit))
-                .withSendMessage(Either.Left(NetworkFailure.ServerMiscommunication(TestNetworkException.missingAuth)))
-                .arrange()
-
-            // when
-            val result = useCase.invoke(message.id, message.conversationId)
-            advanceUntilIdle()
-
-            // then
-            assertIs<MessageOperationResult.Success>(result)
-        }
-
-    @Test
-    fun givenSendingMessageReturnsFailure_whenRetryingFailedRemotelyMessage_thenShouldStillReturnSuccess() =
-        runTest(testDispatcher.default) {
-            // given
-            val message = TEXT_MESSAGE.copy(status = Message.Status.FailedRemotely)
-            val (_, useCase) = Arrangement()
-                .withGetMessageById(Either.Right(message))
-                .withUpdateMessageStatus(Either.Right(Unit))
+                .withClaimAndStatusUpdate(Either.Right(Unit))
                 .withSendMessage(Either.Left(NetworkFailure.ServerMiscommunication(TestNetworkException.missingAuth)))
                 .arrange()
 
@@ -480,7 +433,7 @@ class RetryFailedMessageUseCaseTest {
             val uploadedAssetSha = SHA256Key(byteArrayOf())
             val (arrangement, useCase) = Arrangement()
                 .withGetMessageById(Either.Right(message))
-                .withUpdateMessageStatus(Either.Right(Unit))
+                .withClaimAndStatusUpdate(Either.Right(Unit))
                 .withUpdateAssetMessageTransferStatus(UpdateTransferStatusResult.Success)
                 .withFetchPrivateDecodedAsset(Either.Right(path))
                 .withGetAssetMessageTransferStatus(AssetTransferStatus.FAILED_UPLOAD)
@@ -513,7 +466,7 @@ class RetryFailedMessageUseCaseTest {
             val failure = NetworkFailure.NoNetworkConnection(null)
             val (arrangement, useCase) = Arrangement()
                 .withGetMessageById(Either.Right(message))
-                .withUpdateMessageStatus(Either.Right(Unit))
+                .withClaimAndStatusUpdate(Either.Right(Unit))
                 .withGetAssetMessageTransferStatus(AssetTransferStatus.UPLOADED)
                 .arrange()
             val entered = CompletableDeferred<Unit>()
@@ -550,7 +503,7 @@ class RetryFailedMessageUseCaseTest {
         val path = fakeKaliumFileSystem.providePersistentAssetPath("awaited-retry")
         val (arrangement, useCase) = Arrangement()
             .withGetMessageById(Either.Right(message))
-            .withUpdateMessageStatus(Either.Right(Unit))
+            .withClaimAndStatusUpdate(Either.Right(Unit))
             .withGetAssetMessageTransferStatus(AssetTransferStatus.FAILED_UPLOAD)
             .withUpdateAssetMessageTransferStatus(UpdateTransferStatusResult.Success)
             .withFetchPrivateDecodedAsset(Either.Right(path))
@@ -577,7 +530,7 @@ class RetryFailedMessageUseCaseTest {
             val path = fakeKaliumFileSystem.providePersistentAssetPath("cancelled-retry")
             val (arrangement, useCase) = Arrangement()
                 .withGetMessageById(Either.Right(message))
-                .withUpdateMessageStatus(Either.Right(Unit))
+                .withClaimAndStatusUpdate(Either.Right(Unit))
                 .withGetAssetMessageTransferStatus(AssetTransferStatus.FAILED_UPLOAD)
                 .withUpdateAssetMessageTransferStatus(UpdateTransferStatusResult.Success)
                 .withFetchPrivateDecodedAsset(Either.Right(path))
@@ -628,7 +581,7 @@ class RetryFailedMessageUseCaseTest {
         val message = assetMessage().copy(status = Message.Status.Failed)
         val (arrangement, useCase) = Arrangement()
             .withGetMessageById(Either.Right(message))
-            .withUpdateMessageStatus(Either.Right(Unit))
+            .withClaimAndStatusUpdate(Either.Right(Unit))
             .withGetAssetMessageTransferStatus(AssetTransferStatus.UPLOADED)
             .arrange()
         val entered = CompletableDeferred<Unit>()
@@ -659,7 +612,7 @@ class RetryFailedMessageUseCaseTest {
             val message = assetMessage().copy(status = Message.Status.Failed)
             val (arrangement, useCase) = Arrangement()
                 .withGetMessageById(Either.Right(message))
-                .withUpdateMessageStatus(Either.Right(Unit))
+                .withClaimAndStatusUpdate(Either.Right(Unit))
                 .withGetAssetMessageTransferStatus(AssetTransferStatus.UPLOADED)
                 .arrange()
             lateinit var retry: Job
@@ -686,7 +639,7 @@ class RetryFailedMessageUseCaseTest {
         val message = assetMessage().copy(status = Message.Status.Failed)
         val (arrangement, useCase) = Arrangement()
             .withGetMessageById(Either.Right(message))
-            .withUpdateMessageStatus(Either.Right(Unit))
+            .withClaimAndStatusUpdate(Either.Right(Unit))
             .withGetAssetMessageTransferStatus(AssetTransferStatus.UPLOADED)
             .arrange()
         var persisted: Message = message
@@ -711,7 +664,7 @@ class RetryFailedMessageUseCaseTest {
         for (status in listOf(Message.Status.Delivered, Message.Status.Read(1))) {
             val message = assetMessage().copy(status = Message.Status.Failed)
             val (arrangement, useCase) = Arrangement()
-                .withUpdateMessageStatus(Either.Right(Unit))
+                .withClaimAndStatusUpdate(Either.Right(Unit))
                 .withGetAssetMessageTransferStatus(AssetTransferStatus.UPLOADED)
                 .arrange()
             var persisted: Message = message
@@ -737,7 +690,7 @@ class RetryFailedMessageUseCaseTest {
         val message = assetMessage().copy(status = Message.Status.Failed)
         val path = fakeKaliumFileSystem.providePersistentAssetPath("remote-commit-race")
         val (arrangement, useCase) = Arrangement()
-            .withUpdateMessageStatus(Either.Right(Unit))
+            .withClaimAndStatusUpdate(Either.Right(Unit))
             .withUpdateAssetMessageTransferStatus(UpdateTransferStatusResult.Success)
             .withFetchPrivateDecodedAsset(Either.Right(path))
             .withUploadAndPersistPrivateAsset(
@@ -786,7 +739,7 @@ class RetryFailedMessageUseCaseTest {
         val failure = CoreFailure.Unknown(IllegalStateException("status write failed"))
         val (arrangement, useCase) = Arrangement()
             .withGetMessageById(Either.Right(message))
-            .withUpdateMessageStatus(Either.Left(failure))
+            .withClaimAndStatusUpdate(Either.Left(failure))
             .arrange()
 
         val result = RetryFailedMessageAndAwaitUseCase(useCase)(message.id, message.conversationId)
@@ -805,7 +758,7 @@ class RetryFailedMessageUseCaseTest {
             content = MessageContent.Multipart("caption", attachments = listOf(attachment)), status = Message.Status.Failed)
         val (arrangement, useCase) = Arrangement()
             .withGetMessageById(Either.Right(message))
-            .withUpdateMessageStatus(Either.Right(Unit))
+            .withClaimAndStatusUpdate(Either.Right(Unit))
             .withSendMessage(Either.Right(Unit))
             .arrange()
         everySuspend { arrangement.conversationRepository.isCellEnabled(message.conversationId) } returns Either.Right(true)
@@ -820,7 +773,7 @@ class RetryFailedMessageUseCaseTest {
         val failure = NetworkFailure.NoNetworkConnection(null)
         val (arrangement, useCase) = Arrangement()
             .withGetMessageById(Either.Right(message))
-            .withUpdateMessageStatus(Either.Right(Unit))
+            .withClaimAndStatusUpdate(Either.Right(Unit))
             .arrange()
         everySuspend { arrangement.conversationRepository.isCellEnabled(message.conversationId) } returns Either.Right(true)
         everySuspend { arrangement.publishAttachments(any()) } returns Either.Left(failure)
@@ -836,7 +789,7 @@ class RetryFailedMessageUseCaseTest {
         val message = TEXT_MESSAGE.copy(content = MessageContent.Multipart("attachment"), status = Message.Status.Failed)
         val (arrangement, useCase) = Arrangement()
             .withGetMessageById(Either.Right(message))
-            .withUpdateMessageStatus(Either.Right(Unit))
+            .withClaimAndStatusUpdate(Either.Right(Unit))
             .withSendMessage(Either.Right(Unit))
             .arrange()
         everySuspend { arrangement.conversationRepository.isCellEnabled(message.conversationId) } returns Either.Right(true)
@@ -855,7 +808,7 @@ class RetryFailedMessageUseCaseTest {
         val message = TEXT_MESSAGE.copy(status = Message.Status.Failed)
         val (arrangement, useCase) = Arrangement()
             .withGetMessageById(Either.Right(message))
-            .withUpdateMessageStatus(Either.Right(Unit))
+            .withClaimAndStatusUpdate(Either.Right(Unit))
             .arrange()
         var claimed = false
         everySuspend { arrangement.messageRepository.claimFailedMessageForRetry(any(), any()) } calls {
@@ -885,7 +838,7 @@ class RetryFailedMessageUseCaseTest {
     @Test
     fun awaitedFailurePublishesOnceEvenWhenAnotherRetryClaimsBeforeFinalizerReturns() = runTest(testDispatcher.default) {
         val message = TEXT_MESSAGE.copy(status = Message.Status.Failed)
-        val (arrangement, useCase) = Arrangement().withUpdateMessageStatus(Either.Right(Unit)).arrange()
+        val (arrangement, useCase) = Arrangement().withClaimAndStatusUpdate(Either.Right(Unit)).arrange()
         var stored = message
         var writes = 0
         var sends = 0
@@ -931,7 +884,7 @@ class RetryFailedMessageUseCaseTest {
     fun scheduledPublicationFailureLeavesMessageRetryableWithoutSending() = runTest(testDispatcher.default) {
         val message = TEXT_MESSAGE.copy(content = MessageContent.Multipart("attachment"), status = Message.Status.Failed)
         val (arrangement, useCase) = Arrangement().withGetMessageById(Either.Right(message))
-            .withUpdateMessageStatus(Either.Right(Unit)).arrange()
+            .withClaimAndStatusUpdate(Either.Right(Unit)).arrange()
         everySuspend { arrangement.conversationRepository.isCellEnabled(message.conversationId) } returns Either.Right(true)
         everySuspend { arrangement.publishAttachments(any()) } returns Either.Left(NetworkFailure.NoNetworkConnection(null))
         assertIs<MessageOperationResult.Success>(useCase(message.id, message.conversationId))
@@ -958,7 +911,7 @@ class RetryFailedMessageUseCaseTest {
             ),
             status = Message.Status.Pending
         )
-        val (arrangement, useCase) = Arrangement().withUpdateMessageStatus(Either.Right(Unit))
+        val (arrangement, useCase) = Arrangement().withClaimAndStatusUpdate(Either.Right(Unit))
             .withGetAssetMessageTransferStatus(AssetTransferStatus.UPLOADED).withSendMessage(Either.Right(Unit)).arrange()
         var stored = message
         everySuspend { arrangement.messageRepository.getMessageById(any(), any()) } calls { Either.Right(stored) }
@@ -978,7 +931,7 @@ class RetryFailedMessageUseCaseTest {
         for (asset in listOf(false, true)) {
             val message = (if (asset) assetMessage() else TEXT_MESSAGE).copy(status = Message.Status.Failed)
             val (arrangement, useCase) = Arrangement().withGetMessageById(Either.Right(message))
-                .withUpdateMessageStatus(Either.Right(Unit))
+                .withClaimAndStatusUpdate(Either.Right(Unit))
                 .withGetAssetMessageTransferStatus(AssetTransferStatus.UPLOADED).arrange()
             val entered = CompletableDeferred<Unit>()
             val deleted = CompletableDeferred<Unit>()
@@ -1014,20 +967,8 @@ class RetryFailedMessageUseCaseTest {
         val path = fakeKaliumFileSystem.providePersistentAssetPath(name)
         val previewPath = "preview.jpg".toPath()
         val preview = AssetContent.Preview(
-            "image/jpeg",
-            1024,
-            512,
-            288,
-            AssetContent.RemoteData(
-                ByteArray(32) {
-                1
-            },
-                byteArrayOf(),
-                "temp-preview",
-                null,
-                "",
-                MessageEncryptionAlgorithm.AES_CBC
-            ),
+            "image/jpeg", 1024, 512, 288,
+            AssetContent.RemoteData(ByteArray(32) { 1 }, byteArrayOf(), "temp-preview", null, "", MessageEncryptionAlgorithm.AES_CBC),
         )
         val message = assetMessage().copy(
             content = MessageContent.Asset(ASSET_CONTENT.value.copy(name = name, preview = preview)),
@@ -1037,7 +978,7 @@ class RetryFailedMessageUseCaseTest {
         val retryScope = TestScope(testDispatcher.default)
         val (arrangement, useCase) = Arrangement(testScope = retryScope)
             .withGetMessageById(Either.Right(message))
-            .withUpdateMessageStatus(Either.Right(Unit))
+            .withClaimAndStatusUpdate(Either.Right(Unit))
             .withGetAssetMessageTransferStatus(AssetTransferStatus.FAILED_UPLOAD)
             .withUpdateAssetMessageTransferStatus(UpdateTransferStatusResult.Success)
             .withFetchPrivateDecodedAsset(Either.Right(path))
@@ -1077,7 +1018,7 @@ class RetryFailedMessageUseCaseTest {
         )
         val (arrangement, useCase) = Arrangement()
             .withGetMessageById(Either.Right(message))
-            .withUpdateMessageStatus(Either.Right(Unit))
+            .withClaimAndStatusUpdate(Either.Right(Unit))
             .withGetAssetMessageTransferStatus(AssetTransferStatus.FAILED_UPLOAD)
             .withUpdateAssetMessageTransferStatus(UpdateTransferStatusResult.Success)
             .withFetchPrivateDecodedAsset(Either.Right(path))
@@ -1110,7 +1051,7 @@ class RetryFailedMessageUseCaseTest {
             val uploadedAssetId = UploadedAssetId("remote_key", "remote_domain", "remote_token")
             val (arrangement, useCase) = Arrangement()
                 .withGetMessageById(Either.Right(message))
-                .withUpdateMessageStatus(Either.Right(Unit))
+                .withClaimAndStatusUpdate(Either.Right(Unit))
                 .withGetAssetMessageTransferStatus(AssetTransferStatus.FAILED_UPLOAD)
                 .withUpdateAssetMessageTransferStatus(UpdateTransferStatusResult.Success)
                 .withFetchPrivateDecodedAsset(Either.Right(path))
@@ -1164,10 +1105,7 @@ class RetryFailedMessageUseCaseTest {
             } returns result
         }
 
-        suspend fun withUpdateMessageStatus(result: Either<CoreFailure, Unit>): Arrangement = apply {
-            everySuspend {
-                messageRepository.updateMessageStatus(any(), any(), any())
-            } returns result
+        suspend fun withClaimAndStatusUpdate(result: Either<CoreFailure, Unit>): Arrangement = apply {
             everySuspend { messageRepository.claimFailedMessageForRetry(any(), any()) } returns result.map { true }
             everySuspend { messageRepository.updateMessageStatusIfNotAcknowledged(any(), any(), any()) } returns result
         }

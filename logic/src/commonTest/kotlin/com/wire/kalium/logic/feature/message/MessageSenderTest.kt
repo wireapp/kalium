@@ -340,139 +340,47 @@ class MessageSenderTest {
     }
 
     @Test
-    fun givenGettingConversationProtocolFails_WhenSendingOutgoingMessage_ThenReturnFailureAndHandleFailureProperly() {
-        // given
-        val (arrangement, messageSender) = arrange {
+    fun givenGettingConversationProtocolFails_WhenSendingOutgoingMessage_ThenReturnFailureAndHandleFailureProperly() =
+        assertSendingFailureIsHandled(TEST_PROTOCOL_INFO_FAILURE) {
             withSendProteusMessage(getConversationProtocolFailing = true)
         }
 
-        arrangement.testScope.runTest {
-            // when
-            val result = messageSender.sendPendingMessage(Arrangement.TEST_CONVERSATION_ID, Arrangement.TEST_MESSAGE_UUID)
-
-            // then
-            result.shouldFail()
-            verifySuspend(VerifyMode.exactly(1)) {
-                arrangement.messageSendFailureHandler.handleFailureAndUpdateMessageStatus(
-                    TEST_PROTOCOL_INFO_FAILURE,
-                    any(),
-                    any(),
-                    any(),
-                    any()
-                )
-            }
-        }
-    }
-
     @Test
-    fun givenGettingConversationRecipientsFails_WhenSendingOutgoingMessage_ThenReturnFailureAndHandleFailureProperly() {
-        // given
-        val (arrangement, messageSender) = arrange {
+    fun givenGettingConversationRecipientsFails_WhenSendingOutgoingMessage_ThenReturnFailureAndHandleFailureProperly() =
+        assertSendingFailureIsHandled(Arrangement.TEST_CORE_FAILURE) {
             withSendProteusMessage(getConversationsRecipientFailing = true)
         }
 
-        arrangement.testScope.runTest {
-            // when
-            val result = messageSender.sendPendingMessage(Arrangement.TEST_CONVERSATION_ID, Arrangement.TEST_MESSAGE_UUID)
-
-            // then
-            result.shouldFail()
-            verifySuspend(VerifyMode.exactly(1)) {
-                arrangement.messageSendFailureHandler.handleFailureAndUpdateMessageStatus(
-                    Arrangement.TEST_CORE_FAILURE,
-                    any(),
-                    any(),
-                    any(),
-                    any()
-                )
-            }
-        }
-    }
-
     @Test
-    fun givenPreparingRecipientsForNewOutgoingMessageFails_WhenSendingOutgoingMessage_ThenReturnFailureAndHandleFailureProperly() {
-        // given
-        val (arrangement, messageSender) = arrange {
+    fun givenPreparingRecipientsForNewOutgoingMessageFails_WhenSendingOutgoingMessage_ThenReturnFailureAndHandleFailureProperly() =
+        assertSendingFailureIsHandled(Arrangement.TEST_CORE_FAILURE) {
             withSendProteusMessage(prepareRecipientsForNewOutGoingMessageFailing = true)
         }
 
-        arrangement.testScope.runTest {
-            // when
-            val result = messageSender.sendPendingMessage(Arrangement.TEST_CONVERSATION_ID, Arrangement.TEST_MESSAGE_UUID)
-
-            // then
-            result.shouldFail()
-            verifySuspend(VerifyMode.exactly(1)) {
-                arrangement.messageSendFailureHandler.handleFailureAndUpdateMessageStatus(
-                    Arrangement.TEST_CORE_FAILURE,
-                    any(),
-                    any(),
-                    any(),
-                    any()
-                )
-            }
-        }
-    }
-
     @Test
-    fun givenCreatingOutgoingEnvelopeFails_WhenSendingOutgoingMessage_ThenReturnFailureAndHandleFailureProperly() {
-        // given
-        val (arrangement, messageSender) = arrange {
+    fun givenCreatingOutgoingEnvelopeFails_WhenSendingOutgoingMessage_ThenReturnFailureAndHandleFailureProperly() =
+        assertSendingFailureIsHandled(Arrangement.TEST_CORE_FAILURE) {
             withSendProteusMessage(createOutgoingEnvelopeFailing = true)
         }
 
-        arrangement.testScope.runTest {
-            // when
-            val result = messageSender.sendPendingMessage(Arrangement.TEST_CONVERSATION_ID, Arrangement.TEST_MESSAGE_UUID)
-
-            // then
-            result.shouldFail()
-            verifySuspend(VerifyMode.exactly(1)) {
-                arrangement.messageSendFailureHandler.handleFailureAndUpdateMessageStatus(
-                    Arrangement.TEST_CORE_FAILURE,
-                    any(),
-                    any(),
-                    any(),
-                    any()
-                )
-            }
+    @Test
+    fun givenSendingEnvelopeFails_WhenSendingOutgoingMessage_ThenReturnFailureAndHandleFailureProperly() =
+        assertSendingFailureIsHandled(Arrangement.TEST_CORE_FAILURE) {
+            withSendProteusMessage(sendEnvelopeWithResult = Either.Left(Arrangement.TEST_CORE_FAILURE))
         }
-    }
 
     @Test
-    fun givenSendingEnvelopeFails_WhenSendingOutgoingMessage_ThenReturnFailureAndHandleFailureProperly() {
-        // given
-        val failure = CoreFailure.Unknown(Throwable("some exception"))
-        val (arrangement, messageSender) = arrange {
-            withSendProteusMessage(sendEnvelopeWithResult = Either.Left(failure))
+    fun givenSendMlsMessageFails_whenSendingMlsMessage_thenReturnFailureAndHandleFailureProperly() =
+        assertSendingFailureIsHandled(Arrangement.TEST_CORE_FAILURE) {
+            withSendMlsMessage(sendMlsMessageWithResult = Either.Left(Arrangement.TEST_CORE_FAILURE))
         }
+
+    private fun assertSendingFailureIsHandled(failure: CoreFailure, configuration: suspend Arrangement.() -> Unit) {
+        val (arrangement, messageSender) = arrange(configuration)
 
         arrangement.testScope.runTest {
-            // when
             val result = messageSender.sendPendingMessage(Arrangement.TEST_CONVERSATION_ID, Arrangement.TEST_MESSAGE_UUID)
 
-            // then
-            result.shouldFail()
-            verifySuspend(VerifyMode.exactly(1)) {
-                arrangement.messageSendFailureHandler.handleFailureAndUpdateMessageStatus(failure, any(), any(), any(), any())
-            }
-        }
-    }
-
-    @Test
-    fun givenSendMlsMessageFails_whenSendingMlsMessage_thenReturnFailureAndHandleFailureProperly() {
-
-        // given
-        val failure = CoreFailure.Unknown(Throwable("some exception"))
-        val (arrangement, messageSender) = arrange {
-            withSendMlsMessage(sendMlsMessageWithResult = Either.Left(failure))
-        }
-
-        arrangement.testScope.runTest {
-            // when
-            val result = messageSender.sendPendingMessage(Arrangement.TEST_CONVERSATION_ID, Arrangement.TEST_MESSAGE_UUID)
-
-            // then
             result.shouldFail()
             verifySuspend(VerifyMode.exactly(1)) {
                 arrangement.messageSendFailureHandler.handleFailureAndUpdateMessageStatus(failure, any(), any(), any(), any())
@@ -754,7 +662,18 @@ class MessageSenderTest {
     }
 
     @Test
-    fun givenTargetedAndTransientMLSMessagesDisabled_whenSendingTransientTargetedMessage_thenSendApplicationMessageToWholeGroup() {
+    fun givenTargetedAndTransientMLSMessagesDisabled_whenSendingTransientTargetedMessage_thenSendApplicationMessageToWholeGroup() =
+        assertSentToWholeGroupWhenDisabled(MessageTarget.Users(TEST_MEMBER_2), transient = true)
+
+    @Test
+    fun givenTargetedAndTransientMLSMessagesDisabled_whenSendingToConversationIgnoringUsers_thenSendApplicationMessageToWholeGroup() =
+        assertSentToWholeGroupWhenDisabled(MessageTarget.Conversation(usersToIgnore = setOf(TEST_MEMBER_2)), transient = false)
+
+    @Test
+    fun givenTargetedAndTransientMLSMessagesDisabled_whenSendingTransientMessage_thenSendApplicationMessageToWholeGroup() =
+        assertSentToWholeGroupWhenDisabled(MessageTarget.Conversation(), transient = true)
+
+    private fun assertSentToWholeGroupWhenDisabled(target: MessageTarget, transient: Boolean) {
         val (arrangement, messageSender) = arrange {
             targetedAndTransientMLSMessagesEnabled = false
             withGetProtocolInfo(Arrangement.MLS_PROTOCOL_INFO)
@@ -764,7 +683,7 @@ class MessageSenderTest {
         }
 
         arrangement.testScope.runTest {
-            val result = messageSender.sendMessage(Arrangement.TEST_SIGNALING_MESSAGE, MessageTarget.Users(TEST_MEMBER_2), transient = true)
+            val result = messageSender.sendMessage(Arrangement.TEST_SIGNALING_MESSAGE, target, transient)
 
             result.shouldSucceed()
             verifySuspend(VerifyMode.exactly(1)) {
@@ -775,52 +694,6 @@ class MessageSenderTest {
             }
             verifySuspend(VerifyMode.not) {
                 arrangement.mlsMessageCreator.prepareMLSGroupAndCreateOutgoingTransientMLSMessage(any(), any(), any())
-            }
-        }
-    }
-
-    @Test
-    fun givenTargetedAndTransientMLSMessagesDisabled_whenSendingToConversationIgnoringUsers_thenSendApplicationMessageToWholeGroup() {
-        val (arrangement, messageSender) = arrange {
-            targetedAndTransientMLSMessagesEnabled = false
-            withGetProtocolInfo(Arrangement.MLS_PROTOCOL_INFO)
-            withCreateOutgoingMlsMessage()
-            withSendOutgoingMlsMessage()
-            withPromoteMessageToSentUpdatingServerTime()
-        }
-
-        arrangement.testScope.runTest {
-            val result = messageSender.sendMessage(
-                Arrangement.TEST_SIGNALING_MESSAGE,
-                MessageTarget.Conversation(usersToIgnore = setOf(TEST_MEMBER_2))
-            )
-
-            result.shouldSucceed()
-            verifySuspend(VerifyMode.exactly(1)) {
-                arrangement.messageRepository.sendMLSMessage(Arrangement.TEST_MLS_MESSAGE)
-            }
-            verifySuspend(VerifyMode.not) {
-                arrangement.mlsMessageCreator.prepareMLSGroupAndCreateOutgoingTargetedMLSMessage(any(), any(), any(), any(), any())
-            }
-        }
-    }
-
-    @Test
-    fun givenTargetedAndTransientMLSMessagesDisabled_whenSendingTransientMessage_thenSendApplicationMessageToWholeGroup() {
-        val (arrangement, messageSender) = arrange {
-            targetedAndTransientMLSMessagesEnabled = false
-            withGetProtocolInfo(Arrangement.MLS_PROTOCOL_INFO)
-            withCreateOutgoingMlsMessage()
-            withSendOutgoingMlsMessage()
-            withPromoteMessageToSentUpdatingServerTime()
-        }
-
-        arrangement.testScope.runTest {
-            val result = messageSender.sendMessage(Arrangement.TEST_SIGNALING_MESSAGE, transient = true)
-
-            result.shouldSucceed()
-            verifySuspend(VerifyMode.exactly(1)) {
-                arrangement.messageRepository.sendMLSMessage(Arrangement.TEST_MLS_MESSAGE)
             }
             verifySuspend(VerifyMode.not) {
                 arrangement.messageRepository.sendMLSTransientMessage(any())
@@ -1399,45 +1272,17 @@ class MessageSenderTest {
     }
 
     @Test
-    fun givenARemoteProteusConversationFails_WhenSendingOutgoingMessage_ThenReturnFailureAndHandleFailureProperly() {
-        // given
-        val failure = FEDERATION_MESSAGE_FAILURE
-        val (arrangement, messageSender) = arrange {
-            withSendProteusMessage(sendEnvelopeWithResult = Either.Left(failure))
+    fun givenARemoteProteusConversationFails_WhenSendingOutgoingMessage_ThenReturnFailureAndHandleFailureProperly() =
+        assertSendingFailureIsHandled(FEDERATION_MESSAGE_FAILURE) {
+            withSendProteusMessage(sendEnvelopeWithResult = Either.Left(FEDERATION_MESSAGE_FAILURE))
         }
-
-        arrangement.testScope.runTest {
-            // when
-            val result = messageSender.sendPendingMessage(Arrangement.TEST_CONVERSATION_ID, Arrangement.TEST_MESSAGE_UUID)
-
-            // then
-            result.shouldFail()
-            verifySuspend(VerifyMode.exactly(1)) {
-                arrangement.messageSendFailureHandler.handleFailureAndUpdateMessageStatus(failure, any(), any(), any(), any())
-            }
-        }
-    }
 
     @Test
-    fun givenARemoteMLSConversationFails_WhenSendingOutgoingMessage_ThenReturnFailureAndHandleFailureProperly() {
-        // given
-        val failure = FEDERATION_MESSAGE_FAILURE
-        val (arrangement, messageSender) = arrange {
+    fun givenARemoteMLSConversationFails_WhenSendingOutgoingMessage_ThenReturnFailureAndHandleFailureProperly() =
+        assertSendingFailureIsHandled(FEDERATION_MESSAGE_FAILURE) {
             withWaitUntilLiveOrFailure()
-            withSendMlsMessage(sendMlsMessageWithResult = Either.Left(failure))
+            withSendMlsMessage(sendMlsMessageWithResult = Either.Left(FEDERATION_MESSAGE_FAILURE))
         }
-
-        arrangement.testScope.runTest {
-            // when
-            val result = messageSender.sendPendingMessage(Arrangement.TEST_CONVERSATION_ID, Arrangement.TEST_MESSAGE_UUID)
-
-            // then
-            result.shouldFail()
-            verifySuspend(VerifyMode.exactly(1)) {
-                arrangement.messageSendFailureHandler.handleFailureAndUpdateMessageStatus(failure, any(), any(), any(), any())
-            }
-        }
-    }
 
     @Test
     fun givenARemoteProteusConversationPartiallyFails_WhenSendingOutgoingMessage_ThenReturnSuccessAndPersistFailedRecipients() {
@@ -1503,123 +1348,44 @@ class MessageSenderTest {
     }
 
     @Test
-    fun givenAllTargets_WhenBroadcastOutgoingMessage_ThenCallBroadcastEnvelopeWithCorrectTargets() {
-        // given
-        val recipients = listOf(
-            Arrangement.TEST_RECIPIENT_1,
-            Arrangement.TEST_RECIPIENT_2
-        )
-        val (arrangement, messageSender) = arrange {
-            withPrepareRecipientsForNewOutgoingMessage()
-            withPromoteMessageToSentUpdatingServerTime()
-            withCreateOutgoingBroadcastEnvelope()
-            withAllRecipients(recipients to listOf())
-            withBroadcastEnvelope()
-        }
-
-        val message = BroadcastMessage(
-            id = Arrangement.TEST_MESSAGE_UUID,
-            content = MessageContent.Calling(""),
-            date = TestMessage.TEST_DATE,
-            senderUserId = UserId("userValue", "userDomain"),
-            senderClientId = ClientId("clientId"),
-            status = Message.Status.Sent,
-            isSelfMessage = false
-        )
-
-        val option = BroadcastMessageOption.ReportSome(listOf(
-            Arrangement.TEST_RECIPIENT_1.id,
-            Arrangement.TEST_RECIPIENT_2.id
-        ))
-
-        arrangement.testScope.runTest {
-            // when
-            val result = messageSender.broadcastMessage(
-                message = message,
-                target = BroadcastMessageTarget.AllUsers(100)
-            )
-
-            // then
-            result.shouldSucceed()
-
-            verifySuspend(VerifyMode.exactly(1)) {
-                arrangement.sessionEstablisher.prepareRecipientsForNewOutgoingMessage(
-                    any(),
-                    listOf(
-                            Arrangement.TEST_RECIPIENT_1,
-                            Arrangement.TEST_RECIPIENT_2
-                        )
-                )
-            }
-
-            verifySuspend(VerifyMode.exactly(1)) {
-                arrangement.messageRepository.broadcastEnvelope(any(), option)
-            }
-        }
-    }
+    fun givenAllTargets_WhenBroadcastOutgoingMessage_ThenCallBroadcastEnvelopeWithCorrectTargets() = assertBroadcastReaches(
+        target = BroadcastMessageTarget.AllUsers(100),
+        teamRecipients = listOf(Arrangement.TEST_RECIPIENT_1, Arrangement.TEST_RECIPIENT_2),
+        expectedRecipients = listOf(Arrangement.TEST_RECIPIENT_1, Arrangement.TEST_RECIPIENT_2)
+    )
 
     @Test
-    fun givenAllTargets_WhenBroadcastOutgoingMessageWithLimit_ThenCallBroadcastEnvelopeWithCorrectTargets() {
-        // given
-        val senderUserId = UserId("userValue", "userDomain")
-        val senderClientId = ClientId("clientId")
-        val recipients = listOf(
+    fun givenAllTargets_WhenBroadcastOutgoingMessageWithLimit_ThenCallBroadcastEnvelopeWithCorrectTargets() = assertBroadcastReaches(
+        target = BroadcastMessageTarget.AllUsers(2),
+        teamRecipients = listOf(
             Arrangement.TEST_RECIPIENT_2,
             Arrangement.TEST_RECIPIENT_3,
             Arrangement.TEST_RECIPIENT_1,
-            Recipient(senderUserId, listOf(senderClientId, ClientId("mySecondClientId")))
-        )
-        val (arrangement, messageSender) = arrange {
-            withPrepareRecipientsForNewOutgoingMessage()
-            withPromoteMessageToSentUpdatingServerTime()
-            withCreateOutgoingBroadcastEnvelope()
-            withAllRecipients(recipients to listOf())
-            withBroadcastEnvelope()
-        }
-
-        val message = BroadcastMessage(
-            id = Arrangement.TEST_MESSAGE_UUID,
-            content = MessageContent.Calling(""),
-            date = TestMessage.TEST_DATE,
-            senderUserId = senderUserId,
-            senderClientId = senderClientId,
-            status = Message.Status.Sent,
-            isSelfMessage = false
-        )
-
-        val option = BroadcastMessageOption.ReportSome(listOf(Arrangement.TEST_MEMBER_2, Arrangement.TEST_MEMBER_3))
-
-        arrangement.testScope.runTest {
-            // when
-            messageSender.broadcastMessage(
-                message = message,
-                target = BroadcastMessageTarget.AllUsers(2)
-            )
-
-            // then
-            verifySuspend(VerifyMode.exactly(1)) {
-                arrangement.sessionEstablisher.prepareRecipientsForNewOutgoingMessage(any(), matches { it.size == 2 })
-            }
-
-            verifySuspend(VerifyMode.exactly(1)) {
-                arrangement.messageRepository.broadcastEnvelope(any(), option)
-            }
-        }
-    }
+            Recipient(Arrangement.BROADCAST_SENDER_ID, listOf(Arrangement.BROADCAST_SENDER_CLIENT_ID, ClientId("mySecondClientId")))
+        ),
+        expectedRecipients = listOf(Arrangement.TEST_RECIPIENT_2, Arrangement.TEST_RECIPIENT_3)
+    )
 
     @Test
-    fun givenOnlyTeamTargets_WhenBroadcastOutgoingMessage_ThenCallBroadcastEnvelopeWithCorrectTargets() {
-        // given
-        val senderUserId = UserId("userValue", "userDomain")
-        val senderClientId = ClientId("clientId")
-        val teamRecipients = listOf(
+    fun givenOnlyTeamTargets_WhenBroadcastOutgoingMessage_ThenCallBroadcastEnvelopeWithCorrectTargets() = assertBroadcastReaches(
+        target = BroadcastMessageTarget.OnlyTeam(100),
+        teamRecipients = listOf(
             Arrangement.TEST_RECIPIENT_2,
-            Recipient(senderUserId, listOf(senderClientId, ClientId("mySecondClientId")))
+            Recipient(Arrangement.BROADCAST_SENDER_ID, listOf(Arrangement.BROADCAST_SENDER_CLIENT_ID, ClientId("mySecondClientId")))
+        ),
+        otherRecipients = listOf(Arrangement.TEST_RECIPIENT_1, Arrangement.TEST_RECIPIENT_3),
+        expectedRecipients = listOf(
+            Arrangement.TEST_RECIPIENT_2,
+            Recipient(Arrangement.BROADCAST_SENDER_ID, listOf(ClientId("mySecondClientId")))
         )
-        val otherRecipients = listOf(
-            Arrangement.TEST_RECIPIENT_1,
-            Arrangement.TEST_RECIPIENT_3,
-        )
+    )
+
+    private fun assertBroadcastReaches(
+        target: BroadcastMessageTarget,
+        teamRecipients: List<Recipient>,
+        otherRecipients: List<Recipient> = listOf(),
+        expectedRecipients: List<Recipient>
+    ) {
         val (arrangement, messageSender) = arrange {
             withPrepareRecipientsForNewOutgoingMessage()
             withPromoteMessageToSentUpdatingServerTime()
@@ -1627,33 +1393,25 @@ class MessageSenderTest {
             withAllRecipients(teamRecipients to otherRecipients)
             withBroadcastEnvelope()
         }
-
         val message = BroadcastMessage(
             id = Arrangement.TEST_MESSAGE_UUID,
             content = MessageContent.Calling(""),
             date = TestMessage.TEST_DATE,
-            senderUserId = senderUserId,
-            senderClientId = senderClientId,
+            senderUserId = Arrangement.BROADCAST_SENDER_ID,
+            senderClientId = Arrangement.BROADCAST_SENDER_CLIENT_ID,
             status = Message.Status.Sent,
             isSelfMessage = false
         )
 
-        val option = BroadcastMessageOption.ReportSome(listOf(Arrangement.TEST_RECIPIENT_2.id, senderUserId))
-
         arrangement.testScope.runTest {
-            // when
-            messageSender.broadcastMessage(
-                message = message,
-                target = BroadcastMessageTarget.OnlyTeam(100)
-            )
+            val result = messageSender.broadcastMessage(message, target)
 
-            // then
+            result.shouldSucceed()
             verifySuspend(VerifyMode.exactly(1)) {
-                arrangement.sessionEstablisher.prepareRecipientsForNewOutgoingMessage(any(), matches { it.size == 2 })
+                arrangement.sessionEstablisher.prepareRecipientsForNewOutgoingMessage(any(), expectedRecipients)
             }
-
             verifySuspend(VerifyMode.exactly(1)) {
-                arrangement.messageRepository.broadcastEnvelope(any(), option)
+                arrangement.messageRepository.broadcastEnvelope(any(), BroadcastMessageOption.ReportSome(expectedRecipients.map { it.id }))
             }
         }
     }
@@ -2332,6 +2090,8 @@ class MessageSenderTest {
             val TEST_MEMBER_3 = UserId("value3", "domain3")
             val TEST_RECIPIENT_2 = Recipient(TEST_MEMBER_2, listOf(TEST_CONTACT_CLIENT_3))
             val TEST_RECIPIENT_3 = Recipient(TEST_MEMBER_3, listOf(TEST_CONTACT_CLIENT_4))
+            val BROADCAST_SENDER_ID = UserId("userValue", "userDomain")
+            val BROADCAST_SENDER_CLIENT_ID = ClientId("clientId")
             val TEST_RECIPIENT_ENTRY = RecipientEntry(TEST_MEMBER_1, listOf())
             val TEST_MESSAGE_ENVELOPE = MessageEnvelope(
                 senderClientId = ClientId(

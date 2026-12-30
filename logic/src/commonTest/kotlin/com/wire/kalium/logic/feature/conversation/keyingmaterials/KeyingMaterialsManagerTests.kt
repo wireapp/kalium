@@ -82,59 +82,37 @@ class KeyingMaterialsManagerTests {
 
     @Test
     fun givenLastCheckTimestampKeyHasNotPassed_whenObservingAndSyncFinishes_updateKeyingMaterialsUseCaseNotPerformed() =
-        testScope.runTest {
-
-            val (arrangement, keyingMaterialManager) = Arrangement()
-                .withIsMLSSupported(true)
-                .withHasRegisteredMLSClient(true)
-                .withUpdateKeyingMaterialIs(UpdateKeyingMaterialsResult.Success)
-                .withTimestampKeyCheck(false)
-                .withSyncStates(Unit.right())
-                .arrange(testScope)
-
-            keyingMaterialManager.invoke()
-            advanceUntilIdle()
-
-            verifySuspend(VerifyMode.not) {
-                arrangement.updateKeyingMaterialsUseCase.invoke()
-            }
-            verifySuspend(VerifyMode.not) {
-                arrangement.timestampKeyRepository.reset(any())
-            }
-        }
+        testKeyingMaterialsNotUpdated { withTimestampKeyCheck(false) }
 
     @Test
     fun givenMLSSupportIsDisabled_whenObservingAndSyncFinishes_updateKeyingMaterialsUseCaseNotPerformed() =
-        testScope.runTest {
-
-            val (arrangement, keyingMaterialManager) = Arrangement()
-                .withIsMLSSupported(false)
-                .withSyncStates(Unit.right())
-                .arrange(testScope)
-
-            keyingMaterialManager.invoke()
-            advanceUntilIdle()
-            verifySuspend(VerifyMode.not) {
-                arrangement.updateKeyingMaterialsUseCase.invoke()
-            }
-        }
+        testKeyingMaterialsNotUpdated { withIsMLSSupported(false) }
 
     @Test
     fun givenMLSClientHasNotBeenRegistered_whenObservingAndSyncFinishes_updateKeyingMaterialsUseCaseNotPerformed() =
-        testScope.runTest {
+        testKeyingMaterialsNotUpdated { withHasRegisteredMLSClient(false) }
 
-            val (arrangement, keyingMaterialManager) = Arrangement()
-                .withIsMLSSupported(true)
-                .withHasRegisteredMLSClient(false)
-                .withSyncStates(Unit.right())
-                .arrange(testScope)
+    private fun testKeyingMaterialsNotUpdated(unmetCondition: suspend Arrangement.() -> Unit) = testScope.runTest {
+        val (arrangement, keyingMaterialManager) = Arrangement()
+            .withIsMLSSupported(true)
+            .withHasRegisteredMLSClient(true)
+            .withUpdateKeyingMaterialIs(UpdateKeyingMaterialsResult.Success)
+            .withTimestampKeyCheck(true)
+            .withTimestampKeyResetSuccessful()
+            .withSyncStates(Unit.right())
+            .apply { unmetCondition() }
+            .arrange(testScope)
 
-            keyingMaterialManager.invoke()
-            advanceUntilIdle()
-            verifySuspend(VerifyMode.not) {
-                arrangement.updateKeyingMaterialsUseCase.invoke()
-            }
+        keyingMaterialManager.invoke()
+        advanceUntilIdle()
+
+        verifySuspend(VerifyMode.not) {
+            arrangement.updateKeyingMaterialsUseCase.invoke()
         }
+        verifySuspend(VerifyMode.not) {
+            arrangement.timestampKeyRepository.reset(any())
+        }
+    }
 
     @Test
     fun givenLastCheckTimestampKeyHasPassedAndUpdateKeyingMaterialsFailed_whenObservingAndSyncFinishes_TimestampKeyResetNotCalled() =

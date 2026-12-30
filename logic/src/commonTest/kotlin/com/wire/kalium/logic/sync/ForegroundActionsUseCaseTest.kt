@@ -40,10 +40,12 @@ private val dispatchers = TestKaliumDispatcher
 internal class ForegroundActionsUseCaseTest {
 
     @Test
-    fun givenAllActionsSucceed_whenInvoked_thenAllActionsAreExecuted() = runTest(dispatchers.io) {
-        val (arrangement, useCase) = Arrangement().arrange()
-        useCase()
-        arrangement.verifyActions()
+    fun givenConfigSyncSucceedsOrFails_whenInvoked_thenAllActionsAreExecuted() = runTest(dispatchers.io) {
+        for (configSyncResult in listOf(Result.Success, Result.Failure)) {
+            val (arrangement, useCase) = Arrangement().arrange(configSyncResult)
+            useCase()
+            arrangement.verifyActions()
+        }
     }
 
     private suspend fun Arrangement.verifyActions() {
@@ -71,9 +73,9 @@ internal class ForegroundActionsUseCaseTest {
         val recoverPendingMLSGroupJoinsUseCase = mock<RecoverPendingMLSGroupJoinsUseCase>()
         val recoverPendingOneOnOneResolutionsUseCase = mock<RecoverPendingOneOnOneResolutionsUseCase>()
 
-        suspend fun arrange(): Pair<Arrangement, ForegroundActionsUseCase> = run {
+        suspend fun arrange(configSyncResult: Result): Pair<Arrangement, ForegroundActionsUseCase> = run {
             everySuspend { updateApiVersionsUseCase() } returns UpdateApiVersionsUseCase.Result.Unchanged
-            everySuspend { userConfigSyncWorker.doWork() } returns Result.Success
+            everySuspend { userConfigSyncWorker.doWork() } returns configSyncResult
             everySuspend { syncCertificateRevocationListUseCase() } returns Unit
             everySuspend { observeCertificateRevocationForSelfClient() } returns Unit
             everySuspend { mlsClientManager() } returns Unit

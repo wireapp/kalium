@@ -27,8 +27,6 @@ import dev.mokkery.MockMode
 import dev.mokkery.answering.returns
 import dev.mokkery.everySuspend
 import dev.mokkery.mock
-import dev.mokkery.verify.VerifyMode
-import dev.mokkery.verifySuspend
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -48,19 +46,14 @@ class IsFileSharingEnabledUseCaseTest {
     }
 
     @Test
-    fun givenStorageFailure_thenDataNotFoundReturned() = runTest {
-        // Given
-        val dataNotFound = StorageFailure.DataNotFound
-        val (arrangement, isFileSharingEnabledUseCase) = Arrangement()
-            .withIsFileSharingEnabledErrorResponse(dataNotFound)
+    fun givenStorageFailure_whenInvoked_thenFileSharingIsDisabled() = runTest {
+        val (_, isFileSharingEnabledUseCase) = Arrangement()
+            .withIsFileSharingEnabledErrorResponse(StorageFailure.DataNotFound)
             .arrange()
 
-        // When
-        isFileSharingEnabledUseCase.invoke()
+        val actual = isFileSharingEnabledUseCase.invoke()
 
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.userConfigRepository.isFileSharingEnabled()
-        }
+        assertEquals(FileSharingStatus(FileSharingStatus.Value.Disabled, false), actual)
     }
 
     private class Arrangement {

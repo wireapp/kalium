@@ -17,71 +17,58 @@
  */
 package com.wire.kalium.logic.feature.asset
 
-import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class ValidateAssetFileTypeUseCaseTest {
 
-    @Test
-    fun givenRegularFileNameWithAllowedExtension_whenInvoke_thenBeApproved() = runTest {
-        val (_, validate) = arrange {}
+    private val validate = ValidateAssetFileTypeUseCaseImpl()
 
+    @Test
+    fun givenRegularFileNameWithAllowedExtension_whenInvoke_thenBeApproved() {
         val result = validate(fileName = "name.txt", mimeType = "", allowedExtension = listOf("txt", "jpg"))
 
         assertTrue(result)
     }
 
     @Test
-    fun givenRegularFileNameWithNOTAllowedExtension_whenInvoke_thenBeRestricted() = runTest {
-        val (_, validate) = arrange {}
-
+    fun givenRegularFileNameWithNOTAllowedExtension_whenInvoke_thenBeRestricted() {
         val result = validate(fileName = "name.php", mimeType = "", allowedExtension = listOf("txt", "jpg"))
 
         assertFalse(result)
     }
 
     @Test
-    fun givenRegularFileNameWithoutExtension_whenInvoke_thenBeRestricted() = runTest {
-        val (_, validate) = arrange {}
-
+    fun givenRegularFileNameWithoutExtension_whenInvoke_thenBeRestricted() {
         val result = validate(fileName = "name", mimeType = "", allowedExtension = listOf("txt", "jpg"))
 
         assertFalse(result)
     }
 
     @Test
-    fun givenNullFileName_whenInvoke_thenBeRestricted() = runTest {
-        val (_, validate) = arrange {}
-
+    fun givenNullFileName_whenInvoke_thenBeRestricted() {
         val result = validate(fileName = null, mimeType = "", allowedExtension = listOf("txt", "jpg"))
 
         assertFalse(result)
     }
 
     @Test
-    fun givenFileNameIs() = runTest {
-        val (_, validate) = arrange {}
+    fun givenNullFileNameAndAllowedMimeType_whenInvoke_thenBeApproved() {
+        val result = validate(fileName = null, mimeType = "application/pdf", allowedExtension = listOf("txt", "pdf"))
 
+        assertTrue(result)
+    }
+
+    @Test
+    fun givenNullFileNameAndUnknownMimeType_whenInvoke_thenBeRestricted() {
         val result = validate(fileName = null, mimeType = "image/jpg", allowedExtension = listOf("txt", "jpg"))
 
         assertFalse(result)
     }
 
     @Test
-    fun givenNullFileNameAndValidMimeType_whenInvoke_thenMimeTypeIsChecked() = runTest {
-        val (_, validate) = arrange {}
-
-        val result = validate(fileName = null, mimeType = "image/jpg", allowedExtension = listOf("txt", "jpg"))
-
-        assertFalse(result)
-    }
-
-    @Test
-    fun givenNullFileNameAndInvalidMimeType_whenInvoke_thenMimeTypeIsChecked() = runTest {
-        val (_, validate) = arrange {}
-
+    fun givenNullFileNameAndNotAllowedMimeType_whenInvoke_thenBeRestricted() {
         val result = validate(
             fileName = null,
             mimeType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -89,15 +76,5 @@ class ValidateAssetFileTypeUseCaseTest {
         )
 
         assertFalse(result)
-    }
-
-    private fun arrange(block: Arrangement.() -> Unit) = Arrangement(block).arrange()
-
-    private class Arrangement(
-        private val block: Arrangement.() -> Unit
-    ) {
-        fun arrange() = block().run {
-            this@Arrangement to ValidateAssetFileTypeUseCaseImpl()
-        }
     }
 }

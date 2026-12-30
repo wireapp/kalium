@@ -55,6 +55,7 @@ import dev.mokkery.matcher.matches
 import dev.mokkery.mock
 import dev.mokkery.verify.VerifyMode
 import dev.mokkery.verifySuspend
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlin.test.assertTrue
@@ -176,25 +177,9 @@ class DeleteMessageUseCaseTest {
 
     @Test
     fun givenSendingWonRace_whenCancellingPending_thenUseNormalSentMessageDeletion() = runTest {
-        val (arrangement, useCase) = Arrangement(testKaliumDispatcher)
-            .withCompletedSlowSync()
-            .withOwnPendingMessage()
-            .withCurrentClientId(SELF_CLIENT_ID)
-            .withSelfConversationIds(listOf(SELF_CONVERSATION_ID))
-            .withSendMessageSucceed()
-            .withMessageRepositoryMarkMessageAsDeletedSucceed()
-            .arrange()
-        everySuspend { arrangement.messageSender.cancelPendingMessage(any(), any()) } returns Either.Right(false)
-        everySuspend { arrangement.messageRepository.getMessageById(any(), any()) } sequentiallyReturns listOf(
-            Either.Right(TestMessage.TEXT_MESSAGE.copy(status = Message.Status.Pending, isSelfMessage = true)),
-            Either.Right(TestMessage.TEXT_MESSAGE.copy(status = Message.Status.Sent, isSelfMessage = true))
-        )
+        val arrangement = deletePendingMessageThatWasSentMeanwhile(deleteForEveryone = false)
 
-        useCase(TEST_CONVERSATION_ID, TEST_MESSAGE_UUID, false).toEither().shouldSucceed()
         verifySuspend(VerifyMode.exactly(1)) { arrangement.messageSender.sendMessage(any(), any()) }
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.messageRepository.markMessageAsDeleted(TEST_MESSAGE_UUID, TEST_CONVERSATION_ID)
-        }
         verifySuspend(VerifyMode.exactly(0)) { arrangement.messageRepository.deleteMessage(any(), any()) }
     }
 
@@ -220,6 +205,19 @@ class DeleteMessageUseCaseTest {
 
     @Test
     fun givenSendingWonRace_whenCancellingPendingForEveryone_thenSendDeleteForEveryoneSignal() = runTest {
+        val arrangement = deletePendingMessageThatWasSentMeanwhile(deleteForEveryone = true)
+
+        verifySuspend(VerifyMode.exactly(1)) {
+            arrangement.messageSender.sendMessage(
+                matches { message ->
+                    message.conversationId == TEST_CONVERSATION_ID && message.content == deletedMessageContent
+                },
+                any()
+            )
+        }
+    }
+
+    private suspend fun CoroutineScope.deletePendingMessageThatWasSentMeanwhile(deleteForEveryone: Boolean): Arrangement {
         val (arrangement, useCase) = Arrangement(testKaliumDispatcher)
             .withCompletedSlowSync()
             .withOwnPendingMessage()
@@ -234,19 +232,12 @@ class DeleteMessageUseCaseTest {
             Either.Right(TestMessage.TEXT_MESSAGE.copy(status = Message.Status.Sent, isSelfMessage = true))
         )
 
-        useCase(TEST_CONVERSATION_ID, TEST_MESSAGE_UUID, true).toEither().shouldSucceed()
+        useCase(TEST_CONVERSATION_ID, TEST_MESSAGE_UUID, deleteForEveryone).toEither().shouldSucceed()
 
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.messageSender.sendMessage(
-                matches { message ->
-                    message.conversationId == TEST_CONVERSATION_ID && message.content == deletedMessageContent
-                },
-                any()
-            )
-        }
         verifySuspend(VerifyMode.exactly(1)) {
             arrangement.messageRepository.markMessageAsDeleted(TEST_MESSAGE_UUID, TEST_CONVERSATION_ID)
         }
+        return arrangement
     }
 
     @Test
@@ -275,30 +266,12 @@ class DeleteMessageUseCaseTest {
 
     @Test
     fun givenASentMessage_WhenDeleteForEveryIsTrue_TheGeneratedMessageShouldBeCorrect() = runTest {
-        val deleteForEveryone = true
+        val arrangement = deleteSentTextForEveryone(expirationData = null)
 
-        val (arrangement, deleteMessageUseCase) = Arrangement(testKaliumDispatcher)
-            .withSendMessageSucceed()
-            .withCurrentClientId(SELF_CLIENT_ID)
-            .withSelfConversationIds(listOf(SELF_CONVERSATION_ID))
-            .withCompletedSlowSync()
-            .withMessageRepositoryMarkMessageAsDeletedSucceed()
-            .withTextMessage(Message.Status.Sent)
-            .arrange()
-
-        deleteMessageUseCase(TEST_CONVERSATION_ID, TEST_MESSAGE_UUID, deleteForEveryone).toEither().shouldSucceed()
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.messageSender.sendMessage(
-                matches { message ->
-                    message.conversationId == TEST_CONVERSATION_ID && message.content == deletedMessageContent
-                },
-                any()
-            )
-        }
         verifySuspend(VerifyMode.exactly(1)) {
             arrangement.messageRepository.markMessageAsDeleted(TEST_MESSAGE_UUID, TEST_CONVERSATION_ID)
         }
+        verifySuspend(VerifyMode.not) { arrangement.messageRepository.deleteMessage(any(), any()) }
     }
 
     @Test
@@ -411,7 +384,7 @@ class DeleteMessageUseCaseTest {
         verifyRemoteDeletionDeduplicates(null, "")
     }
 
-    private suspend fun kotlinx.coroutines.CoroutineScope.verifyRemoteDeletionDeduplicates(originalDomain: String?, previewDomain: String?) {
+    private suspend fun CoroutineScope.verifyRemoteDeletionDeduplicates(originalDomain: String?, previewDomain: String?) {
         val content = MESSAGE_ASSET_CONTENT.value.copy(
             remoteData = DUMMY_ASSET_REMOTE_DATA.copy(assetDomain = originalDomain),
             preview = MESSAGE_ASSET_CONTENT.value.preview!!.copy(
@@ -438,24 +411,31 @@ class DeleteMessageUseCaseTest {
 
     @Test
     fun givenAEphemeralSentMessage_WhenDeleteForEveryIsTrue_TheGeneratedMessageShouldBeCorrect() = runTest {
-        val deleteForEveryone = true
+        val arrangement = deleteSentTextForEveryone(
+            expirationData = Message.ExpirationData(
+                expireAfter = 10.seconds,
+                selfDeletionStatus = Message.ExpirationData.SelfDeletionStatus.NotStarted
+            )
+        )
 
+        verifySuspend(VerifyMode.exactly(1)) {
+            arrangement.messageRepository.deleteMessage(TEST_MESSAGE_UUID, TEST_CONVERSATION_ID)
+        }
+        verifySuspend(VerifyMode.not) { arrangement.messageRepository.markMessageAsDeleted(any(), any()) }
+    }
+
+    private suspend fun CoroutineScope.deleteSentTextForEveryone(expirationData: Message.ExpirationData?): Arrangement {
         val (arrangement, deleteMessageUseCase) = Arrangement(testKaliumDispatcher)
             .withSendMessageSucceed()
             .withCurrentClientId(SELF_CLIENT_ID)
             .withSelfConversationIds(listOf(SELF_CONVERSATION_ID))
             .withCompletedSlowSync()
+            .withMessageRepositoryMarkMessageAsDeletedSucceed()
             .withMessageRepositoryDeleteMessageSucceed()
-            .withTextMessage(
-                Message.Status.Sent,
-                expirationData = Message.ExpirationData(
-                    expireAfter = 10.seconds,
-                    selfDeletionStatus = Message.ExpirationData.SelfDeletionStatus.NotStarted
-                )
-            )
+            .withTextMessage(Message.Status.Sent, expirationData)
             .arrange()
 
-        deleteMessageUseCase(TEST_CONVERSATION_ID, TEST_MESSAGE_UUID, deleteForEveryone).toEither().shouldSucceed()
+        deleteMessageUseCase(TEST_CONVERSATION_ID, TEST_MESSAGE_UUID, true).toEither().shouldSucceed()
 
         verifySuspend(VerifyMode.exactly(1)) {
             arrangement.messageSender.sendMessage(
@@ -465,9 +445,7 @@ class DeleteMessageUseCaseTest {
                 any()
             )
         }
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.messageRepository.deleteMessage(TEST_MESSAGE_UUID, TEST_CONVERSATION_ID)
-        }
+        return arrangement
     }
 
     private class Arrangement(var dispatcher: KaliumDispatcher = TestKaliumDispatcher) {

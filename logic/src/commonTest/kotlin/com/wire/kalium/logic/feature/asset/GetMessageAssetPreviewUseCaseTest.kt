@@ -49,6 +49,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import okio.IOException
 import okio.Path.Companion.toPath
@@ -60,18 +61,16 @@ class GetMessageAssetPreviewUseCaseTest {
     private val preview = AssetContent.Preview("image/jpeg", 123, 64, 48, remote)
     private val content = TestMessage.ASSET_CONTENT.value.copy(preview = preview)
     private val message = TestMessage.assetMessage().copy(content = MessageContent.Asset(content))
+    private val assets = mock<AssetRepository>()
+    private val messages = mock<MessageRepository>()
 
     @Test
     fun downloadsOnlyPreviewWithItsOwnKeys() = runTest {
-        val assets = mock<AssetRepository>()
-        val messages = mock<MessageRepository>()
         everySuspend { messages.getMessageById(message.conversationId, message.id) } returns Either.Right(message)
         everySuspend {
             assets.fetchPreviewAsset(preview)
         } returns Either.Right(FetchedAssetData("preview.jpg".toPath(), true))
-        val useCase = GetMessageAssetPreviewUseCaseImpl(
-            assets, messages, this, StandardTestDispatcher(testScheduler).testKaliumDispatcher()
-        )
+        val useCase = createUseCase()
 
         val result = assertIs<MessageAssetResult.Success>(useCase(message.conversationId, message.id).await())
 
@@ -85,15 +84,11 @@ class GetMessageAssetPreviewUseCaseTest {
 
     @Test
     fun decryptionExceptionReturnsFailure() = runTest {
-        val assets = mock<AssetRepository>()
-        val messages = mock<MessageRepository>()
         everySuspend { messages.getMessageById(message.conversationId, message.id) } returns Either.Right(message)
         everySuspend {
             assets.fetchPreviewAsset(preview)
         } throws CryptographyException("Invalid ciphertext")
-        val useCase = GetMessageAssetPreviewUseCaseImpl(
-            assets, messages, this, StandardTestDispatcher(testScheduler).testKaliumDispatcher()
-        )
+        val useCase = createUseCase()
         val result = assertIs<MessageAssetResult.Failure>(useCase(message.conversationId, message.id).await())
         assertIs<StorageFailure.Generic>(result.coreFailure)
         assertFalse(result.isRetryNeeded)
@@ -112,12 +107,8 @@ class GetMessageAssetPreviewUseCaseTest {
             StorageFailure.Generic(IOException("Asset preview cache domain mismatch")),
             StorageFailure.DataNotFound,
         )
-        val assets = mock<AssetRepository>()
-        val messages = mock<MessageRepository>()
         everySuspend { messages.getMessageById(message.conversationId, message.id) } returns Either.Right(message)
-        val useCase = GetMessageAssetPreviewUseCaseImpl(
-            assets, messages, this, StandardTestDispatcher(testScheduler).testKaliumDispatcher()
-        )
+        val useCase = createUseCase()
         for (failure in failures) {
             everySuspend { assets.fetchPreviewAsset(preview) } returns Either.Left(failure)
 
@@ -135,11 +126,7 @@ class GetMessageAssetPreviewUseCaseTest {
             NetworkFailure.ProxyError(IOException("proxy unavailable")),
             NetworkFailure.ServerMiscommunication(KaliumException.ServerError(GenericAPIErrorResponse(503, "unavailable", "server-error"))),
         )
-        val assets = mock<AssetRepository>()
-        val messages = mock<MessageRepository>()
-        val useCase = GetMessageAssetPreviewUseCaseImpl(
-            assets, messages, this, StandardTestDispatcher(testScheduler).testKaliumDispatcher()
-        )
+        val useCase = createUseCase()
         for (pending in listOf(false, true)) {
             val requestedPreview = if (pending) preview.copy(remoteData = remote.copy(sha256 = byteArrayOf())) else preview
             everySuspend { messages.getMessageById(message.conversationId, message.id) } returns Either.Right(
@@ -158,11 +145,7 @@ class GetMessageAssetPreviewUseCaseTest {
 
     @Test
     fun resolvedPreviewNameMatchesItsMimeType() = runTest {
-        val assets = mock<AssetRepository>()
-        val messages = mock<MessageRepository>()
-        val useCase = GetMessageAssetPreviewUseCaseImpl(
-            assets, messages, this, StandardTestDispatcher(testScheduler).testKaliumDispatcher()
-        )
+        val useCase = createUseCase()
         for (mimeType in listOf("image/jpeg", "image/png", "image/gif", "image/webp")) {
             val requestedPreview = preview.copy(mimeType = mimeType)
             everySuspend { messages.getMessageById(message.conversationId, message.id) } returns Either.Right(
@@ -178,26 +161,18 @@ class GetMessageAssetPreviewUseCaseTest {
 
     @Test
     fun previewDownloadCancellationStillPropagates() = runTest {
-        val assets = mock<AssetRepository>()
-        val messages = mock<MessageRepository>()
         everySuspend { messages.getMessageById(message.conversationId, message.id) } returns Either.Right(message)
         everySuspend {
             assets.fetchPreviewAsset(preview)
         } throws CancellationException("Session released")
-        val useCase = GetMessageAssetPreviewUseCaseImpl(
-            assets, messages, this, StandardTestDispatcher(testScheduler).testKaliumDispatcher()
-        )
+        val useCase = createUseCase()
         assertFailsWith<CancellationException> { useCase(message.conversationId, message.id).await() }
     }
 
     @Test
     fun missingOrReplacedPreviewNeverFetchesOriginal() = runTest {
-        val assets = mock<AssetRepository>()
-        val messages = mock<MessageRepository>()
         everySuspend { messages.getMessageById(message.conversationId, message.id) } returns Either.Right(message)
-        val useCase = GetMessageAssetPreviewUseCaseImpl(
-            assets, messages, this, StandardTestDispatcher(testScheduler).testKaliumDispatcher()
-        )
+        val useCase = createUseCase()
         assertIs<MessageAssetResult.Failure>(useCase(message.conversationId, message.id, AssetId("stale", "domain")).await())
         everySuspend { messages.getMessageById(message.conversationId, message.id) } returns
             Either.Right(message.copy(content = MessageContent.Asset(content.copy(preview = null))))
@@ -207,16 +182,12 @@ class GetMessageAssetPreviewUseCaseTest {
 
     @Test
     fun oversizedMetadataIsRejectedBeforeRepositoryLookup() = runTest {
-        val assets = mock<AssetRepository>()
-        val messages = mock<MessageRepository>()
         everySuspend { messages.getMessageById(message.conversationId, message.id) } returns Either.Right(
             message.copy(content = MessageContent.Asset(content.copy(
                 preview = preview.copy(sizeInBytes = AssetContent.Preview.MAX_SIZE_IN_BYTES + 1)
             )))
         )
-        val useCase = GetMessageAssetPreviewUseCaseImpl(
-            assets, messages, this, StandardTestDispatcher(testScheduler).testKaliumDispatcher()
-        )
+        val useCase = createUseCase()
 
         assertIs<MessageAssetResult.Failure>(useCase(message.conversationId, message.id).await())
 
@@ -225,11 +196,7 @@ class GetMessageAssetPreviewUseCaseTest {
 
     @Test
     fun malformedPreviewIsRejectedBeforeRepositoryLookup() = runTest {
-        val assets = mock<AssetRepository>()
-        val messages = mock<MessageRepository>()
-        val useCase = GetMessageAssetPreviewUseCaseImpl(
-            assets, messages, this, StandardTestDispatcher(testScheduler).testKaliumDispatcher()
-        )
+        val useCase = createUseCase()
         val malformed = listOf(
             preview.copy(mimeType = "video/mp4"),
             preview.copy(width = 0),
@@ -250,19 +217,18 @@ class GetMessageAssetPreviewUseCaseTest {
 
     @Test
     fun pendingPreviewIsResolvedFromManagedLocalCache() = runTest {
-        val assets = mock<AssetRepository>()
-        val messages = mock<MessageRepository>()
         val pending = content.copy(preview = preview.copy(remoteData = remote.copy(sha256 = byteArrayOf())))
         everySuspend { messages.getMessageById(message.conversationId, message.id) } returns
             Either.Right(message.copy(content = MessageContent.Asset(pending)))
         everySuspend { assets.fetchPreviewAsset(pending.preview!!) } returns Either.Right(FetchedAssetData("local.jpg".toPath(), false))
-        val useCase = GetMessageAssetPreviewUseCaseImpl(
-            assets, messages, this, StandardTestDispatcher(testScheduler).testKaliumDispatcher()
-        )
+        val useCase = createUseCase()
         val result = assertIs<MessageAssetResult.Success>(useCase(message.conversationId, message.id).await())
         assertEquals("local.jpg".toPath(), result.decodedAssetPath)
         verifySuspend(VerifyMode.exactly(1)) {
             assets.fetchPreviewAsset(pending.preview!!)
         }
     }
+
+    private fun TestScope.createUseCase() =
+        GetMessageAssetPreviewUseCaseImpl(assets, messages, this, StandardTestDispatcher(testScheduler).testKaliumDispatcher())
 }

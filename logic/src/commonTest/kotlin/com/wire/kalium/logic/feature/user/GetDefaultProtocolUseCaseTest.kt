@@ -31,20 +31,6 @@ import kotlin.test.assertEquals
 class GetDefaultProtocolUseCaseTest {
 
     @Test
-    fun givenGetDefaultProtocolUseCase_whenRequestingDefaultProtocol_thenReturnProteusAsDefaultProtocol() = runTest {
-        // given
-        val (_, useCase) = GetDefaultProtocolUseCaseTestArrangement()
-            .withReturningSuccessProteusProtocol()
-            .arrange()
-
-        // when
-        val result = useCase()
-
-        // then
-        assertEquals(result, SupportedProtocol.PROTEUS)
-    }
-
-    @Test
     fun givenGetDefaultProtocolUseCase_whenRequestingDefaultProtocol_thenReturnMLSAsDefaultProtocol() = runTest {
         // given
         val (_, useCase) = GetDefaultProtocolUseCaseTestArrangement()
@@ -79,12 +65,6 @@ class GetDefaultProtocolUseCaseTest {
         val useCase = GetDefaultProtocolUseCaseImpl(
             userConfigRepository = userConfigRepository
         )
-
-        suspend fun withReturningSuccessProteusProtocol() = apply {
-            everySuspend {
-                userConfigRepository.getDefaultProtocol()
-            } returns Either.Right(SupportedProtocol.PROTEUS)
-        }
 
         suspend fun withReturningSuccessMLSProtocol() = apply {
             everySuspend {

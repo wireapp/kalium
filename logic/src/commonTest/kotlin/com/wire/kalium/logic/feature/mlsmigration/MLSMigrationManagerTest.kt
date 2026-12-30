@@ -65,57 +65,34 @@ class MLSMigrationManagerTest {
 
     @Test
     fun givenMigrationUpdateTimerHasNotElapsed_whenObservingSyncFinishes_migrationIsNotUpdated() =
-        testScope.runTest {
-            val (arrangement, mLSMigrationManager) = Arrangement()
-                .withIsMLSSupported(true)
-                .withHasRegisteredMLSClient(true)
-                .withLastMLSMigrationCheck(false)
-                .withRunMigrationSucceeds()
-                .withWaitUntilLiveOrFailure(Unit.right())
-                .arrange(testScope)
-
-            mLSMigrationManager.invoke()
-            advanceUntilIdle()
-
-            verifySuspend(VerifyMode.not) {
-                arrangement.mlsMigrationWorker.runMigration()
-            }
-        }
+        testMigrationNotUpdated { withLastMLSMigrationCheck(false) }
 
     @Test
     fun givenMLSSupportIsDisabled_whenObservingSyncFinishes_migrationIsNotUpdated() =
-        testScope.runTest {
-            val (arrangement, mLSMigrationManager) = Arrangement()
-                .withIsMLSSupported(false)
-                .withRunMigrationSucceeds()
-                .withWaitUntilLiveOrFailure(Unit.right())
-                .arrange(testScope)
-
-            mLSMigrationManager.invoke()
-            advanceUntilIdle()
-
-            verifySuspend(VerifyMode.not) {
-                arrangement.mlsMigrationWorker.runMigration()
-            }
-        }
+        testMigrationNotUpdated { withIsMLSSupported(false) }
 
     @Test
     fun givenNoMLSClientIsRegistered_whenObservingSyncFinishes_migrationIsNotUpdated() =
-        testScope.runTest {
-            val (arrangement, mLSMigrationManager) = Arrangement()
-                .withIsMLSSupported(true)
-                .withHasRegisteredMLSClient(false)
-                .withRunMigrationSucceeds()
-                .withWaitUntilLiveOrFailure(Unit.right())
-                .arrange(testScope)
+        testMigrationNotUpdated { withHasRegisteredMLSClient(false) }
 
-            mLSMigrationManager.invoke()
-            advanceUntilIdle()
+    private fun testMigrationNotUpdated(unmetCondition: suspend Arrangement.() -> Unit) = testScope.runTest {
+        val (arrangement, mLSMigrationManager) = Arrangement()
+            .withIsMLSSupported(true)
+            .withHasRegisteredMLSClient(true)
+            .withLastMLSMigrationCheck(true)
+            .withRunMigrationSucceeds()
+            .withLastMLSMigrationCheckResetSucceeds()
+            .withWaitUntilLiveOrFailure(Unit.right())
+            .apply { unmetCondition() }
+            .arrange(testScope)
 
-            verifySuspend(VerifyMode.not) {
-                arrangement.mlsMigrationWorker.runMigration()
-            }
+        mLSMigrationManager.invoke()
+        advanceUntilIdle()
+
+        verifySuspend(VerifyMode.not) {
+            arrangement.mlsMigrationWorker.runMigration()
         }
+    }
 
     private class Arrangement {
 

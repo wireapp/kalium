@@ -62,21 +62,8 @@ class GetIncomingCallsUseCaseTest {
     }
 
     @Test
-    fun givenNotEmptyCallList_whenInvokingGetIncomingCallsUseCase_thenNonEmptyNotificationList() = runTest {
-        val (_, getIncomingCalls) = Arrangement()
-            .withSelfUserStatus(UserAvailabilityStatus.AVAILABLE)
-            .withConversationDetails { id -> Either.Right(conversationWithMuteStatus(id, MutedConversationStatus.AllAllowed)) }
-            .withIncomingCalls(
-                listOf(incomingCall(0), incomingCall(1))
-            )
-            .arrange()
-
-        getIncomingCalls().test {
-            val firstItem = awaitItem()
-            assertEquals(2, firstItem.size)
-            assertEquals(MockConversation.id(0), firstItem.first().conversationId)
-        }
-    }
+    fun givenNotEmptyCallList_whenInvokingGetIncomingCallsUseCase_thenNonEmptyNotificationList() =
+        assertPropagatedCallsOfTwoIncoming(expected = listOf(MockConversation.id(0), MockConversation.id(1)))
 
     @Test
     fun givenIncomingCall_whenInvokingGetIncomingCallsUseCaseAndAnotherCallAppears_thenPropagateUpdatedList() = runTest {
@@ -121,84 +108,58 @@ class GetIncomingCallsUseCaseTest {
     }
 
     @Test
-    fun givenUserWithBusyStatus_whenIncomingCallComes_thenCallsPropagated() = runTest {
-        val (_, getIncomingCalls) = Arrangement()
-            .withSelfUserStatus(UserAvailabilityStatus.BUSY)
-            .withConversationDetails { id -> Either.Right(conversationWithMuteStatus(id, MutedConversationStatus.AllAllowed)) }
-            .withIncomingCalls(
-                listOf(incomingCall(0), incomingCall(1))
-            )
-            .arrange()
-
-        getIncomingCalls().test {
-            val firstItem = awaitItem()
-            assertEquals(2, firstItem.size)
-            assertEquals(MockConversation.id(0), firstItem[0].conversationId)
-            assertEquals(MockConversation.id(1), firstItem[1].conversationId)
-        }
-    }
+    fun givenUserWithBusyStatus_whenIncomingCallComes_thenCallsPropagated() =
+        assertPropagatedCallsOfTwoIncoming(
+            selfUserStatus = UserAvailabilityStatus.BUSY,
+            expected = listOf(MockConversation.id(0), MockConversation.id(1))
+        )
 
     @Test
-    fun givenMutedConversation_whenIncomingCallComesInThatConversation_thenCallIsNotPropagated() = runTest {
-        val (_, getIncomingCalls) = Arrangement()
-            .withSelfUserStatus(UserAvailabilityStatus.AVAILABLE)
-            .withConversationDetails { id ->
-                if (id == MockConversation.id(0))
-                    Either.Right(conversationWithMuteStatus(id, MutedConversationStatus.AllMuted))
-                else
-                    Either.Right(conversationWithMuteStatus(id, MutedConversationStatus.AllAllowed))
-            }
-            .withIncomingCalls(
-                listOf(incomingCall(0), incomingCall(1))
-            )
-            .arrange()
-
-        getIncomingCalls().test {
-            val firstItem = awaitItem()
-            assertEquals(1, firstItem.size)
-            assertEquals(MockConversation.id(1), firstItem[0].conversationId)
-        }
-    }
+    fun givenMutedConversation_whenIncomingCallComesInThatConversation_thenCallIsNotPropagated() =
+        assertPropagatedCallsOfTwoIncoming(
+            conversationDetails = { id ->
+                val status = if (id == MockConversation.id(0)) MutedConversationStatus.AllMuted else MutedConversationStatus.AllAllowed
+                Either.Right(conversationWithMuteStatus(id, status))
+            },
+            expected = listOf(MockConversation.id(1))
+        )
 
     @Test
-    fun givenOnlyMentionsAllowedInConversation_whenIncomingCallComesInThatConversation_thenCallIsNotPropagated() = runTest {
-        val (_, getIncomingCalls) = Arrangement()
-            .withSelfUserStatus(UserAvailabilityStatus.AVAILABLE)
-            .withConversationDetails { id ->
+    fun givenOnlyMentionsAllowedInConversation_whenIncomingCallComesInThatConversation_thenCallIsPropagated() =
+        assertPropagatedCallsOfTwoIncoming(
+            conversationDetails = { id ->
                 Either.Right(conversationWithMuteStatus(id, MutedConversationStatus.OnlyMentionsAndRepliesAllowed))
-            }
-            .withIncomingCalls(
-                listOf(incomingCall(0), incomingCall(1))
-            )
-            .arrange()
-
-        getIncomingCalls().test {
-            val firstItem = awaitItem()
-            assertEquals(2, firstItem.size)
-            assertEquals(MockConversation.id(0), firstItem[0].conversationId)
-            assertEquals(MockConversation.id(1), firstItem[1].conversationId)
-        }
-    }
+            },
+            expected = listOf(MockConversation.id(0), MockConversation.id(1))
+        )
 
     @Test
-    fun givenNoConversationDetails_whenIncomingCallComesInThatConversation_thenCallIsNotPropagated() = runTest {
-        val (_, getIncomingCalls) = Arrangement()
-            .withSelfUserStatus(UserAvailabilityStatus.AVAILABLE)
-            .withConversationDetails { id ->
+    fun givenNoConversationDetails_whenIncomingCallComesInThatConversation_thenCallIsNotPropagated() =
+        assertPropagatedCallsOfTwoIncoming(
+            conversationDetails = { id ->
                 if (id == MockConversation.id(0))
                     Either.Left(StorageFailure.DataNotFound)
                 else
                     Either.Right(conversationWithMuteStatus(id, MutedConversationStatus.AllAllowed))
-            }
-            .withIncomingCalls(
-                listOf(incomingCall(0), incomingCall(1))
-            )
+            },
+            expected = listOf(MockConversation.id(1))
+        )
+
+    private fun assertPropagatedCallsOfTwoIncoming(
+        selfUserStatus: UserAvailabilityStatus = UserAvailabilityStatus.AVAILABLE,
+        conversationDetails: (ConversationId) -> Either<StorageFailure, Conversation> = { id ->
+            Either.Right(conversationWithMuteStatus(id, MutedConversationStatus.AllAllowed))
+        },
+        expected: List<ConversationId>
+    ) = runTest {
+        val (_, getIncomingCalls) = Arrangement()
+            .withSelfUserStatus(selfUserStatus)
+            .withConversationDetails(conversationDetails)
+            .withIncomingCalls(listOf(incomingCall(0), incomingCall(1)))
             .arrange()
 
         getIncomingCalls().test {
-            val firstItem = awaitItem()
-            assertEquals(1, firstItem.size)
-            assertEquals(MockConversation.id(1), firstItem[0].conversationId)
+            assertEquals(expected, awaitItem().map { it.conversationId })
         }
     }
 

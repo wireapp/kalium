@@ -25,7 +25,6 @@ import com.wire.kalium.logic.data.auth.Account
 import com.wire.kalium.logic.data.auth.AccountInfo
 import com.wire.kalium.logic.data.auth.AccountTokens
 import com.wire.kalium.logic.data.auth.login.ProxyCredentials
-import com.wire.kalium.logic.data.id.toDao
 import com.wire.kalium.logic.data.logout.LogoutReason
 import com.wire.kalium.logic.data.session.SessionRepository
 import com.wire.kalium.logic.data.session.StoreSessionParam
@@ -36,7 +35,6 @@ import com.wire.kalium.logic.data.user.SsoManagedBy
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.di.MapperProvider
 import com.wire.kalium.logic.util.stubs.newServerConfig
-import com.wire.kalium.persistence.dao.UserIDEntity
 import com.wire.kalium.persistence.daokaliumdb.ServerConfigurationDAO
 import com.wire.kalium.persistence.model.ServerConfigEntity
 import dev.mokkery.MockMode
@@ -56,23 +54,13 @@ class AddAuthenticatedUserUseCaseTest {
     @Test
     fun givenUserWithNoAlreadyStoredSession_whenInvoked_thenSuccessIsReturned() = runTest {
         val tokens = TEST_AUTH_TOKENS
-        val proxyCredentials = PROXY_CREDENTIALS
         val (arrangement, addAuthenticatedUserUseCase) = Arrangement()
             .withDoesValidSessionExistResult(tokens.userId, Either.Right(false))
-            .withStoreSessionResult(TEST_SERVER_CONFIG.id, TEST_SSO_ID, tokens, proxyCredentials, null, Either.Right(Unit))
+            .withStoreSessionResult(TEST_SERVER_CONFIG.id, TEST_SSO_ID, tokens, PROXY_CREDENTIALS, null, Either.Right(Unit))
             .withUpdateCurrentSessionResult(tokens.userId, Either.Right(Unit))
             .arrange()
 
-        val actual = addAuthenticatedUserUseCase(
-            session = StoreSessionParam(
-                serverConfigId = TEST_SERVER_CONFIG.id,
-                ssoId = TEST_SSO_ID,
-                accountTokens = tokens,
-                proxyCredentials = proxyCredentials,
-                managedBy = null,
-                isPersistentWebSocketEnabled = false,
-            )
-        )
+        val actual = addAuthenticatedUserUseCase(session = defaultSessionParam())
 
         assertIs<AddAuthenticatedUserUseCase.Result.Success>(actual)
 
@@ -90,23 +78,11 @@ class AddAuthenticatedUserUseCaseTest {
 
     @Test
     fun givenUserWithAlreadyStoredSession_whenInvoked_thenUserAlreadyExistsIsReturned() = runTest {
-        val tokens = TEST_AUTH_TOKENS
-        val proxyCredentials = PROXY_CREDENTIALS
-
         val (arrangement, addAuthenticatedUserUseCase) = Arrangement()
-            .withDoesValidSessionExistResult(tokens.userId, Either.Right(true))
+            .withDoesValidSessionExistResult(TEST_USERID, Either.Right(true))
             .arrange()
 
-        val actual = addAuthenticatedUserUseCase(
-            session = StoreSessionParam(
-                serverConfigId = TEST_SERVER_CONFIG.id,
-                ssoId = TEST_SSO_ID,
-                accountTokens = tokens,
-                proxyCredentials = proxyCredentials,
-                managedBy = null,
-                isPersistentWebSocketEnabled = false,
-            )
-        )
+        val actual = addAuthenticatedUserUseCase(session = defaultSessionParam())
 
         assertIs<AddAuthenticatedUserUseCase.Result.Failure.UserAlreadyExists>(actual)
 
@@ -244,25 +220,16 @@ class AddAuthenticatedUserUseCaseTest {
             refreshToken = RefreshToken("newRefreshToken")
         )
 
-        val proxyCredentials = PROXY_CREDENTIALS
-
         val (arrangement, addAuthenticatedUserUseCase) = Arrangement()
             .withDoesValidSessionExistResult(newSession.userId, Either.Right(true))
-            .withStoreSessionResult(TEST_SERVER_CONFIG.id, TEST_SSO_ID, newSession, proxyCredentials, null, Either.Right(Unit))
+            .withStoreSessionResult(TEST_SERVER_CONFIG.id, TEST_SSO_ID, newSession, PROXY_CREDENTIALS, null, Either.Right(Unit))
             .withUpdateCurrentSessionResult(newSession.userId, Either.Right(Unit))
             .withFullAccountInfoResult(newSession.userId, Either.Right(oldSessionFullInfo))
             .withConfigByIdSuccess(TEST_SERVER_CONFIG.id, TEST_SERVER_CONFIG_ENTITY)
             .arrange()
 
         val actual = addAuthenticatedUserUseCase(
-            session = StoreSessionParam(
-                serverConfigId = TEST_SERVER_CONFIG.id,
-                ssoId = TEST_SSO_ID,
-                accountTokens = newSession,
-                proxyCredentials = proxyCredentials,
-                managedBy = null,
-                isPersistentWebSocketEnabled = false,
-            ),
+            session = defaultSessionParam(accountTokens = newSession),
             replace = true
         )
 
@@ -297,9 +264,6 @@ class AddAuthenticatedUserUseCaseTest {
             refreshToken = RefreshToken("oldRefreshToken")
         )
         val oldSessionServer = newServerConfig(id = 11)
-        val oldSessionServerEntity = oldSessionServer.let {
-            serverConfigMapper.toEntity(it)
-        }
 
         val newSession = TEST_AUTH_TOKENS.copy(
             accessToken = AccessToken("newAccessToken", TEST_AUTH_TOKENS.tokenType),
@@ -310,11 +274,8 @@ class AddAuthenticatedUserUseCaseTest {
             serverConfigMapper.toEntity(it)
         }
 
-        val proxyCredentials = PROXY_CREDENTIALS
-
         val (arrangement, addAuthenticatedUserUseCase) = Arrangement()
             .withDoesValidSessionExistResult(newSession.userId, Either.Right(true))
-            .withConfigForUserIdSuccess(oldSession.userId.toDao(), oldSessionServerEntity)
             .withConfigByIdSuccess(newSessionServer.id, newSessionServerEntity)
             .withFullAccountInfoResult(
                 oldSession.userId,
@@ -323,14 +284,7 @@ class AddAuthenticatedUserUseCaseTest {
             .arrange()
 
         val actual = addAuthenticatedUserUseCase(
-            session = StoreSessionParam(
-                serverConfigId = newSessionServer.id,
-                ssoId = TEST_SSO_ID,
-                accountTokens = newSession,
-                proxyCredentials = proxyCredentials,
-                managedBy = null,
-                isPersistentWebSocketEnabled = false,
-            ),
+            session = defaultSessionParam(serverConfigId = newSessionServer.id, accountTokens = newSession),
             replace = true
         )
 
@@ -377,10 +331,12 @@ class AddAuthenticatedUserUseCaseTest {
         fun defaultSessionParam(
             ssoId: SsoId? = TEST_SSO_ID,
             ssoIdentityProviderId: String? = null,
+            accountTokens: AccountTokens = TEST_AUTH_TOKENS,
+            serverConfigId: String = TEST_SERVER_CONFIG.id,
         ) = StoreSessionParam(
-            serverConfigId = TEST_SERVER_CONFIG.id,
+            serverConfigId = serverConfigId,
             ssoId = ssoId,
-            accountTokens = TEST_AUTH_TOKENS,
+            accountTokens = accountTokens,
             proxyCredentials = PROXY_CREDENTIALS,
             managedBy = null,
             isPersistentWebSocketEnabled = false,
@@ -427,19 +383,6 @@ class AddAuthenticatedUserUseCaseTest {
             result: Either<StorageFailure, Boolean>
         ) = apply {
             everySuspend { sessionRepository.doesValidSessionExist(userId) } returns (result)
-        }
-
-        suspend fun withAllValidSessionsResult(
-            result: Either<StorageFailure, List<AccountInfo.Valid>>
-        ) = apply {
-            everySuspend { sessionRepository.allValidSessions() } returns (result)
-        }
-
-        suspend fun withConfigForUserIdSuccess(
-            userId: UserIDEntity,
-            result: ServerConfigEntity
-        ) = apply {
-            everySuspend { serverConfigurationDAO.configForUser(userId) } returns (result)
         }
 
         suspend fun withFullAccountInfoResult(

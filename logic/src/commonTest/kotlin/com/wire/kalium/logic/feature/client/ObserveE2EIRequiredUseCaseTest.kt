@@ -68,9 +68,6 @@ class ObserveE2EIRequiredUseCaseTest {
         )
         val (_, useCase) = Arrangement()
             .withMLSE2EISetting(setting)
-            .withE2EINotificationTime(DateTimeUtil.currentInstant())
-            .withIsMLSSupported(true)
-            .withCurrentClientProviderSuccess()
             .withGetE2EICertificateUseCaseResult(GetMLSClientIdentityResult.Success(getMLSClientIdentityWithOutE2EI(CLIENT_ID_USER1)))
             .arrange()
 
@@ -87,9 +84,6 @@ class ObserveE2EIRequiredUseCaseTest {
         )
         val (_, useCase) = Arrangement()
             .withMLSE2EISetting(setting)
-            .withE2EINotificationTime(DateTimeUtil.currentInstant())
-            .withIsMLSSupported(true)
-            .withCurrentClientProviderSuccess()
             .withGetE2EICertificateUseCaseResult(GetMLSClientIdentityResult.Success(getMLSClientIdentityWithOutE2EI(CLIENT_ID_USER1)))
             .arrange()
 
@@ -108,8 +102,6 @@ class ObserveE2EIRequiredUseCaseTest {
         val (_, useCase) = Arrangement(TestKaliumDispatcher.io)
             .withMLSE2EISetting(setting)
             .withE2EINotificationTime(DateTimeUtil.currentInstant().plus(delayDuration))
-            .withIsMLSSupported(true)
-            .withCurrentClientProviderSuccess()
             .withGetE2EICertificateUseCaseResult(GetMLSClientIdentityResult.Success(getMLSClientIdentityWithOutE2EI(CLIENT_ID_USER1)))
             .arrange()
 
@@ -128,9 +120,6 @@ class ObserveE2EIRequiredUseCaseTest {
         val setting = MLS_E2EI_SETTING.copy(isRequired = false)
         val (_, useCase) = Arrangement()
             .withMLSE2EISetting(setting)
-            .withE2EINotificationTime(DateTimeUtil.currentInstant())
-            .withIsMLSSupported(true)
-            .withCurrentClientProviderSuccess()
             .withGetE2EICertificateUseCaseResult(GetMLSClientIdentityResult.Success(getMLSClientIdentityWithOutE2EI(CLIENT_ID_USER1)))
             .arrange()
 
@@ -150,7 +139,6 @@ class ObserveE2EIRequiredUseCaseTest {
             .withMLSE2EISetting(setting)
             .withE2EINotificationTime(DateTimeUtil.currentInstant().plus(delayDuration))
             .withIsMLSSupported(false)
-            .withCurrentClientProviderSuccess()
             .arrange()
 
         useCase().test {
@@ -172,9 +160,6 @@ class ObserveE2EIRequiredUseCaseTest {
         val mlsClientIdentity = getMLSClientIdentityWithE2EI(CLIENT_ID_USER1)
         val (_, useCase) = Arrangement(TestKaliumDispatcher.io)
             .withMLSE2EISetting(setting)
-            .withE2EINotificationTime(DateTimeUtil.currentInstant())
-            .withIsMLSSupported(true)
-            .withCurrentClientProviderSuccess()
             .withGetE2EICertificateUseCaseResult(
                 GetMLSClientIdentityResult.Success(mlsClientIdentity.copy(x509Identity = mlsClientIdentity.x509Identity?.copy(notAfter = Instant.DISTANT_PAST)))
             )
@@ -194,9 +179,6 @@ class ObserveE2EIRequiredUseCaseTest {
         )
         val (_, useCase) = Arrangement(TestKaliumDispatcher.io)
             .withMLSE2EISetting(setting)
-            .withE2EINotificationTime(DateTimeUtil.currentInstant())
-            .withIsMLSSupported(true)
-            .withCurrentClientProviderSuccess()
             .withGetE2EICertificateUseCaseResult(
                 GetMLSClientIdentityResult.Success(getMLSClientIdentityWithE2EI(CLIENT_ID_USER1, MLSClientE2EIStatus.EXPIRED))
             )
@@ -216,9 +198,6 @@ class ObserveE2EIRequiredUseCaseTest {
         )
         val (_, useCase) = Arrangement()
             .withMLSE2EISetting(setting)
-            .withE2EINotificationTime(DateTimeUtil.currentInstant())
-            .withIsMLSSupported(true)
-            .withCurrentClientProviderSuccess()
             .withGetE2EICertificateUseCaseResult(GetMLSClientIdentityResult.Failure.IdentityNotFound)
             .arrange()
 
@@ -235,9 +214,6 @@ class ObserveE2EIRequiredUseCaseTest {
         )
         val (_, useCase) = Arrangement(TestKaliumDispatcher.io)
             .withMLSE2EISetting(setting)
-            .withE2EINotificationTime(DateTimeUtil.currentInstant())
-            .withIsMLSSupported(true)
-            .withCurrentClientProviderSuccess()
             .withGetE2EICertificateUseCaseResult(
                 GetMLSClientIdentityResult.Success(getMLSClientIdentityWithE2EI(CLIENT_ID_USER1))
             )
@@ -257,9 +233,6 @@ class ObserveE2EIRequiredUseCaseTest {
         )
         val (_, useCase) = Arrangement()
             .withMLSE2EISetting(setting)
-            .withE2EINotificationTime(DateTimeUtil.currentInstant())
-            .withIsMLSSupported(true)
-            .withCurrentClientProviderSuccess()
             .withGetE2EICertificateUseCaseResult(
                 GetMLSClientIdentityResult.Success(getMLSClientIdentityWithE2EI(CLIENT_ID_USER1, MLSClientE2EIStatus.REVOKED))
             )
@@ -281,11 +254,17 @@ class ObserveE2EIRequiredUseCaseTest {
         private var observeMLSEnabledUseCase: ObserveE2EIRequiredUseCase =
             ObserveE2EIRequiredUseCaseImpl(userConfigRepository, featureSupport, e2eiCertificate, currentClientIdProvider, testDispatcher)
 
+        init {
+            withE2EINotificationTime(DateTimeUtil.currentInstant())
+            withIsMLSSupported(true)
+            everySuspend { currentClientIdProvider() } returns Either.Right(TestClient.CLIENT_ID)
+        }
+
         fun withMLSE2EISetting(setting: E2EISettings) = apply {
             every { userConfigRepository.observeE2EISettings() } returns flowOf(Either.Right(setting))
         }
 
-        suspend fun withE2EINotificationTime(instant: Instant) = apply {
+        fun withE2EINotificationTime(instant: Instant) = apply {
             everySuspend { userConfigRepository.observeE2EINotificationTime() } returns flowOf(Either.Right(instant))
         }
 
@@ -293,12 +272,6 @@ class ObserveE2EIRequiredUseCaseTest {
             every {
                 featureSupport.isMLSSupported
             } returns supported
-        }
-
-        suspend fun withCurrentClientProviderSuccess(clientId: ClientId = TestClient.CLIENT_ID) = apply {
-            everySuspend {
-                currentClientIdProvider.invoke()
-            } returns Either.Right(clientId)
         }
 
         suspend fun withGetE2EICertificateUseCaseResult(result: GetMLSClientIdentityResult) = apply {

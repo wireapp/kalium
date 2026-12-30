@@ -58,7 +58,7 @@ class ToggleReactionUseCaseTest {
     //       So ReactionRepository is mocked manually
 
     @Test
-    fun givenReactionWasPreviouslyAdded_whenTogglingReaction_thenShouldRemoveItFromRepository() = runTest {
+    fun givenReactionWasPreviouslyAdded_whenTogglingReaction_thenShouldDeleteItAndSendTheRemainingReactions() = runTest {
         val emojiReaction = "🫡"
 
         var deleteCallCount = 0
@@ -85,30 +85,11 @@ class ToggleReactionUseCaseTest {
             }
         }
 
-        val (_, toggleReactionUseCase) = Arrangement(testKaliumDispatcher).arrange(reactionRepository)
-
-        toggleReactionUseCase(TEST_CONVERSATION_ID, TEST_MESSAGE_ID, emojiReaction)
-
-        assertEquals(1, deleteCallCount)
-    }
-
-    @Test
-    fun givenReactionWasPreviouslyAdded_whenTogglingReaction_thenShouldSendAMessageWithRemovedReaction() = runTest {
-        val emojiReaction = "🫡"
-
-        val reactionRepository = object : ReactionRepositoryStub() {
-            override suspend fun getSelfUserReactionsForMessage(
-                originalMessageId: String,
-                conversationId: ConversationId
-            ): Either<StorageFailure, UserReactions> {
-                return Either.Right(setOf(emojiReaction))
-            }
-        }
-
         val (arrangement, toggleReactionUseCase) = Arrangement(testKaliumDispatcher).arrange(reactionRepository)
 
         toggleReactionUseCase(TEST_CONVERSATION_ID, TEST_MESSAGE_ID, emojiReaction)
 
+        assertEquals(1, deleteCallCount)
         verifySuspend {
             arrangement.messageSender.sendMessage(
                 message = matches {
@@ -121,7 +102,7 @@ class ToggleReactionUseCaseTest {
     }
 
     @Test
-    fun givenReactionWasNotPresent_whenTogglingReaction_thenShouldRemoveItFromRepository() = runTest {
+    fun givenReactionWasNotPresent_whenTogglingReaction_thenShouldPersistItAndSendTheReaction() = runTest {
         val emojiReaction = "🫡"
 
         var persistCallCount = 0
@@ -149,37 +130,19 @@ class ToggleReactionUseCaseTest {
             }
         }
 
-        val (_, toggleReactionUseCase) = Arrangement(testKaliumDispatcher).arrange(reactionRepository)
-
-        toggleReactionUseCase(TEST_CONVERSATION_ID, TEST_MESSAGE_ID, emojiReaction)
-
-        assertEquals(1, persistCallCount)
-    }
-
-    @Test
-    fun givenReactionWasNotPresent_whenTogglingReaction_thenShouldSendAMessageWithRemovedReaction() = runTest {
-        val emojiReaction = "🫡"
-
-        val reactionRepository = object : ReactionRepositoryStub() {
-            override suspend fun getSelfUserReactionsForMessage(
-                originalMessageId: String,
-                conversationId: ConversationId
-            ): Either<StorageFailure, UserReactions> {
-                return Either.Right(emptySet())
-            }
-        }
-
         val (arrangement, toggleReactionUseCase) = Arrangement(testKaliumDispatcher).arrange(reactionRepository)
 
         toggleReactionUseCase(TEST_CONVERSATION_ID, TEST_MESSAGE_ID, emojiReaction)
 
+        assertEquals(1, persistCallCount)
         verifySuspend {
-            arrangement.messageSender.sendMessage(matches {
-                val content = it.content as MessageContent.Reaction
-                content.emojiSet.size == 1 &&
-                        content.emojiSet.first() == emojiReaction &&
-                        content.messageId == TEST_MESSAGE_ID
-            }, any())
+            arrangement.messageSender.sendMessage(
+                message = matches {
+                    val content = it.content as MessageContent.Reaction
+                    content.emojiSet == setOf(emojiReaction) && content.messageId == TEST_MESSAGE_ID
+                },
+                messageTarget = any()
+            )
         }
     }
 

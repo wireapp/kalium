@@ -77,7 +77,7 @@ class StaleEpochVerifierTest {
     }
 
     @Test
-    fun givenMLSConversation_whenHandlingStaleEpoch_thenShouldFetchConversationAgain() = runTest {
+    fun givenEpochIsLatest_whenHandlingStaleEpoch_thenShouldFetchConversationAgainAndNotRejoin() = runTest {
         val (arrangement, staleEpochHandler) = arrange {
             withLocalGroupEpoch(Either.Right(REMOTE_EPOCH))
             withFetchConversationResponse(Either.Right(MLS_CONVERSATION_RESPONSE))
@@ -92,29 +92,13 @@ class StaleEpochVerifierTest {
                 ConversationSyncReason.Other
             )
         }
-    }
-
-    @Test
-    fun givenEpochIsLatest_whenHandlingStaleEpoch_thenShouldNotRejoinTheConversation() = runTest {
-        val (arrangement, staleEpochHandler) = arrange {
-            withLocalGroupEpoch(Either.Right(REMOTE_EPOCH))
-            withFetchConversationResponse(Either.Right(MLS_CONVERSATION_RESPONSE))
-        }
-
-        staleEpochHandler.verifyEpoch(arrangement.transactionContext, CONVERSATION_ID).shouldSucceed()
-
         verifySuspend(VerifyMode.not) {
-            arrangement.joinExistingMLSConversationUseCase.invoke(
-                arrangement.transactionContext,
-                CONVERSATION_ID,
-                null,
-                true
-            )
+            arrangement.joinExistingMLSConversationUseCase.invoke(mokkeryAny(), mokkeryAny(), mokkeryAny(), mokkeryAny())
         }
     }
 
     @Test
-    fun givenStaleEpoch_whenHandlingStaleEpoch_thenShouldRejoinTheConversation() = runTest {
+    fun givenStaleEpoch_whenHandlingStaleEpoch_thenShouldRejoinAndInsertLostCommitSystemMessage() = runTest {
         val (arrangement, staleEpochHandler) = arrange {
             withLocalGroupEpoch(Either.Right(REMOTE_EPOCH - 1UL))
             withFetchConversationResponse(Either.Right(MLS_CONVERSATION_RESPONSE))
@@ -131,6 +115,9 @@ class StaleEpochVerifierTest {
                 mokkeryAny(),
                 mokkeryAny()
             )
+        }
+        verifySuspend(VerifyMode.exactly(1)) {
+            arrangement.systemMessageInserter.insertLostCommitSystemMessage(CONVERSATION_ID, mokkeryAny(), mokkeryAny(), mokkeryAny())
         }
     }
 
@@ -150,23 +137,7 @@ class StaleEpochVerifierTest {
     }
 
     @Test
-    fun givenConversationIsRejoined_whenHandlingStaleEpoch_thenShouldInsertLostCommitSystemMessage() = runTest {
-        val (arrangement, staleEpochHandler) = arrange {
-            withLocalGroupEpoch(Either.Right(REMOTE_EPOCH - 1UL))
-            withFetchConversationResponse(Either.Right(MLS_CONVERSATION_RESPONSE))
-            withJoinExistingMLSConversationUseCaseReturning(Either.Right(Unit))
-            withInsertLostCommitSystemMessage(Either.Right(Unit))
-        }
-
-        staleEpochHandler.verifyEpoch(arrangement.transactionContext, CONVERSATION_ID).shouldSucceed()
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.systemMessageInserter.insertLostCommitSystemMessage(CONVERSATION_ID, mokkeryAny(), mokkeryAny(), mokkeryAny())
-        }
-    }
-
-    @Test
-    fun givenSubconversationIdAndValidEpoch_WhenVerified_ThenShouldSucceed() = runTest {
+    fun givenSubconversationIdAndValidEpoch_WhenVerified_ThenShouldSucceedWithoutFetchingTheConversation() = runTest {
         val subConversationId = SubconversationId("subconversation-id")
         val (arrangement, staleEpochHandler) = arrange {
             withFetchRemoteSubConversationDetails(CONVERSATION_ID, subConversationId, Either.Right(TestSubConversationDetails))
@@ -186,6 +157,10 @@ class StaleEpochVerifierTest {
                 mokkeryAny(),
                 TestSubConversationDetails.groupId
             )
+        }
+
+        verifySuspend(VerifyMode.not) {
+            arrangement.fetchConversationUseCase.invoke(mokkeryAny(), mokkeryAny(), mokkeryAny())
         }
     }
 
@@ -262,27 +237,6 @@ class StaleEpochVerifierTest {
             arrangement.mlsConversationRepository.joinGroupByExternalCommit(
                 mokkeryAny(), TestSubConversationDetails.groupId, TestGroupInfo
             )
-        }
-    }
-
-    @Test
-    fun givenSubconversationId_WhenVerified_ThenShouldNotCallFetchConversation() = runTest {
-        val subConversationId = SubconversationId("subconversation-id")
-        val (arrangement, staleEpochHandler) = arrange {
-            withFetchRemoteSubConversationDetails(CONVERSATION_ID, subConversationId, Either.Right(TestSubConversationDetails))
-            withLocalGroupEpoch(Either.Right(TestSubConversationDetails.epoch))
-        }
-
-        val result = staleEpochHandler.verifyEpoch(arrangement.transactionContext, CONVERSATION_ID, subConversationId, null)
-
-        result.shouldSucceed()
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.subconversationRepository.fetchRemoteSubConversationDetails(CONVERSATION_ID, subConversationId)
-        }
-
-        verifySuspend(VerifyMode.not) {
-            arrangement.fetchConversationUseCase.invoke(mokkeryAny(), mokkeryAny(), mokkeryAny())
         }
     }
 

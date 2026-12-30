@@ -68,213 +68,118 @@ class GroupConversationCreatorTest {
 
     @Test
     fun givenSyncFails_whenCreatingGroupConversation_thenShouldReturnSyncFailure() = runTest {
-        val name = "Conv Name"
-        val creatorClientId = ClientId("ClientId")
-        val members = listOf(TestUser.USER_ID, TestUser.OTHER.id)
-        val conversationOptions = CreateConversationParam(protocol = CreateConversationParam.Protocol.MLS, creatorClientId = creatorClientId)
-
         val (_, createGroupConversation) = Arrangement()
             .withWaitingForSyncFailing()
-            .withUpdateConversationModifiedDateSucceeding()
-            .withCurrentClientIdReturning(creatorClientId)
-            .withCreateGroupConversationReturning(MockConversation.group(teamId = TestTeam.TEAM_ID))
             .arrange()
 
-        val result = createGroupConversation(name, members, conversationOptions)
+        val result = createGroupConversation(NAME, MEMBERS, MLS_OPTIONS)
 
         assertIs<ConversationCreationResult.SyncFailure>(result)
     }
 
     @Test
     fun givenInvalidPermission_whenCreatingGroupConversation_thenShouldReturnForbiddenFailure() = runTest {
-        val name = "Conv Name"
-        val creatorClientId = ClientId("ClientId")
-        val members = listOf(TestUser.USER_ID, TestUser.OTHER.id)
-        val conversationOptions = CreateConversationParam(protocol = CreateConversationParam.Protocol.MLS, creatorClientId = creatorClientId)
-
         val (_, createGroupConversation) = Arrangement()
             .withForbiddenFailure()
-            .withUpdateConversationModifiedDateSucceeding()
-            .withCurrentClientIdReturning(creatorClientId)
-            .withCreateGroupConversationReturning(MockConversation.group(teamId = TestTeam.TEAM_ID))
             .arrange()
 
-        val result = createGroupConversation(name, members, conversationOptions)
+        val result = createGroupConversation(NAME, MEMBERS, MLS_OPTIONS)
 
         assertIs<ConversationCreationResult.Forbidden>(result)
     }
 
     @Test
     fun givenParametersAndEverythingSucceeds_whenCreatingGroupConversation_thenShouldReturnSuccessWithCreatedConversation() = runTest {
-        val name = "Conv Name"
-        val creatorClientId = ClientId("ClientId")
-        val members = listOf(TestUser.USER_ID, TestUser.OTHER.id)
-        val conversationOptions = CreateConversationParam(protocol = CreateConversationParam.Protocol.MLS, creatorClientId = creatorClientId)
-
         val createdConversation = MockConversation.group(teamId = TestTeam.TEAM_ID)
-        val (_, createGroupConversation) = Arrangement()
+        val (arrangement, createGroupConversation) = Arrangement()
             .withWaitingForSyncSucceeding()
             .withUpdateConversationModifiedDateSucceeding()
-            .withCurrentClientIdReturning(creatorClientId)
+            .withCurrentClientIdReturning(CREATOR_CLIENT_ID)
             .withCreateGroupConversationReturning(createdConversation)
             .withPersistingReadReceiptsSystemMessage()
             .arrange()
 
-        val result = createGroupConversation(name, members, conversationOptions)
+        val result = createGroupConversation(NAME, MEMBERS, MLS_OPTIONS)
 
         assertIs<ConversationCreationResult.Success>(result)
         assertEquals(createdConversation, result.conversation)
-    }
-
-    @Test
-    fun givenNameMembersAndOptions_whenCreatingGroupConversation_thenRepositoryCreateGroupShouldBeCalled() = runTest {
-        val name = "Conv Name"
-        val creatorClientId = ClientId("ClientId")
-        val members = listOf(TestUser.USER_ID, TestUser.OTHER.id)
-        val conversationOptions = CreateConversationParam(protocol = CreateConversationParam.Protocol.MLS, creatorClientId = creatorClientId)
-
-        val (arrangement, createGroupConversation) = Arrangement()
-            .withWaitingForSyncSucceeding()
-            .withUpdateConversationModifiedDateSucceeding()
-            .withCurrentClientIdReturning(creatorClientId)
-            .withCreateGroupConversationReturning(MockConversation.group(teamId = TestTeam.TEAM_ID))
-            .withPersistingReadReceiptsSystemMessage()
-            .arrange()
-
-        createGroupConversation(name, members, conversationOptions)
-
         verifySuspend(VerifyMode.exactly(1)) {
             arrangement.refreshUsersWithoutMetadata.invoke()
         }
-
         verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.conversationGroupRepository.createGroupConversationWithPendingResult(
-                name,
-                members,
-                conversationOptions
-            )
+            arrangement.conversationGroupRepository.createGroupConversationWithPendingResult(NAME, MEMBERS, MLS_OPTIONS)
         }
-    }
-
-    @Test
-    fun givenSyncSucceedsAndCreationFails_whenCreatingGroupConversation_thenShouldReturnUnknownWithRootCause() = runTest {
-        val name = "Conv Name"
-        val creatorClientId = ClientId("ClientId")
-        val members = listOf(TestUser.USER_ID, TestUser.OTHER.id)
-        val conversationOptions = CreateConversationParam(protocol = CreateConversationParam.Protocol.MLS, creatorClientId = creatorClientId)
-
-        val rootCause = StorageFailure.DataNotFound
-        val (_, createGroupConversation) = Arrangement()
-            .withWaitingForSyncSucceeding()
-            .withUpdateConversationModifiedDateSucceeding()
-            .withCurrentClientIdReturning(creatorClientId)
-            .withCreateGroupConversationFailingWith(rootCause)
-            .arrange()
-
-        val result = createGroupConversation(name, members, conversationOptions)
-
-        assertIs<ConversationCreationResult.UnknownFailure>(result)
-        assertEquals(rootCause, result.cause)
-    }
-
-    @Test
-    fun givenInitialCreationFailsWithBackendConflict_whenCreatingGroupConversation_thenReturnsBackendConflict() = runTest {
-        val domains = listOf("backend-a.example", "backend-b.example")
-        val (arrangement, createGroupConversation) = Arrangement()
-            .withWaitingForSyncSucceeding()
-            .withCurrentClientIdReturning(ClientId("client-id"))
-            .withMarkingConversationDeletedLocallySucceeding()
-            .withCreateGroupConversationFailingWith(
-                MLSFailure.FederatedBackendConflict(domains),
-                MockConversation.ID,
-            )
-            .arrange()
-
-        val result = createGroupConversation(
-            "Conversation name",
-            listOf(TestUser.USER_ID, TestUser.OTHER_USER_ID),
-            CreateConversationParam(protocol = CreateConversationParam.Protocol.MLS)
-        )
-
-        val conflict = assertIs<ConversationCreationResult.BackendConflictFailure>(result)
-        assertEquals(domains, conflict.domains)
-        assertNull(conflict.conversationId)
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.conversationRepository.setConversationDeletedLocally(MockConversation.ID, true)
-            arrangement.pendingActionsRepository.acknowledgePendingMLSGroupJoins(listOf(MockConversation.ID))
-        }
-    }
-
-    @Test
-    fun givenInitialBackendConflictAndCleanupFails_whenCreatingGroupConversation_thenReturnsCleanupFallbackId() = runTest {
-        val domains = listOf("backend-a.example", "backend-b.example")
-        val (arrangement, createGroupConversation) = Arrangement()
-            .withWaitingForSyncSucceeding()
-            .withCurrentClientIdReturning(ClientId("client-id"))
-            .withMarkingConversationDeletedLocallyFailing()
-            .withCreateGroupConversationFailingWith(
-                MLSFailure.FederatedBackendConflict(domains),
-                MockConversation.ID,
-            )
-            .arrange()
-
-        val result = createGroupConversation(
-            "Conversation name",
-            listOf(TestUser.USER_ID, TestUser.OTHER_USER_ID),
-            CreateConversationParam(protocol = CreateConversationParam.Protocol.MLS)
-        )
-
-        val conflict = assertIs<ConversationCreationResult.BackendConflictFailure>(result)
-        assertEquals(domains, conflict.domains)
-        assertEquals(MockConversation.ID, conflict.conversationId)
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.conversationRepository.setConversationDeletedLocally(MockConversation.ID, true)
-            arrangement.pendingActionsRepository.acknowledgePendingMLSGroupJoins(listOf(MockConversation.ID))
-        }
-    }
-
-    @Test
-    fun givenNameMembersAndOptions_whenCreatingGroupConversation_thenConversationModifiedDateIsUpdated() = runTest {
-        val name = "Conv Name"
-        val creatorClientId = ClientId("ClientId")
-        val members = listOf(TestUser.USER_ID, TestUser.OTHER.id)
-        val conversationOptions = CreateConversationParam(protocol = CreateConversationParam.Protocol.MLS, creatorClientId = creatorClientId)
-
-        val (arrangement, createGroupConversation) = Arrangement()
-            .withWaitingForSyncSucceeding()
-            .withUpdateConversationModifiedDateSucceeding()
-            .withCurrentClientIdReturning(creatorClientId)
-            .withCreateGroupConversationReturning(MockConversation.group(teamId = TestTeam.TEAM_ID))
-            .withPersistingReadReceiptsSystemMessage()
-            .arrange()
-
-        createGroupConversation(name, members, conversationOptions)
-
         verifySuspend(VerifyMode.exactly(1)) {
             arrangement.conversationRepository.updateConversationModifiedDate(any(), matches { it.wasInTheLastSecond })
         }
     }
 
     @Test
+    fun givenSyncSucceedsAndCreationFails_whenCreatingGroupConversation_thenShouldReturnUnknownWithRootCause() = runTest {
+        val rootCause = StorageFailure.DataNotFound
+        val (_, createGroupConversation) = Arrangement()
+            .withWaitingForSyncSucceeding()
+            .withUpdateConversationModifiedDateSucceeding()
+            .withCurrentClientIdReturning(CREATOR_CLIENT_ID)
+            .withCreateGroupConversationFailingWith(rootCause)
+            .arrange()
+
+        val result = createGroupConversation(NAME, MEMBERS, MLS_OPTIONS)
+
+        assertIs<ConversationCreationResult.UnknownFailure>(result)
+        assertEquals(rootCause, result.cause)
+    }
+
+    @Test
+    fun givenInitialCreationFailsWithBackendConflict_whenCreatingGroupConversation_thenReturnsIdOnlyIfCleanupFails() = runTest {
+        val domains = listOf("backend-a.example", "backend-b.example")
+        listOf(
+            Either.Right(Unit) to null,
+            Either.Left(StorageFailure.DataNotFound) to MockConversation.ID
+        ).forEach { (cleanupResult, expectedConversationId) ->
+            val (arrangement, createGroupConversation) = Arrangement()
+                .withWaitingForSyncSucceeding()
+                .withCurrentClientIdReturning(ClientId("client-id"))
+                .withMarkingConversationDeletedLocallyReturning(cleanupResult)
+                .withCreateGroupConversationFailingWith(
+                    MLSFailure.FederatedBackendConflict(domains),
+                    MockConversation.ID,
+                )
+                .arrange()
+
+            val result = createGroupConversation(
+                "Conversation name",
+                listOf(TestUser.USER_ID, TestUser.OTHER_USER_ID),
+                CreateConversationParam(protocol = CreateConversationParam.Protocol.MLS)
+            )
+
+            val conflict = assertIs<ConversationCreationResult.BackendConflictFailure>(result, "cleanup: $cleanupResult")
+            assertEquals(domains, conflict.domains, "cleanup: $cleanupResult")
+            assertEquals(expectedConversationId, conflict.conversationId, "cleanup: $cleanupResult")
+            verifySuspend(VerifyMode.exactly(1)) {
+                arrangement.conversationRepository.setConversationDeletedLocally(MockConversation.ID, true)
+                arrangement.pendingActionsRepository.acknowledgePendingMLSGroupJoins(listOf(MockConversation.ID))
+            }
+        }
+    }
+
+    @Test
     fun givenNameMembersAndOptions_whenCreatingGroupConversation_thenPersistSystemMessageForReceiptMode() = runTest {
-        val name = "Conv Name"
-        val creatorClientId = ClientId("ClientId")
-        val members = listOf(TestUser.USER_ID, TestUser.OTHER.id)
         val conversationOptions = CreateConversationParam(
             protocol = CreateConversationParam.Protocol.PROTEUS,
-            creatorClientId = creatorClientId,
+            creatorClientId = CREATOR_CLIENT_ID,
             readReceiptsEnabled = true
         )
 
         val (arrangement, createGroupConversation) = Arrangement()
             .withWaitingForSyncSucceeding()
             .withUpdateConversationModifiedDateSucceeding()
-            .withCurrentClientIdReturning(creatorClientId)
+            .withCurrentClientIdReturning(CREATOR_CLIENT_ID)
             .withCreateGroupConversationReturning(MockConversation.group(teamId = TestTeam.TEAM_ID))
             .withPersistingReadReceiptsSystemMessage()
             .arrange()
 
-        createGroupConversation(name, members, conversationOptions)
+        createGroupConversation(NAME, MEMBERS, conversationOptions)
 
         verifySuspend(VerifyMode.exactly(1)) {
             arrangement.newGroupConversationSystemMessagesCreator.conversationReadReceiptStatus(any<Conversation>())
@@ -310,12 +215,7 @@ class GroupConversationCreatorTest {
 
     @Test
     fun givenPendingMLSGroup_whenRetryingCreation_thenExistingConversationIsEstablished() = runTest {
-        val conversation = MockConversation.group(
-            teamId = TestTeam.TEAM_ID,
-            protocolInfo = MockConversation.MLS_PROTOCOL_INFO.copy(
-                groupState = Conversation.ProtocolInfo.MLSCapable.GroupState.PENDING_CREATION
-            ),
-        )
+        val conversation = PENDING_CONVERSATION
         val establishedConversation = conversation.copy(
             protocol = (conversation.protocol as Conversation.ProtocolInfo.MLS).copy(
                 groupState = Conversation.ProtocolInfo.MLSCapable.GroupState.ESTABLISHED
@@ -342,12 +242,7 @@ class GroupConversationCreatorTest {
 
     @Test
     fun givenJoinReturnsSuccessButConversationIsStillPending_whenRetryingCreation_thenRecoveryRemainsQueued() = runTest {
-        val conversation = MockConversation.group(
-            teamId = TestTeam.TEAM_ID,
-            protocolInfo = MockConversation.MLS_PROTOCOL_INFO.copy(
-                groupState = Conversation.ProtocolInfo.MLSCapable.GroupState.PENDING_CREATION
-            ),
-        )
+        val conversation = PENDING_CONVERSATION
         val (arrangement, createGroupConversation) = Arrangement()
             .withWaitingForSyncSucceeding()
             .withConversationReturning(conversation)
@@ -365,12 +260,7 @@ class GroupConversationCreatorTest {
 
     @Test
     fun givenJoinFailsWithBackendConflict_whenRetryingCreation_thenReturnsConflictAndAcknowledgesPendingAction() = runTest {
-        val conversation = MockConversation.group(
-            teamId = TestTeam.TEAM_ID,
-            protocolInfo = MockConversation.MLS_PROTOCOL_INFO.copy(
-                groupState = Conversation.ProtocolInfo.MLSCapable.GroupState.PENDING_CREATION
-            ),
-        )
+        val conversation = PENDING_CONVERSATION
         val domains = listOf("backend-a.example", "backend-b.example")
         val (arrangement, createGroupConversation) = Arrangement()
             .withWaitingForSyncSucceeding()
@@ -393,12 +283,7 @@ class GroupConversationCreatorTest {
 
     @Test
     fun givenRetryConflictAndCleanupFails_whenRetryingCreation_thenReturnsCleanupFallbackId() = runTest {
-        val conversation = MockConversation.group(
-            teamId = TestTeam.TEAM_ID,
-            protocolInfo = MockConversation.MLS_PROTOCOL_INFO.copy(
-                groupState = Conversation.ProtocolInfo.MLSCapable.GroupState.PENDING_CREATION
-            ),
-        )
+        val conversation = PENDING_CONVERSATION
         val domains = listOf("backend-a.example", "backend-b.example")
         val (arrangement, createGroupConversation) = Arrangement()
             .withWaitingForSyncSucceeding()
@@ -443,12 +328,7 @@ class GroupConversationCreatorTest {
 
     @Test
     fun givenRetryConflictAndAcknowledgementFails_whenRetrying_thenReturnsCleanupFallbackId() = runTest {
-        val conversation = MockConversation.group(
-            teamId = TestTeam.TEAM_ID,
-            protocolInfo = MockConversation.MLS_PROTOCOL_INFO.copy(
-                groupState = Conversation.ProtocolInfo.MLSCapable.GroupState.PENDING_CREATION
-            ),
-        )
+        val conversation = PENDING_CONVERSATION
         val domains = listOf("backend-a.example", "backend-b.example")
         val (_, createGroupConversation) = Arrangement()
             .withWaitingForSyncSucceeding()
@@ -628,16 +508,16 @@ class GroupConversationCreatorTest {
             } returns Either.Right(Unit)
         }
 
-        suspend fun withMarkingConversationDeletedLocallySucceeding() = apply {
-            everySuspend {
-                conversationRepository.setConversationDeletedLocally(any(), true)
-            } returns Either.Right(Unit)
-        }
+        suspend fun withMarkingConversationDeletedLocallySucceeding() =
+            withMarkingConversationDeletedLocallyReturning(Either.Right(Unit))
 
-        suspend fun withMarkingConversationDeletedLocallyFailing() = apply {
+        suspend fun withMarkingConversationDeletedLocallyFailing() =
+            withMarkingConversationDeletedLocallyReturning(Either.Left(StorageFailure.DataNotFound))
+
+        suspend fun withMarkingConversationDeletedLocallyReturning(result: Either<StorageFailure, Unit>) = apply {
             everySuspend {
                 conversationRepository.setConversationDeletedLocally(any(), true)
-            } returns Either.Left(StorageFailure.DataNotFound)
+            } returns result
         }
 
         suspend fun withAcknowledgementThrowing(failure: Exception) = apply {
@@ -655,4 +535,19 @@ class GroupConversationCreatorTest {
         fun arrange() = this to createGroupConversation
     }
 
+    private companion object {
+        const val NAME = "Conv Name"
+        val CREATOR_CLIENT_ID = ClientId("ClientId")
+        val MEMBERS = listOf(TestUser.USER_ID, TestUser.OTHER.id)
+        val MLS_OPTIONS = CreateConversationParam(
+            protocol = CreateConversationParam.Protocol.MLS,
+            creatorClientId = CREATOR_CLIENT_ID
+        )
+        val PENDING_CONVERSATION = MockConversation.group(
+            teamId = TestTeam.TEAM_ID,
+            protocolInfo = MockConversation.MLS_PROTOCOL_INFO.copy(
+                groupState = Conversation.ProtocolInfo.MLSCapable.GroupState.PENDING_CREATION
+            ),
+        )
+    }
 }

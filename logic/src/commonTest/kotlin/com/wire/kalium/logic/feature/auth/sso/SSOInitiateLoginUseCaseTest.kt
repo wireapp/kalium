@@ -18,6 +18,7 @@
 
 package com.wire.kalium.logic.feature.auth.sso
 
+import com.wire.kalium.common.error.NetworkFailure
 import com.wire.kalium.logic.data.auth.login.SSOLoginRepository
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.logic.test_util.serverMiscommunicationFailure
@@ -34,7 +35,6 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertIs
 
 class SSOInitiateLoginUseCaseTest {
 
@@ -66,45 +66,22 @@ class SSOInitiateLoginUseCaseTest {
         }
 
     @Test
-    fun givenApiReturnsInvalidCode_whenInitiating_thenReturnInvalidCode() =
-        runTest {
-            every {
-                validateUUIDUseCase.invoke(TEST_CODE)
-            } returns ValidateSSOCodeResult.Valid(TEST_UUID)
-            everySuspend {
-                ssoLoginRepository.initiate(TEST_UUID)
-            } returns Either.Left(serverMiscommunicationFailure(code = HttpStatusCode.NotFound.value))
-            val result = ssoInitiateLoginUseCase(SSOInitiateLoginUseCase.Param.WithoutRedirect(TEST_CODE))
-            assertEquals(result, SSOInitiateLoginResult.Failure.InvalidCode)
-        }
+    fun givenApiReturnsInvalidCode_whenInitiating_thenReturnInvalidCode() = runTest {
+        val failure = serverMiscommunicationFailure(code = HttpStatusCode.NotFound.value)
+        assertEquals(SSOInitiateLoginResult.Failure.InvalidCode, initiateWithApiFailure(failure))
+    }
 
     @Test
-    fun givenApiReturnsInvalidRedirect_whenInitiating_thenReturnInvalidRedirect() =
-        runTest {
-            every {
-                validateUUIDUseCase.invoke(TEST_CODE)
-            } returns ValidateSSOCodeResult.Valid(TEST_UUID)
-            everySuspend {
-                ssoLoginRepository.initiate(TEST_UUID)
-            } returns Either.Left(serverMiscommunicationFailure(code = HttpStatusCode.BadRequest.value))
-            val result = ssoInitiateLoginUseCase(SSOInitiateLoginUseCase.Param.WithoutRedirect(TEST_CODE))
-            assertEquals(result, SSOInitiateLoginResult.Failure.InvalidRedirect)
-        }
+    fun givenApiReturnsInvalidRedirect_whenInitiating_thenReturnInvalidRedirect() = runTest {
+        val failure = serverMiscommunicationFailure(code = HttpStatusCode.BadRequest.value)
+        assertEquals(SSOInitiateLoginResult.Failure.InvalidRedirect, initiateWithApiFailure(failure))
+    }
 
     @Test
-    fun givenApiReturnsOtherError_whenInitiating_thenReturnGenericFailure() =
-        runTest {
-            val expected = serverMiscommunicationFailure(code = HttpStatusCode.Forbidden.value)
-            every {
-                validateUUIDUseCase.invoke(TEST_CODE)
-            } returns ValidateSSOCodeResult.Valid(TEST_UUID)
-            everySuspend {
-                ssoLoginRepository.initiate(TEST_UUID)
-            } returns Either.Left(expected)
-            val result = ssoInitiateLoginUseCase(SSOInitiateLoginUseCase.Param.WithoutRedirect(TEST_CODE))
-            assertIs<SSOInitiateLoginResult.Failure.Generic>(result)
-            assertEquals(expected, result.genericFailure)
-        }
+    fun givenApiReturnsOtherError_whenInitiating_thenReturnGenericFailure() = runTest {
+        val failure = serverMiscommunicationFailure(code = HttpStatusCode.Forbidden.value)
+        assertEquals(SSOInitiateLoginResult.Failure.Generic(failure), initiateWithApiFailure(failure))
+    }
 
     @Test
     fun givenApiReturnsSuccess_whenInitiatingWithoutRedirect_thenReturnSuccess() =
@@ -120,43 +97,35 @@ class SSOInitiateLoginUseCaseTest {
         }
 
     @Test
-    fun givenApiReturnsSuccess_whenInitiatingWitRedirect_thenReturnSuccess() =
-        runTest {
-            val expectedRedirects = SSORedirects(serverConfig.id)
-            every {
-                validateUUIDUseCase.invoke(TEST_CODE)
-            } returns ValidateSSOCodeResult.Valid(TEST_UUID)
-            everySuspend {
-                ssoLoginRepository.initiate(TEST_UUID, expectedRedirects.success, expectedRedirects.error)
-            } returns Either.Right(TEST_RESPONSE)
-
-            val result = ssoInitiateLoginUseCase(SSOInitiateLoginUseCase.Param.WithRedirect(TEST_CODE))
-
-            assertEquals(result, SSOInitiateLoginResult.Success(TEST_RESPONSE, TEST_UUID, serverConfig.id))
-        }
+    fun givenApiReturnsSuccess_whenInitiatingWitRedirect_thenReturnSuccess() = runTest {
+        testSuccessWithRedirect(SSOInitiateLoginUseCase.Param.WithRedirect(TEST_CODE), expectedCookieLabel = null)
+    }
 
     @Test
-    fun givenCookieLabel_whenInitiatingWithRedirect_thenPassCookieLabelToRepository() =
-        runTest {
-            val expectedRedirects = SSORedirects(serverConfig.id)
-            every {
-                validateUUIDUseCase.invoke(TEST_CODE)
-            } returns ValidateSSOCodeResult.Valid(TEST_UUID)
-            everySuspend {
-                ssoLoginRepository.initiate(
-                    TEST_UUID,
-                    expectedRedirects.success,
-                    expectedRedirects.error,
-                    TEST_COOKIE_LABEL
-                )
-            } returns Either.Right(TEST_RESPONSE)
+    fun givenCookieLabel_whenInitiatingWithRedirect_thenPassCookieLabelToRepository() = runTest {
+        testSuccessWithRedirect(
+            SSOInitiateLoginUseCase.Param.WithRedirect(TEST_CODE, TEST_COOKIE_LABEL),
+            expectedCookieLabel = TEST_COOKIE_LABEL
+        )
+    }
 
-            val result = ssoInitiateLoginUseCase(
-                SSOInitiateLoginUseCase.Param.WithRedirect(TEST_CODE, TEST_COOKIE_LABEL)
-            )
+    private suspend fun initiateWithApiFailure(failure: NetworkFailure): SSOInitiateLoginResult {
+        every { validateUUIDUseCase.invoke(TEST_CODE) } returns ValidateSSOCodeResult.Valid(TEST_UUID)
+        everySuspend { ssoLoginRepository.initiate(TEST_UUID) } returns Either.Left(failure)
+        return ssoInitiateLoginUseCase(SSOInitiateLoginUseCase.Param.WithoutRedirect(TEST_CODE))
+    }
 
-            assertEquals(result, SSOInitiateLoginResult.Success(TEST_RESPONSE, TEST_UUID, serverConfig.id))
-        }
+    private suspend fun testSuccessWithRedirect(param: SSOInitiateLoginUseCase.Param.WithRedirect, expectedCookieLabel: String?) {
+        val redirects = SSORedirects(serverConfig.id)
+        every { validateUUIDUseCase.invoke(TEST_CODE) } returns ValidateSSOCodeResult.Valid(TEST_UUID)
+        everySuspend {
+            ssoLoginRepository.initiate(TEST_UUID, redirects.success, redirects.error, expectedCookieLabel)
+        } returns Either.Right(TEST_RESPONSE)
+
+        val result = ssoInitiateLoginUseCase(param)
+
+        assertEquals(SSOInitiateLoginResult.Success(TEST_RESPONSE, TEST_UUID, serverConfig.id), result)
+    }
 
     private companion object {
         const val TEST_UUID = "fd994b20-b9af-11ec-ae36-00163e9b33ca"

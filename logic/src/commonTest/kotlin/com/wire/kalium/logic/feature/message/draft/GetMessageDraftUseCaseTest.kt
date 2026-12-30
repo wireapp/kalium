@@ -19,6 +19,7 @@ package com.wire.kalium.logic.feature.message.draft
 
 import com.wire.kalium.common.functional.right
 import com.wire.kalium.logic.data.id.QualifiedID
+import com.wire.kalium.logic.data.message.Message
 import com.wire.kalium.logic.data.message.MessageRepository
 import com.wire.kalium.logic.data.message.draft.MessageDraft
 import com.wire.kalium.logic.data.message.draft.MessageDraftRepository
@@ -34,8 +35,8 @@ import dev.mokkery.verify.VerifyMode
 import dev.mokkery.verifySuspend
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertNull
-import kotlin.test.assertTrue
 
 class GetMessageDraftUseCaseTest {
 
@@ -72,27 +73,16 @@ class GetMessageDraftUseCaseTest {
     }
 
     @Test
-    fun givenDraftIsEditRegular_whenUseCaseInvoked_thenCorrectValueReturned() = runTest(testDispatchers.io) {
-        val (_, useCase) = Arrangement()
-            .withRegularMessageEdit()
-            .withDraft(MessageDraft(
-                conversationId = CONVERSATION_ID,
-                text = "text",
-                editMessageId = "message_id",
-                quotedMessageId = null,
-                selectedMentionList = emptyList()
-            ))
-            .arrange()
-
-        val result = useCase(CONVERSATION_ID)
-
-        assertTrue(result?.isMultipartEdit == false)
-    }
+    fun givenDraftIsEditRegular_whenUseCaseInvoked_thenCorrectValueReturned() =
+        assertIsMultipartEdit(expected = false, editedMessage = TestMessage.TEXT_MESSAGE)
 
     @Test
-    fun givenDraftIsEditMultipart_whenUseCaseInvoked_thenCorrectValueReturned() = runTest(testDispatchers.io) {
+    fun givenDraftIsEditMultipart_whenUseCaseInvoked_thenCorrectValueReturned() =
+        assertIsMultipartEdit(expected = true, editedMessage = TestMessage.multipartMessage(emptyList()))
+
+    private fun assertIsMultipartEdit(expected: Boolean, editedMessage: Message) = runTest(testDispatchers.io) {
         val (_, useCase) = Arrangement()
-            .withMultipartMessageEdit()
+            .withEditedMessage(editedMessage)
             .withDraft(MessageDraft(
                 conversationId = CONVERSATION_ID,
                 text = "text",
@@ -104,7 +94,7 @@ class GetMessageDraftUseCaseTest {
 
         val result = useCase(CONVERSATION_ID)
 
-        assertTrue(result?.isMultipartEdit == true)
+        assertEquals(expected, result?.isMultipartEdit)
     }
 
     private inner class Arrangement {
@@ -124,16 +114,10 @@ class GetMessageDraftUseCaseTest {
             } returns draft
         }
 
-        suspend fun withRegularMessageEdit() = apply {
+        suspend fun withEditedMessage(message: Message) = apply {
             everySuspend {
                 messageRepository.getMessageById(any(), any())
-            } returns TestMessage.TEXT_MESSAGE.right()
-        }
-
-        suspend fun withMultipartMessageEdit() = apply {
-            everySuspend {
-                messageRepository.getMessageById(any(), any())
-            } returns TestMessage.multipartMessage(emptyList()).right()
+            } returns message.right()
         }
 
         fun arrange() = this to GetMessageDraftUseCaseImpl(

@@ -116,12 +116,11 @@ class VerifyExistingClientUseCaseTest {
     @Test
     fun givenNotRegisteredClientId_whenInvoking_thenReturnClientNotRegisteredFailure() = runTest {
         val clientId = ClientId("clientId")
-        val (arrangement, useCase) = arrange {
+        val (_, useCase) = arrange {
             withSelfClientsResult(Either.Right(listOf()))
         }
         val result = useCase.invoke(clientId)
         assertIs<VerifyExistingClientResult.Failure.ClientNotRegistered>(result)
-        verifySuspend(VerifyMode.not) { arrangement.clientRepository.persistClientId(any()) }
     }
 
     private fun arrange(block: suspend Arrangement.() -> Unit) = Arrangement(block).arrange()

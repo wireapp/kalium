@@ -31,41 +31,29 @@ import dev.mokkery.verifySuspend
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
-import kotlin.test.assertTrue
+import kotlin.test.assertEquals
 
 class ObserveReadReceiptsEnabledUseCaseTest {
 
     @Test
-    fun givenAReadReceiptsState_whenInvokingObserveReadReceiptsEnabled_thenShouldReturnsSuccessResult() = runTest {
-        val (arrangement, observeReadReceiptsEnabled) = Arrangement()
-            .withSuccessfulState()
-            .arrange()
-
-        val result = observeReadReceiptsEnabled()
-
-        result.test {
-            val item = awaitItem()
-            assertTrue(item)
-
-            verifySuspend(VerifyMode.exactly(1)) {
-                arrangement.userPropertyRepository.observeReadReceiptsStatus()
-            }
-
-            awaitComplete()
-        }
-    }
+    fun givenReadReceiptsEnabled_whenObserving_thenReturnTrue() =
+        assertReadReceiptsEnabled(expected = true, storedStatus = Either.Right(true))
 
     @Test
-    fun givenAReadReceiptsState_whenFailureInvokingObserveReadReceiptsEnabled_thenShouldReturnsTrueAndSuccessAsFallbackResult() = runTest {
+    fun givenReadReceiptsDisabled_whenObserving_thenReturnFalse() =
+        assertReadReceiptsEnabled(expected = false, storedStatus = Either.Right(false))
+
+    @Test
+    fun givenStorageFailure_whenObservingReadReceipts_thenFallBackToTrue() =
+        assertReadReceiptsEnabled(expected = true, storedStatus = Either.Left(StorageFailure.DataNotFound))
+
+    private fun assertReadReceiptsEnabled(expected: Boolean, storedStatus: Either<StorageFailure, Boolean>) = runTest {
         val (arrangement, observeReadReceiptsEnabled) = Arrangement()
-            .withFailureState()
+            .withReadReceiptsStatus(storedStatus)
             .arrange()
 
-        val result = observeReadReceiptsEnabled()
-
-        result.test {
-            val item = awaitItem()
-            assertTrue(item)
+        observeReadReceiptsEnabled().test {
+            assertEquals(expected, awaitItem())
 
             verifySuspend(VerifyMode.exactly(1)) {
                 arrangement.userPropertyRepository.observeReadReceiptsStatus()
@@ -81,20 +69,10 @@ class ObserveReadReceiptsEnabledUseCaseTest {
 
         val observeReadReceiptsEnabled = ObserveReadReceiptsEnabledUseCaseImpl(userPropertyRepository)
 
-        suspend fun withSuccessfulState(): Arrangement = apply {
+        suspend fun withReadReceiptsStatus(status: Either<StorageFailure, Boolean>) = apply {
             everySuspend {
                 userPropertyRepository.observeReadReceiptsStatus()
-            } returns flowOf(Either.Right(true))
-
-            return this
-        }
-
-        suspend fun withFailureState(): Arrangement = apply {
-            everySuspend {
-                userPropertyRepository.observeReadReceiptsStatus()
-            } returns flowOf(Either.Left(StorageFailure.DataNotFound))
-
-            return this
+            } returns flowOf(status)
         }
 
         fun arrange() = this to observeReadReceiptsEnabled

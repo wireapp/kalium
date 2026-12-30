@@ -43,7 +43,7 @@ import kotlin.test.assertEquals
 class FetchLegalHoldForSelfUserFromRemoteUseCaseTest {
 
     @Test
-    fun givenFetchLegalHoldParams_whenFetching_thenTheRepositoryShouldBeCalledWithCorrectParameters() = runTest {
+    fun givenFetchLegalHoldParams_whenFetching_thenTheRepositoryIsCalledWithThemAndSuccessIsReturned() = runTest {
         // given
         val selfTeamId = TeamId(TestTeam.TEAM.id)
         val (arrangement, useCase) = Arrangement()
@@ -51,27 +51,13 @@ class FetchLegalHoldForSelfUserFromRemoteUseCaseTest {
             .withFetchLegalHoldStatusResult(Either.Right(LegalHoldStatus.ENABLED))
             .arrange()
         // when
-        useCase.invoke()
-        // then
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.teamRepository.fetchLegalHoldStatus(selfTeamId)
-        }
-    }
-
-    @Test
-    fun givenASuccess_whenFetching_thenSuccessShouldBeReturned() = runTest {
-        // given
-        val status = LegalHoldStatus.ENABLED
-        val selfTeamId = TeamId(TestTeam.TEAM.id)
-        val (_, useCase) = Arrangement()
-            .withGetSelfTeamResult(Either.Right(selfTeamId))
-            .withFetchLegalHoldStatusResult(Either.Right(status))
-            .arrange()
-        // when
-        val result = useCase()
+        val result = useCase.invoke()
         // then
         result.shouldSucceed {
-            assertEquals(status, it)
+            assertEquals(LegalHoldStatus.ENABLED, it)
+        }
+        verifySuspend(VerifyMode.exactly(1)) {
+            arrangement.teamRepository.fetchLegalHoldStatus(selfTeamId)
         }
     }
 

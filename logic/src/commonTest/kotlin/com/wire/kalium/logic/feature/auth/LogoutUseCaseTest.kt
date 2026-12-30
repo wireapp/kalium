@@ -16,14 +16,10 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
 
-
 package com.wire.kalium.logic.feature.auth
 
-import com.wire.kalium.common.error.CoreFailure
-import com.wire.kalium.common.error.StorageFailure
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.logic.configuration.UserConfigRepository
-import com.wire.kalium.logic.data.auth.AccountInfo
 import com.wire.kalium.logic.data.call.Call
 import com.wire.kalium.logic.data.client.ClientRepository
 import com.wire.kalium.logic.data.id.ConversationId
@@ -33,7 +29,6 @@ import com.wire.kalium.logic.data.logout.LogoutRepository
 import com.wire.kalium.logic.data.notification.PushTokenRepository
 import com.wire.kalium.logic.data.session.SessionRepository
 import com.wire.kalium.logic.data.user.UserId
-import com.wire.kalium.logic.feature.UserSessionScope
 import com.wire.kalium.logic.feature.UserSessionScopeProvider
 import com.wire.kalium.logic.feature.call.usecase.EndCallUseCase
 import com.wire.kalium.logic.feature.call.usecase.ObserveEstablishedCallsUseCase
@@ -49,7 +44,6 @@ import dev.mokkery.verify.VerifyMode
 import dev.mokkery.matcher.any
 import dev.mokkery.everySuspend
 import dev.mokkery.verifySuspend
-import dev.mokkery.every
 import dev.mokkery.mock
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.CoroutineScope
@@ -68,19 +62,7 @@ class LogoutUseCaseTest {
     @Test
     fun givenAnyReason_whenLoggingOut_thenExecuteAllRequiredActions() = runTest {
         for (reason in LogoutReason.entries) {
-            val (arrangement, logoutUseCase) = Arrangement()
-                .withLogoutResult(Either.Right(Unit))
-                .withSessionLogoutResult(Either.Right(Unit))
-                .withAllValidSessionsResult(Either.Right(listOf(Arrangement.VALID_ACCOUNT_INFO)))
-                .withDeregisterTokenResult(DeregisterTokenUseCase.Result.Success)
-                .withClearCurrentClientIdResult(Either.Right(Unit))
-                .withClearRetainedClientIdResult(Either.Right(Unit))
-                .withClearHasRegisteredMLSClientResult(Either.Right(Unit))
-                .withClearHasConsumableNotifications(Either.Right(Unit))
-                .withUserSessionScopeGetResult(null)
-                .withFirebaseTokenUpdate()
-                .withNoOngoingCalls()
-                .arrange()
+            val (arrangement, logoutUseCase) = Arrangement().arrange()
 
             logoutUseCase.invoke(reason)
             arrangement.globalTestScope.advanceUntilIdle()
@@ -111,87 +93,28 @@ class LogoutUseCaseTest {
     }
 
     @Test
-    fun givenHardLogout_whenLoggingOut_thenExecuteAllRequiredActions() = runTest {
-        val reason = LogoutReason.SELF_HARD_LOGOUT
-        val (arrangement, logoutUseCase) = Arrangement()
-            .withLogoutResult(Either.Right(Unit))
-            .withSessionLogoutResult(Either.Right(Unit))
-            .withAllValidSessionsResult(Either.Right(listOf(Arrangement.VALID_ACCOUNT_INFO)))
-            .withDeregisterTokenResult(DeregisterTokenUseCase.Result.Success)
-            .withClearCurrentClientIdResult(Either.Right(Unit))
-            .withClearRetainedClientIdResult(Either.Right(Unit))
-            .withUserSessionScopeGetResult(null)
-            .withFirebaseTokenUpdate()
-            .withNoOngoingCalls()
-            .arrange()
+    fun givenReasonThatWipesAllData_whenLoggingOut_thenDeregisterBeforeLogoutAndWipeOnce() = runTest {
+        listOf(
+            LogoutReason.SELF_HARD_LOGOUT to KaliumConfigs(),
+            LogoutReason.REMOVED_CLIENT to KaliumConfigs(wipeOnDeviceRemoval = true),
+            LogoutReason.DELETED_ACCOUNT to KaliumConfigs(wipeOnDeviceRemoval = true)
+        ).forEach { (reason, configs) ->
+            val (arrangement, logoutUseCase) = Arrangement(kaliumConfigs = configs).arrange()
 
-        logoutUseCase.invoke(reason)
-        arrangement.globalTestScope.advanceUntilIdle()
+            logoutUseCase.invoke(reason)
+            arrangement.globalTestScope.advanceUntilIdle()
 
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.clearClientDataUseCase.invoke()
-        }
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.clearUserDataUseCase.invoke()
-        }
-    }
-
-    @Test
-    fun givenRemovedClient_whenLoggingOutWithWipeOnDeviceRemovalEnabled_thenExecuteAllRequiredActions() = runTest {
-        val reason = LogoutReason.REMOVED_CLIENT
-        val (arrangement, logoutUseCase) = Arrangement()
-            .withLogoutResult(Either.Right(Unit))
-            .withSessionLogoutResult(Either.Right(Unit))
-            .withAllValidSessionsResult(Either.Right(listOf(Arrangement.VALID_ACCOUNT_INFO)))
-            .withDeregisterTokenResult(DeregisterTokenUseCase.Result.Success)
-            .withClearCurrentClientIdResult(Either.Right(Unit))
-            .withClearRetainedClientIdResult(Either.Right(Unit))
-            .withUserSessionScopeGetResult(null)
-            .withFirebaseTokenUpdate()
-            .withKaliumConfigs { it.copy(wipeOnDeviceRemoval = true) }
-            .withNoOngoingCalls()
-            .arrange()
-
-        logoutUseCase.invoke(reason)
-        arrangement.globalTestScope.advanceUntilIdle()
-
-        verifySuspend(VerifyMode.order) {
-            arrangement.sessionRepository.logout(any(), reason)
-            arrangement.deregisterTokenUseCase.invoke()
-            arrangement.logoutRepository.logout()
-        }
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.clearClientDataUseCase.invoke()
-        }
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.clearUserDataUseCase.invoke()
-        }
-    }
-
-    @Test
-    fun givenDeletedAccount_whenLoggingOutWithWipeOnDeviceRemovalEnabled_thenExecuteAllRequiredActions() = runTest {
-        val reason = LogoutReason.DELETED_ACCOUNT
-        val (arrangement, logoutUseCase) = Arrangement()
-            .withLogoutResult(Either.Right(Unit))
-            .withSessionLogoutResult(Either.Right(Unit))
-            .withAllValidSessionsResult(Either.Right(listOf(Arrangement.VALID_ACCOUNT_INFO)))
-            .withDeregisterTokenResult(DeregisterTokenUseCase.Result.Success)
-            .withClearCurrentClientIdResult(Either.Right(Unit))
-            .withClearRetainedClientIdResult(Either.Right(Unit))
-            .withUserSessionScopeGetResult(null)
-            .withFirebaseTokenUpdate()
-            .withKaliumConfigs { it.copy(wipeOnDeviceRemoval = true) }
-            .withNoOngoingCalls()
-            .arrange()
-
-        logoutUseCase.invoke(reason)
-        arrangement.globalTestScope.advanceUntilIdle()
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.clearClientDataUseCase.invoke()
-        }
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.clearUserDataUseCase.invoke()
+            verifySuspend(VerifyMode.order) {
+                arrangement.sessionRepository.logout(any(), reason)
+                arrangement.deregisterTokenUseCase.invoke()
+                arrangement.logoutRepository.logout()
+            }
+            verifySuspend(VerifyMode.exactly(1)) {
+                arrangement.clearClientDataUseCase.invoke()
+            }
+            verifySuspend(VerifyMode.exactly(1)) {
+                arrangement.clearUserDataUseCase.invoke()
+            }
         }
     }
 
@@ -199,16 +122,7 @@ class LogoutUseCaseTest {
     fun givenSessionExpired_whenLoggingOutWithWipeOnInvalidCookieEnabled_thenExecuteAllRequiredActions() = runTest {
         val reason = LogoutReason.SESSION_EXPIRED
         val (arrangement, logoutUseCase) = Arrangement()
-            .withLogoutResult(Either.Right(Unit))
-            .withSessionLogoutResult(Either.Right(Unit))
-            .withAllValidSessionsResult(Either.Right(listOf(Arrangement.VALID_ACCOUNT_INFO)))
-            .withDeregisterTokenResult(DeregisterTokenUseCase.Result.Success)
-            .withClearCurrentClientIdResult(Either.Right(Unit))
-            .withClearRetainedClientIdResult(Either.Right(Unit))
-            .withUserSessionScopeGetResult(null)
-            .withFirebaseTokenUpdate()
             .withKaliumConfigs { it.copy(wipeOnCookieInvalid = true) }
-            .withNoOngoingCalls()
             .arrange()
 
         logoutUseCase.invoke(reason)
@@ -232,18 +146,7 @@ class LogoutUseCaseTest {
     @Test
     fun givenRemovedClientOrDeletedAccount_whenLoggingOut_thenExecuteAllRequiredActions() = runTest {
         for (reason in listOf(LogoutReason.REMOVED_CLIENT, LogoutReason.DELETED_ACCOUNT)) {
-            val (arrangement, logoutUseCase) = Arrangement()
-                .withLogoutResult(Either.Right(Unit))
-                .withSessionLogoutResult(Either.Right(Unit))
-                .withAllValidSessionsResult(Either.Right(listOf(Arrangement.VALID_ACCOUNT_INFO)))
-                .withDeregisterTokenResult(DeregisterTokenUseCase.Result.Success)
-                .withClearCurrentClientIdResult(Either.Right(Unit))
-                .withClearRetainedClientIdResult(Either.Right(Unit))
-                .withClearHasRegisteredMLSClientResult(Either.Right(Unit))
-                .withUserSessionScopeGetResult(null)
-                .withFirebaseTokenUpdate()
-                .withNoOngoingCalls()
-                .arrange()
+            val (arrangement, logoutUseCase) = Arrangement().arrange()
 
             logoutUseCase.invoke(reason)
             arrangement.globalTestScope.advanceUntilIdle()
@@ -277,17 +180,7 @@ class LogoutUseCaseTest {
     @Test
     fun givenSoftLogout_whenLoggingOut_thenExecuteAllRequiredActions() = runTest {
         val reason = LogoutReason.SELF_SOFT_LOGOUT
-        val (arrangement, logoutUseCase) = Arrangement()
-            .withLogoutResult(Either.Right(Unit))
-            .withSessionLogoutResult(Either.Right(Unit))
-            .withAllValidSessionsResult(Either.Right(listOf(Arrangement.VALID_ACCOUNT_INFO)))
-            .withDeregisterTokenResult(DeregisterTokenUseCase.Result.Success)
-            .withClearCurrentClientIdResult(Either.Right(Unit))
-            .withClearRetainedClientIdResult(Either.Right(Unit))
-            .withUserSessionScopeGetResult(null)
-            .withFirebaseTokenUpdate()
-            .withNoOngoingCalls()
-            .arrange()
+        val (arrangement, logoutUseCase) = Arrangement().arrange()
 
         logoutUseCase.invoke(reason)
         arrangement.globalTestScope.advanceUntilIdle()
@@ -321,14 +214,6 @@ class LogoutUseCaseTest {
         )
         val reason = LogoutReason.REMOVED_CLIENT
         val (arrangement, logoutUseCase) = Arrangement()
-            .withLogoutResult(Either.Right(Unit))
-            .withSessionLogoutResult(Either.Right(Unit))
-            .withAllValidSessionsResult(Either.Right(listOf(Arrangement.VALID_ACCOUNT_INFO)))
-            .withDeregisterTokenResult(DeregisterTokenUseCase.Result.Success)
-            .withClearCurrentClientIdResult(Either.Right(Unit))
-            .withClearRetainedClientIdResult(Either.Right(Unit))
-            .withUserSessionScopeGetResult(null)
-            .withFirebaseTokenUpdate()
             .withOngoingCalls(calls)
             .arrange()
 
@@ -356,17 +241,7 @@ class LogoutUseCaseTest {
         var e2eiCalledBeforeWipe = false
         var e2eiWasCalled = false
 
-        val (arrangement, logoutUseCase) = Arrangement()
-            .withLogoutResult(Either.Right(Unit))
-            .withSessionLogoutResult(Either.Right(Unit))
-            .withAllValidSessionsResult(Either.Right(listOf(Arrangement.VALID_ACCOUNT_INFO)))
-            .withDeregisterTokenResult(DeregisterTokenUseCase.Result.Success)
-            .withClearCurrentClientIdResult(Either.Right(Unit))
-            .withClearRetainedClientIdResult(Either.Right(Unit))
-            .withUserSessionScopeGetResult(null)
-            .withFirebaseTokenUpdate()
-            .withNoOngoingCalls()
-            .arrange()
+        val (arrangement, logoutUseCase) = Arrangement().arrange()
 
         everySuspend { arrangement.userConfigRepository.clearE2EISettings() } calls {
             e2eiWasCalled = true
@@ -384,18 +259,7 @@ class LogoutUseCaseTest {
     @Test
     fun givenAMigrationFailedLogout_whenLoggingOut_thenExecuteAllRequiredActions() = runTest {
         val reason = LogoutReason.MIGRATION_TO_CC_FAILED
-        val (arrangement, logoutUseCase) = Arrangement()
-            .withLogoutResult(Either.Right(Unit))
-            .withSessionLogoutResult(Either.Right(Unit))
-            .withAllValidSessionsResult(Either.Right(listOf(Arrangement.VALID_ACCOUNT_INFO)))
-            .withDeregisterTokenResult(DeregisterTokenUseCase.Result.Success)
-            .withClearCurrentClientIdResult(Either.Right(Unit))
-            .withClearRetainedClientIdResult(Either.Right(Unit))
-            .withUserSessionScopeGetResult(null)
-            .withClearHasConsumableNotifications(Either.Right(Unit))
-            .withFirebaseTokenUpdate()
-            .withNoOngoingCalls()
-            .arrange()
+        val (arrangement, logoutUseCase) = Arrangement().arrange()
 
         logoutUseCase.invoke(reason)
         arrangement.globalTestScope.advanceUntilIdle()
@@ -419,12 +283,7 @@ class LogoutUseCaseTest {
     fun waitingForLogoutReportsCleanupFailureAndSkipsCompletionCallback() = runTest {
         val (arrangement, logout) = Arrangement(
             globalTestScope = TestScope(SupervisorJob() + StandardTestDispatcher(testScheduler))
-        ).withSessionLogoutResult(Either.Right(Unit))
-            .withClearCurrentClientIdResult(Either.Right(Unit))
-            .withUserSessionScopeGetResult(null)
-            .withFirebaseTokenUpdate()
-            .withNoOngoingCalls()
-            .arrange()
+        ).arrange()
         val failure = IllegalStateException("Native cleanup failed")
         everySuspend { arrangement.userSessionScopeProvider.delete(any()) } calls { throw failure }
 
@@ -439,9 +298,7 @@ class LogoutUseCaseTest {
     fun failedWorkerShutdownPreventsRemovalAndCompletionOnEveryRetry() = runTest {
         val (arrangement, logout) = Arrangement(
             globalTestScope = TestScope(SupervisorJob() + StandardTestDispatcher(testScheduler))
-        ).withSessionLogoutResult(Either.Right(Unit))
-            .withNoOngoingCalls()
-            .arrange()
+        ).arrange()
         arrangement.shutdownFailure = IllegalStateException("Account workers did not drain")
         repeat(2) {
             assertFailsWith<IllegalStateException> { logout(LogoutReason.SESSION_EXPIRED, waitUntilCompletes = true) }
@@ -474,73 +331,16 @@ class LogoutUseCaseTest {
         var kaliumConfigs: KaliumConfigs = KaliumConfigs(),
         val globalTestScope: TestScope = TestScope()
     ) {
-        suspend fun withDeregisterTokenResult(result: DeregisterTokenUseCase.Result): Arrangement {
-            everySuspend {
-                deregisterTokenUseCase.invoke()
-            } returns (result)
-            return this
-        }
-
-        suspend fun withLogoutResult(result: Either<CoreFailure, Unit>): Arrangement {
-            everySuspend {
-                logoutRepository.logout()
-            } returns (result)
-            return this
-        }
-
-        suspend fun withSessionLogoutResult(result: Either<StorageFailure, Unit>): Arrangement {
-            everySuspend {
-                sessionRepository.logout(any(), any())
-            } returns (result)
-            return this
-        }
-
-        suspend fun withAllValidSessionsResult(result: Either<StorageFailure, List<AccountInfo.Valid>>): Arrangement {
-            everySuspend {
-                sessionRepository.allValidSessions()
-            } returns (result)
-            return this
-        }
-
-        suspend fun withClearCurrentClientIdResult(result: Either<StorageFailure, Unit>): Arrangement {
-            everySuspend {
-                clientRepository.clearCurrentClientId()
-            } returns (result)
-            return this
-        }
-
-        suspend fun withClearRetainedClientIdResult(result: Either<StorageFailure, Unit>): Arrangement {
-            everySuspend {
-                clientRepository.clearRetainedClientId()
-            } returns (result)
-            return this
-        }
-
-        suspend fun withClearHasRegisteredMLSClientResult(result: Either<StorageFailure, Unit>): Arrangement {
-            everySuspend {
-                clientRepository.clearHasRegisteredMLSClient()
-            } returns (result)
-            return this
-        }
-
-        suspend fun withClearHasConsumableNotifications(result: Either<StorageFailure, Unit>): Arrangement {
-            everySuspend {
-                clientRepository.clearClientHasConsumableNotifications()
-            } returns (result)
-            return this
-        }
-
-        fun withUserSessionScopeGetResult(result: UserSessionScope?): Arrangement {
-            every {
-                userSessionScopeProvider.get(any())
-            } returns (result)
-            return this
-        }
-
-        suspend fun withFirebaseTokenUpdate() = apply {
-            everySuspend {
-                pushTokenRepository.setUpdateFirebaseTokenFlag(any())
-            } returns (Either.Right(Unit))
+        init {
+            everySuspend { deregisterTokenUseCase.invoke() } returns DeregisterTokenUseCase.Result.Success
+            everySuspend { logoutRepository.logout() } returns Either.Right(Unit)
+            everySuspend { sessionRepository.logout(any(), any()) } returns Either.Right(Unit)
+            everySuspend { clientRepository.clearCurrentClientId() } returns Either.Right(Unit)
+            everySuspend { clientRepository.clearRetainedClientId() } returns Either.Right(Unit)
+            everySuspend { clientRepository.clearHasRegisteredMLSClient() } returns Either.Right(Unit)
+            everySuspend { clientRepository.clearClientHasConsumableNotifications() } returns Either.Right(Unit)
+            everySuspend { pushTokenRepository.setUpdateFirebaseTokenFlag(any()) } returns Either.Right(Unit)
+            everySuspend { observeEstablishedCallsUseCase.invoke() } returns flowOf(emptyList())
         }
 
         fun withKaliumConfigs(changeConfigs: (KaliumConfigs) -> KaliumConfigs) = apply {
@@ -551,12 +351,6 @@ class LogoutUseCaseTest {
             everySuspend {
                 observeEstablishedCallsUseCase.invoke()
             } returns (flowOf(ongoingCalls))
-        }
-
-        suspend fun withNoOngoingCalls() = apply {
-            everySuspend {
-                observeEstablishedCallsUseCase.invoke()
-            } returns (flowOf(emptyList()))
         }
 
         suspend fun arrange() = this to LogoutUseCaseImpl(
@@ -616,7 +410,6 @@ class LogoutUseCaseTest {
 
         companion object {
             val USER_ID = QualifiedID("userId", "domain")
-            val VALID_ACCOUNT_INFO = AccountInfo.Valid(USER_ID)
         }
     }
 }

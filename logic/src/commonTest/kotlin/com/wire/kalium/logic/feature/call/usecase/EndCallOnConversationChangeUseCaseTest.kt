@@ -19,23 +19,17 @@ package com.wire.kalium.logic.feature.call.usecase
 
 import com.wire.kalium.common.error.StorageFailure
 import com.wire.kalium.common.functional.Either
+import com.wire.kalium.logic.data.MockConversation
 import com.wire.kalium.logic.data.call.Call
 import com.wire.kalium.logic.data.call.CallRepository
-import com.wire.kalium.logic.data.call.CallStatus
 import com.wire.kalium.logic.data.conversation.Conversation
 import com.wire.kalium.logic.data.conversation.ConversationDetails
 import com.wire.kalium.logic.data.conversation.ConversationRepository
-import com.wire.kalium.logic.data.conversation.MutedConversationStatus
 import com.wire.kalium.logic.data.id.ConversationId
-import com.wire.kalium.logic.data.id.TeamId
-import com.wire.kalium.logic.data.user.ConnectionState
-import com.wire.kalium.logic.data.user.OtherUser
-import com.wire.kalium.logic.data.user.SupportedProtocol
-import com.wire.kalium.logic.data.user.UserAssetId
-import com.wire.kalium.logic.data.user.UserAvailabilityStatus
-import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.data.user.type.UserType
 import com.wire.kalium.logic.data.user.type.UserTypeInfo
+import com.wire.kalium.logic.framework.TestCall
+import com.wire.kalium.logic.framework.TestUser
 import dev.mokkery.MockMode
 import dev.mokkery.answering.returns
 import dev.mokkery.everySuspend
@@ -45,7 +39,6 @@ import dev.mokkery.verify.VerifyMode
 import dev.mokkery.verifySuspend
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
-import kotlin.time.Instant
 import kotlin.test.Test
 
 class EndCallOnConversationChangeUseCaseTest {
@@ -185,63 +178,11 @@ class EndCallOnConversationChangeUseCaseTest {
         private suspend fun arrange(configuration: suspend Arrangement.() -> Unit) = Arrangement(configuration).arrange()
 
         val conversationId = ConversationId("conversationId", "domainId")
-        private val call = Call(
-            conversationId = conversationId,
-            status = CallStatus.ESTABLISHED,
-            callerId = UserId("called-id", "domain"),
-            isMuted = false,
-            isCameraOn = false,
-            isCbrEnabled = false,
-            conversationName = null,
-            conversationType = Conversation.Type.Group.Regular,
-            callerName = null,
-            callerTeamName = null,
-            establishedTime = null
-        )
+        private val call = TestCall.oneOnOneEstablishedCall().copy(conversationId = conversationId)
 
-        val conversation = Conversation(
-            id = conversationId,
-            name = "Conv Name",
-            type = Conversation.Type.OneOnOne,
-            teamId = TeamId("team_id"),
-            protocol = Conversation.ProtocolInfo.Proteus,
-            mutedStatus = MutedConversationStatus.AllAllowed,
-            removedBy = null,
-            lastNotificationDate = null,
-            lastModifiedDate = null,
-            access = listOf(Conversation.Access.CODE, Conversation.Access.INVITE),
-            accessRole = Conversation.defaultGroupAccessRoles.toMutableList().apply { add(Conversation.AccessRole.GUEST) },
-            lastReadDate = Instant.parse("2022-04-04T16:11:28.388Z"),
-            creatorId = null,
-            receiptMode = Conversation.ReceiptMode.ENABLED,
-            messageTimer = null,
-            userMessageTimer = null,
-            archived = false,
-            archivedDateTime = null,
-            mlsVerificationStatus = Conversation.VerificationStatus.NOT_VERIFIED,
-            proteusVerificationStatus = Conversation.VerificationStatus.NOT_VERIFIED,
-            legalHoldStatus = Conversation.LegalHoldStatus.DISABLED
-        )
+        val conversation = MockConversation.oneOnOne(id = conversationId)
 
-        val otherUser = OtherUser(
-            UserId(value = "otherValue", "domain"),
-            name = "otherUsername",
-            handle = "otherHandle",
-            email = "otherEmail",
-            phone = "otherPhone",
-            accentId = 0,
-            teamId = TeamId("otherTeamId"),
-            connectionStatus = ConnectionState.ACCEPTED,
-            previewPicture = UserAssetId("value", "domain"),
-            completePicture = UserAssetId("value", "domain"),
-            availabilityStatus = UserAvailabilityStatus.AVAILABLE,
-            userType = UserTypeInfo.Regular(UserType.INTERNAL),
-            botService = null,
-            deleted = true,
-            defederated = false,
-            isProteusVerified = false,
-            supportedProtocols = setOf(SupportedProtocol.PROTEUS)
-        )
+        val otherUser = TestUser.OTHER.copy(deleted = true)
 
         private val groupConversationDetail = ConversationDetails.Group.Regular(
             conversation = conversation,

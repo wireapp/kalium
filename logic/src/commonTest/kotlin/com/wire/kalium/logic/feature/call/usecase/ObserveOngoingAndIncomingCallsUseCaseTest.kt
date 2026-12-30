@@ -17,11 +17,8 @@
  */
 package com.wire.kalium.logic.feature.call.usecase
 
-import com.wire.kalium.logic.data.call.Call
 import com.wire.kalium.logic.data.call.CallRepository
 import com.wire.kalium.logic.data.call.CallStatus
-import com.wire.kalium.logic.data.conversation.Conversation
-import com.wire.kalium.logic.feature.call.usecase.AnswerCallUseCaseTest.Companion.conversationId
 import com.wire.kalium.logic.framework.TestCall
 import dev.mokkery.MockMode
 import dev.mokkery.answering.returns
@@ -73,18 +70,6 @@ internal class ObserveOngoingAndIncomingCallsUseCaseTest {
     }
 
     companion object {
-        val call = Call(
-            conversationId = conversationId,
-            status = CallStatus.INCOMING,
-            isMuted = true,
-            isCameraOn = false,
-            isCbrEnabled = false,
-            callerId = TestCall.CALLER_ID,
-            conversationName = "caller-name",
-            conversationType = Conversation.Type.Group.Regular,
-            callerName = "Name",
-            callerTeamName = "group",
-            establishedTime = null
-        )
+        val call = TestCall.oneOnOneEstablishedCall()
     }
 }

@@ -27,18 +27,14 @@ import okio.Path
 import okio.buffer
 import okio.fakefilesystem.FakeFileSystem
 import okio.use
-import kotlin.test.BeforeTest
 import kotlin.test.Test
-import kotlin.test.assertFalse
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class VerifyBackupUseCaseTest {
 
-    @BeforeTest
-    fun setup() {
-        fakeFileSystem = FakeFileSystem()
-        fakeKaliumFileSystem = FakeKaliumFileSystem()
-    }
+    private val fakeFileSystem = FakeFileSystem()
+    private val fakeKaliumFileSystem = FakeKaliumFileSystem(fakeFileSystem)
 
     @Test
     fun givenSomeCorrectCompressedEncryptedBackupFile_whenInvoked_thenReturnSuccessEncrypted() = runTest {
@@ -55,8 +51,7 @@ class VerifyBackupUseCaseTest {
         val result = verifyBackup(compressedBackupFilePath)
 
         // Then
-        assertTrue(result is VerifyBackupResult.Success)
-        assertTrue(result.isEncrypted)
+        assertEquals(VerifyBackupResult.AndroidBackup(isEncrypted = true), result)
     }
 
     @Test
@@ -77,8 +72,7 @@ class VerifyBackupUseCaseTest {
         val result = verifyBackup(compressedBackupFilePath)
 
         // Then
-        assertTrue(result is VerifyBackupResult.Success)
-        assertFalse(result.isEncrypted)
+        assertEquals(VerifyBackupResult.AndroidBackup(isEncrypted = false), result)
     }
 
     @Test
@@ -97,7 +91,7 @@ class VerifyBackupUseCaseTest {
         assertTrue(result is VerifyBackupResult.Failure.InvalidBackupFile)
     }
 
-    private class Arrangement {
+    private inner class Arrangement {
 
         private var userId = UserId("some-user-id", "some-user-domain")
 
@@ -114,12 +108,6 @@ class VerifyBackupUseCaseTest {
                     source(it.second) to it.second.name
                 }, outputSink)
             }
-            with(fakeFileSystem) {
-                createDirectories(storedPath.parent ?: error("Parent path is null"))
-                sink(storedPath).buffer().use { sink ->
-                    sink.writeUtf8("Test file")
-                }
-            }
         }
 
         fun withWrongPreStoredData(data: ByteArray, storedPath: Path) = apply {
@@ -129,19 +117,8 @@ class VerifyBackupUseCaseTest {
                     it.close()
                 }
             }
-            with(fakeFileSystem) {
-                createDirectories(storedPath.parent ?: error("Parent path is null"))
-                sink(storedPath).buffer().use { sink ->
-                    sink.writeUtf8("Test file")
-                }
-            }
         }
 
         fun arrange() = VerifyBackupUseCaseImpl(userId, fakeKaliumFileSystem, fakeFileSystem)
-    }
-
-    companion object {
-        var fakeFileSystem = FakeFileSystem()
-        var fakeKaliumFileSystem = FakeKaliumFileSystem(fakeFileSystem)
     }
 }

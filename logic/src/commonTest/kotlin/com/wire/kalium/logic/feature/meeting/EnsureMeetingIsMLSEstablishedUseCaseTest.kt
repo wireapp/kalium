@@ -60,36 +60,24 @@ class EnsureMeetingIsMLSEstablishedUseCaseTest {
     }
 
     @Test
-    fun givenProteusConversation_whenInvoking_thenReturnsTrueAndDoesNotJoinMLSConversation() = runTest {
-        val (arrangement, useCase) = Arrangement()
-            .withConversationReturning(Either.Right(MockConversation.group(id = CONVERSATION_ID)))
-            .arrange()
+    fun givenProteusOrEstablishedMLSConversation_whenInvoking_thenReturnsTrueAndDoesNotJoinMLSConversation() = runTest {
+        listOf(
+            MockConversation.group(id = CONVERSATION_ID),
+            mlsConversation(Conversation.ProtocolInfo.MLSCapable.GroupState.ESTABLISHED)
+        ).forEach { conversation ->
+            val (arrangement, useCase) = Arrangement()
+                .withConversationReturning(Either.Right(conversation))
+                .arrange()
 
-        val result = useCase(CONVERSATION_ID)
+            val result = useCase(CONVERSATION_ID)
 
-        assertTrue(result)
-        verifySuspend(VerifyMode.not) {
-            arrangement.cryptoTransactionProvider.transaction<Unit>(any(), any())
-        }
-        verifySuspend(VerifyMode.not) {
-            arrangement.joinExistingMLSConversation(any(), any(), any(), any())
-        }
-    }
-
-    @Test
-    fun givenEstablishedMLSConversation_whenInvoking_thenReturnsTrueAndDoesNotJoinMLSConversation() = runTest {
-        val (arrangement, useCase) = Arrangement()
-            .withConversationReturning(Either.Right(mlsConversation(Conversation.ProtocolInfo.MLSCapable.GroupState.ESTABLISHED)))
-            .arrange()
-
-        val result = useCase(CONVERSATION_ID)
-
-        assertTrue(result)
-        verifySuspend(VerifyMode.not) {
-            arrangement.cryptoTransactionProvider.transaction<Unit>(any(), any())
-        }
-        verifySuspend(VerifyMode.not) {
-            arrangement.joinExistingMLSConversation(any(), any(), any(), any())
+            assertTrue(result, "${conversation.protocol}")
+            verifySuspend(VerifyMode.not) {
+                arrangement.cryptoTransactionProvider.transaction<Unit>(any(), any())
+            }
+            verifySuspend(VerifyMode.not) {
+                arrangement.joinExistingMLSConversation(any(), any(), any(), any())
+            }
         }
     }
 

@@ -19,11 +19,9 @@
 package com.wire.kalium.logic.feature.call.usecase
 
 import com.wire.kalium.logic.data.call.CallRepository
-import com.wire.kalium.logic.data.conversation.Conversation
 import com.wire.kalium.logic.data.id.ConversationId
-import com.wire.kalium.logic.data.call.Call
 import com.wire.kalium.logic.data.call.CallStatus
-import com.wire.kalium.logic.data.user.UserId
+import com.wire.kalium.logic.framework.TestCall
 import dev.mokkery.MockMode
 import dev.mokkery.answering.returns
 import dev.mokkery.everySuspend
@@ -81,29 +79,13 @@ class IsCallRunningUseCaseTest {
     }
 
     companion object {
-        private val call1 = Call(
-            ConversationId("first", "domain"),
-            CallStatus.STARTED,
-            isMuted = true,
-            isCameraOn = false,
-            isCbrEnabled = false,
-            callerId = UserId("caller-id1", "domain"),
-            conversationName = "ONE_ON_ONE Name",
-            conversationType = Conversation.Type.OneOnOne,
-            callerName = "otherUsername",
-            callerTeamName = "team1"
+        private val call1 = TestCall.oneOnOneEstablishedCall().copy(
+            conversationId = ConversationId("first", "domain"),
+            status = CallStatus.STARTED
         )
-        private val call2 = Call(
-            ConversationId("second", "domain"),
-            CallStatus.CLOSED,
-            isMuted = true,
-            isCameraOn = false,
-            isCbrEnabled = false,
-            callerId = UserId("caller-id2", "domain"),
-            conversationName = "ONE_ON_ONE Name",
-            conversationType = Conversation.Type.OneOnOne,
-            callerName = "otherUsername",
-            callerTeamName = "team1"
+        private val call2 = TestCall.oneOnOneEstablishedCall().copy(
+            conversationId = ConversationId("second", "domain"),
+            status = CallStatus.CLOSED
         )
     }
 

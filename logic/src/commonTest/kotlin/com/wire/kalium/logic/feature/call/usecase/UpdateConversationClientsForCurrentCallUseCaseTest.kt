@@ -17,10 +17,7 @@
  */
 package com.wire.kalium.logic.feature.call.usecase
 
-import com.wire.kalium.logic.data.call.Call
 import com.wire.kalium.logic.data.call.CallRepository
-import com.wire.kalium.logic.data.call.CallStatus
-import com.wire.kalium.logic.data.conversation.Conversation
 import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.framework.TestCall
 import dev.mokkery.MockMode
@@ -85,18 +82,6 @@ class UpdateConversationClientsForCurrentCallUseCaseTest {
 
     companion object {
         private val CONVERSATION_ID = ConversationId("conversationId", "domain")
-        private val call = Call(
-            conversationId = CONVERSATION_ID,
-            status = CallStatus.ESTABLISHED,
-            callerId = TestCall.CALLER_ID,
-            isMuted = false,
-            isCameraOn = false,
-            isCbrEnabled = false,
-            conversationName = null,
-            conversationType = Conversation.Type.Group.Regular,
-            callerName = null,
-            callerTeamName = null,
-            establishedTime = null
-        )
+        private val call = TestCall.oneOnOneEstablishedCall().copy(conversationId = CONVERSATION_ID)
     }
 }

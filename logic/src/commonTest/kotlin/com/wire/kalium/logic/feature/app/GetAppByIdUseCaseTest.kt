@@ -19,11 +19,10 @@ package com.wire.kalium.logic.feature.app
 
 import com.wire.kalium.common.error.StorageFailure
 import com.wire.kalium.common.functional.Either
-import com.wire.kalium.logic.data.app.AppDetails
 import com.wire.kalium.logic.data.app.AppRepository
+import com.wire.kalium.logic.data.app.TestApp
 import com.wire.kalium.logic.data.id.QualifiedID
 import com.wire.kalium.logic.data.service.ServiceDetails
-import com.wire.kalium.logic.data.service.ServiceId
 import dev.mokkery.answering.returns
 import dev.mokkery.mock
 import dev.mokkery.everySuspend
@@ -31,7 +30,6 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
-import kotlin.uuid.Uuid
 
 class GetAppByIdUseCaseTest {
 
@@ -39,26 +37,26 @@ class GetAppByIdUseCaseTest {
     fun givenAppId_whenGettingAppById_thenReturnServiceDetails() = runTest {
         // given
         val (_, getAppById) = Arrangement()
-            .withGetAppByIdSuccess(appId = Arrangement.APP_ID)
+            .withGetAppByIdSuccess(appId = TestApp.ID)
             .arrange()
 
         // when
-        val result = getAppById(appId = Arrangement.APP_ID)
+        val result = getAppById(appId = TestApp.ID)
 
         // then
         assertIs<ServiceDetails>(result)
-        assertEquals(Arrangement.serviceDetails, result)
+        assertEquals(TestApp.SERVICE_DETAILS, result)
     }
 
     @Test
     fun givenAppId_whenGettingAppByIdAndDoesntExist_thenReturnsStorageFailure() = runTest {
         // given
         val (_, getAppById) = Arrangement()
-            .withGetAppByIdFailsWithStorageFailure(appId = Arrangement.APP_ID)
+            .withGetAppByIdFailsWithStorageFailure(appId = TestApp.ID)
             .arrange()
 
         // when
-        val result = getAppById(appId = Arrangement.APP_ID)
+        val result = getAppById(appId = TestApp.ID)
 
         // then
         assertEquals(null, result)
@@ -68,11 +66,11 @@ class GetAppByIdUseCaseTest {
     fun givenAppId_whenGettingAppByIdReturnsNull_thenReturnNull() = runTest {
         // given
         val (_, getAppById) = Arrangement()
-            .withGetAppByIdReturnsNull(appId = Arrangement.APP_ID)
+            .withGetAppByIdReturnsNull(appId = TestApp.ID)
             .arrange()
 
         // when
-        val result = getAppById(appId = Arrangement.APP_ID)
+        val result = getAppById(appId = TestApp.ID)
 
         // then
         assertEquals(null, result)
@@ -92,7 +90,7 @@ class GetAppByIdUseCaseTest {
         ) = apply {
             everySuspend {
                 appRepository.getAppById(appId)
-            } returns Either.Right(appDetails)
+            } returns Either.Right(TestApp.DETAILS)
         }
 
         suspend fun withGetAppByIdFailsWithStorageFailure(
@@ -109,40 +107,6 @@ class GetAppByIdUseCaseTest {
             everySuspend {
                 appRepository.getAppById(appId)
             }.returns(Either.Right(null))
-        }
-
-        companion object {
-            val APP_ID = QualifiedID(
-                value = Uuid.random().toString(),
-                domain = "wire.com"
-            )
-            const val APP_NAME = "App Name"
-            const val APP_DESCRIPTION = "App Description"
-            const val APP_CATEGORY = "DEVELOPER"
-
-            val appDetails = AppDetails(
-                id = APP_ID,
-                name = APP_NAME,
-                description = APP_DESCRIPTION,
-                category = APP_CATEGORY,
-                previewAssetId = null,
-                completeAssetId = null
-            )
-
-            val serviceDetails = ServiceDetails(
-                id = ServiceId(
-                    id = APP_ID.value,
-                    provider = APP_ID.domain
-                ),
-                name = APP_NAME,
-                description = APP_DESCRIPTION,
-                category = APP_CATEGORY,
-                summary = "",
-                enabled = true,
-                tags = emptyList(),
-                previewAssetId = null,
-                completeAssetId = null
-            )
         }
     }
 }

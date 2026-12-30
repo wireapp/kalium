@@ -26,7 +26,6 @@ import com.wire.kalium.logic.data.id.QualifiedID
 import com.wire.kalium.logic.data.id.TeamId
 import com.wire.kalium.logic.data.id.toModel
 import com.wire.kalium.logic.data.user.UserId
-import com.wire.kalium.logic.framework.TestTeam.TEAM_ID
 import com.wire.kalium.logic.framework.TestUser
 import com.wire.kalium.logic.util.shouldFail
 import com.wire.kalium.logic.util.shouldSucceed
@@ -72,27 +71,27 @@ class AppRepositoryTest {
     @Test
     fun givenSuccess_whenReadingAppDetailsById_thenSuccessIsPropagated() = runTest {
         // given
-        val expected = Arrangement.appDetails.copy(
-            creator = Arrangement.TEAM_NAME
+        val expected = TestApp.DETAILS.copy(
+            creator = TestApp.TEAM_NAME
         )
 
         val (arrangement, appRepository) = Arrangement()
             .withAppByIdSuccess(
-                Arrangement.APP_ID_ENTITY,
-                Arrangement.appDetailsEntity
+                TestApp.ENTITY_ID,
+                TestApp.ENTITY
             )
             .arrange()
 
         // when
         // then
-        appRepository.getAppById(Arrangement.APP_ID).also {
+        appRepository.getAppById(TestApp.ID).also {
             it.shouldSucceed { actual ->
                 assertEquals(expected, actual)
             }
         }
 
         verifySuspend {
-            arrangement.appDAO.byId(Arrangement.APP_ID_ENTITY)
+            arrangement.appDAO.byId(TestApp.ENTITY_ID)
         }
     }
 
@@ -103,21 +102,21 @@ class AppRepositoryTest {
 
         val (arrangement, appRepository) = Arrangement()
             .withAppByIdFailure(
-                Arrangement.APP_ID_ENTITY,
+                TestApp.ENTITY_ID,
                 expected.rootCause
             )
             .arrange()
 
         // when
         // then
-        appRepository.getAppById(Arrangement.APP_ID).also {
+        appRepository.getAppById(TestApp.ID).also {
             it.shouldFail {
                 assertEquals(expected, it)
             }
         }
 
         verifySuspend {
-            arrangement.appDAO.byId(Arrangement.APP_ID_ENTITY)
+            arrangement.appDAO.byId(TestApp.ENTITY_ID)
         }
     }
 
@@ -130,7 +129,7 @@ class AppRepositoryTest {
             .arrange()
 
         serviceRepository.observeIsAppMember(
-            Arrangement.APP_ID,
+            TestApp.ID,
             Arrangement.CONVERSATION_ID
         ).test {
             expected.forEach { expectedEmit ->
@@ -156,7 +155,7 @@ class AppRepositoryTest {
             .arrange()
 
         serviceRepository.observeIsAppMember(
-            Arrangement.APP_ID,
+            TestApp.ID,
             Arrangement.CONVERSATION_ID
         ).first().also {
             it.shouldFail {
@@ -171,9 +170,9 @@ class AppRepositoryTest {
 
     @Test
     fun givenSuccess_whenObservingAllApps_thenSuccessIsPropagated() = runTest {
-        val expectedEntity = listOf(Arrangement.appDetailsEntity)
+        val expectedEntity = listOf(TestApp.ENTITY)
 
-        val expected = listOf(Arrangement.appDetails)
+        val expected = listOf(TestApp.DETAILS)
 
         val (arrangement, serviceRepository) = Arrangement()
             .withObserveAllAppsSuccess(flowOf(expectedEntity))
@@ -215,9 +214,9 @@ class AppRepositoryTest {
 
     @Test
     fun givenSuccess_whenSearchingAppsByName_thenSearchResultIsPropagated() = runTest {
-        val expectedEntity = listOf(Arrangement.appDetailsEntity)
+        val expectedEntity = listOf(TestApp.ENTITY)
 
-        val expected = listOf(Arrangement.appDetails)
+        val expected = listOf(TestApp.DETAILS)
 
         val (arrangement, serviceRepository) = Arrangement()
             .withSearchAppsByNameSuccess(flowOf(expectedEntity))
@@ -270,7 +269,7 @@ class AppRepositoryTest {
             .withUpsertAppsSuccess()
             .arrange()
 
-        appRepository.syncApps(TeamId(Arrangement.TEAM_ID), includeTeamApps = true).shouldSucceed()
+        appRepository.syncApps(TeamId(TestApp.TEAM_ID), includeTeamApps = true).shouldSucceed()
 
         verifySuspend {
             arrangement.userDetailsApi.getMultipleUsers(matches { request ->
@@ -292,7 +291,7 @@ class AppRepositoryTest {
             .withUpsertAppsSuccess()
             .arrange()
 
-        appRepository.syncApps(TeamId(Arrangement.TEAM_ID), includeTeamApps = false).shouldSucceed()
+        appRepository.syncApps(TeamId(TestApp.TEAM_ID), includeTeamApps = false).shouldSucceed()
 
         verifySuspend(VerifyMode.exactly(0)) { arrangement.teamsApi.getTeamApps(any()) }
         verifySuspend { arrangement.appDAO.upsertApps(matches { it.single().id.value == "collaborator-app" }) }
@@ -307,7 +306,7 @@ class AppRepositoryTest {
             .withUpsertAppsSuccess()
             .arrange()
 
-        appRepository.syncApps(TeamId(Arrangement.TEAM_ID), includeTeamApps = false).shouldSucceed()
+        appRepository.syncApps(TeamId(TestApp.TEAM_ID), includeTeamApps = false).shouldSucceed()
 
         verifySuspend(VerifyMode.exactly(1)) {
             arrangement.userDetailsApi.getMultipleUsers(matches { request ->
@@ -336,7 +335,7 @@ class AppRepositoryTest {
             .withUpsertAppsSuccess()
             .arrange()
 
-        appRepository.syncApps(TeamId(Arrangement.TEAM_ID), includeTeamApps = true).shouldSucceed()
+        appRepository.syncApps(TeamId(TestApp.TEAM_ID), includeTeamApps = true).shouldSucceed()
 
         verifySuspend { arrangement.appDAO.upsertApps(matches { it.single().id.value == "team-app" }) }
         verifySuspend(VerifyMode.exactly(0)) { arrangement.userDetailsApi.getMultipleUsers(any()) }
@@ -350,7 +349,7 @@ class AppRepositoryTest {
             .withCollaboratorFailure(KaliumException.GenericError(IllegalStateException("network failure")))
             .arrange()
 
-        appRepository.syncApps(TeamId(Arrangement.TEAM_ID), includeTeamApps = true).shouldFail()
+        appRepository.syncApps(TeamId(TestApp.TEAM_ID), includeTeamApps = true).shouldFail()
 
         verifySuspend(VerifyMode.exactly(0)) { arrangement.appDAO.upsertApps(any()) }
     }
@@ -361,7 +360,7 @@ class AppRepositoryTest {
         val error = KaliumException.GenericError(IllegalStateException("team apps failure"))
         everySuspend { arrangement.teamsApi.getTeamApps(any()) } returns NetworkResponse.Error(error)
 
-        repository.syncApps(TeamId(Arrangement.TEAM_ID), true).shouldFail {
+        repository.syncApps(TeamId(TestApp.TEAM_ID), true).shouldFail {
             assertEquals(error, assertIs<NetworkFailure.ServerMiscommunication>(it).kaliumException)
         }
         verifySuspend(VerifyMode.exactly(0)) { arrangement.teamsApi.getTeamCollaborators(any()) }
@@ -382,7 +381,7 @@ class AppRepositoryTest {
             (request as QualifiedUserIdListRequest).qualifiedIds.first().value == "collaborator-501"
         }) } returns NetworkResponse.Error(error)
 
-        repository.syncApps(TeamId(Arrangement.TEAM_ID), false).shouldFail {
+        repository.syncApps(TeamId(TestApp.TEAM_ID), false).shouldFail {
             assertEquals(error, assertIs<NetworkFailure.ServerMiscommunication>(it).kaliumException)
         }
         verifySuspend(VerifyMode.exactly(2)) { arrangement.userDetailsApi.getMultipleUsers(any()) }
@@ -398,7 +397,7 @@ class AppRepositoryTest {
             val error = KaliumException.InvalidRequestError(response)
             val (arrangement, repository) = Arrangement().withCollaboratorFailure(error).arrange()
 
-            repository.syncApps(TeamId(Arrangement.TEAM_ID), false).shouldFail {
+            repository.syncApps(TeamId(TestApp.TEAM_ID), false).shouldFail {
                 assertEquals(error, assertIs<NetworkFailure.ServerMiscommunication>(it).kaliumException)
             }
             verifySuspend(VerifyMode.exactly(0)) { arrangement.appDAO.upsertApps(any()) }
@@ -411,7 +410,7 @@ class AppRepositoryTest {
         val error = IllegalStateException("storage failure")
         everySuspend { arrangement.appDAO.upsertApps(any()) } throws error
 
-        repository.syncApps(TeamId(Arrangement.TEAM_ID), false).shouldFail {
+        repository.syncApps(TeamId(TestApp.TEAM_ID), false).shouldFail {
             assertEquals(StorageFailure.Generic(error), it)
         }
         verifySuspend(VerifyMode.exactly(0)) { arrangement.userDetailsApi.getMultipleUsers(any()) }
@@ -424,7 +423,7 @@ class AppRepositoryTest {
         everySuspend { arrangement.userDetailsApi.getMultipleUsers(any()) } throws cancellation
 
         assertEquals(cancellation, assertFailsWith<CancellationException> {
-            repository.syncApps(TeamId(Arrangement.TEAM_ID), false)
+            repository.syncApps(TeamId(TestApp.TEAM_ID), false)
         })
         verifySuspend(VerifyMode.exactly(0)) { arrangement.appDAO.upsertApps(any()) }
     }
@@ -436,7 +435,7 @@ class AppRepositoryTest {
         everySuspend { arrangement.appDAO.upsertApps(any()) } throws cancellation
 
         assertEquals(cancellation, assertFailsWith<CancellationException> {
-            repository.syncApps(TeamId(Arrangement.TEAM_ID), false)
+            repository.syncApps(TeamId(TestApp.TEAM_ID), false)
         })
     }
 
@@ -463,11 +462,11 @@ class AppRepositoryTest {
                 appDAO.byId(appId)
             } returns result
             everySuspend {
-                teamDAO.getTeamById(TEAM_ID)
+                teamDAO.getTeamById(TestApp.TEAM_ID)
             } returns flowOf(
                 TeamEntity(
-                    id = TEAM_ID,
-                    name = TEAM_NAME,
+                    id = TestApp.TEAM_ID,
+                    name = TestApp.TEAM_NAME,
                     icon = ""
                 )
             )
@@ -516,19 +515,19 @@ class AppRepositoryTest {
         }
 
         fun withTeamApps(apps: List<UserProfileDTO>) = apply {
-            everySuspend { teamsApi.getTeamApps(TEAM_ID) } returns NetworkResponse.Success(apps, emptyMap(), 200)
+            everySuspend { teamsApi.getTeamApps(TestApp.TEAM_ID) } returns NetworkResponse.Success(apps, emptyMap(), 200)
         }
 
         fun withCollaborators(ids: List<String>) = apply {
-            everySuspend { teamsApi.getTeamCollaborators(TEAM_ID) } returns NetworkResponse.Success(
-                ids.map { TeamCollaboratorDTO(it, TEAM_ID, emptyList()) },
+            everySuspend { teamsApi.getTeamCollaborators(TestApp.TEAM_ID) } returns NetworkResponse.Success(
+                ids.map { TeamCollaboratorDTO(it, TestApp.TEAM_ID, emptyList()) },
                 emptyMap(),
                 200
             )
         }
 
         fun withCollaboratorFailure(error: KaliumException) = apply {
-            everySuspend { teamsApi.getTeamCollaborators(TEAM_ID) } returns NetworkResponse.Error(error)
+            everySuspend { teamsApi.getTeamCollaborators(TestApp.TEAM_ID) } returns NetworkResponse.Error(error)
         }
 
         fun withUsers(users: ListUsersDTO) = apply {
@@ -542,20 +541,6 @@ class AppRepositoryTest {
         fun arrange() = this to appRepository
 
         companion object {
-            val TEAM_ID = Uuid.random().toString()
-            val TEAM_NAME = "Wire Team"
-
-            val APP_ID = QualifiedID(
-                value = Uuid.random().toString(),
-                domain = "wire.com"
-            )
-            val APP_ID_ENTITY = PersistenceQualifiedId(
-                value = APP_ID.value,
-                domain = APP_ID.domain
-            )
-            const val APP_NAME = "App Name"
-            const val APP_DESCRIPTION = "App Description"
-            const val APP_CATEGORY = "DEVELOPER"
             const val DOMAIN = "wire.com"
 
             val CONVERSATION_ID = QualifiedID(
@@ -563,32 +548,12 @@ class AppRepositoryTest {
                 domain = "wire.com"
             )
 
-            val appDetails = AppDetails(
-                id = APP_ID,
-                name = APP_NAME,
-                description = APP_DESCRIPTION,
-                category = APP_CATEGORY,
-                creator = null,
-                previewAssetId = null,
-                completeAssetId = null
-            )
-
-            val appDetailsEntity = AppEntity(
-                id = APP_ID_ENTITY,
-                name = APP_NAME,
-                description = APP_DESCRIPTION,
-                category = APP_CATEGORY,
-                teamId = TEAM_ID,
-                previewAssetId = null,
-                completeAssetId = null
-            )
-
             fun appProfile(id: String, type: UserTypeDTO): UserProfileDTO = TestUser.USER_PROFILE_DTO.copy(
                 id = NetworkQualifiedID(id, DOMAIN),
                 nonQualifiedId = id,
                 name = id,
                 type = type,
-                app = if (type == UserTypeDTO.APP) AppDTO(APP_DESCRIPTION, APP_CATEGORY) else null
+                app = if (type == UserTypeDTO.APP) AppDTO(TestApp.DESCRIPTION, TestApp.CATEGORY) else null
             )
         }
     }

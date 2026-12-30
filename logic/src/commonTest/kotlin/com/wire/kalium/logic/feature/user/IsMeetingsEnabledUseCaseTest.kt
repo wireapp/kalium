@@ -33,30 +33,19 @@ import kotlin.test.assertEquals
 @ExperimentalCoroutinesApi
 class IsMeetingsEnabledUseCaseTest {
 
-    private fun testMeetings(enabled: Boolean, supported: Boolean, expected: Boolean) = runTest {
-        val (_, useCase) = Arrangement()
-            .withMeetingsEnabled(enabled)
-            .withMeetingsSupported(supported)
-            .arrange()
+    @Test
+    fun givenMeetingsEnabledAndSupportedFlags_whenInvoked_thenReturnsTrueOnlyWhenBothAreTrue() = runTest {
+        for (enabled in listOf(false, true)) {
+            for (supported in listOf(false, true)) {
+                val (_, useCase) = Arrangement()
+                    .withMeetingsEnabled(enabled)
+                    .withMeetingsSupported(supported)
+                    .arrange()
 
-        assertEquals(expected, useCase.invoke())
+                assertEquals(enabled && supported, useCase.invoke(), "enabled=$enabled, supported=$supported")
+            }
+        }
     }
-
-    @Test
-    fun givenMeetingsEnabledAndSupported_whenInvoked_thenReturnsTrue() =
-        testMeetings(enabled = true, supported = true, expected = true)
-
-    @Test
-    fun givenMeetingsEnabledAndNotSupported_whenInvoked_thenReturnsFalse() =
-        testMeetings(enabled = true, supported = false, expected = false)
-
-    @Test
-    fun givenMeetingsNotEnabledAndSupported_whenInvoked_thenReturnsFalse() =
-        testMeetings(enabled = false, supported = true, expected = false)
-
-    @Test
-    fun givenMeetingsNotEnabledAndNotSupported_whenInvoked_thenReturnsFalse() =
-        testMeetings(enabled = false, supported = false, expected = false)
 
     @Test
     fun guestLinkSharingRequiresBothFlagsAndApiSupport() = runTest {

@@ -18,15 +18,13 @@
 package com.wire.kalium.logic.feature.e2ei
 
 import com.wire.kalium.cryptography.CredentialType
-import com.wire.kalium.cryptography.CryptoCertificateStatus
-import com.wire.kalium.cryptography.CryptoQualifiedClientId
 import com.wire.kalium.cryptography.WireIdentity
 import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.common.error.E2EIFailure
 import com.wire.kalium.common.error.StorageFailure
 import com.wire.kalium.logic.data.conversation.ClientId
 import com.wire.kalium.logic.data.conversation.MLSConversationRepository
-import com.wire.kalium.logic.data.id.toCrypto
+import com.wire.kalium.logic.data.conversation.mls.NameAndHandle
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.feature.e2ei.usecase.GetMLSClientIdentityResult
 import com.wire.kalium.logic.feature.e2ei.usecase.GetMLSClientIdentityUseCaseImpl
@@ -40,7 +38,6 @@ import dev.mokkery.mock
 import dev.mokkery.verify.VerifyMode
 import dev.mokkery.verifySuspend
 import kotlinx.coroutines.test.runTest
-import kotlin.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -153,35 +150,7 @@ class GetE2eiCertificateUseCaseTest {
 
     companion object {
         val CLIENT_ID = ClientId("client-id")
-        private val USER_ID = UserId("value", "domain")
-        private val CRYPTO_QUALIFIED_CLIENT_ID =
-            CryptoQualifiedClientId("clientId", USER_ID.toCrypto())
-
-        val BASIC_VALID_IDENTITY = WireIdentity(
-            CRYPTO_QUALIFIED_CLIENT_ID,
-            status = CryptoCertificateStatus.VALID,
-            thumbprint = "thumbprint",
-            credentialType = CredentialType.Basic,
-            x509Identity = null
-        )
-        val X509_VALID_IDENTITY = WireIdentity(
-            CRYPTO_QUALIFIED_CLIENT_ID,
-            status = CryptoCertificateStatus.VALID,
-            thumbprint = "thumbprint",
-            credentialType = CredentialType.X509,
-            x509Identity = WireIdentity.X509Identity(
-                WireIdentity.Handle(
-                    scheme = "wireapp",
-                    handle = "userHandle",
-                    domain = "domain1"
-                ),
-                displayName = "user displayName",
-                domain = "domain.com",
-                certificate = "cert1",
-                serialNumber = "serial1",
-                notBefore = Instant.DISTANT_PAST.epochSeconds,
-                notAfter = Instant.DISTANT_FUTURE.epochSeconds
-            )
-        )
+        val X509_VALID_IDENTITY = getMockedIdentity(UserId("value", "domain"), NameAndHandle("user displayName", "userHandle"))
+        val BASIC_VALID_IDENTITY = X509_VALID_IDENTITY.copy(credentialType = CredentialType.Basic, x509Identity = null)
     }
 }
