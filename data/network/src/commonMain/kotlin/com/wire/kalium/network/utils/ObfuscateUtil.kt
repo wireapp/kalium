@@ -100,11 +100,14 @@ private val PUSH_TOKENS_PATH = listOf("push", "tokens")
 private const val MASKED_PAIR_PATH = "meeting"
 private const val MASKED_PAIR_END = 3
 
-/** Query keys whose value is content, or a credential not covered by [sensitiveLogKeys] or a `token` key. Masked in full. */
-private val maskedQueryKeys = setOf("code", "key", "sig", "signature", "q", "email", "phone", "handle")
+/** Query keys whose value is content, or a credential not covered by [sensitiveLogKeys] or [credentialKeyParts]. Masked in full. */
+private val maskedQueryKeys = setOf("code", "key", "sig", "q", "email", "phone", "handle")
+
+/** A query key that contains one of these, such as `access_token` or `X-Amz-Signature`, names a credential. */
+private val credentialKeyParts = listOf("token", "signature", "credential")
 
 /** Query keys whose value is an ID, so it gets the ID hint. A UUID under any other key gets it too. */
-private val idQueryKeys = setOf("client", "client_id", "since", "sync_marker")
+private val idQueryKeys = setOf("client", "client_id", "skip_own", "since", "sync_marker")
 
 /**
  * Returns the URL in a form that is safe to log in every build: `host/path?query`.
@@ -113,7 +116,8 @@ private val idQueryKeys = setOf("client", "client_id", "since", "sync_marker")
  *   In a `uuid@domain` segment the domain stays in clear. Credential segments, such as the push token in
  *   `push/tokens/{token}`, are fully masked.
  * - A query value is masked when its key is a credential (`code`, `key`, `password`, `access_token`, ...) or content
- *   (`q`, `email`, ...) or contains `token`. It gets the ID hint when its key is an ID (`client`, `since`, ...) or the value is a UUID.
+ *   (`q`, `email`, ...) or contains `token`, `signature` or `credential`. It gets the ID hint when its key is an ID
+ *   (`client`, `since`, ...) or the value is a UUID.
  *   Every other value, such as `size`, `page` or `cursor`, stays in clear.
  * - An ID no longer than its hint is fully masked, because the hint would show all of it.
  * Everything that stays in clear is URL-encoded, so a value cannot break the log line.
@@ -191,7 +195,7 @@ private fun String.obfuscatePathSegment(previous: List<String>): String = when {
 }
 
 private fun String.obfuscateQueryValue(lowerKey: String): String = when {
-    lowerKey in maskedQueryKeys || lowerKey in sensitiveLogKeys || "token" in lowerKey -> MASKED_VALUE
+    lowerKey in maskedQueryKeys || lowerKey in sensitiveLogKeys || credentialKeyParts.any { it in lowerKey } -> MASKED_VALUE
     // Query values use the strict UUID shape: numbers such as size=500 are hex-shaped, and a path segment never is one.
     lowerKey in idQueryKeys || UUID_REGEX.matches(this) -> idHint(MASKED_VALUE)
     else -> encodeURLParameter()

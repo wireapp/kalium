@@ -161,7 +161,7 @@ sealed interface Message {
                 "senderUserId" to senderUserId.value,
                 "status" to "$status",
                 "visibility" to "$visibility",
-                "senderClientId" to senderClientId.value,
+                "senderClientId" to senderClientId.toLogString(),
                 "editStatus" to editStatus.toLogMap(),
                 "expectsReadConfirmation" to "$expectsReadConfirmation",
                 "deliveryStatus" to deliveryStatus.toLogMap(),

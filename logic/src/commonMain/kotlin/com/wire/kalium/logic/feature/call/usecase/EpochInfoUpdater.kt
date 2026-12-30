@@ -62,7 +62,7 @@ internal class EpochInfoUpdaterImpl(
 
             callMetadata.protocol !is Conversation.ProtocolInfo.MLS -> callingLogger.d(
                     "[$TAG] -> Call is not MLS, skipping epoch info update " +
-                            "| ConversationId: ${conversationId.toLogString()} | Protocol: ${callMetadata.protocol}"
+                            "| ConversationId: ${conversationId.toLogString()} | Protocol: ${callMetadata.protocol.name()}"
                 )
 
             else -> callRepository.observeEpochInfo(conversationId)

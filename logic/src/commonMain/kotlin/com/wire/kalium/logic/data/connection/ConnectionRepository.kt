@@ -326,7 +326,7 @@ internal class ConnectionDataSource(
 
             NOT_CONNECTED, BLOCKED, IGNORED, CANCELLED,
             MISSING_LEGALHOLD_CONSENT -> {
-                kaliumLogger.i("INSERT CONVERSATION FROM CONNECTION NOT ENGAGED FOR $connection")
+                kaliumLogger.i("INSERT CONVERSATION FROM CONNECTION NOT ENGAGED FOR ${connection.status}")
             }
         }
     }

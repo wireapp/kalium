@@ -705,7 +705,7 @@ class ProtoContentMapperImpl(
                 conversationId = extractConversationId(protoContent.value.qualifiedConversationId, hiddenMessage.conversationId),
             )
         } else {
-            kaliumLogger.w("Hidden message is null. Message UUID = $genericMessage.")
+            kaliumLogger.w("Hidden message is null. Message UUID = ${genericMessage.messageId.obfuscateId()}.")
             MessageContent.Ignored
         }
     }

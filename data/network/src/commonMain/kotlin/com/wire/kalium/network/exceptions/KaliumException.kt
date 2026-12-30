@@ -20,8 +20,10 @@
 
 package com.wire.kalium.network.exceptions
 
+import com.wire.kalium.logger.toLogId
 import com.wire.kalium.network.NetworkState
 import com.wire.kalium.network.api.authenticated.message.QualifiedSendMessageResponse
+import com.wire.kalium.network.api.authenticated.message.QualifiedUserIdToClientMap
 import com.wire.kalium.network.api.authenticated.message.SendMessageResponse
 import com.wire.kalium.network.api.model.AdminlessConversationErrorResponse
 import com.wire.kalium.network.api.model.FederationErrorResponse
@@ -102,7 +104,17 @@ sealed class SendMessageError : KaliumException.FeatureError() {
 
 data class ProteusClientsChangedError(
     val errorBody: QualifiedSendMessageResponse.MissingDevicesResponse
-) : KaliumException.FeatureError()
+) : KaliumException.FeatureError() {
+    override fun toString(): String = with(errorBody) {
+        "ProteusClientsChangedError(missing=${missing.toLogString()}, redundant=${redundant.toLogString()}, " +
+                "deleted=${deleted.toLogString()}, failedToConfirm=${failedToConfirmClients?.toLogString()})"
+    }
+}
+
+private fun QualifiedUserIdToClientMap.toLogString(): String =
+    flatMap { (domain, users) ->
+        users.map { (user, clients) -> "${user.toLogId()}@$domain=${clients.map { it.toLogId() }}" }
+    }.joinToString(prefix = "{", postfix = "}")
 
 data class APINotSupported(
     val errorBody: String

@@ -21,4 +21,7 @@ data class EpochInfo(
     val epoch: ULong,
     val members: CallClientList,
     val sharedSecret: ByteArray
-)
+) {
+    /** Short text for logs: the epoch and the number of member clients. */
+    override fun toString(): String = "EpochInfo(epoch=$epoch, memberClients=${members.clients.size})"
+}

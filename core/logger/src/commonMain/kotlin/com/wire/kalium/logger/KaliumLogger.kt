@@ -181,7 +181,7 @@ class KaliumLogger(
         val initialLogWriterList: List<LogWriter> = listOf(platformLogWriter()),
     ) {
         private val mutableKermitConfig = object : MutableLoggerConfig {
-            override var logWriterList: List<LogWriter> = initialLogWriterList
+            override var logWriterList: List<LogWriter> = listOf(MaskingLogWriter(initialLogWriterList))
             override var minSeverity: Severity = initialLevel.toMinSeverity()
         }
 

@@ -105,7 +105,7 @@ internal class RepairFaultyRemovalKeysUseCaseImpl(
             totalConversationsChecked = totalChecked,
             conversationsWithFaultyKeys = conversationsToRepair.size,
             successfullyRepairedConversations = successful.size,
-            failedRepairs = failed.map { (convo, _) -> convo.id.toLogString() }
+            failedRepairs = failed.map { (convo, _) -> convo.id.toString() }
         )
     }
 

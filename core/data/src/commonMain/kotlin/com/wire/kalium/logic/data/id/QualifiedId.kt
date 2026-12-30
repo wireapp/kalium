@@ -18,6 +18,7 @@
 
 package com.wire.kalium.logic.data.id
 
+import com.wire.kalium.logger.toLogId
 import com.wire.kalium.logic.data.conversation.ClientId
 import com.wire.kalium.logic.data.user.UserId
 import kotlinx.serialization.SerialName
@@ -35,9 +36,9 @@ data class QualifiedID(
         if (domain.isEmpty()) value else "$value$VALUE_DOMAIN_SEPARATOR$domain"
 
     fun toLogString(): String = if (domain.isEmpty()) {
-        value
+        value.toLogId()
     } else {
-        "$value$VALUE_DOMAIN_SEPARATOR$domain"
+        "${value.toLogId()}$VALUE_DOMAIN_SEPARATOR$domain"
     }
 
     fun toPlainID(): PlainId = PlainId(value)
@@ -53,12 +54,12 @@ typealias MeetingId = QualifiedID
 @Serializable
 @Suppress("EnforceSerializableFields")
 value class GroupID(val value: String) {
-    fun toLogString() = value
+    fun toLogString() = value.toLogId()
 }
 
 @JvmInline
 value class SubconversationId(val value: String) {
-    fun toLogString() = value
+    fun toLogString() = value.toLogId()
 }
 
 @Serializable

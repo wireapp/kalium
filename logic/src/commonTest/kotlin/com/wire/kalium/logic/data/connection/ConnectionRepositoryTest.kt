@@ -34,7 +34,9 @@ import com.wire.kalium.logic.util.arrangement.dao.MemberDAOArrangement
 import com.wire.kalium.logic.util.arrangement.dao.MemberDAOArrangementImpl
 import com.wire.kalium.logic.util.arrangement.provider.CryptoTransactionProviderArrangement
 import com.wire.kalium.logic.util.arrangement.provider.CryptoTransactionProviderArrangementMokkeryImpl
+import com.wire.kalium.logic.util.captureLogs
 import com.wire.kalium.logic.util.shouldFail
+import kotlin.test.assertContains
 import com.wire.kalium.logic.util.shouldSucceed
 import com.wire.kalium.network.api.authenticated.connection.ConnectionDTO
 import com.wire.kalium.network.api.authenticated.connection.ConnectionResponse
@@ -343,6 +345,21 @@ class ConnectionRepositoryTest {
         verifySuspend(VerifyMode.exactly(1)) {
             arrangement.connectionApi.updateConnection(userId, ConnectionStateDTO.IGNORED)
         }
+    }
+
+    @Test
+    fun givenIgnoredConnection_whenPersistingIt_thenOnlyItsStatusIsLogged() = runTest {
+        val userId = NetworkUserId("user_id", "domain_id")
+        val (arrangement, connectionRepository) = Arrangement().arrange()
+        arrangement
+            .withGetConnectionByUser()
+            .withSuccessfulUpdateConnectionStatusResponse(userId)
+
+        val messages = captureLogs {
+            connectionRepository.ignoreConnectionRequest(arrangement.transactionContext, UserId(userId.value, userId.domain))
+        }
+
+        assertContains(messages, "INSERT CONVERSATION FROM CONNECTION NOT ENGAGED FOR IGNORED")
     }
 
     @Test

@@ -88,7 +88,7 @@ internal class CallTraceProcess {
         val record = locked {
             sequence++
             emit to buildString {
-                append("CALL_TRACE v=1 boot=$boot role=${role.name} seq=$sequence event=${event.name}")
+                append("${CALL_TRACE_PREFIX}v=1 boot=$boot role=${role.name} seq=$sequence event=${event.name}")
                 context.attempt?.let { append(" attempt=$it") }
                 context.signal?.let { append(" signal=$it") }
                 context.engine?.let { append(" engine=$it") }

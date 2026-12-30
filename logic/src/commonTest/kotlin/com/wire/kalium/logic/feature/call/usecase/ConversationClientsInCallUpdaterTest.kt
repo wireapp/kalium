@@ -37,6 +37,9 @@ import dev.mokkery.mock
 import kotlinx.coroutines.test.runTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
+import kotlin.test.assertContains
+import kotlin.test.assertTrue
+import com.wire.kalium.logic.util.captureLogs
 
 class ConversationClientsInCallUpdaterTest {
 
@@ -87,6 +90,19 @@ class ConversationClientsInCallUpdaterTest {
                 callManager.updateConversationClients(any(), any())
             }
         }
+
+    @Test
+    fun givenRecipients_whenSendingThem_thenOnlyTheNumberOfClientsIsLogged() = runTest(TestKaliumDispatcher.main) {
+        everySuspend {
+            conversationRepository.getConversationRecipientsForCalling(conversationId)
+        } returns (Either.Right(listOf(Recipient(userId, listOf(ClientId("first-client"), ClientId("second-client"))))))
+        everySuspend { federatedIdMapper.parseToFederatedId(userId) } returns (userIdString)
+
+        val messages = captureLogs { conversationClientsInCallUpdater(conversationId) }
+
+        assertContains(messages, "[ConversationClientsInCallUpdater] -> Sending recipients of 2 clients")
+        assertTrue(messages.none { "first-client" in it || "second-client" in it || userIdString in it }, "$messages")
+    }
 
     companion object {
         private val conversationId = ConversationId("conversation", "wire.com")

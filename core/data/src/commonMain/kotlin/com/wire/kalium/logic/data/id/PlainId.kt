@@ -18,6 +18,7 @@
 
 package com.wire.kalium.logic.data.id
 
+import com.wire.kalium.logger.toLogId
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlin.jvm.JvmInline
@@ -27,7 +28,7 @@ import kotlin.jvm.JvmInline
 value class PlainId(@SerialName("value") val value: String) {
     override fun toString(): String = value
 
-    fun toLogString(): String = value
+    fun toLogString(): String = value.toLogId()
 }
 
 typealias TeamId = PlainId

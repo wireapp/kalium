@@ -146,7 +146,7 @@ internal class CallManagerImpl internal constructor(
         currentClientIdProvider().fold({
             TODO("adjust correct variable calling")
         }, {
-            callingLogger.d("$tagWithUserId: clientId: $it")
+            callingLogger.d("$tagWithUserId: clientId: ${it.toLogString()}")
             it
         })
     }

@@ -55,6 +55,15 @@ class LogAttributesTest {
     }
 
     @Test
+    fun givenHintedUserAndClientInTag_whenGettingFromString_thenShouldBeParsedCorrectly() {
+        val fromTag = KaliumLogger.LogAttributes.getInfoFromTagString("sync[9a1d6c0***@example.com|5f2b9e7***]")
+
+        assertEquals("9a1d6c0***@example.com", fromTag.userClientData?.userId)
+        assertEquals("5f2b9e7***", fromTag.userClientData?.clientId)
+        assertEquals("sync", fromTag.textTag)
+    }
+
+    @Test
     fun givenNoAccountOrClientInfoInTag_whenGettingFromString_thenShouldBeParsedCorrectly() {
         val onlyPrefix = "prefix"
 

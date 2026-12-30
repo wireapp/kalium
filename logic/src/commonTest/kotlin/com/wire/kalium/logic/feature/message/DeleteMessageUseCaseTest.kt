@@ -41,6 +41,7 @@ import com.wire.kalium.logic.framework.TestTeam
 import com.wire.kalium.logic.framework.TestUser
 import com.wire.kalium.logic.test_util.TestKaliumDispatcher
 import com.wire.kalium.logic.test_util.testKaliumDispatcher
+import com.wire.kalium.logic.util.captureLogs
 import com.wire.kalium.logic.util.shouldFail
 import com.wire.kalium.logic.util.shouldSucceed
 import com.wire.kalium.messaging.sending.MessageSender
@@ -153,6 +154,28 @@ class DeleteMessageUseCaseTest {
 
         useCase(TEST_CONVERSATION_ID, TEST_MESSAGE_UUID, false).toEither().shouldFail()
         verifySuspend(VerifyMode.exactly(0)) { arrangement.messageSender.sendMessage(any(), any()) }
+    }
+
+    @Test
+    fun givenDeletionFails_whenLogging_thenTheMessageContentAndClientIdAreNotLogged() = runTest {
+        val (arrangement, useCase) = Arrangement(testKaliumDispatcher)
+            .withCompletedSlowSync()
+            .withCurrentClientId(SELF_CLIENT_ID)
+            .withSelfConversationIds(listOf(SELF_CONVERSATION_ID))
+            .arrange()
+        val message = TestMessage.TEXT_MESSAGE.copy(
+            content = MessageContent.Text("text that stays private"),
+            senderClientId = ClientId("abcdef0123456789"),
+            status = Message.Status.Sent
+        )
+        everySuspend { arrangement.messageRepository.getMessageById(any(), any()) } returns Either.Right(message)
+        everySuspend { arrangement.messageSender.sendMessage(any(), any()) } returns
+            Either.Left(NetworkFailure.NoNetworkConnection(null))
+
+        val messages = captureLogs { useCase(TEST_CONVERSATION_ID, TEST_MESSAGE_UUID, false) }
+
+        assertTrue(messages.any { it.startsWith("delete message failure: ") }, "$messages")
+        assertTrue(messages.none { "text that stays private" in it || "abcdef0123456789" in it }, "$messages")
     }
 
     @Test
