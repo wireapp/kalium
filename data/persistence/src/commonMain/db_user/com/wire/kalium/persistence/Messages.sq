@@ -14,11 +14,14 @@ import kotlin.collections.List;
 import kotlin.time.Instant;
 
 CREATE TABLE Message (
+      -- Only valid in this database file. Rows that belong to a message, conversation or user point to its local id,
+      -- because repeating the long text ids in every row made up most of the database.
+      local_id INTEGER NOT NULL PRIMARY KEY,
       id TEXT NOT NULL,
       content_type TEXT AS ContentType NOT NULL,
-      conversation_id TEXT AS QualifiedIDEntity NOT NULL,
+      conversation_local_id INTEGER NOT NULL,
       creation_date INTEGER AS Instant NOT NULL,
-      sender_user_id TEXT AS QualifiedIDEntity NOT NULL,
+      sender_local_id INTEGER NOT NULL,
       sender_client_id TEXT,
       status TEXT AS MessageEntity.Status NOT NULL,
       last_edit_date INTEGER AS Instant,
@@ -28,23 +31,24 @@ CREATE TABLE Message (
       self_deletion_end_date INTEGER AS Instant DEFAULT(NULL),
       client_created_at_millis INTEGER,
 
-      FOREIGN KEY (conversation_id) REFERENCES Conversation(qualified_id) ON DELETE CASCADE,
-      FOREIGN KEY (sender_user_id) REFERENCES User(qualified_id),
-      PRIMARY KEY (id, conversation_id)
+      FOREIGN KEY (conversation_local_id) REFERENCES Conversation(local_id) ON DELETE CASCADE,
+      FOREIGN KEY (sender_local_id) REFERENCES User(local_id),
+      UNIQUE (id, conversation_local_id)
 );
 
 -- Allows optimized querying of messages sorting by date.
 CREATE INDEX message_creation_date_index ON Message(creation_date);
 CREATE INDEX message_self_deletion_end_date ON Message(self_deletion_end_date) WHERE self_deletion_end_date IS NOT NULL;
 
--- Every index on this table repeats long text ids for each message, so add one only when a query needs it.
+-- Every index on this table adds an entry for each message, so add one only when a query needs it.
 -- This one serves all reads of a conversation. Visibility comes last so that counting needs no table lookups.
-CREATE INDEX idx_msg_conv_date_id_desc ON Message(conversation_id, creation_date DESC, id DESC, visibility);
-CREATE INDEX idx_msg_pending ON Message(conversation_id, creation_date DESC) WHERE status = 'PENDING';
+CREATE INDEX idx_msg_conv_date_id_desc ON Message(conversation_local_id, creation_date DESC, id DESC, visibility);
+CREATE INDEX idx_msg_pending ON Message(conversation_local_id, creation_date DESC) WHERE status = 'PENDING';
 
+-- Writes look local ids up from the text ids. They fall back to -1, which is never a local id, so that a missing message,
+-- conversation or user fails the foreign key. NULL would be ignored by INSERT OR IGNORE, or become a new number as a primary key.
 CREATE TABLE MessageLinkPreview (
-      message_id TEXT NOT NULL,
-      conversation_id TEXT AS QualifiedIDEntity NOT NULL,
+      message_local_id INTEGER NOT NULL,
 
       url TEXT NOT NULL,
       url_offset INTEGER AS Int NOT NULL,
@@ -62,51 +66,45 @@ CREATE TABLE MessageLinkPreview (
       image_sha256 TEXT,
       image_encryption_algorithm TEXT,
 
-      FOREIGN KEY (message_id, conversation_id) REFERENCES Message(id, conversation_id) ON DELETE CASCADE ON UPDATE CASCADE,
-      PRIMARY KEY (message_id, conversation_id, url_offset) -- there should not be any overlapping link previews
-);
+      FOREIGN KEY (message_local_id) REFERENCES Message(local_id) ON DELETE CASCADE,
+      PRIMARY KEY (message_local_id, url_offset) -- there should not be any overlapping link previews
+) WITHOUT ROWID;
 
 CREATE TABLE MessageMention (
-      message_id TEXT NOT NULL,
-      conversation_id TEXT AS QualifiedIDEntity NOT NULL,
+      message_local_id INTEGER NOT NULL,
 
       start INTEGER AS Int NOT NULL,
       length INTEGER AS Int NOT NULL,
       user_id TEXT AS QualifiedIDEntity, -- NULL is an explicit everyone mention
 
-      FOREIGN KEY (message_id, conversation_id) REFERENCES Message(id, conversation_id) ON DELETE CASCADE ON UPDATE CASCADE,
-      PRIMARY KEY (message_id, conversation_id, start) -- there should not be any overlapping mentions
-);
+      FOREIGN KEY (message_local_id) REFERENCES Message(local_id) ON DELETE CASCADE,
+      PRIMARY KEY (message_local_id, start) -- there should not be any overlapping mentions
+) WITHOUT ROWID;
 
 CREATE TABLE MessageTextContent (
-      message_id TEXT NOT NULL,
-      conversation_id TEXT AS QualifiedIDEntity NOT NULL,
+      message_local_id INTEGER NOT NULL PRIMARY KEY,
 
       text_body TEXT,
       quoted_message_id TEXT,
       is_quote_verified INTEGER AS Boolean,
       is_quoting_self INTEGER AS Boolean NOT NULL,
 
-      FOREIGN KEY (message_id, conversation_id) REFERENCES Message(id, conversation_id) ON DELETE CASCADE ON UPDATE CASCADE,
-      PRIMARY KEY (message_id, conversation_id)
+      FOREIGN KEY (message_local_id) REFERENCES Message(local_id) ON DELETE CASCADE
 );
 CREATE INDEX message_text_content_quoted_id_index ON MessageTextContent(quoted_message_id) WHERE quoted_message_id IS NOT NULL;
 
 CREATE TABLE MessageRestrictedAssetContent (
-      message_id TEXT NOT NULL,
-      conversation_id TEXT AS QualifiedIDEntity NOT NULL,
+      message_local_id INTEGER NOT NULL PRIMARY KEY,
 
       asset_mime_type TEXT NOT NULL,
       asset_size INTEGER NOT NULL,
       asset_name TEXT NOT NULL,
 
-      FOREIGN KEY (message_id, conversation_id) REFERENCES Message(id, conversation_id) ON DELETE CASCADE ON UPDATE CASCADE,
-      PRIMARY KEY (message_id, conversation_id)
+      FOREIGN KEY (message_local_id) REFERENCES Message(local_id) ON DELETE CASCADE
 );
 
 CREATE TABLE MessageAssetContent (
-      message_id TEXT NOT NULL,
-      conversation_id TEXT AS QualifiedIDEntity NOT NULL,
+      message_local_id INTEGER NOT NULL PRIMARY KEY,
 
       asset_size INTEGER NOT NULL,
       asset_name TEXT,
@@ -136,57 +134,48 @@ CREATE TABLE MessageAssetContent (
       preview_asset_sha256 BLOB,
       preview_asset_encryption_algorithm TEXT,
 
-      FOREIGN KEY (message_id, conversation_id) REFERENCES Message(id, conversation_id) ON DELETE CASCADE ON UPDATE CASCADE,
-      PRIMARY KEY (message_id, conversation_id)
+      FOREIGN KEY (message_local_id) REFERENCES Message(local_id) ON DELETE CASCADE
 );
 
 CREATE TABLE MessageUnknownContent (
-      message_id TEXT NOT NULL,
-      conversation_id TEXT AS QualifiedIDEntity NOT NULL,
+      message_local_id INTEGER NOT NULL PRIMARY KEY,
 
       unknown_type_name TEXT,
       unknown_encoded_data BLOB,
 
-      FOREIGN KEY (message_id, conversation_id) REFERENCES Message(id, conversation_id) ON DELETE CASCADE ON UPDATE CASCADE,
-      PRIMARY KEY (message_id, conversation_id)
+      FOREIGN KEY (message_local_id) REFERENCES Message(local_id) ON DELETE CASCADE
 );
 
 CREATE TABLE MessageMissedCallContent (
-      message_id TEXT NOT NULL,
-      conversation_id TEXT AS QualifiedIDEntity NOT NULL,
+      message_local_id INTEGER NOT NULL PRIMARY KEY,
 
       caller_id TEXT AS QualifiedIDEntity NOT NULL,
 
-      FOREIGN KEY (message_id, conversation_id) REFERENCES Message(id, conversation_id) ON DELETE CASCADE ON UPDATE CASCADE,
-      PRIMARY KEY (message_id, conversation_id)
+      FOREIGN KEY (message_local_id) REFERENCES Message(local_id) ON DELETE CASCADE
 );
 
 CREATE TABLE MessageRecipientFailure (
-      message_id TEXT NOT NULL,
-      conversation_id TEXT AS QualifiedIDEntity NOT NULL,
+      message_local_id INTEGER NOT NULL,
 
       recipient_failure_list TEXT AS List<QualifiedIDEntity> NOT NULL, -- list of user ids that have failed to receive the message
       recipient_failure_type TEXT AS RecipientFailureTypeEntity NOT NULL, -- failure type, indicating the reason why this users have failed to receive the message
 
-      FOREIGN KEY (message_id, conversation_id) REFERENCES Message(id, conversation_id) ON DELETE CASCADE ON UPDATE CASCADE,
-      PRIMARY KEY (message_id, conversation_id, recipient_failure_type)
-);
+      FOREIGN KEY (message_local_id) REFERENCES Message(local_id) ON DELETE CASCADE,
+      PRIMARY KEY (message_local_id, recipient_failure_type)
+) WITHOUT ROWID;
 
 CREATE TABLE MessageConversationLocationContent (
-      message_id TEXT NOT NULL,
-      conversation_id TEXT AS QualifiedIDEntity NOT NULL,
+      message_local_id INTEGER NOT NULL PRIMARY KEY,
       latitude REAL AS Float NOT NULL,
       longitude REAL AS Float NOT NULL,
       name TEXT,
       zoom INTEGER AS Int,
 
-      FOREIGN KEY (message_id, conversation_id) REFERENCES Message(id, conversation_id) ON DELETE CASCADE ON UPDATE CASCADE,
-      PRIMARY KEY (message_id, conversation_id)
+      FOREIGN KEY (message_local_id) REFERENCES Message(local_id) ON DELETE CASCADE
 );
 
 CREATE TABLE MessageSystemContent (
-      message_id TEXT NOT NULL,
-      conversation_id TEXT AS QualifiedIDEntity NOT NULL,
+      message_local_id INTEGER NOT NULL PRIMARY KEY,
       content_type TEXT NOT NULL, -- Discriminator: MEMBER_CHANGE, FAILED_DECRYPT, CONVERSATION_RENAMED, etc.
 
       -- Generic typed fields for flexible storage
@@ -197,8 +186,7 @@ CREATE TABLE MessageSystemContent (
       enum_1 TEXT,      -- member_change_type, federation_type, legal_hold_type, protocol
       blob_1 BLOB,      -- unknown_encoded_data for failed decryption
 
-      FOREIGN KEY (message_id, conversation_id) REFERENCES Message(id, conversation_id) ON DELETE CASCADE ON UPDATE CASCADE,
-      PRIMARY KEY (message_id, conversation_id)
+      FOREIGN KEY (message_local_id) REFERENCES Message(local_id) ON DELETE CASCADE
 );
 
 CREATE INDEX idx_system_content_type ON MessageSystemContent(content_type);
@@ -206,18 +194,18 @@ CREATE INDEX idx_system_content_type ON MessageSystemContent(content_type);
 needsToBeNotified:
 WITH targetMessage(isSelfMessage, isMentioningSelfUser, isQuotingSelfUser, mutedStatus) AS (
 SELECT
-    (Message.sender_user_id == SelfUser.id) AS isSelfMessage,
+    (Sender.qualified_id == SelfUser.id) AS isSelfMessage,
     EXISTS (SELECT 1 FROM MessageMention
-        WHERE message_id = Message.id AND conversation_id = Message.conversation_id
+        WHERE message_local_id = Message.local_id
             AND (user_id = SelfUser.id OR (user_id IS NULL AND Conversation.type IN ('GROUP', 'CHANNEL', 'MEETING')))) AS isMentioningSelfUser,
     IFNULL(TextContent.is_quoting_self, 0) == 1 AS isQuotingSelfUser,
     Conversation.muted_status AS mutedStatus
 FROM Message
+JOIN Conversation ON Conversation.local_id = Message.conversation_local_id
+JOIN User AS Sender ON Sender.local_id = Message.sender_local_id
 LEFT JOIN SelfUser
-LEFT JOIN Conversation ON Message.conversation_id = Conversation.qualified_id
-LEFT JOIN MessageTextContent AS TextContent
-    ON Message.id = TextContent.message_id AND Message.conversation_id = TextContent.conversation_id
-WHERE Message.id = ? AND Message.conversation_id = ?)
+LEFT JOIN MessageTextContent AS TextContent ON TextContent.message_local_id = Message.local_id
+WHERE Message.id = :id AND Conversation.qualified_id = :conversation_id)
 SELECT (
     CASE mutedStatus
     WHEN 'ALL_MUTED' THEN 0
@@ -247,14 +235,13 @@ SELECT (
 
 getUnreadMessagesCount:
 SELECT
-    Message.conversation_id,
+    Conversation.qualified_id AS conversation_id,
     COUNT()
 FROM Conversation
 -- CROSS JOIN keeps this order, so only the unread range of each conversation is read.
-CROSS JOIN SelfUser
-CROSS JOIN Message ON Message.conversation_id = Conversation.qualified_id
+CROSS JOIN Message ON Message.conversation_local_id = Conversation.local_id
 WHERE Message.creation_date > Conversation.last_read_date
-AND Message.sender_user_id != SelfUser.id
+AND Message.sender_local_id != IFNULL((SELECT User.local_id FROM SelfUser JOIN User ON User.qualified_id = SelfUser.id), -1)
 AND Message.visibility = 'VISIBLE'
 AND Message.content_type IN ('TEXT', 'ASSET', 'KNOCK', 'MISSED_CALL')
 GROUP BY Conversation.qualified_id;
@@ -267,7 +254,8 @@ deleteAllMessages:
 DELETE FROM Message;
 
 selectMessageIdsThrough:
-SELECT id FROM Message WHERE conversation_id = :conversationId AND creation_date <= :through
+SELECT id FROM Message
+WHERE conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversationId) AND creation_date <= :through
 ORDER BY creation_date, id LIMIT :pageSize;
 
 deleteClearedMessage {
@@ -277,7 +265,7 @@ deleteClearedMessage {
 -- @NotifyCustomKey UnreadEvent
 -- @NotifyCustomKey PendingDeliveryConfirmations
 DELETE FROM PendingDeliveryConfirmations WHERE conversation_id = :conversationId AND message_id = :messageId;
-DELETE FROM Message WHERE conversation_id = :conversationId AND id = :messageId;
+DELETE FROM Message WHERE conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversationId) AND id = :messageId;
 }
 
 deleteMessage:
@@ -285,26 +273,36 @@ deleteMessage:
 -- @NotifyCustomKey conversation_list_last_message
 -- @NotifyCustomKey Message
 -- @NotifyCustomKey UnreadEvent
-DELETE FROM Message WHERE id = ? AND conversation_id = ?;
+DELETE FROM Message WHERE id = :id AND conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversation_id);
 
 deleteMessageLinkPreviews:
-DELETE FROM MessageLinkPreview WHERE message_id = ? AND conversation_id = ?;
+DELETE FROM MessageLinkPreview
+WHERE message_local_id = (
+    SELECT local_id FROM Message
+    WHERE id = :message_id AND conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversation_id)
+);
 
 updateMessageLinkPreviewImageLocalPath:
 -- @NotifyCustomKey message_list_:conversation_id
 -- @NotifyCustomKey conversation_list_last_message
 -- @NotifyCustomKey MessageLinkPreview
 UPDATE MessageLinkPreview
-SET image_local_path = ?
-WHERE message_id = ?
-  AND conversation_id = ?
-  AND url_offset = ?;
+SET image_local_path = :image_local_path
+WHERE message_local_id = (
+    SELECT local_id FROM Message
+    WHERE id = :message_id AND conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversation_id)
+)
+  AND url_offset = :url_offset;
 
 deleteMessageMentions:
 -- @NotifyCustomKey message_list_:conversation_id
 -- @NotifyCustomKey conversation_list_last_message
 -- @NotifyCustomKey MessageMention
-DELETE FROM MessageMention WHERE message_id = ? AND conversation_id = ?;
+DELETE FROM MessageMention
+WHERE message_local_id = (
+    SELECT local_id FROM Message
+    WHERE id = :message_id AND conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversation_id)
+);
 
 deleteMessageById:
 -- @NotifyCustomKey message_list
@@ -329,190 +327,379 @@ markMessageAsDeleted {
 -- @NotifyCustomKey PollVoteContent
    UPDATE Message
    SET visibility = 'DELETED'
-   WHERE id = :message_id AND conversation_id = :conversation_id;
+   WHERE id = :message_id AND conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversation_id);
 
-   DELETE FROM MessageTextContent WHERE message_id = :message_id AND conversation_id = :conversation_id;
-   DELETE FROM MessageAssetContent WHERE message_id = :message_id AND conversation_id = :conversation_id;
-   DELETE FROM MessageSystemContent WHERE message_id = :message_id AND conversation_id = :conversation_id;
-   DELETE FROM MessageUnknownContent WHERE message_id = :message_id AND conversation_id = :conversation_id;
-   DELETE FROM MessageRestrictedAssetContent WHERE message_id = :message_id AND conversation_id = :conversation_id;
-   DELETE FROM MessageConversationLocationContent WHERE message_id = :message_id AND conversation_id = :conversation_id;
-   DELETE FROM MessageLinkPreview WHERE message_id = :message_id AND conversation_id = :conversation_id;
-   DELETE FROM MessageAttachments WHERE message_id = :message_id AND conversation_id = :conversation_id;
-   DELETE FROM PollVoteContent WHERE poll_message_id = :message_id AND conversation_id = :conversation_id;
-   DELETE FROM PollContent WHERE message_id = :message_id AND conversation_id = :conversation_id;
-   INSERT INTO MessageTextContent(message_id, conversation_id, text_body, is_quoting_self) VALUES(:message_id, :conversation_id, NULL, 0);
+   DELETE FROM MessageTextContent WHERE message_local_id = (
+       SELECT local_id FROM Message
+       WHERE id = :message_id AND conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversation_id)
+   );
+   DELETE FROM MessageAssetContent WHERE message_local_id = (
+       SELECT local_id FROM Message
+       WHERE id = :message_id AND conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversation_id)
+   );
+   DELETE FROM MessageSystemContent WHERE message_local_id = (
+       SELECT local_id FROM Message
+       WHERE id = :message_id AND conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversation_id)
+   );
+   DELETE FROM MessageUnknownContent WHERE message_local_id = (
+       SELECT local_id FROM Message
+       WHERE id = :message_id AND conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversation_id)
+   );
+   DELETE FROM MessageRestrictedAssetContent WHERE message_local_id = (
+       SELECT local_id FROM Message
+       WHERE id = :message_id AND conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversation_id)
+   );
+   DELETE FROM MessageConversationLocationContent WHERE message_local_id = (
+       SELECT local_id FROM Message
+       WHERE id = :message_id AND conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversation_id)
+   );
+   DELETE FROM MessageLinkPreview WHERE message_local_id = (
+       SELECT local_id FROM Message
+       WHERE id = :message_id AND conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversation_id)
+   );
+   DELETE FROM MessageAttachments WHERE message_local_id = (
+       SELECT local_id FROM Message
+       WHERE id = :message_id AND conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversation_id)
+   );
+   DELETE FROM PollVoteContent WHERE message_local_id = (
+       SELECT local_id FROM Message
+       WHERE id = :message_id AND conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversation_id)
+   );
+   DELETE FROM PollContent WHERE message_local_id = (
+       SELECT local_id FROM Message
+       WHERE id = :message_id AND conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversation_id)
+   );
+   INSERT INTO MessageTextContent(message_local_id, text_body, is_quoting_self)
+VALUES(
+    IFNULL((
+        SELECT local_id FROM Message
+        WHERE id = :message_id AND conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversation_id)
+    ), -1),
+    NULL, 0
+);
 }
 
 markMessageAsEdited:
 -- @NotifyCustomKey message_list_:conversation_id
 -- @NotifyCustomKey Message
 UPDATE Message
-SET last_edit_date = ?
-WHERE id = ? AND conversation_id = ?;
+SET last_edit_date = :last_edit_date
+WHERE id = :id AND conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversation_id);
 
 getMessageSenderId:
-SELECT sender_user_id FROM Message WHERE id = ? AND conversation_id = ?;
+SELECT User.qualified_id AS sender_user_id
+FROM Message
+JOIN User ON User.local_id = Message.sender_local_id
+WHERE Message.id = :id AND Message.conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversation_id);
 
 selectChanges:
 SELECT changes();
 
 selectExistingMessageIds:
-SELECT id FROM Message WHERE conversation_id = :conversation_id AND id IN :message_ids;
+SELECT id FROM Message WHERE conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversation_id) AND id IN :message_ids;
 
 insertOrIgnoreMessage:
 -- @NotifyCustomKey message_list_:conversation_id
 -- @NotifyCustomKey conversation_list_last_message
 -- @NotifyCustomKey Message
-INSERT OR IGNORE INTO Message(id, content_type, conversation_id, creation_date, sender_user_id, sender_client_id, status, last_edit_date, visibility, expects_read_confirmation, expire_after_millis, self_deletion_end_date, client_created_at_millis)
-VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+INSERT OR IGNORE INTO Message(id, content_type, conversation_local_id, creation_date, sender_local_id, sender_client_id, status, last_edit_date, visibility, expects_read_confirmation, expire_after_millis, self_deletion_end_date, client_created_at_millis)
+VALUES(
+    :id,
+    :content_type,
+    IFNULL((SELECT local_id FROM Conversation WHERE qualified_id = :conversation_id), -1),
+    :creation_date,
+    IFNULL((SELECT local_id FROM User WHERE qualified_id = :sender_user_id), -1),
+    :sender_client_id,
+    :status,
+    :last_edit_date,
+    :visibility,
+    :expects_read_confirmation,
+    :expire_after_millis,
+    :self_deletion_end_date,
+    :client_created_at_millis
+);
 
 messageExists:
-SELECT EXISTS(SELECT 1 FROM Message WHERE id = ? AND conversation_id = ?);
+SELECT EXISTS(SELECT 1 FROM Message WHERE id = :id AND conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversation_id));
 
 insertMessage:
 -- @NotifyCustomKey message_list_:conversation_id
 -- @NotifyCustomKey conversation_list_last_message
 -- @NotifyCustomKey Message
-INSERT INTO Message(id, content_type, conversation_id, creation_date, sender_user_id, sender_client_id, status, last_edit_date, visibility, expects_read_confirmation, expire_after_millis, self_deletion_end_date)
-VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+INSERT INTO Message(id, content_type, conversation_local_id, creation_date, sender_local_id, sender_client_id, status, last_edit_date, visibility, expects_read_confirmation, expire_after_millis, self_deletion_end_date)
+VALUES(
+    :id,
+    :content_type,
+    IFNULL((SELECT local_id FROM Conversation WHERE qualified_id = :conversation_id), -1),
+    :creation_date,
+    IFNULL((SELECT local_id FROM User WHERE qualified_id = :sender_user_id), -1),
+    :sender_client_id,
+    :status,
+    :last_edit_date,
+    :visibility,
+    :expects_read_confirmation,
+    :expire_after_millis,
+    :self_deletion_end_date
+);
 
 insertOrIgnoreBulkSystemMessage:
 -- @NotifyCustomKey message_list
 -- @NotifyCustomKey conversation_list_last_message
 -- @NotifyCustomKey Message
-INSERT OR IGNORE INTO Message(id, content_type, conversation_id, creation_date, sender_user_id, sender_client_id, status, visibility, expects_read_confirmation)
-SELECT ?, ?, qualified_id, ?, ?, ?, ?, ?, ? FROM Conversation WHERE type IN ('ONE_ON_ONE', 'GROUP', 'CHANNEL', 'MEETING');
+INSERT OR IGNORE INTO Message(id, content_type, conversation_local_id, creation_date, sender_local_id, sender_client_id, status, visibility, expects_read_confirmation)
+SELECT
+    :id,
+    :content_type,
+    local_id,
+    :creation_date,
+    IFNULL((SELECT local_id FROM User WHERE qualified_id = :sender_user_id), -1),
+    :sender_client_id,
+    :status,
+    :visibility,
+    :expects_read_confirmation
+FROM Conversation WHERE type IN ('ONE_ON_ONE', 'GROUP', 'CHANNEL', 'MEETING');
 
 insertMessageLinkPreview:
-INSERT OR IGNORE INTO MessageLinkPreview(message_id, conversation_id, url, url_offset, permanent_url, title, summary, image_local_path, image_width, image_height, image_mime_type, image_asset_key, image_asset_token, image_asset_domain, image_otr_key, image_sha256, image_encryption_algorithm)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+INSERT OR IGNORE INTO MessageLinkPreview(message_local_id, url, url_offset, permanent_url, title, summary, image_local_path, image_width, image_height, image_mime_type, image_asset_key, image_asset_token, image_asset_domain, image_otr_key, image_sha256, image_encryption_algorithm)
+VALUES(
+    IFNULL((
+        SELECT local_id FROM Message
+        WHERE id = :message_id AND conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversation_id)
+    ), -1),
+    :url, :url_offset, :permanent_url, :title, :summary, :image_local_path, :image_width, :image_height, :image_mime_type, :image_asset_key, :image_asset_token, :image_asset_domain, :image_otr_key, :image_sha256, :image_encryption_algorithm
+);
 
 insertMessageMention:
 -- @NotifyCustomKey message_list_:conversation_id
 -- @NotifyCustomKey conversation_list_last_message
 -- @NotifyCustomKey MessageMention
-INSERT OR IGNORE INTO MessageMention(message_id, conversation_id, start, length, user_id)
-VALUES (?, ?, ?, ?, ?);
+INSERT OR IGNORE INTO MessageMention(message_local_id, start, length, user_id)
+VALUES(
+    IFNULL((
+        SELECT local_id FROM Message
+        WHERE id = :message_id AND conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversation_id)
+    ), -1),
+    :start, :length, :user_id
+);
 
 insertMessageTextContent:
 -- @NotifyCustomKey message_list_:conversation_id
 -- @NotifyCustomKey conversation_list_last_message
 -- @NotifyCustomKey MessageTextContent
-INSERT OR IGNORE INTO MessageTextContent(message_id, conversation_id, text_body, quoted_message_id, is_quote_verified, is_quoting_self)
-VALUES(:message_id, :conversation_id, :text_body, :quoted_message_id, :is_quote_verified,
+INSERT OR IGNORE INTO MessageTextContent(message_local_id, text_body, quoted_message_id, is_quote_verified, is_quoting_self)
+VALUES(IFNULL((
+    SELECT local_id FROM Message
+    WHERE id = :message_id AND conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversation_id)
+), -1), :text_body, :quoted_message_id, :is_quote_verified,
 CASE WHEN
                 :quoted_message_id IS NULL
                     THEN 0
                     ELSE (
                         IFNULL(
-                        (SELECT (Message.sender_user_id == SelfUser.id)
+                        (SELECT (Sender.qualified_id == SelfUser.id)
                             FROM Message
+                            JOIN User AS Sender ON Sender.local_id = Message.sender_local_id
                             LEFT JOIN SelfUser
                             WHERE
                                 Message.id = :quoted_message_id AND
-                                conversation_id = :conversation_id),
+                                Message.conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversation_id)),
                         0 ))END);
 
 insertMessageRestrictedAssetContent:
 -- @NotifyCustomKey message_list_:conversation_id
 -- @NotifyCustomKey MessageRestrictedAssetContent
-INSERT OR IGNORE INTO MessageRestrictedAssetContent(message_id, conversation_id, asset_mime_type,asset_size,asset_name)
-VALUES(?, ?, ?,?,?);
+INSERT OR IGNORE INTO MessageRestrictedAssetContent(message_local_id, asset_mime_type, asset_size, asset_name)
+VALUES(
+    IFNULL((
+        SELECT local_id FROM Message
+        WHERE id = :message_id AND conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversation_id)
+    ), -1),
+    :asset_mime_type, :asset_size, :asset_name
+);
 
 insertMessageAssetContent:
 -- @NotifyCustomKey message_list_:conversation_id
 -- @NotifyCustomKey conversation_list_last_message
 -- @NotifyCustomKey MessageAssetContent
-INSERT OR IGNORE INTO MessageAssetContent(message_id, conversation_id, asset_size, asset_name, asset_mime_type, asset_otr_key, asset_sha256, asset_id, asset_token, asset_domain, asset_encryption_algorithm, asset_width, asset_height, asset_duration_ms, asset_normalized_loudness, preview_asset_mime_type, preview_asset_size, preview_asset_width, preview_asset_height, preview_asset_id, preview_asset_domain, preview_asset_token, preview_asset_otr_key, preview_asset_sha256, preview_asset_encryption_algorithm)
-VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+INSERT OR IGNORE INTO MessageAssetContent(message_local_id, asset_size, asset_name, asset_mime_type, asset_otr_key, asset_sha256, asset_id, asset_token, asset_domain, asset_encryption_algorithm, asset_width, asset_height, asset_duration_ms, asset_normalized_loudness, preview_asset_mime_type, preview_asset_size, preview_asset_width, preview_asset_height, preview_asset_id, preview_asset_domain, preview_asset_token, preview_asset_otr_key, preview_asset_sha256, preview_asset_encryption_algorithm)
+VALUES(
+    IFNULL((
+        SELECT local_id FROM Message
+        WHERE id = :message_id AND conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversation_id)
+    ), -1),
+    :asset_size, :asset_name, :asset_mime_type, :asset_otr_key, :asset_sha256, :asset_id, :asset_token, :asset_domain, :asset_encryption_algorithm, :asset_width, :asset_height, :asset_duration_ms, :asset_normalized_loudness, :preview_asset_mime_type, :preview_asset_size, :preview_asset_width, :preview_asset_height, :preview_asset_id, :preview_asset_domain, :preview_asset_token, :preview_asset_otr_key, :preview_asset_sha256, :preview_asset_encryption_algorithm
+);
 
 insertMessageUnknownContent:
 -- @NotifyCustomKey message_list_:conversation_id
 -- @NotifyCustomKey MessageUnknownContent
-INSERT OR IGNORE INTO MessageUnknownContent(message_id, conversation_id, unknown_type_name, unknown_encoded_data)
-VALUES(?, ?, ?, ?);
+INSERT OR IGNORE INTO MessageUnknownContent(message_local_id, unknown_type_name, unknown_encoded_data)
+VALUES(
+    IFNULL((
+        SELECT local_id FROM Message
+        WHERE id = :message_id AND conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversation_id)
+    ), -1),
+    :unknown_type_name, :unknown_encoded_data
+);
 
 insertMissedCallMessage:
 -- @NotifyCustomKey message_list_:conversation_id
 -- @NotifyCustomKey MessageMissedCallContent
-INSERT OR IGNORE INTO MessageMissedCallContent(message_id, conversation_id, caller_id)
-VALUES(?, ?, ?);
+INSERT OR IGNORE INTO MessageMissedCallContent(message_local_id, caller_id)
+VALUES(
+    IFNULL((
+        SELECT local_id FROM Message
+        WHERE id = :message_id AND conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversation_id)
+    ), -1),
+    :caller_id
+);
 
 insertLocationMessageContent:
 -- @NotifyCustomKey message_list_:conversation_id
 -- @NotifyCustomKey MessageConversationLocationContent
-INSERT OR IGNORE INTO MessageConversationLocationContent(message_id, conversation_id, latitude, longitude, name, zoom)
-VALUES(?, ?, ?, ?, ?, ?);
+INSERT OR IGNORE INTO MessageConversationLocationContent(message_local_id, latitude, longitude, name, zoom)
+VALUES(
+    IFNULL((
+        SELECT local_id FROM Message
+        WHERE id = :message_id AND conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversation_id)
+    ), -1),
+    :latitude, :longitude, :name, :zoom
+);
 
 insertSystemMessageContent:
 -- @NotifyCustomKey message_list_:conversation_id
 -- @NotifyCustomKey conversation_list_last_message
 -- @NotifyCustomKey MessageSystemContent
-INSERT OR IGNORE INTO MessageSystemContent(message_id, conversation_id, content_type, text_1, integer_1, boolean_1, list_1, enum_1, blob_1)
-VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?);
+INSERT OR IGNORE INTO MessageSystemContent(message_local_id, content_type, text_1, integer_1, boolean_1, list_1, enum_1, blob_1)
+VALUES(
+    IFNULL((
+        SELECT local_id FROM Message
+        WHERE id = :message_id AND conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversation_id)
+    ), -1),
+    :content_type, :text_1, :integer_1, :boolean_1, :list_1, :enum_1, :blob_1
+);
 
 insertSystemMemberChange:
 -- @NotifyCustomKey message_list_:conversation_id
 -- @NotifyCustomKey conversation_list_last_message
 -- @NotifyCustomKey MessageSystemContent
-INSERT OR IGNORE INTO MessageSystemContent(message_id, conversation_id, content_type, list_1, enum_1)
-VALUES(?, ?, 'MEMBER_CHANGE', :member_change_list, :member_change_type);
+INSERT OR IGNORE INTO MessageSystemContent(message_local_id, content_type, list_1, enum_1)
+VALUES(
+    IFNULL((
+        SELECT local_id FROM Message
+        WHERE id = :message_id AND conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversation_id)
+    ), -1),
+    'MEMBER_CHANGE', :member_change_list, :member_change_type
+);
 
 insertSystemFailedDecryption:
 -- @NotifyCustomKey message_list_:conversation_id
 -- @NotifyCustomKey MessageSystemContent
-INSERT OR IGNORE INTO MessageSystemContent(message_id, conversation_id, content_type, blob_1, boolean_1, integer_1)
-VALUES(?, ?, 'FAILED_DECRYPT', :unknown_encoded_data, 0, :error_code);
+INSERT OR IGNORE INTO MessageSystemContent(message_local_id, content_type, blob_1, boolean_1, integer_1)
+VALUES(
+    IFNULL((
+        SELECT local_id FROM Message
+        WHERE id = :message_id AND conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversation_id)
+    ), -1),
+    'FAILED_DECRYPT', :unknown_encoded_data, 0, :error_code
+);
 
 insertSystemConversationRenamed:
 -- @NotifyCustomKey message_list_:conversation_id
 -- @NotifyCustomKey conversation_list_last_message
 -- @NotifyCustomKey MessageSystemContent
-INSERT OR IGNORE INTO MessageSystemContent(message_id, conversation_id, content_type, text_1)
-VALUES(:message_id, :conversation_id, 'CONVERSATION_RENAMED', :conversation_name);
+INSERT OR IGNORE INTO MessageSystemContent(message_local_id, content_type, text_1)
+VALUES(
+    IFNULL((
+        SELECT local_id FROM Message
+        WHERE id = :message_id AND conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversation_id)
+    ), -1),
+    'CONVERSATION_RENAMED', :conversation_name
+);
 
 insertSystemNewConversationReceiptMode:
 -- @NotifyCustomKey message_list_:conversation_id
 -- @NotifyCustomKey MessageSystemContent
-INSERT OR IGNORE INTO MessageSystemContent(message_id, conversation_id, content_type, boolean_1)
-VALUES(?, ?, 'NEW_CONVERSATION_RECEIPT_MODE', :receipt_mode);
+INSERT OR IGNORE INTO MessageSystemContent(message_local_id, content_type, boolean_1)
+VALUES(
+    IFNULL((
+        SELECT local_id FROM Message
+        WHERE id = :message_id AND conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversation_id)
+    ), -1),
+    'NEW_CONVERSATION_RECEIPT_MODE', :receipt_mode
+);
 
 insertSystemConversationReceiptModeChanged:
 -- @NotifyCustomKey message_list_:conversation_id
 -- @NotifyCustomKey MessageSystemContent
-INSERT OR IGNORE INTO MessageSystemContent(message_id, conversation_id, content_type, boolean_1)
-VALUES(?, ?, 'CONVERSATION_RECEIPT_MODE_CHANGED', :receipt_mode);
+INSERT OR IGNORE INTO MessageSystemContent(message_local_id, content_type, boolean_1)
+VALUES(
+    IFNULL((
+        SELECT local_id FROM Message
+        WHERE id = :message_id AND conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversation_id)
+    ), -1),
+    'CONVERSATION_RECEIPT_MODE_CHANGED', :receipt_mode
+);
 
 insertSystemConversationAppsEnabledChanged:
 -- @NotifyCustomKey message_list_:conversation_id
 -- @NotifyCustomKey MessageSystemContent
-INSERT OR IGNORE INTO MessageSystemContent(message_id, conversation_id, content_type, boolean_1)
-VALUES(?, ?, 'CONVERSATION_APPS_ENABLED_CHANGED', :is_apps_enabled);
+INSERT OR IGNORE INTO MessageSystemContent(message_local_id, content_type, boolean_1)
+VALUES(
+    IFNULL((
+        SELECT local_id FROM Message
+        WHERE id = :message_id AND conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversation_id)
+    ), -1),
+    'CONVERSATION_APPS_ENABLED_CHANGED', :is_apps_enabled
+);
 
 insertSystemConversationTimerChanged:
 -- @NotifyCustomKey message_list_:conversation_id
 -- @NotifyCustomKey MessageSystemContent
-INSERT OR IGNORE INTO MessageSystemContent(message_id, conversation_id, content_type, integer_1)
-VALUES(:message_id, :conversation_id, 'CONVERSATION_TIMER_CHANGED', :message_timer);
+INSERT OR IGNORE INTO MessageSystemContent(message_local_id, content_type, integer_1)
+VALUES(
+    IFNULL((
+        SELECT local_id FROM Message
+        WHERE id = :message_id AND conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversation_id)
+    ), -1),
+    'CONVERSATION_TIMER_CHANGED', :message_timer
+);
 
 insertSystemFederationTerminated:
 -- @NotifyCustomKey message_list_:conversation_id
 -- @NotifyCustomKey MessageSystemContent
-INSERT OR IGNORE INTO MessageSystemContent(message_id, conversation_id, content_type, list_1, enum_1)
-VALUES(:message_id, :conversation_id, 'FEDERATION_TERMINATED', :domain_list, :federation_type);
+INSERT OR IGNORE INTO MessageSystemContent(message_local_id, content_type, list_1, enum_1)
+VALUES(
+    IFNULL((
+        SELECT local_id FROM Message
+        WHERE id = :message_id AND conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversation_id)
+    ), -1),
+    'FEDERATION_TERMINATED', :domain_list, :federation_type
+);
 
 insertSystemConversationProtocolChanged:
 -- @NotifyCustomKey message_list_:conversation_id
 -- @NotifyCustomKey MessageSystemContent
-INSERT OR IGNORE INTO MessageSystemContent(message_id, conversation_id, content_type, enum_1)
-VALUES(:message_id, :conversation_id, 'CONVERSATION_PROTOCOL_CHANGED', :protocol);
+INSERT OR IGNORE INTO MessageSystemContent(message_local_id, content_type, enum_1)
+VALUES(
+    IFNULL((
+        SELECT local_id FROM Message
+        WHERE id = :message_id AND conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversation_id)
+    ), -1),
+    'CONVERSATION_PROTOCOL_CHANGED', :protocol
+);
 
 insertSystemLegalHold:
 -- @NotifyCustomKey message_list_:conversation_id
 -- @NotifyCustomKey MessageSystemContent
-INSERT OR IGNORE INTO MessageSystemContent(message_id, conversation_id, content_type, list_1, enum_1)
-VALUES(?, ?, 'LEGAL_HOLD', :legal_hold_member_list, :legal_hold_type);
+INSERT OR IGNORE INTO MessageSystemContent(message_local_id, content_type, list_1, enum_1)
+VALUES(
+    IFNULL((
+        SELECT local_id FROM Message
+        WHERE id = :message_id AND conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversation_id)
+    ), -1),
+    'LEGAL_HOLD', :legal_hold_member_list, :legal_hold_type
+);
 
 -- Update query for system content
 updateSystemMessageLegalHoldMembers:
@@ -520,18 +707,21 @@ updateSystemMessageLegalHoldMembers:
 -- @NotifyCustomKey MessageSystemContent
 UPDATE MessageSystemContent
 SET list_1 = :user_id_list
-WHERE message_id = :message_id AND conversation_id = :conversation_id AND content_type = 'LEGAL_HOLD';
+WHERE message_local_id = (
+    SELECT local_id FROM Message
+    WHERE id = :message_id AND conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversation_id)
+) AND content_type = 'LEGAL_HOLD';
 
 updateSystemMessageDecryptionResolved:
 -- @NotifyCustomKey message_list
 -- @NotifyCustomKey MessageSystemContent
 UPDATE MessageSystemContent
 SET boolean_1 = 1
-WHERE message_id IN (
-    SELECT M.id FROM Message AS M
-    JOIN MessageSystemContent AS SC ON M.id = SC.message_id AND M.conversation_id = SC.conversation_id
-    WHERE M.sender_user_id = ?
-    AND M.sender_client_id = ?
+WHERE message_local_id IN (
+    SELECT M.local_id FROM Message AS M
+    JOIN MessageSystemContent AS SC ON SC.message_local_id = M.local_id
+    WHERE M.sender_local_id = (SELECT local_id FROM User WHERE qualified_id = :sender_user_id)
+    AND M.sender_client_id = :sender_client_id
     AND SC.content_type = 'FAILED_DECRYPT'
 );
 
@@ -539,42 +729,43 @@ updateMessageStatus:
 -- @NotifyCustomKey message_list_:conversation_id
 -- @NotifyCustomKey Message
 UPDATE Message
-SET status = ?
-WHERE id = ? AND conversation_id = ?;
+SET status = :status
+WHERE id = :id AND conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversation_id);
 
 claimFailedMessageForRetry:
 -- @NotifyCustomKey message_list_:conversation_id
 -- @NotifyCustomKey Message
 UPDATE Message SET status = 'PENDING'
-WHERE id = ? AND conversation_id = ? AND status IN ('FAILED', 'FAILED_REMOTELY')
+WHERE id = :id AND conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversation_id) AND status IN ('FAILED', 'FAILED_REMOTELY')
 RETURNING id;
 
 updateMessageStatusIfNotAcknowledged:
 -- @NotifyCustomKey message_list_:conversation_id
 -- @NotifyCustomKey Message
 UPDATE Message
-SET status = ?
-WHERE id = ? AND conversation_id = ?
+SET status = :status
+WHERE id = :id AND conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversation_id)
 AND status NOT IN ('SENT', 'DELIVERED', 'READ');
 
 updateMessagesStatusIfNotRead:
 -- @NotifyCustomKey message_list_:conversation_id
 -- @NotifyCustomKey Message
 UPDATE Message
-SET status = ?
-WHERE id IN ?
-AND conversation_id = ?
+SET status = :status
+WHERE id IN :id
+AND conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversation_id)
 AND status != 'READ';
 
 updateQuotedMessageId:
 -- @NotifyCustomKey message_list_:conversation_id
 -- @NotifyCustomKey MessageTextContent
 UPDATE MessageTextContent
-SET quoted_message_id = ?
-WHERE quoted_message_id = ? AND conversation_id = ?;
+SET quoted_message_id = :quoted_message_id
+WHERE quoted_message_id = :quoted_message_id_
+AND message_local_id IN (SELECT local_id FROM Message WHERE conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversation_id));
 
 selectMessageVisibility:
-SELECT visibility FROM Message WHERE id = ? AND conversation_id = ?;
+SELECT visibility FROM Message WHERE id = :id AND conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversation_id);
 
 updateAssetContent {
 -- @NotifyCustomKey message_list_:conversationId
@@ -584,11 +775,14 @@ updateAssetContent {
     UPDATE OR ROLLBACK Message
     SET visibility = :visibility,
         client_created_at_millis = COALESCE(client_created_at_millis, :clientCreatedAtMillis)
-    WHERE id = :messageId AND conversation_id = :conversationId AND visibility IS NOT 'DELETED';
+    WHERE id = :messageId AND conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversationId) AND visibility IS NOT 'DELETED';
 
     UPDATE OR ROLLBACK MessageAssetContent
     SET asset_id = :assetId, asset_domain = :assetDomain, asset_otr_key = :assetOtrKey, asset_sha256 = :assetSha256, asset_name = :assetName, asset_size = :assetSize, asset_mime_type = :assetMimeType, asset_token = :assetToken, asset_encryption_algorithm = :assetEncryptionAlgorithm, asset_normalized_loudness = :assetNormalizedLoudness
-    WHERE message_id = :messageId AND conversation_id = :conversationId;
+    WHERE message_local_id = (
+        SELECT local_id FROM Message
+        WHERE id = :messageId AND conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversationId)
+    );
 }
 
 updateMessageTextContent:
@@ -596,8 +790,11 @@ updateMessageTextContent:
 -- @NotifyCustomKey conversation_list_last_message
 -- @NotifyCustomKey MessageTextContent
 UPDATE MessageTextContent
-SET text_body = ?
-WHERE message_id = ? AND conversation_id = ?;
+SET text_body = :text_body
+WHERE message_local_id = (
+    SELECT local_id FROM Message
+    WHERE id = :message_id AND conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversation_id)
+);
 
 updateMessageId:
 -- @NotifyCustomKey message_list_:conversationId
@@ -605,25 +802,29 @@ updateMessageId:
 -- @NotifyCustomKey Message
 UPDATE Message
 SET id = :newId
-WHERE id = :oldId AND conversation_id = :conversationId;
+WHERE id = :oldId AND conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversationId);
 
 getMessage:
-SELECT * FROM Message WHERE id = ? AND conversation_id = ?;
+SELECT * FROM Message WHERE id = :id AND conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversation_id);
 
 selectConversationIdsByMessageId:
-SELECT conversation_id FROM Message WHERE id = :messageId;
+SELECT Conversation.qualified_id AS conversation_id
+FROM Message
+JOIN Conversation ON Conversation.local_id = Message.conversation_local_id
+WHERE Message.id = :messageId;
 
 -- Indexed identity/asset lookup for a continuation; avoid MessageDetailsView's aggregated joins.
 selectAssetMessageUpdateState:
-SELECT Message.sender_user_id, Message.sender_client_id,
+SELECT Sender.qualified_id AS sender_user_id, Message.sender_client_id,
        Asset.asset_id, Asset.asset_otr_key, Asset.asset_sha256,
        Asset.preview_asset_mime_type, Asset.preview_asset_size,
        Asset.preview_asset_width, Asset.preview_asset_height,
        Asset.preview_asset_id, Asset.preview_asset_domain, Asset.preview_asset_token,
        Asset.preview_asset_otr_key, Asset.preview_asset_sha256, Asset.preview_asset_encryption_algorithm
 FROM Message
-JOIN MessageAssetContent AS Asset ON Asset.message_id = Message.id AND Asset.conversation_id = Message.conversation_id
-WHERE Message.id = :messageId AND Message.conversation_id = :conversationId
+JOIN User AS Sender ON Sender.local_id = Message.sender_local_id
+JOIN MessageAssetContent AS Asset ON Asset.message_local_id = Message.local_id
+WHERE Message.id = :messageId AND Message.conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversationId)
 AND Message.visibility IS NOT 'DELETED';
 
 selectById:
@@ -632,12 +833,12 @@ SELECT * FROM MessageDetailsView WHERE id = ? AND conversationId = ?;
 countByConversationIdAndVisibility:
 -- @CustomKey message_list_:conversation_id
 -- @CustomKey message_list
-SELECT count(*) FROM Message WHERE conversation_id = ? AND visibility IN ?;
+SELECT count(*) FROM Message WHERE conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversation_id) AND visibility IN :visibility;
 
 countPendingByConversationIdAndVisibility:
 -- @CustomKey message_list_:conversation_id
 -- @CustomKey message_list
-SELECT count(*) FROM Message WHERE conversation_id = ? AND visibility IN ? AND status = 'PENDING';
+SELECT count(*) FROM Message WHERE conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversation_id) AND visibility IN :visibility AND status = 'PENDING';
 
 selectByConversationIdAndVisibility:
 -- @CustomKey message_list_:conversationId
@@ -682,9 +883,8 @@ LIMIT :limit;
 selectLastMessagesByConversationIds:
 SELECT MessageDetailsView.*
 FROM LastMessage
-INNER JOIN MessageDetailsView
-ON MessageDetailsView.conversationId = LastMessage.conversation_id AND MessageDetailsView.id = LastMessage.message_id
-WHERE LastMessage.conversation_id IN :conversationIds;
+INNER JOIN MessageDetailsView ON MessageDetailsView.localId = LastMessage.message_local_id
+WHERE LastMessage.conversation_local_id IN (SELECT local_id FROM Conversation WHERE qualified_id IN :conversationIds);
 
 selectMessagesByConversationIdAndVisibilityAfterDate:
 -- @CustomKey message_list_:conversationId
@@ -699,17 +899,17 @@ selectByConversationIdAndSenderIdAndTimeAndType:
 SELECT * FROM MessageDetailsView WHERE conversationId = ? AND senderUserId = ? AND date = ? AND contentType = ?;
 
 selectMessageIdsThatExpectReadConfirmationWithinDates:
-SELECT Message.id, Message.sender_user_id
+SELECT Message.id, Sender.qualified_id AS sender_user_id
 FROM Message
+JOIN User AS Sender ON Sender.local_id = Message.sender_local_id
 LEFT JOIN SelfUser
-LEFT JOIN Conversation ON Message.conversation_id = Conversation.qualified_id
 WHERE
-    Message.conversation_id = ?
-    AND Message.visibility IN ?
+    Message.conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversation_id)
+    AND Message.visibility IN :visibility
     AND (Message.expects_read_confirmation = 1)
-    AND Message.creation_date > ?
-    AND Message.creation_date <= ?
-    AND (Message.sender_user_id != SelfUser.id)
+    AND Message.creation_date > :creation_date
+    AND Message.creation_date <= :creation_date_
+    AND (Sender.qualified_id != SelfUser.id)
 ORDER BY
     Message.creation_date DESC;
 
@@ -723,11 +923,11 @@ SET
     client_created_at_millis = CASE WHEN :server_creation_date IS NULL
         THEN client_created_at_millis ELSE :client_created_at_millis END,
     status = 'SENT'
-WHERE id = :message_id AND conversation_id = :conversation_id;
+WHERE id = :message_id AND conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversation_id);
 
 UPDATE OR IGNORE Message
 SET creation_date = creation_date + :delivery_duration
-WHERE conversation_id = :conversation_id AND status = 'PENDING';
+WHERE conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversation_id) AND status = 'PENDING';
 }
 
 selectPendingEphemeralMessages:
@@ -748,14 +948,20 @@ markSelfDeletionEndDate:
 -- @NotifyCustomKey message_list_:conversation_id
 -- @NotifyCustomKey Message
 UPDATE Message
-SET self_deletion_end_date = ?
-WHERE conversation_id = ? AND id = ?;
+SET self_deletion_end_date = :self_deletion_end_date
+WHERE conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversation_id) AND id = :id;
 
 insertMessageRecipientsFailure:
 -- @NotifyCustomKey message_list_:conversation_id
 -- @NotifyCustomKey MessageRecipientFailure
-INSERT OR IGNORE INTO MessageRecipientFailure(message_id, conversation_id, recipient_failure_list, recipient_failure_type)
-VALUES(?, ?, ?, ?);
+INSERT OR IGNORE INTO MessageRecipientFailure(message_local_id, recipient_failure_list, recipient_failure_type)
+VALUES(
+    IFNULL((
+        SELECT local_id FROM Message
+        WHERE id = :message_id AND conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversation_id)
+    ), -1),
+    :recipient_failure_list, :recipient_failure_type
+);
 
 moveMessages:
 -- @NotifyCustomKey message_list_:to
@@ -763,18 +969,17 @@ moveMessages:
 -- @NotifyCustomKey conversation_list_last_message
 -- @NotifyCustomKey Message
 UPDATE OR REPLACE Message
-SET conversation_id = :to
-WHERE conversation_id = :from;
+SET conversation_local_id = IFNULL((SELECT local_id FROM Conversation WHERE qualified_id = :to), -1)
+WHERE conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :from);
 
 selectConversationMessagesFromSearch:
 -- @CustomKey message_list_:conversationId
 -- @CustomKey message_list
 SELECT MessageDetailsView.*
 FROM MessageTextContent AS TextContent
-JOIN MessageDetailsView
-ON MessageDetailsView.id = TextContent.message_id AND MessageDetailsView.conversationId = TextContent.conversation_id
+JOIN MessageDetailsView ON MessageDetailsView.localId = TextContent.message_local_id
 WHERE TextContent.text_body LIKE ('%' || :searchQuery || '%')
-AND TextContent.conversation_id = :conversationId
+AND MessageDetailsView.conversationId = :conversationId
 AND (MessageDetailsView.contentType = 'TEXT' OR MessageDetailsView.contentType = 'MULTIPART')
 AND MessageDetailsView.expireAfterMillis IS NULL
 ORDER BY MessageDetailsView.date DESC
@@ -782,11 +987,8 @@ LIMIT :limit
 OFFSET :offset;
 
 selectAllMessagesFromSearch:
-SELECT MessageDetailsView.*
-FROM MessageTextContent AS TextContent
-JOIN MessageDetailsView
-ON MessageDetailsView.id = TextContent.message_id AND MessageDetailsView.conversationId = TextContent.conversation_id
-WHERE TextContent.text_body LIKE ('%' || :searchQuery || '%')
+SELECT * FROM MessageDetailsView
+WHERE MessageDetailsView.text LIKE ('%' || :searchQuery || '%')
 AND (MessageDetailsView.contentType = 'TEXT' OR MessageDetailsView.contentType = 'MULTIPART')
 AND MessageDetailsView.expireAfterMillis IS NULL
 ORDER BY MessageDetailsView.date DESC
@@ -798,25 +1000,24 @@ countBySearchedMessageAndConversationId:
 -- @CustomKey message_list
 SELECT COUNT(*)
 FROM MessageTextContent AS TextContent
-JOIN Message
-ON Message.id = TextContent.message_id AND Message.conversation_id = TextContent.conversation_id
+JOIN Message ON Message.local_id = TextContent.message_local_id
 WHERE TextContent.text_body LIKE ('%' || :searchQuery || '%')
-AND Message.conversation_id = :conversationId
+AND Message.conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversationId)
 AND (Message.content_type = 'TEXT' OR Message.content_type = 'MULTIPART')
 AND Message.expire_after_millis IS NULL;
 
 selectSearchedConversationMessagePosition:
 SELECT COUNT(*) FROM Message
-WHERE conversation_id = :conversationId
+WHERE conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversationId)
 AND creation_date >= (SELECT creation_date FROM Message WHERE id = :messageId LIMIT 1)
 ORDER BY creation_date DESC;
 
 selectNextAudioMessage:
 SELECT Message.id
-FROM Message LEFT JOIN MessageAssetContent AS AssetContent ON Message.id = AssetContent.message_id AND Message.conversation_id = AssetContent.conversation_id
-WHERE Message.conversation_id = :conversationId
+FROM Message LEFT JOIN MessageAssetContent AS AssetContent ON AssetContent.message_local_id = Message.local_id
+WHERE Message.conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversationId)
 AND AssetContent.asset_mime_type LIKE '%audio/%'
-AND Message.creation_date > (SELECT Message.creation_date FROM Message WHERE Message.id = :messageId AND Message.conversation_id = :conversationId)
+AND Message.creation_date > (SELECT Message.creation_date FROM Message WHERE Message.id = :messageId AND Message.conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversationId))
 ORDER BY Message.creation_date ASC
 LIMIT 1;
 
@@ -824,15 +1025,21 @@ updateAudioMessageNormalizedLoudness:
 -- @NotifyCustomKey message_list_:conversation_id
 -- @NotifyCustomKey MessageAssetContent
 UPDATE MessageAssetContent
-SET asset_normalized_loudness = ?
-WHERE message_id = ? AND conversation_id = ?;
+SET asset_normalized_loudness = :asset_normalized_loudness
+WHERE message_local_id = (
+    SELECT local_id FROM Message
+    WHERE id = :message_id AND conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversation_id)
+);
 
 updateAssetPreviewContent:
 -- @NotifyCustomKey message_list_:conversationId
 -- @NotifyCustomKey MessageAssetContent
 UPDATE MessageAssetContent
 SET preview_asset_mime_type = :assetPreviewMimeType, preview_asset_size = :assetPreviewSize, preview_asset_width = :assetPreviewWidth, preview_asset_height = :assetPreviewHeight, preview_asset_id = :assetPreviewId, preview_asset_domain = :assetPreviewDomain, preview_asset_token = :assetPreviewToken, preview_asset_otr_key = :assetPreviewOtrKey, preview_asset_sha256 = :assetPreviewSha256, preview_asset_encryption_algorithm = :assetPreviewEncryptionAlgorithm
-WHERE message_id = :messageId AND conversation_id = :conversationId;
+WHERE message_local_id = (
+    SELECT local_id FROM Message
+    WHERE id = :messageId AND conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversationId)
+);
 
 -- Never insert or resurrect a cancelled message when refreshing policy after sync.
 updatePendingTextPolicy:
@@ -840,7 +1047,7 @@ updatePendingTextPolicy:
 UPDATE Message
 SET expire_after_millis = :expireAfterMillis,
     expects_read_confirmation = :expectsReadConfirmation
-WHERE id = :messageId AND conversation_id = :conversationId
+WHERE id = :messageId AND conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversationId)
   AND status = 'PENDING' AND visibility = 'VISIBLE'
   AND content_type = 'TEXT' AND last_edit_date IS NULL
   AND self_deletion_end_date IS NULL;

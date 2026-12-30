@@ -473,8 +473,8 @@ internal class MessageInsertExtensionImpl(
             when (message.content) {
                 is MessageEntityContent.Knock -> unreadEventsQueries.insertEvent(
                     message.id,
-                    UnreadEventTypeEntity.KNOCK,
                     message.conversationId,
+                    UnreadEventTypeEntity.KNOCK,
                     message.date
                 )
 
@@ -495,7 +495,7 @@ internal class MessageInsertExtensionImpl(
                             )
                         )
                     } else {
-                        unreadEventsQueries.insertEvent(message.id, UnreadEventTypeEntity.MESSAGE, message.conversationId, message.date)
+                        unreadEventsQueries.insertEvent(message.id, message.conversationId, UnreadEventTypeEntity.MESSAGE, message.date)
                     }
                 }
 
@@ -506,15 +506,15 @@ internal class MessageInsertExtensionImpl(
                 is MessageEntityContent.Location,
                 is MessageEntityContent.FailedDecryption -> unreadEventsQueries.insertEvent(
                     message.id,
-                    UnreadEventTypeEntity.MESSAGE,
                     message.conversationId,
+                    UnreadEventTypeEntity.MESSAGE,
                     message.date
                 )
 
                 MessageEntityContent.MissedCall -> unreadEventsQueries.insertEvent(
                     message.id,
-                    UnreadEventTypeEntity.MISSED_CALL,
                     message.conversationId,
+                    UnreadEventTypeEntity.MISSED_CALL,
                     message.date
                 )
 
@@ -563,8 +563,8 @@ internal class MessageInsertExtensionImpl(
         when {
             isQuotingSelfUser -> unreadEventsQueries.insertEvent(
                 message.id,
-                UnreadEventTypeEntity.REPLY,
                 message.conversationId,
+                UnreadEventTypeEntity.REPLY,
                 message.date
             )
 
@@ -576,15 +576,15 @@ internal class MessageInsertExtensionImpl(
                 ) ->
                 unreadEventsQueries.insertEvent(
                     message.id,
-                    UnreadEventTypeEntity.MENTION,
                     message.conversationId,
+                    UnreadEventTypeEntity.MENTION,
                     message.date
                 )
 
             else -> unreadEventsQueries.insertEvent(
                 message.id,
-                UnreadEventTypeEntity.MESSAGE,
                 message.conversationId,
+                UnreadEventTypeEntity.MESSAGE,
                 message.date
             )
         }

@@ -31,7 +31,6 @@ import com.wire.kalium.persistence.ConversationFolder
 import com.wire.kalium.persistence.ConversationLegalHoldStatusChangeNotified
 import com.wire.kalium.persistence.HistoryClient
 import com.wire.kalium.persistence.LabeledConversation
-import com.wire.kalium.persistence.LastMessage
 import com.wire.kalium.persistence.Meeting
 import com.wire.kalium.persistence.MeetingOccurrence
 import com.wire.kalium.persistence.Member
@@ -39,21 +38,15 @@ import com.wire.kalium.persistence.Message
 import com.wire.kalium.persistence.MessageAssetContent
 import com.wire.kalium.persistence.MessageAssetTransferStatus
 import com.wire.kalium.persistence.MessageAttachmentDraft
-import com.wire.kalium.persistence.MessageAttachments
 import com.wire.kalium.persistence.MessageConversationLocationContent
 import com.wire.kalium.persistence.MessageDraft
 import com.wire.kalium.persistence.MessageLinkPreview
 import com.wire.kalium.persistence.MessageMention
 import com.wire.kalium.persistence.MessageMissedCallContent
 import com.wire.kalium.persistence.MessageRecipientFailure
-import com.wire.kalium.persistence.MessageRestrictedAssetContent
-import com.wire.kalium.persistence.MessageSystemContent
-import com.wire.kalium.persistence.MessageTextContent
-import com.wire.kalium.persistence.MessageUnknownContent
 import com.wire.kalium.persistence.NewClient
 import com.wire.kalium.persistence.PendingDeliveryConfirmations
 import com.wire.kalium.persistence.PendingActions
-import com.wire.kalium.persistence.Reaction
 import com.wire.kalium.persistence.Receipt
 import com.wire.kalium.persistence.SelfUser
 import com.wire.kalium.persistence.Service
@@ -74,8 +67,6 @@ import com.wire.kalium.persistence.adapter.QualifiedIDListAdapter
 import com.wire.kalium.persistence.adapter.ServiceTagListAdapter
 import com.wire.kalium.persistence.adapter.StringListJsonAdapter
 import com.wire.kalium.persistence.adapter.SupportedProtocolSetAdapter
-import com.wire.kalium.persistence.content.ButtonContent
-import com.wire.kalium.persistence.content.PollContent
 import com.wire.kalium.persistence.content.PollVoteContent
 
 internal object TableMapper {
@@ -131,8 +122,6 @@ internal object TableMapper {
         roleAdapter = MemberRoleAdapter
     )
     val messageAdapter = Message.Adapter(
-        conversation_idAdapter = QualifiedIDAdapter,
-        sender_user_idAdapter = QualifiedIDAdapter,
         statusAdapter = EnumColumnAdapter(),
         content_typeAdapter = ContentTypeAdapter,
         visibilityAdapter = EnumColumnAdapter(),
@@ -141,7 +130,6 @@ internal object TableMapper {
         self_deletion_end_dateAdapter = InstantTypeAdapter
     )
     val messageAssetContentAdapter = MessageAssetContent.Adapter(
-        conversation_idAdapter = QualifiedIDAdapter,
         asset_widthAdapter = IntColumnAdapter,
         asset_heightAdapter = IntColumnAdapter,
         preview_asset_widthAdapter = IntColumnAdapter,
@@ -149,37 +137,19 @@ internal object TableMapper {
     )
 
     val messageLinkPreviewAdapter = MessageLinkPreview.Adapter(
-        conversation_idAdapter = QualifiedIDAdapter,
         url_offsetAdapter = IntColumnAdapter,
         image_widthAdapter = IntColumnAdapter,
         image_heightAdapter = IntColumnAdapter
     )
     val messageMentionAdapter = MessageMention.Adapter(
-        conversation_idAdapter = QualifiedIDAdapter,
         user_idAdapter = QualifiedIDAdapter,
         startAdapter = IntColumnAdapter,
         lengthAdapter = IntColumnAdapter
     )
     val messageMissedCallContentAdapter = MessageMissedCallContent.Adapter(
-        conversation_idAdapter = QualifiedIDAdapter,
         caller_idAdapter = QualifiedIDAdapter
     )
-    val messageRestrictedAssetContentAdapter = MessageRestrictedAssetContent.Adapter(
-        conversation_idAdapter = QualifiedIDAdapter
-    )
-    val messageTextContentAdapter = MessageTextContent.Adapter(
-        conversation_idAdapter = QualifiedIDAdapter
-    )
-    val messageUnknownContentAdapter = MessageUnknownContent.Adapter(
-        conversation_idAdapter = QualifiedIDAdapter
-    )
-    val reactionAdapter = Reaction.Adapter(
-        conversation_idAdapter = QualifiedIDAdapter,
-        sender_idAdapter = QualifiedIDAdapter
-    )
     val receiptAdapter = Receipt.Adapter(
-        conversation_idAdapter = QualifiedIDAdapter,
-        user_idAdapter = QualifiedIDAdapter,
         typeAdapter = EnumColumnAdapter()
     )
     val selfUserAdapter = SelfUser.Adapter(
@@ -200,7 +170,6 @@ internal object TableMapper {
     )
 
     val unreadEventAdapter = UnreadEvent.Adapter(
-        conversation_idAdapter = QualifiedIDAdapter,
         typeAdapter = EnumColumnAdapter(),
         creation_dateAdapter = InstantTypeAdapter,
     )
@@ -218,27 +187,16 @@ internal object TableMapper {
     )
 
     val messageRecipientFailureAdapter = MessageRecipientFailure.Adapter(
-        conversation_idAdapter = QualifiedIDAdapter,
         recipient_failure_listAdapter = QualifiedIDListAdapter,
         recipient_failure_typeAdapter = EnumColumnAdapter()
     )
 
-    val buttonContentAdapter = ButtonContent.Adapter(
-        conversation_idAdapter = QualifiedIDAdapter
-    )
-
-    val pollContentAdapter = PollContent.Adapter(
-        conversation_idAdapter = QualifiedIDAdapter
-    )
-
     val pollVoteContentAdapter = PollVoteContent.Adapter(
-        conversation_idAdapter = QualifiedIDAdapter,
         voter_user_idAdapter = QualifiedIDAdapter,
         creation_dateAdapter = InstantTypeAdapter
     )
 
     val messageConversationLocationContentAdapter = MessageConversationLocationContent.Adapter(
-        conversation_idAdapter = QualifiedIDAdapter,
         latitudeAdapter = FloatColumnAdapter,
         longitudeAdapter = FloatColumnAdapter,
         zoomAdapter = IntColumnAdapter
@@ -249,18 +207,11 @@ internal object TableMapper {
     )
 
     val messageAssetTransferStatusAdapter = MessageAssetTransferStatus.Adapter(
-        conversation_idAdapter = QualifiedIDAdapter,
         transfer_statusAdapter = EnumColumnAdapter(),
     )
 
     val messageDraftsAdapter = MessageDraft.Adapter(
-        conversation_idAdapter = QualifiedIDAdapter,
         mention_listAdapter = MentionListAdapter()
-    )
-
-    val lastMessageAdapter = LastMessage.Adapter(
-        conversation_idAdapter = QualifiedIDAdapter,
-        creation_dateAdapter = InstantTypeAdapter,
     )
 
     val labeledConversationAdapter = LabeledConversation.Adapter(
@@ -277,17 +228,9 @@ internal object TableMapper {
         asset_heightAdapter = IntColumnAdapter,
     )
 
-    val messageAttachmentsAdapter = MessageAttachments.Adapter(
-        conversation_idAdapter = QualifiedIDAdapter,
-    )
-
     val historyClientAdapter = HistoryClient.Adapter(
         conversation_idAdapter = QualifiedIDAdapter,
         creation_dateAdapter = InstantTypeAdapter,
-    )
-
-    val messageSystemContentAdapter = MessageSystemContent.Adapter(
-        conversation_idAdapter = QualifiedIDAdapter
     )
 
     val appAdapter = App.Adapter(

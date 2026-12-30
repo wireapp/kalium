@@ -2106,7 +2106,8 @@ class NotificationProcessorNativeTest {
                 val next = fixture.encrypt("next")
                 fixture.releasePrepared()
                 if (failure in listOf("cipher-write", "later")) fixture.sql("CREATE TRIGGER cipher_failure BEFORE INSERT ON " +
-                    (if (failure == "cipher-write") "Metadata WHEN NEW.key = 'DEFAULT_CIPHER_SUITE'" else "MessageTextContent WHEN NEW.message_id = 'first'") +
+                    (if (failure == "cipher-write") "Metadata WHEN NEW.key = 'DEFAULT_CIPHER_SUITE'"
+                    else "MessageTextContent WHEN NEW.message_local_id = (SELECT local_id FROM Message WHERE id = 'first')") +
                     " BEGIN SELECT RAISE(ABORT, 'cipher failure'); END")
                 repeat(2) {
                     assertIs<Either.Left<*>>(fixture.receive(listOf(event, tail), event.id,
@@ -3068,7 +3069,7 @@ class NotificationProcessorNativeTest {
                 val next = fixture.encrypt("next")
                 fixture.releasePrepared()
                 if (failure == "sql") fixture.sql("CREATE TRIGGER x509_failure BEFORE INSERT ON MessageTextContent " +
-                    "WHEN NEW.message_id = 'first' BEGIN SELECT RAISE(ABORT, 'x509 SQL failed'); END")
+                    "WHEN NEW.message_local_id = (SELECT local_id FROM Message WHERE id = 'first') BEGIN SELECT RAISE(ABORT, 'x509 SQL failed'); END")
                 repeat(2) {
                     assertIs<Either.Left<*>>(fixture.receive(listOf(event, tail), event.id, decorateMLSContext = { real ->
                         if (failure != "identity") real else object : MlsCoreCryptoContext by real {
@@ -5078,7 +5079,8 @@ class NotificationProcessorNativeTest {
     @Test
     fun assetDeletionAuthorizationAndEphemeralRules() = fixtureTest(false) { fixture ->
         fixture.seedMessageFiles()
-        fixture.sql("UPDATE Message SET sender_user_id = '${SELF.value}@${SELF.domain}' WHERE id IN ('remove-asset', 'remove-preview')")
+        fixture.sql("UPDATE Message SET sender_local_id = (SELECT local_id FROM User WHERE qualified_id = '${SELF.value}@${SELF.domain}') " +
+            "WHERE id IN ('remove-asset', 'remove-preview')")
         fixture.sql("UPDATE Message SET expire_after_millis = 1000 WHERE id = 'remove-preview'")
         val event = fixture.batch("notification",
             fixture.event("unauthorized", fixture.encrypt("delete-asset", MessageContent.DeleteMessage("remove-asset"))),
@@ -9536,7 +9538,7 @@ class NotificationProcessorNativeTest {
                 assertEquals("https://example.com", preview.url)
                 assertEquals("preview", preview.title)
             }
-            assertEquals(if (edited) null else "preview", sqlValue("SELECT title FROM MessageLinkPreview WHERE message_id = '$id'"))
+            assertEquals(if (edited) null else "preview", sqlValue("SELECT title FROM MessageLinkPreview JOIN Message ON local_id = message_local_id WHERE id = '$id'"))
             assertEquals(listOf("cell-two", "cell-one"), content.attachments.map { it.assetId })
             assertEquals(listOf("cell-two", "cell-one"), database.messageAttachments.getAttachments(id, CONVERSATION_ID).map { it.assetId })
             assertTrue(database.messageDAO.needsToBeNotified(id, CONVERSATION_ID))
@@ -9549,14 +9551,15 @@ class NotificationProcessorNativeTest {
             val empty = assertIs<MessageEntityContent.Multipart>(
                 assertIs<MessageEntity.Regular>(database.messageDAO.getMessageById("multipart-empty", CONVERSATION_ID)).content)
             assertNull(empty.quotedMessage)
-            assertEquals("0", sqlValue("SELECT is_quote_verified FROM MessageTextContent WHERE message_id = 'multipart-empty'"))
+            assertEquals("0", sqlValue("SELECT is_quote_verified FROM MessageTextContent JOIN Message ON local_id = message_local_id WHERE id = 'multipart-empty'"))
             assertTrue(empty.attachments.isEmpty())
         }
 
         suspend fun seedConversationCleanupFiles(target: QualifiedIDEntity) {
             seedProteusConversation(FILE_KEEP_CONVERSATION)
             seedMessageFiles(target)
-            sql("UPDATE Message SET conversation_id = '$FILE_KEEP_CONVERSATION' WHERE id IN ('keep-asset', 'keep-multipart')")
+            sql("UPDATE Message SET conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = '$FILE_KEEP_CONVERSATION') " +
+                "WHERE id IN ('keep-asset', 'keep-multipart')")
             sql("INSERT INTO PendingDeliveryConfirmations(conversation_id, message_id) VALUES('$target', 'remove-asset')")
         }
 
@@ -10383,7 +10386,7 @@ class NotificationProcessorNativeTest {
         private suspend fun <T> openInterrupted(interruption: Interruption?, block: suspend (AppleAccountRuntime) -> T) = open { runtime ->
             val write = when (interruption) {
                 Interruption.DELIVERY -> "INSERT ON PendingDeliveryConfirmations"
-                Interruption.SECOND_MESSAGE -> "INSERT ON MessageTextContent WHEN NEW.message_id = 'quoted'"
+                Interruption.SECOND_MESSAGE -> "INSERT ON MessageTextContent WHEN NEW.message_local_id = (SELECT local_id FROM Message WHERE id = 'quoted')"
                 Interruption.MARKER -> "UPDATE ON Events WHEN NEW.is_processed = 1"
                 else -> null
             }

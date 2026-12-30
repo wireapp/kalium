@@ -72,7 +72,7 @@ class MessagesFeeder(
         // Result: up to 5 users × 2000 messages = 10 000 messages in this conversation.
         val insertMessagesSql = """
             WITH conv AS (
-                SELECT qualified_id
+                SELECT local_id, qualified_id
                 FROM Conversation
                 WHERE qualified_id = ?
                 LIMIT 1
@@ -81,6 +81,7 @@ class MessagesFeeder(
                 -- Up to 5 members of this conversation that have at least one valid client.
                 SELECT
                     m.user                                      AS user_id,
+                    u.local_id                                  AS user_local_id,
                     COALESCE(u.name, '')                        AS display_name,
                     (
                         SELECT c.id
@@ -120,7 +121,7 @@ class MessagesFeeder(
             ),
             expanded AS (
                 SELECT
-                    cu.user_id,
+                    cu.user_local_id,
                     cu.client_id,
                     cu.display_name,
                     ROW_NUMBER() OVER (
@@ -138,9 +139,9 @@ class MessagesFeeder(
             INSERT OR IGNORE INTO Message(
                 id,
                 content_type,
-                conversation_id,
+                conversation_local_id,
                 creation_date,
-                sender_user_id,
+                sender_local_id,
                 sender_client_id,
                 status,
                 last_edit_date,
@@ -152,9 +153,9 @@ class MessagesFeeder(
             SELECT
                 'dbg_msg_' || rn                             AS id,
                 'TEXT'                                       AS content_type,
-                (SELECT qualified_id FROM conv)              AS conversation_id,
+                (SELECT local_id FROM conv)                  AS conversation_local_id,
                 creation_ms                                  AS creation_date,
-                user_id                                      AS sender_user_id,
+                user_local_id                                AS sender_local_id,
                 client_id                                    AS sender_client_id,
                 'SENT'                                       AS status,
                 NULL                                         AS last_edit_date,
@@ -179,7 +180,7 @@ class MessagesFeeder(
         //    so that rn matches the one used above for Message.
         val insertTextSql = """
             WITH conv AS (
-                SELECT qualified_id
+                SELECT local_id, qualified_id
                 FROM Conversation
                 WHERE qualified_id = ?
                 LIMIT 1
@@ -230,21 +231,21 @@ class MessagesFeeder(
                 CROSS JOIN numsD d
             )
             INSERT OR IGNORE INTO MessageTextContent(
-                message_id,
-                conversation_id,
+                message_local_id,
                 text_body,
                 quoted_message_id,
                 is_quote_verified,
                 is_quoting_self
             )
             SELECT
-                'dbg_msg_' || rn                              AS message_id,
-                (SELECT qualified_id FROM conv)               AS conversation_id,
+                Message.local_id                              AS message_local_id,
                 'Synthetic debug message #' || rn             AS text_body,
                 NULL                                          AS quoted_message_id,
                 NULL                                          AS is_quote_verified,
                 0                                             AS is_quoting_self
-            FROM expanded;
+            FROM expanded
+            JOIN Message ON Message.id = 'dbg_msg_' || rn
+                AND Message.conversation_local_id = (SELECT local_id FROM conv);
         """.trimIndent()
 
         localDatabase.sqlDriver.execute(

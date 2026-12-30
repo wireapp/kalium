@@ -90,9 +90,16 @@ internal class ConversationListFixture {
                 conversations.filterIndexed { index, _ -> index % 3 == 0 }.forEach { conversation ->
                     types.forEachIndexed { n, type ->
                         val messageIndex = historySize - 5 + n
-                        sql.execSQL("INSERT OR REPLACE INTO UnreadEvent(id, type, conversation_id, creation_date) VALUES (?, ?, ?, ?)",
-                            arrayOf<Any>("history-$messageIndex", type, conversation.id.toString(),
-                                conversation.lastModifiedDate.toEpochMilliseconds() - historySize + 1 + messageIndex))
+                        sql.execSQL(
+                            """
+                            INSERT OR REPLACE INTO UnreadEvent(message_local_id, type, conversation_local_id, creation_date)
+                            SELECT Message.local_id, ?, Conversation.local_id, ?
+                            FROM Message JOIN Conversation ON Conversation.local_id = Message.conversation_local_id
+                            WHERE Message.id = ? AND Conversation.qualified_id = ?
+                            """.trimIndent(),
+                            arrayOf<Any>(type, conversation.lastModifiedDate.toEpochMilliseconds() - historySize + 1 + messageIndex,
+                                "history-$messageIndex", conversation.id.toString())
+                        )
                     }
                 }
                 if (withTypeIndex) {

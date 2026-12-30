@@ -27,7 +27,7 @@ class MediaPagingQueryPlanTest {
                     while (cursor.next().value) plan += cursor.getString(3)!!
                     QueryResult.Unit
                 }, 0)
-                assertTrue(plan.any { it.contains("SEARCH Message USING INDEX") && it.contains("conversation_id=?") }, plan.toString())
+                assertTrue(plan.any { it.contains("SEARCH Message USING INDEX") && it.contains("conversation_local_id=?") }, plan.toString())
                 assertFalse(plan.any { Regex("SCAN (TABLE )?Message( |$)").containsMatchIn(it) }, plan.toString())
             }
         } finally {

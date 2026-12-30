@@ -202,7 +202,7 @@ class AssetMessageContinuationTest : BaseDatabaseTest() {
     }
 
     private fun assertSingleNarrowLookup() {
-        assertEquals(1, driver.queries.count { it.contains("FROM Message\nJOIN MessageAssetContent AS Asset") })
+        assertEquals(1, driver.queries.count { it.contains("FROM Message\nJOIN User AS Sender") })
         assertFalse(driver.queries.any { it.contains("MessageDetailsView") })
     }
 

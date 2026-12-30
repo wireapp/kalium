@@ -90,7 +90,7 @@ fun databaseDriver(
             onCreateConnection = { connection -> sqlCipherKey?.let(connection::setSqlCipherKey) }
         )
     )
-    return nativeDatabaseDriver(configuration, maxReaderConnections = NATIVE_MAX_READER_CONNECTIONS)
+    return nativeDatabaseDriver(configuration, maxReaderConnections = NATIVE_MAX_READER_CONNECTIONS).also(driverConfiguration.onOpen)
 }
 
 /** Track connection creation, including connections that fail before SQLDelight registers them. */

@@ -7,7 +7,7 @@ import app.cash.sqldelight.db.AfterVersion
 import app.cash.sqldelight.db.QueryResult
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import com.wire.kalium.persistence.UserDatabase
-import com.wire.kalium.persistence.db.withFastIndexCleanup
+import com.wire.kalium.persistence.db.withFastLargeMigrations
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertContains
@@ -20,7 +20,7 @@ class Migration174Test {
         val file = File.createTempFile("message-indexes-migration-", ".db")
         File("src/commonTest/kotlin/com/wire/kalium/persistence/schemas/124.db").copyTo(file, overwrite = true)
         val driver = JdbcSqliteDriver("jdbc:sqlite:${file.absolutePath}")
-        val schema = UserDatabase.Schema.synchronous().withFastIndexCleanup()
+        val schema = UserDatabase.Schema.synchronous().withFastLargeMigrations()
         val secureDelete = mutableListOf<String>()
         try {
             object : TransacterImpl(driver) {}.transaction { schema.migrate(driver, 124, 173) }

@@ -142,6 +142,7 @@ data object ConversationMapper {
 
     @Suppress("LongParameterList", "UnusedParameter")
     fun fromViewToModel(
+        localId: Long,
         qualifiedId: QualifiedIDEntity,
         name: String?,
         type: ConversationEntity.Type,
@@ -217,6 +218,7 @@ data object ConversationMapper {
 
     @Suppress("LongParameterList", "UnusedParameter", "FunctionParameterNaming")
     fun toConversationEntity(
+        local_id: Long,
         qualified_id: QualifiedIDEntity,
         name: String?,
         type: ConversationEntity.Type,
@@ -290,8 +292,9 @@ data object ConversationMapper {
         historySharingRetentionSeconds = history_sharing_retention_seconds
     )
 
-    @Suppress("LongParameterList", "FunctionParameterNaming")
+    @Suppress("LongParameterList", "UnusedParameter", "FunctionParameterNaming")
     fun toConversationWithOtherUserNameEntity(
+        local_id: Long,
         qualified_id: QualifiedIDEntity,
         name: String?,
         type: ConversationEntity.Type,
@@ -333,6 +336,7 @@ data object ConversationMapper {
         selfIsMemberInt: Long,
     ) = ConversationWithOtherUserNameEntity(
         conversation = toConversationEntity(
+            local_id = local_id,
             qualified_id = qualified_id,
             name = name,
             type = type,

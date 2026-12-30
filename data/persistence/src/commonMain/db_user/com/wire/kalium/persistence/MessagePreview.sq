@@ -7,22 +7,22 @@ import kotlin.Boolean;
 getLastMessages:
 SELECT
     Message.id AS id,
-    Message.conversation_id AS conversationId,
+    Conversation.qualified_id AS conversationId,
     Message.content_type AS contentType,
     Message.visibility AS visibility,
-    Message.sender_user_id AS senderUserId,
+    User.qualified_id AS senderUserId,
     (Message.expire_after_millis IS NOT NULL) AS isEphemeral,
     User.name AS senderName,
     User.connection_status AS senderConnectionStatus,
     User.deleted AS senderIsDeleted,
     SelfUser.id AS selfUserId,
-    (Message.sender_user_id == SelfUser.id) AS isSelfMessage,
+    (User.qualified_id == SelfUser.id) AS isSelfMessage,
     CASE WHEN SystemContent.content_type = 'MEMBER_CHANGE' THEN SystemContent.list_1 END AS memberChangeList,
     CASE WHEN SystemContent.content_type = 'MEMBER_CHANGE' THEN SystemContent.enum_1 END AS memberChangeType,
     CASE WHEN SystemContent.content_type = 'CONVERSATION_RENAMED' THEN SystemContent.text_1 END AS updateConversationName,
     Conversation.name AS conversationName,
     EXISTS (SELECT 1 FROM MessageMention
-        WHERE message_id = Message.id AND conversation_id = Message.conversation_id
+        WHERE message_local_id = Message.local_id
             AND (user_id = SelfUser.id OR (user_id IS NULL AND Conversation.type IN ('GROUP', 'CHANNEL', 'MEETING')))) AS isMentioningSelfUser,
     TextContent.is_quoting_self AS isQuotingSelfUser,
     COALESCE(TextContent.text_body, PollContent.question) AS text,
@@ -32,24 +32,24 @@ SELECT
     Conversation.muted_status AS mutedStatus,
     Conversation.type AS conversationType
 FROM Message
+JOIN Conversation ON Conversation.local_id = Message.conversation_local_id
+JOIN User ON User.local_id = Message.sender_local_id
 LEFT JOIN SelfUser
-LEFT JOIN User ON Message.sender_user_id = User.qualified_id
-LEFT JOIN Conversation ON Message.conversation_id = Conversation.qualified_id
 LEFT JOIN MessageSystemContent AS SystemContent
-    ON Message.id = SystemContent.message_id AND Message.conversation_id = SystemContent.conversation_id
+    ON SystemContent.message_local_id = Message.local_id
 LEFT JOIN MessageAssetContent AS AssetContent
-    ON Message.id = AssetContent.message_id AND Message.conversation_id = AssetContent.conversation_id
+    ON AssetContent.message_local_id = Message.local_id
 LEFT JOIN MessageTextContent AS TextContent
-    ON Message.id = TextContent.message_id AND Message.conversation_id = TextContent.conversation_id
+    ON TextContent.message_local_id = Message.local_id
 LEFT JOIN PollContent
-    ON Message.id = PollContent.message_id AND Message.conversation_id = PollContent.conversation_id
-WHERE Message.id IN (
+    ON PollContent.message_local_id = Message.local_id
+WHERE Message.local_id IN (
     -- Finds the newest message of each conversation through idx_msg_conv_date_id_desc.
     -- For equal dates the message stored first wins.
     SELECT (
-        SELECT LatestMessage.id
+        SELECT LatestMessage.local_id
         FROM Message AS LatestMessage
-        WHERE LatestMessage.conversation_id = LatestConversation.qualified_id
+        WHERE LatestMessage.conversation_local_id = LatestConversation.local_id
         AND LatestMessage.visibility IN ('VISIBLE', 'DELETED')
         AND LatestMessage.content_type IN (
             'TEXT',
@@ -67,7 +67,7 @@ WHERE Message.id IN (
             'LOCATION',
             'POLL'
         )
-        ORDER BY LatestMessage.creation_date DESC, LatestMessage.rowid
+        ORDER BY LatestMessage.creation_date DESC, LatestMessage.local_id
         LIMIT 1
     )
     FROM Conversation AS LatestConversation

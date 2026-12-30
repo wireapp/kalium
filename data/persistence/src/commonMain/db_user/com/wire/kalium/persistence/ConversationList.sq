@@ -24,7 +24,7 @@ WITH pageKeys AS MATERIALIZED (
         )
     END
     WHERE C.deleted_locally = 0 AND C.archived = :fromArchive
-        AND (:unreadOnly = 0 OR EXISTS (SELECT 1 FROM UnreadEvent WHERE conversation_id = C.qualified_id))
+        AND (:unreadOnly = 0 OR EXISTS (SELECT 1 FROM UnreadEvent WHERE conversation_local_id = C.local_id))
         AND CASE :source
             WHEN 'ALL' THEN C.type IN ('GROUP', 'CHANNEL', 'ONE_ON_ONE', 'CONNECTION_PENDING')
             WHEN 'GROUPS' THEN C.type = 'GROUP'
@@ -75,40 +75,40 @@ SELECT
     U.connection_status AS connectionStatus,
     U.deleted AS userDeleted,
     U.defederated AS userDefederated,
-    (SELECT COUNT(*) FROM UnreadEvent WHERE conversation_id = P.qualified_id AND type = 'MESSAGE') AS unreadMessages,
-    (SELECT COUNT(*) FROM UnreadEvent WHERE conversation_id = P.qualified_id AND type = 'MENTION') AS unreadMentions,
-    (SELECT COUNT(*) FROM UnreadEvent WHERE conversation_id = P.qualified_id AND type = 'REPLY') AS unreadReplies,
-    (SELECT COUNT(*) FROM UnreadEvent WHERE conversation_id = P.qualified_id AND type = 'MISSED_CALL') AS unreadMissedCalls,
-    (SELECT COUNT(*) FROM UnreadEvent WHERE conversation_id = P.qualified_id AND type = 'KNOCK') AS unreadKnocks,
+    (SELECT COUNT(*) FROM UnreadEvent WHERE conversation_local_id = C.local_id AND type = 'MESSAGE') AS unreadMessages,
+    (SELECT COUNT(*) FROM UnreadEvent WHERE conversation_local_id = C.local_id AND type = 'MENTION') AS unreadMentions,
+    (SELECT COUNT(*) FROM UnreadEvent WHERE conversation_local_id = C.local_id AND type = 'REPLY') AS unreadReplies,
+    (SELECT COUNT(*) FROM UnreadEvent WHERE conversation_local_id = C.local_id AND type = 'MISSED_CALL') AS unreadMissedCalls,
+    (SELECT COUNT(*) FROM UnreadEvent WHERE conversation_local_id = C.local_id AND type = 'KNOCK') AS unreadKnocks,
     D.text AS draftText,
     Message.id AS messageId,
     Message.content_type AS contentType,
     Message.visibility,
-    Message.sender_user_id AS senderUserId,
+    Sender.qualified_id AS senderUserId,
     (Message.expire_after_millis IS NOT NULL) AS isEphemeral,
     Sender.name AS senderName,
     Sender.connection_status AS senderConnectionStatus,
     Sender.deleted AS senderIsDeleted,
     P.selfUserId,
-    (Message.sender_user_id IS NOT NULL AND Message.sender_user_id = P.selfUserId) AS isSelfMessage,
+    (Sender.qualified_id IS NOT NULL AND Sender.qualified_id = P.selfUserId) AS isSelfMessage,
     CASE WHEN SystemContent.content_type = 'MEMBER_CHANGE' THEN SystemContent.list_1 END AS memberChangeList,
     CASE WHEN SystemContent.content_type = 'MEMBER_CHANGE' THEN SystemContent.enum_1 END AS memberChangeType,
     CASE WHEN SystemContent.content_type = 'CONVERSATION_RENAMED' THEN SystemContent.text_1 END AS updateConversationName,
-    EXISTS (SELECT 1 FROM MessageMention WHERE message_id = Message.id AND conversation_id = P.qualified_id AND (user_id = P.selfUserId OR (user_id IS NULL AND C.type IN ('GROUP', 'CHANNEL', 'MEETING')))) AS isMentioningSelfUser,
+    EXISTS (SELECT 1 FROM MessageMention WHERE message_local_id = Message.local_id AND (user_id = P.selfUserId OR (user_id IS NULL AND C.type IN ('GROUP', 'CHANNEL', 'MEETING')))) AS isMentioningSelfUser,
     TextContent.is_quoting_self AS isQuotingSelfUser,
     TextContent.text_body AS messageText,
     AssetContent.asset_mime_type AS assetMimeType
 FROM pageKeys P
 JOIN Conversation C ON C.qualified_id = P.qualified_id
 LEFT JOIN User U ON U.qualified_id = P.otherUserId
-LEFT JOIN MessageDraft D ON D.conversation_id = P.qualified_id AND C.archived = 0
-LEFT JOIN LastMessage L ON L.conversation_id = P.qualified_id AND C.archived = 0
-LEFT JOIN Message ON Message.id = L.message_id AND Message.conversation_id = P.qualified_id
-LEFT JOIN User Sender ON Sender.qualified_id = Message.sender_user_id
+LEFT JOIN MessageDraft D ON D.conversation_local_id = C.local_id AND C.archived = 0
+LEFT JOIN LastMessage L ON L.conversation_local_id = C.local_id AND C.archived = 0
+LEFT JOIN Message ON Message.local_id = L.message_local_id
+LEFT JOIN User Sender ON Sender.local_id = Message.sender_local_id
 LEFT JOIN AdminlessGroupDelete ON AdminlessGroupDelete.conversation_id = P.qualified_id
-LEFT JOIN MessageSystemContent SystemContent ON SystemContent.message_id = Message.id AND SystemContent.conversation_id = P.qualified_id
-LEFT JOIN MessageTextContent TextContent ON TextContent.message_id = Message.id AND TextContent.conversation_id = P.qualified_id
-LEFT JOIN MessageAssetContent AssetContent ON AssetContent.message_id = Message.id AND AssetContent.conversation_id = P.qualified_id
+LEFT JOIN MessageSystemContent SystemContent ON SystemContent.message_local_id = Message.local_id
+LEFT JOIN MessageTextContent TextContent ON TextContent.message_local_id = Message.local_id
+LEFT JOIN MessageAssetContent AssetContent ON AssetContent.message_local_id = Message.local_id
 ORDER BY C.last_modified_date DESC, C.qualified_id ASC;
 
 selectConversationListNewer:
@@ -135,7 +135,7 @@ WITH pageKeys AS MATERIALIZED (
         )
     END
     WHERE C.deleted_locally = 0 AND C.archived = :fromArchive
-        AND (:unreadOnly = 0 OR EXISTS (SELECT 1 FROM UnreadEvent WHERE conversation_id = C.qualified_id))
+        AND (:unreadOnly = 0 OR EXISTS (SELECT 1 FROM UnreadEvent WHERE conversation_local_id = C.local_id))
         AND CASE :source
             WHEN 'ALL' THEN C.type IN ('GROUP', 'CHANNEL', 'ONE_ON_ONE', 'CONNECTION_PENDING')
             WHEN 'GROUPS' THEN C.type = 'GROUP'
@@ -184,38 +184,38 @@ SELECT
     U.connection_status AS connectionStatus,
     U.deleted AS userDeleted,
     U.defederated AS userDefederated,
-    (SELECT COUNT(*) FROM UnreadEvent WHERE conversation_id = P.qualified_id AND type = 'MESSAGE') AS unreadMessages,
-    (SELECT COUNT(*) FROM UnreadEvent WHERE conversation_id = P.qualified_id AND type = 'MENTION') AS unreadMentions,
-    (SELECT COUNT(*) FROM UnreadEvent WHERE conversation_id = P.qualified_id AND type = 'REPLY') AS unreadReplies,
-    (SELECT COUNT(*) FROM UnreadEvent WHERE conversation_id = P.qualified_id AND type = 'MISSED_CALL') AS unreadMissedCalls,
-    (SELECT COUNT(*) FROM UnreadEvent WHERE conversation_id = P.qualified_id AND type = 'KNOCK') AS unreadKnocks,
+    (SELECT COUNT(*) FROM UnreadEvent WHERE conversation_local_id = C.local_id AND type = 'MESSAGE') AS unreadMessages,
+    (SELECT COUNT(*) FROM UnreadEvent WHERE conversation_local_id = C.local_id AND type = 'MENTION') AS unreadMentions,
+    (SELECT COUNT(*) FROM UnreadEvent WHERE conversation_local_id = C.local_id AND type = 'REPLY') AS unreadReplies,
+    (SELECT COUNT(*) FROM UnreadEvent WHERE conversation_local_id = C.local_id AND type = 'MISSED_CALL') AS unreadMissedCalls,
+    (SELECT COUNT(*) FROM UnreadEvent WHERE conversation_local_id = C.local_id AND type = 'KNOCK') AS unreadKnocks,
     D.text AS draftText,
     Message.id AS messageId,
     Message.content_type AS contentType,
     Message.visibility,
-    Message.sender_user_id AS senderUserId,
+    Sender.qualified_id AS senderUserId,
     (Message.expire_after_millis IS NOT NULL) AS isEphemeral,
     Sender.name AS senderName,
     Sender.connection_status AS senderConnectionStatus,
     Sender.deleted AS senderIsDeleted,
     P.selfUserId,
-    (Message.sender_user_id IS NOT NULL AND Message.sender_user_id = P.selfUserId) AS isSelfMessage,
+    (Sender.qualified_id IS NOT NULL AND Sender.qualified_id = P.selfUserId) AS isSelfMessage,
     CASE WHEN SystemContent.content_type = 'MEMBER_CHANGE' THEN SystemContent.list_1 END AS memberChangeList,
     CASE WHEN SystemContent.content_type = 'MEMBER_CHANGE' THEN SystemContent.enum_1 END AS memberChangeType,
     CASE WHEN SystemContent.content_type = 'CONVERSATION_RENAMED' THEN SystemContent.text_1 END AS updateConversationName,
-    EXISTS (SELECT 1 FROM MessageMention WHERE message_id = Message.id AND conversation_id = P.qualified_id AND (user_id = P.selfUserId OR (user_id IS NULL AND C.type IN ('GROUP', 'CHANNEL', 'MEETING')))) AS isMentioningSelfUser,
+    EXISTS (SELECT 1 FROM MessageMention WHERE message_local_id = Message.local_id AND (user_id = P.selfUserId OR (user_id IS NULL AND C.type IN ('GROUP', 'CHANNEL', 'MEETING')))) AS isMentioningSelfUser,
     TextContent.is_quoting_self AS isQuotingSelfUser,
     TextContent.text_body AS messageText,
     AssetContent.asset_mime_type AS assetMimeType
 FROM pageKeys P
 JOIN Conversation C ON C.qualified_id = P.qualified_id
 LEFT JOIN User U ON U.qualified_id = P.otherUserId
-LEFT JOIN MessageDraft D ON D.conversation_id = P.qualified_id AND C.archived = 0
-LEFT JOIN LastMessage L ON L.conversation_id = P.qualified_id AND C.archived = 0
-LEFT JOIN Message ON Message.id = L.message_id AND Message.conversation_id = P.qualified_id
-LEFT JOIN User Sender ON Sender.qualified_id = Message.sender_user_id
+LEFT JOIN MessageDraft D ON D.conversation_local_id = C.local_id AND C.archived = 0
+LEFT JOIN LastMessage L ON L.conversation_local_id = C.local_id AND C.archived = 0
+LEFT JOIN Message ON Message.local_id = L.message_local_id
+LEFT JOIN User Sender ON Sender.local_id = Message.sender_local_id
 LEFT JOIN AdminlessGroupDelete ON AdminlessGroupDelete.conversation_id = P.qualified_id
-LEFT JOIN MessageSystemContent SystemContent ON SystemContent.message_id = Message.id AND SystemContent.conversation_id = P.qualified_id
-LEFT JOIN MessageTextContent TextContent ON TextContent.message_id = Message.id AND TextContent.conversation_id = P.qualified_id
-LEFT JOIN MessageAssetContent AssetContent ON AssetContent.message_id = Message.id AND AssetContent.conversation_id = P.qualified_id
+LEFT JOIN MessageSystemContent SystemContent ON SystemContent.message_local_id = Message.local_id
+LEFT JOIN MessageTextContent TextContent ON TextContent.message_local_id = Message.local_id
+LEFT JOIN MessageAssetContent AssetContent ON AssetContent.message_local_id = Message.local_id
 ORDER BY C.last_modified_date ASC, C.qualified_id DESC;

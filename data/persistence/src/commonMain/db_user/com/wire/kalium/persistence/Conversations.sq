@@ -5,7 +5,9 @@ import kotlin.collections.List;
 import kotlin.time.Instant;
 
 CREATE TABLE Conversation (
-    qualified_id TEXT AS QualifiedIDEntity NOT NULL PRIMARY KEY,
+    -- Only valid in this database file. Message tables point to it instead of repeating the qualified id.
+    local_id INTEGER NOT NULL PRIMARY KEY,
+    qualified_id TEXT AS QualifiedIDEntity NOT NULL UNIQUE,
     name TEXT,
     type TEXT AS ConversationEntity.Type NOT NULL,
     team_id TEXT,
@@ -223,7 +225,7 @@ SET last_notified_date = (
     SELECT creation_date
     FROM Message
     WHERE
-        Message.conversation_id = :conversationId
+        Message.conversation_local_id = Conversation.local_id
     ORDER BY Message.creation_date DESC LIMIT 1
 )
 WHERE qualified_id = :conversationId;
@@ -430,13 +432,16 @@ AND EXISTS (
 );
 
 whoDeletedMeInConversation:
-SELECT sender_user_id FROM Message WHERE id IN (
-    SELECT message_id FROM MessageSystemContent
-    WHERE conversation_id = :conversation_id
-    AND content_type = 'MEMBER_CHANGE'
-    AND enum_1 = 'REMOVED'
-    AND list_1 LIKE ('%' || :self_user_id || '%')
-) ORDER BY creation_date DESC LIMIT 1;
+SELECT Sender.qualified_id
+FROM MessageSystemContent
+-- CROSS JOIN keeps this order: the system messages of one type are far fewer than the messages of a conversation.
+CROSS JOIN Message ON Message.local_id = MessageSystemContent.message_local_id
+JOIN User AS Sender ON Sender.local_id = Message.sender_local_id
+WHERE Message.conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversation_id)
+AND MessageSystemContent.content_type = 'MEMBER_CHANGE'
+AND MessageSystemContent.enum_1 = 'REMOVED'
+AND MessageSystemContent.list_1 LIKE ('%' || :self_user_id || '%')
+ORDER BY Message.creation_date DESC LIMIT 1;
 
 updateConversationName:
 -- @NotifyCustomKey conversation_list_membership
@@ -585,7 +590,7 @@ clearContent {
 -- assets must keep their rows for messages/previews in other conversations.
 -- @NotifyCustomKey PendingDeliveryConfirmations
 DELETE FROM PendingDeliveryConfirmations WHERE conversation_id = :conversationId;
-DELETE FROM Message WHERE conversation_id = :conversationId;
+DELETE FROM Message WHERE conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversationId);
 }
 
 selectChanges:
@@ -597,7 +602,7 @@ WHEN new.proteus_verification_status != old.proteus_verification_status
 AND (new.proteus_verification_status  = 'VERIFIED' OR old.proteus_verification_status = 'VERIFIED')
 AND new.protocol != 'MLS'
 BEGIN
-    INSERT OR IGNORE INTO Message(id, content_type, conversation_id, creation_date, sender_user_id, sender_client_id, status, visibility)
+    INSERT OR IGNORE INTO Message(id, content_type, conversation_local_id, creation_date, sender_local_id, sender_client_id, status, visibility)
     VALUES(
         (SELECT lower(hex(randomblob(4)) || '-' || lower(hex(randomblob(2))) || '-4' ||
         substr(lower(hex(randomblob(2))),2) || '-a' || substr(lower(hex(randomblob(2))),2)
@@ -606,9 +611,9 @@ BEGIN
             WHEN 'VERIFIED' THEN 'CONVERSATION_VERIFIED_PROTEUS'
             ELSE 'CONVERSATION_DEGRADED_PROTEUS' END
         ),
-        new.qualified_id,
+        new.local_id,
         (SELECT CAST((julianday('now') - 2440587.5) * 86400 * 1000 AS INTEGER)),
-        (SELECT SelfUser.id FROM SelfUser LIMIT 1),
+        (SELECT User.local_id FROM User WHERE User.qualified_id = (SELECT SelfUser.id FROM SelfUser LIMIT 1)),
         (SELECT Client.id FROM Client WHERE Client.user_id = (SELECT SelfUser.id FROM SelfUser LIMIT 1) LIMIT 1),
         'SENT',
         'VISIBLE'

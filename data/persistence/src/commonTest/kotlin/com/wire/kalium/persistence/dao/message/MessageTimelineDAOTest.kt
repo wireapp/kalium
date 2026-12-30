@@ -264,7 +264,7 @@ class MessageTimelineDAOTest : BaseDatabaseTest() {
         val page = timeline.page()
         assertEquals(20, page.rows.size)
         assertEquals(20, page.attachments.size)
-        assertEquals(1, driver.queries.count { it.contains("FROM MessageAttachments ma") })
+        assertEquals(1, driver.queries.count { it.contains("JOIN MessageAttachments ma") })
         assertEquals(1, driver.queries.count { it.contains("FROM User u") })
         assertTrue(driver.queries.none { it.contains("MessageDetailsView") || it.contains("UserDetails") || it.contains("OFFSET") })
         assertNull(page.readCounts["0024"])
@@ -361,7 +361,7 @@ class MessageTimelineDAOTest : BaseDatabaseTest() {
         val mutations: List<suspend () -> Unit> = listOf(
             { db.messageAttachments.setPreviewUrl("retained-cell", "new-preview") },
             { db.database.cellFilesQueries.setTransferStatus("NOT_FOUND", "retained-cell") },
-            { db.database.buttonContentQueries.markSelected(conversation.id, "0042", "button").await() },
+            { db.database.buttonContentQueries.markSelected("0042", conversation.id, "button").await() },
             { db.messageDAO.updateLinkPreviewImageLocalPath(conversation.id, "0043", 0, "image-path") },
             { db.database.messagesQueries.insertMessageMention("0043", conversation.id, 0, 2, self.id) },
             { db.messageDAO.insertFailedRecipientDelivery("0043", conversation.id, listOf(self.id), RecipientFailureTypeEntity.MESSAGE_DELIVERY_FAILED) },

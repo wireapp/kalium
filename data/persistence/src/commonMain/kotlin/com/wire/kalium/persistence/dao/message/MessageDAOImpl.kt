@@ -24,7 +24,6 @@ import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import app.cash.sqldelight.coroutines.asFlow
 import com.wire.kalium.persistence.CellFilesQueries
 import com.wire.kalium.persistence.ConversationsQueries
-import com.wire.kalium.persistence.MessageAssetTransferStatus
 import com.wire.kalium.persistence.MessageAssetTransferStatusQueries
 import com.wire.kalium.persistence.MessageAssetViewQueries
 import com.wire.kalium.persistence.MessageAttachmentsQueries
@@ -851,7 +850,7 @@ internal class MessageDAOImpl internal constructor(
                 .awaitAsOne()
         }
 
-    override fun observeAssetStatuses(): Flow<List<MessageAssetTransferStatus>> =
+    override fun observeAssetStatuses(): Flow<List<AssetTransferStatusEntity>> =
         assetStatusQueries.selectAllAssetTransferStatuses()
             .asFlow()
             .mapToList()
@@ -922,7 +921,7 @@ internal class MessageDAOImpl internal constructor(
             // start a transaction for operations in message and button content tables.
             queries.transaction {
                 // delete all buttons for the current message
-                buttonContentQueries.deleteAllButtons(conversationId, currentMessageId)
+                buttonContentQueries.deleteAllButtons(currentMessageId, conversationId)
 
                 // update the message content associated with the composite message
                 if (text != null) {

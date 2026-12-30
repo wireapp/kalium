@@ -125,6 +125,27 @@ class SqlCipherKeyTest {
         }
     }
 
+    @Test
+    fun givenAPendingCompaction_whenCompacting_thenTheFileShrinksAndStaysEncrypted() {
+        val driver = database.driver(KEY, isWALEnabled = true)
+        try {
+            driver.execute(null, "CREATE TABLE Metadata(key TEXT PRIMARY KEY, stringValue TEXT NOT NULL)", 0)
+            driver.execute(null, "INSERT INTO Metadata VALUES ('user_database_compaction_pending', '1')", 0)
+            driver.execute(null, "INSERT INTO t VALUES ('$MARKER')", 0)
+            driver.execute(null, "CREATE TABLE old AS SELECT hex(randomblob(500000)) AS x", 0)
+            driver.execute(null, "DROP TABLE old", 0)
+
+            driver.compactAfterMigration()
+
+            assertTrue(database.bytes().size < 100_000, "${database.bytes().size}")
+        } finally {
+            driver.close()
+        }
+        assertEquals(isPlaintextHeaderUsed, database.bytes().startsWith(SQLITE_HEADER))
+        assertFalse(database.bytes().contains(MARKER))
+        assertEquals(MARKER, database.read(KEY))
+    }
+
     private fun readWith(key: String, plaintextHeader: Boolean) = createDatabaseManager(
         DatabaseConfiguration(
             name = NAME,

@@ -170,15 +170,20 @@ class ForeignKeyMigrationRegressionTest {
                     "Client" to driver.singleString("SELECT user_id FROM Client"),
                     "Member" to driver.singleString("SELECT user || '|' || conversation FROM Member"),
                     "Message" to driver.singleString(
-                        "SELECT sender_user_id || '|' || conversation_id FROM Message"
+                        "SELECT User.qualified_id || '|' || Conversation.qualified_id FROM Message " +
+                            "JOIN User ON User.local_id = sender_local_id JOIN Conversation ON Conversation.local_id = conversation_local_id"
                     ),
                     "Reaction" to driver.singleString(
-                        "SELECT sender_id || '|' || conversation_id FROM Reaction"
+                        "SELECT User.qualified_id || '|' || conversationId FROM Reaction " +
+                            "JOIN User ON User.local_id = sender_local_id JOIN MessageDetailsView ON localId = message_local_id"
                     ),
                     "Receipt" to driver.singleString(
-                        "SELECT user_id || '|' || conversation_id FROM Receipt"
+                        "SELECT User.qualified_id || '|' || conversationId FROM Receipt " +
+                            "JOIN User ON User.local_id = user_local_id JOIN MessageDetailsView ON localId = message_local_id"
                     ),
-                    "UnreadEvent" to driver.singleString("SELECT conversation_id FROM UnreadEvent"),
+                    "UnreadEvent" to driver.singleString(
+                        "SELECT Conversation.qualified_id FROM UnreadEvent JOIN Conversation ON Conversation.local_id = conversation_local_id"
+                    ),
                 )
             )
             assertEquals(1L, driver.singleLong("PRAGMA foreign_keys"))

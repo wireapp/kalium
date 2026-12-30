@@ -2,14 +2,13 @@ import com.wire.kalium.persistence.dao.QualifiedIDEntity;
 
 CREATE TABLE MessageAttachments (
       asset_id TEXT NOT NULL,
-      message_id TEXT NOT NULL,
-      conversation_id TEXT AS QualifiedIDEntity NOT NULL,
+      message_local_id INTEGER NOT NULL,
       asset_index INTEGER,
 
-      FOREIGN KEY (message_id, conversation_id) REFERENCES Message(id, conversation_id) ON DELETE CASCADE ON UPDATE CASCADE,
+      FOREIGN KEY (message_local_id) REFERENCES Message(local_id) ON DELETE CASCADE,
       FOREIGN KEY (asset_id) REFERENCES CellFile(uuid) ON DELETE CASCADE ON UPDATE CASCADE,
-      PRIMARY KEY (conversation_id, message_id, asset_id)
-);
+      PRIMARY KEY (message_local_id, asset_id)
+) WITHOUT ROWID;
 
 CREATE INDEX IF NOT EXISTS message_attachments_asset_id_idx ON MessageAttachments(asset_id);
 
@@ -18,18 +17,23 @@ insertCellAttachment:
 -- @NotifyCustomKey MessageAttachments
 INSERT INTO MessageAttachments (
     asset_id,
-    message_id,
-    conversation_id,
+    message_local_id,
     asset_index
-) VALUES(?,?,?,?)
-;
+) VALUES(
+    :asset_id,
+    IFNULL((
+        SELECT local_id FROM Message
+        WHERE id = :message_id AND conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversation_id)
+    ), -1),
+    :asset_index
+);
 
 getAttachment:
 SELECT
     ma.asset_id,
     IFNULL(cf.assetVersionId, '') AS asset_version_id,
-    ma.message_id,
-    ma.conversation_id,
+    m.id AS message_id,
+    c.qualified_id AS conversation_id,
     cf.cellAsset AS cell_asset,
     cf.localPath AS local_path,
     cf.contentUrl AS content_url,
@@ -46,13 +50,19 @@ SELECT
     cf.contentUrlExpiresAt AS content_url_expires_at,
     cf.editSupported AS edit_supported
 FROM MessageAttachments ma
+JOIN Message m ON m.local_id = ma.message_local_id
+JOIN Conversation c ON c.local_id = m.conversation_local_id
 JOIN CellFile cf ON cf.uuid = ma.asset_id
 WHERE ma.asset_id = ?
 ORDER BY ma.asset_index ASC
 LIMIT 1;
 
 getPreviewConversationIds:
-SELECT DISTINCT conversation_id FROM MessageAttachments WHERE asset_id = :assetId;
+SELECT DISTINCT Conversation.qualified_id AS conversation_id
+FROM MessageAttachments
+JOIN Message ON Message.local_id = MessageAttachments.message_local_id
+JOIN Conversation ON Conversation.local_id = Message.conversation_local_id
+WHERE MessageAttachments.asset_id = :assetId;
 
 setPreviewUrl:
 -- @NotifyCustomKey message_list_:conversationId
@@ -80,8 +90,8 @@ getAttachments:
 SELECT
     ma.asset_id,
     IFNULL(cf.assetVersionId, '') AS asset_version_id,
-    ma.message_id,
-    ma.conversation_id,
+    m.id AS message_id,
+    c.qualified_id AS conversation_id,
     cf.cellAsset AS cell_asset,
     cf.localPath AS local_path,
     cf.contentUrl AS content_url,
@@ -98,8 +108,10 @@ SELECT
     cf.contentUrlExpiresAt AS content_url_expires_at,
     cf.editSupported AS edit_supported
 FROM MessageAttachments ma
+JOIN Message m ON m.local_id = ma.message_local_id
+JOIN Conversation c ON c.local_id = m.conversation_local_id
 JOIN CellFile cf ON cf.uuid = ma.asset_id
-WHERE ma.message_id = ? AND ma.conversation_id = ?
+WHERE m.id = :message_id AND c.qualified_id = :conversation_id
 ORDER BY ma.asset_index ASC;
 
 -- Fetches attachments for a batch of messages in one conversation.
@@ -107,8 +119,8 @@ getAttachmentsForMessages:
 SELECT
     ma.asset_id,
     IFNULL(cf.assetVersionId, '') AS asset_version_id,
-    ma.message_id,
-    ma.conversation_id,
+    m.id AS message_id,
+    c.qualified_id AS conversation_id,
     cf.cellAsset AS cell_asset,
     cf.localPath AS local_path,
     cf.contentUrl AS content_url,
@@ -125,16 +137,18 @@ SELECT
     cf.contentUrlExpiresAt AS content_url_expires_at,
     cf.editSupported AS edit_supported
 FROM MessageAttachments ma
+JOIN Message m ON m.local_id = ma.message_local_id
+JOIN Conversation c ON c.local_id = m.conversation_local_id
 JOIN CellFile cf ON cf.uuid = ma.asset_id
-WHERE ma.conversation_id = ? AND ma.message_id IN ?
-ORDER BY ma.message_id, ma.asset_index ASC;
+WHERE c.qualified_id = :conversation_id AND m.id IN :message_id
+ORDER BY m.id, ma.asset_index ASC;
 
 getAttachmentsByAssetIds:
 SELECT
     ma.asset_id,
     IFNULL(cf.assetVersionId, '') AS asset_version_id,
-    ma.message_id,
-    ma.conversation_id,
+    m.id AS message_id,
+    c.qualified_id AS conversation_id,
     cf.cellAsset AS cell_asset,
     cf.localPath AS local_path,
     cf.contentUrl AS content_url,
@@ -151,6 +165,8 @@ SELECT
     cf.contentUrlExpiresAt AS content_url_expires_at,
     cf.editSupported AS edit_supported
 FROM MessageAttachments ma
+JOIN Message m ON m.local_id = ma.message_local_id
+JOIN Conversation c ON c.local_id = m.conversation_local_id
 JOIN CellFile cf ON cf.uuid = ma.asset_id
 WHERE ma.asset_id IN ?
 ORDER BY ma.asset_index ASC;
@@ -159,8 +175,8 @@ getAllAttachments:
 SELECT
     ma.asset_id,
     IFNULL(cf.assetVersionId, '') AS asset_version_id,
-    ma.message_id,
-    ma.conversation_id,
+    m.id AS message_id,
+    c.qualified_id AS conversation_id,
     cf.cellAsset AS cell_asset,
     cf.localPath AS local_path,
     cf.contentUrl AS content_url,
@@ -177,5 +193,7 @@ SELECT
     cf.contentUrlExpiresAt AS content_url_expires_at,
     cf.editSupported AS edit_supported
 FROM MessageAttachments ma
+JOIN Message m ON m.local_id = ma.message_local_id
+JOIN Conversation c ON c.local_id = m.conversation_local_id
 JOIN CellFile cf ON cf.uuid = ma.asset_id
 ORDER BY ma.asset_index ASC;

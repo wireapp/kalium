@@ -2,15 +2,14 @@ import com.wire.kalium.persistence.dao.QualifiedIDEntity;
 import com.wire.kalium.persistence.dao.receipt.ReceiptTypeEntity;
 
 CREATE TABLE Receipt (
-    message_id TEXT NOT NULL,
-    conversation_id TEXT AS QualifiedIDEntity NOT NULL,
-    user_id TEXT AS QualifiedIDEntity NOT NULL,
+    message_local_id INTEGER NOT NULL,
+    user_local_id INTEGER NOT NULL,
     type TEXT AS ReceiptTypeEntity NOT NULL,
     date TEXT NOT NULL,
-    FOREIGN KEY (message_id, conversation_id) REFERENCES Message(id, conversation_id) ON DELETE CASCADE ON UPDATE CASCADE,
-    FOREIGN KEY (user_id) REFERENCES User(qualified_id) ON DELETE CASCADE,
-    PRIMARY KEY (message_id, conversation_id, user_id, type)
-);
+    FOREIGN KEY (message_local_id) REFERENCES Message(local_id) ON DELETE CASCADE,
+    FOREIGN KEY (user_local_id) REFERENCES User(local_id) ON DELETE CASCADE,
+    PRIMARY KEY (message_local_id, user_local_id, type)
+) WITHOUT ROWID;
 
 -- TODO: Cast to proper types when/if SQLDelight supports it:
 insertReceipt:
@@ -19,29 +18,25 @@ insertReceipt:
 WITH insertion(message_id, conversation_id, user_id, type, date) AS(
     VALUES (CAST(? AS TEXT), CAST(? AS TEXT), CAST(? AS TEXT), CAST(? AS TEXT), CAST(? AS TEXT))
 )
-INSERT OR IGNORE INTO Receipt(message_id, conversation_id, user_id, type, date)
+-- A receipt for an unknown message or from an unknown sender is skipped: OR IGNORE does not cover foreign keys,
+-- so it would fail the whole receive batch.
+INSERT OR IGNORE INTO Receipt(message_local_id, user_local_id, type, date)
 SELECT
-    insertion.message_id,
-    insertion.conversation_id,
-    insertion.user_id,
+    Message.local_id,
+    User.local_id,
     insertion.type,
     insertion.date
 FROM insertion
-WHERE EXISTS (
-    SELECT 1 FROM Message
-    WHERE
-        Message.conversation_id = insertion.conversation_id AND
-        Message.id = insertion.message_id
-)
--- OR IGNORE does not cover foreign keys: a receipt from an unknown sender would fail the whole receive batch.
-AND EXISTS (SELECT 1 FROM User WHERE User.qualified_id = insertion.user_id);
+JOIN Conversation ON Conversation.qualified_id = insertion.conversation_id
+JOIN Message ON Message.id = insertion.message_id AND Message.conversation_local_id = Conversation.local_id
+JOIN User ON User.qualified_id = insertion.user_id;
 
 CREATE VIEW IF NOT EXISTS ReceiptDetails
 AS SELECT
 	Receipt.type,
 	Receipt.date,
-	Receipt.message_id AS messageId,
-	Receipt.conversation_id AS conversationId,
+	Message.id AS messageId,
+	Conversation.qualified_id AS conversationId,
 	User.qualified_id AS userId,
 	User.name AS userName,
 	User.handle AS userHandle,
@@ -53,7 +48,9 @@ AS SELECT
 	User.accent_id AS accentId
 FROM
 	Receipt
-INNER JOIN User ON User.qualified_id = Receipt.user_id
+INNER JOIN Message ON Message.local_id = Receipt.message_local_id
+INNER JOIN Conversation ON Conversation.local_id = Message.conversation_local_id
+INNER JOIN User ON User.local_id = Receipt.user_local_id
 ORDER BY User.name;
 
 selectReceiptsByConversationIdAndMessageId:

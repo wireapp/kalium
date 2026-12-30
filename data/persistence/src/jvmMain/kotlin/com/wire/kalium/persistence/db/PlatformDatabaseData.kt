@@ -73,6 +73,7 @@ fun databaseDriver(
     )
     return driver.closeOnFailure {
         if (schema != null) it.createOrMigrate(schema)
+        driverConfiguration.onOpen(it)
         it
     }
 }

@@ -17,6 +17,8 @@
  */
 package com.wire.kalium.persistence.db
 
+import app.cash.sqldelight.db.SqlDriver
+
 /**
  * Fine tuning configuration for the driver.
  * This is useful if we want to squeeze the last bit of performance out of the database.
@@ -26,4 +28,7 @@ class DriverConfigurationBuilder {
     var isWALEnabled = false
     var areForeignKeyConstraintsEnforced = true
     var useGradleSafeSqliterLogging = false
+
+    /** Runs before the first use of the database, after the migrations and outside their transaction. */
+    internal var onOpen: (SqlDriver) -> Unit = {}
 }

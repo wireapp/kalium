@@ -60,42 +60,37 @@ class MentionsFeeder(
         val updateTextBodiesSql = """
             WITH base AS (
                 SELECT
-                    m.id              AS message_id,
-                    m.conversation_id AS conversation_id,
-                    m.rowid           AS r
+                    m.local_id AS message_local_id
                 FROM Message m
-                WHERE m.conversation_id = ?
+                WHERE m.conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = ?)
                   AND m.content_type = 'TEXT'
                   AND m.visibility IN ('VISIBLE')
-                  AND m.sender_user_id IS NOT NULL
             ),
             target_msgs AS (
                 SELECT *
                 FROM base
-                WHERE (r % 5) = 0
+                WHERE (message_local_id % 5) = 0
             ),
             conv_users AS (
                 SELECT DISTINCT
-                    m.sender_user_id AS user_id
+                    m.sender_local_id AS user_local_id
                 FROM Message m
-                WHERE m.conversation_id = ?
-                  AND m.sender_user_id IS NOT NULL
+                WHERE m.conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = ?)
             ),
             conv_users_named AS (
                 SELECT
                     u.qualified_id AS user_id,
                     u.name         AS name
                 FROM conv_users cu
-                JOIN User u ON u.qualified_id = cu.user_id
+                JOIN User u ON u.local_id = cu.user_local_id
                 WHERE u.name IS NOT NULL AND u.name <> ''
             ),
             pairs AS (
                 SELECT
-                    tm.message_id,
-                    tm.conversation_id,
+                    tm.message_local_id,
                     '@' || cun.name AS token,
                     ROW_NUMBER() OVER (
-                        PARTITION BY tm.message_id
+                        PARTITION BY tm.message_local_id
                         ORDER BY cun.user_id
                     ) AS idx
                 FROM target_msgs tm
@@ -103,25 +98,22 @@ class MentionsFeeder(
             ),
             msg_bodies AS (
                 SELECT
-                    message_id,
-                    conversation_id,
+                    message_local_id,
                     TRIM(GROUP_CONCAT(token, ' ')) AS new_body
                 FROM pairs
                 WHERE idx <= 3
-                GROUP BY message_id, conversation_id
+                GROUP BY message_local_id
             )
             UPDATE MessageTextContent
             SET text_body = (
                 SELECT new_body
                 FROM msg_bodies mb
-                WHERE mb.message_id = MessageTextContent.message_id
-                  AND mb.conversation_id = MessageTextContent.conversation_id
+                WHERE mb.message_local_id = MessageTextContent.message_local_id
             )
             WHERE EXISTS (
                 SELECT 1
                 FROM msg_bodies mb
-                WHERE mb.message_id = MessageTextContent.message_id
-                  AND mb.conversation_id = MessageTextContent.conversation_id
+                WHERE mb.message_local_id = MessageTextContent.message_local_id
             );
         """.trimIndent()
 
@@ -139,43 +131,38 @@ class MentionsFeeder(
         val insertMentionsSql = """
             WITH msgs AS (
                 SELECT
-                    m.id              AS message_id,
-                    m.conversation_id AS conversation_id,
-                    m.rowid           AS r
+                    m.local_id AS message_local_id
                 FROM Message m
-                WHERE m.conversation_id = ?
+                WHERE m.conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = ?)
                   AND m.content_type = 'TEXT'
                   AND m.visibility IN ('VISIBLE')
-                  AND m.sender_user_id IS NOT NULL
             ),
             selected_msgs AS (
                 SELECT *
                 FROM msgs
-                WHERE (r % 5) = 0
+                WHERE (message_local_id % 5) = 0
             ),
             conv_users AS (
                 SELECT DISTINCT
-                    m.sender_user_id AS user_id
+                    m.sender_local_id AS user_local_id
                 FROM Message m
-                WHERE m.conversation_id = ?
-                  AND m.sender_user_id IS NOT NULL
+                WHERE m.conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = ?)
             ),
             conv_users_named AS (
                 SELECT
                     u.qualified_id AS user_id,
                     u.name         AS name
                 FROM conv_users cu
-                JOIN User u ON u.qualified_id = cu.user_id
+                JOIN User u ON u.local_id = cu.user_local_id
                 WHERE u.name IS NOT NULL AND u.name <> ''
             ),
             tokens AS (
                 SELECT
-                    sm.message_id,
-                    sm.conversation_id,
+                    sm.message_local_id,
                     cun.user_id,
                     '@' || cun.name AS token,
                     ROW_NUMBER() OVER (
-                        PARTITION BY sm.message_id
+                        PARTITION BY sm.message_local_id
                         ORDER BY cun.user_id
                     ) AS idx
                 FROM selected_msgs sm
@@ -183,32 +170,27 @@ class MentionsFeeder(
             ),
             msg_bodies AS (
                 SELECT
-                    mt.message_id,
-                    mt.conversation_id,
+                    mt.message_local_id,
                     mt.text_body
                 FROM MessageTextContent mt
                 JOIN selected_msgs sm
-                  ON sm.message_id      = mt.message_id
-                 AND sm.conversation_id = mt.conversation_id
+                  ON sm.message_local_id = mt.message_local_id
             ),
             positions AS (
                 SELECT
-                    t.message_id,
-                    t.conversation_id,
+                    t.message_local_id,
                     t.user_id,
                     instr(mb.text_body, t.token) - 1 AS start_pos, -- 0-based
                     length(t.token)                  AS length
                 FROM tokens t
                 JOIN msg_bodies mb
-                  ON mb.message_id      = t.message_id
-                 AND mb.conversation_id = t.conversation_id
+                  ON mb.message_local_id = t.message_local_id
                 WHERE t.idx <= 3
                   AND instr(mb.text_body, t.token) > 0
             )
-            INSERT OR IGNORE INTO MessageMention (message_id, conversation_id, start, length, user_id)
+            INSERT OR IGNORE INTO MessageMention (message_local_id, start, length, user_id)
             SELECT
-                message_id,
-                conversation_id,
+                message_local_id,
                 start_pos,
                 length,
                 user_id

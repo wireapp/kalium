@@ -341,7 +341,7 @@ class ConversationListPagingSourceTest : BaseDatabaseTest() {
             val message = newRegularMessageEntity(id = "m$n", conversationId = id(1), senderUserId = self)
             db.messageDAO.insertOrIgnoreMessage(message)
             db.database.unreadEventsQueries.deleteUnreadEvent(message.id, id(1))
-            db.database.unreadEventsQueries.insertEvent(message.id, type, id(1), message.date)
+            db.database.unreadEventsQueries.insertEvent(message.id, id(1), type, message.date)
         }
         val source = source()
         val row = source.refresh().data.single()
@@ -390,7 +390,7 @@ class ConversationListPagingSourceTest : BaseDatabaseTest() {
         seedGroups()
         val message = newRegularMessageEntity(id = "unread", conversationId = id(1), senderUserId = self)
         db.messageDAO.insertOrIgnoreMessage(message)
-        db.database.unreadEventsQueries.insertEvent(message.id, UnreadEventTypeEntity.MESSAGE, id(1), message.date)
+        db.database.unreadEventsQueries.insertEvent(message.id, id(1), UnreadEventTypeEntity.MESSAGE, message.date)
         val page = source(ConversationListQueryEntity(unreadOnly = true)).refresh(size = 2)
         assertEquals(listOf(id(1)), page.ids())
     }
