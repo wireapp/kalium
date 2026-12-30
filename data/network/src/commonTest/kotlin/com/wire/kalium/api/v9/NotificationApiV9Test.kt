@@ -50,19 +50,13 @@ import kotlin.test.assertIs
 
 internal class NotificationApiV9Test : ApiTest() {
 
-    /**
-     * Doesn't do anything.
-     * TODO: Actually mock WS with data
-     */
-    private fun fakeWebsocketClient(): AuthenticatedWebSocketClient = mockWebsocketClient()
-
     @Test
     fun givenSuccessLastNotificationResponse_whenListeningToLiveEvents_thenTheResponseIsParsedCorrectly() = runTest {
         val networkClient = mockAuthenticatedNetworkClient(
             NotificationEventsResponseJson.notificationWithLastEvent,
             statusCode = HttpStatusCode.OK
         )
-        val notificationsApi = NotificationApiV9(networkClient, fakeWebsocketClient(), TEST_BACKEND_CONFIG.links)
+        val notificationsApi = NotificationApiV9(networkClient, mockWebsocketClient(), TEST_BACKEND_CONFIG.links)
         val result = notificationsApi.consumeLiveEvents("some-client", "some-marker")
 
         assertIs<NetworkResponse.Success<Flow<WebSocketEvent<ConsumableNotificationResponse>>>>(result)
@@ -74,7 +68,7 @@ internal class NotificationApiV9Test : ApiTest() {
             ErrorResponseJson.valid.rawJson,
             statusCode = HttpStatusCode.BadRequest,
         )
-        val notificationsApi = NotificationApiV9(networkClient, fakeWebsocketClient(), TEST_BACKEND_CONFIG.links)
+        val notificationsApi = NotificationApiV9(networkClient, mockWebsocketClient(), TEST_BACKEND_CONFIG.links)
         val result = notificationsApi.consumeLiveEvents("some-client", "some-marker")
 
         assertIs<NetworkResponse.Error>(result)
@@ -109,9 +103,5 @@ internal class NotificationApiV9Test : ApiTest() {
         (session.outgoing as ReceiveChannel<Frame>).cancel()
         assertIs<NetworkResponse.Error>(notificationsApi.acknowledgeEventsOnOpenSession("client", "marker", ack))
         collecting.cancel()
-    }
-
-    private companion object {
-        const val PATH_NOTIFICATIONS = "/events"
     }
 }

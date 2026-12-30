@@ -32,7 +32,7 @@ import kotlin.test.assertTrue
 internal class UpgradePersonalToTeamApiV7Test : ApiTest() {
 
     @Test
-    fun whenCallingUpgradePersonalToTeam_thenTheRequestShouldBeConfiguredOK() = runTest {
+    fun whenCallingUpgradePersonalToTeam_thenRequestIsConfiguredAndResponseParsedCorrectly() = runTest {
         val networkClient = mockAuthenticatedNetworkClient(
             SUCCESS_RESPONSE,
             statusCode = HttpStatusCode.OK,
@@ -42,21 +42,9 @@ internal class UpgradePersonalToTeamApiV7Test : ApiTest() {
             }
         )
         val upgradePersonalToTeamApi = UpgradePersonalToTeamApiV7(networkClient)
-        upgradePersonalToTeamApi.migrateToTeam(SUCCESS_RESPONSE)
+
+        assertTrue(upgradePersonalToTeamApi.migrateToTeam(TEAM_NAME).isSuccessful())
     }
-
-    @Test
-    fun given200Response_whenCallingUpgradePersonalToTeam_thenResponseIsParsedCorrectly() =
-        runTest {
-            val networkClient = mockAuthenticatedNetworkClient(
-                SUCCESS_RESPONSE,
-                statusCode = HttpStatusCode.OK
-            )
-            val upgradePersonalToTeamApi = UpgradePersonalToTeamApiV7(networkClient)
-
-            val upgradePersonalToTeam = upgradePersonalToTeamApi.migrateToTeam(TEAM_NAME)
-            assertTrue(upgradePersonalToTeam.isSuccessful())
-        }
 
     @Test
     fun givenUserInTeamResponse_whenCallingUpgradePersonalToTeam_thenResponseIsParsedCorrectly() =

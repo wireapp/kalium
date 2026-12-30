@@ -21,6 +21,7 @@ package com.wire.kalium.api.v19
 import com.wire.kalium.api.ApiTest
 import com.wire.kalium.mocks.responses.ErrorResponseJson
 import com.wire.kalium.mocks.responses.SendMLSMessageResponseJson
+import com.wire.kalium.network.api.authenticated.message.SendMLSMessageResponse
 import com.wire.kalium.network.api.base.authenticated.message.MLSMessageApi
 import com.wire.kalium.network.api.model.GenericAPIErrorResponse
 import com.wire.kalium.network.api.model.MLSErrorResponse
@@ -41,177 +42,81 @@ import kotlin.test.assertTrue
 internal class MLSMessageApiV19Test : ApiTest() {
 
     @Test
-    fun givenTargetedMessageBatch_whenSending_thenRequestIsConfiguredCorrectly() = runTest {
-        val networkClient = mockAuthenticatedNetworkClient(
-            SendMLSMessageResponseJson.validMessageSentJson.rawJson,
-            statusCode = HttpStatusCode.Created,
-            assertion = {
-                assertPost()
-                assertContentType(ContentType.Message.Mls)
-                assertPathEqual(PATH_TARGETED_MESSAGE)
-            },
-        )
+    fun givenApiV19_whenSending_thenRequestIsConfiguredCorrectly() = runTest {
+        SEND_CALLS.forEach { call ->
+            val networkClient = mockAuthenticatedNetworkClient(
+                SendMLSMessageResponseJson.validMessageSentJson.rawJson,
+                statusCode = HttpStatusCode.Created,
+                assertion = {
+                    assertPost()
+                    assertContentType(ContentType.Message.Mls)
+                    assertPathEqual(call.path)
+                },
+            )
 
-        val response = MLSMessageApiV19(networkClient).sendTargetedMessage(TARGETED_MESSAGE_BATCH)
+            val response = call.send(MLSMessageApiV19(networkClient))
 
-        assertTrue(response.isSuccessful())
+            assertTrue(response.isSuccessful(), call.path)
+        }
     }
 
     @Test
-    fun givenTargetedMessageBatchFailsWithStaleMessage_whenSending_thenReturnsMlsError() = runTest {
-        val networkClient = mockAuthenticatedNetworkClient(
-            ErrorResponseJson.valid(
-                GenericAPIErrorResponse(
-                    code = HttpStatusCode.Conflict.value,
-                    message = "The conversation epoch in a message is too old",
-                    label = "mls-stale-message"
-                )
-            ).rawJson,
-            statusCode = HttpStatusCode.Conflict,
-            assertion = {
-                assertPost()
-                assertContentType(ContentType.Message.Mls)
-                assertPathEqual(PATH_TARGETED_MESSAGE)
-            },
-        )
+    fun givenServerRespondsWithStaleMessage_whenSending_thenReturnsMlsError() = runTest {
+        SEND_CALLS.forEach { call ->
+            val networkClient = mockAuthenticatedNetworkClient(
+                ErrorResponseJson.valid(
+                    GenericAPIErrorResponse(
+                        code = HttpStatusCode.Conflict.value,
+                        message = "The conversation epoch in a message is too old",
+                        label = "mls-stale-message"
+                    )
+                ).rawJson,
+                statusCode = HttpStatusCode.Conflict,
+                assertion = {
+                    assertPost()
+                    assertContentType(ContentType.Message.Mls)
+                    assertPathEqual(call.path)
+                },
+            )
 
-        val response = MLSMessageApiV19(networkClient).sendTargetedMessage(TARGETED_MESSAGE_BATCH)
+            val response = call.send(MLSMessageApiV19(networkClient))
 
-        assertIs<NetworkResponse.Error>(response)
-        assertIs<MLSError>(response.kException)
-        assertIs<MLSErrorResponse.StaleMessage>(response.kException.errorBody)
+            assertIs<NetworkResponse.Error>(response, call.path)
+            assertIs<MLSError>(response.kException, call.path)
+            assertIs<MLSErrorResponse.StaleMessage>(response.kException.errorBody, call.path)
+        }
     }
 
     @Test
-    fun givenApiV18_whenSendingTargetedMessageBatch_thenReturnsApiNotSupported() = runTest {
-        val networkClient = mockAuthenticatedNetworkClient(
-            SendMLSMessageResponseJson.validMessageSentJson.rawJson,
-            statusCode = HttpStatusCode.Created,
-        )
+    fun givenApiV18_whenSending_thenReturnsApiNotSupported() = runTest {
+        SEND_CALLS.forEach { call ->
+            val networkClient = mockAuthenticatedNetworkClient(
+                SendMLSMessageResponseJson.validMessageSentJson.rawJson,
+                statusCode = HttpStatusCode.Created,
+            )
 
-        val response = MLSMessageApiV5(networkClient).sendTargetedMessage(TARGETED_MESSAGE_BATCH)
+            val response = call.send(MLSMessageApiV5(networkClient))
 
-        assertIs<NetworkResponse.Error>(response)
-        assertIs<APINotSupported>(response.kException)
+            assertIs<NetworkResponse.Error>(response, call.path)
+            assertIs<APINotSupported>(response.kException, call.path)
+        }
     }
 
-    @Test
-    fun givenTransientMessage_whenSending_thenRequestIsConfiguredCorrectly() = runTest {
-        val networkClient = mockAuthenticatedNetworkClient(
-            SendMLSMessageResponseJson.validMessageSentJson.rawJson,
-            statusCode = HttpStatusCode.Created,
-            assertion = {
-                assertPost()
-                assertContentType(ContentType.Message.Mls)
-                assertPathEqual(PATH_TRANSIENT_MESSAGE)
-            },
-        )
-
-        val response = MLSMessageApiV19(networkClient).sendTransientMessage(TRANSIENT_MESSAGE)
-
-        assertTrue(response.isSuccessful())
-    }
-
-    @Test
-    fun givenTransientMessageFailsWithStaleMessage_whenSending_thenReturnsMlsError() = runTest {
-        val networkClient = mockAuthenticatedNetworkClient(
-            ErrorResponseJson.valid(
-                GenericAPIErrorResponse(
-                    code = HttpStatusCode.Conflict.value,
-                    message = "The conversation epoch in a message is too old",
-                    label = "mls-stale-message"
-                )
-            ).rawJson,
-            statusCode = HttpStatusCode.Conflict,
-            assertion = {
-                assertPost()
-                assertContentType(ContentType.Message.Mls)
-                assertPathEqual(PATH_TRANSIENT_MESSAGE)
-            },
-        )
-
-        val response = MLSMessageApiV19(networkClient).sendTransientMessage(TRANSIENT_MESSAGE)
-
-        assertIs<NetworkResponse.Error>(response)
-        assertIs<MLSError>(response.kException)
-        assertIs<MLSErrorResponse.StaleMessage>(response.kException.errorBody)
-    }
-
-    @Test
-    fun givenApiV18_whenSendingTransientMessage_thenReturnsApiNotSupported() = runTest {
-        val networkClient = mockAuthenticatedNetworkClient(
-            SendMLSMessageResponseJson.validMessageSentJson.rawJson,
-            statusCode = HttpStatusCode.Created,
-        )
-
-        val response = MLSMessageApiV5(networkClient).sendTransientMessage(TRANSIENT_MESSAGE)
-
-        assertIs<NetworkResponse.Error>(response)
-        assertIs<APINotSupported>(response.kException)
-    }
-
-    @Test
-    fun givenTransientTargetedMessageBatch_whenSending_thenRequestIsConfiguredCorrectly() = runTest {
-        val networkClient = mockAuthenticatedNetworkClient(
-            SendMLSMessageResponseJson.validMessageSentJson.rawJson,
-            statusCode = HttpStatusCode.Created,
-            assertion = {
-                assertPost()
-                assertContentType(ContentType.Message.Mls)
-                assertPathEqual(PATH_TRANSIENT_TARGETED_MESSAGE)
-            },
-        )
-
-        val response = MLSMessageApiV19(networkClient).sendTransientTargetedMessage(TRANSIENT_TARGETED_MESSAGE_BATCH)
-
-        assertTrue(response.isSuccessful())
-    }
-
-    @Test
-    fun givenTransientTargetedMessageBatchFailsWithStaleMessage_whenSending_thenReturnsMlsError() = runTest {
-        val networkClient = mockAuthenticatedNetworkClient(
-            ErrorResponseJson.valid(
-                GenericAPIErrorResponse(
-                    code = HttpStatusCode.Conflict.value,
-                    message = "The conversation epoch in a message is too old",
-                    label = "mls-stale-message"
-                )
-            ).rawJson,
-            statusCode = HttpStatusCode.Conflict,
-            assertion = {
-                assertPost()
-                assertContentType(ContentType.Message.Mls)
-                assertPathEqual(PATH_TRANSIENT_TARGETED_MESSAGE)
-            },
-        )
-
-        val response = MLSMessageApiV19(networkClient).sendTransientTargetedMessage(TRANSIENT_TARGETED_MESSAGE_BATCH)
-
-        assertIs<NetworkResponse.Error>(response)
-        assertIs<MLSError>(response.kException)
-        assertIs<MLSErrorResponse.StaleMessage>(response.kException.errorBody)
-    }
-
-    @Test
-    fun givenApiV18_whenSendingTransientTargetedMessageBatch_thenReturnsApiNotSupported() = runTest {
-        val networkClient = mockAuthenticatedNetworkClient(
-            SendMLSMessageResponseJson.validMessageSentJson.rawJson,
-            statusCode = HttpStatusCode.Created,
-        )
-
-        val response = MLSMessageApiV5(networkClient).sendTransientTargetedMessage(TRANSIENT_TARGETED_MESSAGE_BATCH)
-
-        assertIs<NetworkResponse.Error>(response)
-        assertIs<APINotSupported>(response.kException)
-    }
+    private class SendCall(
+        val path: String,
+        val send: suspend (MLSMessageApi) -> NetworkResponse<SendMLSMessageResponse>,
+    )
 
     private companion object {
-        const val PATH_TARGETED_MESSAGE = "mls/messages/targeted"
-        const val PATH_TRANSIENT_MESSAGE = "mls/messages/transient"
-        const val PATH_TRANSIENT_TARGETED_MESSAGE = "mls/messages/transient-targeted"
         val TARGETED_MESSAGE_BATCH = MLSMessageApi.TargetedMessageBatch("TargetedMessageBatch".encodeToByteArray())
         val TRANSIENT_MESSAGE = MLSMessageApi.TransientMessage("TransientMessage".encodeToByteArray())
         val TRANSIENT_TARGETED_MESSAGE_BATCH =
             MLSMessageApi.TargetedMessageBatch("TransientTargetedMessageBatch".encodeToByteArray())
+
+        val SEND_CALLS = listOf(
+            SendCall("mls/messages/targeted") { it.sendTargetedMessage(TARGETED_MESSAGE_BATCH) },
+            SendCall("mls/messages/transient") { it.sendTransientMessage(TRANSIENT_MESSAGE) },
+            SendCall("mls/messages/transient-targeted") { it.sendTransientTargetedMessage(TRANSIENT_TARGETED_MESSAGE_BATCH) },
+        )
     }
 }

@@ -48,118 +48,39 @@ class MLSErrorResponseHandlerTest {
         assertNull(result)
     }
 
-    private suspend fun testLabelMatchesExpectedResult(label: String, message: String, expectedResult: MLSErrorResponse) {
-        val result = subject.intercept(
-            HttpResponseData(
-                emptyMap(),
-                HttpStatusCode.BadRequest,
-                """{"label":"$label", "message":"$message"}""",
-                KtxSerializer.json
+    @Test
+    fun givenKnownMLSLabels_whenIntercepting_thenShouldReturnTheMatchingError() = runTest {
+        val message = "test message"
+        mapOf(
+            "mls-stale-message" to MLSErrorResponse.StaleMessage(message),
+            "mls-self-removal-not-allowed" to MLSErrorResponse.SelfRemovalNotAllowed(message),
+            "mls-protocol-error" to MLSErrorResponse.ProtocolError(message),
+            "mls-not-enabled" to MLSErrorResponse.NotEnabled(message),
+            "mls-invalid-leaf-node-index" to MLSErrorResponse.InvalidLeafNodeIndex(message),
+            "mls-invalid-leaf-node-signature" to MLSErrorResponse.InvalidLeafNodeSignature(message),
+            "mls-group-conversation-mismatch" to MLSErrorResponse.GroupConversationMismatch(message),
+            "mls-commit-missing-references" to MLSErrorResponse.CommitMissingReferences(message),
+            "mls-client-sender-user-mismatch" to MLSErrorResponse.ClientSenderUserMismatch(message),
+            "mls-subconv-join-parent-missing" to MLSErrorResponse.SubconversationJoinParentMissing(message),
+            "mls-proposal-not-found" to MLSErrorResponse.ProposalNotFound(message),
+            "mls-client-mismatch" to MLSErrorResponse.ClientMismatch(message),
+            "mls-unsupported-proposal" to MLSErrorResponse.UnsupportedProposal(message),
+            "mls-unsupported-message" to MLSErrorResponse.UnsupportedMessage(message),
+            "mls-welcome-mismatch" to MLSErrorResponse.WelcomeMismatch(message),
+            "mls-missing-group-info" to MLSErrorResponse.MissingGroupInfo(message),
+        ).forEach { (label, expectedResult) ->
+            val result = subject.intercept(
+                HttpResponseData(
+                    emptyMap(),
+                    HttpStatusCode.BadRequest,
+                    """{"label":"$label", "message":"$message"}""",
+                    KtxSerializer.json
+                )
             )
-        )
-        assertIs<NetworkResponse.Error>(result)
-        assertIs<MLSError>(result.kException)
-        assertEquals(expectedResult, result.kException.errorBody)
-    }
-
-    @Test
-    fun givenKnownMLSErrorResponse_whenIntercepting_thenShouldReturnItProperly() = runTest {
-        val message = "test message"
-        testLabelMatchesExpectedResult("mls-stale-message", message, MLSErrorResponse.StaleMessage(message))
-    }
-
-    @Test
-    fun givenSelfRemovalNotAllowedResponse_whenIntercepting_thenShouldReturnItProperly() = runTest {
-        val message = "test message"
-        testLabelMatchesExpectedResult("mls-self-removal-not-allowed", message, MLSErrorResponse.SelfRemovalNotAllowed(message))
-    }
-
-    @Test
-    fun givenProtocolErrorResponse_whenIntercepting_thenShouldReturnItProperly() = runTest {
-        val message = "test message"
-        testLabelMatchesExpectedResult("mls-protocol-error", message, MLSErrorResponse.ProtocolError(message))
-    }
-
-    @Test
-    fun givenNotEnabledResponse_whenIntercepting_thenShouldReturnItProperly() = runTest {
-        val message = "test message"
-        testLabelMatchesExpectedResult("mls-not-enabled", message, MLSErrorResponse.NotEnabled(message))
-    }
-
-    @Test
-    fun givenInvalidLeafNodeIndexResponse_whenIntercepting_thenShouldReturnItProperly() = runTest {
-        val message = "test message"
-        testLabelMatchesExpectedResult("mls-invalid-leaf-node-index", message, MLSErrorResponse.InvalidLeafNodeIndex(message))
-    }
-
-    @Test
-    fun givenInvalidLeafNodeSignatureResponse_whenIntercepting_thenShouldReturnItProperly() = runTest {
-        val message = "test message"
-        testLabelMatchesExpectedResult("mls-invalid-leaf-node-signature", message, MLSErrorResponse.InvalidLeafNodeSignature(message))
-    }
-
-    @Test
-    fun givenGroupConversationMismatchResponse_whenIntercepting_thenShouldReturnItProperly() = runTest {
-        val message = "test message"
-        testLabelMatchesExpectedResult("mls-group-conversation-mismatch", message, MLSErrorResponse.GroupConversationMismatch(message))
-    }
-
-    @Test
-    fun givenCommitMissingReferencesResponse_whenIntercepting_thenShouldReturnItProperly() = runTest {
-        val message = "test message"
-        testLabelMatchesExpectedResult("mls-commit-missing-references", message, MLSErrorResponse.CommitMissingReferences(message))
-    }
-
-    @Test
-    fun givenClientSenderUserMismatchResponse_whenIntercepting_thenShouldReturnItProperly() = runTest {
-        val message = "test message"
-        testLabelMatchesExpectedResult("mls-client-sender-user-mismatch", message, MLSErrorResponse.ClientSenderUserMismatch(message))
-    }
-
-    @Test
-    fun givenSubconversationJoinParentMissingResponse_whenIntercepting_thenShouldReturnItProperly() = runTest {
-        val message = "test message"
-        testLabelMatchesExpectedResult(
-            "mls-subconv-join-parent-missing",
-            message,
-            MLSErrorResponse.SubconversationJoinParentMissing(message)
-        )
-    }
-
-    @Test
-    fun givenProposalNotFoundResponse_whenIntercepting_thenShouldReturnItProperly() = runTest {
-        val message = "test message"
-        testLabelMatchesExpectedResult("mls-proposal-not-found", message, MLSErrorResponse.ProposalNotFound(message))
-    }
-
-    @Test
-    fun givenClientMismatchResponse_whenIntercepting_thenShouldReturnItProperly() = runTest {
-        val message = "test message"
-        testLabelMatchesExpectedResult("mls-client-mismatch", message, MLSErrorResponse.ClientMismatch(message))
-    }
-
-    @Test
-    fun givenUnsupportedProposalResponse_whenIntercepting_thenShouldReturnItProperly() = runTest {
-        val message = "test message"
-        testLabelMatchesExpectedResult("mls-unsupported-proposal", message, MLSErrorResponse.UnsupportedProposal(message))
-    }
-
-    @Test
-    fun givenUnsupportedMessageResponse_whenIntercepting_thenShouldReturnItProperly() = runTest {
-        val message = "test message"
-        testLabelMatchesExpectedResult("mls-unsupported-message", message, MLSErrorResponse.UnsupportedMessage(message))
-    }
-
-    @Test
-    fun givenWelcomeMismatchResponse_whenIntercepting_thenShouldReturnItProperly() = runTest {
-        val message = "test message"
-        testLabelMatchesExpectedResult("mls-welcome-mismatch", message, MLSErrorResponse.WelcomeMismatch(message))
-    }
-
-    @Test
-    fun givenMissingGroupInfoResponse_whenIntercepting_thenShouldReturnItProperly() = runTest {
-        val message = "test message"
-        testLabelMatchesExpectedResult("mls-missing-group-info", message, MLSErrorResponse.MissingGroupInfo(message))
+            assertIs<NetworkResponse.Error>(result, label)
+            assertIs<MLSError>(result.kException, label)
+            assertEquals(expectedResult, result.kException.errorBody, label)
+        }
     }
 
     @Test

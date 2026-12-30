@@ -20,6 +20,7 @@ package com.wire.kalium.mocks.requests
 import com.wire.kalium.mocks.extensions.toJsonString
 import com.wire.kalium.mocks.responses.CommonResponses
 import com.wire.kalium.mocks.responses.NotificationEventsResponseJson
+import com.wire.kalium.mocks.responses.RegisterTokenJson
 import com.wire.kalium.network.utils.TestRequestHandler
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
@@ -37,19 +38,10 @@ object NotificationRequests {
         statusCode = HttpStatusCode.OK,
     )
 
-    private val registerTokenResponse = """ 
-            {
-             "app":"8218398",
-             "client":"123456",
-             "token":"oaisjdoiasjd",
-             "transport":"GCM"
-                }
-            """.trimIndent()
-
     private val pushTokenApiRequestSuccess = TestRequestHandler(
         path = PATH_PUSH_TOKENS,
         httpMethod = HttpMethod.Post,
-        responseBody = registerTokenResponse,
+        responseBody = RegisterTokenJson.registerTokenResponse,
         statusCode = HttpStatusCode.OK,
     )
 

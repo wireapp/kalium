@@ -6,8 +6,6 @@ import com.wire.kalium.api.TEST_BACKEND_CONFIG
 import com.wire.kalium.api.TestSessionManager
 import com.wire.kalium.network.api.base.authenticated.AccessTokenApi
 import com.wire.kalium.network.api.model.SessionDTO
-import com.wire.kalium.network.api.model.UserId
-import com.wire.kalium.network.api.unbound.configuration.ApiVersionDTO
 import com.wire.kalium.network.networkContainer.AuthenticatedHttpClientProvider
 import com.wire.kalium.network.networkContainer.AuthenticatedNetworkContainer
 import com.wire.kalium.network.session.SessionManager
@@ -127,30 +125,11 @@ class SFTRequestAuthenticationTest {
         version: Int = SupportedApiVersions.max(),
         block: suspend (AuthenticatedNetworkContainer) -> Unit,
     ) {
-        val manager = object : SessionManager by TestSessionManager() {
-            override fun serverConfig() = TEST_BACKEND_CONFIG.copy(
-                metaData = TEST_BACKEND_CONFIG.metaData.copy(commonApiVersion = ApiVersionDTO.Valid(version))
-            )
-
-            override fun proxyCredentials() = null
+        val sessionManager = object : SessionManager by TestSessionManager() {
             override suspend fun updateToken(accessTokenApi: AccessTokenApi, oldRefreshToken: String?): SessionDTO =
                 fail("SFT responses must never trigger a Wire token refresh")
         }
-        val container = AuthenticatedNetworkContainer.create(
-            manager,
-            selfUserId = UserId("self", "wire.com"),
-            userAgent = "test",
-            httpEngineConfig = HttpEngineConfig(emptyMap(), mockEngine = { engine }),
-            mockWebSocketSession = null,
-            kaliumLogger = kaliumLogger,
-        )
-        try {
-            block(container)
-        } finally {
-            container.close()
-            engine.close()
-            engine.coroutineContext.job.join()
-        }
+        withAuthenticatedContainer(engine, version, sessionManager, block)
     }
 
     private companion object {

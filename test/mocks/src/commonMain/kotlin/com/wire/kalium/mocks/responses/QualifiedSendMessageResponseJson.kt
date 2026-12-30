@@ -19,6 +19,11 @@
 package com.wire.kalium.mocks.responses
 
 import com.wire.kalium.network.api.authenticated.message.QualifiedSendMessageResponse
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.encodeToJsonElement
+import kotlinx.serialization.json.put
 import kotlin.time.Instant
 
 object QualifiedSendMessageResponseJson {
@@ -35,141 +40,44 @@ object QualifiedSendMessageResponseJson {
     private const val USER_2_client_2 = "duf3eif09324wq5j"
     private const val DOMAIN_2 = "domain2.com"
 
-    private val USER_MAP = mapOf(
+    private val USER_MAP: Map<String, Map<String, List<String>>> = mapOf(
         DOMAIN_1 to mapOf(USER_1 to arrayListOf(USER_1_client_1, USER_1_client_2)),
         DOMAIN_2 to mapOf(USER_2 to arrayListOf(USER_2_client_1, USER_2_client_2)),
     )
 
-    private val emptyResponse = { _: QualifiedSendMessageResponse ->
-        """
-        |{
-        |   "time": "$TIME"
-        |   "missing" : {},
-        |   "redundant" : {},
-        |   "deleted" : {}
-        |}
-        """.trimMargin()
-    }
-
-    private val v0_missingProvider = { _: QualifiedSendMessageResponse ->
-        """
-            |{
-            |   "time": "$TIME"
-            |   "redundant" : {},
-            |   "missing": {
-            |       "$DOMAIN_1": {
-            |           "$USER_1": [
-            |               "$USER_1_client_1",
-            |               "$USER_1_client_2"
-            |          ]
-            |       },
-            |       "$DOMAIN_2": {
-            |           "$USER_2": [
-            |               "$USER_2_client_1",
-            |               "$USER_2_client_2"
-            |          ]
-            |       }
-            |   },
-            |   "deleted" : {}
-            |}
-        """.trimMargin()
-    }
-
-    private val v3_failedToSend = { _: QualifiedSendMessageResponse ->
-        """
-            |{
-            |   "time": "$TIME"
-            |   "missing" : {},
-            |   "failed_to_confirm_clients": {
-            |       "$DOMAIN_1": {
-            |           "$USER_1": [
-            |               "$USER_1_client_1",
-            |               "$USER_1_client_2"
-            |          ]
-            |       },
-            |       "$DOMAIN_2": {
-            |           "$USER_2": [
-            |               "$USER_2_client_1",
-            |               "$USER_2_client_2"
-            |          ]
-            |       }
-            |   },
-            |   "redundant" : {}
-            |   "deleted" : {}
-            |}
-        """.trimMargin()
-    }
-
-    private val v0_redundantProvider = { _: QualifiedSendMessageResponse ->
-        """
-            |{
-            |   "time": "$TIME"
-            |   "missing" : {},
-            |   "redundant": {
-            |       "$DOMAIN_1": {
-            |           "$USER_1": [
-            |               "$USER_1_client_1",
-            |               "$USER_1_client_2"
-            |          ]
-            |       },
-            |       "$DOMAIN_2": {
-            |           "$USER_2": [
-            |               "$USER_2_client_1",
-            |               "$USER_2_client_2"
-            |          ]
-            |       }
-            |   },
-            |   "deleted" : {}
-            |}
-        """.trimMargin()
-    }
-
-    private val v0_deletedProvider = { _: QualifiedSendMessageResponse ->
-        """
-            |{
-            |   "time": "$TIME"
-            |   "redundant" : {},
-            |   "deleted": {
-            |       "$DOMAIN_1": {
-            |           "$USER_1": [
-            |               "$USER_1_client_1",
-            |               "$USER_1_client_2"
-            |          ]
-            |       },
-            |       "$DOMAIN_2": {
-            |           "$USER_2": [
-            |               "$USER_2_client_1",
-            |               "$USER_2_client_2"
-            |          ]
-            |       }
-            |   },
-            |   "missing" : {}
-            |}
-        """.trimMargin()
+    /**
+     * @param usersKey the field that contains [USER_MAP], or null when all fields are empty.
+     */
+    private fun jsonProvider(usersKey: String?) = { _: QualifiedSendMessageResponse ->
+        buildJsonObject {
+            put("time", TIME.toString())
+            listOf("missing", "redundant", "deleted").forEach { put(it, JsonObject(emptyMap())) }
+            usersKey?.let { put(it, Json.encodeToJsonElement(USER_MAP)) }
+        }.toString()
     }
 
     val validMessageSentJson = ValidJsonProvider(
         QualifiedSendMessageResponse.MessageSent(TIME, mapOf(), mapOf(), mapOf()),
-        emptyResponse
+        jsonProvider(usersKey = null)
     )
 
     val missingUsersResponse = ValidJsonProvider(
         QualifiedSendMessageResponse.MissingDevicesResponse(TIME, missing = USER_MAP, mapOf(), mapOf()),
-        v0_missingProvider
+        jsonProvider("missing")
     )
 
     val deletedUsersResponse = ValidJsonProvider(
         QualifiedSendMessageResponse.MissingDevicesResponse(TIME, mapOf(), mapOf(), deleted = USER_MAP),
-        v0_deletedProvider
+        jsonProvider("deleted")
     )
 
     val redundantUsersResponse = ValidJsonProvider(
         QualifiedSendMessageResponse.MissingDevicesResponse(TIME, mapOf(), redundant = USER_MAP, mapOf()),
-        v0_redundantProvider
+        jsonProvider("redundant")
     )
 
     val failedSentUsersResponse = ValidJsonProvider(
         QualifiedSendMessageResponse.MissingDevicesResponse(TIME, mapOf(), mapOf(), mapOf(), USER_MAP),
-        v3_failedToSend
+        jsonProvider("failed_to_confirm_clients")
     )
 }

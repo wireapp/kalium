@@ -22,6 +22,7 @@ import com.wire.kalium.api.ApiTest
 import com.wire.kalium.mocks.extensions.toJsonString
 import com.wire.kalium.mocks.mocks.user.UserMocks
 import com.wire.kalium.mocks.responses.ErrorResponseJson
+import com.wire.kalium.network.api.model.SupportedProtocolDTO
 import com.wire.kalium.network.api.v5.authenticated.SelfApiV5
 import com.wire.kalium.network.exceptions.KaliumException
 import com.wire.kalium.network.utils.isSuccessful
@@ -55,40 +56,26 @@ internal class SelfApiV5Test : ApiTest() {
         }
 
     @Test
-    fun givenUpdateEmailSuccess_whenChangingSelfEmail_thenSuccessIsReturned() = runTest {
-        val networkClient = mockAuthenticatedNetworkClient(
-            "",
-            statusCode = HttpStatusCode.Accepted,
-            assertion = {
-                assertPut()
-                assertNoQueryParams()
-                assertHeaderEqual(HttpHeaders.Cookie, "zuid=${TEST_SESSION_MANAGER.session().refreshToken}")
-                assertPathEqual("access/self/email")
+    fun givenUpdateEmailSuccess_whenChangingSelfEmail_thenOnlyAcceptedReturnsTrue() = runTest {
+        listOf(
+            HttpStatusCode.Accepted to true,
+            HttpStatusCode.NoContent to false
+        ).forEach { (statusCode, expected) ->
+            val networkClient = mockAuthenticatedNetworkClient(
+                "",
+                statusCode = statusCode,
+                assertion = {
+                    assertPut()
+                    assertNoQueryParams()
+                    assertHeaderEqual(HttpHeaders.Cookie, "zuid=${TEST_SESSION_MANAGER.session().refreshToken}")
+                    assertPathEqual("access/self/email")
+                }
+            )
+            val selfApi = SelfApiV5(networkClient, TEST_SESSION_MANAGER)
+            selfApi.updateEmailAddress("new Email").also {
+                assertTrue(it.isSuccessful(), "$statusCode")
+                assertEquals(expected, it.value, "$statusCode")
             }
-        )
-        val selfApi = SelfApiV5(networkClient, TEST_SESSION_MANAGER)
-        selfApi.updateEmailAddress("new Email").also {
-            assertTrue(it.isSuccessful())
-            assertTrue(it.value)
-        }
-    }
-
-    @Test
-    fun givenUpdateEmailSuccessWith204HttpCode_whenChangingSelfEmail_thenFalse() = runTest {
-        val networkClient = mockAuthenticatedNetworkClient(
-            "",
-            statusCode = HttpStatusCode.NoContent,
-            assertion = {
-                assertPut()
-                assertNoQueryParams()
-                assertHeaderEqual(HttpHeaders.Cookie, "zuid=${TEST_SESSION_MANAGER.session().refreshToken}")
-                assertPathEqual("access/self/email")
-            }
-        )
-        val selfApi = SelfApiV5(networkClient, TEST_SESSION_MANAGER)
-        selfApi.updateEmailAddress("new Email").also {
-            assertTrue(it.isSuccessful())
-            assertFalse(it.value)
         }
     }
 
@@ -111,8 +98,26 @@ internal class SelfApiV5Test : ApiTest() {
         }
     }
 
+    @Test
+    fun givenValidRequest_whenUpdatingSupportedProtocols_theRequestShouldBeConfiguredCorrectly() =
+        runTest {
+            val networkClient = mockAuthenticatedNetworkClient(
+                "",
+                statusCode = HttpStatusCode.OK,
+                assertion = {
+                    assertPut()
+                    assertNoQueryParams()
+                    assertPathEqual("$PATH_SELF/$PATH_SUPPORTED_PROTOCOLS")
+                }
+            )
+            val selfApi = SelfApiV5(networkClient, TEST_SESSION_MANAGER)
+            val response = selfApi.updateSupportedProtocols(listOf(SupportedProtocolDTO.MLS))
+            assertTrue(response.isSuccessful())
+        }
+
     private companion object {
         const val PATH_SELF = "/self"
+        const val PATH_SUPPORTED_PROTOCOLS = "supported-protocols"
         val VALID_SELF_RESPONSE = UserMocks.selfUser
         val ERROR_RESPONSE = ErrorResponseJson.valid.serializableData
     }

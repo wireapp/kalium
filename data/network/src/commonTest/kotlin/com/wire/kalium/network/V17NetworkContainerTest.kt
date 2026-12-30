@@ -18,7 +18,6 @@
 
 package com.wire.kalium.network
 
-import com.wire.kalium.api.TEST_BACKEND_CONFIG
 import com.wire.kalium.api.TestSessionManager
 import com.wire.kalium.mocks.responses.conversation.ConversationResponseJson
 import com.wire.kalium.network.api.authenticated.meeting.MeetingDTO
@@ -30,18 +29,13 @@ import com.wire.kalium.network.api.authenticated.meeting.toMeetingDTO
 import com.wire.kalium.network.api.model.MeetingId
 import com.wire.kalium.network.api.unbound.versioning.VersionInfoDTO
 import com.wire.kalium.network.utils.NetworkResponse
-import com.wire.kalium.network.api.model.UserId
 import com.wire.kalium.network.api.unbound.configuration.ApiVersionDTO
-import com.wire.kalium.network.networkContainer.AuthenticatedNetworkContainer
-import com.wire.kalium.network.session.SessionManager
 import com.wire.kalium.network.utils.isSuccessful
-import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.headersOf
-import kotlinx.coroutines.job
 import kotlinx.coroutines.test.runTest
 import io.ktor.http.content.TextContent
 import kotlinx.serialization.json.Json
@@ -56,10 +50,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class V17NetworkContainerTest {
-    private val config = TEST_BACKEND_CONFIG.copy(
-        metaData = TEST_BACKEND_CONFIG.metaData.copy(commonApiVersion = ApiVersionDTO.Valid(17))
-    )
-
     @Test
     fun authenticatedFactoryRetainsMeetingRequestsAndAuthentication() = runTest {
         val engine = MockEngine { request ->
@@ -68,15 +58,10 @@ class V17NetworkContainerTest {
             assertEquals("Bearer ${TestSessionManager.SESSION.accessToken}", request.headers[HttpHeaders.Authorization])
             respond("[]", headers = headersOf(HttpHeaders.ContentType, "application/json"))
         }
-        val container = authenticated(engine)
-        try {
+        withAuthenticatedContainer(engine, version = 17) { container ->
             val response = container.meetingApi.fetchMeetings()
             assertTrue(response.isSuccessful())
             assertEquals(emptyList(), response.value)
-        } finally {
-            container.close()
-            engine.close()
-            engine.coroutineContext.job.join()
         }
     }
 
@@ -96,8 +81,7 @@ class V17NetworkContainerTest {
             assertEquals(false, body.containsKey("trial"))
             respond(response, headers = headersOf(HttpHeaders.ContentType, "application/json"))
         }
-        val container = authenticated(engine)
-        try {
+        withAuthenticatedContainer(engine, version = 17) { container ->
             val request = CreateMeetingRequest(
                 startTime = Instant.parse("2026-10-01T08:00:00Z"), endTime = Instant.parse("2026-10-01T09:00:00Z"),
                 title = "Meeting", recurrence = null, tzid = "Australia/Sydney", type = MeetingTypeDTO.SCHEDULED
@@ -112,10 +96,6 @@ class V17NetworkContainerTest {
             assertTrue(updated.isSuccessful())
             assertEquals("Australia/Sydney", updated.value.tzid)
             assertEquals(2, calls)
-        } finally {
-            container.close()
-            engine.close()
-            engine.coroutineContext.job.join()
         }
     }
 
@@ -137,13 +117,8 @@ class V17NetworkContainerTest {
     @Test
     fun v16RejectsMeetingsWithoutSendingNetworkRequests() = runTest {
         val engine = MockEngine { error("v16 meetings must not reach the network") }
-        val container = authenticated(engine, version = 16)
-        try {
+        withAuthenticatedContainer(engine, version = 16) { container ->
             assertIs<NetworkResponse.Error>(container.meetingApi.fetchMeetings())
-        } finally {
-            container.close()
-            engine.close()
-            engine.coroutineContext.job.join()
         }
     }
 
@@ -156,21 +131,6 @@ class V17NetworkContainerTest {
             assertEquals(ApiVersionDTO.Valid(version), production.commonApiVersion)
             assertEquals(ApiVersionDTO.Valid(version), development.commonApiVersion)
         }
-    }
-
-    private fun authenticated(engine: HttpClientEngine? = null, version: Int = 17): AuthenticatedNetworkContainer {
-        val manager = object : SessionManager by TestSessionManager() {
-            override fun serverConfig() = config.copy(metaData = config.metaData.copy(commonApiVersion = ApiVersionDTO.Valid(version)))
-            override fun proxyCredentials() = null
-        }
-        return AuthenticatedNetworkContainer.create(
-            manager,
-            selfUserId = UserId("self", "wire.com"),
-            userAgent = "test",
-            httpEngineConfig = HttpEngineConfig(emptyMap(), mockEngine = engine?.let { { it } }),
-            mockWebSocketSession = null,
-            kaliumLogger = kaliumLogger,
-        )
     }
 }
 

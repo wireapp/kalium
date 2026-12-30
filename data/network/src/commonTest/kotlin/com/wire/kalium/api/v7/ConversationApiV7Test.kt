@@ -31,7 +31,7 @@ import kotlin.test.assertTrue
 internal class ConversationApiV7Test : ApiTest() {
 
     @Test
-    fun whenCallingFetchMlsOneToOneConversation_thenTheRequestShouldBeConfiguredOK() = runTest {
+    fun whenCallingFetchMlsOneToOneConversation_thenRequestIsConfiguredAndResponseParsedCorrectly() = runTest {
         val networkClient = mockAuthenticatedNetworkClient(
             FETCH_CONVERSATION_RESPONSE,
             statusCode = HttpStatusCode.OK,
@@ -41,21 +41,9 @@ internal class ConversationApiV7Test : ApiTest() {
             }
         )
         val conversationApi = ConversationApiV7(networkClient)
-        conversationApi.fetchMlsOneToOneConversation(USER_ID)
+
+        assertTrue(conversationApi.fetchMlsOneToOneConversation(USER_ID).isSuccessful())
     }
-
-    @Test
-    fun given200Response_whenCallingFetchMlsOneToOneConversation_thenResponseIsParsedCorrectly() =
-        runTest {
-            val networkClient = mockAuthenticatedNetworkClient(
-                FETCH_CONVERSATION_RESPONSE,
-                statusCode = HttpStatusCode.OK
-            )
-            val conversationApi = ConversationApiV7(networkClient)
-
-            val fetchMlsOneToOneConversation = conversationApi.fetchMlsOneToOneConversation(USER_ID)
-            assertTrue(fetchMlsOneToOneConversation.isSuccessful())
-        }
 
     companion object {
         val USER_ID = UserId("id", "domain")

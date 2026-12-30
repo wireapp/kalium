@@ -49,6 +49,5 @@ internal class LogoutApiV5Test : ApiTest() {
 
     private companion object {
         const val PATH_LOGOUT = "/access/logout"
-        const val TEST_COOKIE = "cookie"
     }
 }

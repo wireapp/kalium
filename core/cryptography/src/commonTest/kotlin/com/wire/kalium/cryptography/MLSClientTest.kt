@@ -18,7 +18,6 @@
 
 package com.wire.kalium.cryptography
 
-import com.wire.kalium.cryptography.MLSClientTest.Arrangement.Companion.create
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.first
@@ -38,37 +37,25 @@ class MLSClientTest : BaseMLSClientTest() {
 
     @Test
     fun givenMlsClient_whenCallingGetDefaultCipherSuite_ReturnExpectedValue() = runTest {
-        val arrangement = create(
-            ALICE1,
-            ::createMLSClient,
-        )
+        val arrangement = arrange(ALICE1)
         assertEquals(DEFAULT_CIPHER_SUITES, arrangement.mlsClient.getDefaultCipherSuite())
     }
 
     @Test
     fun givenClient_whenCallingGetPublicKey_ReturnNonEmptyResult() = runTest {
-        val arrangement = create(
-            ALICE1,
-            ::createMLSClient,
-        )
+        val arrangement = arrange(ALICE1)
         assertTrue(arrangement.mlsClient.getPublicKey().first.isNotEmpty())
     }
 
     @Test
     fun givenClient_whenCallingGenerateKeyPackages_ReturnListOfExpectedSize() = runTest {
-        val arrangement = create(
-            ALICE1,
-            ::createMLSClient,
-        )
+        val arrangement = arrange(ALICE1)
         assertTrue(arrangement.mlsClient.transaction { it.generateKeyPackages(10).isNotEmpty() })
     }
 
     @Test
     fun givenNewConversation_whenCallingConversationEpoch_ReturnZeroEpoch() = runTest {
-        val arrangement = create(
-            ALICE1,
-            ::createMLSClient,
-        )
+        val arrangement = arrange(ALICE1)
 
         arrangement.mlsClient.transaction { it.createConversation(MLS_CONVERSATION_ID, externalSenderKey) }
         assertEquals(0UL, arrangement.mlsClient.transaction { it.conversationEpoch(MLS_CONVERSATION_ID) })
@@ -78,15 +65,8 @@ class MLSClientTest : BaseMLSClientTest() {
     @IgnoreIOS
     @Test
     fun givenTwoClients_whenCallingUpdateKeyingMaterial_weCanProcessTheCommitMessage() = runTest {
-        val aliceArrangement = create(
-            ALICE1,
-            ::createMLSClient,
-        )
-
-        val bobArrangement = create(
-            BOB1,
-            ::createMLSClient,
-        )
+        val aliceArrangement = arrange(ALICE1)
+        val bobArrangement = arrange(BOB1)
 
         val aliceClient = aliceArrangement.mlsClient
         val bobClient = bobArrangement.mlsClient
@@ -113,15 +93,8 @@ class MLSClientTest : BaseMLSClientTest() {
 
     @Test
     fun givenTwoClients_whenCallingCreateConversation_weCanProcessTheWelcomeMessage() = runTest {
-        val aliceArrangement = create(
-            ALICE1,
-            ::createMLSClient,
-        )
-
-        val bobArrangement = create(
-            BOB1,
-            ::createMLSClient,
-        )
+        val aliceArrangement = arrange(ALICE1)
+        val bobArrangement = arrange(BOB1)
 
         val aliceClient = aliceArrangement.mlsClient
         val bobClient = bobArrangement.mlsClient
@@ -140,27 +113,7 @@ class MLSClientTest : BaseMLSClientTest() {
 
     @Test
     fun givenTwoClients_whenCallingEncryptMessage_weCanDecryptTheMessage() = runTest {
-        val aliceArrangement = create(
-            ALICE1,
-            ::createMLSClient,
-        )
-
-        val bobArrangement = create(
-            BOB1,
-            ::createMLSClient,
-        )
-
-        val aliceClient = aliceArrangement.mlsClient
-        val bobClient = bobArrangement.mlsClient
-
-        val clientKeyPackageList = listOf(aliceClient.transaction { it.generateKeyPackages(1).first() })
-
-        bobClient.transaction {
-            it.createConversation(MLS_CONVERSATION_ID, externalSenderKey)
-            it.addMember(MLS_CONVERSATION_ID, clientKeyPackageList)
-        }
-        val welcome = bobArrangement.sendCommitBundleFlow.first().welcome!!
-        val groupId = aliceClient.transaction { it.processWelcomeMessage(welcome) }
+        val (aliceClient, bobClient, groupId) = createConversationOfAliceAndBob()
 
         val applicationMessage = aliceClient.transaction { it.encryptMessage(groupId, PLAIN_TEXT.encodeToByteArray()) }
         val bundle = assertIs<DecryptedMessageBundle.Text>(bobClient.transaction {
@@ -174,27 +127,7 @@ class MLSClientTest : BaseMLSClientTest() {
 
     @Test
     fun givenTwoClients_whenCallingEncryptTargetedMessage_theRecipientCanDecryptTheMessage() = runTest {
-        val aliceArrangement = create(
-            ALICE1,
-            ::createMLSClient,
-        )
-
-        val bobArrangement = create(
-            BOB1,
-            ::createMLSClient,
-        )
-
-        val aliceClient = aliceArrangement.mlsClient
-        val bobClient = bobArrangement.mlsClient
-
-        val clientKeyPackageList = listOf(aliceClient.transaction { it.generateKeyPackages(1).first() })
-
-        bobClient.transaction {
-            it.createConversation(MLS_CONVERSATION_ID, externalSenderKey)
-            it.addMember(MLS_CONVERSATION_ID, clientKeyPackageList)
-        }
-        val welcome = bobArrangement.sendCommitBundleFlow.first().welcome!!
-        val groupId = aliceClient.transaction { it.processWelcomeMessage(welcome) }
+        val (aliceClient, bobClient, groupId) = createConversationOfAliceAndBob()
 
         val targetedMessage = bobClient.transaction {
             it.encryptTargetedMessage(groupId, ALICE1.qualifiedClientId, PLAIN_TEXT.encodeToByteArray(), transient = false)
@@ -243,8 +176,8 @@ class MLSClientTest : BaseMLSClientTest() {
 
     /** Bob creates a conversation and adds Alice. */
     private suspend fun CoroutineScope.createConversationOfAliceAndBob(): Triple<MLSClient, MLSClient, MLSGroupId> {
-        val aliceClient = create(ALICE1, ::createMLSClient).mlsClient
-        val bobArrangement = create(BOB1, ::createMLSClient)
+        val aliceClient = arrange(ALICE1).mlsClient
+        val bobArrangement = arrange(BOB1)
         val bobClient = bobArrangement.mlsClient
 
         val clientKeyPackageList = listOf(aliceClient.transaction { it.generateKeyPackages(1).first() })
@@ -259,20 +192,9 @@ class MLSClientTest : BaseMLSClientTest() {
 
     @Test
     fun givenThreeClients_whenCallingAddMember_weCanProcessTheHandshakeMessage() = runTest {
-        val aliceArrangement = create(
-            ALICE1,
-            ::createMLSClient,
-        )
-
-        val bobArrangement = create(
-            BOB1,
-            ::createMLSClient,
-        )
-
-        val carolArrangement = create(
-            CAROL1,
-            ::createMLSClient,
-        )
+        val aliceArrangement = arrange(ALICE1)
+        val bobArrangement = arrange(BOB1)
+        val carolArrangement = arrange(CAROL1)
 
         val aliceClient = aliceArrangement.mlsClient
         val bobClient = bobArrangement.mlsClient
@@ -303,20 +225,9 @@ class MLSClientTest : BaseMLSClientTest() {
     @Test
     fun givenThreeClients_whenCallingRemoveMember_weCanProcessTheHandshakeMessage() = runTest {
 
-        val aliceArrangement = create(
-            ALICE1,
-            ::createMLSClient,
-        )
-
-        val bobArrangement = create(
-            BOB1,
-            ::createMLSClient,
-        )
-
-        val carolArrangement = create(
-            CAROL1,
-            ::createMLSClient,
-        )
+        val aliceArrangement = arrange(ALICE1)
+        val bobArrangement = arrange(BOB1)
+        val carolArrangement = arrange(CAROL1)
 
         val aliceClient = aliceArrangement.mlsClient
         val bobClient = bobArrangement.mlsClient
@@ -344,20 +255,9 @@ class MLSClientTest : BaseMLSClientTest() {
 
     @Test
     fun givenCommitFromFutureEpoch_whenDecrypting_thenReturnBufferedFutureMessage() = runTest {
-        val aliceArrangement = create(
-            ALICE1,
-            ::createMLSClient,
-        )
-
-        val bobArrangement = create(
-            BOB1,
-            ::createMLSClient,
-        )
-
-        val carolArrangement = create(
-            CAROL1,
-            ::createMLSClient,
-        )
+        val aliceArrangement = arrange(ALICE1)
+        val bobArrangement = arrange(BOB1)
+        val carolArrangement = arrange(CAROL1)
 
         // Bob creates a conversation.
         val bobClient = bobArrangement.mlsClient
@@ -396,20 +296,9 @@ class MLSClientTest : BaseMLSClientTest() {
 
     @Test
     fun givenOutOfOrderCommits_whenProcessingMissingCommitLater_shouldAlsoProcessBufferedOne() = runTest {
-        val aliceArrangement = create(
-            ALICE1,
-            ::createMLSClient,
-        )
-
-        val bobArrangement = create(
-            BOB1,
-            ::createMLSClient,
-        )
-
-        val carolArrangement = create(
-            CAROL1,
-            ::createMLSClient,
-        )
+        val aliceArrangement = arrange(ALICE1)
+        val bobArrangement = arrange(BOB1)
+        val carolArrangement = arrange(CAROL1)
 
         val bobClient = bobArrangement.mlsClient
         bobClient.transaction { it.createConversation(MLS_CONVERSATION_ID, externalSenderKey) }
@@ -464,10 +353,7 @@ class MLSClientTest : BaseMLSClientTest() {
 
     @Test
     fun givenDestroyedMLSClient_whenCallingTransaction_shouldReturnClientRemoved() = runTest {
-        val arrangement = create(
-            ALICE1,
-            ::createMLSClient
-        )
+        val arrangement = arrange(ALICE1)
 
         val client = arrangement.mlsClient
 
@@ -513,53 +399,29 @@ class MLSClientTest : BaseMLSClientTest() {
         )
     }
 
-    class Arrangement private constructor(
+    private suspend fun CoroutineScope.arrange(user: SampleUser): Arrangement {
+        val sendCommitBundleFlow = MutableSharedFlow<CommitBundle>(replay = 1)
+        val epochChangeFlow = MutableSharedFlow<Pair<MLSGroupId, ULong>>(replay = 1)
+
+        val mlsTransporter = object : MLSTransporter {
+            override suspend fun sendCommitBundle(commitBundle: CommitBundle) {
+                sendCommitBundleFlow.emit(commitBundle)
+            }
+        }
+
+        val epochObserver = object : MLSEpochObserver {
+            override suspend fun onEpochChange(groupId: MLSGroupId, epoch: ULong) {
+                epochChangeFlow.emit(groupId to epoch)
+            }
+        }
+
+        val mlsClient = createMLSClient(user.qualifiedClientId, DEFAULT_CIPHER_SUITES, mlsTransporter, epochObserver, this)
+        return Arrangement(mlsClient, sendCommitBundleFlow, epochChangeFlow)
+    }
+
+    class Arrangement(
         val mlsClient: MLSClient,
         val sendCommitBundleFlow: MutableSharedFlow<CommitBundle>,
         val epochChangeFlow: MutableSharedFlow<Pair<MLSGroupId, ULong>>
-    ) {
-
-        companion object {
-            suspend fun CoroutineScope.create(
-                user: SampleUser,
-                createMLSClient: suspend (
-                    clientId: CryptoQualifiedClientId,
-                    defaultCipherSuite: MLSCiphersuite,
-                    mlsTransporter: MLSTransporter,
-                    epochObserver: MLSEpochObserver,
-                    coroutineScope: CoroutineScope
-                ) -> MLSClient
-            ): Arrangement {
-                val sendCommitBundleFlow = MutableSharedFlow<CommitBundle>(replay = 1)
-                val epochChangeFlow = MutableSharedFlow<Pair<MLSGroupId, ULong>>(replay = 1)
-
-                val mlsTransporter = object : MLSTransporter {
-                    override suspend fun sendCommitBundle(commitBundle: CommitBundle) {
-                        sendCommitBundleFlow.emit(commitBundle)
-                    }
-                }
-
-                val epochObserver = object : MLSEpochObserver {
-                    override suspend fun onEpochChange(groupId: MLSGroupId, epoch: ULong) {
-                        epochChangeFlow.emit(groupId to epoch)
-                    }
-                }
-
-                val mlsClient = createMLSClient(
-                    user.qualifiedClientId,
-                    DEFAULT_CIPHER_SUITES,
-                    mlsTransporter,
-                    epochObserver,
-                    this,
-                )
-
-                return Arrangement(
-                    mlsClient,
-                    sendCommitBundleFlow,
-                    epochChangeFlow
-                )
-            }
-        }
-    }
-
+    )
 }

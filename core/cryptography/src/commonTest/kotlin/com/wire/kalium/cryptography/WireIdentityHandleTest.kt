@@ -17,93 +17,24 @@
  */
 package com.wire.kalium.cryptography
 
-import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class WireIdentityHandleTest {
 
-    private fun testCreatingWireIdentityHandle(
-        rawValue: String,
-        expectedScheme: String,
-        expectedHandle: String,
-        expectedDomain: String,
-    ) = runTest {
-        val wireIdentityHandle = WireIdentity.Handle.fromString(rawValue, expectedDomain)
-        assertEquals(expectedScheme, wireIdentityHandle.scheme)
-        assertEquals(expectedHandle, wireIdentityHandle.handle)
-        assertEquals(expectedDomain, wireIdentityHandle.domain)
+    @Test
+    fun givenRawHandle_whenCreatingWireIdentityHandle_thenItIsCorrectlyParsed() {
+        mapOf(
+            "sch.eme://%40han.dle@dom.ain" to WireIdentity.Handle("sch.eme", "han.dle", "dom.ain"),
+            "sch.eme://%40han.dle" to WireIdentity.Handle("sch.eme", "han.dle", ""),
+            "sch.eme://han.dle@dom.ain" to WireIdentity.Handle("sch.eme", "han.dle", "dom.ain"),
+            "sch.eme://han.dle" to WireIdentity.Handle("sch.eme", "han.dle", ""),
+            "%40han.dle@dom.ain" to WireIdentity.Handle("", "han.dle", "dom.ain"),
+            "%40han.dle" to WireIdentity.Handle("", "han.dle", ""),
+            "han.dle@dom.ain" to WireIdentity.Handle("", "han.dle", "dom.ain"),
+            "han.dle" to WireIdentity.Handle("", "han.dle", ""),
+        ).forEach { (rawValue, expected) ->
+            assertEquals(expected, WireIdentity.Handle.fromString(rawValue, expected.domain), "Raw value: $rawValue")
+        }
     }
-
-    @Test
-    fun givenRawHandleWithSchemeAtSignDomain_whenCreatingWireIdentityHandle_thenItIsCorrectlyParsed() =
-        testCreatingWireIdentityHandle(
-            rawValue = "sch.eme://%40han.dle@dom.ain",
-            expectedScheme = "sch.eme",
-            expectedHandle = "han.dle",
-            expectedDomain = "dom.ain"
-        )
-
-    @Test
-    fun givenRawHandleWithSchemeAtSign_whenCreatingWireIdentityHandle_thenItIsCorrectlyParsed() =
-        testCreatingWireIdentityHandle(
-            rawValue = "sch.eme://%40han.dle",
-            expectedScheme = "sch.eme",
-            expectedHandle = "han.dle",
-            expectedDomain = ""
-        )
-
-    @Test
-    fun givenRawHandleWithSchemeDomain_whenCreatingWireIdentityHandle_thenItIsCorrectlyParsed() =
-        testCreatingWireIdentityHandle(
-            rawValue = "sch.eme://han.dle@dom.ain",
-            expectedScheme = "sch.eme",
-            expectedHandle = "han.dle",
-            expectedDomain = "dom.ain"
-        )
-
-    @Test
-    fun givenRawHandleWithScheme_whenCreatingWireIdentityHandle_thenItIsCorrectlyParsed() =
-        testCreatingWireIdentityHandle(
-            rawValue = "sch.eme://han.dle",
-            expectedScheme = "sch.eme",
-            expectedHandle = "han.dle",
-            expectedDomain = ""
-        )
-
-    @Test
-    fun givenRawHandleWithAtSignDomain_whenCreatingWireIdentityHandle_thenItIsCorrectlyParsed() =
-        testCreatingWireIdentityHandle(
-            rawValue = "%40han.dle@dom.ain",
-            expectedScheme = "",
-            expectedHandle = "han.dle",
-            expectedDomain = "dom.ain"
-        )
-
-    @Test
-    fun givenRawHandleWithAtSign_whenCreatingWireIdentityHandle_thenItIsCorrectlyParsed() =
-        testCreatingWireIdentityHandle(
-            rawValue = "%40han.dle",
-            expectedScheme = "",
-            expectedHandle = "han.dle",
-            expectedDomain = ""
-        )
-
-    @Test
-    fun givenRawHandleWithDomain_whenCreatingWireIdentityHandle_thenItIsCorrectlyParsed() =
-        testCreatingWireIdentityHandle(
-            rawValue = "han.dle@dom.ain",
-            expectedScheme = "",
-            expectedHandle = "han.dle",
-            expectedDomain = "dom.ain"
-        )
-
-    @Test
-    fun givenRawHandle_whenCreatingWireIdentityHandle_thenItIsCorrectlyParsed() =
-        testCreatingWireIdentityHandle(
-            rawValue = "han.dle",
-            expectedScheme = "",
-            expectedHandle = "han.dle",
-            expectedDomain = ""
-        )
 }

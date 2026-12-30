@@ -29,102 +29,30 @@ class RawJsonStringSerializerTest {
     private val json = Json { ignoreUnknownKeys = true }
 
     @Test
-    fun givenJsonObject_whenUsingSerializer_thenReturnsRawJsonString() {
-        val inputJson = """{"key":"value","number":42}"""
-        
-        val result = json.decodeFromString(RawJsonStringSerializer, inputJson)
-        
-        assertEquals(inputJson, result)
+    fun givenJson_whenDeserializing_thenReturnsRawJsonString() {
+        listOf(
+            """{"key":"value","number":42}""",
+            """[{"id":1},{"id":2}]""",
+            """"test string"""",
+            """123""",
+            """true""",
+            """null""",
+            """{"users":[{"name":"John","age":30},{"name":"Jane","age":25}],"count":2}""",
+        ).forEach { inputJson ->
+            assertEquals(inputJson, json.decodeFromString(RawJsonStringSerializer, inputJson))
+        }
     }
 
     @Test
-    fun givenJsonArray_whenUsingSerializer_thenReturnsRawJsonString() {
-        val inputJson = """[{"id":1},{"id":2}]"""
-        
-        val result = json.decodeFromString(RawJsonStringSerializer, inputJson)
-        
-        assertEquals(inputJson, result)
-    }
-
-    @Test
-    fun givenJsonString_whenUsingSerializer_thenReturnsRawJsonString() {
-        val inputJson = """"test string""""
-        
-        val result = json.decodeFromString(RawJsonStringSerializer, inputJson)
-        
-        assertEquals(inputJson, result)
-    }
-
-    @Test
-    fun givenJsonNumber_whenUsingSerializer_thenReturnsRawJsonString() {
-        val inputJson = """123"""
-        
-        val result = json.decodeFromString(RawJsonStringSerializer, inputJson)
-        
-        assertEquals(inputJson, result)
-    }
-
-    @Test
-    fun givenJsonBoolean_whenUsingSerializer_thenReturnsRawJsonString() {
-        val inputJson = """true"""
-        
-        val result = json.decodeFromString(RawJsonStringSerializer, inputJson)
-        
-        assertEquals(inputJson, result)
-    }
-
-    @Test
-    fun givenJsonNull_whenUsingSerializer_thenReturnsRawJsonString() {
-        val inputJson = """null"""
-        
-        val result = json.decodeFromString(RawJsonStringSerializer, inputJson)
-        
-        assertEquals(inputJson, result)
-    }
-
-    @Test
-    fun givenComplexNestedJson_whenUsingSerializer_thenReturnsRawJsonString() {
-        val inputJson = """{"users":[{"name":"John","age":30},{"name":"Jane","age":25}],"count":2}"""
-        
-        val result = json.decodeFromString(RawJsonStringSerializer, inputJson)
-        
-        assertEquals(inputJson, result)
-    }
-
-    @Test
-    fun givenRawJsonObjectString_whenSerializing_thenEncodesAsJsonElement() {
-        val rawJsonString = """{"key":"value","number":42}"""
-        
-        val result = json.encodeToString(RawJsonStringSerializer, rawJsonString)
-        
-        assertEquals(rawJsonString, result)
-    }
-
-    @Test
-    fun givenRawJsonArrayString_whenSerializing_thenEncodesAsJsonElement() {
-        val rawJsonString = """[{"id":1},{"id":2}]"""
-        
-        val result = json.encodeToString(RawJsonStringSerializer, rawJsonString)
-        
-        assertEquals(rawJsonString, result)
-    }
-
-    @Test
-    fun givenRawJsonPrimitiveString_whenSerializing_thenEncodesAsJsonElement() {
-        val rawJsonString = """"test string""""
-        
-        val result = json.encodeToString(RawJsonStringSerializer, rawJsonString)
-        
-        assertEquals(rawJsonString, result)
-    }
-
-    @Test
-    fun givenRawJsonNumberString_whenSerializing_thenEncodesAsJsonElement() {
-        val rawJsonString = """123"""
-        
-        val result = json.encodeToString(RawJsonStringSerializer, rawJsonString)
-        
-        assertEquals(rawJsonString, result)
+    fun givenRawJsonString_whenSerializing_thenEncodesAsJsonElement() {
+        listOf(
+            """{"key":"value","number":42}""",
+            """[{"id":1},{"id":2}]""",
+            """"test string"""",
+            """123""",
+        ).forEach { rawJsonString ->
+            assertEquals(rawJsonString, json.encodeToString(RawJsonStringSerializer, rawJsonString))
+        }
     }
 
     @Test
