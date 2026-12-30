@@ -91,7 +91,7 @@ internal object TestEvent {
 
     fun clientRemove(eventId: String = "eventId", clientId: ClientId) = Event.User.ClientRemove(eventId, clientId)
     fun userDelete(eventId: String = "eventId", userId: UserId) = Event.User.UserDelete(eventId, userId)
-    fun updateUser(eventId: String = "eventId", userId: UserId) = Event.User.Update(
+    fun updateUser(eventId: String = "eventId", userId: UserId, teamId: String? = null) = Event.User.Update(
         id = eventId,
         userId = userId,
         accentId = null,
@@ -101,7 +101,8 @@ internal object TestEvent {
         email = null,
         previewAssetId = null,
         completeAssetId = null,
-        supportedProtocols = null
+        supportedProtocols = null,
+        teamId = teamId
     )
 
     fun newClient(eventId: String = "eventId", clientId: ClientId = ClientId("client")) = Event.User.NewClient(

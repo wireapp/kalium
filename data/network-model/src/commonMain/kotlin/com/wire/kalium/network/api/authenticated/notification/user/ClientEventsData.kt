@@ -20,6 +20,7 @@ package com.wire.kalium.network.api.authenticated.notification.user
 
 import com.wire.kalium.network.api.model.NonQualifiedUserId
 import com.wire.kalium.network.api.model.SupportedProtocolDTO
+import com.wire.kalium.network.api.model.TeamId
 import com.wire.kalium.network.api.model.UserAssetDTO
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -38,5 +39,6 @@ data class UserUpdateEventData(
     @SerialName("email") val email: String?,
     @SerialName("sso_id_deleted") val ssoIdDeleted: Boolean?,
     @SerialName("assets") val assets: List<UserAssetDTO>?,
-    @SerialName("supported_protocols")val supportedProtocols: List<SupportedProtocolDTO>?
+    @SerialName("supported_protocols")val supportedProtocols: List<SupportedProtocolDTO>?,
+    @SerialName("team") val teamId: TeamId?
 )

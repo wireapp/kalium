@@ -21,9 +21,11 @@ package com.wire.kalium.logic.data.event
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.network.api.authenticated.notification.EventContentDTO
 import com.wire.kalium.network.api.authenticated.properties.PropertyKey
+import com.wire.kalium.network.tools.KtxSerializer
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNull
 
 class UserConfigurationEventMapperTest {
 
@@ -101,6 +103,25 @@ class UserConfigurationEventMapperTest {
 
         assertEquals(Event.UserProperty.TypingIndicatorModeSet(EVENT_ID, true), result)
     }
+
+    @Test
+    fun givenUserUpdateJsonWithTeam_whenMapping_thenTeamIdIsReturned() {
+        val result = userUpdate(SELF_USER_ID, EVENT_ID, userUpdateDTO("""{"id":"self","team":"team-id"}"""))
+
+        assertEquals("team-id", result.teamId)
+    }
+
+    @Test
+    fun givenUserUpdateJsonWithoutTeam_whenMapping_thenTeamIdIsNull() {
+        val result = userUpdate(SELF_USER_ID, EVENT_ID, userUpdateDTO("""{"id":"self","name":"New name"}"""))
+
+        assertEquals("New name", result.name)
+        assertNull(result.teamId)
+    }
+
+    private fun userUpdateDTO(user: String) = assertIs<EventContentDTO.User.UpdateDTO>(
+        KtxSerializer.json.decodeFromString<EventContentDTO>("""{"type":"user.update","user":$user}""")
+    )
 
     private fun propertiesSet(key: PropertyKey, value: EventContentDTO.FieldKeyValue) =
         EventContentDTO.UserProperty.PropertiesSetDTO(key = key.key, value = value)

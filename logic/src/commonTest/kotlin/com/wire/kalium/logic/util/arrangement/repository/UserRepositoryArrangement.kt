@@ -55,7 +55,8 @@ private val MOKKERY_USER_UPDATE_EVENT = Event.User.Update(
     email = null,
     previewAssetId = null,
     completeAssetId = null,
-    supportedProtocols = null
+    supportedProtocols = null,
+    teamId = null
 )
 
 @Suppress("INAPPLICABLE_JVM_NAME")
