@@ -21,55 +21,23 @@ package com.wire.kalium.logic.data.conversation
 import com.wire.kalium.logic.data.id.GroupID
 import com.wire.kalium.logic.data.mls.CipherSuite
 import com.wire.kalium.persistence.dao.conversation.ConversationEntity
-import kotlinx.coroutines.test.runTest
 import kotlin.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertIs
 
 class ProtocolInfoMapperTest {
     private val protocolInfoMapper = ProtocolInfoMapperImpl()
 
     @Test
-    fun givenConversationMixedProtocolInfo_WhenMapToConversationProtocolInfo_ResultShouldBeEqual() = runTest {
-        val mappedValue = protocolInfoMapper.toEntity(CONVERSATION_MIXED_PROTOCOL_INFO)
-        assertIs<ConversationEntity.ProtocolInfo>(mappedValue)
-        assertEquals(mappedValue, CONV_ENTITY_MIXED_PROTOCOL_INFO)
-    }
-
-    @Test
-    fun givenConversationMLSProtocolInfo_WhenMapToConversationProtocolInfo_ResultShouldBeEqual() = runTest {
-        val mappedValue = protocolInfoMapper.toEntity(CONVERSATION_MLS_PROTOCOL_INFO)
-        assertIs<ConversationEntity.ProtocolInfo>(mappedValue)
-        assertEquals(mappedValue, CONV_ENTITY_MLS_PROTOCOL_INFO)
-    }
-
-    @Test
-    fun givenConversationProteusProtocolInfo_WhenMapToConversationProtocolInfo_ResultShouldBeEqual() = runTest {
-        val mappedValue = protocolInfoMapper.toEntity(CONVERSATION_PROTEUS_PROTOCOL_INFO)
-        assertIs<ConversationEntity.ProtocolInfo>(mappedValue)
-        assertEquals(mappedValue, CONV_ENTITY_PROTEUS_PROTOCOL_INFO)
-    }
-
-    @Test
-    fun givenEntityMixedProtocolInfo_WhenMapToConversationProtocolInfo_ResultShouldBeEqual() = runTest {
-        val mappedValue = protocolInfoMapper.fromEntity(CONV_ENTITY_MIXED_PROTOCOL_INFO)
-        assertIs<Conversation.ProtocolInfo>(mappedValue)
-        assertEquals(mappedValue, CONVERSATION_MIXED_PROTOCOL_INFO)
-    }
-
-    @Test
-    fun givenEntityMLSProtocolInfo_WhenMapToConversationProtocolInfo_ResultShouldBeEqual() = runTest {
-        val mappedValue = protocolInfoMapper.fromEntity(CONV_ENTITY_MLS_PROTOCOL_INFO)
-        assertIs<Conversation.ProtocolInfo>(mappedValue)
-        assertEquals(mappedValue, CONVERSATION_MLS_PROTOCOL_INFO)
-    }
-
-    @Test
-    fun givenEntityProteusProtocolInfo_WhenMapToConversationProtocolInfo_ResultShouldBeEqual() = runTest {
-        val mappedValue = protocolInfoMapper.fromEntity(CONV_ENTITY_MLS_PROTOCOL_INFO)
-        assertIs<Conversation.ProtocolInfo>(mappedValue)
-        assertEquals(mappedValue, CONVERSATION_MLS_PROTOCOL_INFO)
+    fun givenEachProtocolInfo_whenMappingToEntityAndBack_thenResultShouldBeEqual() {
+        listOf(
+            CONVERSATION_MIXED_PROTOCOL_INFO to CONV_ENTITY_MIXED_PROTOCOL_INFO,
+            CONVERSATION_MLS_PROTOCOL_INFO to CONV_ENTITY_MLS_PROTOCOL_INFO,
+            CONVERSATION_PROTEUS_PROTOCOL_INFO to CONV_ENTITY_PROTEUS_PROTOCOL_INFO,
+        ).forEach { (model, entity) ->
+            assertEquals(entity, protocolInfoMapper.toEntity(model), "$model to entity")
+            assertEquals(model, protocolInfoMapper.fromEntity(entity), "$entity to model")
+        }
     }
 
     companion object {

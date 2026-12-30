@@ -17,15 +17,15 @@
  */
 package com.wire.kalium.logic.feature.e2ei
 
-import co.touchlab.kermit.LogWriter
 import co.touchlab.kermit.Severity
 import com.wire.kalium.common.error.E2EIFailure
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.logger.kaliumLogger
-import com.wire.kalium.logger.KaliumLogLevel
 import com.wire.kalium.logger.KaliumLogger
 import com.wire.kalium.logic.data.e2ei.E2EIRepository
 import com.wire.kalium.logic.feature.user.IsE2EIEnabledUseCase
+import com.wire.kalium.logic.sync.RecordingLogWriter
+import com.wire.kalium.logic.sync.recordingLogger
 import dev.mokkery.MockMode
 import dev.mokkery.answering.returns
 import dev.mokkery.everySuspend
@@ -87,7 +87,7 @@ class ACMECertificatesSyncUseCaseTest {
     @Test
     fun givenPkiRefreshFails_whenDailyWorkerRuns_thenEachFailureIsLogged() = runTest {
         val logWriter = RecordingLogWriter()
-        val (_, useCase) = arrange(recordingLogger(logWriter)) {
+        val (_, useCase) = arrange(recordingLogger(logWriter, tag = "ACMECertificatesSyncUseCaseTest")) {
             withE2EIEnabledAndMLSEnabled(true)
             withPkiRefreshFailures()
         }
@@ -136,28 +136,10 @@ class ACMECertificatesSyncUseCaseTest {
         }
     }
 
-    private class RecordingLogWriter : LogWriter() {
-        val entries = mutableListOf<LogEntry>()
-
-        override fun log(severity: Severity, message: String, tag: String, throwable: Throwable?) {
-            entries += LogEntry(severity, message)
-        }
-    }
-
-    private data class LogEntry(val severity: Severity, val message: String)
-
     private companion object {
         suspend fun arrange(
             logger: KaliumLogger = kaliumLogger,
             configure: suspend Arrangement.() -> Unit
         ) = Arrangement(logger, configure).arrange()
-
-        fun recordingLogger(logWriter: LogWriter) = KaliumLogger(
-            config = KaliumLogger.Config(
-                initialLevel = KaliumLogLevel.DEBUG,
-                initialLogWriterList = listOf(logWriter)
-            ),
-            tag = "ACMECertificatesSyncUseCaseTest"
-        )
     }
 }

@@ -17,17 +17,12 @@
  */
 package com.wire.kalium.logic.sync
 
-import co.touchlab.kermit.LogWriter
 import co.touchlab.kermit.Severity
 import com.wire.kalium.common.error.NetworkFailure
-import com.wire.kalium.logger.KaliumLogLevel
-import com.wire.kalium.logger.KaliumLogger
+import com.wire.kalium.logic.fakes.network.FakeNetworkStateObserver
 import com.wire.kalium.logic.util.ExponentialDurationHelper
 import com.wire.kalium.network.CurrentNetwork
-import com.wire.kalium.network.NetworkState
-import com.wire.kalium.network.NetworkStateObserver
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.test.runTest
 import kotlin.time.Instant
 import okio.IOException
@@ -35,7 +30,6 @@ import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
 class SyncTelemetryTest {
@@ -52,13 +46,7 @@ class SyncTelemetryTest {
     @Test
     fun givenSyncTelemetry_whenLogging_thenShouldWriteStableStructuredFields() {
         val writer = RecordingLogWriter()
-        val logger = KaliumLogger(
-            config = KaliumLogger.Config(
-                initialLevel = KaliumLogLevel.DEBUG,
-                initialLogWriterList = listOf(writer),
-            ),
-            tag = "SyncTelemetryTest",
-        )
+        val logger = recordingLogger(writer, tag = "SyncTelemetryTest")
 
         logger.logSyncTelemetry(
             event = SyncTelemetryEvent.RETRY_TRIGGERED,
@@ -85,7 +73,7 @@ class SyncTelemetryTest {
     @Test
     fun givenSyncProcessEvents_whenLogging_thenShouldUseTheSharedFlatTelemetryEnvelope() {
         val writer = RecordingLogWriter()
-        val logger = recordingLogger(writer)
+        val logger = recordingLogger(writer, tag = "SyncTelemetryTest")
         val syncLogger = SyncManagerLogger(
             logger = logger,
             syncId = "sync-id",
@@ -111,16 +99,10 @@ class SyncTelemetryTest {
     @Test
     fun givenAConnectedNetwork_whenWaitingToRetry_thenBothRetryEventsShouldContainItsNetworkId() = runTest {
         val writer = RecordingLogWriter()
-        val logger = recordingLogger(writer)
-        val observer = object : NetworkStateObserver {
-            private val networkState = MutableStateFlow<NetworkState>(NetworkState.ConnectedWithInternet)
-            private val currentNetwork = MutableStateFlow<CurrentNetwork?>(
-                CurrentNetwork(id = "network-id", type = CurrentNetwork.Type.WIFI, hasInternetAccess = true)
-            )
-
-            override fun observeNetworkState(): StateFlow<NetworkState> = networkState
-            override fun observeCurrentNetwork(): StateFlow<CurrentNetwork?> = currentNetwork
-            override suspend fun delayUntilConnectedWithInternetAgain(delay: Duration, previousNetworkId: String?): Boolean = false
+        val logger = recordingLogger(writer, tag = "SyncTelemetryTest")
+        val currentNetwork = CurrentNetwork(id = "network-id", type = CurrentNetwork.Type.WIFI, hasInternetAccess = true)
+        val observer = FakeNetworkStateObserver(currentNetworkFlow = MutableStateFlow(currentNetwork)).apply {
+            reconnectWaitOverride = { false }
         }
 
         observer.delayBeforeSyncRetry(
@@ -135,26 +117,4 @@ class SyncTelemetryTest {
         assertContains(writer.entries[0].message, "\"event\":\"RETRY_WAIT_STARTED\"")
         assertContains(writer.entries[1].message, "\"event\":\"RETRY_TRIGGERED\"")
     }
-
-    private fun recordingLogger(writer: RecordingLogWriter) = KaliumLogger(
-        config = KaliumLogger.Config(
-            initialLevel = KaliumLogLevel.DEBUG,
-            initialLogWriterList = listOf(writer),
-        ),
-        tag = "SyncTelemetryTest",
-    )
-
-    private class RecordingLogWriter : LogWriter() {
-        val entries = mutableListOf<Entry>()
-
-        override fun log(severity: Severity, message: String, tag: String, throwable: Throwable?) {
-            entries += Entry(severity, message, tag)
-        }
-    }
-
-    private data class Entry(
-        val severity: Severity,
-        val message: String,
-        val tag: String,
-    )
 }

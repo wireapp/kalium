@@ -258,7 +258,7 @@ class IncrementalSyncManagerTest {
         }
 
     @Test
-    fun givenSyncIsLive_whenWorkerEmitsSources_thenShouldResetExponentialDuration() = runTest {
+    fun givenSyncIsLive_whenWorkerEmitsSources_thenShouldResetExponentialDurationAndBackoffForUserConfigSync() = runTest {
         val sourceFlow = Channel<EventSource>(Channel.UNLIMITED)
 
         val (arrangement, incrementalSyncManager) = Arrangement()
@@ -271,26 +271,10 @@ class IncrementalSyncManagerTest {
             cancelAndIgnoreRemainingEvents()
         }
 
+        // IncrementalSyncManager resets when it starts as well
         verify(VerifyMode.exactly(2)) {
             arrangement.exponentialDurationHelper.reset()
         }
-        // IncrementalSyncManager resets when it starts as well
-    }
-
-    @Test
-    fun givenSyncIsLive_whenWorkerEmitsSources_thenShouldResetBackoffForUserConfigSync() = runTest {
-        val sourceFlow = Channel<EventSource>(Channel.UNLIMITED)
-
-        val (arrangement, incrementalSyncManager) = Arrangement()
-            .withWorkerReturning(sourceFlow.consumeAsFlow())
-            .arrange()
-
-        incrementalSyncManager.performSyncFlow().test {
-            sourceFlow.send(EventSource.LIVE)
-            advanceUntilIdle()
-            cancelAndIgnoreRemainingEvents()
-        }
-
         verify(VerifyMode.exactly(1)) {
             arrangement.userSessionWorkScheduler.resetBackoffForPeriodicUserConfigSync()
         }

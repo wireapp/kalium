@@ -17,23 +17,14 @@
  */
 package com.wire.kalium.logic.util.arrangement.provider
 
-import com.wire.kalium.cryptography.PreKeyCrypto
 import com.wire.kalium.cryptography.ProteusCoreCryptoContext
-import dev.mokkery.answering.returns
-import dev.mokkery.everySuspend
 import dev.mokkery.mock as mokkeryMock
 
 internal interface ProteusCoreCryptoContextArrangement {
     val proteusContext: ProteusCoreCryptoContext
-
-    suspend fun withNewLastResortPreKeyReturning(result: PreKeyCrypto): ProteusCoreCryptoContextArrangement
 }
 
 internal open class ProteusCoreCryptoContextArrangementMokkeryImpl : ProteusCoreCryptoContextArrangement {
 
     override val proteusContext: ProteusCoreCryptoContext = mokkeryMock()
-
-    override suspend fun withNewLastResortPreKeyReturning(result: PreKeyCrypto) = apply {
-        everySuspend { proteusContext.newLastResortPreKey() } returns result
-    }
 }

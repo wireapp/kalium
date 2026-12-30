@@ -50,7 +50,6 @@ class ConversationMessageTimerEventHandlerTest {
     fun givenAConversationMessageTimerEvent_whenItGetsUpdated_thenShouldPersistSystemMessage() = runTest {
         val event = TestEvent.timerChanged().copy(systemMessageId = "eventId:2")
         val (arrangement, eventHandler) = Arrangement()
-            .withConversationUpdateMessageTimer()
             .withPersistMessage(Either.Right(Unit))
             .arrange()
 
@@ -163,12 +162,6 @@ class ConversationMessageTimerEventHandlerTest {
             messageDAO,
             persistMessageUseCase
         )
-
-        suspend fun withConversationUpdateMessageTimer() = apply {
-            everySuspend {
-                conversationDAO.updateMessageTimer(any(), any())
-            } returns Unit
-        }
 
         suspend fun withConversationUpdateMessageTimerError() = apply {
             everySuspend {

@@ -25,6 +25,7 @@ import com.wire.kalium.logic.data.message.Message
 import com.wire.kalium.logic.data.message.MessageContent
 import com.wire.kalium.logic.data.message.MessageRepository
 import com.wire.kalium.logic.data.message.PersistMessageUseCase
+import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.framework.TestMessage
 import com.wire.kalium.logic.framework.TestUser
 import com.wire.kalium.common.functional.Either
@@ -50,9 +51,7 @@ class LegalHoldSystemMessagesHandlerTest {
     fun durableUserPlanRetainsPeerMergeTargetAcrossRetry() = runTest {
         for (enabled in listOf(false, true)) {
             val oldMembers = listOf(TestUser.OTHER_USER_ID_2)
-            val content = if (enabled) MessageContent.LegalHold.ForMembers.Enabled(oldMembers)
-                else MessageContent.LegalHold.ForMembers.Disabled(oldMembers)
-            val previous = testLegalHoldSystemMessage(content)
+            val previous = testLegalHoldSystemMessage(forMembers(enabled, oldMembers))
             val (arrangement, handler) = Arrangement()
                 .withGetLastMessagesForConversationIdsSuccess(mapOf(MockConversation.CONVERSATION.id to previous))
                 .arrange()
@@ -78,39 +77,57 @@ class LegalHoldSystemMessagesHandlerTest {
 
     @Test
     fun givenNoLastLegalHoldEnabledMessageForConversation_whenHandlingEnableForUser_thenCreateNewSystemMessage() = runTest {
-        // given
-        val (arrangement, handler) = Arrangement()
-            .withGetConversationsByUserIdSuccess(listOf(MockConversation.CONVERSATION))
-            .withGetLastMessagesForConversationIdsSuccess(mapOf(MockConversation.CONVERSATION.id to TestMessage.TEXT_MESSAGE))
-            .arrange()
-        // when
-        handler.handleEnabledForUser(userId = TestUser.OTHER_USER_ID, Instant.UNIX_FIRST_DATE)
-        // then
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.persistMessage.invoke(matches {
-                it.content is MessageContent.LegalHold.ForMembers.Enabled && it.date == Instant.UNIX_FIRST_DATE
-                        && (it.content as MessageContent.LegalHold.ForMembers.Enabled).members == listOf(TestUser.OTHER_USER_ID)
-            })
-        }
+        testNewMessageForUser(enabled = true)
+    }
+
+    @Test
+    fun givenNoLastLegalHoldDisabledMessageForConversation_whenHandlingDisableForUser_thenCreateNewSystemMessage() = runTest {
+        testNewMessageForUser(enabled = false)
+    }
+
+    @Test
+    fun givenLastLegalHoldEnabledMessageForConversation_whenHandlingEnableForUser_thenUpdateExistingSystemMessage() = runTest {
+        testUpdatedMessageForUser(enabled = true)
+    }
+
+    @Test
+    fun givenLastLegalHoldDisabledMessageForConversation_whenHandlingDisableForUser_thenUpdateExistingSystemMessage() = runTest {
+        testUpdatedMessageForUser(enabled = false)
+    }
+
+    @Test
+    fun givenConversationId_whenHandlingEnableForConversation_thenCreateNewSystemMessage() = runTest {
+        val (arrangement, handler) = Arrangement().arrange()
+
+        handler.handleEnabledForConversation(MockConversation.CONVERSATION.id, Instant.UNIX_FIRST_DATE)
+
+        arrangement.verifyPersistedOnce(MessageContent.LegalHold.ForConversation.Enabled)
+    }
+
+    @Test
+    fun givenConversationId_whenHandlingDisableForConversation_thenCreateNewSystemMessage() = runTest {
+        val (arrangement, handler) = Arrangement().arrange()
+
+        handler.handleDisabledForConversation(MockConversation.CONVERSATION.id, Instant.UNIX_FIRST_DATE)
+
+        arrangement.verifyPersistedOnce(MessageContent.LegalHold.ForConversation.Disabled)
+    }
+
+    private suspend fun testNewMessageForUser(enabled: Boolean) {
+        val arrangement = handleForUser(enabled, lastMessage = TestMessage.TEXT_MESSAGE)
+
+        arrangement.verifyPersistedOnce(forMembers(enabled, listOf(TestUser.OTHER_USER_ID)))
         verifySuspend(VerifyMode.not) {
             arrangement.messageRepository.updateLegalHoldMessageMembers(any(), any(), any())
         }
     }
 
-    @Test
-    fun givenLastLegalHoldEnabledMessageForConversation_whenHandlingEnableForUser_thenUpdateExistingSystemMessage() = runTest {
-        // given
-        val legalHoldMessage = testLegalHoldSystemMessage(MessageContent.LegalHold.ForMembers.Enabled(listOf(TestUser.OTHER_USER_ID_2)))
-        val (arrangement, handler) = Arrangement()
-            .withGetConversationsByUserIdSuccess(listOf(MockConversation.CONVERSATION))
-            .withGetLastMessagesForConversationIdsSuccess(mapOf(MockConversation.CONVERSATION.id to legalHoldMessage))
-            .arrange()
-        // when
-        handler.handleEnabledForUser(userId = TestUser.OTHER_USER_ID, Instant.UNIX_FIRST_DATE)
-        // then
-        verifySuspend(VerifyMode.not) {
-            arrangement.persistMessage.invoke(any())
-        }
+    private suspend fun testUpdatedMessageForUser(enabled: Boolean) {
+        val lastMessage = testLegalHoldSystemMessage(forMembers(enabled, listOf(TestUser.OTHER_USER_ID_2)))
+
+        val arrangement = handleForUser(enabled, lastMessage)
+
+        verifySuspend(VerifyMode.not) { arrangement.persistMessage.invoke(any()) }
         verifySuspend(VerifyMode.exactly(1)) {
             arrangement.messageRepository.updateLegalHoldMessageMembers(
                 any(),
@@ -120,74 +137,21 @@ class LegalHoldSystemMessagesHandlerTest {
         }
     }
 
-    @Test
-    fun givenNoLastLegalHoldDisabledMessageForConversation_whenHandlingDisableForUser_thenCreateNewSystemMessage() = runTest {
-        // given
+    private suspend fun handleForUser(enabled: Boolean, lastMessage: Message): Arrangement {
         val (arrangement, handler) = Arrangement()
             .withGetConversationsByUserIdSuccess(listOf(MockConversation.CONVERSATION))
-            .withGetLastMessagesForConversationIdsSuccess(mapOf(MockConversation.CONVERSATION.id to TestMessage.TEXT_MESSAGE))
+            .withGetLastMessagesForConversationIdsSuccess(mapOf(MockConversation.CONVERSATION.id to lastMessage))
             .arrange()
-        // when
-        handler.handleDisabledForUser(userId = TestUser.OTHER_USER_ID, Instant.UNIX_FIRST_DATE)
-        // then
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.persistMessage.invoke(
-                matches {
-                    it.content is MessageContent.LegalHold.ForMembers.Disabled && it.date == Instant.UNIX_FIRST_DATE
-                            && (it.content as MessageContent.LegalHold.ForMembers.Disabled).members == listOf(TestUser.OTHER_USER_ID)
-                }
-            )
+        if (enabled) {
+            handler.handleEnabledForUser(TestUser.OTHER_USER_ID, Instant.UNIX_FIRST_DATE)
+        } else {
+            handler.handleDisabledForUser(TestUser.OTHER_USER_ID, Instant.UNIX_FIRST_DATE)
         }
-        verifySuspend(VerifyMode.not) {
-            arrangement.messageRepository.updateLegalHoldMessageMembers(any(), any(), any())
-        }
+        return arrangement
     }
 
-    @Test
-    fun givenLastLegalHoldDisabledMessageForConversation_whenHandlingDisableForUser_thenUpdateExistingSystemMessage() = runTest {
-        // given
-        val legalHoldMessage = testLegalHoldSystemMessage(MessageContent.LegalHold.ForMembers.Disabled(listOf(TestUser.OTHER_USER_ID_2)))
-        val (arrangement, handler) = Arrangement()
-            .withGetConversationsByUserIdSuccess(listOf(MockConversation.CONVERSATION))
-            .withGetLastMessagesForConversationIdsSuccess(mapOf(MockConversation.CONVERSATION.id to legalHoldMessage))
-            .arrange()
-        // when
-        handler.handleDisabledForUser(userId = TestUser.OTHER_USER_ID, Instant.UNIX_FIRST_DATE)
-        // then
-        verifySuspend(VerifyMode.not) {
-            arrangement.persistMessage.invoke(any())
-        }
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.messageRepository.updateLegalHoldMessageMembers(
-                any(),
-                any(),
-                matches { it == listOf(TestUser.OTHER_USER_ID_2, TestUser.OTHER_USER_ID) })
-        }
-    }
-
-    @Test
-    fun givenConversationId_whenHandlingEnableForConversation_thenCreateNewSystemMessage() = runTest {
-        // given
-        val (arrangement, handler) = Arrangement().arrange()
-        // when
-        handler.handleEnabledForConversation(conversationId = MockConversation.CONVERSATION.id, Instant.UNIX_FIRST_DATE)
-        // then
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.persistMessage.invoke(matches { it.content is MessageContent.LegalHold.ForConversation.Enabled && it.date == Instant.UNIX_FIRST_DATE })
-        }
-    }
-
-    @Test
-    fun givenConversationId_whenHandlingDisableForConversation_thenCreateNewSystemMessage() = runTest {
-        // given
-        val (arrangement, handler) = Arrangement().arrange()
-        // when
-        handler.handleDisabledForConversation(conversationId = MockConversation.CONVERSATION.id, Instant.UNIX_FIRST_DATE)
-        // then
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.persistMessage.invoke(matches { it.content is MessageContent.LegalHold.ForConversation.Disabled && it.date == Instant.UNIX_FIRST_DATE })
-        }
-    }
+    private fun forMembers(enabled: Boolean, members: List<UserId>): MessageContent.LegalHold.ForMembers =
+        if (enabled) MessageContent.LegalHold.ForMembers.Enabled(members) else MessageContent.LegalHold.ForMembers.Disabled(members)
 
     private class Arrangement {
 
@@ -202,6 +166,10 @@ class LegalHoldSystemMessagesHandlerTest {
                 withUpdateLegalHoldMessageMembersSuccess()
                 withPersistMessageSuccess()
             }
+        }
+
+        fun verifyPersistedOnce(content: MessageContent.LegalHold) = verifySuspend(VerifyMode.exactly(1)) {
+            persistMessage.invoke(matches { it.content == content && it.date == Instant.UNIX_FIRST_DATE })
         }
 
         fun arrange() = this to LegalHoldSystemMessagesHandlerImpl(

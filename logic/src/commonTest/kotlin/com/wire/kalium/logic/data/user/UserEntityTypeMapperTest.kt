@@ -32,115 +32,36 @@ class UserEntityTypeMapperTest {
     private val userTypeMapper: UserEntityTypeMapper = UserEntityTypeMapperImpl()
 
     @Test
-    fun givenTeamMemberWithAdminPermissions_whenMappingToConversationDetails_ThenConversationDetailsUserTypeIsAdmin() {
-        // when
-        val result = userTypeMapper.teamRoleCodeToUserType(TeamRole.Admin.value)
-        // then
-        assertEquals(UserTypeEntity.ADMIN, result)
+    fun givenTeamRole_whenMappingItsCode_thenReturnsTheMatchingUserTypeEntity() {
+        listOf(
+            TeamRole.Admin to UserTypeEntity.ADMIN,
+            TeamRole.Owner to UserTypeEntity.OWNER,
+            TeamRole.ExternalPartner to UserTypeEntity.EXTERNAL,
+            TeamRole.Member to UserTypeEntity.STANDARD
+        ).forEach { (teamRole, expected) ->
+            assertEquals(expected, userTypeMapper.teamRoleCodeToUserType(teamRole.value), "$teamRole")
+        }
     }
 
     @Test
-    fun givenTeamMemberWithOwnerPermissions_whenMappingToConversationDetails_ThenConversationDetailsUserTypeIsOwner() {
-        // when
-        val result = userTypeMapper.teamRoleCodeToUserType(TeamRole.Owner.value)
-        // then
-        assertEquals(UserTypeEntity.OWNER, result)
+    fun givenServiceTeamMember_whenMappingItsCode_thenReturnsService() {
+        assertEquals(UserTypeEntity.SERVICE, userTypeMapper.teamRoleCodeToUserType(TeamRole.Member.value, isService = true))
     }
 
     @Test
-    fun givenTeamMemberWithExternalPartnerPermissions_whenMappingToConversationDetails_ThenConversationDetailsUserTypeIsExternal() {
-        // when
-        val result = userTypeMapper.teamRoleCodeToUserType(TeamRole.ExternalPartner.value)
-        // then
-        assertEquals(UserTypeEntity.EXTERNAL, result)
+    fun givenUserTypeInfo_whenMapping_thenReturnsTheMatchingUserTypeEntity() {
+        listOf(
+            UserTypeInfo.Regular(UserType.INTERNAL) to UserTypeEntity.STANDARD,
+            UserTypeInfo.Regular(UserType.ADMIN) to UserTypeEntity.ADMIN,
+            UserTypeInfo.Regular(UserType.OWNER) to UserTypeEntity.OWNER,
+            UserTypeInfo.Regular(UserType.EXTERNAL) to UserTypeEntity.EXTERNAL,
+            UserTypeInfo.Regular(UserType.FEDERATED) to UserTypeEntity.FEDERATED,
+            UserTypeInfo.Regular(UserType.GUEST) to UserTypeEntity.GUEST,
+            UserTypeInfo.Regular(UserType.NONE) to UserTypeEntity.NONE,
+            UserTypeInfo.Bot to UserTypeEntity.SERVICE,
+            UserTypeInfo.App to UserTypeEntity.APP
+        ).forEach { (userTypeInfo, expected) ->
+            assertEquals(expected, userTypeMapper.fromUserTypeInfo(userTypeInfo), "$userTypeInfo")
+        }
     }
-
-    @Test
-    fun givenTeamMemberWithMemberPermissions_whenMappingToConversationDetails_ThenConversationDetailsUserTypeIsInternal() {
-        // when
-        val result = userTypeMapper.teamRoleCodeToUserType(TeamRole.Member.value)
-        // then
-        assertEquals(UserTypeEntity.STANDARD, result)
-    }
-
-    @Test
-    fun givenServiceTeamMember_whenMappingToConversationDetails_ThenConversationDetailsUserTypeIsService() {
-        // when
-        val result = userTypeMapper.teamRoleCodeToUserType(TeamRole.Member.value, true)
-        // then
-        assertEquals(UserTypeEntity.SERVICE, result)
-    }
-
-    @Test
-    fun givenUserTypeInfoIsInternal_whenMappingToUserTypeInfoEntity_thenStandardIsReturned() {
-        // when
-        val result = userTypeMapper.fromUserTypeInfo(UserTypeInfo.Regular(UserType.INTERNAL))
-        // then
-        assertEquals(UserTypeEntity.STANDARD, result)
-    }
-
-    @Test
-    fun givenUserTypeInfoIsAdmin_whenMappingToUserTypeInfoEntity_thenAdminIsReturned() {
-        // when
-        val result = userTypeMapper.fromUserTypeInfo(UserTypeInfo.Regular(UserType.ADMIN))
-        // then
-        assertEquals(UserTypeEntity.ADMIN, result)
-    }
-
-    @Test
-    fun givenUserTypeInfoIsOwner_whenMappingToUserTypeInfoEntity_thenOwnerIsReturned() {
-        // when
-        val result = userTypeMapper.fromUserTypeInfo(UserTypeInfo.Regular(UserType.OWNER))
-        // then
-        assertEquals(UserTypeEntity.OWNER, result)
-    }
-
-    @Test
-    fun givenUserTypeInfoIsExternal_whenMappingToUserTypeInfoEntity_thenExternalIsReturned() {
-        // when
-        val result = userTypeMapper.fromUserTypeInfo(UserTypeInfo.Regular(UserType.EXTERNAL))
-        // then
-        assertEquals(UserTypeEntity.EXTERNAL, result)
-    }
-
-    @Test
-    fun givenUserTypeInfoIsFederated_whenMappingToUserTypeInfoEntity_thenFederatedIsReturned() {
-        // when
-        val result = userTypeMapper.fromUserTypeInfo(UserTypeInfo.Regular(UserType.FEDERATED))
-        // then
-        assertEquals(UserTypeEntity.FEDERATED, result)
-    }
-
-    @Test
-    fun givenUserTypeInfoIsGuest_whenMappingToUserTypeInfoEntity_thenGuestIsReturned() {
-        // when
-        val result = userTypeMapper.fromUserTypeInfo(UserTypeInfo.Regular(UserType.GUEST))
-        // then
-        assertEquals(UserTypeEntity.GUEST, result)
-    }
-
-    @Test
-    fun givenUserTypeInfoIsNone_whenMappingToUserTypeInfoEntity_thenNoneIsReturned() {
-        // when
-        val result = userTypeMapper.fromUserTypeInfo(UserTypeInfo.Regular(UserType.NONE))
-        // then
-        assertEquals(UserTypeEntity.NONE, result)
-    }
-
-    @Test
-    fun givenUserTypeInfoIsService_whenMappingToUserTypeInfoEntity_thenBotIsReturned() {
-        // when
-        val result = userTypeMapper.fromUserTypeInfo(UserTypeInfo.Bot)
-        // then
-        assertEquals(UserTypeEntity.SERVICE, result)
-    }
-
-    @Test
-    fun givenUserTypeInfoIsApp_whenMappingToUserTypeInfoEntity_thenAppIsReturned() {
-        // when
-        val result = userTypeMapper.fromUserTypeInfo(UserTypeInfo.App)
-        // then
-        assertEquals(UserTypeEntity.APP, result)
-    }
-
 }

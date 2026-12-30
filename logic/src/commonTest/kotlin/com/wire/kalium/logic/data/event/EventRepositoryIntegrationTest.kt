@@ -92,21 +92,7 @@ class EventRepositoryIntegrationTest {
     fun givenPendingPagesAndBufferedLiveEvents_whenCollectingLegacySync_thenShouldStorePendingPagesBeforeBufferedLiveEvents() =
         runTest {
             val harness = newHarness()
-            val repository = harness.createRepository(
-                FakeNotificationApi(
-                    websocketEvents = listOf(
-                        WebSocketEvent.Open(shouldProcessPendingEvents = true),
-                        WebSocketEvent.BinaryPayloadReceived(storedEvent("Z")),
-                        WebSocketEvent.BinaryPayloadReceived(storedEvent("Y"))
-                    ),
-                    pendingPages = mapOf(
-                        null to listOf(notificationPage(listOf("A", "B", "C"), hasMore = true)),
-                        "C" to listOf(notificationPage(listOf("E", "F", "G"), hasMore = false))
-                    )
-                )
-            )
-
-            repository.collectLegacySync()
+            val repository = harness.seedInitialCatchUpWithBufferedLiveEvents()
 
             assertEquals(listOf("A", "B", "C", "E", "F", "G", "Z", "Y"), harness.unprocessedEventIds())
             assertEquals(
@@ -576,8 +562,8 @@ class EventRepositoryIntegrationTest {
             })
         }
 
-        suspend fun seedInitialCatchUpWithBufferedLiveEvents() {
-            createRepository(
+        suspend fun seedInitialCatchUpWithBufferedLiveEvents(): EventRepository {
+            val repository = createRepository(
                 FakeNotificationApi(
                     websocketEvents = listOf(
                         WebSocketEvent.Open(shouldProcessPendingEvents = true),
@@ -589,7 +575,9 @@ class EventRepositoryIntegrationTest {
                         "C" to listOf(notificationPage(listOf("E", "F", "G"), hasMore = false))
                     )
                 )
-            ).collectLegacySync()
+            )
+            repository.collectLegacySync()
+            return repository
         }
 
         suspend fun unprocessedEvents(): List<EventEntity> = database.builder.eventDAO.observeUnprocessedEvents(100).first()

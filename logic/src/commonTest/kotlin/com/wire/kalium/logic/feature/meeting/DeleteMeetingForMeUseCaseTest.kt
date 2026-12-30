@@ -35,7 +35,6 @@ import dev.mokkery.mock
 import dev.mokkery.verify.VerifyMode
 import dev.mokkery.verifySuspend
 import kotlinx.coroutines.test.runTest
-import kotlin.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -144,15 +143,6 @@ class DeleteMeetingForMeUseCaseTest {
         val MEETING_ID = MeetingId("meetingId", "domain")
         val CONVERSATION_ID = ConversationId("conversationId", "domain")
         val CREATOR_ID = UserId("creatorId", "domain")
-        val MEETING = Meeting(
-            meetingId = MEETING_ID,
-            conversationId = CONVERSATION_ID,
-            creatorId = CREATOR_ID,
-            title = "Meeting",
-            startTime = Instant.parse("2026-06-01T10:00:00Z"),
-            endTime = Instant.parse("2026-06-01T11:00:00Z"),
-            tzid = "Europe/Berlin",
-            recurrence = null,
-        )
+        val MEETING = TestMeeting.MEETING.copy(meetingId = MEETING_ID, conversationId = CONVERSATION_ID, creatorId = CREATOR_ID)
     }
 }

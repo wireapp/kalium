@@ -35,9 +35,7 @@ class CodeUpdateHandlerTest {
 
     @Test
     fun givenCodeUpdateEvent_whenHandlerIsInvoked_thenCodeIsUpdated() = runTest {
-        val (arrangement, handler) = Arrangement().arrange {
-            withUpdatedGuestRoomLink()
-        }
+        val (arrangement, handler) = Arrangement().arrange()
 
         val event = Event.Conversation.CodeUpdated(
             conversationId = ConversationId("conversationId", "domain"),
@@ -64,9 +62,7 @@ class CodeUpdateHandlerTest {
 
     @Test
     fun givenUriIsNull_whenUpdating_thenGenerateCodeFromKeyAndCode() = runTest {
-        val (arrangement, handler) = Arrangement().arrange {
-            withUpdatedGuestRoomLink()
-        }
+        val (arrangement, handler) = Arrangement().arrange()
 
         val event = Event.Conversation.CodeUpdated(
             conversationId = ConversationId("conversationId", "domain"),
@@ -100,11 +96,6 @@ class CodeUpdateHandlerTest {
 
         private val handler: CodeUpdatedHandler = CodeUpdateHandlerImpl(conversionDAO, serverConfigLinks)
 
-        fun withUpdatedGuestRoomLink() = apply {}
-
-        fun arrange(block: Arrangement.() -> Unit) = run {
-            block()
-            this to handler
-        }
+        fun arrange() = this to handler
     }
 }

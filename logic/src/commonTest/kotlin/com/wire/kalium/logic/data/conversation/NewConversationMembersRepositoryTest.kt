@@ -18,17 +18,8 @@
 package com.wire.kalium.logic.data.conversation
 
 import com.wire.kalium.logic.data.MockConversation
-import com.wire.kalium.logic.data.id.toApi
-import com.wire.kalium.logic.framework.TestUser
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.logic.util.shouldSucceed
-import com.wire.kalium.network.api.authenticated.conversation.ConvProtocol
-import com.wire.kalium.network.api.authenticated.conversation.ConversationMemberDTO
-import com.wire.kalium.network.api.authenticated.conversation.ConversationMembersResponse
-import com.wire.kalium.network.api.authenticated.conversation.ConversationResponse
-import com.wire.kalium.network.api.authenticated.conversation.ReceiptMode
-import com.wire.kalium.network.api.model.ConversationAccessDTO
-import com.wire.kalium.network.api.model.ConversationAccessRoleDTO
 import com.wire.kalium.persistence.dao.member.MemberDAO
 import dev.mokkery.MockMode
 import dev.mokkery.answering.returns
@@ -49,7 +40,7 @@ class NewConversationMembersRepositoryTest {
             .withPersistResolvedMembersSystemMessageSuccess()
             .arrange()
 
-        val result = handler.persistMembersAdditionToTheConversation(conversationId, CONVERSATION_RESPONSE)
+        val result = handler.persistMembersAdditionToTheConversation(conversationId, MockConversation.CONVERSATION_RESPONSE)
 
         result.shouldSucceed()
 
@@ -71,7 +62,9 @@ class NewConversationMembersRepositoryTest {
 
         val result = handler.persistMembersAdditionToTheConversation(
             conversationId,
-            CONVERSATION_RESPONSE.copy(members = CONVERSATION_RESPONSE.members.copy(otherMembers = emptyList()))
+            MockConversation.CONVERSATION_RESPONSE.copy(
+                members = MockConversation.CONVERSATION_RESPONSE.members.copy(otherMembers = emptyList())
+            )
         )
 
         result.shouldSucceed()
@@ -94,33 +87,5 @@ class NewConversationMembersRepositoryTest {
         fun arrange() = this to NewConversationMembersRepositoryImpl(
             memberDAO,
             lazy { newGroupConversationSystemMessagesCreator })
-    }
-
-    private companion object {
-        const val GROUP_NAME = "Group Name"
-        val CONVERSATION_RESPONSE = ConversationResponse(
-            "creator",
-            ConversationMembersResponse(
-                ConversationMemberDTO.Self(TestUser.SELF.id.toApi(), "wire_member"),
-                listOf(ConversationMemberDTO.Other(TestUser.OTHER.id.toApi(), "wire_member"))
-            ),
-            GROUP_NAME,
-            MockConversation.NETWORK_ID,
-            null,
-            0UL,
-            ConversationResponse.Type.GROUP,
-            0,
-            null,
-            ConvProtocol.PROTEUS,
-            lastEventTime = "2022-03-30T15:36:00.000Z",
-            access = setOf(ConversationAccessDTO.INVITE, ConversationAccessDTO.CODE),
-            accessRole = setOf(
-                ConversationAccessRoleDTO.GUEST,
-                ConversationAccessRoleDTO.TEAM_MEMBER,
-                ConversationAccessRoleDTO.NON_TEAM_MEMBER
-            ),
-            mlsCipherSuiteTag = null,
-            receiptMode = ReceiptMode.DISABLED
-        )
     }
 }

@@ -29,8 +29,6 @@ import dev.mokkery.mock as mokkeryMock
 internal interface EventRepositoryArrangement {
     val eventRepository: EventRepository
 
-    suspend fun withOldestEventIdReturning(result: Either<CoreFailure, String>)
-
     suspend fun withClearLastEventIdReturning(result: Either<StorageFailure, Unit>)
 
     suspend fun withFetchMostRecentEventReturning(result: Either<CoreFailure, String>)
@@ -49,12 +47,6 @@ internal interface EventRepositoryArrangement {
 internal class EventRepositoryArrangementMokkeryImpl : EventRepositoryArrangement {
 
     override val eventRepository: EventRepository = mokkeryMock()
-
-    override suspend fun withOldestEventIdReturning(result: Either<CoreFailure, String>) {
-        everySuspend {
-            eventRepository.fetchOldestAvailableEventId()
-        } returns result
-    }
 
     override suspend fun withClearLastEventIdReturning(result: Either<StorageFailure, Unit>) {
         everySuspend {

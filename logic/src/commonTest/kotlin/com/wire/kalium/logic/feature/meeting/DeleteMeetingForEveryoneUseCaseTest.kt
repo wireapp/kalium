@@ -28,9 +28,7 @@ import com.wire.kalium.logic.data.conversation.Conversation
 import com.wire.kalium.logic.data.conversation.ConversationRepository
 import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.id.MeetingId
-import com.wire.kalium.logic.data.meeting.Meeting
 import com.wire.kalium.logic.data.meeting.MeetingRepository
-import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.feature.conversation.delete.DeleteConversationUseCase
 import com.wire.kalium.logic.util.arrangement.provider.CryptoTransactionProviderArrangement
 import com.wire.kalium.logic.util.arrangement.provider.CryptoTransactionProviderArrangementImpl
@@ -44,7 +42,6 @@ import dev.mokkery.verify.VerifyMode
 import dev.mokkery.verifySuspend
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
-import kotlin.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -206,15 +203,6 @@ class DeleteMeetingForEveryoneUseCaseTest {
     private companion object {
         val MEETING_ID = MeetingId("meetingId", "domain")
         val CONVERSATION_ID = ConversationId("conversationId", "domain")
-        val MEETING = Meeting(
-            meetingId = MEETING_ID,
-            conversationId = CONVERSATION_ID,
-            creatorId = UserId("creatorId", "domain"),
-            title = "Meeting",
-            startTime = Instant.parse("2026-06-01T10:00:00Z"),
-            endTime = Instant.parse("2026-06-01T11:00:00Z"),
-            tzid = "Europe/Berlin",
-            recurrence = null,
-        )
+        val MEETING = TestMeeting.MEETING.copy(meetingId = MEETING_ID, conversationId = CONVERSATION_ID)
     }
 }

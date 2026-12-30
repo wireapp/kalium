@@ -66,40 +66,18 @@ import kotlin.test.assertEquals
 class ConversationEventReceiverTest {
     @Test
     fun givenNewMessageEvent_whenOnEventInvoked_thenNewMessageEventHandlerShouldBeCalled() = runTest {
-        val newMessageEvent = TestEvent.newMessageEvent("some-dummy-encrypted-content")
+        val event = TestEvent.newMessageEvent("some-dummy-encrypted-content")
+        val arrangement = receive(event)
 
-        val (arrangement, featureConfigEventReceiver) = Arrangement().arrange()
-
-        val result = featureConfigEventReceiver.onEvent(
-            arrangement.transactionContext,
-            newMessageEvent,
-            TestEvent.liveDeliveryInfo
-        )
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.newMessageEventHandler.handleNewProteusMessage(any(), newMessageEvent, any())
-        }
-
-        result.shouldSucceed()
+        verifySuspend(VerifyMode.exactly(1)) { arrangement.newMessageEventHandler.handleNewProteusMessage(any(), event, any()) }
     }
 
     @Test
     fun givenNewMLSMessageEvent_whenOnEventInvoked_thenNewMLSMessageEventHandlerShouldBeCalled() = runTest {
-        val newMLSMessageEvent = TestEvent.newMLSMessageEvent(Instant.DISTANT_FUTURE)
+        val event = TestEvent.newMLSMessageEvent(Instant.DISTANT_FUTURE)
+        val arrangement = receive(event)
 
-        val (arrangement, featureConfigEventReceiver) = Arrangement().arrange()
-
-        val result = featureConfigEventReceiver.onEvent(
-            arrangement.transactionContext,
-            newMLSMessageEvent,
-            TestEvent.liveDeliveryInfo
-        )
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.newMessageEventHandler.handleNewMLSMessage(any(), newMLSMessageEvent, any())
-        }
-
-        result.shouldSucceed()
+        verifySuspend(VerifyMode.exactly(1)) { arrangement.newMessageEventHandler.handleNewMLSMessage(any(), event, any()) }
     }
 
     @Test
@@ -115,118 +93,58 @@ class ConversationEventReceiverTest {
 
     @Test
     fun givenNewConversationEvent_whenOnEventInvoked_thenNewConversationHandlerShouldBeCalled() = runTest {
-        val newConversationEvent = TestEvent.newConversationEvent()
+        val event = TestEvent.newConversationEvent()
+        val arrangement = receive(event)
 
-        val (arrangement, featureConfigEventReceiver) = Arrangement().arrange()
-
-        val result = featureConfigEventReceiver.onEvent(
-            arrangement.transactionContext,
-            newConversationEvent,
-            TestEvent.liveDeliveryInfo
-        )
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.newConversationEventHandler.handle(any(), newConversationEvent)
-        }
-
-        result.shouldSucceed()
+        verifySuspend(VerifyMode.exactly(1)) { arrangement.newConversationEventHandler.handle(any(), event) }
     }
 
     @Test
     fun givenDeletedConversationEvent_whenOnEventInvoked_thenDeletedConversationHandlerShouldBeCalled() = runTest {
-        val deletedConversationEvent = TestEvent.deletedConversation()
+        val event = TestEvent.deletedConversation()
+        val arrangement = receive(event)
 
-        val (arrangement, featureConfigEventReceiver) = Arrangement().arrange()
+        verifySuspend(VerifyMode.exactly(1)) { arrangement.deletedConversationEventHandler.handle(any(), event) }
+    }
 
-        val result = featureConfigEventReceiver.onEvent(
-            arrangement.transactionContext,
-            deletedConversationEvent,
-            TestEvent.liveDeliveryInfo
-        )
+    @Test
+    fun givenAdminlessDeleteReminderEvent_whenOnEventInvoked_thenDeleteConversationReminderHandlerShouldBeCalled() = runTest {
+        val event = TestEvent.adminlessDeleteReminder()
+        val arrangement = receive(event)
 
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.deletedConversationEventHandler.handle(any(), deletedConversationEvent)
-        }
-
-        result.shouldSucceed()
+        verifySuspend(VerifyMode.exactly(1)) { arrangement.deleteConversationReminderEventHandler.handle(event) }
     }
 
     @Test
     fun givenMemberJoinEvent_whenOnEventInvoked_thenMemberJoinHandlerShouldBeCalled() = runTest {
-        val memberJoinEvent = TestEvent.memberJoin()
+        val event = TestEvent.memberJoin()
+        val arrangement = receive(event)
 
-        val (arrangement, featureConfigEventReceiver) = Arrangement()
-            .arrange()
-
-        val result = featureConfigEventReceiver.onEvent(
-            arrangement.transactionContext,
-            memberJoinEvent,
-            TestEvent.liveDeliveryInfo
-        )
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.memberJoinEventHandler.handle(any(), memberJoinEvent)
-        }
-
-        result.shouldSucceed()
+        verifySuspend(VerifyMode.exactly(1)) { arrangement.memberJoinEventHandler.handle(any(), event) }
     }
 
     @Test
     fun givenMemberLeaveEvent_whenOnEventInvoked_thenPropagateMemberLeaveHandlerResult() = runTest {
-        val memberLeaveEvent = TestEvent.memberLeave()
+        val event = TestEvent.memberLeave()
+        val arrangement = receive(event)
 
-        val (arrangement, featureConfigEventReceiver) = Arrangement()
-            .arrange()
-
-        val result = featureConfigEventReceiver.onEvent(
-            arrangement.transactionContext,
-            memberLeaveEvent,
-            TestEvent.liveDeliveryInfo
-        )
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.memberLeaveEventHandler.handle(any(), memberLeaveEvent)
-        }
-
-        result.shouldSucceed()
+        verifySuspend(VerifyMode.exactly(1)) { arrangement.memberLeaveEventHandler.handle(any(), event) }
     }
 
     @Test
     fun givenMemberChangeEvent_whenOnEventInvoked_thenMemberChangeHandlerShouldBeCalled() = runTest {
-        val memberChangeEvent =
-            TestEvent.memberChange(member = Conversation.Member(TestUser.USER_ID, Conversation.Member.Role.Admin))
+        val event = TestEvent.memberChange(member = Conversation.Member(TestUser.USER_ID, Conversation.Member.Role.Admin))
+        val arrangement = receive(event)
 
-        val (arrangement, featureConfigEventReceiver) = Arrangement().arrange()
-
-        val result = featureConfigEventReceiver.onEvent(
-            arrangement.transactionContext,
-            memberChangeEvent,
-            TestEvent.liveDeliveryInfo
-        )
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.memberChangeEventHandler.handle(any(), memberChangeEvent)
-        }
-        result.shouldSucceed()
+        verifySuspend(VerifyMode.exactly(1)) { arrangement.memberChangeEventHandler.handle(any(), event) }
     }
 
     @Test
     fun givenMLSWelcomeEvent_whenOnEventInvoked_thenMlsWelcomeHandlerShouldBeCalled() = runTest {
-        val mlsWelcomeEvent = TestEvent.newMLSWelcomeEvent()
+        val event = TestEvent.newMLSWelcomeEvent()
+        val arrangement = receive(event)
 
-        val (arrangement, featureConfigEventReceiver) = Arrangement()
-            .arrange()
-
-        val result = featureConfigEventReceiver.onEvent(
-            arrangement.transactionContext,
-            mlsWelcomeEvent,
-            TestEvent.liveDeliveryInfo
-        )
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.mlsWelcomeEventHandler.handle(any(), mlsWelcomeEvent)
-        }
-        result.shouldSucceed()
+        verifySuspend(VerifyMode.exactly(1)) { arrangement.mlsWelcomeEventHandler.handle(any(), event) }
     }
 
     @Test
@@ -261,40 +179,19 @@ class ConversationEventReceiverTest {
 
     @Test
     fun givenRenamedConversationEvent_whenOnEventInvoked_thenRenamedConversationHandlerShouldBeCalled() = runTest {
-        val renamedConversationEvent = TestEvent.renamedConversation()
+        val event = TestEvent.renamedConversation()
+        val arrangement = receive(event)
 
-        val (arrangement, featureConfigEventReceiver) = Arrangement().arrange()
-
-        val result = featureConfigEventReceiver.onEvent(
-            arrangement.transactionContext,
-            renamedConversationEvent,
-            TestEvent.liveDeliveryInfo
-        )
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.renamedConversationEventHandler.handle(renamedConversationEvent)
-        }
-        result.shouldSucceed()
+        verifySuspend(VerifyMode.exactly(1)) { arrangement.renamedConversationEventHandler.handle(event) }
     }
 
     @Test
-    fun givenConversationReceiptModeEvent_whenOnEventInvoked_thenReceiptModeUpdateEventHandlerShouldBeCalled() =
-        runTest {
-            val receiptModeUpdateEvent = TestEvent.receiptModeUpdate()
+    fun givenConversationReceiptModeEvent_whenOnEventInvoked_thenReceiptModeUpdateEventHandlerShouldBeCalled() = runTest {
+        val event = TestEvent.receiptModeUpdate()
+        val arrangement = receive(event)
 
-            val (arrangement, featureConfigEventReceiver) = Arrangement().arrange()
-
-            val result = featureConfigEventReceiver.onEvent(
-                arrangement.transactionContext,
-                receiptModeUpdateEvent,
-                TestEvent.liveDeliveryInfo
-            )
-
-            verifySuspend(VerifyMode.exactly(1)) {
-                arrangement.receiptModeUpdateEventHandler.handle(receiptModeUpdateEvent)
-            }
-            result.shouldSucceed()
-        }
+        verifySuspend(VerifyMode.exactly(1)) { arrangement.receiptModeUpdateEventHandler.handle(event) }
+    }
 
     @Test
     fun givenConversationMessageTimerFailure_whenOnEventInvoked_thenPropagatesRequiredFailure() =
@@ -320,198 +217,90 @@ class ConversationEventReceiverTest {
 
     @Test
     fun givenCodeUpdateEventAndHandlingSuccess_whenOnEventInvoked_thenPropagateCodeUpdatedHandlerResult() = runTest {
-        val codeUpdatedEvent = TestEvent.codeUpdated()
+        val event = TestEvent.codeUpdated()
+        val result = Either.Right(Unit)
+        val arrangement = receive(event, result) { withHandleCodeUpdatedEvent(result) }
 
-        val (arrangement, featureConfigEventReceiver) = Arrangement()
-            .arrange {
-                withHandleCodeUpdatedEvent(Either.Right(Unit))
-            }
-
-        val result = featureConfigEventReceiver.onEvent(
-            arrangement.transactionContext,
-            codeUpdatedEvent,
-            TestEvent.liveDeliveryInfo
-        )
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.codeUpdatedHandler.handle(codeUpdatedEvent)
-        }
-
-        result.shouldSucceed()
+        verifySuspend(VerifyMode.exactly(1)) { arrangement.codeUpdatedHandler.handle(event) }
     }
 
     @Test
     fun givenCodeUpdateEventAndHandlingFail_whenOnEventInvoked_thenPropagateCodeUpdatedHandlerResult() = runTest {
-        val codeUpdatedEvent = TestEvent.codeUpdated()
+        val event = TestEvent.codeUpdated()
+        val result = Either.Left(StorageFailure.DataNotFound)
+        val arrangement = receive(event, result) { withHandleCodeUpdatedEvent(result) }
 
-        val (arrangement, featureConfigEventReceiver) = Arrangement()
-            .arrange {
-                withHandleCodeUpdatedEvent(Either.Left(StorageFailure.DataNotFound))
-            }
-
-        val result = featureConfigEventReceiver.onEvent(
-            arrangement.transactionContext,
-            codeUpdatedEvent,
-            TestEvent.liveDeliveryInfo
-        )
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.codeUpdatedHandler.handle(codeUpdatedEvent)
-        }
-
-        result.shouldFail()
+        verifySuspend(VerifyMode.exactly(1)) { arrangement.codeUpdatedHandler.handle(event) }
     }
 
     @Test
-    fun givenCodeDeleteEventAndHandlingSuccess_whenOnEventInvoked_thenPropagateCodeUpdatedHandlerResult() = runTest {
-        val codeUpdatedEvent = TestEvent.codeDeleted()
+    fun givenCodeDeleteEventAndHandlingSuccess_whenOnEventInvoked_thenPropagateCodeDeletedHandlerResult() = runTest {
+        val event = TestEvent.codeDeleted()
+        val result = Either.Right(Unit)
+        val arrangement = receive(event, result) { withHandleCodeDeleteEvent(result) }
 
-        val (arrangement, featureConfigEventReceiver) = Arrangement()
-            .arrange {
-                withHandleCodeDeleteEvent(Either.Right(Unit))
-            }
-
-        val result = featureConfigEventReceiver.onEvent(
-            arrangement.transactionContext,
-            codeUpdatedEvent,
-            TestEvent.liveDeliveryInfo
-        )
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.codeDeletedHandler.handle(codeUpdatedEvent)
-        }
-
-        result.shouldSucceed()
+        verifySuspend(VerifyMode.exactly(1)) { arrangement.codeDeletedHandler.handle(event) }
     }
 
     @Test
-    fun givenCodeDeleteEventAndHandlingFail_whenOnEventInvoked_thenPropagateCodeUpdatedHandlerResult() = runTest {
-        val codeUpdatedEvent = TestEvent.codeDeleted()
+    fun givenCodeDeleteEventAndHandlingFail_whenOnEventInvoked_thenPropagateCodeDeletedHandlerResult() = runTest {
+        val event = TestEvent.codeDeleted()
+        val result = Either.Left(StorageFailure.DataNotFound)
+        val arrangement = receive(event, result) { withHandleCodeDeleteEvent(result) }
 
-        val (arrangement, featureConfigEventReceiver) = Arrangement()
-            .arrange {
-                withHandleCodeDeleteEvent(Either.Left(StorageFailure.DataNotFound))
-            }
-
-        val result = featureConfigEventReceiver.onEvent(
-            arrangement.transactionContext,
-            codeUpdatedEvent,
-            TestEvent.liveDeliveryInfo
-        )
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.codeDeletedHandler.handle(codeUpdatedEvent)
-        }
-
-        result.shouldFail()
+        verifySuspend(VerifyMode.exactly(1)) { arrangement.codeDeletedHandler.handle(event) }
     }
 
     @Test
     fun givenTypingEventAndHandlingSucceeds_whenOnEventInvoked_thenSuccessHandlerResult() = runTest {
-        val typingStarted = TestEvent.typingIndicator(Conversation.TypingIndicatorMode.STARTED)
-        val (arrangement, handler) = Arrangement()
-            .withConversationTypingEventSucceeded(Either.Right(Unit))
-            .arrange()
+        val event = TestEvent.typingIndicator(Conversation.TypingIndicatorMode.STARTED)
+        val result = Either.Right(Unit)
+        val arrangement = receive(event, result) { withConversationTypingEventSucceeded(result) }
 
-        val result = handler.onEvent(
-            arrangement.transactionContext,
-            typingStarted,
-            TestEvent.liveDeliveryInfo
-        )
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.typingIndicatorHandler.handle(typingStarted)
-        }
-        result.shouldSucceed()
+        verifySuspend(VerifyMode.exactly(1)) { arrangement.typingIndicatorHandler.handle(event) }
     }
 
     @Test
-    fun givenTypingEventAndHandlingFails_whenOnEventInvoked_thenSuccessHandlerPropagateFails() = runTest {
-        val typingStarted = TestEvent.typingIndicator(Conversation.TypingIndicatorMode.STARTED)
-        val (arrangement, handler) = Arrangement()
-            .withConversationTypingEventSucceeded(Either.Left(StorageFailure.Generic(RuntimeException("some error"))))
-            .arrange()
+    fun givenTypingEventAndHandlingFails_whenOnEventInvoked_thenHandlerPropagateFails() = runTest {
+        val event = TestEvent.typingIndicator(Conversation.TypingIndicatorMode.STARTED)
+        val result = Either.Left(StorageFailure.Generic(RuntimeException("some error")))
+        val arrangement = receive(event, result) { withConversationTypingEventSucceeded(result) }
 
-        val result = handler.onEvent(
-            arrangement.transactionContext,
-            typingStarted,
-            TestEvent.liveDeliveryInfo
-        )
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.typingIndicatorHandler.handle(typingStarted)
-        }
-        result.shouldFail()
+        verifySuspend(VerifyMode.exactly(1)) { arrangement.typingIndicatorHandler.handle(event) }
     }
 
     @Test
     fun givenAccessUpdateEventAndHandlingSucceeds_whenOnEventInvoked_thenSuccessHandlerResult() = runTest {
-        // given
-        val accessUpdateEvent = TestEvent.accessUpdate()
-        val (arrangement, handler) = Arrangement()
-            .withConversationAccessUpdateEventSucceeded(Either.Right(Unit))
-            .arrange()
+        val event = TestEvent.accessUpdate()
+        val result = Either.Right(Unit)
+        val arrangement = receive(event, result) { withConversationAccessUpdateEventSucceeded(result) }
 
-        // when
-        val result = handler.onEvent(
-            transactionContext = arrangement.transactionContext,
-            event = accessUpdateEvent,
-            deliveryInfo = TestEvent.liveDeliveryInfo
-        )
-
-        // then
-        result.shouldSucceed()
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.accessUpdateEventHandler.handle(accessUpdateEvent)
-        }
+        verifySuspend(VerifyMode.exactly(1)) { arrangement.accessUpdateEventHandler.handle(event) }
     }
 
     @Test
     fun givenAccessUpdateEventAndHandlingFails_whenOnEventInvoked_thenHandlerPropagateFails() = runTest {
-        // given
-        val accessUpdateEvent = TestEvent.accessUpdate()
-        val (arrangement, handler) = Arrangement()
-            .withConversationAccessUpdateEventSucceeded(Either.Left(StorageFailure.Generic(RuntimeException("some error"))))
-            .arrange()
+        val event = TestEvent.accessUpdate()
+        val result = Either.Left(StorageFailure.Generic(RuntimeException("some error")))
+        val arrangement = receive(event, result) { withConversationAccessUpdateEventSucceeded(result) }
 
-        // when
-        val result = handler.onEvent(
-            transactionContext = arrangement.transactionContext,
-            event = accessUpdateEvent,
-            deliveryInfo = TestEvent.liveDeliveryInfo
-        )
-
-        // then
-        result.shouldFail()
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.accessUpdateEventHandler.handle(accessUpdateEvent)
-        }
+        verifySuspend(VerifyMode.exactly(1)) { arrangement.accessUpdateEventHandler.handle(event) }
     }
 
     @Test
     fun givenProtocolUpdateEvent_whenOnEventInvoked_thenProtocolHandlerResultIsPropagated() = runTest {
         val event = TestEvent.newConversationProtocolEvent()
-        val (arrangement, handler) = Arrangement().arrange()
+        val arrangement = receive(event)
 
-        val result = handler.onEvent(arrangement.transactionContext, event, TestEvent.liveDeliveryInfo)
-
-        result.shouldSucceed()
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.protocolUpdateEventHandler.handle(any(), event)
-        }
+        verifySuspend(VerifyMode.exactly(1)) { arrangement.protocolUpdateEventHandler.handle(any(), event) }
     }
 
     @Test
     fun givenChannelAddPermissionEvent_whenOnEventInvoked_thenChannelHandlerResultIsPropagated() = runTest {
         val event = TestEvent.newConversationChannelAddPermissionEvent()
-        val (arrangement, handler) = Arrangement().arrange()
+        val arrangement = receive(event)
 
-        val result = handler.onEvent(arrangement.transactionContext, event, TestEvent.liveDeliveryInfo)
-
-        result.shouldSucceed()
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.channelAddPermissionUpdateEventHandler.handle(event)
-        }
+        verifySuspend(VerifyMode.exactly(1)) { arrangement.channelAddPermissionUpdateEventHandler.handle(event) }
     }
 
     @Test
@@ -523,14 +312,9 @@ class ConversationEventReceiverTest {
             groupID = GroupID("old-group"),
             newGroupID = GroupID("new-group"),
         )
-        val (arrangement, handler) = Arrangement().arrange()
+        val arrangement = receive(event)
 
-        val result = handler.onEvent(arrangement.transactionContext, event, TestEvent.liveDeliveryInfo)
-
-        result.shouldSucceed()
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.mlsResetConversationEventHandler.handle(any(), event)
-        }
+        verifySuspend(VerifyMode.exactly(1)) { arrangement.mlsResetConversationEventHandler.handle(any(), event) }
     }
 
     @Test
@@ -543,6 +327,16 @@ class ConversationEventReceiverTest {
         verifySuspend(VerifyMode.exactly(1)) {
             arrangement.newMessageEventHandler.flushPendingSideEffects()
         }
+    }
+
+    private suspend fun receive(
+        event: Event.Conversation,
+        expectedResult: Either<CoreFailure, Unit> = Either.Right(Unit),
+        block: suspend Arrangement.() -> Unit = {},
+    ): Arrangement {
+        val (arrangement, receiver) = Arrangement().arrange(block)
+        assertEquals(expectedResult, receiver.onEvent(arrangement.transactionContext, event, TestEvent.liveDeliveryInfo))
+        return arrangement
     }
 
     private class Arrangement :

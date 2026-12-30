@@ -24,7 +24,6 @@ import com.wire.kalium.common.functional.Either
 import com.wire.kalium.logic.data.MockConversation
 import com.wire.kalium.logic.data.conversation.Conversation
 import com.wire.kalium.logic.data.conversation.ConversationRepository
-import com.wire.kalium.logic.data.id.MeetingId
 import com.wire.kalium.logic.data.meeting.Meeting
 import com.wire.kalium.logic.data.meeting.MeetingRepository
 import com.wire.kalium.logic.data.notification.EphemeralConversationNotification
@@ -35,6 +34,7 @@ import com.wire.kalium.logic.data.user.User
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.data.user.UserRepository
 import com.wire.kalium.logic.feature.conversation.delete.DeleteConversationUseCase
+import com.wire.kalium.logic.feature.meeting.TestMeeting
 import com.wire.kalium.logic.framework.TestEvent
 import com.wire.kalium.logic.framework.TestUser
 import com.wire.kalium.logic.util.arrangement.provider.CryptoTransactionProviderArrangement
@@ -49,7 +49,6 @@ import dev.mokkery.verifySuspend
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
-import kotlin.time.Instant
 import kotlin.test.Test
 
 class DeletedConversationEventHandlerTest {
@@ -154,16 +153,7 @@ class DeletedConversationEventHandlerTest {
         val event = TestEvent.deletedConversation()
         val conversation = MockConversation.group(event.conversationId).copy(type = Conversation.Type.Group.Meeting)
         val otherUser = TestUser.OTHER
-        val meeting = Meeting(
-            meetingId = MeetingId("meetingId", conversation.id.domain),
-            conversationId = conversation.id,
-            creatorId = UserId(conversation.creatorId.orEmpty(), conversation.id.domain),
-            title = "Planning",
-            startTime = Instant.parse("2026-10-01T09:00:00Z"),
-            endTime = Instant.parse("2026-10-01T10:00:00Z"),
-            tzid = "UTC",
-            recurrence = null,
-        )
+        val meeting = TestMeeting.MEETING.copy(conversationId = conversation.id)
         val cancelNotification = LocalNotification.Meeting.Cancel(
             eventId = event.id,
             meetingId = meeting.meetingId,
@@ -221,16 +211,7 @@ class DeletedConversationEventHandlerTest {
     fun givenDeletedMeetingConversationBySelfUser_whenHandlingIt_thenDeletesWithoutMeetingNotification() = runTest {
         val event = TestEvent.deletedConversation()
         val conversation = MockConversation.group(event.conversationId).copy(type = Conversation.Type.Group.Meeting)
-        val meeting = Meeting(
-            meetingId = MeetingId("meetingId", conversation.id.domain),
-            conversationId = conversation.id,
-            creatorId = UserId(conversation.creatorId.orEmpty(), conversation.id.domain),
-            title = "Planning",
-            startTime = Instant.parse("2026-10-01T09:00:00Z"),
-            endTime = Instant.parse("2026-10-01T10:00:00Z"),
-            tzid = "UTC",
-            recurrence = null,
-        )
+        val meeting = TestMeeting.MEETING.copy(conversationId = conversation.id)
         val (arrangement, eventHandler) = arrange {
             selfUserId = requireNotNull(event.senderUserId)
             withGetConversationByIdReturning(conversation)

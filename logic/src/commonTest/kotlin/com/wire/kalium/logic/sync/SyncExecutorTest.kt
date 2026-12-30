@@ -46,6 +46,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.runCurrent
@@ -76,40 +77,24 @@ class SyncExecutorTest {
     }
 
     @Test
-    fun givenNoRequests_whenStartingAsNeeded_thenShouldNotStartAnySync() = runTest(TestKaliumDispatcher.default) {
-        val syncScope = CoroutineScope(coroutineContext + SupervisorJob())
-        val (arrangement, syncExecutor) = Arrangement(backgroundScope).arrange()
-
-        syncExecutor.startAndStopSyncAsNeeded()
+    fun givenNoRequests_whenStartingAsNeeded_thenShouldNotStartAnySync() = runSyncTest { arrangement, _ ->
         advanceUntilIdle()
 
         assertEquals(0, arrangement.slowSyncManager.fakeSyncFlow.subscriptionCount.value)
         assertEquals(0, arrangement.incrementalSyncManager.fakeSyncFlow.subscriptionCount.value)
-        syncScope.cancel()
     }
 
     @Test
-    fun givenOneRequest_whenStartingAsNeeded_thenShouldStartWithSlowSyncFirst() = runTest(TestKaliumDispatcher.default) {
-        val syncScope = CoroutineScope(coroutineContext + SupervisorJob())
-        val (arrangement, syncExecutor) = Arrangement(syncScope).arrange()
-
-        syncExecutor.startAndStopSyncAsNeeded()
-
+    fun givenOneRequest_whenStartingAsNeeded_thenShouldStartWithSlowSyncFirst() = runSyncTest { arrangement, syncExecutor ->
         syncExecutor.request {
             advanceUntilIdle()
             assertEquals(1, arrangement.slowSyncManager.fakeSyncFlow.subscriptionCount.value)
             assertEquals(0, arrangement.incrementalSyncManager.fakeSyncFlow.subscriptionCount.value)
         }
-        syncScope.cancel()
     }
 
     @Test
-    fun givenWaitingUntilLive_whenLiveState_thenShouldProceed() = runTest(TestKaliumDispatcher.default) {
-        val syncScope = CoroutineScope(coroutineContext + SupervisorJob())
-        val (arrangement, syncExecutor) = Arrangement(syncScope).arrange()
-
-        syncExecutor.startAndStopSyncAsNeeded()
-
+    fun givenWaitingUntilLive_whenLiveState_thenShouldProceed() = runSyncTest { arrangement, syncExecutor ->
         var didContinue = false
         val waitJob = backgroundScope.launch {
             syncExecutor.request {
@@ -125,16 +110,10 @@ class SyncExecutorTest {
         waitJob.join()
         advanceUntilIdle()
         assertTrue(didContinue)
-        syncScope.cancel()
     }
 
     @Test
-    fun givenRequestWithWaiter_whenNoOtherRequests_thenShouldStartSync() = runTest(TestKaliumDispatcher.default) {
-        val syncScope = CoroutineScope(coroutineContext + SupervisorJob())
-        val (arrangement, syncExecutor) = Arrangement(syncScope).arrange()
-
-        syncExecutor.startAndStopSyncAsNeeded()
-
+    fun givenRequestWithWaiter_whenNoOtherRequests_thenShouldStartSync() = runSyncTest { arrangement, syncExecutor ->
         val waitingJob = backgroundScope.launch {
             syncExecutor.request {
                 waitUntilLiveOrFailure()
@@ -146,16 +125,10 @@ class SyncExecutorTest {
 
         arrangement.syncStateObserver.mutableSyncState.emit(SyncState.Live)
         waitingJob.join()
-        syncScope.cancel()
     }
 
     @Test
-    fun givenWaitingUntilPendingEvents_whenStateIsReached_thenShouldProceed() = runTest(TestKaliumDispatcher.default) {
-        val syncScope = CoroutineScope(coroutineContext + SupervisorJob())
-        val (arrangement, syncExecutor) = Arrangement(syncScope).arrange()
-
-        syncExecutor.startAndStopSyncAsNeeded()
-
+    fun givenWaitingUntilPendingEvents_whenStateIsReached_thenShouldProceed() = runSyncTest { arrangement, syncExecutor ->
         var didContinue = false
         val waitingJob = backgroundScope.launch {
             syncExecutor.request {
@@ -171,15 +144,10 @@ class SyncExecutorTest {
         advanceUntilIdle()
         waitingJob.join()
         assertTrue(didContinue)
-        syncScope.cancel()
     }
 
     @Test
-    fun givenWaitingForState_whenFailureHappens_thenShouldContinue() = runTest(TestKaliumDispatcher.default) {
-        val syncScope = CoroutineScope(coroutineContext + SupervisorJob())
-        val (arrangement, syncExecutor) = Arrangement(syncScope).arrange()
-
-        syncExecutor.startAndStopSyncAsNeeded()
+    fun givenWaitingForState_whenFailureHappens_thenShouldContinue() = runSyncTest { arrangement, syncExecutor ->
         val expectedFailure = CoreFailure.SyncEventOrClientNotFound
         var actualFailure: CoreFailure? = null
         var didContinue = false
@@ -200,16 +168,12 @@ class SyncExecutorTest {
         waitingJob.join()
         assertTrue(didContinue)
         assertEquals(expectedFailure, actualFailure)
-        syncScope.cancel()
     }
 
     @Test
-    fun givenWaitingUntilLive_whenCurrentStateIsFailed_thenShouldFailImmediately() = runTest(TestKaliumDispatcher.default) {
-        val syncScope = CoroutineScope(coroutineContext + SupervisorJob())
-        val (arrangement, syncExecutor) = Arrangement(syncScope).arrange()
+    fun givenWaitingUntilLive_whenCurrentStateIsFailed_thenShouldFailImmediately() = runSyncTest { arrangement, syncExecutor ->
         val expectedFailure = CoreFailure.SyncEventOrClientNotFound
 
-        syncExecutor.startAndStopSyncAsNeeded()
         arrangement.syncStateObserver.mutableSyncState.emit(SyncState.Failed(expectedFailure, 1.seconds))
         advanceUntilIdle()
 
@@ -219,7 +183,6 @@ class SyncExecutorTest {
             assertIs<SyncRequestResult.Failure>(result)
             assertEquals(expectedFailure, result.error)
         }
-        syncScope.cancel()
     }
 
     @Test
@@ -237,11 +200,7 @@ class SyncExecutorTest {
 
     @Test
     fun givenWaitingUntilNextLive_whenCurrentStateIsFailedAndLiveStateHappens_thenShouldProceed() =
-        runTest(TestKaliumDispatcher.default) {
-            val syncScope = CoroutineScope(coroutineContext + SupervisorJob())
-            val (arrangement, syncExecutor) = Arrangement(syncScope).arrange()
-
-            syncExecutor.startAndStopSyncAsNeeded()
+        runSyncTest { arrangement, syncExecutor ->
             arrangement.syncStateObserver.mutableSyncState.emit(SyncState.Failed(CoreFailure.SyncEventOrClientNotFound, 1.seconds))
             advanceUntilIdle()
 
@@ -263,17 +222,11 @@ class SyncExecutorTest {
             waitingJob.join()
 
             assertTrue(didContinue)
-            syncScope.cancel()
         }
 
     @Test
     fun givenWaitingUntilNextLive_whenStaleFailureIsEmittedBeforeSyncProgress_thenShouldIgnoreStaleFailure() =
-        runTest(TestKaliumDispatcher.default) {
-            val syncScope = CoroutineScope(coroutineContext + SupervisorJob())
-            val (arrangement, syncExecutor) = Arrangement(syncScope).arrange()
-
-            syncExecutor.startAndStopSyncAsNeeded()
-
+        runSyncTest { arrangement, syncExecutor ->
             var didContinue = false
             val waitingJob = backgroundScope.launch {
                 syncExecutor.request {
@@ -298,17 +251,13 @@ class SyncExecutorTest {
             waitingJob.join()
 
             assertTrue(didContinue)
-            syncScope.cancel()
         }
 
     @Test
     fun givenWaitingUntilNextLive_whenCurrentStateIsFailedAndNewFailureHappens_thenShouldFailWithNewFailure() =
-        runTest(TestKaliumDispatcher.default) {
-            val syncScope = CoroutineScope(coroutineContext + SupervisorJob())
-            val (arrangement, syncExecutor) = Arrangement(syncScope).arrange()
+        runSyncTest { arrangement, syncExecutor ->
             val expectedFailure = CoreFailure.Unknown(RuntimeException("next sync failed"))
 
-            syncExecutor.startAndStopSyncAsNeeded()
             arrangement.syncStateObserver.mutableSyncState.emit(SyncState.Failed(CoreFailure.SyncEventOrClientNotFound, 1.seconds))
             advanceUntilIdle()
 
@@ -337,32 +286,20 @@ class SyncExecutorTest {
 
             assertTrue(didContinue)
             assertEquals(expectedFailure, actualFailure)
-            syncScope.cancel()
         }
 
     @Test
-    fun givenOneRequest_whenSyncScopeIsCancelled_thenShouldStopSyncManagerSubscriptions() = runTest(TestKaliumDispatcher.default) {
-        val syncScope = CoroutineScope(coroutineContext + SupervisorJob())
-        val (arrangement, syncExecutor) = Arrangement(syncScope).arrange()
-
-        syncExecutor.startAndStopSyncAsNeeded()
-
+    fun givenOneRequest_whenSyncScopeIsCancelled_thenShouldStopSyncManagerSubscriptions() = runSyncTest { arrangement, syncExecutor ->
         syncExecutor.request {
             advanceUntilIdle()
-            syncScope.cancel()
+            arrangement.syncScope.cancel()
         }
-        syncScope.cancel()
         assertEquals(0, arrangement.slowSyncManager.fakeSyncFlow.subscriptionCount.value)
         assertEquals(0, arrangement.incrementalSyncManager.fakeSyncFlow.subscriptionCount.value)
     }
 
     @Test
-    fun givenSlowSyncCompletes_whenStartingAsNeeded_thenShouldStartIncrementalSync() = runTest(TestKaliumDispatcher.default) {
-        val syncScope = CoroutineScope(coroutineContext + SupervisorJob())
-        val (arrangement, syncExecutor) = Arrangement(syncScope).arrange()
-
-        syncExecutor.startAndStopSyncAsNeeded()
-
+    fun givenSlowSyncCompletes_whenStartingAsNeeded_thenShouldStartIncrementalSync() = runSyncTest { arrangement, syncExecutor ->
         syncExecutor.request {
             arrangement.slowSyncManager.fakeSyncFlow.emit(SlowSyncStatus.Complete)
             advanceUntilIdle()
@@ -370,16 +307,10 @@ class SyncExecutorTest {
             assertEquals(1, arrangement.slowSyncManager.fakeSyncFlow.subscriptionCount.value)
             assertEquals(1, arrangement.incrementalSyncManager.fakeSyncFlow.subscriptionCount.value)
         }
-        syncScope.cancel()
     }
 
     @Test
-    fun givenSlowSyncCompletes_whenSlowSyncIsReset_thenShouldStopIncrementalSync() = runTest(TestKaliumDispatcher.default) {
-        val syncScope = CoroutineScope(coroutineContext + SupervisorJob())
-        val (arrangement, syncExecutor) = Arrangement(syncScope).arrange()
-
-        syncExecutor.startAndStopSyncAsNeeded()
-
+    fun givenSlowSyncCompletes_whenSlowSyncIsReset_thenShouldStopIncrementalSync() = runSyncTest { arrangement, syncExecutor ->
         syncExecutor.request {
             arrangement.slowSyncManager.fakeSyncFlow.emit(SlowSyncStatus.Complete)
             advanceUntilIdle()
@@ -390,33 +321,21 @@ class SyncExecutorTest {
             assertEquals(1, arrangement.slowSyncManager.fakeSyncFlow.subscriptionCount.value)
             assertEquals(0, arrangement.incrementalSyncManager.fakeSyncFlow.subscriptionCount.value)
         }
-        syncScope.cancel()
     }
 
     @Test
-    fun givenNoMoreRequests_whenStartingAsNeeded_thenShouldStopSync() = runTest(TestKaliumDispatcher.default) {
-        val syncScope = CoroutineScope(coroutineContext + SupervisorJob())
-        val (arrangement, syncExecutor) = Arrangement(syncScope).arrange()
-
-        syncExecutor.startAndStopSyncAsNeeded()
-
+    fun givenNoMoreRequests_whenStartingAsNeeded_thenShouldStopSync() = runSyncTest { arrangement, syncExecutor ->
         syncExecutor.request {
             advanceUntilIdle()
         }
         advanceUntilIdle()
         assertEquals(0, arrangement.slowSyncManager.fakeSyncFlow.subscriptionCount.value)
         assertEquals(0, arrangement.incrementalSyncManager.fakeSyncFlow.subscriptionCount.value)
-        syncScope.cancel()
     }
 
     @Test
     fun givenRunningSync_whenSuspendingExecution_thenSyncHasStoppedOnReturnAndRestartsOnResume() =
-        runTest(TestKaliumDispatcher.default) {
-            val syncScope = CoroutineScope(coroutineContext + SupervisorJob())
-            val (arrangement, syncExecutor) = Arrangement(syncScope).arrange()
-
-            syncExecutor.startAndStopSyncAsNeeded()
-
+        runSyncTest { arrangement, syncExecutor ->
             syncExecutor.request {
                 arrangement.slowSyncManager.fakeSyncFlow.emit(SlowSyncStatus.Complete)
                 advanceUntilIdle()
@@ -434,15 +353,10 @@ class SyncExecutorTest {
                 assertEquals(2, arrangement.slowSyncManager.performSyncFlowCount)
                 assertEquals(1, arrangement.slowSyncManager.fakeSyncFlow.subscriptionCount.value)
             }
-            syncScope.cancel()
         }
 
     @Test
-    fun givenSuspendedExecution_whenNewRequestStarts_thenSyncWaitsForResume() = runTest(TestKaliumDispatcher.default) {
-        val syncScope = CoroutineScope(coroutineContext + SupervisorJob())
-        val (arrangement, syncExecutor) = Arrangement(syncScope).arrange()
-
-        syncExecutor.startAndStopSyncAsNeeded()
+    fun givenSuspendedExecution_whenNewRequestStarts_thenSyncWaitsForResume() = runSyncTest { arrangement, syncExecutor ->
         syncExecutor.suspendExecution()
 
         syncExecutor.request {
@@ -453,16 +367,10 @@ class SyncExecutorTest {
             advanceUntilIdle()
             assertEquals(1, arrangement.slowSyncManager.fakeSyncFlow.subscriptionCount.value)
         }
-        syncScope.cancel()
     }
 
     @Test
-    fun givenNewerSuspension_whenOlderSuspensionIsCancelled_thenSyncStaysStopped() = runTest(TestKaliumDispatcher.default) {
-        val syncScope = CoroutineScope(coroutineContext + SupervisorJob())
-        val (arrangement, syncExecutor) = Arrangement(syncScope).arrange()
-
-        syncExecutor.startAndStopSyncAsNeeded()
-
+    fun givenNewerSuspension_whenOlderSuspensionIsCancelled_thenSyncStaysStopped() = runSyncTest { arrangement, syncExecutor ->
         syncExecutor.request {
             advanceUntilIdle()
             val older = syncExecutor.suspendExecution()
@@ -473,7 +381,6 @@ class SyncExecutorTest {
             assertEquals(1, arrangement.slowSyncManager.performSyncFlowCount)
             assertEquals(0, arrangement.slowSyncManager.fakeSyncFlow.subscriptionCount.value)
         }
-        syncScope.cancel()
     }
 
     @Test
@@ -512,11 +419,7 @@ class SyncExecutorTest {
     }
 
     @Test
-    fun givenNoRequests_whenExecutionResumes_thenShouldNotStartSync() = runTest(TestKaliumDispatcher.default) {
-        val syncScope = CoroutineScope(coroutineContext + SupervisorJob())
-        val (arrangement, syncExecutor) = Arrangement(syncScope).arrange()
-
-        syncExecutor.startAndStopSyncAsNeeded()
+    fun givenNoRequests_whenExecutionResumes_thenShouldNotStartSync() = runSyncTest { arrangement, syncExecutor ->
         syncExecutor.request {
             advanceUntilIdle()
         }
@@ -527,34 +430,22 @@ class SyncExecutorTest {
 
         assertEquals(1, arrangement.slowSyncManager.performSyncFlowCount)
         assertEquals(0, arrangement.slowSyncManager.fakeSyncFlow.subscriptionCount.value)
-        syncScope.cancel()
     }
 
     @Test
     @OptIn(DelicateKaliumApi::class)
-    fun givenKeepSyncAlwaysOn_whenRequestBlockEnds_thenShouldKeepSync() = runTest(TestKaliumDispatcher.default) {
-        val syncScope = CoroutineScope(coroutineContext + SupervisorJob())
-        val (arrangement, syncExecutor) = Arrangement(syncScope).arrange()
-
-        syncExecutor.startAndStopSyncAsNeeded()
-
+    fun givenKeepSyncAlwaysOn_whenRequestBlockEnds_thenShouldKeepSync() = runSyncTest { arrangement, syncExecutor ->
         syncExecutor.request {
             keepSyncAlwaysOn()
             advanceUntilIdle()
         }
         advanceUntilIdle()
         assertEquals(1, arrangement.slowSyncManager.fakeSyncFlow.subscriptionCount.value)
-        syncScope.cancel()
     }
 
     @Test
     fun givenMultipleRequests_whenProcessingSync_thenShouldHaveOnlyOneSubscriptionToEachSyncManager() =
-        runTest(TestKaliumDispatcher.default) {
-            val syncScope = CoroutineScope(coroutineContext + SupervisorJob())
-            val (arrangement, syncExecutor) = Arrangement(syncScope).arrange()
-
-            syncExecutor.startAndStopSyncAsNeeded()
-
+        runSyncTest { arrangement, syncExecutor ->
             syncExecutor.request {
                 arrangement.slowSyncManager.fakeSyncFlow.emit(SlowSyncStatus.Complete)
                 advanceUntilIdle()
@@ -564,7 +455,6 @@ class SyncExecutorTest {
                     assertEquals(1, arrangement.incrementalSyncManager.fakeSyncFlow.subscriptionCount.value)
                 }
             }
-            syncScope.cancel()
         }
 
     @Test
@@ -598,12 +488,7 @@ class SyncExecutorTest {
 
     @Test
     fun givenSyncIsLive_whenNewRequestStarts_thenShouldNotRestartOrResetSync() =
-        runTest(TestKaliumDispatcher.default) {
-            val syncScope = CoroutineScope(coroutineContext + SupervisorJob())
-            val (arrangement, syncExecutor) = Arrangement(syncScope).arrange()
-
-            syncExecutor.startAndStopSyncAsNeeded()
-
+        runSyncTest { arrangement, syncExecutor ->
             syncExecutor.request {
                 arrangement.slowSyncManager.fakeSyncFlow.emit(SlowSyncStatus.Complete)
                 advanceUntilIdle()
@@ -620,17 +505,11 @@ class SyncExecutorTest {
                     assertEquals(0, arrangement.incrementalSyncManager.resetRetryBackoffCount)
                 }
             }
-            syncScope.cancel()
         }
 
     @Test
     fun givenSyncFailed_whenNewRequestStarts_thenShouldWakeRetryWithFreshBackoffWithoutRestartingSync() =
-        runTest(TestKaliumDispatcher.default) {
-            val syncScope = CoroutineScope(coroutineContext + SupervisorJob())
-            val (arrangement, syncExecutor) = Arrangement(syncScope).arrange()
-
-            syncExecutor.startAndStopSyncAsNeeded()
-
+        runSyncTest { arrangement, syncExecutor ->
             syncExecutor.request {
                 arrangement.slowSyncManager.fakeSyncFlow.emit(SlowSyncStatus.Complete)
                 advanceUntilIdle()
@@ -652,17 +531,11 @@ class SyncExecutorTest {
                     assertEquals(1, arrangement.incrementalSyncManager.resetRetryBackoffCount)
                 }
             }
-            syncScope.cancel()
         }
 
     @Test
     fun givenExistingRequestAndFailedSync_whenWaitingForLive_thenShouldNotRestartSync() =
-        runTest(TestKaliumDispatcher.default) {
-            val syncScope = CoroutineScope(coroutineContext + SupervisorJob())
-            val (arrangement, syncExecutor) = Arrangement(syncScope).arrange()
-
-            syncExecutor.startAndStopSyncAsNeeded()
-
+        runSyncTest { arrangement, syncExecutor ->
             syncExecutor.request {
                 arrangement.slowSyncManager.fakeSyncFlow.emit(SlowSyncStatus.Complete)
                 advanceUntilIdle()
@@ -679,17 +552,11 @@ class SyncExecutorTest {
                 assertEquals(1, arrangement.incrementalSyncManager.performSyncFlowCount)
                 assertEquals(0, arrangement.incrementalSyncManager.cancelledSyncFlowCount)
             }
-            syncScope.cancel()
         }
 
     @Test
     fun givenFailedSync_whenNewRequestWaitsForLive_thenShouldWakeRetryExactlyOnce() =
-        runTest(TestKaliumDispatcher.default) {
-            val syncScope = CoroutineScope(coroutineContext + SupervisorJob())
-            val (arrangement, syncExecutor) = Arrangement(syncScope).arrange()
-
-            syncExecutor.startAndStopSyncAsNeeded()
-
+        runSyncTest { arrangement, syncExecutor ->
             syncExecutor.request {
                 arrangement.slowSyncManager.fakeSyncFlow.emit(SlowSyncStatus.Complete)
                 advanceUntilIdle()
@@ -711,7 +578,6 @@ class SyncExecutorTest {
                 assertEquals(1, arrangement.slowSyncManager.resetRetryBackoffCount)
                 assertEquals(1, arrangement.incrementalSyncManager.resetRetryBackoffCount)
             }
-            syncScope.cancel()
         }
 
     @Test
@@ -829,19 +695,15 @@ class SyncExecutorTest {
 
     @Test
     fun givenRetryAttemptInFlight_whenItFailsBeforeAnyProgress_thenNextLiveWaitShouldReturnItsFailure() =
-        runTest(TestKaliumDispatcher.default) {
-            val syncScope = CoroutineScope(coroutineContext + SupervisorJob())
-            val (arrangement, syncExecutor) = Arrangement(syncScope).arrange()
+        runSyncTest { arrangement, syncExecutor ->
             val expectedFailure = CoreFailure.Unknown(RuntimeException("retry failed"))
-
-            syncExecutor.startAndStopSyncAsNeeded()
 
             syncExecutor.request {
                 arrangement.syncStateObserver.mutableSyncState.value =
                     SyncState.Failed(CoreFailure.SyncEventOrClientNotFound, 10.seconds, SyncRetryStatus.Attempting("retry"))
                 advanceUntilIdle()
 
-                val result = syncScope.async { syncExecutor.request { waitUntilNextLiveOrFailure() } }
+                val result = arrangement.syncScope.async { syncExecutor.request { waitUntilNextLiveOrFailure() } }
                 advanceUntilIdle()
                 assertFalse(result.isCompleted)
 
@@ -852,24 +714,19 @@ class SyncExecutorTest {
                 assertEquals(1, arrangement.slowSyncManager.performSyncFlowCount)
                 assertEquals(0, arrangement.slowSyncManager.cancelledSyncFlowCount)
             }
-            syncScope.cancel()
         }
 
     @Test
     fun givenScheduledRetry_whenWaitMissesTheAttemptStates_thenNextLiveWaitShouldReturnFailureOnTheNextSchedule() =
-        runTest(TestKaliumDispatcher.default) {
-            val syncScope = CoroutineScope(coroutineContext + SupervisorJob())
-            val (arrangement, syncExecutor) = Arrangement(syncScope).arrange()
+        runSyncTest { arrangement, syncExecutor ->
             val expectedFailure = CoreFailure.Unknown(RuntimeException("retry failed"))
-
-            syncExecutor.startAndStopSyncAsNeeded()
 
             syncExecutor.request {
                 arrangement.syncStateObserver.mutableSyncState.value =
                     SyncState.Failed(CoreFailure.SyncEventOrClientNotFound, 10.seconds, scheduledRetry("first"))
                 advanceUntilIdle()
 
-                val result = syncScope.async { syncExecutor.request { waitUntilNextLiveOrFailure() } }
+                val result = arrangement.syncScope.async { syncExecutor.request { waitUntilNextLiveOrFailure() } }
                 advanceUntilIdle()
                 assertFalse(result.isCompleted)
 
@@ -880,24 +737,19 @@ class SyncExecutorTest {
 
                 assertEquals(SyncRequestResult.Failure(expectedFailure), result.await())
             }
-            syncScope.cancel()
         }
 
     @Test
     fun givenFailureBeforeItsRetryIsScheduled_whenThatRetryFails_thenNextLiveWaitShouldReturnOnlyTheRetryFailure() =
-        runTest(TestKaliumDispatcher.default) {
-            val syncScope = CoroutineScope(coroutineContext + SupervisorJob())
-            val (arrangement, syncExecutor) = Arrangement(syncScope).arrange()
+        runSyncTest { arrangement, syncExecutor ->
             val staleFailure = CoreFailure.SyncEventOrClientNotFound
             val expectedFailure = CoreFailure.Unknown(RuntimeException("retry failed"))
-
-            syncExecutor.startAndStopSyncAsNeeded()
 
             syncExecutor.request {
                 arrangement.syncStateObserver.mutableSyncState.value = SyncState.Failed(staleFailure, 10.seconds)
                 advanceUntilIdle()
 
-                val result = syncScope.async { syncExecutor.request { waitUntilNextLiveOrFailure() } }
+                val result = arrangement.syncScope.async { syncExecutor.request { waitUntilNextLiveOrFailure() } }
                 advanceUntilIdle()
 
                 arrangement.syncStateObserver.mutableSyncState.value =
@@ -915,14 +767,10 @@ class SyncExecutorTest {
 
                 assertEquals(SyncRequestResult.Failure(expectedFailure), result.await())
             }
-            syncScope.cancel()
         }
 
     @Test
-    fun givenActiveSync_whenStoppedForRestart_thenNewRequestsCannotRestartIt() = runTest(TestKaliumDispatcher.default) {
-        val syncScope = CoroutineScope(coroutineContext + SupervisorJob())
-        val (arrangement, executor) = Arrangement(syncScope).arrange()
-        executor.startAndStopSyncAsNeeded()
+    fun givenActiveSync_whenStoppedForRestart_thenNewRequestsCannotRestartIt() = runSyncTest { arrangement, executor ->
         executor.request {
             arrangement.slowSyncManager.fakeSyncFlow.emit(SlowSyncStatus.Complete)
             advanceUntilIdle()
@@ -935,7 +783,18 @@ class SyncExecutorTest {
             executor.request { advanceUntilIdle() }
             assertEquals(1, arrangement.incrementalSyncManager.performSyncFlowCount)
         }
-        syncScope.cancel()
+    }
+
+    /** Runs [testBody] against an executor that is already observing requests, in a scope that is always cancelled. */
+    private fun runSyncTest(testBody: suspend TestScope.(Arrangement, SyncExecutorImpl) -> Unit) = runTest(TestKaliumDispatcher.default) {
+        val syncScope = CoroutineScope(coroutineContext + SupervisorJob())
+        try {
+            val (arrangement, syncExecutor) = Arrangement(syncScope).arrange()
+            syncExecutor.startAndStopSyncAsNeeded()
+            testBody(arrangement, syncExecutor)
+        } finally {
+            syncScope.cancel()
+        }
     }
 
     private fun scheduledRetry(id: String) = SyncRetryStatus.Scheduled(id, TimeSource.Monotonic.markNow() + 10.seconds)

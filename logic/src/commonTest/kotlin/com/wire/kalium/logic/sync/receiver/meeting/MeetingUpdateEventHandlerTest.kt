@@ -30,6 +30,7 @@ import com.wire.kalium.logic.data.meeting.MeetingRepository
 import com.wire.kalium.logic.data.notification.LocalNotification
 import com.wire.kalium.logic.data.notification.NotificationEventsManager
 import com.wire.kalium.logic.data.user.UserRepository
+import com.wire.kalium.logic.feature.meeting.TestMeeting
 import com.wire.kalium.logic.framework.TestEvent.meetingUpdateEvent
 import com.wire.kalium.logic.framework.TestUser
 import dev.mokkery.MockMode
@@ -94,15 +95,11 @@ class MeetingUpdateEventHandlerTest {
         verifySuspend { arrangement.notifications.scheduleMeetingNotification(updateNotification) }
     }
 
-    private fun meeting(event: Event.Meeting.Update, creatorId: QualifiedID = TestUser.SELF.id) = Meeting(
+    private fun meeting(event: Event.Meeting.Update, creatorId: QualifiedID = TestUser.SELF.id) = TestMeeting.MEETING.copy(
         meetingId = event.meetingId,
-        conversationId = QualifiedID("conversation", "domain"),
         creatorId = creatorId,
-        title = "Planning",
         startTime = event.dateTime + 1.hours,
         endTime = event.dateTime + 2.hours,
-        tzid = "UTC",
-        recurrence = null,
     )
 
     private class Arrangement {

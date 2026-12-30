@@ -25,7 +25,7 @@ import kotlinx.datetime.TimeZone
 import kotlin.time.Instant
 import com.wire.kalium.network.api.authenticated.meeting.MeetingFrequencyDTO
 import com.wire.kalium.network.api.authenticated.meeting.MeetingRecurrenceDTO
-import com.wire.kalium.persistence.dao.meeting.MeetingEntity
+import com.wire.kalium.persistence.dao.meeting.MeetingEntity.RecurrenceEntity
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -73,24 +73,15 @@ class MeetingMapperTest {
 
     @Test
     fun givenSupportedRecurrences_whenMapping_thenReturnsRecurrenceEntity() {
-        val givenCases = listOf(
-            MeetingFrequencyDTO.DAILY to null,
-            MeetingFrequencyDTO.DAILY to 1L,
-            MeetingFrequencyDTO.WEEKLY to 1L,
-            MeetingFrequencyDTO.WEEKLY to 2L,
-            MeetingFrequencyDTO.WEEKLY to 4L,
-        )
-        val expectedCases = listOf(
-            MeetingEntity.RecurrenceEntity.Frequency.DAILY to null,
-            MeetingEntity.RecurrenceEntity.Frequency.DAILY to 1L,
-            MeetingEntity.RecurrenceEntity.Frequency.WEEKLY to 1L,
-            MeetingEntity.RecurrenceEntity.Frequency.WEEKLY to 2L,
-            MeetingEntity.RecurrenceEntity.Frequency.WEEKLY to 4L,
-        )
-        givenCases.forEachIndexed { index, (frequency, interval) ->
-            val result = mapper.fromApiToDao(MeetingRecurrenceDTO(frequency = frequency, interval = interval, until = null))
-            assertNotNull(result)
-            assertEquals(expectedCases[index].first, result.frequency)
+        listOf(
+            RecurrenceEntity(RecurrenceEntity.Frequency.DAILY, interval = null, until = null),
+            RecurrenceEntity(RecurrenceEntity.Frequency.DAILY, interval = 1, until = null),
+            RecurrenceEntity(RecurrenceEntity.Frequency.WEEKLY, interval = 1, until = null),
+            RecurrenceEntity(RecurrenceEntity.Frequency.WEEKLY, interval = 2, until = null),
+            RecurrenceEntity(RecurrenceEntity.Frequency.WEEKLY, interval = 4, until = null),
+        ).forEach { expected ->
+            val frequency = MeetingFrequencyDTO.valueOf(expected.frequency.name)
+            assertEquals(expected, mapper.fromApiToDao(MeetingRecurrenceDTO(frequency, expected.interval, until = null)))
         }
     }
 

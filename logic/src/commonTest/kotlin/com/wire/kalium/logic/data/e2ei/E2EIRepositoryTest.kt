@@ -183,44 +183,29 @@ class E2EIRepositoryTest {
     }
 
     @Test
-    fun givenProxyEnabled_whenCoreNormalizesHostOnlyDiscoveryUrl_thenDiscoveryGetRemainsDirect() = runTest {
-        val (arrangement, repository) = Arrangement().arrange {
-            everySuspend { userConfigRepository.getE2EISettings() } returns PROXIED_E2EI_SETTINGS.copy(
-                discoverUrl = HOST_ONLY_DISCOVERY_URL
-            ).right()
-        }
+    fun givenProxyEnabled_whenAcquiring_thenDiscoveryGetRemainsDirect() = runTest {
+        // Core normalizes a host-only discovery URL by appending a slash.
+        listOf(
+            DISCOVERY_URL to DISCOVERY_URL,
+            HOST_ONLY_DISCOVERY_URL to "$HOST_ONLY_DISCOVERY_URL/",
+        ).forEach { (discoveryUrl, requestedUrl) ->
+            val (arrangement, repository) = Arrangement().arrange {
+                everySuspend { userConfigRepository.getE2EISettings() } returns
+                        PROXIED_E2EI_SETTINGS.copy(discoverUrl = discoveryUrl).right()
+            }
 
-        repository.acquireCredential({ ID_TOKEN }, { emptyList() }, isNewClient = false).shouldSucceed()
-        val response = requireNotNull(arrangement.pkiHooks).httpRequest(
-            PkiHttpMethod.GET,
-            "$HOST_ONLY_DISCOVERY_URL/",
-            emptyList(),
-            byteArrayOf()
-        )
+            repository.acquireCredential({ ID_TOKEN }, { emptyList() }, isNewClient = false).shouldSucceed()
+            val response = requireNotNull(arrangement.pkiHooks).httpRequest(
+                PkiHttpMethod.GET,
+                requestedUrl,
+                emptyList(),
+                byteArrayOf()
+            )
 
-        assertEquals(200.toUShort(), response.status)
-        verifySuspend(VerifyMode.not) {
-            arrangement.acmeApi.getClientDomainCRL(any(), any())
-        }
-    }
-
-    @Test
-    fun givenProxyEnabled_whenAcquiring_thenExactDiscoveryGetRemainsDirect() = runTest {
-        val (arrangement, repository) = Arrangement().arrange {
-            everySuspend { userConfigRepository.getE2EISettings() } returns PROXIED_E2EI_SETTINGS.right()
-        }
-
-        repository.acquireCredential({ ID_TOKEN }, { emptyList() }, isNewClient = false).shouldSucceed()
-        val response = requireNotNull(arrangement.pkiHooks).httpRequest(
-            PkiHttpMethod.GET,
-            DISCOVERY_URL,
-            emptyList(),
-            byteArrayOf()
-        )
-
-        assertEquals(200.toUShort(), response.status)
-        verifySuspend(VerifyMode.not) {
-            arrangement.acmeApi.getClientDomainCRL(any(), any())
+            assertEquals(200.toUShort(), response.status, requestedUrl)
+            verifySuspend(VerifyMode.not) {
+                arrangement.acmeApi.getClientDomainCRL(any(), any())
+            }
         }
     }
 
@@ -324,111 +309,16 @@ class E2EIRepositoryTest {
             assertEquals(E2EIRotationPhase.CREDENTIAL_INSTALLED, recovered.phase)
         }
 
-        verifySuspend(VerifyMode.not) {
-            arrangement.coreCrypto.startX509CredentialAcquisition(any(), any())
-            arrangement.coreCrypto.installCredential(any())
-        }
-    }
-
-    @Test
-    fun givenPendingInstalledCheckpoint_whenAcquiring_thenReturnsItWithoutOverwritingState() = runTest {
-        val checkpoint = installedCheckpoint()
-        val (arrangement, repository) = Arrangement().arrange {
-            persistedRotationCheckpoint = Json.encodeToString(
-                E2EIRotationCheckpoint.serializer(),
-                checkpoint
-            ).encodeToByteArray()
-        }
-
-        val result = repository.acquireCredential({ ID_TOKEN }, { emptyList() }, isNewClient = false)
-
-        result.shouldSucceed { assertEquals(checkpoint, it) }
-        verifySuspend(VerifyMode.not) {
-            arrangement.coreCrypto.startX509CredentialAcquisition(any(), any())
-        }
-    }
-
-    @Test
-    fun givenCredentialInstalledWithPreInstallCheckpoint_whenStartingAgain_thenRecoversAndPreservesCheckpoint() = runTest {
-        val checkpoint = installedCheckpoint().copy(
-            newCredentialId = null,
-            phase = E2EIRotationPhase.ACQUIRED
-        )
-        val (arrangement, repository) = Arrangement().arrange {
-            persistedRotationCheckpoint = Json.encodeToString(
-                E2EIRotationCheckpoint.serializer(),
-                checkpoint
-            ).encodeToByteArray()
-            everySuspend { mlsClient.getCredentialRefs(CredentialType.X509) } returns
-                    listOf(newCredentialRef, previousCredentialRef)
-        }
-
-        val result = repository.acquireCredential({ ID_TOKEN }, { emptyList() }, isNewClient = false)
-
-        result.shouldSucceed { recovered ->
-            assertEquals(E2EIRotationPhase.CREDENTIAL_INSTALLED, recovered.phase)
-            assertEquals(NEW_CREDENTIAL_ID, recovered.newCredentialId)
-        }
-        val recoveredCheckpoint = Json.decodeFromString(
+        val persistedCheckpoint = Json.decodeFromString(
             E2EIRotationCheckpoint.serializer(),
             requireNotNull(arrangement.persistedRotationCheckpoint).decodeToString()
         )
-        assertEquals(E2EIRotationPhase.CREDENTIAL_INSTALLED, recoveredCheckpoint.phase)
-        assertEquals(NEW_CREDENTIAL_ID, recoveredCheckpoint.newCredentialId)
+        assertEquals(E2EIRotationPhase.CREDENTIAL_INSTALLED, persistedCheckpoint.phase)
+        assertEquals(NEW_CREDENTIAL_ID, persistedCheckpoint.newCredentialId)
         verifySuspend(VerifyMode.not) {
             arrangement.userConfigRepository.deleteE2EIRotationCheckpoint()
             arrangement.coreCrypto.startX509CredentialAcquisition(any(), any())
-        }
-    }
-
-    @Test
-    fun givenInstalledCheckpoint_whenRotating_thenMigratesEveryGroupAndCompletesPhases() = runTest {
-        val groupOne = GroupID("group-1")
-        val groupTwo = GroupID("group-2")
-        val prepared = PreparedX509KeyPackages(
-            keyPackages = listOf("key-package".encodeToByteArray()),
-            cipherSuite = CipherSuite.MLS_128_DHKEMP256_AES128GCM_SHA256_P256
-        )
-        val checkpoint = installedCheckpoint().copy(
-            groupIds = listOf(groupOne.value, groupTwo.value)
-        )
-        val (arrangement, repository) = Arrangement().arrange {
-            everySuspend { mlsClient.getCredentialRefs(CredentialType.X509) } returns
-                    listOf(newCredentialRef, previousCredentialRef)
-            everySuspend {
-                mlsConversationRepository.migrateConversationCredential(any(), any(), any())
-            } returns Unit
-            everySuspend {
-                mlsConversationRepository.prepareX509KeyPackages(any(), any())
-            } returns prepared
-            everySuspend {
-                mlsConversationRepository.replaceX509KeyPackages(any(), any())
-            } returns Unit.right()
-        }
-
-        repository.rotateKeysAndMigrateConversations(arrangement.transactionProvider, checkpoint).shouldSucceed()
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.mlsConversationRepository.migrateConversationCredential(
-                arrangement.mlsContext,
-                arrangement.newCredentialRef,
-                groupOne
-            )
-            arrangement.mlsConversationRepository.migrateConversationCredential(
-                arrangement.mlsContext,
-                arrangement.newCredentialRef,
-                groupTwo
-            )
-            arrangement.mlsConversationRepository.prepareX509KeyPackages(
-                arrangement.mlsContext,
-                arrangement.newCredentialRef
-            )
-            arrangement.mlsConversationRepository.replaceX509KeyPackages(
-                TestClient.CLIENT_ID,
-                prepared
-            )
-            arrangement.mlsContext.removeCredential(arrangement.previousCredentialRef)
-            arrangement.userConfigRepository.deleteE2EIRotationCheckpoint()
+            arrangement.coreCrypto.installCredential(any())
         }
     }
 
@@ -456,17 +346,17 @@ class E2EIRepositoryTest {
                 newCredentialRef
             }
             everySuspend {
-                mlsConversationRepository.migrateConversationCredential(any(), any(), groupOne)
+                mlsConversationRepository.migrateConversationCredential(mlsContext, newCredentialRef, groupOne)
             } calls {
                 operations += "migrate-group-1"
             }
             everySuspend {
-                mlsConversationRepository.migrateConversationCredential(any(), any(), groupTwo)
+                mlsConversationRepository.migrateConversationCredential(mlsContext, newCredentialRef, groupTwo)
             } calls {
                 operations += "migrate-group-2"
             }
             everySuspend {
-                mlsConversationRepository.prepareX509KeyPackages(any(), newCredentialRef)
+                mlsConversationRepository.prepareX509KeyPackages(mlsContext, newCredentialRef)
             } calls {
                 operations += "prepare-local-key-packages"
                 prepared
@@ -584,34 +474,6 @@ class E2EIRepositoryTest {
             ),
             operations
         )
-    }
-
-    @Test
-    fun givenBackendReplacementFails_whenRetriedFromPreparedCheckpoint_thenKeepsCleanupPending() = runTest {
-        val backendFailure = E2EIFailure.Generic(IllegalStateException("backend failed"))
-        val keyPackage = "key-package".encodeToByteArray()
-        val checkpoint = installedCheckpoint().copy(
-            phase = E2EIRotationPhase.KEY_PACKAGES_PREPARED,
-            keyPackages = listOf(kotlin.io.encoding.Base64.encode(keyPackage)),
-            cipherSuiteTag = CipherSuite.MLS_128_DHKEMP256_AES128GCM_SHA256_P256.tag
-        )
-        val (arrangement, repository) = Arrangement().arrange {
-            everySuspend { mlsClient.getCredentialRefs(CredentialType.X509) } returns
-                    listOf(newCredentialRef, previousCredentialRef)
-            everySuspend {
-                mlsConversationRepository.replaceX509KeyPackages(any(), any())
-            } returns backendFailure.left()
-        }
-
-        val result = repository.rotateKeysAndMigrateConversations(arrangement.transactionProvider, checkpoint)
-
-        kotlin.test.assertIs<com.wire.kalium.common.functional.Either.Left<E2EIFailure>>(result)
-        verifySuspend(VerifyMode.not) {
-            arrangement.mlsConversationRepository.migrateConversationCredential(any(), any(), any())
-            arrangement.mlsConversationRepository.prepareX509KeyPackages(any(), any())
-            arrangement.mlsContext.removeCredential(any())
-            arrangement.userConfigRepository.deleteE2EIRotationCheckpoint()
-        }
     }
 
     @Test

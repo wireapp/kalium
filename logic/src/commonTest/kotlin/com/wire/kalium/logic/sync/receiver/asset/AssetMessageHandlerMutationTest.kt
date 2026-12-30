@@ -23,18 +23,21 @@ import com.wire.kalium.logic.configuration.FileSharingStatus
 import com.wire.kalium.logic.data.message.AssetContent
 import com.wire.kalium.logic.data.message.Message
 import com.wire.kalium.logic.data.message.MessageContent
+import com.wire.kalium.logic.data.message.MessageRepository
+import com.wire.kalium.logic.feature.asset.ValidateAssetFileTypeUseCase
 import com.wire.kalium.logic.framework.TestMessage
 import com.wire.kalium.logic.framework.TestUser
-import com.wire.kalium.logic.util.arrangement.repository.MessageRepositoryArrangement
-import com.wire.kalium.logic.util.arrangement.repository.MessageRepositoryArrangementImpl
 import com.wire.kalium.logic.util.arrangement.repository.UserConfigRepositoryArrangement
 import com.wire.kalium.logic.util.arrangement.repository.UserConfigRepositoryArrangementImpl
 import com.wire.kalium.logic.util.arrangement.usecase.PersistMessageUseCaseArrangement
 import com.wire.kalium.logic.util.arrangement.usecase.PersistMessageUseCaseArrangementImpl
-import com.wire.kalium.logic.util.arrangement.usecase.ValidateAssetFileTypeUseCaseArrangement
-import com.wire.kalium.logic.util.arrangement.usecase.ValidateAssetFileTypeUseCaseArrangementImpl
+import dev.mokkery.MockMode
+import dev.mokkery.answering.returns
+import dev.mokkery.every
+import dev.mokkery.everySuspend
 import dev.mokkery.matcher.any
 import dev.mokkery.matcher.matches
+import dev.mokkery.mock
 import dev.mokkery.verify.VerifyMode
 import dev.mokkery.verify
 import dev.mokkery.verifySuspend
@@ -279,10 +282,11 @@ class AssetMessageHandlerMutationTest {
 
     private class Arrangement(
         private val block: suspend Arrangement.() -> Unit,
-    ) : MessageRepositoryArrangement by MessageRepositoryArrangementImpl(),
-        UserConfigRepositoryArrangement by UserConfigRepositoryArrangementImpl(),
-        PersistMessageUseCaseArrangement by PersistMessageUseCaseArrangementImpl(),
-        ValidateAssetFileTypeUseCaseArrangement by ValidateAssetFileTypeUseCaseArrangementImpl() {
+    ) : UserConfigRepositoryArrangement by UserConfigRepositoryArrangementImpl(),
+        PersistMessageUseCaseArrangement by PersistMessageUseCaseArrangementImpl() {
+
+        val messageRepository = mock<MessageRepository>(mode = MockMode.autoUnit)
+        val validateAssetFileTypeUseCase = mock<ValidateAssetFileTypeUseCase>(mode = MockMode.autoUnit)
 
         suspend fun arrange() = run {
             block()
@@ -302,12 +306,16 @@ class AssetMessageHandlerMutationTest {
             withFileSharingEnabledReturning(Either.Left(StorageFailure.DataNotFound))
         }
 
+        fun withValidateAssetFileTypeReturning(result: Boolean) {
+            every { validateAssetFileTypeUseCase(any(), any(), any()) } returns result
+        }
+
         suspend fun withMessageNotFound() {
-            withGetMessageById(Either.Left(StorageFailure.DataNotFound))
+            everySuspend { messageRepository.getMessageById(any(), any()) } returns Either.Left(StorageFailure.DataNotFound)
         }
 
         suspend fun withPersistedMessage(message: Message) {
-            withGetMessageById(Either.Right(message))
+            everySuspend { messageRepository.getMessageById(any(), any()) } returns Either.Right(message)
         }
     }
 

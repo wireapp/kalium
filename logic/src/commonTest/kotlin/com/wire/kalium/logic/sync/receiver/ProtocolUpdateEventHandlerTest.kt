@@ -53,7 +53,6 @@ class ProtocolUpdateEventHandlerTest {
 
         val (arrangement, useCase) = arrange {
             withUpdateProtocolUpdateReturns(Either.Right(true))
-            withInsertProtocolChangedSystemMessage()
             withoutAnyEstablishedCall()
         }
 
@@ -74,7 +73,6 @@ class ProtocolUpdateEventHandlerTest {
 
         val (arrangement, useCase) = arrange {
             withUpdateProtocolUpdateReturns(Either.Right(true))
-            withInsertProtocolChangedSystemMessage()
             withEstablishedCall()
         }
 
@@ -100,7 +98,6 @@ class ProtocolUpdateEventHandlerTest {
 
         val (arrangement, useCase) = arrange {
             withUpdateProtocolUpdateReturns(Either.Left(failure))
-            withInsertProtocolChangedSystemMessage()
         }
 
         useCase.handle(arrangement.transactionContext, event).shouldFail {
@@ -160,7 +157,6 @@ class ProtocolUpdateEventHandlerTest {
 
         val (arrangement, useCase) = arrange {
             withUpdateProtocolUpdateReturns(Either.Right(false))
-            withInsertProtocolChangedSystemMessage()
         }
 
         useCase.handle(arrangement.transactionContext, event).shouldSucceed()
@@ -190,12 +186,6 @@ class ProtocolUpdateEventHandlerTest {
             everySuspend {
                 updateConversationProtocol(any(), any(), any(), any())
             } returns result
-        }
-
-        suspend fun withInsertProtocolChangedSystemMessage() {
-            everySuspend {
-                systemMessageInserter.insertProtocolChangedSystemMessage(any(), any(), any())
-            } returns Unit
         }
 
         suspend fun withEstablishedCall() {

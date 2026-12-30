@@ -20,11 +20,8 @@ package com.wire.kalium.logic.feature.meeting
 import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.common.error.NetworkFailure
 import com.wire.kalium.common.functional.Either
-import com.wire.kalium.logic.data.id.ConversationId
-import com.wire.kalium.logic.data.id.MeetingId
 import com.wire.kalium.logic.data.meeting.Meeting
 import com.wire.kalium.logic.data.meeting.MeetingRepository
-import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.feature.user.IsMeetingsEnabledUseCase
 import com.wire.kalium.logic.util.arrangement.provider.CryptoTransactionProviderArrangement
 import com.wire.kalium.logic.util.arrangement.provider.CryptoTransactionProviderArrangementImpl
@@ -35,7 +32,6 @@ import dev.mokkery.mock
 import dev.mokkery.verify.VerifyMode
 import dev.mokkery.verifySuspend
 import kotlinx.coroutines.test.runTest
-import kotlin.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -82,7 +78,7 @@ class SyncMeetingsUseCaseTest {
     fun givenSuccess_whenInvoking_thenExecuteRequestsAndReturnSuccess() = runTest {
         val (arrangement, useCase) = Arrangement()
             .withMeetingsEnabled(true)
-            .withFetchMeetingsSuccessful(listOf(MEETING))
+            .withFetchMeetingsSuccessful(listOf(TestMeeting.MEETING))
             .arrange()
 
         val result = useCase()
@@ -115,15 +111,4 @@ class SyncMeetingsUseCaseTest {
             withTransactionReturning(Either.Right(Unit))
         }
     }
-
-    private val MEETING = Meeting(
-        meetingId = MeetingId("meetingId", "doman"),
-        conversationId = ConversationId("conversationId", "domain"),
-        creatorId = UserId("creatorId", "domain"),
-        title = "Meeting Title",
-        startTime = Instant.parse("2026-08-01T12:00:00.000Z"),
-        endTime = Instant.parse("2026-08-01T13:00:00.000Z"),
-        tzid = "Europe/Berlin",
-        recurrence = null
-    )
 }

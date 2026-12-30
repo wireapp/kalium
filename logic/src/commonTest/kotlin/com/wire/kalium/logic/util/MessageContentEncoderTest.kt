@@ -31,100 +31,22 @@ class MessageContentEncoderTest {
     private val messageContentEncoder: MessageContentEncoder = MessageContentEncoder()
 
     @Test
-    fun givenAMessageBodyWithEmoji_whenEncoding_ThenResultHasExpectedHexResult() = runTest {
-        // given / when
-        val result = messageContentEncoder.encodeMessageContent(
-            messageInstant = textWithEmoji.first.second,
-            messageContent = MessageContent.Text(textWithEmoji.first.first)
-        )
-        // then
-        assertNotNull(result)
-        assertEquals(result.asHexString, textWithEmoji.second.first)
-    }
+    fun givenATextMessage_whenEncoding_ThenResultHasExpectedHexAndSHA256HashResult() = runTest {
+        mapOf(
+            "emoji" to textWithEmoji,
+            "url" to url,
+            "arabic" to arabic,
+            "markdown" to markDown
+        ).forEach { (case, vector) ->
+            val (message, expected) = vector
+            val (text, messageDate) = message
+            val (expectedHex, expectedHash) = expected
 
-    @Test
-    fun givenAMessageBodyWithUrl_whenEncoding_ThenResultHasExpectedHexResult() = runTest {
-        val result = messageContentEncoder.encodeMessageContent(
-            messageInstant = url.first.second,
-            messageContent = MessageContent.Text(url.first.first)
-        )
+            val result = assertNotNull(messageContentEncoder.encodeMessageContent(messageDate, MessageContent.Text(text)), case)
 
-        // then
-        assertNotNull(result)
-        assertEquals(result.asHexString, url.second.first)
-    }
-
-    @Test
-    fun givenAMessageBodyWithArabic_whenEncoding_ThenResultHasExpectedHexResult() = runTest {
-        val result = messageContentEncoder.encodeMessageContent(
-            messageInstant = arabic.first.second,
-            messageContent = MessageContent.Text(arabic.first.first)
-        )
-
-        // then
-        assertNotNull(result)
-        assertEquals(result.asHexString, arabic.second.first)
-    }
-
-    @Test
-    fun givenAMessageBodyWithMarkDown_whenEncoding_ThenResultHasExpectedHexResult() = runTest {
-        val result = messageContentEncoder.encodeMessageContent(
-            messageInstant = markDown.first.second,
-            messageContent = MessageContent.Text(markDown.first.first)
-        )
-
-        // then
-        assertNotNull(result)
-        assertEquals(result.asHexString, markDown.second.first)
-    }
-
-    @Test
-    fun givenAMessageBodyWithEmoji_whenEncoding_ThenResultHasExpectedSHA256HashResult() = runTest {
-        // given / when
-        val result = messageContentEncoder.encodeMessageContent(
-            messageInstant = textWithEmoji.first.second,
-            messageContent = MessageContent.Text(textWithEmoji.first.first)
-        )
-
-        // then
-        assertNotNull(result)
-        assertEquals(result.sha256Digest.toHexString(), textWithEmoji.second.second)
-    }
-
-    @Test
-    fun givenAMessageBodyWithUrl_whenEncoding_ThenResultHasExpectedSHA256HashResult() = runTest {
-        val result = messageContentEncoder.encodeMessageContent(
-            messageInstant = url.first.second,
-            messageContent = MessageContent.Text(url.first.first)
-        )
-
-        // then
-        assertNotNull(result)
-        assertEquals(result.sha256Digest.toHexString(), url.second.second)
-    }
-
-    @Test
-    fun givenAMessageBodyWithArabic_whenEncoding_ThenResultHasExpectedSHA256HashResult() = runTest {
-        val result = messageContentEncoder.encodeMessageContent(
-            messageInstant = arabic.first.second,
-            messageContent = MessageContent.Text(arabic.first.first)
-        )
-
-        // then
-        assertNotNull(result)
-        assertEquals(result.sha256Digest.toHexString(), arabic.second.second)
-    }
-
-    @Test
-    fun givenAMessageBodyWithMarkDown_whenEncoding_ThenResultHasExpectedSHA256HashResult() = runTest {
-        val result = messageContentEncoder.encodeMessageContent(
-            messageInstant = markDown.first.second,
-            messageContent = MessageContent.Text(markDown.first.first)
-        )
-
-        // then
-        assertNotNull(result)
-        assertEquals(result.sha256Digest.toHexString(), markDown.second.second)
+            assertEquals(expectedHex, result.asHexString, case)
+            assertEquals(expectedHash, result.sha256Digest.toHexString(), case)
+        }
     }
 
     @Test

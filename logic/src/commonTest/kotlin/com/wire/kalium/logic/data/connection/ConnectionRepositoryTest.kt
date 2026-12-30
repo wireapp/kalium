@@ -18,6 +18,7 @@
 
 package com.wire.kalium.logic.data.connection
 
+import com.wire.kalium.common.error.NetworkFailure
 import com.wire.kalium.common.error.StorageFailure
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.logic.data.MockConversation
@@ -28,6 +29,7 @@ import com.wire.kalium.logic.data.id.toDao
 import com.wire.kalium.logic.data.id.toModel
 import com.wire.kalium.logic.data.user.ConnectionState
 import com.wire.kalium.logic.data.user.UserId
+import com.wire.kalium.logic.failure.InvalidMappingFailure
 import com.wire.kalium.logic.framework.TestConnection
 import com.wire.kalium.logic.framework.TestEvent
 import com.wire.kalium.logic.util.arrangement.dao.MemberDAOArrangement
@@ -173,7 +175,7 @@ class ConnectionRepositoryTest {
     }
 
     @Test
-    fun givenAConnectionRequest_WhenSendingAConnectionAndPersistingReturnsAnError_thenTheConnectionShouldNotBePersisted() = runTest {
+    fun givenAConnectionRequest_WhenSendingAConnectionSucceeds_thenTheSentConnectionShouldBePersisted() = runTest {
         // given
         val userId = NetworkUserId("user_id", "domain_id")
         val expectedConnection = Arrangement.stubConnectionOne.copy(status = ConnectionStateDTO.SENT)
@@ -183,7 +185,6 @@ class ConnectionRepositoryTest {
                 result = expectedConnection,
                 userId = userId
             )
-            .withErrorOnPersistingConnectionResponse(userId)
             .withFetchConversationSucceed()
             .withPersistConversationsSucceed()
 
@@ -191,6 +192,7 @@ class ConnectionRepositoryTest {
         val result = connectionRepository.sendUserConnection(arrangement.transactionContext, UserId(userId.value, userId.domain))
 
         // then
+        result.shouldSucceed()
         verifySuspend(VerifyMode.exactly(1)) {
             arrangement.connectionApi.createConnection(userId)
         }
@@ -209,7 +211,7 @@ class ConnectionRepositoryTest {
 
         // when
         val result = connectionRepository.updateConnectionStatus(arrangement.transactionContext, UserId(userId.value, userId.domain), ConnectionState.ACCEPTED)
-        result.shouldSucceed { Arrangement.stubConnectionOne }
+        result.shouldSucceed { assertEquals(ConnectionMapperImpl().fromApiToModel(Arrangement.stubConnectionOne), it) }
 
         // then
         verifySuspend(VerifyMode.exactly(1)) {
@@ -228,21 +230,28 @@ class ConnectionRepositoryTest {
 
     @Test
     fun givenAConnectionRequestUpdate_WhenSendingAConnectionStatusInvalid_thenTheConnectionShouldThrowAnError() = runTest {
-        // given
         val userId = NetworkUserId("user_id", "domain_id")
-        val (arrangement, connectionRepository) = Arrangement().arrange()
-        arrangement.withSuccessfulUpdateConnectionStatusResponse(userId)
 
-        // when
-        val result = connectionRepository.updateConnectionStatus(arrangement.transactionContext, UserId(userId.value, userId.domain), ConnectionState.NOT_CONNECTED)
+        listOf(ConnectionState.NOT_CONNECTED, ConnectionState.PENDING).forEach { invalidState ->
+            // given
+            val (arrangement, connectionRepository) = Arrangement().arrange()
+            arrangement.withSuccessfulUpdateConnectionStatusResponse(userId)
 
-        // then
-        result.shouldFail {}
-        verifySuspend(VerifyMode.exactly(0)) {
-            arrangement.connectionApi.updateConnection(userId, ConnectionStateDTO.ACCEPTED)
-        }
-        verifySuspend(VerifyMode.not) {
-            arrangement.memberDAO.updateOrInsertOneOnOneMember(any(), any())
+            // when
+            val result = connectionRepository.updateConnectionStatus(
+                arrangement.transactionContext,
+                UserId(userId.value, userId.domain),
+                invalidState
+            )
+
+            // then
+            assertEquals(Either.Left(InvalidMappingFailure), result, "state: $invalidState")
+            verifySuspend(VerifyMode.not) {
+                arrangement.connectionApi.updateConnection(any(), any())
+            }
+            verifySuspend(VerifyMode.not) {
+                arrangement.memberDAO.updateOrInsertOneOnOneMember(any(), any())
+            }
         }
     }
 
@@ -260,26 +269,6 @@ class ConnectionRepositoryTest {
         result.shouldFail {}
         verifySuspend(VerifyMode.exactly(1)) {
             arrangement.connectionApi.updateConnection(userId, ConnectionStateDTO.ACCEPTED)
-        }
-        verifySuspend(VerifyMode.not) {
-            arrangement.memberDAO.updateOrInsertOneOnOneMember(any(), any())
-        }
-    }
-
-    @Test
-    fun givenAConnectionRequestUpdate_WhenSendingAnInvalidConnectionStatusFails_thenShouldThrowAFailure() = runTest {
-        // given
-        val userId = NetworkUserId("user_id", "domain_id")
-        val (arrangement, connectionRepository) = Arrangement().arrange()
-        arrangement.withErrorUpdatingConnectionStatusResponse(userId)
-
-        // when
-        val result = connectionRepository.updateConnectionStatus(arrangement.transactionContext, UserId(userId.value, userId.domain), ConnectionState.PENDING)
-
-        // then
-        result.shouldFail {}
-        verifySuspend(VerifyMode.exactly(0)) {
-            arrangement.connectionApi.updateConnection(userId, ConnectionStateDTO.PENDING)
         }
         verifySuspend(VerifyMode.not) {
             arrangement.memberDAO.updateOrInsertOneOnOneMember(any(), any())
@@ -337,7 +326,7 @@ class ConnectionRepositoryTest {
 
         // when
         val result = connectionRepository.ignoreConnectionRequest(arrangement.transactionContext, UserId(userId.value, userId.domain))
-        result.shouldSucceed { Arrangement.stubConnectionOne }
+        result.shouldSucceed()
 
         // then
         verifySuspend(VerifyMode.exactly(1)) {
@@ -356,7 +345,7 @@ class ConnectionRepositoryTest {
 
         // when
         val result = connectionRepository.ignoreConnectionRequest(arrangement.transactionContext, UserId(userId.value, userId.domain))
-        result.shouldSucceed { Arrangement.stubConnectionOne }
+        result.shouldSucceed()
 
         // then
         verifySuspend(VerifyMode.exactly(1)) {
@@ -393,28 +382,6 @@ class ConnectionRepositoryTest {
     }
 
     @Test
-    fun givenAConnectionRequestIgnore_WhenApiUpdateFailedWithFederatedFailedDomains_thenTheConnectionShouldBeUpdated() = runTest {
-        // given
-        val userId = NetworkUserId("user_id", "domain_id")
-        val (arrangement, connectionRepository) = Arrangement().arrange()
-        arrangement
-            .withErrorUpdatingConnectionStatusResponse(
-                userId,
-                FederationError(FederationErrorResponse.Unreachable())
-            )
-            .withGetConnectionByUser()
-
-        // when
-        val result = connectionRepository.ignoreConnectionRequest(arrangement.transactionContext, UserId(userId.value, userId.domain))
-        result.shouldSucceed { Arrangement.stubConnectionOne }
-
-        // then
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.connectionApi.updateConnection(userId, ConnectionStateDTO.IGNORED)
-        }
-    }
-
-    @Test
     fun givenAConnectionRequestIgnore_WhenApiUpdateFailedWithFederatedFailedDomains_thenTheConnectionShouldBePersisted() = runTest {
         // given
         val userId = NetworkUserId("user_id", "domain_id")
@@ -428,9 +395,12 @@ class ConnectionRepositoryTest {
 
         // when
         val result = connectionRepository.ignoreConnectionRequest(arrangement.transactionContext, UserId(userId.value, userId.domain))
-        result.shouldSucceed { Arrangement.stubConnectionOne }
+        result.shouldSucceed()
 
         // then
+        verifySuspend(VerifyMode.exactly(1)) {
+            arrangement.connectionApi.updateConnection(userId, ConnectionStateDTO.IGNORED)
+        }
         verifySuspend(VerifyMode.exactly(1)) {
             arrangement.connectionDAO.insertConnection(
                 matches {
@@ -455,18 +425,15 @@ class ConnectionRepositoryTest {
             val (arrangement, connectionRepository) = Arrangement().arrange()
             arrangement
                 .withErrorUpdatingConnectionStatusResponse(userId)
+                .withGetConnectionByUser()
 
             // when
             val result = connectionRepository.ignoreConnectionRequest(arrangement.transactionContext, UserId(userId.value, userId.domain))
-            result.shouldFail { Arrangement.stubConnectionOne }
+            result.shouldFail { assertIs<NetworkFailure.ServerMiscommunication>(it) }
 
             // then
             verifySuspend(VerifyMode.exactly(0)) {
-                arrangement.connectionDAO.insertConnection(
-                    arrangement.stubConnectionEntity.copy(
-                        status = ConnectionEntity.State.IGNORED
-                    )
-                )
+                arrangement.connectionDAO.insertConnection(any())
             }
         }
 
@@ -600,14 +567,6 @@ class ConnectionRepositoryTest {
             }.returns(NetworkResponse.Error(KaliumException.GenericError(RuntimeException("An error the server threw!"))))
 
             return this
-        }
-
-        suspend fun withErrorOnPersistingConnectionResponse(userId: NetworkUserId): Arrangement = apply {
-            // TODO: use withUpdateOrInsertOneOnOneMemberFailure directly in the test once it is fully refactored
-            withUpdateOrInsertOneOnOneMemberFailure(
-                error = RuntimeException("An error occurred persisting the data"),
-                member = { it.user == QualifiedIDEntity(userId.value, userId.domain) }
-            )
         }
 
         suspend fun withSuccessfulUpdateConnectionStatusResponse(userId: NetworkUserId): Arrangement = apply {

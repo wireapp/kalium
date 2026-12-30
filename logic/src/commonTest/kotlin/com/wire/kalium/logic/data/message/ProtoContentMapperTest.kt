@@ -55,17 +55,7 @@ class ProtoContentMapperTest {
     @Test
     fun givenTextContent_whenMappingToProtoDataAndBack_thenTheContentsShouldMatchTheOriginal() {
         val messageContent = MessageContent.Text("Hello")
-        val protoContent = ProtoContent.Readable(
-            TEST_MESSAGE_UUID,
-            messageContent,
-            false,
-            Conversation.LegalHoldStatus.DISABLED
-        )
-
-        val encoded = protoContentMapper.encodeToProtobuf(protoContent)
-        val decoded = protoContentMapper.decodeFromProtobuf(encoded)
-
-        assertEquals(decoded, protoContent)
+        assertRoundTrips(messageContent, Conversation.LegalHoldStatus.DISABLED)
     }
 
     @Test
@@ -91,17 +81,7 @@ class ProtoContentMapperTest {
                 quotedMessageId = "quotedMessageId", quotedMessageSha256 = null, true
             )
         )
-        val protoContent = ProtoContent.Readable(
-            TEST_MESSAGE_UUID,
-            messageContent,
-            false,
-            Conversation.LegalHoldStatus.DISABLED
-        )
-
-        val encoded = protoContentMapper.encodeToProtobuf(protoContent)
-        val decoded = protoContentMapper.decodeFromProtobuf(encoded)
-
-        assertEquals(decoded, protoContent)
+        assertRoundTrips(messageContent, Conversation.LegalHoldStatus.DISABLED)
     }
 
     @Test
@@ -188,67 +168,19 @@ class ProtoContentMapperTest {
 
     @Test
     fun givenProtoAssetContent_whenMappingBack_thenTheContentsShouldMatchTheOriginal() {
-        val assetName = "Mocked-Asset.bin"
-        val mockedAsset = assetName.encodeToByteArray()
-        val defaultRemoteData = AssetContent.RemoteData(
-            otrKey = ByteArray(0),
-            sha256 = ByteArray(0),
-            assetId = "",
-            assetDomain = null,
-            assetToken = null,
-            encryptionAlgorithm = MessageEncryptionAlgorithm.AES_CBC
-        )
-        val messageContent = MessageContent.Asset(
-            AssetContent(
-                sizeInBytes = mockedAsset.size.toLong(),
-                name = assetName,
-                mimeType = "file/binary",
-                remoteData = defaultRemoteData
-            )
-        )
-        val protoContent = ProtoContent.Readable(
-            TEST_MESSAGE_UUID,
-            messageContent,
-            false,
-            Conversation.LegalHoldStatus.DISABLED
-        )
-
-        val encoded = protoContentMapper.encodeToProtobuf(protoContent)
-        val decoded = protoContentMapper.decodeFromProtobuf(encoded)
-
-        assertEquals(decoded, protoContent)
+        assertRoundTrips(ASSET_CONTENT, Conversation.LegalHoldStatus.DISABLED)
     }
 
     @Test
     fun givenCallingContent_whenMappingToProtoDataAndBack_thenTheContentsShouldMatchTheOriginal() {
         val callingContent = MessageContent.Calling("Calling")
-        val protoContent = ProtoContent.Readable(
-            TEST_CALLING_UUID,
-            callingContent,
-            false,
-            Conversation.LegalHoldStatus.UNKNOWN
-        )
-
-        val encoded = protoContentMapper.encodeToProtobuf(protoContent)
-        val decoded = protoContentMapper.decodeFromProtobuf(encoded)
-
-        assertEquals(decoded, protoContent)
+        assertRoundTrips(callingContent, Conversation.LegalHoldStatus.UNKNOWN)
     }
 
     @Test
     fun givenDeleteMessageContent_whenMappingToProtoDataAndBack_thenTheContentsShouldMatchTheOriginal() {
         val messageContent = MessageContent.DeleteMessage(TEST_MESSAGE_UUID)
-        val protoContent = ProtoContent.Readable(
-            TEST_MESSAGE_UUID,
-            messageContent,
-            false,
-            Conversation.LegalHoldStatus.UNKNOWN
-        )
-
-        val encoded = protoContentMapper.encodeToProtobuf(protoContent)
-        val decoded = protoContentMapper.decodeFromProtobuf(encoded)
-
-        assertEquals(decoded, protoContent)
+        assertRoundTrips(messageContent, Conversation.LegalHoldStatus.UNKNOWN)
     }
 
     @Test
@@ -256,21 +188,11 @@ class ProtoContentMapperTest {
         val messageContent = MessageContent.DeleteForMe(
             TEST_MESSAGE_UUID, TEST_CONVERSATION_ID
         )
-        val protoContent = ProtoContent.Readable(
-            TEST_MESSAGE_UUID,
-            messageContent,
-            false,
-            Conversation.LegalHoldStatus.UNKNOWN
-        )
-
-        val encoded = protoContentMapper.encodeToProtobuf(protoContent)
-        val decoded = protoContentMapper.decodeFromProtobuf(encoded)
-
-        assertEquals(decoded, protoContent)
+        assertRoundTrips(messageContent, Conversation.LegalHoldStatus.UNKNOWN)
     }
 
     @Test
-    fun givenEditedTextGenericMessage_whenMappingFromProtoData_thenTheReturnValueShouldHaveTheCorrectEditedMessageId() {
+    fun givenEditedTextGenericMessage_whenMappingFromProtoData_thenTheReturnValueShouldHaveTheCorrectEditedMessageIdAndContent() {
         val replacedMessageId = "replacedMessageId"
         val textContent = MessageEdit.Content.Text(Text("textContent"))
         val genericMessage = GenericMessage(
@@ -287,6 +209,7 @@ class ProtoContentMapperTest {
         val content = result.messageContent
         assertIs<MessageContent.TextEdited>(content)
         assertEquals(replacedMessageId, content.editMessageId)
+        assertEquals(textContent.value.content, content.newContent)
     }
 
     @Test
@@ -324,101 +247,35 @@ class ProtoContentMapperTest {
     }
 
     @Test
-    fun givenEditedTextGenericMessage_whenMappingFromProtoData_thenTheReturnValueShouldHaveTheCorrectUpdatedContent() {
-        val replacedMessageId = "replacedMessageId"
-        val textContent = MessageEdit.Content.Text(Text("textContent"))
-        val genericMessage = GenericMessage(
-            messageId = TEST_MESSAGE_UUID,
-            content = GenericMessage.Content.Edited(MessageEdit(replacedMessageId, textContent))
-        )
-        val protobufBlob = PlainMessageBlob(genericMessage.encodeToByteArray())
-
-        val result = protoContentMapper.decodeFromProtobuf(protobufBlob)
-
-        assertIs<ProtoContent.Readable>(result)
-        val content = result.messageContent
-        assertIs<MessageContent.TextEdited>(content)
-        assertEquals(textContent.value.content, content.newContent)
-    }
-
-    @Test
     fun givenReadReceipt_whenMappingToProtoAndBack_thenShouldMaintainSameValues() {
-        val messageUid = "uid"
         val content = MessageContent.Receipt(
             ReceiptType.READ,
             listOf("messageI", "messageII", "messageIII")
         )
-
-        val originalContent = ProtoContent.Readable(
-            messageUid,
-            content,
-            false,
-            Conversation.LegalHoldStatus.UNKNOWN
-        )
-        val encoded = protoContentMapper.encodeToProtobuf(originalContent)
-        val decoded = protoContentMapper.decodeFromProtobuf(encoded)
-
-        assertEquals(originalContent, decoded)
+        assertRoundTrips(content, Conversation.LegalHoldStatus.UNKNOWN)
     }
 
     @Test
     fun givenReactionContent_whenMappingToProtoAndBack_thenShouldMaintainSameValues() {
-        val messageUid = "uid"
-        val emojis = setOf("👍", "👎")
-        val content = MessageContent.Reaction(
-            messageUid,
-            emojis
-        )
-
-        val originalContent = ProtoContent.Readable(
-            messageUid,
-            content,
-            false,
-            Conversation.LegalHoldStatus.ENABLED
-        )
-        val encoded = protoContentMapper.encodeToProtobuf(originalContent)
-        val decoded = protoContentMapper.decodeFromProtobuf(encoded)
-
-        assertEquals(originalContent, decoded)
+        val content = MessageContent.Reaction(TEST_MESSAGE_UUID, setOf("👍", "👎"))
+        assertRoundTrips(content, Conversation.LegalHoldStatus.ENABLED)
     }
 
     @Test
     fun givenKnockContent_whenMappingToProtoAndBack_thenShouldMaintainSameValues() {
-        val messageUid = "uid"
         val content = MessageContent.Knock(true)
-
-        val originalContent = ProtoContent.Readable(
-            messageUid,
-            content,
-            false,
-            Conversation.LegalHoldStatus.DISABLED
-        )
-        val encoded = protoContentMapper.encodeToProtobuf(originalContent)
-        val decoded = protoContentMapper.decodeFromProtobuf(encoded)
-
-        assertEquals(originalContent, decoded)
+        assertRoundTrips(content, Conversation.LegalHoldStatus.DISABLED)
     }
 
     @Test
     fun givenCompositeContent_whenMappingToProtoAndBack_thenShouldMaintainSameValues() {
-        val messageUid = "uid"
         val textContent = MessageContent.Text("Hello")
         val buttons = listOf(
             Button("button1", "button1", false),
             Button("button2", "button2", false)
         )
         val content = MessageContent.Composite(textContent, buttons)
-
-        val originalContent = ProtoContent.Readable(
-            messageUid,
-            content,
-            false,
-            Conversation.LegalHoldStatus.ENABLED
-        )
-        val encoded = protoContentMapper.encodeToProtobuf(originalContent)
-        val decoded = protoContentMapper.decodeFromProtobuf(encoded)
-
-        assertEquals(originalContent, decoded)
+        assertRoundTrips(content, Conversation.LegalHoldStatus.ENABLED)
     }
 
     @Test
@@ -428,11 +285,7 @@ class ProtoContentMapperTest {
             options = listOf(MessageContent.Poll.Option("a", "Pizza"), MessageContent.Poll.Option("b", "Sushi")),
             allowMultipleAnswers = true
         )
-        val originalContent = ProtoContent.Readable("uid", content, true, Conversation.LegalHoldStatus.ENABLED)
-
-        val decoded = protoContentMapper.decodeFromProtobuf(protoContentMapper.encodeToProtobuf(originalContent))
-
-        assertEquals(originalContent, decoded)
+        assertRoundTrips(content, Conversation.LegalHoldStatus.ENABLED, expectsReadConfirmation = true)
     }
 
     @Test
@@ -465,31 +318,16 @@ class ProtoContentMapperTest {
     @Test
     fun givenPollVoteContent_whenMappingToProtoAndBack_thenShouldMaintainSameValues() {
         val content = MessageContent.PollVote(referencedMessageId = "pollId", selectedOptionIds = listOf("a", "b"))
-        val originalContent = ProtoContent.Readable("uid", content, false, Conversation.LegalHoldStatus.UNKNOWN)
-
-        val decoded = protoContentMapper.decodeFromProtobuf(protoContentMapper.encodeToProtobuf(originalContent))
-
-        assertEquals(originalContent, decoded)
+        assertRoundTrips(content, Conversation.LegalHoldStatus.UNKNOWN)
     }
 
     @Test
     fun givenDeliveryReceipt_whenMappingToProtoAndBack_thenShouldMaintainSameValues() {
-        val messageUid = "uid"
         val content = MessageContent.Receipt(
             ReceiptType.DELIVERED,
             listOf("messageI", "messageII", "messageIII")
         )
-
-        val originalContent = ProtoContent.Readable(
-            messageUid,
-            content,
-            false,
-            Conversation.LegalHoldStatus.UNKNOWN
-        )
-        val encoded = protoContentMapper.encodeToProtobuf(originalContent)
-        val decoded = protoContentMapper.decodeFromProtobuf(encoded)
-
-        assertEquals(originalContent, decoded)
+        assertRoundTrips(content, Conversation.LegalHoldStatus.UNKNOWN)
     }
 
     @Test
@@ -583,59 +421,12 @@ class ProtoContentMapperTest {
     @Test
     fun givenExpirableTextContent_whenMappingToProtoDataAndBack_thenTheContentsShouldMatchTheOriginal() {
         val messageContent = MessageContent.Text("Hello")
-        val expiresAfterMillis = 1000L
-
-        val protoContent = ProtoContent.Readable(
-            messageUid = TEST_MESSAGE_UUID,
-            messageContent = messageContent,
-            expectsReadConfirmation = false,
-            expiresAfterMillis = expiresAfterMillis,
-            legalHoldStatus = Conversation.LegalHoldStatus.UNKNOWN
-        )
-
-        val encoded = protoContentMapper.encodeToProtobuf(protoContent)
-        val decoded = protoContentMapper.decodeFromProtobuf(encoded)
-
-        assertIs<ProtoContent.Readable>(decoded)
-        assertEquals(decoded.expiresAfterMillis, expiresAfterMillis)
-        assertEquals(protoContent, decoded)
+        assertRoundTrips(messageContent, Conversation.LegalHoldStatus.UNKNOWN, expiresAfterMillis = 1000L)
     }
 
     @Test
     fun givenExpiringAssetContent_whenMappingToProtoDataAndBack_thenTheContentsShouldMatchTheOriginal() {
-        val assetName = "Mocked-Asset.bin"
-        val mockedAsset = assetName.encodeToByteArray()
-        val defaultRemoteData = AssetContent.RemoteData(
-            otrKey = ByteArray(0),
-            sha256 = ByteArray(0),
-            assetId = "",
-            assetDomain = null,
-            assetToken = null,
-            encryptionAlgorithm = MessageEncryptionAlgorithm.AES_CBC
-        )
-        val messageContent = MessageContent.Asset(
-            AssetContent(
-                sizeInBytes = mockedAsset.size.toLong(),
-                name = assetName,
-                mimeType = "file/binary",
-                remoteData = defaultRemoteData
-            )
-        )
-        val expiresAfterMillis = 1000L
-        val protoContent = ProtoContent.Readable(
-            messageUid = TEST_MESSAGE_UUID,
-            messageContent = messageContent,
-            expectsReadConfirmation = false,
-            legalHoldStatus = Conversation.LegalHoldStatus.UNKNOWN,
-            expiresAfterMillis = expiresAfterMillis
-        )
-
-        val encoded = protoContentMapper.encodeToProtobuf(protoContent)
-        val decoded = protoContentMapper.decodeFromProtobuf(encoded)
-
-        assertIs<ProtoContent.Readable>(decoded)
-        assertEquals(decoded.expiresAfterMillis, expiresAfterMillis)
-        assertEquals(protoContent, decoded)
+        assertRoundTrips(ASSET_CONTENT, Conversation.LegalHoldStatus.UNKNOWN, expiresAfterMillis = 1000L)
     }
 
     @Test
@@ -646,17 +437,7 @@ class ProtoContentMapperTest {
             zoom = 3,
             name = "name"
         )
-        val protoContent = ProtoContent.Readable(
-            TEST_MESSAGE_UUID,
-            messageContent,
-            false,
-            Conversation.LegalHoldStatus.DISABLED
-        )
-
-        val encoded = protoContentMapper.encodeToProtobuf(protoContent)
-        val decoded = protoContentMapper.decodeFromProtobuf(encoded)
-
-        assertEquals(decoded, protoContent)
+        assertRoundTrips(messageContent, Conversation.LegalHoldStatus.DISABLED)
     }
 
     @Test
@@ -666,17 +447,7 @@ class ProtoContentMapperTest {
                 "abcd-1234"
             )
         )
-        val protoContent = ProtoContent.Readable(
-            TEST_MESSAGE_UUID,
-            messageContent,
-            false,
-            legalHoldStatus = Conversation.LegalHoldStatus.UNKNOWN
-        )
-
-        val encoded = protoContentMapper.encodeToProtobuf(protoContent)
-        val decoded = protoContentMapper.decodeFromProtobuf(encoded)
-
-        assertEquals(decoded, protoContent)
+        assertRoundTrips(messageContent, Conversation.LegalHoldStatus.UNKNOWN)
     }
 
     @Test
@@ -684,33 +455,52 @@ class ProtoContentMapperTest {
         val messageContent = MessageContent.InCallEmoji(
             emojis = mapOf("emoji" to 999)
         )
-        val protoContent = ProtoContent.Readable(
-            TEST_MESSAGE_UUID,
-            messageContent,
-            false,
-            legalHoldStatus = Conversation.LegalHoldStatus.UNKNOWN
-        )
-
-        val encoded = protoContentMapper.encodeToProtobuf(protoContent)
-        val decoded = protoContentMapper.decodeFromProtobuf(encoded)
-
-        assertEquals(decoded, protoContent)
+        assertRoundTrips(messageContent, Conversation.LegalHoldStatus.UNKNOWN)
     }
 
     @Test
     fun handRaiseRoundTripPreservesBothStates() {
         for (raised in listOf(true, false)) {
-            val content = ProtoContent.Readable(
-                TEST_MESSAGE_UUID, MessageContent.InCallHandRaise(raised), false,
-                legalHoldStatus = Conversation.LegalHoldStatus.UNKNOWN
-            )
-            assertEquals(content, protoContentMapper.decodeFromProtobuf(protoContentMapper.encodeToProtobuf(content)))
+            assertRoundTrips(MessageContent.InCallHandRaise(raised), Conversation.LegalHoldStatus.UNKNOWN)
         }
+    }
+
+    private fun assertRoundTrips(
+        messageContent: MessageContent.FromProto,
+        legalHoldStatus: Conversation.LegalHoldStatus,
+        expectsReadConfirmation: Boolean = false,
+        expiresAfterMillis: Long? = null
+    ) {
+        val protoContent = ProtoContent.Readable(
+            messageUid = TEST_MESSAGE_UUID,
+            messageContent = messageContent,
+            expectsReadConfirmation = expectsReadConfirmation,
+            legalHoldStatus = legalHoldStatus,
+            expiresAfterMillis = expiresAfterMillis
+        )
+
+        val encoded = protoContentMapper.encodeToProtobuf(protoContent)
+
+        assertEquals(protoContent, protoContentMapper.decodeFromProtobuf(encoded))
     }
 
     private companion object {
         const val TEST_MESSAGE_UUID = "testUuid"
         val TEST_CONVERSATION_ID = MockConversation.ID
-        const val TEST_CALLING_UUID = "callingUuid"
+        val ASSET_CONTENT = MessageContent.Asset(
+            AssetContent(
+                sizeInBytes = 16,
+                name = "Mocked-Asset.bin",
+                mimeType = "file/binary",
+                remoteData = AssetContent.RemoteData(
+                    otrKey = ByteArray(0),
+                    sha256 = ByteArray(0),
+                    assetId = "",
+                    assetDomain = null,
+                    assetToken = null,
+                    encryptionAlgorithm = MessageEncryptionAlgorithm.AES_CBC
+                )
+            )
+        )
     }
 }

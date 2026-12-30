@@ -42,6 +42,7 @@ import com.wire.kalium.logic.feature.AccountSessionUnavailableException
 import com.wire.kalium.logic.feature.AccountBusyException
 import com.wire.kalium.logic.featureFlags.KaliumConfigs
 import com.wire.kalium.logic.sync.receiving.AccountRuntimeFailure
+import com.wire.kalium.logic.sync.receiving.AccountRuntimeLease
 import com.wire.kalium.logic.sync.receiving.AppleAccountRuntimeOwner
 import com.wire.kalium.logic.sync.receiving.AppleAccountRuntime
 import com.wire.kalium.logic.data.client.toCrypto
@@ -122,8 +123,7 @@ class AppleAccountSessionTest {
                 assertTrue(logout.await())
                 assertFailsWith<AccountSessionUnavailableException> { logic.getSessionScope(userId) }
                 // A stale factory must not reacquire ownership or create another account scope.
-                val lease = assertIs<Either.Right<*>>(AppleAccountRuntimeOwner(root).tryAcquire(userId)).value
-                    as com.wire.kalium.logic.sync.receiving.AccountRuntimeLease
+                val lease = AppleAccountRuntimeOwner(root).lease()
                 lease.release()
             } finally {
                 finishPreparation.complete(Unit)
@@ -149,8 +149,7 @@ class AppleAccountSessionTest {
     fun `cancelled waiting app open creates no account storage`() = runTest {
         val (root, logic) = fixture()
         val owner = AppleAccountRuntimeOwner(root)
-        val lease = assertIs<Either.Right<*>>(owner.tryAcquire(userId)).value
-            as com.wire.kalium.logic.sync.receiving.AccountRuntimeLease
+        val lease = owner.lease()
         try {
             val opening = async { logic.openSessionScope(userId) }
             runCurrent()
@@ -201,8 +200,7 @@ class AppleAccountSessionTest {
                 assertFalse(pendingRead.isCompleted)
                 val ordinaryOpen = async(start = CoroutineStart.UNDISPATCHED) { logic.openSessionScope(userId) }
                 assertFalse(ordinaryOpen.isCompleted)
-                val lease = assertIs<Either.Right<*>>(AppleAccountRuntimeOwner(root).tryAcquire(userId)).value
-                    as com.wire.kalium.logic.sync.receiving.AccountRuntimeLease
+                val lease = AppleAccountRuntimeOwner(root).lease()
                 val pending = async(start = CoroutineStart.UNDISPATCHED) { metadata.insertValue("after", "handoff-test") }
                 assertFalse(pending.isCompleted)
                 lease.release()
@@ -227,8 +225,7 @@ class AppleAccountSessionTest {
             logic.getGlobalScope().coroutineContext.job.cancelAndJoin()
             try {
                 logic.enterBackground()
-                val lease = assertIs<Either.Right<*>>(AppleAccountRuntimeOwner(root).tryAcquire(userId)).value
-                    as com.wire.kalium.logic.sync.receiving.AccountRuntimeLease
+                val lease = AppleAccountRuntimeOwner(root).lease()
                 val reopening = async { logic.reopen(userId) }
                 delay(200)
                 assertFalse(reopening.isCompleted)
@@ -248,8 +245,7 @@ class AppleAccountSessionTest {
         withContext(Dispatchers.Default) {
             val (root, logic) = fixture(prepared = true)
             logic.getGlobalScope().coroutineContext.job.cancelAndJoin()
-            val lease = assertIs<Either.Right<*>>(AppleAccountRuntimeOwner(root).tryAcquire(userId)).value
-                as com.wire.kalium.logic.sync.receiving.AccountRuntimeLease
+            val lease = AppleAccountRuntimeOwner(root).lease()
             try {
                 val opening = async(start = CoroutineStart.UNDISPATCHED) { logic.openSessionScope(userId) }
                 delay(200)
@@ -276,8 +272,7 @@ class AppleAccountSessionTest {
             logic.getGlobalScope().coroutineContext.job.cancelAndJoin()
             try {
                 logic.enterBackground()
-                val lease = assertIs<Either.Right<*>>(AppleAccountRuntimeOwner(root).tryAcquire(userId)).value
-                    as com.wire.kalium.logic.sync.receiving.AccountRuntimeLease
+                val lease = AppleAccountRuntimeOwner(root).lease()
                 val busy = assertFailsWith<AccountBusyException> { logic.reopen(userId) }
                 assertTrue(busy.holder.orEmpty().contains("pid=${getpid()}"), busy.holder)
                 lease.release()
@@ -299,8 +294,7 @@ class AppleAccountSessionTest {
                 assertEquals(Either.Left(AccountRuntimeFailure.BUSY), owner.tryAcquire(userId))
                 logic.getGlobalScope().coroutineContext.job.cancelAndJoin()
                 logic.releaseSessionScope(userId)
-                val lease = assertIs<Either.Right<*>>(owner.tryAcquire(userId)).value
-                    as com.wire.kalium.logic.sync.receiving.AccountRuntimeLease
+                val lease = owner.lease()
                 lease.release()
                 val second = logic.openSessionScope(userId)
                 assertNotSame(first, second)
@@ -318,8 +312,7 @@ class AppleAccountSessionTest {
     fun `cancelled session removal waits for ownership before changing the account`() = runTest {
         val (root, logic) = fixture(prepared = true)
         val owner = AppleAccountRuntimeOwner(root)
-        val lease = assertIs<Either.Right<*>>(owner.tryAcquire(userId)).value
-            as com.wire.kalium.logic.sync.receiving.AccountRuntimeLease
+        val lease = owner.lease()
         try {
             val removal = async { logic.getGlobalScope().deleteSession(userId) }
             runCurrent()
@@ -373,8 +366,7 @@ class AppleAccountSessionTest {
     fun `cancelled credential installation cannot write before ownership`() = runTest {
         val (root, logic) = fixture(prepared = true)
         val owner = AppleAccountRuntimeOwner(root)
-        val lease = assertIs<Either.Right<*>>(owner.tryAcquire(userId)).value
-            as com.wire.kalium.logic.sync.receiving.AccountRuntimeLease
+        val lease = owner.lease()
         val repository = mock<SessionRepository>()
         everySuspend { repository.storeSession(any()) } calls { error("Credentials changed without ownership") }
         try {
@@ -460,8 +452,7 @@ class AppleAccountSessionTest {
             logic.getGlobalScope().coroutineContext.job.cancelAndJoin()
             logic.releaseSessionScope(userId)
             val owner = AppleAccountRuntimeOwner(root)
-            val lease = assertIs<Either.Right<*>>(owner.tryAcquire(userId)).value
-                as com.wire.kalium.logic.sync.receiving.AccountRuntimeLease
+            val lease = owner.lease()
             val prepared = assertNotNull(ApplePreparedAccountStore(root, userId).read(lease))
             assertEquals(cipher, prepared.mlsCipherSuite)
             assertEquals(clientId.value, prepared.clientId)
@@ -500,16 +491,14 @@ class AppleAccountSessionTest {
             // Registration revokes readiness, and releasing never publishes it again.
             logic.userSessionScopeProvider.value.invalidateReceiving(userId, third)
             logic.releaseSessionScope(userId)
-            val afterInvalidation = assertIs<Either.Right<*>>(owner.tryAcquire(userId)).value
-                as com.wire.kalium.logic.sync.receiving.AccountRuntimeLease
+            val afterInvalidation = owner.lease()
             assertNull(ApplePreparedAccountStore(root, userId).read(afterInvalidation))
             afterInvalidation.release()
             // Files and credentials alone cannot authorize an interrupted registration, including
             // after a fresh scope opens with no readiness record.
             logic.openSessionScope(userId)
             logic.releaseSessionScope(userId)
-            val afterReopen = assertIs<Either.Right<*>>(owner.tryAcquire(userId)).value
-                as com.wire.kalium.logic.sync.receiving.AccountRuntimeLease
+            val afterReopen = owner.lease()
             assertNull(ApplePreparedAccountStore(root, userId).read(afterReopen))
             afterReopen.release()
         }
@@ -541,8 +530,7 @@ class AppleAccountSessionTest {
                 finish.complete(Unit)
                 worker.await()
                 handoff.await()
-                val lease = assertIs<Either.Right<*>>(AppleAccountRuntimeOwner(root).tryAcquire(userId)).value
-                    as com.wire.kalium.logic.sync.receiving.AccountRuntimeLease
+                val lease = AppleAccountRuntimeOwner(root).lease()
                 lease.release()
                 kotlin.test.assertSame(scope, logic.reopen(userId))
                 assertEquals("committed", scope.userStorage.database.metadataDAO.valueByKey("crypto-callback"))
@@ -585,8 +573,7 @@ class AppleAccountSessionTest {
                 withTimeout(4.seconds) { logic.enterBackground() }
                 val failure = assertIs<ProteusException>(worker.await().exceptionOrNull())
                 assertIs<IOException>(failure.cause)
-                val lease = assertIs<Either.Right<*>>(AppleAccountRuntimeOwner(root).tryAcquire(userId)).value
-                    as com.wire.kalium.logic.sync.receiving.AccountRuntimeLease
+                val lease = AppleAccountRuntimeOwner(root).lease()
                 lease.release()
                 kotlin.test.assertSame(scope, logic.reopen(userId))
                 assertTrue(proteus.newPreKeysAuto(1).isNotEmpty())
@@ -642,8 +629,7 @@ class AppleAccountSessionTest {
         withContext(Dispatchers.Default) {
             val (root, logic) = fixture(prepared = true)
             val owner = AppleAccountRuntimeOwner(root)
-            val extension = assertIs<Either.Right<*>>(owner.tryAcquire(userId)).value
-                as com.wire.kalium.logic.sync.receiving.AccountRuntimeLease
+            val extension = owner.lease()
             val opening = async { logic.openSessionScope(userId) }
             delay(200)
             logic.setForeground(false)
@@ -655,8 +641,7 @@ class AppleAccountSessionTest {
             assertFalse(opening.isCompleted)
             assertFalse(login.isCompleted)
             // Neither took the account once the app lost its execution time, so the extensions can.
-            (assertIs<Either.Right<*>>(owner.tryAcquire(userId)).value as com.wire.kalium.logic.sync.receiving.AccountRuntimeLease)
-                .release()
+            owner.lease().release()
             logic.setForeground(true)
             withTimeout(10.seconds) {
                 opening.await()
@@ -701,14 +686,15 @@ class AppleAccountSessionTest {
             }
             assertTrue(logout.await())
             releasing.await()
-            (assertIs<Either.Right<*>>(owner.tryAcquire(userId)).value as com.wire.kalium.logic.sync.receiving.AccountRuntimeLease)
-                .release()
+            owner.lease().release()
             assertFalse(opening.isCompleted)
             logic.setForeground(true)
             assertNotSame(first, withTimeout(10.seconds) { opening.await() })
             logic.releaseSessionScope(userId)
         }
     }
+
+    private suspend fun AppleAccountRuntimeOwner.lease() = assertIs<Either.Right<AccountRuntimeLease>>(tryAcquire(userId)).value
 
     /**
      * As the app does when iOS ends its foreground time: no new locks, then every account no hold keeps is released.

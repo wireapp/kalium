@@ -17,10 +17,7 @@
  */
 package com.wire.kalium.logic.data.analytics
 
-import com.wire.kalium.common.functional.Either
-import com.wire.kalium.logic.data.id.SelfTeamIdProvider
 import com.wire.kalium.logic.data.id.TeamId
-import com.wire.kalium.logic.framework.TestTeam
 import com.wire.kalium.logic.framework.TestUser
 import com.wire.kalium.logic.util.shouldFail
 import com.wire.kalium.logic.util.shouldSucceed
@@ -35,7 +32,6 @@ import dev.mokkery.verify.VerifyMode
 import dev.mokkery.verifySuspend
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 
 class AnalyticsRepositoryTest {
@@ -136,7 +132,6 @@ class AnalyticsRepositoryTest {
     private class Arrangement {
 
         val userDAO = mock<UserDAO>(mode = MockMode.autoUnit)
-        val selfTeamIdProvider: SelfTeamIdProvider = mock<SelfTeamIdProvider>(mode = MockMode.autoUnit)
         val metadataDAO: MetadataDAO = mock<MetadataDAO>(mode = MockMode.autoUnit)
 
         val analyticsRepository: AnalyticsRepository by lazy {
@@ -159,17 +154,6 @@ class AnalyticsRepositoryTest {
             everySuspend { userDAO.countTeamMembersAmount(any()) }.returns(result)
         }
 
-        suspend inline fun arrange(block: (Arrangement.() -> Unit) = { }): Pair<Arrangement, AnalyticsRepository> {
-            everySuspend {
-                userDAO.observeUserDetailsByQualifiedID(any())
-            }.returns(flowOf(TestUser.DETAILS_ENTITY))
-
-            everySuspend {
-                selfTeamIdProvider()
-            }.returns(Either.Right(TestTeam.TEAM_ID))
-            everySuspend { metadataDAO.insertValue(any(), any()) }.returns(Unit)
-            apply(block)
-            return this to analyticsRepository
-        }
+        fun arrange() = this to analyticsRepository
     }
 }

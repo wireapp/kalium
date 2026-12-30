@@ -25,6 +25,7 @@ import com.wire.kalium.logic.data.id.IdMapper
 import com.wire.kalium.logic.data.session.SessionMapper
 import com.wire.kalium.logic.data.user.SsoId
 import com.wire.kalium.logic.data.user.UserId
+import com.wire.kalium.logic.framework.TestUser
 import com.wire.kalium.logic.test_util.TestNetworkException
 import com.wire.kalium.network.api.base.unauthenticated.register.RegisterApi
 import com.wire.kalium.network.api.model.SelfUserDTO
@@ -261,23 +262,15 @@ class RegisterAccountRepositoryTest {
         const val TEAM_ICON = "teamIcon"
         val USERID_DTO = UserIdDTO("user_id", "domain.com")
         val SESSION: SessionDTO = SessionDTO(USERID_DTO, "tokenType", "access_token", "refresh_token", "cookieLabel")
-        val TEST_USER: SelfUserDTO = SelfUserDTO(
+        val TEST_USER: SelfUserDTO = TestUser.SELF_USER_DTO.copy(
             id = USERID_DTO,
             name = NAME,
             email = EMAIL,
             accentId = 1,
-            assets = listOf(),
-            deleted = null,
-            handle = null,
-            service = null,
             teamId = null,
             expiresAt = "",
             nonQualifiedId = "",
-            locale = "",
-            managedByDTO = null,
-            phone = null,
-            ssoID = UserSsoIdDTO("scimExternalId", "subject", "tenant"),
-            supportedProtocols = null
+            ssoID = UserSsoIdDTO("scimExternalId", "subject", "tenant")
         )
     }
 }

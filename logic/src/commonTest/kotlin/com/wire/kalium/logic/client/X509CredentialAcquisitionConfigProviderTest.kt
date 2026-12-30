@@ -18,22 +18,28 @@
 package com.wire.kalium.logic.client
 
 import com.wire.kalium.common.error.StorageFailure
+import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.functional.left
 import com.wire.kalium.common.functional.right
 import com.wire.kalium.cryptography.CryptoQualifiedClientId
 import com.wire.kalium.cryptography.MLSCiphersuite
+import com.wire.kalium.logic.data.client.MLSClientProvider
 import com.wire.kalium.logic.data.client.X509CredentialAcquisitionConfigProvider
 import com.wire.kalium.logic.data.client.X509CredentialAcquisitionConfigProviderImpl
 import com.wire.kalium.logic.data.conversation.ClientId
+import com.wire.kalium.logic.data.id.CurrentClientIdProvider
 import com.wire.kalium.logic.data.id.toCrypto
 import com.wire.kalium.logic.data.mls.CipherSuite
 import com.wire.kalium.logic.data.mls.SupportedCipherSuite
+import com.wire.kalium.logic.data.user.SelfUser
+import com.wire.kalium.logic.data.user.UserRepository
 import com.wire.kalium.logic.framework.TestClient
 import com.wire.kalium.logic.framework.TestUser
-import com.wire.kalium.logic.util.arrangement.provider.X509CredentialAcquisitionConfigProviderArrangement
-import com.wire.kalium.logic.util.arrangement.provider.X509CredentialAcquisitionConfigProviderArrangementImpl
 import com.wire.kalium.logic.util.shouldFail
 import com.wire.kalium.logic.util.shouldSucceed
+import dev.mokkery.answering.returns
+import dev.mokkery.everySuspend
+import dev.mokkery.mock
 import dev.mokkery.verify.VerifyMode
 import dev.mokkery.verifySuspend
 import kotlinx.coroutines.test.runTest
@@ -112,14 +118,21 @@ class X509CredentialAcquisitionConfigProviderTest {
         provider.getX509CredentialAcquisitionConfig(DISCOVERY_URL).shouldFail()
     }
 
-    private class Arrangement : X509CredentialAcquisitionConfigProviderArrangement
-        by X509CredentialAcquisitionConfigProviderArrangementImpl() {
+    private class Arrangement {
+        val mlsClientProvider: MLSClientProvider = mock()
+        val userRepository: UserRepository = mock()
+        val currentClientIdProvider: CurrentClientIdProvider = mock()
+
+        suspend fun withSelfUser(result: Either<StorageFailure, SelfUser>) {
+            everySuspend { userRepository.getSelfUser() } returns result
+        }
+
         suspend fun arrange(
             configure: suspend Arrangement.() -> Unit = {}
         ): Pair<Arrangement, X509CredentialAcquisitionConfigProvider> {
-            withCurrentClientId(TestClient.CLIENT_ID.right())
+            everySuspend { currentClientIdProvider() } returns TestClient.CLIENT_ID.right()
             withSelfUser(TestUser.SELF.right())
-            withGetOrFetchMLSConfig(SUPPORTED_CIPHER_SUITES)
+            everySuspend { mlsClientProvider.getOrFetchMLSConfig() } returns SUPPORTED_CIPHER_SUITES.right()
             configure()
             return this to X509CredentialAcquisitionConfigProviderImpl(
                 currentClientIdProvider = currentClientIdProvider,

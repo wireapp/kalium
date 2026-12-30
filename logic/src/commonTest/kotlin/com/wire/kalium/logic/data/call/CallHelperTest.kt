@@ -25,7 +25,7 @@ import com.wire.kalium.logic.configuration.UserConfigRepository
 import com.wire.kalium.logic.data.conversation.Conversation
 import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.id.QualifiedID
-import com.wire.kalium.logic.data.user.UserId
+import com.wire.kalium.logic.framework.TestCall
 import dev.mokkery.MockMode
 import dev.mokkery.answering.returns
 import dev.mokkery.everySuspend
@@ -150,17 +150,8 @@ class CallHelperTest {
             id = QualifiedID("participantId2", "participantDomain2"),
             clientId = "efgh"
         )
-        val call = Call(
+        val call = TestCall.oneOnOneEstablishedCall().copy(
             conversationId = conversationId,
-            status = CallStatus.ESTABLISHED,
-            isMuted = true,
-            isCameraOn = false,
-            isCbrEnabled = false,
-            callerId = UserId("callerId", "domain"),
-            conversationName = "Conversation Name",
-            conversationType = Conversation.Type.OneOnOne,
-            callerName = "name",
-            callerTeamName = "team",
             participants = listOf(participant1, participant2)
         )
     }

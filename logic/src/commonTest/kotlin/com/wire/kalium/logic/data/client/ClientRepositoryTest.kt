@@ -164,7 +164,7 @@ class ClientRepositoryTest {
 
         val actual = clientRepository.deleteClient(param)
 
-        actual.shouldFail { expected.value }
+        actual.shouldFail { assertEquals(expected.value, it) }
 
         verifySuspend(VerifyMode.exactly(1)) {
             arrangement.clientRemoteRepository.deleteClient(param)

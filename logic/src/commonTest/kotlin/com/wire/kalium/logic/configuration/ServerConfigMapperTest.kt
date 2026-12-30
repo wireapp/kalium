@@ -61,94 +61,32 @@ class ServerConfigMapperTest {
 
     @Test
     fun givenAServerConfig_whenMappingToBackendConfig_thenValuesAreMappedCorrectly() {
-        val serverConfig: ServerConfig = SERVER_CONFIG_TEST
-        val expected: ServerConfigDTO =
-            with(serverConfig) {
-                ServerConfigDTO(
-                    id = id,
-                    ServerConfigDTO.Links(
-                        links.api,
-                        links.accounts,
-                        links.webSocket,
-                        links.blackList,
-                        links.teams,
-                        links.website,
-                        links.title,
-                        links.isOnPremises,
-                        links.apiProxy?.let { ServerConfigDTO.ApiProxy(it.needsAuthentication, it.host, it.port) }
-                    ),
-                    ServerConfigDTO.MetaData(
-                        metaData.federation,
-                        ApiVersionDTO.Valid(5),
-                        metaData.domain
-                    )
+        val supportEmail = "support@example.com"
+        val config = SERVER_CONFIG_WITH_PROXY.run { copy(links = links.copy(supportEmail = supportEmail)) }
+        val expected = newServerConfigDTO(1).run {
+            copy(
+                links = links.copy(
+                    isOnPremises = true,
+                    apiProxy = ServerConfigDTO.ApiProxy(needsAuthentication = true, host = "proxy.example.com", port = 1080),
+                    supportEmail = supportEmail
                 )
-            }
+            )
+        }
 
-        val actual: ServerConfigDTO = serverConfigMapper.toDTO(serverConfig)
-        assertEquals(expected, actual)
+        assertEquals(newServerConfigDTO(1), serverConfigMapper.toDTO(SERVER_CONFIG_TEST))
+        assertEquals(expected, serverConfigMapper.toDTO(config))
     }
 
     @Test
     fun givenANetworkConfigEntity_whenMappingFromNetworkConfig_thenValuesAreMappedCorrectly() {
-        val serverConfigEntity: ServerConfigEntity = ENTITY_TEST
-        val acuteValue: ServerConfig =
-            with(serverConfigEntity) {
-                ServerConfig(
-                    id,
-                    ServerConfig.Links(
-                        links.api,
-                        links.accounts,
-                        links.webSocket,
-                        links.blackList,
-                        links.teams,
-                        links.website,
-                        links.title,
-                        links.isOnPremises,
-                        links.apiProxy?.let { ServerConfig.ApiProxy(it.needsAuthentication, it.host, it.port) }
-                    ),
-                    ServerConfig.MetaData(
-                        metaData.federation,
-                        metaData.apiVersion.toCommonApiVersionType(),
-                        metaData.domain
-                    )
-                )
-            }
-
-        val expectedValue: ServerConfig = serverConfigMapper.fromEntity(serverConfigEntity)
-        assertEquals(expectedValue, acuteValue)
+        assertEquals(SERVER_CONFIG_TEST, serverConfigMapper.fromEntity(ENTITY_TEST))
+        assertEquals(SERVER_CONFIG_WITH_PROXY, serverConfigMapper.fromEntity(ENTITY_WITH_PROXY))
     }
 
     @Test
     fun givenAServerConfig_whenMappingToNetworkConfig_thenValuesAreMappedCorrectly() {
-        val serverConfig: ServerConfig = SERVER_CONFIG_TEST
-        val acuteValue: ServerConfigEntity =
-            with(serverConfig) {
-                ServerConfigEntity(
-                    id,
-                    ServerConfigEntity.Links(
-                        links.api,
-                        links.accounts,
-                        links.webSocket,
-                        links.blackList,
-                        links.teams,
-                        links.website,
-                        links.title,
-                        links.isOnPremises,
-                        links.apiProxy?.let {
-                            ServerConfigEntity.ApiProxy(it.needsAuthentication, it.host, it.port)
-                        }
-                    ),
-                    ServerConfigEntity.MetaData(
-                        metaData.federation,
-                        metaData.commonApiVersion.version,
-                        metaData.domain
-                    )
-                )
-            }
-
-        val expectedValue: ServerConfigEntity = serverConfigMapper.toEntity(serverConfig)
-        assertEquals(expectedValue, acuteValue)
+        assertEquals(ENTITY_TEST, serverConfigMapper.toEntity(SERVER_CONFIG_TEST))
+        assertEquals(ENTITY_WITH_PROXY, serverConfigMapper.toEntity(SERVER_CONFIG_WITH_PROXY))
     }
 
     @Test
@@ -177,5 +115,21 @@ class ServerConfigMapperTest {
     private companion object {
         val SERVER_CONFIG_TEST: ServerConfig = newServerConfig(1)
         val ENTITY_TEST: ServerConfigEntity = newServerConfigEntity(1)
+        val SERVER_CONFIG_WITH_PROXY: ServerConfig = SERVER_CONFIG_TEST.run {
+            copy(
+                links = links.copy(
+                    isOnPremises = true,
+                    apiProxy = ServerConfig.ApiProxy(needsAuthentication = true, host = "proxy.example.com", port = 1080)
+                )
+            )
+        }
+        val ENTITY_WITH_PROXY: ServerConfigEntity = ENTITY_TEST.run {
+            copy(
+                links = links.copy(
+                    isOnPremises = true,
+                    apiProxy = ServerConfigEntity.ApiProxy(needsAuthentication = true, host = "proxy.example.com", port = 1080)
+                )
+            )
+        }
     }
 }

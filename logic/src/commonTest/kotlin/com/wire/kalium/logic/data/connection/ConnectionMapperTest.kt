@@ -20,11 +20,10 @@ package com.wire.kalium.logic.data.connection
 
 import com.wire.kalium.logic.data.user.Connection
 import com.wire.kalium.logic.data.user.ConnectionState
-import com.wire.kalium.logic.di.MapperProvider
-import com.wire.kalium.network.api.model.ConversationId
-import com.wire.kalium.network.api.model.UserId
 import com.wire.kalium.network.api.authenticated.connection.ConnectionDTO
 import com.wire.kalium.network.api.authenticated.connection.ConnectionStateDTO
+import com.wire.kalium.network.api.model.ConversationId
+import com.wire.kalium.network.api.model.UserId
 import com.wire.kalium.persistence.dao.ConnectionEntity
 import com.wire.kalium.persistence.dao.ConversationIDEntity
 import com.wire.kalium.persistence.dao.QualifiedIDEntity
@@ -34,81 +33,54 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import com.wire.kalium.logic.data.id.ConversationId as ModelConversationId
 
-
 class ConnectionMapperTest {
+
+    private val mapper = ConnectionMapperImpl()
+
     @Test
-    fun givenAConnectionResponse_whenMappingFromConnectionResponse_thenTheStatusShouldBeCorrect() {
-        // given
-        val (arrangement, mapper) = Arrangement().arrange()
-
-        // when
-        val connectionModel = mapper.fromApiToModel(arrangement.stubConnectionResponse)
-
-        // then
-        assertEquals(ConnectionState.ACCEPTED, connectionModel.status)
+    fun givenAConnectionResponse_whenMappingFromConnectionResponse_thenAllFieldsShouldBeCorrect() {
+        assertEquals(CONNECTION, mapper.fromApiToModel(CONNECTION_RESPONSE))
     }
 
     @Test
-    fun givenAConnectionModel_whenMappingToDao_thenTheStatusShouldBeCorrect() {
-        // given
-        val (arrangement, mapper) = Arrangement().arrange()
-
-        // when
-        val connectionDao = mapper.modelToDao(arrangement.stubConnection)
-
-        // then
-        assertEquals(ConnectionEntity.State.ACCEPTED, connectionDao.status)
+    fun givenAConnectionModel_whenMappingToDao_thenAllFieldsShouldBeCorrect() {
+        assertEquals(CONNECTION_ENTITY, mapper.modelToDao(CONNECTION))
     }
-
 
     @Test
-    fun givenAConnectionEntity_whenMappingToModel_thenTheStatusShouldBeCorrect() {
-        // given
-        val (arrangement, mapper) = Arrangement().arrange()
-
-        // when
-        val connectionEntity = mapper.fromDaoToModel(arrangement.stubConnectionEntity)
-
-        // then
-        assertEquals(ConnectionState.ACCEPTED, connectionEntity.status)
+    fun givenAConnectionEntity_whenMappingToModel_thenAllFieldsShouldBeCorrect() {
+        assertEquals(CONNECTION, mapper.fromDaoToModel(CONNECTION_ENTITY))
     }
 
-    private class Arrangement {
-        val statusMapper = MapperProvider.connectionStatusMapper()
-
-        val mapper = ConnectionMapperImpl(statusMapper)
-
-        val stubConnectionResponse = ConnectionDTO(
-            "someId",
-            "from",
-            Instant.UNIX_FIRST_DATE,
-            ConversationId("someId", "someDomain"),
-            UserId("someId", "someDomain"),
-            ConnectionStateDTO.ACCEPTED,
-            "toId"
+    private companion object {
+        val CONNECTION_RESPONSE = ConnectionDTO(
+            conversationId = "conversationId",
+            from = "from",
+            lastUpdate = Instant.UNIX_FIRST_DATE,
+            qualifiedConversationId = ConversationId("conversationId", "conversationDomain"),
+            qualifiedToId = UserId("toId", "userDomain"),
+            status = ConnectionStateDTO.ACCEPTED,
+            toId = "toId"
         )
 
-        val stubConnection = Connection(
-            "someId",
-            "from",
-            Instant.UNIX_FIRST_DATE,
-            ModelConversationId("someId", "someDomain"),
-            ModelConversationId("someId", "someDomain"),
-            ConnectionState.ACCEPTED,
-            "toId",
-            null
+        val CONNECTION = Connection(
+            conversationId = "conversationId",
+            from = "from",
+            lastUpdate = Instant.UNIX_FIRST_DATE,
+            qualifiedConversationId = ModelConversationId("conversationId", "conversationDomain"),
+            qualifiedToId = ModelConversationId("toId", "userDomain"),
+            status = ConnectionState.ACCEPTED,
+            toId = "toId"
         )
 
-        val stubConnectionEntity = ConnectionEntity(
-            "someId",
-            "from",
-            Instant.UNIX_FIRST_DATE,
-            ConversationIDEntity("someId", "someDomain"),
-            QualifiedIDEntity("someId", "someDomain"),
-            ConnectionEntity.State.ACCEPTED,
-            "toId"
+        val CONNECTION_ENTITY = ConnectionEntity(
+            conversationId = "conversationId",
+            from = "from",
+            lastUpdateDate = Instant.UNIX_FIRST_DATE,
+            qualifiedConversationId = ConversationIDEntity("conversationId", "conversationDomain"),
+            qualifiedToId = QualifiedIDEntity("toId", "userDomain"),
+            status = ConnectionEntity.State.ACCEPTED,
+            toId = "toId"
         )
-
-        fun arrange() = this to mapper
     }
 }

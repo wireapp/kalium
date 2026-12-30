@@ -69,62 +69,44 @@ import dev.mokkery.verifySuspend
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
-import kotlin.time.DurationUnit
-import kotlin.time.toDuration
+import kotlin.time.Duration.Companion.seconds
 
 class FeatureConfigEventReceiverTest {
 
     @Test
-    fun givenFileSharingUpdatedEventWithStatusEnabled_whenProcessingEvent_ThenSetFileSharingStatusToTrue() = runTest {
-        val (arrangement, featureConfigEventReceiver) = Arrangement()
-            .withSettingFileSharingEnabledSuccessful()
-            .withIsFileSharingEnabled(Either.Right(FileSharingStatus(state = FileSharingStatus.Value.Disabled, isStatusChanged = false)))
-            .arrange()
-
-        featureConfigEventReceiver.onEvent(
-            arrangement.transactionContext,
-            event = arrangement.newFileSharingUpdatedEvent(ConfigsStatusModel(Status.ENABLED)),
-            deliveryInfo = TestEvent.liveDeliveryInfo
-        )
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.userConfigRepository.setFileSharingStatus(true, true)
-        }
-    }
+    fun givenFileSharingUpdatedEventWithStatusEnabled_whenProcessingEvent_ThenSetFileSharingStatusToTrue() = testFileSharingUpdate(
+        storedValue = FileSharingStatus.Value.Disabled, newStatus = Status.ENABLED, expectedStatus = true, expectedIsChanged = true
+    )
 
     @Test
-    fun givenFileSharingUpdatedEventWithStatusDisabled_whenProcessingEvent_ThenSetFileSharingStatusToFalse() = runTest {
-        val (arrangement, featureConfigEventReceiver) = Arrangement()
-            .withIsFileSharingEnabled(Either.Right(FileSharingStatus(state = FileSharingStatus.Value.EnabledAll, isStatusChanged = false)))
-            .withSettingFileSharingEnabledSuccessful()
-            .arrange()
-
-        featureConfigEventReceiver.onEvent(
-            arrangement.transactionContext,
-            event = arrangement.newFileSharingUpdatedEvent(ConfigsStatusModel(Status.DISABLED)),
-            deliveryInfo = TestEvent.liveDeliveryInfo
-        )
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.userConfigRepository.setFileSharingStatus(false, true)
-        }
-    }
+    fun givenFileSharingUpdatedEventWithStatusDisabled_whenProcessingEvent_ThenSetFileSharingStatusToFalse() = testFileSharingUpdate(
+        storedValue = FileSharingStatus.Value.EnabledAll, newStatus = Status.DISABLED, expectedStatus = false, expectedIsChanged = true
+    )
 
     @Test
-    fun givenFileSharingUpdatedEvent_whenTheNewValueIsSameAsTHeOneStored_ThenIsChangedIsSetToFalse() = runTest {
+    fun givenFileSharingUpdatedEvent_whenTheNewValueIsSameAsTHeOneStored_ThenIsChangedIsSetToFalse() = testFileSharingUpdate(
+        storedValue = FileSharingStatus.Value.Disabled, newStatus = Status.DISABLED, expectedStatus = false, expectedIsChanged = false
+    )
+
+    private fun testFileSharingUpdate(
+        storedValue: FileSharingStatus.Value,
+        newStatus: Status,
+        expectedStatus: Boolean,
+        expectedIsChanged: Boolean
+    ) = runTest {
         val (arrangement, featureConfigEventReceiver) = Arrangement()
-            .withIsFileSharingEnabled(Either.Right(FileSharingStatus(state = FileSharingStatus.Value.Disabled, isStatusChanged = false)))
             .withSettingFileSharingEnabledSuccessful()
+            .withIsFileSharingEnabled(Either.Right(FileSharingStatus(state = storedValue, isStatusChanged = false)))
             .arrange()
 
         featureConfigEventReceiver.onEvent(
             arrangement.transactionContext,
-            event = arrangement.newFileSharingUpdatedEvent(ConfigsStatusModel(Status.DISABLED)),
+            event = arrangement.newFileSharingUpdatedEvent(ConfigsStatusModel(newStatus)),
             deliveryInfo = TestEvent.liveDeliveryInfo
         )
 
         verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.userConfigRepository.setFileSharingStatus(false, false)
+            arrangement.userConfigRepository.setFileSharingStatus(expectedStatus, expectedIsChanged)
         }
     }
 
@@ -169,136 +151,62 @@ class FeatureConfigEventReceiverTest {
     }
 
     @Test
-    fun givenNewTeamSettingsSelfDeletingDisablingEvent_whenProcessingEvent_ThenDisableFeatureOnUserConfigRepository() = runTest {
-        val currentSelfDeletingMessagesStatus = TeamSettingsSelfDeletionStatus(
-            enforcedSelfDeletionTimer = TeamSelfDeleteTimer.Enabled,
-            hasFeatureChanged = false
-        )
-        val newSelfDeletingEventModel = SelfDeletingMessagesModel(
-            SelfDeletingMessagesConfigModel(
-                enforcedTimeoutSeconds = null
-            ), Status.DISABLED
-        )
-        val (arrangement, featureConfigEventReceiver) = Arrangement()
-            .withSelfDeletingMessages(currentSelfDeletingMessagesStatus)
-            .arrange()
-
-        featureConfigEventReceiver.onEvent(
-            arrangement.transactionContext,
-            arrangement.newSelfDeletingMessagesUpdatedEvent(newSelfDeletingEventModel),
-            TestEvent.liveDeliveryInfo
-        )
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.userConfigRepository.setTeamSettingsSelfDeletionStatus(matches {
-                it.hasFeatureChanged == true && it.enforcedSelfDeletionTimer is TeamSelfDeleteTimer.Disabled
-            })
-        }
-    }
+    fun givenNewTeamSettingsSelfDeletingDisablingEvent_whenProcessingEvent_ThenDisableFeatureOnUserConfigRepository() =
+        testSelfDeletingMessagesUpdate(
+            configure = { withStoredSelfDeletionTimer(TeamSelfDeleteTimer.Enabled) },
+            newConfig = SelfDeletingMessagesModel(SelfDeletingMessagesConfigModel(enforcedTimeoutSeconds = null), Status.DISABLED)
+        ) { it.hasFeatureChanged == true && it.enforcedSelfDeletionTimer is TeamSelfDeleteTimer.Disabled }
 
     @Test
     fun givenNewSelfDeletingMessagesEnablingEventWithNoEnforcedTimeout_whenProcessingEvent_ThenEnableFeatureOnUserConfigRepository() =
-        runTest {
-            val currentSelfDeletingMessagesStatus = TeamSettingsSelfDeletionStatus(
-                enforcedSelfDeletionTimer = TeamSelfDeleteTimer.Enabled,
-                hasFeatureChanged = false
-            )
-            val newSelfDeletingEventModel = SelfDeletingMessagesModel(
-                SelfDeletingMessagesConfigModel(enforcedTimeoutSeconds = 0), Status.ENABLED
-            )
-            val (arrangement, featureConfigEventReceiver) = Arrangement()
-                .withSelfDeletingMessages(currentSelfDeletingMessagesStatus)
-                .arrange()
-
-            featureConfigEventReceiver.onEvent(
-                arrangement.transactionContext,
-                arrangement.newSelfDeletingMessagesUpdatedEvent(newSelfDeletingEventModel),
-                TestEvent.liveDeliveryInfo
-            )
-
-            verifySuspend(VerifyMode.exactly(1)) {
-                arrangement.userConfigRepository.setTeamSettingsSelfDeletionStatus(matches {
-                    it.hasFeatureChanged == false && it.enforcedSelfDeletionTimer is TeamSelfDeleteTimer.Enabled
-                })
-            }
-        }
+        testSelfDeletingMessagesUpdate(
+            configure = { withStoredSelfDeletionTimer(TeamSelfDeleteTimer.Enabled) },
+            newConfig = SelfDeletingMessagesModel(SelfDeletingMessagesConfigModel(enforcedTimeoutSeconds = 0), Status.ENABLED)
+        ) { it.hasFeatureChanged == false && it.enforcedSelfDeletionTimer is TeamSelfDeleteTimer.Enabled }
 
     @Test
     fun givenNewSelfDeletingMessagesEnablingEventWithEnforcedTimeout_whenProcessingEvent_ThenEnableFeatureOnUserConfigRepository() =
-        runTest {
-            val newEnforcedDuration = 3600.toDuration(DurationUnit.SECONDS)
-            val currentSelfDeletingMessagesStatus = TeamSettingsSelfDeletionStatus(
-                enforcedSelfDeletionTimer = TeamSelfDeleteTimer.Disabled,
-                hasFeatureChanged = false
-            )
-            val newSelfDeletingEventModel = SelfDeletingMessagesModel(
-                SelfDeletingMessagesConfigModel(enforcedTimeoutSeconds = newEnforcedDuration.inWholeSeconds), Status.ENABLED
-            )
-            val (arrangement, featureConfigEventReceiver) = Arrangement()
-                .withSelfDeletingMessages(currentSelfDeletingMessagesStatus)
-                .arrange()
-
-            featureConfigEventReceiver.onEvent(
-                arrangement.transactionContext,
-                arrangement.newSelfDeletingMessagesUpdatedEvent(newSelfDeletingEventModel),
-                TestEvent.liveDeliveryInfo
-            )
-
-            verifySuspend(VerifyMode.exactly(1)) {
-                arrangement.userConfigRepository.setTeamSettingsSelfDeletionStatus(matches {
-                    it.hasFeatureChanged == true && it.enforcedSelfDeletionTimer is TeamSelfDeleteTimer.Enforced
-                            && (it.enforcedSelfDeletionTimer as TeamSelfDeleteTimer.Enforced).enforcedDuration == newEnforcedDuration
-                })
-            }
+        testSelfDeletingMessagesUpdate(
+            configure = { withStoredSelfDeletionTimer(TeamSelfDeleteTimer.Disabled) },
+            newConfig = SelfDeletingMessagesModel(SelfDeletingMessagesConfigModel(enforcedTimeoutSeconds = 3600), Status.ENABLED)
+        ) {
+            it.hasFeatureChanged == true &&
+                    (it.enforcedSelfDeletionTimer as? TeamSelfDeleteTimer.Enforced)?.enforcedDuration == 3600.seconds
         }
 
     @Test
     fun givenErrorWhenGettingStoredTeamSettingsSelfDeletionAndEnablingFeature_whenProcessingEvent_ThenEnableFeatureOnRepository() =
-        runTest {
-            val newEnforcedTimeoutSeconds = 3600L
-            val newSelfDeletingEventModel = SelfDeletingMessagesModel(
-                SelfDeletingMessagesConfigModel(enforcedTimeoutSeconds = newEnforcedTimeoutSeconds), Status.ENABLED
-            )
-            val (arrangement, featureConfigEventReceiver) = Arrangement()
-                .withStoredTeamSettingsSelfDeletionStatusError()
-                .arrange()
-
-            featureConfigEventReceiver.onEvent(
-                arrangement.transactionContext,
-                arrangement.newSelfDeletingMessagesUpdatedEvent(newSelfDeletingEventModel),
-                TestEvent.liveDeliveryInfo
-            )
-
-            verifySuspend(VerifyMode.exactly(1)) {
-                arrangement.userConfigRepository.setTeamSettingsSelfDeletionStatus(matches {
-                    it.hasFeatureChanged == false && it.enforcedSelfDeletionTimer !is TeamSelfDeleteTimer.Disabled
-                })
-            }
-        }
+        testSelfDeletingMessagesUpdate(
+            configure = { withStoredTeamSettingsSelfDeletionStatusError() },
+            newConfig = SelfDeletingMessagesModel(SelfDeletingMessagesConfigModel(enforcedTimeoutSeconds = 3600), Status.ENABLED)
+        ) { it.hasFeatureChanged == false && it.enforcedSelfDeletionTimer !is TeamSelfDeleteTimer.Disabled }
 
     @Test
     fun givenErrorWhenGettingStoredTeamSettingsSelfDeletionStatusAndDisablingFeature_whenProcessingEvent_ThenDisableFeatureOnRepository() =
-        runTest {
-            val newEnforcedTimeoutSeconds = 0L
-            val newSelfDeletingEventModel = SelfDeletingMessagesModel(
-                SelfDeletingMessagesConfigModel(enforcedTimeoutSeconds = newEnforcedTimeoutSeconds), Status.DISABLED
-            )
-            val (arrangement, featureConfigEventReceiver) = Arrangement()
-                .withStoredTeamSettingsSelfDeletionStatusError()
-                .arrange()
+        testSelfDeletingMessagesUpdate(
+            configure = { withStoredTeamSettingsSelfDeletionStatusError() },
+            newConfig = SelfDeletingMessagesModel(SelfDeletingMessagesConfigModel(enforcedTimeoutSeconds = 0), Status.DISABLED)
+        ) { it.hasFeatureChanged == false && it.enforcedSelfDeletionTimer is TeamSelfDeleteTimer.Disabled }
 
-            featureConfigEventReceiver.onEvent(
-                arrangement.transactionContext,
-                arrangement.newSelfDeletingMessagesUpdatedEvent(newSelfDeletingEventModel),
-                TestEvent.liveDeliveryInfo
-            )
+    private fun testSelfDeletingMessagesUpdate(
+        configure: suspend Arrangement.() -> Arrangement,
+        newConfig: SelfDeletingMessagesModel,
+        isExpectedStatus: (TeamSettingsSelfDeletionStatus) -> Boolean
+    ) = runTest {
+        val (arrangement, featureConfigEventReceiver) = Arrangement()
+            .configure()
+            .arrange()
 
-            verifySuspend(VerifyMode.exactly(1)) {
-                arrangement.userConfigRepository.setTeamSettingsSelfDeletionStatus(matches {
-                    it.hasFeatureChanged == false && it.enforcedSelfDeletionTimer is TeamSelfDeleteTimer.Disabled
-                })
-            }
+        featureConfigEventReceiver.onEvent(
+            arrangement.transactionContext,
+            arrangement.newSelfDeletingMessagesUpdatedEvent(newConfig),
+            TestEvent.liveDeliveryInfo
+        )
+
+        verifySuspend(VerifyMode.exactly(1)) {
+            arrangement.userConfigRepository.setTeamSettingsSelfDeletionStatus(matches { isExpectedStatus(it) })
         }
+    }
 
     @Test
     fun givenSelfDeletingFlagDisabledInKaliumConfigs_whenProcessingEnablingEvent_ThenItDisablesFeatureOnUserConfigRepository() = runTest {
@@ -468,10 +376,10 @@ class FeatureConfigEventReceiverTest {
             } returns result
         }
 
-        suspend fun withSelfDeletingMessages(currentSelfDeletingMessagesStatus: TeamSettingsSelfDeletionStatus) = apply {
+        suspend fun withStoredSelfDeletionTimer(timer: TeamSelfDeleteTimer) = apply {
             everySuspend {
                 userConfigRepository.getTeamSettingsSelfDeletionStatus()
-            } returns Either.Right(currentSelfDeletingMessagesStatus)
+            } returns Either.Right(TeamSettingsSelfDeletionStatus(hasFeatureChanged = false, enforcedSelfDeletionTimer = timer))
             everySuspend {
                 userConfigRepository.setTeamSettingsSelfDeletionStatus(any())
             } returns Either.Right(Unit)

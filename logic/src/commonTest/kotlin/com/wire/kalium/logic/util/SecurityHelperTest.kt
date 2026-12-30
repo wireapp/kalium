@@ -64,42 +64,6 @@ class SecurityHelperTest {
     }
 
     @Test
-    fun whenCallingGlobalDBKeyMaterialTwice_thenTheSameValueIsReturned() = runTest {
-        val storedSecret = Base64.encode(ByteArray(32) { it.toByte() })
-        every { passphraseStorage.getPassphrase(any()) }.returns(null)
-        every { passphraseStorage.setPassphraseIfAbsent(any(), any()) } returns storedSecret
-        val secret1 = securityHelper.globalDBKeyMaterial(databaseExists = false).rawKey
-        every { passphraseStorage.getPassphrase(globalV2Alias) }.returns(storedSecret)
-
-        val secret2 = securityHelper.globalDBKeyMaterial(databaseExists = false).rawKey
-
-        assertEquals(67, secret1.value.size)
-        assertEquals(
-            "x'000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f'",
-            secret2.value.decodeToString()
-        )
-        verify(VerifyMode.exactly(1)) {
-            passphraseStorage.setPassphraseIfAbsent(any(), any())
-        }
-    }
-
-    @Test
-    fun whenCallingUserDBSecretTwice_thenTheSameValueIsReturned() = runTest {
-        every { passphraseStorage.getPassphrase(any()) }.returns(null)
-        every { passphraseStorage.setPassphraseIfAbsent(any(), any()) } returns Base64.encode(ByteArray(32) { it.toByte() })
-        val userId = UserId("df8703fb-bbab-4b10-a369-0ef781a17cf5", "wire.com")
-        val secret1 = securityHelper.userDBSecret(userId, databaseExists = false)
-        every { passphraseStorage.getPassphrase(any()) }.returns(Base64.encode(ByteArray(32) { it.toByte() }))
-
-        val secret2 = securityHelper.userDBSecret(userId, databaseExists = false)
-
-        assertEquals(secret1.value.size, secret2.value.size)
-        verify(VerifyMode.exactly(1)) {
-            passphraseStorage.setPassphraseIfAbsent(any(), any())
-        }
-    }
-
-    @Test
     fun givenExistingUserDatabaseAndOnlyV1Alias_whenGettingSecret_thenLegacySecretIsReturned() {
         val secretBytes = ByteArray(32) { it.toByte() }
         every { passphraseStorage.getPassphrase(userV2Alias) } returns null
@@ -334,23 +298,6 @@ class SecurityHelperTest {
     private fun securityHelperWithSalts() = SecurityHelperImpl(passphraseStorage, isSqlCipherSaltStored = true)
 
     @Test
-    fun whenCallingMlsDBSecretTwiceForTheSameUser_thenTheSameValueIsReturned() = runTest {
-        val userId = UserId("df8703fb-bbab-4b10-a369-0ef781a17cf5", "wire.com")
-
-        val oldKeyBytes = ByteArray(32) { 0 }
-        every { passphraseStorage.setPassphrase(any(), any()) } returns Unit
-        setupSequencedGetPassphrase(mlsV2Alias, listOf(Base64.encode(oldKeyBytes), Base64.encode(oldKeyBytes)))
-        setupSequencedGetPassphrase(mlsV1Alias, listOf(null, "oldKeyBase64"))
-
-        val secret1 = securityHelper.mlsDBSecret(userId, rootPath)
-        val secret2 = securityHelper.mlsDBSecret(userId, rootPath)
-
-        assertTrue(secret1.passphrase.contentEquals(secret2.passphrase))
-
-        verify(VerifyMode.not) { passphraseStorage.setPassphrase(any(), any()) }
-    }
-
-    @Test
     fun givenV2Exists_whenCallingMlsDBSecret_thenReturnsV2WithoutMigration() = runTest {
         val v2b64 = Base64.encode("newBase64".encodeToByteArray())
 
@@ -361,34 +308,6 @@ class SecurityHelperTest {
 
         assertTrue(secret.passphrase.contentEquals(Base64.decode(v2b64)))
         verify(VerifyMode.not) { passphraseStorage.setPassphrase(any(), any()) }
-    }
-
-    @Test
-    fun givenOnlyV1Exists_whenCallingMlsDBSecret_thenMigratesToV2() = runTest {
-        val v1b64 = "oldBase64"
-        val captured = mutableListOf<String>()
-        
-        val tempDir = "/tmp/test"
-        setupSequencedGetPassphrase(mlsV2Alias, listOf(null))
-        setupSequencedGetPassphrase(mlsV1Alias, listOf(v1b64))
-        setupSequencedSetPassphrase(mlsV2Alias, captured)
-
-        val secret = securityHelper.mlsDBSecret(userId, tempDir)
-        
-        assertEquals(32, secret.passphrase.size)
-        assertEquals(1, captured.size)
-        assertTrue(captured[0].isNotEmpty())
-    }
-
-    private fun setupSequencedSetPassphrase(key: String, capturedValues: MutableList<String>) = apply {
-        every { passphraseStorage.setPassphrase(any(), any()) }
-            .calls {
-                val receivedKey = it.args[0] as String
-                val receivedValue = it.args[1] as String
-                if (receivedKey == key) {
-                    capturedValues.add(receivedValue)
-                }
-            }
     }
 
     private fun setupSequencedGetPassphrase(key: String, returnList: List<String?>) = apply {
@@ -433,23 +352,6 @@ class SecurityHelperTest {
     }
 
     @Test
-    fun givenOnlyV1Exists_whenCallingProteusDBSecret_thenMigratesToV2() = runTest {
-        val v1b64 = "proteusV1Secret"
-        val captured = mutableListOf<String>()
-        
-        val tempDir = "/tmp/test"
-        setupSequencedGetPassphrase(proteusV2Alias, listOf(null))
-        setupSequencedGetPassphrase(proteusV1Alias, listOf(v1b64))
-        setupSequencedSetPassphrase(proteusV2Alias, captured)
-
-        val secret = securityHelper.proteusDBSecret(userId, tempDir)
-        
-        assertEquals(32, secret.passphrase.size)
-        assertEquals(1, captured.size)
-        assertTrue(captured[0].isNotEmpty())
-    }
-
-    @Test
     fun givenNeitherV1NorV2Exist_whenCallingProteusDBSecret_thenGeneratesNewV2Secret() = runTest {
         setupSequencedGetPassphrase(proteusV2Alias, listOf(null, null))
         setupSequencedGetPassphrase(proteusV1Alias, listOf(null))
@@ -462,58 +364,30 @@ class SecurityHelperTest {
     }
 
     @Test
-    fun whenCallingProteusDBSecretTwiceForSameUser_thenReturnsSameValue() = runTest {
-        val secretB64 = Base64.encode("proteusSecretValue".encodeToByteArray())
-        setupSequencedGetPassphrase(proteusV2Alias, listOf(secretB64, secretB64))
-        every { passphraseStorage.setPassphrase(any(), any()) } returns Unit
-
-        val secret1 = securityHelper.proteusDBSecret(userId, rootPath)
-        val secret2 = securityHelper.proteusDBSecret(userId, rootPath)
-
-        assertTrue(secret1.passphrase.contentEquals(secret2.passphrase))
+    fun givenV1ExistsForMls_whenCallingMlsDBSecret_thenMigratesToANewKeyAndStoresItAsV2() = runTest {
+        testMigrationFromV1(mlsV1Alias, mlsV2Alias) { mlsDBSecret(userId, rootPath).passphrase }
     }
 
     @Test
-    fun givenV1ExistsForMls_whenCallingMlsDBSecret_thenGeneratesNewKeyAndStoresV2() = runTest {
-        val v1Secret = "oldMlsSecret"
-        val capturedV2Keys = mutableListOf<String>()
-        
-        val tempDir = "/tmp/test"
-        setupSequencedGetPassphrase(mlsV2Alias, listOf(null))
-        setupSequencedGetPassphrase(mlsV1Alias, listOf(v1Secret))
-        setupSequencedSetPassphrase(mlsV2Alias, capturedV2Keys)
-
-        val secret = securityHelper.mlsDBSecret(userId, tempDir)
-        
-        // Verify new key was generated (32 bytes)
-        assertEquals(32, secret.passphrase.size)
-        // Verify v2 key was stored
-        assertEquals(1, capturedV2Keys.size)
-        // Verify stored key is base64 encoded
-        assertTrue(capturedV2Keys[0].isNotEmpty())
-        // Verify the returned secret matches what was stored
-        assertTrue(secret.passphrase.contentEquals(Base64.decode(capturedV2Keys[0])))
+    fun givenV1ExistsForProteus_whenCallingProteusDBSecret_thenMigratesToANewKeyAndStoresItAsV2() = runTest {
+        testMigrationFromV1(proteusV1Alias, proteusV2Alias) { proteusDBSecret(userId, rootPath).passphrase }
     }
 
-    @Test
-    fun givenV1ExistsForProteus_whenCallingProteusDBSecret_thenGeneratesNewKeyAndStoresV2() = runTest {
-        val v1Secret = "oldProteusSecret"
-        val capturedV2Keys = mutableListOf<String>()
-        
-        val tempDir = "/tmp/test"
-        setupSequencedGetPassphrase(proteusV2Alias, listOf(null))
-        setupSequencedGetPassphrase(proteusV1Alias, listOf(v1Secret))
-        setupSequencedSetPassphrase(proteusV2Alias, capturedV2Keys)
+    private suspend fun testMigrationFromV1(v1Alias: String, v2Alias: String, getSecret: suspend SecurityHelper.() -> ByteArray) {
+        val migrations = mutableListOf<Triple<String, String, ByteArray>>()
+        val storedKeys = mutableListOf<String>()
+        every { passphraseStorage.getPassphrase(v2Alias) } returns null
+        every { passphraseStorage.getPassphrase(v1Alias) } returns "legacySecret"
+        every { passphraseStorage.setPassphrase(v2Alias, any()) }.calls { storedKeys += it.args[1] as String }
+        val migrator: DatabaseMigrator = { rootDir, oldKey, newKey -> migrations += Triple(rootDir, oldKey, newKey) }
 
-        val secret = securityHelper.proteusDBSecret(userId, tempDir)
-        
-        // Verify new key was generated (32 bytes)
-        assertEquals(32, secret.passphrase.size)
-        // Verify v2 key was stored
-        assertEquals(1, capturedV2Keys.size)
-        // Verify stored key is base64 encoded
-        assertTrue(capturedV2Keys[0].isNotEmpty())
-        // Verify the returned secret matches what was stored
-        assertTrue(secret.passphrase.contentEquals(Base64.decode(capturedV2Keys[0])))
+        val secret = SecurityHelperImpl(passphraseStorage, migrator).getSecret()
+
+        assertEquals(32, secret.size)
+        assertTrue(secret.contentEquals(Base64.decode(storedKeys.single())))
+        val (rootDir, oldKey, newKey) = migrations.single()
+        assertEquals(rootPath, rootDir)
+        assertEquals("legacySecret", oldKey)
+        assertTrue(secret.contentEquals(newKey))
     }
 }

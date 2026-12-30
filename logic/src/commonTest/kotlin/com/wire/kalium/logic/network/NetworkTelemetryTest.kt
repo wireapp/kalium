@@ -17,10 +17,9 @@
  */
 package com.wire.kalium.logic.network
 
-import co.touchlab.kermit.LogWriter
 import co.touchlab.kermit.Severity
-import com.wire.kalium.logger.KaliumLogLevel
-import com.wire.kalium.logger.KaliumLogger
+import com.wire.kalium.logic.sync.RecordingLogWriter
+import com.wire.kalium.logic.sync.recordingLogger
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
@@ -30,13 +29,7 @@ class NetworkTelemetryTest {
     @Test
     fun givenNetworkTelemetry_whenLogging_thenShouldWriteStableStructuredFields() {
         val writer = RecordingLogWriter()
-        val logger = KaliumLogger(
-            config = KaliumLogger.Config(
-                initialLevel = KaliumLogLevel.DEBUG,
-                initialLogWriterList = listOf(writer),
-            ),
-            tag = "NetworkTelemetryTest",
-        )
+        val logger = recordingLogger(writer, tag = "NetworkTelemetryTest")
 
         logger.logNetworkTelemetry(
             event = NetworkTelemetryEvent.NETWORK_AVAILABLE,
@@ -54,17 +47,4 @@ class NetworkTelemetryTest {
         assertContains(entry.message, "\"component\":\"NETWORK_OBSERVER\"")
         assertContains(entry.message, "\"networkId\":\"network-id\"")
     }
-
-    private class RecordingLogWriter : LogWriter() {
-        val entries = mutableListOf<Entry>()
-
-        override fun log(severity: Severity, message: String, tag: String, throwable: Throwable?) {
-            entries += Entry(severity, message)
-        }
-    }
-
-    private data class Entry(
-        val severity: Severity,
-        val message: String,
-    )
 }

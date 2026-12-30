@@ -7,11 +7,7 @@ package com.wire.kalium.logic.feature.meeting
 
 import com.wire.kalium.common.error.StorageFailure
 import com.wire.kalium.common.functional.Either
-import com.wire.kalium.logic.data.id.ConversationId
-import com.wire.kalium.logic.data.id.MeetingId
-import com.wire.kalium.logic.data.meeting.Meeting
 import com.wire.kalium.logic.data.meeting.MeetingRepository
-import com.wire.kalium.logic.data.user.UserId
 import dev.mokkery.answering.returns
 import dev.mokkery.everySuspend
 import dev.mokkery.mock
@@ -20,7 +16,6 @@ import dev.mokkery.verifySuspend
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.time.Instant
 
 class RotateMeetingLinkUseCaseTest {
     @Test
@@ -47,17 +42,6 @@ class RotateMeetingLinkUseCaseTest {
     }
 
     private companion object {
-        val MEETING = Meeting(
-            meetingId = MeetingId("meeting", "wire.test"),
-            conversationId = ConversationId("conversation", "wire.test"),
-            creatorId = UserId("creator", "wire.test"),
-            title = "Meeting",
-            startTime = Instant.parse("2026-11-16T10:00:00Z"),
-            endTime = Instant.parse("2026-11-16T11:00:00Z"),
-            tzid = "Europe/Warsaw",
-            recurrence = null,
-            link = "https://wire.test/new-link",
-            hasPassword = true,
-        )
+        val MEETING = TestMeeting.MEETING.copy(link = "https://wire.test/new-link", hasPassword = true)
     }
 }

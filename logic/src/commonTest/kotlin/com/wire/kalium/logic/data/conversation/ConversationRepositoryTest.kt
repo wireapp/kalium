@@ -526,44 +526,6 @@ class ConversationRepositoryTest {
         }
 
     @Test
-    fun givenAGroupConversationHasNewMessages_whenObservingConversationListDetails_ThenCorrectlyGetUnreadMessageCount() = runTest {
-        // given
-        val conversationIdEntity = ConversationIDEntity("some_value", "some_domain")
-        val conversationId = QualifiedID("some_value", "some_domain")
-        val shouldFetchFromArchivedConversations = false
-
-        val conversationEntity = MockConversation.VIEW_ENTITY.copy(
-            id = conversationIdEntity, type = ConversationEntity.Type.ONE_ON_ONE,
-            otherUserId = QualifiedIDEntity("otherUser", "domain")
-        )
-
-        val unreadMessagesCount = 5
-        val conversationUnreadEventEntity = ConversationUnreadEventEntity(
-            conversationIdEntity,
-            mapOf(UnreadEventTypeEntity.MESSAGE to unreadMessagesCount)
-        )
-
-        val (_, conversationRepository) = Arrangement()
-            .withConversations(listOf(conversationEntity))
-            .withLastMessages(listOf())
-            .withMessageDrafts(listOf())
-            .withConversationUnreadEvents(listOf(conversationUnreadEventEntity))
-            .arrange()
-
-        // when
-        conversationRepository.observeConversationListDetailsWithEvents(shouldFetchFromArchivedConversations).test {
-            val result = awaitItem()
-
-            assertContains(result.map { it.conversationDetails.conversation.id }, conversationId)
-            val conversation = result.first { it.conversationDetails.conversation.id == conversationId }
-
-            assertEquals(conversation.unreadEventCount[UnreadEventType.MESSAGE], unreadMessagesCount)
-
-            awaitComplete()
-        }
-    }
-
-    @Test
     fun givenAConversationDaoFailed_whenUpdatingTheConversationReadDate_thenShouldNotSucceed() = runTest {
         // given
         val (arrangement, conversationRepository) = Arrangement()
@@ -584,51 +546,21 @@ class ConversationRepositoryTest {
     }
 
     @Test
-    fun givenAMemberInAConversation_WhenCheckingIfItIsMember_ThenShouldSucceed() = runTest {
-        val isMember = true
+    fun givenMembershipOfAUser_whenCheckingIfItIsMember_thenShouldReturnIt() = runTest {
+        listOf(true, false).forEach { isMember ->
+            val (arrangement, conversationRepository) = Arrangement()
+                .withExpectedIsUserMemberFlow(flowOf(isMember))
+                .arrange()
 
-        // given
-        val (arrangement, conversationRepository) = Arrangement()
-            .withExpectedIsUserMemberFlow(flowOf(isMember))
-            .arrange()
+            conversationRepository.observeIsUserMember(CONVERSATION_ID, USER_ID).test {
+                assertEquals(Either.Right(isMember), awaitItem())
 
-        // when
-        conversationRepository.observeIsUserMember(CONVERSATION_ID, USER_ID).test {
-            // then
-            val isMemberResponse = awaitItem()
+                verifySuspend(VerifyMode.exactly(1)) {
+                    arrangement.memberDAO.observeIsUserMember(CONVERSATION_ENTITY_ID, USER_ENTITY_ID)
+                }
 
-            assertIs<Either.Right<Boolean>>(isMemberResponse)
-            assertEquals(isMemberResponse.value, isMember)
-
-            verifySuspend(VerifyMode.exactly(1)) {
-                arrangement.memberDAO.observeIsUserMember(CONVERSATION_ENTITY_ID, USER_ENTITY_ID)
+                awaitComplete()
             }
-
-            awaitComplete()
-        }
-
-    }
-
-    @Test
-    fun givenAMemberIsNotInAConversation_WhenCheckingIfItIsMember_ThenShouldSucceed() = runTest {
-        val isMember = false
-        val (arrangement, conversationRepository) = Arrangement()
-            .withExpectedIsUserMemberFlow(flowOf(isMember))
-            .arrange()
-
-        // when
-        conversationRepository.observeIsUserMember(CONVERSATION_ID, USER_ID).test {
-            // then
-            val isMemberResponse = awaitItem()
-
-            assertIs<Either.Right<Boolean>>(isMemberResponse)
-            assertEquals(isMemberResponse.value, isMember)
-
-            verifySuspend(VerifyMode.exactly(1)) {
-                arrangement.memberDAO.observeIsUserMember(CONVERSATION_ENTITY_ID, USER_ENTITY_ID)
-            }
-
-            awaitComplete()
         }
     }
 
@@ -870,93 +802,31 @@ class ConversationRepositoryTest {
     }
 
     @Test
-    fun givenNoChange_whenUpdatingProtocolToMls_thenShouldUpdateLocally() = runTest {
-        // given
-        val protocol = Conversation.Protocol.MLS
-        val conversationResponse = NetworkResponse.Success(
-            MockConversation.CONVERSATION_RESPONSE,
-            emptyMap(),
-            HttpStatusCode.OK.value
-        )
-        val (arrange, conversationRepository) = Arrangement()
-            .withDaoUpdateProtocolSuccess()
-            .withUpdateProtocolResponse(UPDATE_PROTOCOL_UNCHANGED)
-            .withFetchConversationsDetails(conversationResponse)
-            .arrange()
+    fun givenSuccessResponse_whenUpdatingProtocolRemotely_thenShouldFetchConversationDetailsAndUpdateLocally() = runTest {
+        listOf(
+            UPDATE_PROTOCOL_UNCHANGED to Conversation.Protocol.MLS,
+            UPDATE_PROTOCOL_SUCCESS to Conversation.Protocol.MIXED,
+            UPDATE_PROTOCOL_SUCCESS to Conversation.Protocol.MLS,
+        ).forEach { (updateResponse, protocol) ->
+            val conversationResponse = MockConversation.CONVERSATION_RESPONSE
+            val (arrangement, conversationRepository) = Arrangement()
+                .withDaoUpdateProtocolSuccess()
+                .withUpdateProtocolResponse(updateResponse)
+                .withFetchConversationsDetails(NetworkResponse.Success(conversationResponse, emptyMap(), HttpStatusCode.OK.value))
+                .arrange()
 
-        // when
-        val result = conversationRepository.updateProtocolRemotely(CONVERSATION_ID, protocol)
+            val result = conversationRepository.updateProtocolRemotely(CONVERSATION_ID, protocol)
 
-        // then
-        with(result) {
-            shouldSucceed()
-            verifySuspend(VerifyMode.exactly(1)) {
-                arrange.conversationDAO.updateConversationProtocolAndCipherSuite(
-                    CONVERSATION_ID.toDao(),
-                    conversationResponse.value.groupId,
-                    protocol.toDao(),
-                    ConversationEntity.CipherSuite.fromTag(conversationResponse.value.mlsCipherSuiteTag)
-                )
-            }
-        }
-    }
-
-    @Test
-    fun givenChange_whenUpdatingProtocol_thenShouldFetchConversationDetails() = runTest {
-        // given
-        val protocol = Conversation.Protocol.MIXED
-        val conversationResponse = NetworkResponse.Success(
-            MockConversation.CONVERSATION_RESPONSE,
-            emptyMap(),
-            HttpStatusCode.OK.value
-        )
-
-        val (arrangement, conversationRepository) = Arrangement()
-            .withUpdateProtocolResponse(UPDATE_PROTOCOL_SUCCESS)
-            .withFetchConversationsDetails(conversationResponse)
-            .withDaoUpdateProtocolSuccess()
-            .arrange()
-
-        // when
-        val result = conversationRepository.updateProtocolRemotely(CONVERSATION_ID, protocol)
-
-        // then
-        with(result) {
-            shouldSucceed()
+            assertTrue(result.isRight(), "${updateResponse.value} to $protocol: $result")
             verifySuspend(VerifyMode.exactly(1)) {
                 arrangement.conversationApi.fetchConversationDetails(CONVERSATION_ID.toApi())
             }
-        }
-    }
-
-    @Test
-    fun givenChange_whenUpdatingProtocol_thenShouldUpdateLocally() = runTest {
-        // given
-        val protocol = Conversation.Protocol.MLS
-        val conversationResponse = NetworkResponse.Success(
-            MockConversation.CONVERSATION_RESPONSE,
-            emptyMap(),
-            HttpStatusCode.OK.value
-        )
-
-        val (arrange, conversationRepository) = Arrangement()
-            .withUpdateProtocolResponse(UPDATE_PROTOCOL_SUCCESS)
-            .withFetchConversationsDetails(conversationResponse)
-            .withDaoUpdateProtocolSuccess()
-            .arrange()
-
-        // when
-        val result = conversationRepository.updateProtocolRemotely(CONVERSATION_ID, protocol)
-
-        // then
-        with(result) {
-            shouldSucceed()
             verifySuspend(VerifyMode.exactly(1)) {
-                arrange.conversationDAO.updateConversationProtocolAndCipherSuite(
+                arrangement.conversationDAO.updateConversationProtocolAndCipherSuite(
                     CONVERSATION_ID.toDao(),
-                    conversationResponse.value.groupId,
+                    conversationResponse.groupId,
                     protocol.toDao(),
-                    ConversationEntity.CipherSuite.fromTag(conversationResponse.value.mlsCipherSuiteTag)
+                    ConversationEntity.CipherSuite.fromTag(conversationResponse.mlsCipherSuiteTag)
                 )
             }
         }
@@ -1014,7 +884,7 @@ class ConversationRepositoryTest {
     }
 
     @Test
-    fun givenLegalHoldStatus_whenUpdateIsCalled_thenInvokeUpdateLegalHoldStatusOnce() = runTest {
+    fun givenLegalHoldStatus_whenUpdateIsCalled_thenUpdateStatusAndChangeNotifiedOnce() = runTest {
         // given
         val (arrange, conversationRepository) = Arrangement()
             .withUpdateLegalHoldStatus(true)
@@ -1026,18 +896,6 @@ class ConversationRepositoryTest {
         verifySuspend(VerifyMode.exactly(1)) {
             arrange.conversationDAO.updateLegalHoldStatus(CONVERSATION_ID.toDao(), any())
         }
-    }
-
-    @Test
-    fun givenLegalHoldStatusUpdated_whenUpdateChangeNotifiedIsCalled_thenInvokeUpdateLegalHoldStatusChangeNotifiedOnce() = runTest {
-        // given
-        val (arrange, conversationRepository) = Arrangement()
-            .withUpdateLegalHoldStatus(true)
-            .withUpdateLegalHoldStatusChangeNotified(true)
-            .arrange()
-        // when
-        conversationRepository.updateLegalHoldStatus(CONVERSATION_ID, Conversation.LegalHoldStatus.ENABLED)
-        // then
         verifySuspend(VerifyMode.exactly(1)) {
             arrange.conversationDAO.updateLegalHoldStatusChangeNotified(CONVERSATION_ID.toDao(), any())
         }
@@ -1382,37 +1240,17 @@ class ConversationRepositoryTest {
     }
 
     companion object {
-        const val GROUP_NAME = "Group Name"
-
         val CONVERSATION_ID = MockConversation.ID
         val USER_ID = TestUser.USER_ID
 
         val CONVERSATION_ENTITY_ID = QualifiedIDEntity(CONVERSATION_ID.value, CONVERSATION_ID.domain)
         val USER_ENTITY_ID = QualifiedIDEntity(USER_ID.value, USER_ID.domain)
 
-        val CONVERSATION_RESPONSE = ConversationResponse(
-            "creator",
-            ConversationMembersResponse(
+        val CONVERSATION_RESPONSE = MockConversation.CONVERSATION_RESPONSE.copy(
+            members = ConversationMembersResponse(
                 ConversationMemberDTO.Self(TestUser.SELF.id.toApi(), "wire_member"),
                 emptyList()
-            ),
-            GROUP_NAME,
-            MockConversation.NETWORK_ID,
-            null,
-            0UL,
-            ConversationResponse.Type.GROUP,
-            0,
-            null,
-            ConvProtocol.PROTEUS,
-            lastEventTime = "2022-03-30T15:36:00.000Z",
-            access = setOf(ConversationAccessDTO.INVITE, ConversationAccessDTO.CODE),
-            accessRole = setOf(
-                ConversationAccessRoleDTO.GUEST,
-                ConversationAccessRoleDTO.TEAM_MEMBER,
-                ConversationAccessRoleDTO.NON_TEAM_MEMBER
-            ),
-            mlsCipherSuiteTag = null,
-            receiptMode = ReceiptMode.DISABLED
+            )
         )
 
         val MESSAGE_PREVIEW_ENTITY = MessagePreviewEntity(

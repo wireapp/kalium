@@ -44,7 +44,6 @@ import com.wire.kalium.network.api.authenticated.prekey.PreKeyDTO
 import com.wire.kalium.network.api.base.authenticated.prekey.DomainToUserIdToClientsToPreKeyMap
 import com.wire.kalium.network.api.base.authenticated.prekey.ListPrekeysResponse
 import com.wire.kalium.network.api.base.authenticated.prekey.PreKeyApi
-import com.wire.kalium.network.exceptions.KaliumException
 import com.wire.kalium.network.utils.NetworkResponse
 import com.wire.kalium.persistence.dao.PrekeyDAO
 import com.wire.kalium.persistence.dao.UserIDEntity
@@ -58,7 +57,6 @@ import dev.mokkery.mock
 import dev.mokkery.verify.VerifyMode
 import dev.mokkery.verifySuspend
 import io.ktor.http.HttpStatusCode
-import kotlinx.io.IOException
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -91,9 +89,7 @@ class PreKeyRepositoryTest {
         val expected = PreKeyCrypto(44, "key")
         val (arrange, preKeyRepository) = Arrangement()
             .withGenerateLastPreKeysSuccess(expected)
-            .arrange {
-                withNewLastResortPreKeyReturning(expected)
-            }
+            .arrange {}
 
         preKeyRepository.generateNewLastResortKey().also {
             assertIs<Either.Right<PreKeyCrypto>>(it)
@@ -110,20 +106,13 @@ class PreKeyRepositoryTest {
         val preKey = PreKeyDTO(42, "encodedData")
         val prekeyCrypto = PreKeyCrypto(preKey.id, preKey.key)
 
-        val userPreKeysResult = NetworkResponse.Success(
-
-            ListPrekeysResponse(
-                qualifiedUserClientPrekeys = mapOf(
-                    TEST_USER_ID_1.domain to mapOf(
-                        TEST_USER_ID_1.value to mapOf(
-                            TEST_CLIENT_ID_1.value to preKey,
-                            "invalidClient" to null,
-                        )
-                    )
+        val userPreKeysResult = mapOf(
+            TEST_USER_ID_1.domain to mapOf(
+                TEST_USER_ID_1.value to mapOf(
+                    TEST_CLIENT_ID_1.value to preKey,
+                    "invalidClient" to null,
                 )
-            ),
-            emptyMap(),
-            200
+            )
         )
         val expectedSessionId = CryptoSessionId(
             CryptoUserID(TEST_USER_ID_1.value, TEST_USER_ID_1.domain),
@@ -135,7 +124,7 @@ class PreKeyRepositoryTest {
 
         val (arrangement, preKeyRepository) = Arrangement()
             .withDoesSessionExist(false)
-            .withPreKeysOfClientsByQualifiedUsersSuccess(userPreKeysResult)
+            .withGetRemoteUsersPreKeySuccess(userPreKeysResult)
             .arrange {}
 
         preKeyRepository.establishSessions(arrangement.proteusContext, expectedInvalid)
@@ -338,16 +327,8 @@ class PreKeyRepositoryTest {
                 )
         }
 
-        fun withGetRemoteUsersPreKeyFail(error: NetworkResponse.Error? = null) = apply {
-            if (error == null) {
-                everySuspend {
-                    preKeyApi.getUsersPreKey(any())
-                } returns NetworkResponse.Error(KaliumException.GenericError(IOException("offline")))
-            } else {
-                everySuspend {
-                    preKeyApi.getUsersPreKey(any())
-                } returns error
-            }
+        fun withGetRemoteUsersPreKeyFail(error: NetworkResponse.Error) = apply {
+            everySuspend { preKeyApi.getUsersPreKey(any()) } returns error
         }
 
         fun withGenerateNewPreKeysAutoSuccess(count: Int, expected: List<PreKeyCrypto>) = apply {
@@ -362,24 +343,10 @@ class PreKeyRepositoryTest {
             } returns expected
         }
 
-        fun withMarkInvalid() = apply {
-            everySuspend {
-                clientDAO.tryMarkInvalid(any())
-            } returns Unit
-        }
-
         fun withDoesSessionExist(result: Boolean) = apply {
             everySuspend {
                 proteusContext.doesSessionExist(any())
             } returns result
-        }
-
-        fun withPreKeysOfClientsByQualifiedUsersSuccess(
-            preKeyMap: NetworkResponse<ListPrekeysResponse>
-        ) = apply {
-            everySuspend {
-                preKeyApi.getUsersPreKey(any())
-            } returns preKeyMap
         }
 
         fun withCreateSession(throwable: Throwable) = apply {

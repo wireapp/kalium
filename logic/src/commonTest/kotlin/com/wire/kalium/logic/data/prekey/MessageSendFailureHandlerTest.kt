@@ -197,28 +197,9 @@ internal class MessageSendFailureHandlerTest {
         // 1. remove clients
         // 2. return the list of users that have no clients left
         // 3. fetch users by id
+        val arrangement = Arrangement()
 
-        val (arrangement, messageSendFailureHandler) = Arrangement()
-            .arrange {
-                withRemoveClientsAndReturnUsersWithNoClients(Either.Right(listOf(userOne.first)))
-                withFetchUsersByIdSuccess()
-                withFetchOtherUserClients(Either.Right(emptyMap()))
-                withStoreUserClientListAndRemoveRedundantClients(Either.Right(Unit))
-            }
-        val failure = ProteusSendMessageFailure(
-            missingClientsOfUsers = mapOf(),
-            deletedClientsOfUsers = mapOf(arrangement.userOne.first to arrangement.userOne.second),
-            redundantClientsOfUsers = mapOf(),
-            failedClientsOfUsers = null
-        )
-
-        messageSendFailureHandler.handleClientsHaveChangedFailure(arrangement.transactionContext, failure, null)
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.clientRepository.removeClientsAndReturnUsersWithNoClients(
-                mapOf(arrangement.userOne.first to arrangement.userOne.second)
-            )
-        }
+        arrangement.handleDeletedClientsOfUserOne(usersWithNoClients = listOf(arrangement.userOne.first))
 
         verifySuspend(VerifyMode.exactly(1)) {
             arrangement.userRepository.fetchUsersByIds(setOf(arrangement.userOne.first))
@@ -227,31 +208,33 @@ internal class MessageSendFailureHandlerTest {
 
     @Test
     fun givenDeletedClientsError_whenNotAllUserClientsAreDeleted_thenClientsShouldBeRemoved() = runTest {
-        val (arrangement, messageSendFailureHandler) = Arrangement()
-            .arrange {
-                withRemoveClientsAndReturnUsersWithNoClients(Either.Right(emptyList()))
-                withFetchUsersByIdSuccess()
-                withFetchOtherUserClients(Either.Right(emptyMap()))
-                withStoreUserClientListAndRemoveRedundantClients(Either.Right(Unit))
-            }
+        val arrangement = Arrangement()
 
+        arrangement.handleDeletedClientsOfUserOne(usersWithNoClients = emptyList())
+
+        verifySuspend(VerifyMode.exactly(0)) {
+            arrangement.userRepository.fetchUsersByIds(setOf(arrangement.userOne.first))
+        }
+    }
+
+    private suspend fun Arrangement.handleDeletedClientsOfUserOne(usersWithNoClients: List<UserId>) {
+        val (_, messageSendFailureHandler) = arrange {
+            withRemoveClientsAndReturnUsersWithNoClients(Either.Right(usersWithNoClients))
+            withFetchUsersByIdSuccess()
+            withFetchOtherUserClients(Either.Right(emptyMap()))
+            withStoreUserClientListAndRemoveRedundantClients(Either.Right(Unit))
+        }
         val failure = ProteusSendMessageFailure(
             missingClientsOfUsers = mapOf(),
-            deletedClientsOfUsers = mapOf(arrangement.userOne.first to arrangement.userOne.second),
+            deletedClientsOfUsers = mapOf(userOne),
             redundantClientsOfUsers = mapOf(),
             failedClientsOfUsers = null
         )
 
-        messageSendFailureHandler.handleClientsHaveChangedFailure(arrangement.transactionContext, failure, null)
+        messageSendFailureHandler.handleClientsHaveChangedFailure(transactionContext, failure, null)
 
         verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.clientRepository.removeClientsAndReturnUsersWithNoClients(
-                mapOf(arrangement.userOne.first to arrangement.userOne.second)
-            )
-        }
-
-        verifySuspend(VerifyMode.exactly(0)) {
-            arrangement.userRepository.fetchUsersByIds(setOf(arrangement.userOne.first))
+            clientRepository.removeClientsAndReturnUsersWithNoClients(mapOf(userOne))
         }
     }
 

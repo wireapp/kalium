@@ -90,10 +90,16 @@ class MLSWelcomeEventHandlerTest {
     }
 
     @Test
-    fun givenConversationWasDeleted_whenHandlingWelcome_thenShouldSkipStaleEvent() = runTest {
-        val failure = NetworkFailure.ServerMiscommunication(TestNetworkException.noConversation)
+    fun givenConversationWasDeleted_whenHandlingWelcome_thenShouldSkipStaleEvent() =
+        testStaleEventIsSkipped(NetworkFailure.ServerMiscommunication(TestNetworkException.noConversation))
+
+    @Test
+    fun givenConversationAccessDenied_whenHandlingWelcome_thenShouldSkipStaleEvent() =
+        testStaleEventIsSkipped(NetworkFailure.ServerMiscommunication(TestNetworkException.accessDenied))
+
+    private fun testStaleEventIsSkipped(fetchFailure: NetworkFailure) = runTest {
         val (arrangement, mlsWelcomeEventHandler) = arrange {
-            withFetchConversationIfUnknownFailingWith(failure)
+            withFetchConversationIfUnknownFailingWith(fetchFailure)
         }
 
         mlsWelcomeEventHandler.handle(arrangement.transactionContext, WELCOME_EVENT).shouldSucceed()
@@ -103,58 +109,6 @@ class MLSWelcomeEventHandlerTest {
         }
         verify(VerifyMode.not) {
             arrangement.keyPackageManager.scheduleRefill()
-        }
-    }
-
-    @Test
-    fun givenConversationAccessDenied_whenHandlingWelcome_thenShouldSkipStaleEvent() = runTest {
-        val failure = NetworkFailure.ServerMiscommunication(TestNetworkException.accessDenied)
-        val (arrangement, mlsWelcomeEventHandler) = arrange {
-            withFetchConversationIfUnknownFailingWith(failure)
-        }
-
-        mlsWelcomeEventHandler.handle(arrangement.transactionContext, WELCOME_EVENT).shouldSucceed()
-
-        verifySuspend(VerifyMode.not) {
-            arrangement.mlsContext.processWelcomeMessage(any())
-        }
-        verify(VerifyMode.not) {
-            arrangement.keyPackageManager.scheduleRefill()
-        }
-    }
-
-    @Test
-    fun givenProcessingOfWelcomeSucceeds_thenShouldFetchConversationIfUnknown() = runTest {
-        val (arrangement, mlsWelcomeEventHandler) = arrange {
-            withMLSClientProcessingOfWelcomeMessageReturnsSuccessfully()
-            withFetchConversationIfUnknownSucceeding()
-            withUpdateGroupStateReturning(Either.Right(Unit))
-            withObserveConversationDetailsByIdReturning(Either.Right(CONVERSATION_GROUP))
-        }
-
-        mlsWelcomeEventHandler.handle(arrangement.transactionContext, WELCOME_EVENT).shouldSucceed()
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.fetchConversationIfUnknown(any(), CONVERSATION_ID, any())
-        }
-    }
-
-    @Test
-    fun givenProcessingOfWelcomeSucceeds_thenShouldMarkConversationAsEstablished() = runTest {
-        val (arrangement, mlsWelcomeEventHandler) = arrange {
-            withMLSClientProcessingOfWelcomeMessageReturnsSuccessfully()
-            withFetchConversationIfUnknownSucceeding()
-            withUpdateGroupStateReturning(Either.Right(Unit))
-            withObserveConversationDetailsByIdReturning(Either.Right(CONVERSATION_GROUP))
-        }
-
-        mlsWelcomeEventHandler.handle(arrangement.transactionContext, WELCOME_EVENT).shouldSucceed()
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.conversationRepository.updateConversationGroupState(
-                GroupID(MLS_GROUP_ID),
-                Conversation.ProtocolInfo.MLSCapable.GroupState.ESTABLISHED
-            )
         }
     }
 
@@ -177,7 +131,7 @@ class MLSWelcomeEventHandlerTest {
     }
 
     @Test
-    fun givenProcessingOfWelcomeForGroupSucceeds_thenShouldNotResolveConversation() = runTest {
+    fun givenProcessingOfWelcomeForGroupSucceeds_thenShouldEstablishItAndRefillKeyPackagesWithoutResolvingIt() = runTest {
         val (arrangement, mlsWelcomeEventHandler) = arrange {
             withMLSClientProcessingOfWelcomeMessageReturnsSuccessfully()
             withFetchConversationIfUnknownSucceeding()
@@ -187,10 +141,22 @@ class MLSWelcomeEventHandlerTest {
 
         mlsWelcomeEventHandler.handle(arrangement.transactionContext, WELCOME_EVENT).shouldSucceed()
 
+        verifySuspend(VerifyMode.exactly(1)) {
+            arrangement.fetchConversationIfUnknown(any(), CONVERSATION_ID, any())
+        }
+        verifySuspend(VerifyMode.exactly(1)) {
+            arrangement.conversationRepository.updateConversationGroupState(
+                GroupID(MLS_GROUP_ID),
+                Conversation.ProtocolInfo.MLSCapable.GroupState.ESTABLISHED
+            )
+        }
         verifySuspend(VerifyMode.not) {
             arrangement.pendingActionsRepository.enqueuePendingOneOnOneResolution(any())
         }
         assertEquals(0, arrangement.resolutionTriggers)
+        verify(VerifyMode.exactly(1)) {
+            arrangement.keyPackageManager.scheduleRefill()
+        }
     }
 
     @Test
@@ -205,22 +171,6 @@ class MLSWelcomeEventHandlerTest {
 
         mlsWelcomeEventHandler.handle(arrangement.transactionContext, WELCOME_EVENT).shouldFail {
             assertEquals(failure.value, it)
-        }
-    }
-
-    @Test
-    fun givenAllSucceeds_whenHandlingEvent_thenShouldAttemptToRefillKeyPackages() = runTest {
-        val (arrangement, mlsWelcomeEventHandler) = arrange {
-            withMLSClientProcessingOfWelcomeMessageReturnsSuccessfully()
-            withFetchConversationIfUnknownSucceeding()
-            withUpdateGroupStateReturning(Either.Right(Unit))
-            withObserveConversationDetailsByIdReturning(Either.Right(CONVERSATION_GROUP))
-        }
-
-        mlsWelcomeEventHandler.handle(arrangement.transactionContext, WELCOME_EVENT)
-
-        verify(VerifyMode.exactly(1)) {
-            arrangement.keyPackageManager.scheduleRefill()
         }
     }
 

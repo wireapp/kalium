@@ -22,12 +22,6 @@ import com.wire.kalium.logic.data.conversation.FolderType
 
 object TestFolder {
 
-    val USER = ConversationFolder(
-        id = "folderId",
-        name = "friends",
-        type = FolderType.USER
-    )
-
     val FAVORITE = ConversationFolder(
         id = "favoriteFolderId",
         name = "",

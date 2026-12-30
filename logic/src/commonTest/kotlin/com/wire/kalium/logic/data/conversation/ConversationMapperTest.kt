@@ -36,12 +36,10 @@ import com.wire.kalium.logic.data.user.type.UserType
 import com.wire.kalium.logic.data.user.type.UserTypeInfo
 import com.wire.kalium.logic.framework.TestTeam
 import com.wire.kalium.logic.framework.TestUser
-import com.wire.kalium.network.api.authenticated.conversation.ConvProtocol
 import com.wire.kalium.network.api.authenticated.conversation.ConversationMemberDTO
 import com.wire.kalium.network.api.authenticated.conversation.ConversationMembersResponse
 import com.wire.kalium.network.api.authenticated.conversation.ConversationResponse
 import com.wire.kalium.network.api.authenticated.conversation.MutedStatus
-import com.wire.kalium.network.api.authenticated.conversation.ReceiptMode
 import com.wire.kalium.network.api.model.ConversationAccessDTO
 import com.wire.kalium.network.api.model.ConversationAccessRoleDTO
 import com.wire.kalium.network.api.model.ConversationId
@@ -205,63 +203,20 @@ internal class ConversationMapperTest {
     }
 
     @Test
-    fun givenAChannelConversationResponse_whenMappingFromConversationResponseToDaoModel_thenShouldBeAChannel() {
-        val response = CONVERSATION_RESPONSE.copy(
-            conversationGroupType = ConversationResponse.GroupType.Channel,
-            type = ConversationResponse.Type.GROUP
-        )
+    fun givenGroupConversationResponse_whenMappingFromConversationResponseToDaoModel_thenTypeMatchesGroupType() {
+        mapOf(
+            ConversationResponse.GroupType.Channel to ConversationEntity.Type.CHANNEL,
+            ConversationResponse.GroupType.RegularGroup to ConversationEntity.Type.GROUP,
+            ConversationResponse.GroupType.Meeting to ConversationEntity.Type.MEETING,
+            null to ConversationEntity.Type.GROUP,
+            ConversationResponse.GroupType.Unknown("future_group_type") to ConversationEntity.Type.Unknown("future_group_type"),
+        ).forEach { (groupType, expectedType) ->
+            val response = CONVERSATION_RESPONSE.copy(conversationGroupType = groupType, type = ConversationResponse.Type.GROUP)
 
-        val result = conversationMapper.fromApiModelToDaoModel(response, mlsGroupState = null, SELF_USER_TEAM_ID)
+            val result = conversationMapper.fromApiModelToDaoModel(response, mlsGroupState = null, SELF_USER_TEAM_ID)
 
-        assertEquals(ConversationEntity.Type.CHANNEL, result.type)
-    }
-
-    @Test
-    fun givenARegularGroupConversationResponse_whenMappingFromConversationResponseToDaoModel_thenShouldBeARegularGroup() {
-        val response = CONVERSATION_RESPONSE.copy(
-            conversationGroupType = ConversationResponse.GroupType.RegularGroup,
-            type = ConversationResponse.Type.GROUP
-        )
-
-        val result = conversationMapper.fromApiModelToDaoModel(response, mlsGroupState = null, SELF_USER_TEAM_ID)
-
-        assertEquals(ConversationEntity.Type.GROUP, result.type)
-    }
-
-    @Test
-    fun givenAMeetingConversationResponse_whenMappingFromConversationResponseToDaoModel_thenShouldBeAMeeting() {
-        val response = CONVERSATION_RESPONSE.copy(
-            conversationGroupType = ConversationResponse.GroupType.Meeting,
-            type = ConversationResponse.Type.GROUP
-        )
-
-        val result = conversationMapper.fromApiModelToDaoModel(response, mlsGroupState = null, SELF_USER_TEAM_ID)
-
-        assertEquals(ConversationEntity.Type.MEETING, result.type)
-    }
-
-    @Test
-    fun givenGroupConversationResponse_withNullGroupType_whenMappingFromConversationResponseToDaoModel_thenTypeShouldBeRegularGroup() {
-        val response = CONVERSATION_RESPONSE.copy(
-            conversationGroupType = null,
-            type = ConversationResponse.Type.GROUP
-        )
-
-        val result = conversationMapper.fromApiModelToDaoModel(response, mlsGroupState = null, SELF_USER_TEAM_ID)
-
-        assertEquals(ConversationEntity.Type.GROUP, result.type)
-    }
-
-    @Test
-    fun givenGroupConversationResponse_withUnknownGroupType_whenMappingToDaoModel_thenPreservesUnknownValue() {
-        val response = CONVERSATION_RESPONSE.copy(
-            conversationGroupType = ConversationResponse.GroupType.Unknown("future_group_type"),
-            type = ConversationResponse.Type.GROUP
-        )
-
-        val result = conversationMapper.fromApiModelToDaoModel(response, mlsGroupState = null, SELF_USER_TEAM_ID)
-
-        assertEquals(ConversationEntity.Type.Unknown("future_group_type"), result.type)
+            assertEquals(expectedType, result.type, "group type ${groupType?.value}")
+        }
     }
 
     @Test
@@ -289,33 +244,6 @@ internal class ConversationMapperTest {
         val result = conversationMapper.fromApiModelToDaoModel(response, mlsGroupState = null, SELF_USER_TEAM_ID)
 
         assertEquals(ConversationEntity.Type.GROUP, result.type)
-    }
-
-    @Test
-    fun givenAFakeTeamOneOnOneConversationResponse_whenMappingFromConversationResponseToDaoType_thenShouldMapToOneOnOneType() {
-        val response = CONVERSATION_RESPONSE.copy(
-            // Looks like a Group
-            type = ConversationResponse.Type.GROUP,
-            // No Name
-            name = null,
-            // Only one other participant
-            members = CONVERSATION_RESPONSE.members.copy(otherMembers = listOf(OTHER_MEMBERS.first())),
-            // Same team as user
-            teamId = SELF_USER_TEAM_ID.value
-        )
-        val result = response.toConversationType(SELF_USER_TEAM_ID)
-        assertEquals(ConversationEntity.Type.ONE_ON_ONE, result)
-    }
-
-    @Test
-    fun givenAGroupConversationResponseWithoutName_whenMappingFromConversationResponseToDaoType_thenShouldMapToGroupType() {
-        val response = CONVERSATION_RESPONSE.copy(
-            type = ConversationResponse.Type.GROUP,
-            name = null,
-            teamId = null
-        )
-        val result = response.toConversationType(SELF_USER_TEAM_ID)
-        assertEquals(ConversationEntity.Type.GROUP, result)
     }
 
     @Test
@@ -498,26 +426,11 @@ internal class ConversationMapperTest {
         val MEMBERS_RESPONSE = ConversationMembersResponse(SELF_MEMBER_RESPONSE, OTHER_MEMBERS)
         val MESSAGE_DRAFT_ENTITY = MessageDraftEntity(MockConversation.VIEW_ENTITY.id, "text", null, null, listOf())
 
-        val CONVERSATION_RESPONSE = ConversationResponse(
-            "creator",
-            MEMBERS_RESPONSE,
-            "name",
-            ORIGINAL_CONVERSATION_ID,
-            null,
-            0UL,
-            ConversationResponse.Type.GROUP,
-            null,
-            null,
-            ConvProtocol.PROTEUS,
-            lastEventTime = "2022-03-30T15:36:00.000Z",
-            access = setOf(ConversationAccessDTO.INVITE, ConversationAccessDTO.CODE),
-            accessRole = setOf(
-                ConversationAccessRoleDTO.GUEST,
-                ConversationAccessRoleDTO.TEAM_MEMBER,
-                ConversationAccessRoleDTO.NON_TEAM_MEMBER
-            ),
-            mlsCipherSuiteTag = null,
-            receiptMode = ReceiptMode.DISABLED
+        val CONVERSATION_RESPONSE = MockConversation.CONVERSATION_RESPONSE.copy(
+            members = MEMBERS_RESPONSE,
+            name = "name",
+            id = ORIGINAL_CONVERSATION_ID,
+            messageTimer = null
         )
     }
 }

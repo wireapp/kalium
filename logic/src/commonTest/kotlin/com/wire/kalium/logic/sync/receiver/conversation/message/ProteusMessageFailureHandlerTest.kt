@@ -20,90 +20,30 @@ package com.wire.kalium.logic.sync.receiver.conversation.message
 import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.common.error.ProteusFailure
 import com.wire.kalium.cryptography.exceptions.ProteusException
+import com.wire.kalium.cryptography.exceptions.ProteusException.Code
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class ProteusMessageFailureHandlerTest {
 
     @Test
-    fun givenDuplicateCode_whenHandlingProteusFailure_thenIgnore() {
-        val failure = ProteusFailure(
-            ProteusException(
-                message = null,
-                code = ProteusException.Code.DUPLICATE_MESSAGE,
-                intCode = 7
-            )
-        )
-
-        val result = ProteusMessageFailureHandler.handleFailure(failure)
-
-        assertEquals(ProteusMessageFailureResolution.Ignore, result)
+    fun givenFailure_whenHandling_thenTheResolutionMatchesTheFailure() {
+        listOf(
+            Triple("duplicate code", proteusFailure(Code.DUPLICATE_MESSAGE, 7), ProteusMessageFailureResolution.Ignore),
+            Triple(
+                "unknown code with duplicate message text",
+                proteusFailure(Code.UNKNOWN_ERROR, null, "exception=com.wire.crypto.ProteusException\$DuplicateMessage: "),
+                ProteusMessageFailureResolution.InformUser
+            ),
+            Triple("too distant future", proteusFailure(Code.TOO_DISTANT_FUTURE, 8), ProteusMessageFailureResolution.RecoverSession),
+            Triple("session not found", proteusFailure(Code.SESSION_NOT_FOUND, 2), ProteusMessageFailureResolution.RecoverSession),
+            Triple("invalid signature", proteusFailure(Code.INVALID_SIGNATURE, 5), ProteusMessageFailureResolution.InformUser),
+            Triple("non-Proteus failure", CoreFailure.InvalidEventSenderID, ProteusMessageFailureResolution.InformUser),
+        ).forEach { (case, failure, expected) ->
+            assertEquals(expected, ProteusMessageFailureHandler.handleFailure(failure), case)
+        }
     }
 
-    @Test
-    fun givenUnknownCodeWithDuplicateMessageText_whenHandlingProteusFailure_thenInformUser() {
-        val failure = ProteusFailure(
-            ProteusException(
-                message = "exception=com.wire.crypto.ProteusException\$DuplicateMessage: ",
-                code = ProteusException.Code.UNKNOWN_ERROR,
-                intCode = null
-            )
-        )
-
-        val result = ProteusMessageFailureHandler.handleFailure(failure)
-
-        assertEquals(ProteusMessageFailureResolution.InformUser, result)
-    }
-
-    @Test
-    fun givenTooDistantFuture_whenHandlingProteusFailure_thenRecoverSession() {
-        val failure = ProteusFailure(
-            ProteusException(
-                message = null,
-                code = ProteusException.Code.TOO_DISTANT_FUTURE,
-                intCode = 8
-            )
-        )
-
-        val result = ProteusMessageFailureHandler.handleFailure(failure)
-
-        assertEquals(ProteusMessageFailureResolution.RecoverSession, result)
-    }
-
-    @Test
-    fun givenSessionNotFound_whenHandlingProteusFailure_thenRecoverSession() {
-        val failure = ProteusFailure(
-            ProteusException(
-                message = null,
-                code = ProteusException.Code.SESSION_NOT_FOUND,
-                intCode = 2
-            )
-        )
-
-        val result = ProteusMessageFailureHandler.handleFailure(failure)
-
-        assertEquals(ProteusMessageFailureResolution.RecoverSession, result)
-    }
-
-    @Test
-    fun givenNonDuplicateProteusFailure_whenHandling_thenInformUser() {
-        val failure = ProteusFailure(
-            ProteusException(
-                message = null,
-                code = ProteusException.Code.INVALID_SIGNATURE,
-                intCode = 5
-            )
-        )
-
-        val result = ProteusMessageFailureHandler.handleFailure(failure)
-
-        assertEquals(ProteusMessageFailureResolution.InformUser, result)
-    }
-
-    @Test
-    fun givenNonProteusFailure_whenHandling_thenInformUser() {
-        val result = ProteusMessageFailureHandler.handleFailure(CoreFailure.InvalidEventSenderID)
-
-        assertEquals(ProteusMessageFailureResolution.InformUser, result)
-    }
+    private fun proteusFailure(code: Code, intCode: Int?, message: String? = null) =
+        ProteusFailure(ProteusException(message, code, intCode))
 }

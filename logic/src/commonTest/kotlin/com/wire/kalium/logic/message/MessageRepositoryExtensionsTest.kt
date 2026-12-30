@@ -27,7 +27,6 @@ import com.wire.kalium.logic.data.message.Message
 import com.wire.kalium.logic.data.message.MessageMapper
 import com.wire.kalium.logic.data.message.MessageRepositoryExtensions
 import com.wire.kalium.logic.data.message.MessageRepositoryExtensionsImpl
-import com.wire.kalium.logic.framework.TestMessage
 import com.wire.kalium.persistence.dao.message.KaliumPager
 import com.wire.kalium.persistence.dao.message.MessageDAO
 import com.wire.kalium.persistence.dao.message.MessageEntity
@@ -86,10 +85,8 @@ class MessageRepositoryExtensionsTest {
     private data class Arrangement(
         val messageDaoExtensions: MessageExtensions = mock<MessageExtensions>(),
         val messageDAO: MessageDAO = mock<MessageDAO>(),
-        val messageMapper: MessageMapper = mock<MessageMapper>(),
     ) {
         init {
-            every { messageMapper.fromEntityToMessage(any()) }.returns(MESSAGE)
             every { messageDAO.platformExtensions }.returns(messageDaoExtensions)
         }
 
@@ -101,7 +98,7 @@ class MessageRepositoryExtensionsTest {
             }
 
         private val messageRepositoryExtensions: MessageRepositoryExtensions by lazy {
-            MessageRepositoryExtensionsImpl(messageDAO, messageMapper)
+            MessageRepositoryExtensionsImpl(messageDAO, mock<MessageMapper>())
         }
 
         fun arrange() = this to messageRepositoryExtensions
@@ -109,6 +106,5 @@ class MessageRepositoryExtensionsTest {
 
     private companion object {
         val CONVERSATION_ID_ENTITY = MockConversation.ENTITY_ID
-        val MESSAGE = TestMessage.TEXT_MESSAGE
     }
 }

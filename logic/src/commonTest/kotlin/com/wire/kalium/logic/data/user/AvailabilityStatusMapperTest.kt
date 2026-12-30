@@ -19,32 +19,33 @@
 package com.wire.kalium.logic.data.user
 
 import com.wire.kalium.persistence.dao.UserAvailabilityStatusEntity
-import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class AvailabilityStatusMapperTest {
 
-    private lateinit var availabilityStatusMapper: AvailabilityStatusMapper
+    private val availabilityStatusMapper: AvailabilityStatusMapper = AvailabilityStatusMapperImpl()
 
-    @BeforeTest
-    fun setUp() {
-        availabilityStatusMapper = AvailabilityStatusMapperImpl()
+    @Test
+    fun givenDaoAvailabilityStatus_whenMappingToModel_thenTheMatchingStatusIsReturned() {
+        (STATUSES + (null to UserAvailabilityStatus.NONE)).forEach { (entity, model) ->
+            assertEquals(model, availabilityStatusMapper.fromDaoAvailabilityStatusToModel(entity), "$entity")
+        }
     }
 
     @Test
-    fun givenDaoAvailabilityStatus_whenMappingFromDao_thenApiStatusReturn() {
-        val expectedResult = UserAvailabilityStatus.AVAILABLE
-        val result = availabilityStatusMapper.fromDaoAvailabilityStatusToModel(UserAvailabilityStatusEntity.AVAILABLE)
-
-        assertEquals(expectedResult, result)
+    fun givenModelAvailabilityStatus_whenMappingToDao_thenTheMatchingStatusIsReturned() {
+        STATUSES.forEach { (entity, model) ->
+            assertEquals(entity, availabilityStatusMapper.fromModelAvailabilityStatusToDao(model), "$model")
+        }
     }
 
-    @Test
-    fun givenApiAvailabilityStatus_whenMappingFromApi_thenDaoStatusReturn() {
-        val expectedResult = UserAvailabilityStatus.BUSY
-        val result = availabilityStatusMapper.fromDaoAvailabilityStatusToModel(UserAvailabilityStatusEntity.BUSY)
-
-        assertEquals(expectedResult, result)
+    private companion object {
+        val STATUSES = listOf(
+            UserAvailabilityStatusEntity.AVAILABLE to UserAvailabilityStatus.AVAILABLE,
+            UserAvailabilityStatusEntity.BUSY to UserAvailabilityStatus.BUSY,
+            UserAvailabilityStatusEntity.AWAY to UserAvailabilityStatus.AWAY,
+            UserAvailabilityStatusEntity.NONE to UserAvailabilityStatus.NONE
+        )
     }
 }

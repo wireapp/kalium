@@ -60,7 +60,6 @@ object TestUser {
         value = value,
         domain = domain
     )
-    const val JSON_QUALIFIED_ID = """{"value":"jsonValue" , "domain":"jsonDomain" }"""
 
     val SELF = SelfUser(
         USER_ID,

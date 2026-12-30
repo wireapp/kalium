@@ -23,49 +23,18 @@ import kotlinx.coroutines.test.runTest
 import okio.IOException
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.test.Test
-import kotlin.test.assertContains
 import kotlin.test.assertEquals
 
 class SyncExceptionHandlerTest {
 
     @Test
-    fun givenCancellationException_whenHandlingException_thenShouldCallOnCancellation() = runTest {
-        val exception = CancellationException()
+    fun givenCancellationException_whenHandlingException_thenShouldOnlyCallOnCancellation() = runTest {
         val (arrangement, syncExceptionHandler) = Arrangement().arrange()
 
-        syncExceptionHandler.handleException(exception)
+        syncExceptionHandler.handleException(CancellationException())
 
         assertEquals(1, arrangement.onCancellationCalledCount)
-    }
-
-    @Test
-    fun givenCancellationException_whenHandlingException_thenShouldNotCallOnFailure() = runTest {
-        val exception = CancellationException()
-        val (arrangement, syncExceptionHandler) = Arrangement().arrange()
-
-        syncExceptionHandler.handleException(exception)
-
-        assertEquals(0, arrangement.onFailureCalledCount)
-    }
-
-    @Test
-    fun givenNonCancellationException_whenHandlingException_thenShouldNotCallOnCancellation() = runTest {
-        val exception = IOException()
-        val (arrangement, syncExceptionHandler) = Arrangement().arrange()
-
-        syncExceptionHandler.handleException(exception)
-
-        assertEquals(0, arrangement.onCancellationCalledCount)
-    }
-
-    @Test
-    fun givenNonCancellationException_whenHandlingException_thenShouldCallOnFailure() = runTest {
-        val exception = IOException()
-        val (arrangement, syncExceptionHandler) = Arrangement().arrange()
-
-        syncExceptionHandler.handleException(exception)
-
-        assertEquals(1, arrangement.onFailureCalledCount)
+        assertEquals(emptyList(), arrangement.onFailureCalledArguments)
     }
 
     @Test
@@ -76,7 +45,7 @@ class SyncExceptionHandlerTest {
 
         syncExceptionHandler.handleException(exception)
 
-        assertContains(arrangement.onFailureCalledArguments, coreFailure)
+        assertEquals(listOf<CoreFailure>(coreFailure), arrangement.onFailureCalledArguments)
     }
 
     @Test
@@ -86,13 +55,13 @@ class SyncExceptionHandlerTest {
 
         syncExceptionHandler.handleException(exception)
 
-        assertContains(arrangement.onFailureCalledArguments, CoreFailure.Unknown(exception))
+        assertEquals(listOf<CoreFailure>(CoreFailure.Unknown(exception)), arrangement.onFailureCalledArguments)
+        assertEquals(0, arrangement.onCancellationCalledCount)
     }
 
     private class Arrangement {
 
         val onFailureCalledArguments = mutableListOf<CoreFailure>()
-        val onFailureCalledCount: Int get() = onFailureCalledArguments.size
 
         var onCancellationCalledCount = 0
 

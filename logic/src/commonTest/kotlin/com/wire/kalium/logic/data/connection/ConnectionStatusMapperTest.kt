@@ -20,37 +20,37 @@ package com.wire.kalium.logic.data.connection
 
 import com.wire.kalium.logic.data.user.ConnectionState
 import com.wire.kalium.network.api.authenticated.connection.ConnectionStateDTO
+import com.wire.kalium.persistence.dao.ConnectionEntity
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
-
-internal typealias PersistenceConnectionState = com.wire.kalium.persistence.dao.ConnectionEntity.State
 
 class ConnectionStatusMapperTest {
 
     private val mapper = ConnectionStatusMapperImpl()
 
     @Test
-    fun givenApiModelConnectionState_whenMappingToModel_thenTheFieldsShouldBeMappedCorrectly() {
-        val accepted = ConnectionStateDTO.ACCEPTED
-        val daoState = mapper.fromApiModel(accepted)
+    fun givenAnyModelConnectionState_whenMappingToAndFromDao_thenTheStateIsKept() {
+        ConnectionState.entries.forEach { state ->
+            val daoState = ConnectionEntity.State.valueOf(state.name)
 
-        assertEquals(ConnectionState.ACCEPTED, daoState)
+            assertEquals(daoState, mapper.toDaoModel(state), "To DAO: $state")
+            assertEquals(state, mapper.fromDaoModel(daoState), "From DAO: $state")
+        }
     }
 
     @Test
-    fun givenAModelConnectionState_whenMappingToApiModel_thenTheFieldsShouldBeMappedCorrectly() {
-        val accepted = ConnectionState.ACCEPTED
-        val daoState = mapper.toApiModel(accepted)
+    fun givenAnyApiConnectionState_whenMappingToAndFromModel_thenTheStateIsKept() {
+        ConnectionStateDTO.entries.forEach { apiState ->
+            val state = ConnectionState.valueOf(apiState.name)
 
-        assertEquals(ConnectionStateDTO.ACCEPTED, daoState)
+            assertEquals(state, mapper.fromApiModel(apiState), "From API: $apiState")
+            assertEquals(apiState, mapper.toApiModel(state), "To API: $state")
+        }
     }
 
     @Test
     fun givenAModelConnectionState_whenMappingToAnInvalidApiModel_thenTheReturnFieldShouldBeNull() {
-        val accepted = ConnectionState.NOT_CONNECTED
-        val apiState = mapper.toApiModel(accepted)
-
-        assertNull(apiState)
+        assertNull(mapper.toApiModel(ConnectionState.NOT_CONNECTED))
     }
 }

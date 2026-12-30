@@ -22,8 +22,6 @@ import com.wire.kalium.logic.data.id.TeamId
 import com.wire.kalium.logic.data.team.Team
 import com.wire.kalium.network.api.model.NonQualifiedUserId
 import com.wire.kalium.network.api.authenticated.teams.TeamMemberDTO
-import com.wire.kalium.network.api.authenticated.teams.TeamPermissions
-import com.wire.kalium.network.api.model.LegalHoldStatusDTO
 import com.wire.kalium.network.api.model.TeamDTO
 import com.wire.kalium.persistence.dao.TeamEntity
 import com.wire.kalium.network.api.model.TeamId as TeamIdDTO
@@ -39,32 +37,23 @@ object TestTeam {
     val TEAM_ENTITY = TeamEntity(id = "Some-team", name = "Some-name", "icon")
 
     fun dto(
-        creator: String = "creator",
         icon: String = "icon",
         name: String = "Some-name",
-        id: TeamIdDTO = "Some-Team",
-        iconKey: String? = null,
-        binding: Boolean? = false
+        id: TeamIdDTO = "Some-Team"
     ): TeamDTO = TeamDTO(
-        creator = creator,
+        creator = "creator",
         icon = icon,
         name = name,
         id = id,
-        iconKey = iconKey,
-        binding = binding
+        iconKey = null,
+        binding = false
     )
 
-    fun memberDTO(
-        nonQualifiedUserId: NonQualifiedUserId = "id",
-        createdBy: NonQualifiedUserId? = null,
-        legalHoldStatus: LegalHoldStatusDTO? = null,
-        createdAt: String? = null,
-        permissions: TeamPermissions? = null
-    ): TeamMemberDTO = TeamMemberDTO(
+    fun memberDTO(nonQualifiedUserId: NonQualifiedUserId = "id"): TeamMemberDTO = TeamMemberDTO(
         nonQualifiedUserId = nonQualifiedUserId,
-        createdBy = createdBy,
-        legalHoldStatus = legalHoldStatus,
-        createdAt = createdAt,
-        permissions = permissions
+        createdBy = null,
+        legalHoldStatus = null,
+        createdAt = null,
+        permissions = null
     )
 }

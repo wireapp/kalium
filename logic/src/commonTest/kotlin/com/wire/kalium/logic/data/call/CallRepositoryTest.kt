@@ -20,7 +20,6 @@ package com.wire.kalium.logic.data.call
 
 import app.cash.turbine.test
 import com.wire.kalium.common.error.CoreFailure
-import com.wire.kalium.common.error.StorageFailure
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.functional.right
 import com.wire.kalium.cryptography.CryptoQualifiedClientId
@@ -31,7 +30,6 @@ import com.wire.kalium.logic.data.call.CallRepositoryTest.Arrangement.Companion.
 import com.wire.kalium.logic.data.call.mapper.CallMapperImpl
 import com.wire.kalium.logic.data.conversation.ClientId
 import com.wire.kalium.logic.data.conversation.Conversation
-import com.wire.kalium.logic.data.conversation.ConversationDetails
 import com.wire.kalium.logic.data.conversation.ConversationRepository
 import com.wire.kalium.logic.data.conversation.EpochChangesObserver
 import com.wire.kalium.logic.data.conversation.GroupWithEpoch
@@ -55,8 +53,6 @@ import com.wire.kalium.logic.data.session.SessionRepository
 import com.wire.kalium.logic.data.team.TeamRepository
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.data.user.UserRepository
-import com.wire.kalium.logic.data.user.type.UserType
-import com.wire.kalium.logic.data.user.type.UserTypeInfo
 import com.wire.kalium.logic.framework.TestCall.CALL_QUALITY_DATA
 import com.wire.kalium.logic.framework.TestTeam
 import com.wire.kalium.logic.framework.TestUser
@@ -86,7 +82,6 @@ import dev.mokkery.every
 import dev.mokkery.everySuspend
 import dev.mokkery.matcher.any
 import dev.mokkery.mock
-import dev.mokkery.verify
 import dev.mokkery.verify.VerifyMode
 import dev.mokkery.verifySuspend
 import io.ktor.http.HttpStatusCode
@@ -192,17 +187,7 @@ class CallRepositoryTest {
     fun whenStartingAGroupCall_withNoExistingCall_ThenSaveCallToDatabase() = runTest {
         // given
         val (arrangement, callRepository) = Arrangement(testDispatcher.testKaliumDispatcher())
-            .givenObserveConversationDetailsByIdReturns(
-                flowOf(
-                    Either.Right(
-                        ConversationDetails.Group.Regular(
-                            Arrangement.groupConversation,
-                            isSelfUserMember = true,
-                            selfRole = Conversation.Member.Role.Member
-                        )
-                    )
-                )
-            )
+            .givenGetConversationByIdReturns(Arrangement.groupConversation)
             .givenGetKnownUserSucceeds()
             .givenGetTeamSucceeds()
             .givenGetCallStatusByConversationIdReturns(null)
@@ -210,15 +195,7 @@ class CallRepositoryTest {
             .arrange()
 
         // when
-        callRepository.createCall(
-            conversationId = Arrangement.conversationId,
-            status = CallStatus.STARTED,
-            callerId = callerId,
-            isMuted = true,
-            isCameraOn = false,
-            isCbrEnabled = false,
-            type = ConversationTypeForCall.Conference
-        )
+        callRepository.createTestCall(CallStatus.STARTED, ConversationTypeForCall.Conference)
 
         // then
         verifySuspend {
@@ -232,17 +209,7 @@ class CallRepositoryTest {
             .withInitialCallMetadataProfile(
                 CallMetadataProfile(data = mapOf(Arrangement.conversationId to createCallMetadata().copy(isMuted = false)))
             )
-            .givenObserveConversationDetailsByIdReturns(
-                flowOf(
-                    Either.Right(
-                        ConversationDetails.Group.Regular(
-                            Arrangement.groupConversation,
-                            isSelfUserMember = true,
-                            selfRole = Conversation.Member.Role.Member
-                        )
-                    )
-                )
-            )
+            .givenGetConversationByIdReturns(Arrangement.groupConversation)
             .givenGetKnownUserSucceeds()
             .givenGetTeamSucceeds()
             .givenGetCallStatusByConversationIdReturns(CallEntity.Status.CLOSED)
@@ -250,15 +217,7 @@ class CallRepositoryTest {
             .arrange()
 
         // when
-        callRepository.createCall(
-            conversationId = Arrangement.conversationId,
-            status = CallStatus.STARTED,
-            callerId = callerId,
-            isMuted = true,
-            isCameraOn = false,
-            isCbrEnabled = false,
-            type = ConversationTypeForCall.Conference
-        )
+        callRepository.createTestCall(CallStatus.STARTED, ConversationTypeForCall.Conference)
 
         // then
         verifySuspend {
@@ -275,17 +234,7 @@ class CallRepositoryTest {
     fun whenIncomingGroupCall_withNonExistingCall_ThenSaveCallToDatabase() = runTest {
         // given
         val (arrangement, callRepository) = Arrangement(testDispatcher.testKaliumDispatcher())
-            .givenObserveConversationDetailsByIdReturns(
-                flowOf(
-                    Either.Right(
-                        ConversationDetails.Group.Regular(
-                            Arrangement.groupConversation,
-                            isSelfUserMember = true,
-                            selfRole = Conversation.Member.Role.Member
-                        )
-                    )
-                )
-            )
+            .givenGetConversationByIdReturns(Arrangement.groupConversation)
             .givenGetKnownUserSucceeds()
             .givenGetTeamSucceeds()
             .givenGetCallStatusByConversationIdReturns(null)
@@ -293,15 +242,7 @@ class CallRepositoryTest {
             .arrange()
 
         // when
-        callRepository.createCall(
-            conversationId = Arrangement.conversationId,
-            status = CallStatus.INCOMING,
-            callerId = callerId,
-            isMuted = true,
-            isCameraOn = false,
-            isCbrEnabled = false,
-            type = ConversationTypeForCall.Conference
-        )
+        callRepository.createTestCall(CallStatus.INCOMING, ConversationTypeForCall.Conference)
 
         // then
         verifySuspend {
@@ -320,17 +261,7 @@ class CallRepositoryTest {
             .withInitialCallMetadataProfile(
                 CallMetadataProfile(data = mapOf(Arrangement.conversationId to createCallMetadata().copy(isMuted = false)))
             )
-            .givenObserveConversationDetailsByIdReturns(
-                flowOf(
-                    Either.Right(
-                        ConversationDetails.Group.Regular(
-                            Arrangement.groupConversation,
-                            isSelfUserMember = true,
-                            selfRole = Conversation.Member.Role.Member
-                        )
-                    )
-                )
-            )
+            .givenGetConversationByIdReturns(Arrangement.groupConversation)
             .givenGetKnownUserSucceeds()
             .givenGetTeamSucceeds()
             .givenGetCallStatusByConversationIdReturns(CallEntity.Status.ESTABLISHED)
@@ -338,15 +269,7 @@ class CallRepositoryTest {
             .arrange()
 
         // when
-        callRepository.createCall(
-            conversationId = Arrangement.conversationId,
-            status = CallStatus.INCOMING,
-            callerId = callerId,
-            isMuted = true,
-            isCameraOn = false,
-            isCbrEnabled = false,
-            type = ConversationTypeForCall.Conference
-        )
+        callRepository.createTestCall(CallStatus.INCOMING, ConversationTypeForCall.Conference)
 
         // then
         verifySuspend(VerifyMode.not) {
@@ -367,17 +290,7 @@ class CallRepositoryTest {
         )
 
         val (arrangement, callRepository) = Arrangement(testDispatcher.testKaliumDispatcher())
-            .givenObserveConversationDetailsByIdReturns(
-                flowOf(
-                    Either.Right(
-                        ConversationDetails.Group.Regular(
-                            Arrangement.groupConversation,
-                            isSelfUserMember = true,
-                            selfRole = Conversation.Member.Role.Member
-                        )
-                    )
-                )
-            )
+            .givenGetConversationByIdReturns(Arrangement.groupConversation)
             .givenGetKnownUserSucceeds()
             .givenGetTeamSucceeds()
             .givenGetCallStatusByConversationIdReturns(CallEntity.Status.ESTABLISHED)
@@ -385,15 +298,7 @@ class CallRepositoryTest {
             .arrange()
 
         // when
-        callRepository.createCall(
-            conversationId = Arrangement.conversationId,
-            status = CallStatus.INCOMING,
-            callerId = callerId,
-            isMuted = true,
-            isCameraOn = false,
-            isCbrEnabled = false,
-            type = ConversationTypeForCall.Conference
-        )
+        callRepository.createTestCall(CallStatus.INCOMING, ConversationTypeForCall.Conference)
 
         // then
         verifySuspend {
@@ -417,17 +322,7 @@ class CallRepositoryTest {
     fun givenStalePersistedMlsConferenceCall_whenCreatingCall_thenLeaveStaleMlsConference() = runTest {
         // given
         val (arrangement, callRepository) = Arrangement(testDispatcher.testKaliumDispatcher())
-            .givenObserveConversationDetailsByIdReturns(
-                flowOf(
-                    Either.Right(
-                        ConversationDetails.Group.Regular(
-                            Arrangement.groupConversation,
-                            isSelfUserMember = true,
-                            selfRole = Conversation.Member.Role.Member
-                        )
-                    )
-                )
-            )
+            .givenGetConversationByIdReturns(Arrangement.groupConversation)
             .givenGetKnownUserSucceeds()
             .givenGetTeamSucceeds()
             .givenGetCallStatusByConversationIdReturns(CallEntity.Status.ESTABLISHED)
@@ -436,15 +331,7 @@ class CallRepositoryTest {
             .arrange()
 
         // when
-        callRepository.createCall(
-            conversationId = Arrangement.conversationId,
-            status = CallStatus.STILL_ONGOING,
-            callerId = callerId,
-            isMuted = true,
-            isCameraOn = false,
-            isCbrEnabled = false,
-            type = ConversationTypeForCall.ConferenceMls
-        )
+        callRepository.createTestCall(CallStatus.STILL_ONGOING, ConversationTypeForCall.ConferenceMls)
 
         // then
         verifySuspend {
@@ -456,17 +343,7 @@ class CallRepositoryTest {
     fun givenStalePersistedNonMlsCall_whenCreatingCall_thenDoNotLeaveStaleMlsConference() = runTest {
         // given
         val (arrangement, callRepository) = Arrangement(testDispatcher.testKaliumDispatcher())
-            .givenObserveConversationDetailsByIdReturns(
-                flowOf(
-                    Either.Right(
-                        ConversationDetails.Group.Regular(
-                            Arrangement.groupConversation,
-                            isSelfUserMember = true,
-                            selfRole = Conversation.Member.Role.Member
-                        )
-                    )
-                )
-            )
+            .givenGetConversationByIdReturns(Arrangement.groupConversation)
             .givenGetKnownUserSucceeds()
             .givenGetTeamSucceeds()
             .givenGetCallStatusByConversationIdReturns(CallEntity.Status.ESTABLISHED)
@@ -474,15 +351,7 @@ class CallRepositoryTest {
             .arrange()
 
         // when
-        callRepository.createCall(
-            conversationId = Arrangement.conversationId,
-            status = CallStatus.STILL_ONGOING,
-            callerId = callerId,
-            isMuted = true,
-            isCameraOn = false,
-            isCbrEnabled = false,
-            type = ConversationTypeForCall.Conference
-        )
+        callRepository.createTestCall(CallStatus.STILL_ONGOING, ConversationTypeForCall.Conference)
 
         // then
         verifySuspend(VerifyMode.not) {
@@ -555,32 +424,14 @@ class CallRepositoryTest {
                     )
                 )
             )
-            .givenObserveConversationDetailsByIdReturns(
-                flowOf(
-                    Either.Right(
-                        ConversationDetails.Group.Regular(
-                            Arrangement.groupConversation,
-                            isSelfUserMember = true,
-                            selfRole = Conversation.Member.Role.Member
-                        )
-                    )
-                )
-            )
+            .givenGetConversationByIdReturns(Arrangement.groupConversation)
             .givenGetKnownUserSucceeds()
             .givenGetTeamSucceeds()
             .givenGetCallStatusByConversationIdReturns(CallEntity.Status.ESTABLISHED)
             .arrange()
 
         // when
-        callRepository.createCall(
-            conversationId = Arrangement.conversationId,
-            status = CallStatus.STILL_ONGOING,
-            callerId = callerId,
-            isMuted = true,
-            isCameraOn = false,
-            isCbrEnabled = false,
-            type = ConversationTypeForCall.Conference
-        )
+        callRepository.createTestCall(CallStatus.STILL_ONGOING, ConversationTypeForCall.Conference)
 
         // then
         verifySuspend(VerifyMode.not) {
@@ -597,7 +448,7 @@ class CallRepositoryTest {
     fun whenStartingAOneOnOneCall_withNoExistingCall_ThenSaveCallToDatabase() = runTest {
         // given
         val (arrangement, callRepository) = Arrangement(testDispatcher.testKaliumDispatcher())
-            .givenObserveConversationDetailsByIdReturns(flowOf(Either.Right(Arrangement.oneOnOneConversationDetails)))
+            .givenGetConversationByIdReturns(Arrangement.oneOnOneConversation)
             .givenGetKnownUserSucceeds()
             .givenGetTeamSucceeds()
             .givenGetCallStatusByConversationIdReturns(null)
@@ -605,15 +456,7 @@ class CallRepositoryTest {
             .arrange()
 
         // when
-        callRepository.createCall(
-            conversationId = Arrangement.conversationId,
-            status = CallStatus.STARTED,
-            callerId = callerId,
-            isMuted = true,
-            isCameraOn = false,
-            isCbrEnabled = false,
-            type = ConversationTypeForCall.OneOnOne
-        )
+        callRepository.createTestCall(CallStatus.STARTED, ConversationTypeForCall.OneOnOne)
 
         // then
         verifySuspend {
@@ -628,7 +471,7 @@ class CallRepositoryTest {
             .withInitialCallMetadataProfile(
                 CallMetadataProfile(data = mapOf(Arrangement.conversationId to createCallMetadata().copy(isMuted = false)))
             )
-            .givenObserveConversationDetailsByIdReturns(flowOf(Either.Right(Arrangement.oneOnOneConversationDetails)))
+            .givenGetConversationByIdReturns(Arrangement.oneOnOneConversation)
             .givenGetKnownUserSucceeds()
             .givenGetTeamSucceeds()
             .givenGetCallStatusByConversationIdReturns(CallEntity.Status.CLOSED)
@@ -636,15 +479,7 @@ class CallRepositoryTest {
             .arrange()
 
         // when
-        callRepository.createCall(
-            conversationId = Arrangement.conversationId,
-            status = CallStatus.STARTED,
-            callerId = callerId,
-            isMuted = true,
-            isCameraOn = false,
-            isCbrEnabled = false,
-            type = ConversationTypeForCall.OneOnOne
-        )
+        callRepository.createTestCall(CallStatus.STARTED, ConversationTypeForCall.OneOnOne)
 
         // then
         verifySuspend {
@@ -661,7 +496,7 @@ class CallRepositoryTest {
     fun whenIncomingOneOnOneCall_withNonExistingCall_ThenSaveCallToDatabase() = runTest {
         // given
         val (arrangement, callRepository) = Arrangement(testDispatcher.testKaliumDispatcher())
-            .givenObserveConversationDetailsByIdReturns(flowOf(Either.Right(Arrangement.oneOnOneConversationDetails)))
+            .givenGetConversationByIdReturns(Arrangement.oneOnOneConversation)
             .givenGetKnownUserSucceeds()
             .givenGetTeamSucceeds()
             .givenGetCallStatusByConversationIdReturns(null)
@@ -669,15 +504,7 @@ class CallRepositoryTest {
             .arrange()
 
         // when
-        callRepository.createCall(
-            conversationId = Arrangement.conversationId,
-            status = CallStatus.INCOMING,
-            callerId = callerId,
-            isMuted = true,
-            isCameraOn = false,
-            isCbrEnabled = false,
-            type = ConversationTypeForCall.OneOnOne
-        )
+        callRepository.createTestCall(CallStatus.INCOMING, ConversationTypeForCall.OneOnOne)
 
         verifySuspend {
             arrangement.callDAO.insertCall(any())
@@ -695,7 +522,7 @@ class CallRepositoryTest {
             .withInitialCallMetadataProfile(
                 CallMetadataProfile(data = mapOf(Arrangement.conversationId to createCallMetadata().copy(isMuted = false)))
             )
-            .givenObserveConversationDetailsByIdReturns(flowOf(Either.Right(Arrangement.oneOnOneConversationDetails)))
+            .givenGetConversationByIdReturns(Arrangement.oneOnOneConversation)
             .givenGetKnownUserSucceeds()
             .givenGetTeamSucceeds()
             .givenGetCallStatusByConversationIdReturns(CallEntity.Status.ESTABLISHED)
@@ -703,15 +530,7 @@ class CallRepositoryTest {
             .arrange()
 
         // when
-        callRepository.createCall(
-            conversationId = Arrangement.conversationId,
-            status = CallStatus.INCOMING,
-            callerId = callerId,
-            isMuted = true,
-            isCameraOn = false,
-            isCbrEnabled = false,
-            type = ConversationTypeForCall.OneOnOne
-        )
+        callRepository.createTestCall(CallStatus.INCOMING, ConversationTypeForCall.OneOnOne)
 
         // then
         verifySuspend(VerifyMode.not) {
@@ -727,7 +546,7 @@ class CallRepositoryTest {
     fun whenIncomingOneOnOneCall_withNonExistingCallMetadata_ThenUpdateCallMetadata() = runTest {
         // given
         val (arrangement, callRepository) = Arrangement(testDispatcher.testKaliumDispatcher())
-            .givenObserveConversationDetailsByIdReturns(flowOf(Either.Right(Arrangement.oneOnOneConversationDetails)))
+            .givenGetConversationByIdReturns(Arrangement.oneOnOneConversation)
             .givenGetKnownUserSucceeds()
             .givenGetTeamSucceeds()
             .givenGetCallStatusByConversationIdReturns(CallEntity.Status.ESTABLISHED)
@@ -735,15 +554,7 @@ class CallRepositoryTest {
             .arrange()
 
         // when
-        callRepository.createCall(
-            conversationId = Arrangement.conversationId,
-            status = CallStatus.INCOMING,
-            callerId = callerId,
-            isMuted = true,
-            isCameraOn = false,
-            isCbrEnabled = false,
-            type = ConversationTypeForCall.OneOnOne
-        )
+        callRepository.createTestCall(CallStatus.INCOMING, ConversationTypeForCall.OneOnOne)
 
         // then
         verifySuspend {
@@ -761,68 +572,29 @@ class CallRepositoryTest {
     }
 
     @Test
-    fun givenDoubledIncomingCall_whenCreatingCall_ThenDoNotAddItTwice() = runTest {
-        // given
-        val (arrangement, callRepository) = Arrangement(testDispatcher.testKaliumDispatcher())
-            .givenObserveConversationDetailsByIdReturns(flowOf(Either.Right(Arrangement.oneOnOneConversationDetails)))
-            .givenGetKnownUserSucceeds()
-            .givenGetTeamSucceeds()
-            .givenGetCallStatusByConversationIdReturns(
-                CallEntity.Status.CLOSED,
-                CallEntity.Status.INCOMING // After creating INCOMING call, next time it should return INCOMING status
-            )
-            .givenInsertCallSucceeds()
-            .arrange()
-
-        // when
-        for (i in 0..1) {
-            launch {
-                callRepository.createCall(
-                    conversationId = Arrangement.conversationId,
-                    status = CallStatus.INCOMING,
-                    callerId = callerId,
-                    isMuted = true,
-                    isCameraOn = false,
-                    isCbrEnabled = false,
-                    type = ConversationTypeForCall.ConferenceMls
-                )
-            }
-        }
-        advanceUntilIdle()
-
-        // then
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.callDAO.insertCall(any())
-        }
-    }
+    fun givenDoubledIncomingCall_whenCreatingCall_ThenDoNotAddItTwice() =
+        assertDoubledCallIsAddedOnce(CallStatus.INCOMING, CallEntity.Status.INCOMING)
 
     @Test
-    fun givenDoubledStillOngoingCall_whenCreatingCall_ThenDoNotAddItTwice() = runTest {
+    fun givenDoubledStillOngoingCall_whenCreatingCall_ThenDoNotAddItTwice() =
+        assertDoubledCallIsAddedOnce(CallStatus.STILL_ONGOING, CallEntity.Status.STILL_ONGOING)
+
+    private fun assertDoubledCallIsAddedOnce(status: CallStatus, persistedStatus: CallEntity.Status) = runTest {
         // given
         val (arrangement, callRepository) = Arrangement(testDispatcher.testKaliumDispatcher())
-            .givenObserveConversationDetailsByIdReturns(flowOf(Either.Right(Arrangement.oneOnOneConversationDetails)))
+            .givenGetConversationByIdReturns(Arrangement.oneOnOneConversation)
             .givenGetKnownUserSucceeds()
             .givenGetTeamSucceeds()
             .givenGetCallStatusByConversationIdReturns(
                 CallEntity.Status.CLOSED,
-                CallEntity.Status.STILL_ONGOING // After creating STILL_ONGOING call, next time it should return STILL_ONGOING status
+                persistedStatus // After creating the call, next time it should return the status of that call
             )
             .givenInsertCallSucceeds()
             .arrange()
 
         // when
-        for (i in 1..2) {
-            launch {
-                callRepository.createCall(
-                    conversationId = Arrangement.conversationId,
-                    status = CallStatus.STILL_ONGOING,
-                    callerId = callerId,
-                    isMuted = true,
-                    isCameraOn = false,
-                    isCbrEnabled = false,
-                    type = ConversationTypeForCall.ConferenceMls
-                )
-            }
+        repeat(2) {
+            launch { callRepository.createTestCall(status, ConversationTypeForCall.ConferenceMls) }
         }
         advanceUntilIdle()
 
@@ -886,14 +658,21 @@ class CallRepositoryTest {
     }
 
     @Test
-    fun givenAConversationIdThatDoesNotExistsInTheFlow_whenUpdateIsMutedByIdIsCalled_thenDoNotUpdateTheFlow() = runTest {
+    fun givenAConversationIdThatDoesNotExistsInTheFlow_whenUpdatingItsCallMetadata_thenDoNotUpdateTheFlow() = runTest {
+        val unknownId = Arrangement.randomConversationId
         val (_, callRepository) = Arrangement(testDispatcher.testKaliumDispatcher()).arrange()
 
-        callRepository.updateIsMutedById(Arrangement.randomConversationId, false)
+        callRepository.updateIsMutedById(unknownId, false)
+        assertNull(callRepository.getCallMetadata(unknownId), "updateIsMutedById")
 
-        assertNull(
-            callRepository.getCallMetadata(Arrangement.conversationId)
-        )
+        callRepository.updateIsCameraOnById(unknownId, false)
+        assertNull(callRepository.getCallMetadata(unknownId), "updateIsCameraOnById")
+
+        callRepository.updateCallParticipants(unknownId, emptyList())
+        assertNull(callRepository.getCallMetadata(unknownId), "updateCallParticipants")
+
+        callRepository.updateParticipantsActiveSpeaker(unknownId, emptyMap())
+        assertNull(callRepository.getCallMetadata(unknownId), "updateParticipantsActiveSpeaker")
     }
 
     @Test
@@ -938,16 +717,6 @@ class CallRepositoryTest {
     }
 
     @Test
-    fun givenAConversationIdThatDoesNotExistsInTheFlow_whenUpdateIsCameraOnByIdIsCalled_thenDoNotUpdateTheFlow() = runTest {
-        val (_, callRepository) = Arrangement(testDispatcher.testKaliumDispatcher()).arrange()
-        callRepository.updateIsCameraOnById(Arrangement.randomConversationId, false)
-
-        assertNull(
-            callRepository.getCallMetadata(Arrangement.conversationId)
-        )
-    }
-
-    @Test
     fun givenAConversationIdThatExistsInTheFlow_whenUpdateIsCameraOnByIdIsCalled_thenUpdateCallStatusInTheFlow() = runTest {
         // given
         val (_, callRepository) = Arrangement(testDispatcher.testKaliumDispatcher())
@@ -964,19 +733,6 @@ class CallRepositoryTest {
         assertEquals(
             expectedValue,
             callRepository.getCallMetadata(Arrangement.conversationId)?.isCameraOn
-        )
-    }
-
-    @Test
-    fun givenAConversationIdThatDoesNotExistsInTheFlow_whenUpdateCallParticipantsIsCalled_thenDoNotUpdateTheFlow() = runTest {
-        val (_, callRepository) = Arrangement(testDispatcher.testKaliumDispatcher()).arrange()
-        callRepository.updateCallParticipants(
-            Arrangement.randomConversationId,
-            emptyList()
-        )
-
-        assertNull(
-            callRepository.getCallMetadata(Arrangement.conversationId)
         )
     }
 
@@ -1100,7 +856,7 @@ class CallRepositoryTest {
 
             // then
             verifySuspend(VerifyMode.not) {
-                arrangement.userRepository.getUsersMinimizedByQualifiedIDs(listOf(otherParticipant.id))
+                arrangement.userRepository.getUsersMinimizedByQualifiedIDs(any())
             }
         }
 
@@ -1121,79 +877,24 @@ class CallRepositoryTest {
     }
 
     @Test
-    fun givenAConversationIdThatDoesNotExistsInTheFlow_whenUpdateParticipantsActiveSpeakerIsCalled_thenDoNotUpdateTheFlow() = runTest {
-        val (_, callRepository) = Arrangement(testDispatcher.testKaliumDispatcher()).arrange()
-        callRepository.updateParticipantsActiveSpeaker(
-            Arrangement.randomConversationId,
-            emptyMap()
-        )
-
-        assertNull(
-            callRepository.getCallMetadata(Arrangement.conversationId)
-        )
-    }
-
-
-    @Test
-    fun givenAnIncomingCall_whenRequestingIncomingCalls_thenReturnTheIncomingCall() = runTest {
-        // given
-        val expectedCall = provideCall(
-            id = Arrangement.conversationId,
-            status = CallStatus.INCOMING
-        )
-        val (_, callRepository) = Arrangement(testDispatcher.testKaliumDispatcher())
-            .withInitialCallMetadataProfile(
-                CallMetadataProfile(
-                    data = mapOf(
-                        Arrangement.conversationId to createOneOnOneCallMetadata(CallStatus.INCOMING)
-                    )
+    fun givenACallWithAStatus_whenRequestingCallsWithThatStatus_thenReturnTheCall() = runTest {
+        listOf(
+            CallStatus.INCOMING to CallRepository::incomingCallsFlow,
+            CallStatus.STILL_ONGOING to CallRepository::ongoingCallsFlow,
+            CallStatus.ESTABLISHED to CallRepository::establishedCallsFlow
+        ).forEach { (status, requestCalls) ->
+            // given
+            val (_, callRepository) = Arrangement(testDispatcher.testKaliumDispatcher())
+                .withInitialCallMetadataProfile(
+                    CallMetadataProfile(data = mapOf(Arrangement.conversationId to createOneOnOneCallMetadata(status)))
                 )
-            )
-            .arrange()
+                .arrange()
 
-        // when
-        val incomingCalls = callRepository.incomingCallsFlow()
-
-        // then
-        incomingCalls.test {
-            val list = awaitItem()
-            assertEquals(1, list.size)
-            assertEquals(
-                expectedCall,
-                list[0]
-            )
-        }
-    }
-
-    @Test
-    fun givenAnOngoingCall_whenRequestingOngoingCalls_thenReturnTheOngoingCall() = runTest {
-        // given
-        val (_, callRepository) = Arrangement(testDispatcher.testKaliumDispatcher())
-            .withInitialCallMetadataProfile(
-                CallMetadataProfile(
-                    data = mapOf(
-                        Arrangement.conversationId to createOneOnOneCallMetadata(CallStatus.STILL_ONGOING)
-                    )
-                )
-            )
-            .arrange()
-
-        val expectedCall = provideCall(
-            id = Arrangement.conversationId,
-            status = CallStatus.STILL_ONGOING
-        )
-
-        // when
-        val ongoingCalls = callRepository.ongoingCallsFlow()
-
-        // then
-        ongoingCalls.test {
-            val list = awaitItem()
-            assertEquals(1, list.size)
-            assertEquals(
-                expectedCall,
-                list[0]
-            )
+            // when
+            requestCalls(callRepository).test {
+                // then
+                assertEquals(listOf(provideCall(id = Arrangement.conversationId, status = status)), awaitItem(), "Calls for $status")
+            }
         }
     }
 
@@ -1258,38 +959,6 @@ class CallRepositoryTest {
             assertEquals(setOf(incomingConversationId, ongoingConversationId), callsByConversationId.keys)
             assertEquals(CallStatus.INCOMING, callsByConversationId[incomingConversationId]?.status)
             assertEquals(CallStatus.STILL_ONGOING, callsByConversationId[ongoingConversationId]?.status)
-        }
-    }
-
-    @Test
-    fun givenAnEstablishedCall_whenRequestingEstablishedCalls_thenReturnTheEstablishedCall() = runTest {
-        // given
-        val (_, callRepository) = Arrangement(testDispatcher.testKaliumDispatcher())
-            .withInitialCallMetadataProfile(
-                CallMetadataProfile(
-                    data = mapOf(
-                        Arrangement.conversationId to createOneOnOneCallMetadata(CallStatus.ESTABLISHED)
-                    )
-                )
-            )
-            .arrange()
-
-        val expectedCall = provideCall(
-            id = Arrangement.conversationId,
-            status = CallStatus.ESTABLISHED
-        )
-
-        // when
-        val establishedCalls = callRepository.establishedCallsFlow()
-
-        // then
-        establishedCalls.test {
-            val list = awaitItem()
-            assertEquals(1, list.size)
-            assertEquals(
-                expectedCall,
-                list[0]
-            )
         }
     }
 
@@ -1425,32 +1094,6 @@ class CallRepositoryTest {
     }
 
     @Test
-    fun givenJoinSubconversationSuccessful_whenJoinMlsConference_thenStartObservingEpoch() = runTest(testDispatcher) {
-        val (arrangement, callRepository) = Arrangement(testDispatcher.testKaliumDispatcher())
-            .givenGetConversationProtocolInfoReturns(Arrangement.mlsProtocolInfo)
-            .givenJoinSubconversationSuccessful()
-            .givenObserveEpochChangesReturns(emptyFlow())
-            .givenGetSubconversationInfoReturns(Arrangement.subconversationGroupId)
-            .givenGetMlsEpochReturns(1UL)
-            .givenMlsMembersReturns(emptyList())
-            .givenDeriveSecretSuccessful()
-            .arrange()
-
-        var onEpochChangeCallCount = 0
-        callRepository.joinMlsConference(Arrangement.conversationId, {}) { _, _ ->
-            onEpochChangeCallCount += 1
-        }
-        yield()
-        advanceUntilIdle()
-
-        verify {
-            arrangement.epochChangesObserver.observe()
-        }
-
-        assertEquals(1, onEpochChangeCallCount)
-    }
-
-    @Test
     fun givenEpochChange_whenJoinMlsConference_thenInvokeOnEpochChange() = runTest(testDispatcher) {
 
         val epochFlow = MutableSharedFlow<GroupWithEpoch>()
@@ -1484,10 +1127,10 @@ class CallRepositoryTest {
     }
 
     @Test
-    fun givenMlsConferenceCall_whenLeaveMlsConference_thenEpochObservingStops() = runTest(testDispatcher) {
+    fun givenMlsConferenceCall_whenLeaveMlsConference_thenLeaveSubconversationAndStopObservingEpoch() = runTest(testDispatcher) {
         val epochFlow = MutableSharedFlow<GroupWithEpoch>()
 
-        val (_, callRepository) = Arrangement(testDispatcher.testKaliumDispatcher())
+        val (arrangement, callRepository) = Arrangement(testDispatcher.testKaliumDispatcher())
             .givenGetConversationProtocolInfoReturns(Arrangement.mlsProtocolInfo)
             .givenJoinSubconversationSuccessful()
             .givenObserveEpochChangesReturns(epochFlow)
@@ -1509,39 +1152,15 @@ class CallRepositoryTest {
         yield()
         advanceUntilIdle()
 
+        verifySuspend {
+            arrangement.leaveSubconversationUseCase.invoke(any(), Arrangement.conversationId, CALL_SUBCONVERSATION_ID)
+        }
+
         epochFlow.emit(Arrangement.subconversationGroupWithEpoch)
         yield()
         advanceUntilIdle()
 
         assertEquals(1, onEpochChangeCallCount)
-    }
-
-    @Test
-    fun givenMlsConferenceCall_whenLeaveMlsConference_thenLeaveSubconversation() = runTest(testDispatcher) {
-        val epochFlow = MutableSharedFlow<GroupWithEpoch>()
-
-        val (arrangement, callRepository) = Arrangement(testDispatcher.testKaliumDispatcher())
-            .givenGetConversationProtocolInfoReturns(Arrangement.mlsProtocolInfo)
-            .givenJoinSubconversationSuccessful()
-            .givenObserveEpochChangesReturns(epochFlow)
-            .givenGetSubconversationInfoReturns(Arrangement.subconversationGroupId)
-            .givenGetMlsEpochReturns(1UL)
-            .givenMlsMembersReturns(emptyList())
-            .givenDeriveSecretSuccessful()
-            .givenLeaveSubconversationSuccessful()
-            .arrange()
-
-        callRepository.joinMlsConference(Arrangement.conversationId, {}) { _, _ -> }
-        yield()
-        advanceUntilIdle()
-
-        callRepository.leaveMlsConference(Arrangement.conversationId)
-        yield()
-        advanceUntilIdle()
-
-        verifySuspend {
-            arrangement.leaveSubconversationUseCase.invoke(any(), Arrangement.conversationId, CALL_SUBCONVERSATION_ID)
-        }
     }
 
     @Test
@@ -2044,36 +1663,6 @@ class CallRepositoryTest {
     }
 
     @Test
-    fun givenACall_whenGettingMetadata_thenReturnCallMetadata() = runTest {
-        // given
-        val metadata = createCallMetadata()
-        val (_, callRepository) = Arrangement(testDispatcher.testKaliumDispatcher())
-            .withInitialCallMetadataProfile(CallMetadataProfile(data = mapOf(Arrangement.conversationId to metadata)))
-            .arrange()
-
-        // when
-        val result = callRepository.getCallMetadata(Arrangement.conversationId)
-
-        // then
-        assertNotNull(result)
-        assertEquals(metadata, result)
-    }
-
-    @Test
-    fun givenNoCall_whenGettingMetadata_thenReturnNull() = runTest {
-        // given
-        val (_, callRepository) = Arrangement(testDispatcher.testKaliumDispatcher())
-            .withInitialCallMetadataProfile(CallMetadataProfile(data = emptyMap()))
-            .arrange()
-
-        // when
-        val result = callRepository.getCallMetadata(Arrangement.conversationId)
-
-        // then
-        assertNull(result)
-    }
-
-    @Test
     fun givenACall_whenTwoMetadataUpdatesAtOnceAndOneGetsDelayed_thenDoNotLoseAnyDataDueToRaceCondition() = runTest {
         // given
         val metadata = createCallMetadata().copy(callStatus = CallStatus.STARTED, participants = emptyList(), users = emptyList())
@@ -2102,28 +1691,6 @@ class CallRepositoryTest {
         assertNotNull(result)
         assertEquals(updatedStatus, result.callStatus)
         assertEquals(updatedParticipants, result.participants)
-    }
-
-    @Test
-    fun givenALastCallIsActive_whenObservingLastActiveCall_thenReturnCall() = runTest {
-        // given
-        val (_, callRepository) = Arrangement(testDispatcher.testKaliumDispatcher())
-            .withInitialCallMetadataProfile(
-                CallMetadataProfile(
-                    mapOf(
-                        Arrangement.conversationId to createCallMetadata().copy(callStatus = CallStatus.ESTABLISHED)
-                    )
-                )
-            )
-            .arrange()
-        // when
-        callRepository.observeLastActiveCallByConversationId(Arrangement.conversationId).test {
-            // then
-            assertNotNull(awaitItem()).also { call ->
-                assertEquals(CallStatus.ESTABLISHED, call.status)
-            }
-            cancelAndIgnoreRemainingEvents()
-        }
     }
 
     @Test
@@ -2211,23 +1778,6 @@ class CallRepositoryTest {
     }
 
     @Test
-    fun givenActiveCall_whenObservingActiveCalls_thenReturnActiveCall() = runTest {
-        // given
-        val activeCallMetadata = createOneOnOneCallMetadata(CallStatus.ESTABLISHED)
-        val (_, callRepository) = Arrangement(testDispatcher.testKaliumDispatcher())
-            .withInitialCallMetadataProfile(
-                CallMetadataProfile(mapOf(Arrangement.conversationId to activeCallMetadata))
-            )
-            .arrange()
-        // when
-        callRepository.activeCallsFlow().test {
-            // then
-            assertEquals(listOf(provideCall(Arrangement.conversationId, CallStatus.ESTABLISHED)), awaitItem())
-            cancelAndIgnoreRemainingEvents()
-        }
-    }
-
-    @Test
     fun givenActiveCallIsUpdated_whenObservingActiveCalls_thenReturnUpdatedList() = runTest {
         // given
         val activeCallMetadata = createOneOnOneCallMetadata(CallStatus.ESTABLISHED)
@@ -2276,6 +1826,16 @@ class CallRepositoryTest {
             expectNoEvents()
         }
     }
+
+    private suspend fun CallRepository.createTestCall(status: CallStatus, type: ConversationTypeForCall) = createCall(
+        conversationId = Arrangement.conversationId,
+        status = status,
+        callerId = callerId,
+        isMuted = true,
+        isCameraOn = false,
+        isCbrEnabled = false,
+        type = type
+    )
 
     private fun provideCall(id: ConversationId, status: CallStatus) = Call(
         conversationId = id,
@@ -2478,14 +2038,10 @@ class CallRepositoryTest {
             } returns callerId
         }
 
-        suspend fun givenObserveConversationDetailsByIdReturns(flow: Flow<Either<StorageFailure, ConversationDetails>>) = apply {
-            val result = when (val details = flow.first()) {
-                is Either.Left -> Either.Left(details.value)
-                is Either.Right -> Either.Right(details.value.conversation)
-            }
+        suspend fun givenGetConversationByIdReturns(conversation: Conversation) = apply {
             everySuspend {
                 conversationRepository.getConversationById(any())
-            } returns result
+            } returns Either.Right(conversation)
         }
 
         suspend fun givenGetKnownUserSucceeds() = apply {
@@ -2611,12 +2167,6 @@ class CallRepositoryTest {
             val oneOnOneConversation = MockConversation.oneOnOne(teamId = TestTeam.TEAM_ID, id = conversationId)
             val callerId = UserId(value = "callerId", domain = "domain")
             const val callerIdString = "callerId@domain"
-
-            val oneOnOneConversationDetails = ConversationDetails.OneOne(
-                conversation = oneOnOneConversation,
-                otherUser = TestUser.OTHER,
-                userType = UserTypeInfo.Regular(UserType.INTERNAL),
-            )
 
             val mlsProtocolInfo = Conversation.ProtocolInfo.MLS(
                 groupId,

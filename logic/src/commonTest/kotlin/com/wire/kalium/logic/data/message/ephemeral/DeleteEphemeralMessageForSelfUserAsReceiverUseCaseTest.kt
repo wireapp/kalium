@@ -22,7 +22,6 @@ import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.message.AssetContent
 import com.wire.kalium.logic.data.message.Message
 import com.wire.kalium.logic.data.message.MessageContent
-import com.wire.kalium.logic.data.message.MessageEncryptionAlgorithm
 import com.wire.kalium.logic.data.message.MessageRepository
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.cache.SelfConversationIdProvider
@@ -188,21 +187,6 @@ class DeleteEphemeralMessageForSelfUserAsReceiverUseCaseTest {
         val SENDER_USER_ID = UserId("senderUserId", "senderDomain")
         val SELF_CONVERSATION_ID = listOf(ConversationId("selfConversationId", "selfConversationDomain.com"))
         val CURRENT_CLIENT_ID = ClientId("currentClientId")
-        val ASSET_CONTENT_REMOTE_DATA = AssetContent.RemoteData(
-            otrKey = ByteArray(0),
-            sha256 = ByteArray(16),
-            assetId = "asset-id",
-            assetToken = "==some-asset-token",
-            assetDomain = "some-asset-domain.com",
-            encryptionAlgorithm = MessageEncryptionAlgorithm.AES_GCM
-        )
-        val ASSET_IMAGE_CONTENT = AssetContent(
-            0L,
-            "name",
-            "image/jpg",
-            AssetContent.AssetMetadata.Image(100, 100),
-            ASSET_CONTENT_REMOTE_DATA
-        )
         val MESSAGE_REGULAR = Message.Regular(
             id = "messageId",
             content = MessageContent.Text("text"),

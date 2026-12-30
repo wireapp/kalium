@@ -24,6 +24,7 @@ import com.wire.kalium.logic.framework.TestEvent
 import com.wire.kalium.logic.framework.TestUser
 import com.wire.kalium.logic.util.shouldSucceed
 import dev.mokkery.MockMode
+import dev.mokkery.matcher.any
 import dev.mokkery.mock
 import dev.mokkery.verify.VerifyMode
 import dev.mokkery.verifySuspend
@@ -33,14 +34,19 @@ import kotlin.test.Test
 class TypingIndicatorHandlerTest {
 
     @Test
-    fun givenTypingEventStarted_whenIsSelfUser_thenSkipIt() = runTest {
-        val (arrangement, handler) = Arrangement().arrange()
+    fun givenTypingEvent_whenIsSelfUser_thenSkipIt() = runTest {
+        listOf(Conversation.TypingIndicatorMode.STARTED, Conversation.TypingIndicatorMode.STOPPED).forEach { mode ->
+            val (arrangement, handler) = Arrangement().arrange()
 
-        val result = handler.handle(TestEvent.typingIndicator(Conversation.TypingIndicatorMode.STARTED))
+            val result = handler.handle(TestEvent.typingIndicator(mode).copy(senderUserId = TestUser.SELF.id))
 
-        result.shouldSucceed()
-        verifySuspend(VerifyMode.not) {
-            arrangement.typingIndicatorIncomingRepository.addTypingUserInConversation(MockConversation.ID, TestUser.SELF.id)
+            result.shouldSucceed()
+            verifySuspend(VerifyMode.not) {
+                arrangement.typingIndicatorIncomingRepository.addTypingUserInConversation(any(), any())
+            }
+            verifySuspend(VerifyMode.not) {
+                arrangement.typingIndicatorIncomingRepository.removeTypingUserInConversation(any(), any())
+            }
         }
     }
 
@@ -65,18 +71,6 @@ class TypingIndicatorHandlerTest {
         result.shouldSucceed()
         verifySuspend(VerifyMode.exactly(1)) {
             arrangement.typingIndicatorIncomingRepository.removeTypingUserInConversation(MockConversation.ID, TestUser.OTHER_USER_ID)
-        }
-    }
-
-    @Test
-    fun givenTypingEventStopped_whenIsSelfUser_thenSkipIt() = runTest {
-        val (arrangement, handler) = Arrangement().arrange()
-
-        val result = handler.handle(TestEvent.typingIndicator(Conversation.TypingIndicatorMode.STOPPED))
-
-        result.shouldSucceed()
-        verifySuspend(VerifyMode.not) {
-            arrangement.typingIndicatorIncomingRepository.removeTypingUserInConversation(MockConversation.ID, TestUser.SELF.id)
         }
     }
 

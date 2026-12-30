@@ -17,7 +17,7 @@
  */
 package com.wire.kalium.logic.data.client
 
-import com.wire.kalium.common.functional.Either
+import com.wire.kalium.common.error.NetworkFailure
 import com.wire.kalium.logic.configuration.ClientConfig
 import com.wire.kalium.logic.data.client.remote.ClientRemoteDataSource
 import com.wire.kalium.logic.data.client.remote.ClientRemoteRepository
@@ -41,6 +41,8 @@ import dev.mokkery.mock
 import dev.mokkery.verify.VerifyMode
 import dev.mokkery.verifySuspend
 import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlinx.coroutines.test.runTest
 
 class ClientRemoteRepositoryTest {
@@ -75,18 +77,14 @@ class ClientRemoteRepositoryTest {
                 SimpleClientResponse(deviceClass = DeviceTypeDTO.Desktop, id = "2222")
             )
 
-            val expectedSuccess = Either.Right(listOf(userId to otherUsersClients))
-            val (arrangement, clientRepository) = Arrangement().withSuccessfulResponse(
-                mapOf(
-                    userIdDto to otherUsersClients
-                )
-            ).arrange()
+            val expected = mapOf(userIdDto to otherUsersClients)
+            val (arrangement, clientRepository) = Arrangement().withSuccessfulResponse(expected).arrange()
 
             // When
             val result = clientRepository.fetchOtherUserClients(listOf(userId))
 
             // Then
-            result.shouldSucceed { expectedSuccess.value }
+            result.shouldSucceed { assertEquals(expected, it) }
             verifySuspend(VerifyMode.exactly(1)) {
                 arrangement.clientApi.listClientsOfUsers(any())
             }
@@ -105,7 +103,9 @@ class ClientRemoteRepositoryTest {
             val result = clientRepository.fetchOtherUserClients(listOf(userId))
 
             // Then
-            result.shouldFail { Either.Left(notFound).value }
+            result.shouldFail {
+                assertEquals(notFound, assertIs<NetworkFailure.ServerMiscommunication>(it).kaliumException)
+            }
 
             verifySuspend(VerifyMode.exactly(1)) {
                 arrangement.clientApi.listClientsOfUsers(any())
