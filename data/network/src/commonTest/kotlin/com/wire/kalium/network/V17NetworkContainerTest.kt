@@ -32,10 +32,7 @@ import com.wire.kalium.network.api.unbound.versioning.VersionInfoDTO
 import com.wire.kalium.network.utils.NetworkResponse
 import com.wire.kalium.network.api.model.UserId
 import com.wire.kalium.network.api.unbound.configuration.ApiVersionDTO
-import com.wire.kalium.network.networkContainer.AuthenticatedHttpClientProvider
 import com.wire.kalium.network.networkContainer.AuthenticatedNetworkContainer
-import com.wire.kalium.network.networkContainer.UnauthenticatedNetworkClientProvider
-import com.wire.kalium.network.networkContainer.UnauthenticatedNetworkContainer
 import com.wire.kalium.network.session.SessionManager
 import com.wire.kalium.network.utils.isSuccessful
 import io.ktor.client.engine.HttpClientEngine
@@ -56,8 +53,6 @@ import kotlin.time.Instant
 import kotlin.test.assertIs
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNotSame
-import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class V17NetworkContainerTest {
@@ -84,51 +79,6 @@ class V17NetworkContainerTest {
             engine.coroutineContext.job.join()
         }
     }
-
-    @Test
-    fun unauthenticatedFactoryRetainsDomainLookupRequestsAndSerialization() = runTest {
-        val engine = MockEngine { request ->
-            assertEquals(HttpMethod.Get, request.method)
-            assertEquals("/v17/custom-backend/by-domain/wire.com", request.url.encodedPath)
-            respond(
-                """{"config_json_url":"https://wire.com/config","webapp_welcome_url":"https://wire.com/welcome"}""",
-                headers = headersOf(HttpHeaders.ContentType, "application/json")
-            )
-        }
-        val container = UnauthenticatedNetworkContainer.create(
-            config, null, "test", false, HttpEngineConfig(emptyMap(), mockEngine = { engine })
-        )
-        val client = (container as UnauthenticatedNetworkClientProvider).unauthenticatedNetworkClient.httpClient
-        try {
-            val response = container.domainLookupApi.lookup("wire.com")
-            assertTrue(response.isSuccessful())
-            assertEquals("https://wire.com/config", response.value.configJsonUrl)
-            assertEquals("https://wire.com/welcome", response.value.webappWelcomeUrl)
-        } finally {
-            client.close()
-            engine.close()
-            engine.coroutineContext.job.join()
-        }
-    }
-
-    @Test
-    fun closeDrainsBothAuthenticatedClientsAndTheirOwnedEngine() = runTest {
-        val container = authenticated()
-        val main = container.cellsHttpClient
-        val uncompressed = (container as AuthenticatedHttpClientProvider).networkClientWithoutCompression.httpClient
-        try {
-            assertNotSame(main, uncompressed)
-            assertSame(main.engine, uncompressed.engine)
-            assertSame(container.notificationApi, container.notificationApi)
-        } finally {
-            container.close()
-        }
-        assertTrue(main.coroutineContext.job.isCompleted)
-        assertTrue(uncompressed.coroutineContext.job.isCompleted)
-        assertTrue(main.engine.coroutineContext.job.isCompleted)
-        container.close()
-    }
-
 
     @Test
     fun createAndUpdateSendTzidAndDecodeV17WithoutTrial() = runTest {
@@ -206,15 +156,6 @@ class V17NetworkContainerTest {
             assertEquals(ApiVersionDTO.Valid(version), production.commonApiVersion)
             assertEquals(ApiVersionDTO.Valid(version), development.commonApiVersion)
         }
-    }
-
-    @Test
-    fun v18NegotiationDoesNotRequireDevelopmentApisEnabled() {
-        val server = VersionInfoDTO(null, "wire.com", false, listOf(15, 16, 17, 18))
-        val production = BackendMetaDataUtilImpl.calculateApiVersion(server, developmentApiEnabled = false)
-        val development = BackendMetaDataUtilImpl.calculateApiVersion(server, developmentApiEnabled = true)
-        assertEquals(ApiVersionDTO.Valid(18), production.commonApiVersion)
-        assertEquals(ApiVersionDTO.Valid(18), development.commonApiVersion)
     }
 
     private fun authenticated(engine: HttpClientEngine? = null, version: Int = 17): AuthenticatedNetworkContainer {

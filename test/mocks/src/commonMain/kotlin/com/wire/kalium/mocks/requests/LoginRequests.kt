@@ -27,17 +27,11 @@ import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 
 object LoginRequests {
-    /**
-     * URL Paths
-     */
     private const val PATH_LOGIN = "${CommonResponses.BASE_PATH_V8}login?persist=true"
     private const val PATH_SELF = "${CommonResponses.BASE_PATH_V8}self"
     private const val PATH_LOGOUT = "${CommonResponses.BASE_PATH_V8}access/logout"
     private const val PATH_API_VERSION = "${CommonResponses.BASE_PATH}api-version"
 
-    /**
-     * JSON Response
-     */
     private val listUsersResponseJson = ListUsersResponseJson.v0
     private val selfUserDTO = SelfUserDTO(
         id = CommonResponses.userID,
@@ -59,9 +53,6 @@ object LoginRequests {
     )
     private val VALID_SELF_RESPONSE = KtxSerializer.json.encodeToString(selfUserDTO)
 
-    /**
-     * Requests / Responses
-     */
     private val loginRequestSuccess = TestRequestHandler(
         path = PATH_LOGIN,
         responseBody = CommonResponses.VALID_ACCESS_TOKEN_RESPONSE,

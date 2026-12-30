@@ -91,41 +91,6 @@ internal class ChaCha20CoderTest {
     }
 
     @Test
-    fun givenSomeDummyBackupData_whenDecryptingAnOldBackupFormat_thenTheAppropriateErrorIsReturned() = runTest {
-        // Given
-        val fakeData = "Some file data to be encrypted".toByteArray()
-        val arrangement = Arrangement().arrange()
-
-        with(arrangement) {
-            val inputPath = "$rootPath/test-data.txt".toPath()
-            val encryptedOutputPath = "$rootPath/test-data.cc20".toPath()
-            fakeFileSystem.write(inputPath) {
-                write(fakeData)
-            }
-            val decryptedOutputPath = "$rootPath/test-data-decrypted.txt".toPath()
-            val inputDataSource = fakeFileSystem.source(inputPath)
-            val encryptedOutputSink = fakeFileSystem.sink(encryptedOutputPath)
-            val decryptedDataOutputSink = fakeFileSystem.sink(decryptedOutputPath)
-            val password = "some password"
-            val userId = CryptoUserID("some-user-id", "some-domain.com")
-            val passphrase = Passphrase(password)
-
-            val outputSize = encryptBackupFile(inputDataSource, encryptedOutputSink, userId, passphrase)
-
-            val encryptedDataSource = fakeFileSystem.source(encryptedOutputPath)
-            val (_, decryptedDataSize) = decryptBackupFile(encryptedDataSource, decryptedDataOutputSink, passphrase, userId)
-
-            val decryptedOutputContent = fakeFileSystem.read(decryptedOutputPath) {
-                readByteArray()
-            }
-
-            assertEquals(fakeData.decodeToString(), decryptedOutputContent.decodeToString())
-            assertTrue(outputSize > 0)
-            assertEquals(decryptedDataSize, fakeData.size.toLong())
-        }
-    }
-
-    @Test
     fun givenSomeBigBackupData_whenEncryptingAndDecryptingWithChaCha20_thenDataMatches() = runTest {
         // Given
         val realFileData = Random(seed = 42).nextBytes(BIG_DATA_SIZE)

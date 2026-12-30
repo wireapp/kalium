@@ -23,7 +23,6 @@ import app.cash.sqldelight.db.QueryResult
 import app.cash.sqldelight.db.SqlDriver
 import app.cash.sqldelight.db.SqlSchema
 import kotlinx.cinterop.ByteVar
-import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.readBytes
 import kotlinx.cinterop.reinterpret
 import platform.Foundation.NSData
@@ -48,7 +47,6 @@ internal class TestDatabaseFile {
     fun read(key: ByteArray?): String? = use(driver(key)) { it.firstValue() }
 
     /** The bytes of the database file, or of the file next to it with [suffix], e.g. `-wal`. */
-    @OptIn(ExperimentalForeignApi::class)
     fun bytes(suffix: String = ""): ByteArray {
         val data = NSData.dataWithContentsOfFile("$directory/$NAME$suffix") ?: return ByteArray(0)
         return data.bytes?.reinterpret<ByteVar>()?.readBytes(data.length.toInt()) ?: ByteArray(0)

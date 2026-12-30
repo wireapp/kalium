@@ -64,10 +64,6 @@ actual open class BaseDatabaseTest actual constructor() {
         return databasePath(FileNameUtil.userDBName(userId), storePath)
     }
 
-    actual fun doesDatabaseExist(
-        userId: UserIDEntity
-    ): Boolean = TODO("not implemented")
-
     actual fun deleteDatabase(userId: UserIDEntity) {
         databases.remove(userId)?.forEach { it.close() }
         deleteDatabase(FileNameUtil.userDBName(userId), storePath)

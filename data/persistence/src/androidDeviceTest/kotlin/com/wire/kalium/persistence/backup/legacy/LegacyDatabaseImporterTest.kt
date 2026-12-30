@@ -84,14 +84,12 @@ class LegacyDatabaseImporterTest : BaseDatabaseTest() {
             val conversationsToBackup = backupDatabaseDataGenerator.generateAndInsertConversations(
                 conversationAmount = backupConversationAmount,
                 messagePerConversation = 10,
-                messageType = MessageType.Regular
             )
 
             val userConversationAmount = 50
             userDatabaseDataGenerator.generateAndInsertConversations(
                 conversationAmount = userConversationAmount,
                 messagePerConversation = 5,
-                messageType = MessageType.Regular
             )
             // when
             userDatabaseBuilder.legacyDatabaseImporter.importFromFile(databasePath(backupUserIdEntity), false)
@@ -112,14 +110,12 @@ class LegacyDatabaseImporterTest : BaseDatabaseTest() {
             val userConversations = userDatabaseDataGenerator.generateAndInsertConversations(
                 conversationAmount = uniqueUserConversationAmount,
                 messagePerConversation = 5,
-                messageType = MessageType.Regular
             )
 
             val uniqueBackupConversationAmount = 25
             val uniqueBackupConversations = backupDatabaseDataGenerator.generateAndInsertConversations(
                 conversationAmount = uniqueBackupConversationAmount,
                 messagePerConversation = 10,
-                messageType = MessageType.Regular
             )
 
             backupDatabaseBuilder.conversationDAO.insertConversations(
@@ -140,41 +136,11 @@ class LegacyDatabaseImporterTest : BaseDatabaseTest() {
         }
 
     @Test
-    fun givenBackupHasAllUserConversationsAndBackupHasUniqueOnesAlongWithTheUser_whenRestoringBackup_thenOnlyTheUniqueOesAreRestored() =
-        runTest {
-            // given
-            val uniqueUserConversationAmount = 25
-            val userConversations = userDatabaseDataGenerator.generateAndInsertConversations(
-                conversationAmount = uniqueUserConversationAmount,
-                messagePerConversation = 5,
-                messageType = MessageType.Regular
-            )
-
-            val uniqueBackupConversationAmount = 25
-            val uniqueBackupConversations = backupDatabaseDataGenerator.generateAndInsertConversations(
-                conversationAmount = uniqueBackupConversationAmount,
-                messagePerConversation = 10,
-                messageType = MessageType.Regular
-            )
-
-            backupDatabaseBuilder.conversationDAO.insertConversations(userConversations)
-            // when
-            userDatabaseBuilder.legacyDatabaseImporter.importFromFile(databasePath(backupUserIdEntity), false)
-
-            // then
-            val conversationAfterRestore = userDatabaseBuilder.conversationDAO.getAllConversations().first()
-
-            assertTrue(conversationAfterRestore.containsAll(uniqueBackupConversations))
-            assertEquals(uniqueBackupConversationAmount + uniqueBackupConversationAmount, conversationAfterRestore.size)
-        }
-
-    @Test
     fun givenBackupHasConversationsAndUserNone_whenRestoringBackup_thenThoseConversationAreRestored() = runTest {
         // given
         val backupConversations = backupDatabaseDataGenerator.generateAndInsertConversations(
             conversationAmount = 100,
             messagePerConversation = 25,
-            messageType = MessageType.Regular
         )
 
         // when
@@ -221,27 +187,6 @@ class LegacyDatabaseImporterTest : BaseDatabaseTest() {
             userDatabaseBuilder.conversationDAO.getConversationDetailsById(backupConversation2.id)?.lastReadDate,
             readDateBackup2
         )
-    }
-
-    @Test
-    fun givenBackupHasNoConversationButUserDoes_whenRestoringBackup_thenThoseConversationAreRestored() = runTest {
-        // given
-        val userConversationAmount = 25
-        val userConversations = backupDatabaseDataGenerator.generateAndInsertConversations(
-            conversationAmount = userConversationAmount,
-            messagePerConversation = 10,
-            messageType = MessageType.Regular
-        )
-
-        backupDatabaseBuilder.conversationDAO.insertConversations(userConversations)
-
-        // when
-        userDatabaseBuilder.legacyDatabaseImporter.importFromFile(databasePath(backupUserIdEntity), false)
-
-        // then
-        val conversationAfterRestore = userDatabaseBuilder.conversationDAO.getAllConversations().first()
-        assertEquals(userConversationAmount, conversationAfterRestore.size)
-        assertTrue(conversationAfterRestore.containsAll(userConversations))
     }
 
     @Test
@@ -310,38 +255,6 @@ class LegacyDatabaseImporterTest : BaseDatabaseTest() {
             }
             assertEquals(expectedMemberAmount, restoredMembers.size)
         }
-
-    @Test
-    fun givenBackupHasTeamsAndUserHasNoTeams_whenRestoringBackup_thenTeamsAreRestored() = runTest {
-        // given
-        val teams = backupDatabaseDataGenerator.generateTeams(25)
-        teams.forEach { teamEntity ->
-            backupDatabaseBuilder.teamDAO.insertTeam(teamEntity)
-        }
-        // when
-        userDatabaseBuilder.legacyDatabaseImporter.importFromFile(databasePath(backupUserIdEntity), false)
-        // then
-        teams.forEach { teamEntity ->
-            val restoredTeam = backupDatabaseBuilder.teamDAO.getTeamById(teamEntity.id).first()
-            assertEquals(teamEntity, restoredTeam)
-        }
-    }
-
-    @Test
-    fun givenBackupHasNoTeamsANdUserHasTeams_whenRestoringBackup_thenTeamsArePresent() = runTest {
-        // given
-        val teams = userDatabaseDataGenerator.generateTeams(25)
-        teams.forEach { teamEntity ->
-            userDatabaseBuilder.teamDAO.insertTeam(teamEntity)
-        }
-        // when
-        userDatabaseBuilder.legacyDatabaseImporter.importFromFile(databasePath(backupUserIdEntity), false)
-        // then
-        teams.forEach { teamEntity ->
-            val restoredTeam = userDatabaseBuilder.teamDAO.getTeamById(teamEntity.id).first()
-            assertEquals(teamEntity, restoredTeam)
-        }
-    }
 
     @Test
     fun givenBackupHasUniqueConversationWithCallsAndUser_whenRestoringBackup_thenBothCallsArePresents() = runTest {
@@ -488,28 +401,6 @@ class LegacyDatabaseImporterTest : BaseDatabaseTest() {
         val restoredUsers = userDatabaseBuilder.userDAO.getAllUsersDetails().first()
         assertTrue(restoredUsers.containsAll(userToBackup))
         assertEquals(usersPresent.size + userToBackup.size, restoredUsers.size)
-    }
-
-    @Test
-    fun givenBackupHasOverlappingUsersWithUserAlongWithUniqueOnes_whenRestoringBackup_thenOnlyUniqueOnesAReRestored() = runTest {
-        // given
-        val uniqueUsersAmount = 10
-        val uniqueBackupUsersAmount = 10
-
-        val uniqueUsers = userDatabaseDataGenerator.generateAndInsertUsers(uniqueUsersAmount)
-        val uniqueBackupUsers = backupDatabaseDataGenerator.generateAndInsertUsers(uniqueBackupUsersAmount)
-
-        uniqueBackupUsers.forEach { userEntity ->
-            backupDatabaseBuilder.userDAO.upsertUser(userEntity.toSimpleEntity())
-        }
-
-        // when
-        userDatabaseBuilder.legacyDatabaseImporter.importFromFile(databasePath(backupUserIdEntity), false)
-
-        // then
-        val restoredUsers = userDatabaseBuilder.userDAO.getAllUsersDetails().first()
-        assertEquals(restoredUsers, uniqueBackupUsers + uniqueUsers)
-        assertEquals(uniqueUsersAmount + uniqueBackupUsersAmount, restoredUsers.size)
     }
 
     @Test

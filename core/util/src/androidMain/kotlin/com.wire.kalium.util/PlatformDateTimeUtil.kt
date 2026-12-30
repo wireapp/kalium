@@ -33,21 +33,9 @@ actual open class PlatformDateTimeUtil actual constructor() {
 
     private val isoDateTimeFormatter = DateTimeFormatterBuilder().appendInstant(MILLISECONDS_DIGITS).toFormatter()
 
-    /**
-     * Parse [kotlin.time.Instant] into date-time string in ISO-8601 format.
-     * Regular `.toString()` can return different results on different platforms, for instance jvm uses [java.time.Instant]
-     * which can ignore milliseconds when equal to 0 (.000) and change the result from YYYY-MM-DDTHH:mm:ss.SSSZ format
-     * to YYYY-MM-DDTHH:mm:ssZ.
-     * @param instant date-time as [kotlin.time.Instant]
-     * @return date in ISO-8601 format (YYYY-MM-DDTHH:mm:ss.SSSZ)
-     */
     actual fun fromInstantToIsoDateTimeString(instant: Instant): String =
         isoDateTimeFormatter.format(instant.toJavaInstant())
 
-    /**
-     * Parse [kotlin.time.Instant] into date-time string in simplified format with up to seconds precision.
-     * @return date in simplified format (YYYY-MM-DD_HH:mm:ss)
-     */
     actual fun fromInstantToSimpleDateTimeString(instant: Instant): String =
         secondsDateTimeFormat.format(System.currentTimeMillis())
 }

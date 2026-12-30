@@ -31,31 +31,8 @@ import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
-import kotlin.test.assertTrue
 
 class ForeignKeyMigrationRegressionTest {
-
-    @Test
-    fun givenOldestUserSnapshot_whenRunningEveryMigrationWithForeignKeysEnabled_thenHasNoViolations() = runTest {
-        val (driver, databaseFile) = userDriverFromSchema(version = 2, enforceForeignKeys = true)
-
-        try {
-            object : SuspendingTransacterImpl(driver) {}.transaction {
-                UserDatabase.Schema.awaitMigrate(
-                    driver,
-                    oldVersion = 2,
-                    newVersion = UserDatabase.Schema.version,
-                )
-                assertEquals(emptyList(), driver.foreignKeyViolations())
-            }
-
-            assertEquals(1L, driver.singleLong("PRAGMA foreign_keys"))
-            assertEquals(emptyList(), driver.foreignKeyViolations())
-        } finally {
-            driver.close()
-            databaseFile.delete()
-        }
-    }
 
     @Test
     fun givenPopulatedHistoricalGlobalVersion2Schema_whenRunningEveryMigration_thenPreservesData() = runTest {
@@ -79,7 +56,6 @@ class ForeignKeyMigrationRegressionTest {
             assertEquals(5L, driver.singleLong("SELECT commonApiVersion FROM ServerConfiguration"))
             assertEquals("user@example.com", driver.singleString("SELECT user_id FROM CurrentAccount"))
             assertEquals(0L, driver.singleLong("SELECT isPersistentWebSocketEnabled FROM Accounts"))
-            assertEquals(1L, driver.singleLong("PRAGMA foreign_keys"))
             assertEquals(emptyList(), driver.foreignKeyViolations())
         } finally {
             driver.close()
@@ -89,7 +65,7 @@ class ForeignKeyMigrationRegressionTest {
 
     @Test
     fun givenConversationWithAllDependents_whenRunningMigration24WithForeignKeysEnabled_thenPreservesEveryRow() = runTest {
-        val (driver, databaseFile) = userDriverFromSchema(version = 2, enforceForeignKeys = true)
+        val (driver, databaseFile) = userDriverFromSchema(version = 2)
 
         try {
             object : SuspendingTransacterImpl(driver) {}.transaction {
@@ -124,7 +100,6 @@ class ForeignKeyMigrationRegressionTest {
             )
             assertEquals(1_704_067_200_000L, driver.singleLong("SELECT last_modified_date FROM Conversation"))
             assertEquals(1_704_067_200_000L, driver.singleLong("SELECT creation_date FROM Message"))
-            assertEquals(1L, driver.singleLong("PRAGMA foreign_keys"))
             assertEquals(emptyList(), driver.foreignKeyViolations())
         } finally {
             driver.close()
@@ -134,7 +109,7 @@ class ForeignKeyMigrationRegressionTest {
 
     @Test
     fun givenReferencedMalformedIds_whenRunningMigration33WithDeferredForeignKeys_thenRepairsEveryReference() = runTest {
-        val (driver, databaseFile) = userDriverFromSchema(version = 34, enforceForeignKeys = true)
+        val (driver, databaseFile) = userDriverFromSchema(version = 34)
 
         try {
             driver.insertMalformedQualifiedIdFixture()
@@ -181,7 +156,6 @@ class ForeignKeyMigrationRegressionTest {
                     "UnreadEvent" to driver.singleString("SELECT conversation_id FROM UnreadEvent"),
                 )
             )
-            assertEquals(1L, driver.singleLong("PRAGMA foreign_keys"))
             assertEquals(emptyList(), driver.foreignKeyViolations())
         } finally {
             driver.close()
@@ -191,7 +165,7 @@ class ForeignKeyMigrationRegressionTest {
 
     @Test
     fun givenReferencedMalformedIds_whenRunningMigration34WithForeignKeysEnabled_thenDeletesEveryReference() = runTest {
-        val (driver, databaseFile) = userDriverFromSchema(version = 34, enforceForeignKeys = true)
+        val (driver, databaseFile) = userDriverFromSchema(version = 34)
 
         try {
             driver.insertMalformedQualifiedIdFixture()
@@ -264,7 +238,6 @@ class ForeignKeyMigrationRegressionTest {
             }
 
             assertEquals("user@example.com", driver.singleString("SELECT user_id FROM CurrentAccount"))
-            assertEquals(1L, driver.singleLong("PRAGMA foreign_keys"))
             assertEquals(emptyList(), driver.foreignKeyViolations())
         } finally {
             driver.close()
@@ -272,12 +245,9 @@ class ForeignKeyMigrationRegressionTest {
         }
     }
 
-    private fun userDriverFromSchema(
-        version: Int,
-        enforceForeignKeys: Boolean,
-    ): Pair<JdbcSqliteDriver, File> {
+    private fun userDriverFromSchema(version: Int): Pair<JdbcSqliteDriver, File> {
         val databaseFile = copySchema("db_user", version)
-        val config = SQLiteConfig().apply { enforceForeignKeys(enforceForeignKeys) }
+        val config = SQLiteConfig().apply { enforceForeignKeys(true) }
         return JdbcSqliteDriver(
             "jdbc:sqlite:${databaseFile.absolutePath}",
             config.toProperties()

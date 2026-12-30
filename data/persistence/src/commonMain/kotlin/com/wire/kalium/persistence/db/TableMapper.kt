@@ -71,7 +71,7 @@ import com.wire.kalium.persistence.adapter.MentionListAdapter
 import com.wire.kalium.persistence.adapter.PendingActionTypeAdapter
 import com.wire.kalium.persistence.adapter.QualifiedIDAdapter
 import com.wire.kalium.persistence.adapter.QualifiedIDListAdapter
-import com.wire.kalium.persistence.adapter.ServiceTagListAdapter
+import com.wire.kalium.persistence.adapter.StringListAdapter
 import com.wire.kalium.persistence.adapter.StringListJsonAdapter
 import com.wire.kalium.persistence.adapter.SupportedProtocolSetAdapter
 import com.wire.kalium.persistence.content.ButtonContent
@@ -207,7 +207,7 @@ internal object TableMapper {
 
     val serviceAdapter = Service.Adapter(
         idAdapter = BotServiceAdapter(),
-        tagsAdapter = ServiceTagListAdapter,
+        tagsAdapter = StringListAdapter,
         preview_asset_idAdapter = QualifiedIDAdapter,
         complete_asset_idAdapter = QualifiedIDAdapter
     )

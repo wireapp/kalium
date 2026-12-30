@@ -1,8 +1,5 @@
 import com.wire.kalium.persistence.dao.QualifiedIDEntity;
-import kotlin.Boolean;
-import kotlin.Float;
 import kotlin.Int;
-import kotlin.String;
 
 CREATE TABLE MessageAttachmentDraft (
       attachment_id TEXT NOT NULL,

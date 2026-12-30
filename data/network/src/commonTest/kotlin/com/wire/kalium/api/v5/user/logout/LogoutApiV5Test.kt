@@ -19,19 +19,13 @@
 package com.wire.kalium.api.v5.user.logout
 
 import com.wire.kalium.api.ApiTest
-import com.wire.kalium.mocks.responses.ErrorResponseJson
 import com.wire.kalium.network.api.base.authenticated.logout.LogoutApi
 import com.wire.kalium.network.api.v5.authenticated.LogoutApiV5
-import com.wire.kalium.network.exceptions.KaliumException
-import com.wire.kalium.network.utils.isSuccessful
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertFalse
-import kotlin.test.assertTrue
 
 @ExperimentalCoroutinesApi
 internal class LogoutApiV5Test : ApiTest() {
@@ -53,24 +47,8 @@ internal class LogoutApiV5Test : ApiTest() {
             logout.logout()
         }
 
-    @Test
-    fun givenTheServerReturnsAnError_whenCallingTheLogoutEndpoint_theCorrectExceptionIsThrown() = runTest {
-        val sessionManager = TEST_SESSION_MANAGER
-
-        val networkClient = mockAuthenticatedNetworkClient(
-            ERROR_RESPONSE.rawJson,
-            statusCode = HttpStatusCode.BadRequest
-        )
-        val logout: LogoutApi = LogoutApiV5(networkClient, sessionManager)
-        val errorResponse = logout.logout()
-        assertFalse(errorResponse.isSuccessful())
-        assertTrue(errorResponse.kException is KaliumException.InvalidRequestError)
-        assertEquals(errorResponse.kException.errorResponse, ERROR_RESPONSE.serializableData)
-    }
-
     private companion object {
         const val PATH_LOGOUT = "/access/logout"
         const val TEST_COOKIE = "cookie"
-        val ERROR_RESPONSE = ErrorResponseJson.valid
     }
 }

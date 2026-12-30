@@ -42,56 +42,25 @@ sealed class CipherSuite(
     }
 
     @Serializable
-    data object MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519 : CipherSuite(1) {
-        override fun toString(): String {
-            return "MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519"
-        }
-    }
+    data object MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519 : CipherSuite(1)
 
     @Serializable
-    data object MLS_128_DHKEMP256_AES128GCM_SHA256_P256 : CipherSuite(2) {
-        override fun toString(): String {
-            return "MLS_128_DHKEMP256_AES128GCM_SHA256_P256"
-        }
-    }
+    data object MLS_128_DHKEMP256_AES128GCM_SHA256_P256 : CipherSuite(2)
 
     @Serializable
-    data object MLS_128_DHKEMX25519_CHACHA20POLY1305_SHA256_Ed25519 :
-        CipherSuite(3) {
-        override fun toString(): String {
-            return "MLS_128_DHKEMX25519_CHACHA20POLY1305_SHA256_Ed25519"
-        }
-    }
+    data object MLS_128_DHKEMX25519_CHACHA20POLY1305_SHA256_Ed25519 : CipherSuite(3)
 
     @Serializable
-    data object MLS_256_DHKEMX448_AES256GCM_SHA512_Ed448 : CipherSuite(4) {
-        override fun toString(): String {
-            return "MLS_256_DHKEMX448_AES256GCM_SHA512_Ed448"
-
-        }
-    }
+    data object MLS_256_DHKEMX448_AES256GCM_SHA512_Ed448 : CipherSuite(4)
 
     @Serializable
-    data object MLS_256_DHKEMP521_AES256GCM_SHA512_P521 : CipherSuite(5) {
-        override fun toString(): String {
-            return "MLS_256_DHKEMP521_AES256GCM_SHA512_P521"
-        }
-
-    }
+    data object MLS_256_DHKEMP521_AES256GCM_SHA512_P521 : CipherSuite(5)
 
     @Serializable
-    data object MLS_256_DHKEMX448_CHACHA20POLY1305_SHA512_Ed448 : CipherSuite(6) {
-        override fun toString(): String {
-            return "MLS_256_DHKEMX448_CHACHA20POLY1305_SHA512_Ed448"
-        }
-    }
+    data object MLS_256_DHKEMX448_CHACHA20POLY1305_SHA512_Ed448 : CipherSuite(6)
 
     @Serializable
-    data object MLS_256_DHKEMP384_AES256GCM_SHA384_P384 : CipherSuite(7) {
-        override fun toString(): String {
-            return "MLS_256_DHKEMP384_AES256GCM_SHA384_P384"
-        }
-    }
+    data object MLS_256_DHKEMP384_AES256GCM_SHA384_P384 : CipherSuite(7)
 
     companion object {
         fun fromTag(tag: Int): CipherSuite = when (tag) {

@@ -17,13 +17,6 @@
  */
 package com.wire.kalium.network.session
 
-/**
- * Exception thrown when a token refresh fails.
- * Could be caused by anything, including network errors, invalid credentials, etc.
- *
- * @param message The detail message.
- * @param cause The cause of the exception.
- */
 class FailureToRefreshTokenException(
     message: String,
     cause: Throwable? = null

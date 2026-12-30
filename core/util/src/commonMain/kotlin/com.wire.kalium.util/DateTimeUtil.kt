@@ -48,50 +48,25 @@ expect open class PlatformDateTimeUtil() {
 
 // TODO(qol): we need to think if it should return an either or should we catch the exception,
 // so far we assume that string date-times we use are always in valid ISO-8601 format so there shouldn't be any failed formatting
+/** ISO strings here use the ISO-8601 format YYYY-MM-DDTHH:mm:ss.SSSZ. */
 object DateTimeUtil : PlatformDateTimeUtil() {
     const val iso8601Pattern: String = "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'"
     const val simplePattern: String = "yyyy-MM-dd_HH:mm:ss"
     const val iso8601Regex = "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d\\.\\d\\d\\dZ\$"
     internal const val MILLISECONDS_DIGITS = 3
 
-    /**
-     * Calculate the difference between two date-times provided to it
-     * @param isoDateTime1 date-time in ISO-8601 format (YYYY-MM-DDTHH:mm:ss.SSSZ)
-     * @param isoDateTime2 date-time in ISO-8601 format (YYYY-MM-DDTHH:mm:ss.SSSZ)
-     * @return difference between two provided date-times in milliseconds
-     */
     fun calculateMillisDifference(isoDateTime1: String, isoDateTime2: String): Long =
         calculateMillisDifference(Instant.parse(isoDateTime1), Instant.parse(isoDateTime2))
 
-    /**
-     * Calculate the difference between two date-times provided to it
-     * @param instant1 date-time as Instant
-     * @param instant2 date-time as Instant
-     * @return difference between two provided date-times in milliseconds
-     */
     fun calculateMillisDifference(instant1: Instant, instant2: Instant): Long =
         instant1.until(instant2, DateTimeUnit.MILLISECOND)
 
-    /**
-     * Subtract milliseconds from the given date-time
-     * @param isoDateTime date-time in ISO-8601 format (YYYY-MM-DDTHH:mm:ss.SSSZ)
-     * @param millis
-     * @return date-time in ISO-8601 format (YYYY-MM-DDTHH:mm:ss.SSSZ) decreased by the given milliseconds
-     */
     fun minusMilliseconds(isoDateTime: String, millis: Long): String =
         fromInstantToIsoDateTimeString(Instant.parse(isoDateTime).minus(millis, DateTimeUnit.MILLISECOND))
 
-    /**
-     * Return the current date-time as string
-     * @return current date-time in ISO-8601 format (YYYY-MM-DDTHH:mm:ss.SSSZ)
-     */
     fun currentIsoDateTimeString(): String =
         fromInstantToIsoDateTimeString(Clock.System.now())
 
-    /**
-     * Return the current date-time as a simple string
-     * @return current date-time in simplified format, i.e. until seconds precision (YYYY-MM-DD_HH:mm:ss)
-     */
     fun currentSimpleDateTimeString(): String = fromInstantToSimpleDateTimeString(Clock.System.now())
 
     /**
@@ -104,11 +79,6 @@ object DateTimeUtil : PlatformDateTimeUtil() {
     internal fun currentInstant(clock: Clock): Instant =
         clock.now().let { Instant.fromEpochMilliseconds(it.toEpochMilliseconds()) }
 
-    /**
-     * Parse epoch timestamp in milliseconds into date-time in ISO-8601 format
-     * @param timestamp epoch timestamp in milliseconds
-     * @return date in ISO-8601 format (YYYY-MM-DDTHH:mm:ss.SSSZ)
-     */
     fun fromEpochMillisToIsoDateTimeString(timestamp: Long): String =
         fromInstantToIsoDateTimeString(Instant.fromEpochMilliseconds(timestamp))
 
@@ -120,26 +90,10 @@ object DateTimeUtil : PlatformDateTimeUtil() {
     fun fromIsoDateTimeStringToEpochMillis(isoDateTime: String): Long =
         Instant.parse(isoDateTime).toEpochMilliseconds()
 
-    /**
-     * Parse epoch timestamp in milliseconds into date-time in ISO-8601 format
-     * @receiver epoch timestamp in milliseconds
-     * @return date in ISO-8601 format (YYYY-MM-DDTHH:mm:ss.SSSZ)
-     */
     fun Long.toIsoDateTimeString(): String = fromEpochMillisToIsoDateTimeString(this)
 
-    /**
-     * Parse instant date-time into string date-time in ISO-8601 format
-     * @receiver instant date-time as [kotlin.time.Instant]
-     * @return date in ISO-8601 format (YYYY-MM-DDTHH:mm:ss.SSSZ)
-     */
     fun Instant.toIsoDateTimeString(): String = fromInstantToIsoDateTimeString(this)
 
-    /**
-     * Return the start of the given day as [kotlin.time.Instant].
-     * @receiver date-time as [kotlin.time.Instant]
-     * @param timeZone time zone to use, default is the current system
-     * @return start of the current day as [kotlin.time.Instant], i.e. 00:00:00.000 in the given time zone
-     */
     fun Instant.asStartOfDay(timeZone: TimeZone = TimeZone.currentSystemDefault()) =
         this.toLocalDateTime(timeZone).date.atStartOfDayIn(timeZone)
 }

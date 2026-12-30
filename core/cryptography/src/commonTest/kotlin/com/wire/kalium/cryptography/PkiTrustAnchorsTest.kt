@@ -74,7 +74,7 @@ class PkiTrustAnchorsTest {
         }
     }
 
-    private companion object {
+    internal companion object {
         const val FIRST_TRUST_ANCHOR = """-----BEGIN CERTIFICATE-----
 MIIBkzCCAUWgAwIBAgIUHFYIFRkm33GKIOb4xLeNtkjl3TIwBQYDK2VwMDcxFTAT
 BgNVBAMMDFRlc3QgUm9vdCBDQTERMA8GA1UECgwIVGVzdCBPcmcxCzAJBgNVBAYT

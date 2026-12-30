@@ -22,9 +22,6 @@ import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.data.session.token.AccessToken
 import com.wire.kalium.logic.data.session.token.RefreshToken
 
-/**
- * Holds information about the user ID, and the associated user id.
- */
 public data class AccountTokens(
     val userId: UserId,
     val accessToken: AccessToken,

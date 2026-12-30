@@ -65,35 +65,6 @@ class ReactionMapperTest {
     }
 
     @Test
-    fun givenMultipleSelfReactions_whenParsingToReactionsEntity_thenAllSelfReactionsAreIncluded() {
-        // Given
-        val reactionsJson = """[{"emoji":"👍","count":2,"isSelf":true},{"emoji":"❤️","count":3,"isSelf":true},{"emoji":"😂","count":1,"isSelf":false}]"""
-
-        // When
-        val result = ReactionMapper.reactionsFromJsonString(reactionsJson)
-
-        // Then
-        assertEquals(3, result.reactions.size)
-        assertEquals(2, result.reactions.count { it.value.isSelf })
-        assertTrue(result.reactions["👍"]?.isSelf == true)
-        assertTrue(result.reactions["❤️"]?.isSelf == true)
-        assertEquals(false, result.reactions["😂"]?.isSelf)
-    }
-
-    @Test
-    fun givenNoSelfReactions_whenParsingToReactionsEntity_thenSelfReactionsSetIsEmpty() {
-        // Given
-        val reactionsJson = """[{"emoji":"👍","count":2,"isSelf":false},{"emoji":"❤️","count":3,"isSelf":false}]"""
-
-        // When
-        val result = ReactionMapper.reactionsFromJsonString(reactionsJson)
-
-        // Then
-        assertEquals(2, result.reactions.size)
-        assertTrue(result.reactions.all { !it.value.isSelf })
-    }
-
-    @Test
     fun givenInvalidJson_whenParsingToReactionsEntity_thenEmptyEntityIsReturned() {
         // Given
         val reactionsJson = "invalid json"

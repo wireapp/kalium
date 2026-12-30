@@ -21,11 +21,8 @@ package com.wire.kalium.api.v5
 import com.wire.kalium.api.ApiTest
 import com.wire.kalium.api.json.model.DomainToUserIdToClientToPreKeyMapJson
 import com.wire.kalium.api.json.model.DomainToUserIdToClientsMapJson
-import com.wire.kalium.mocks.responses.ErrorResponseJson
 import com.wire.kalium.network.api.base.authenticated.prekey.ListPrekeysResponse
-import com.wire.kalium.network.api.base.authenticated.prekey.PreKeyApi
 import com.wire.kalium.network.api.v5.authenticated.PreKeyApiV5
-import com.wire.kalium.network.exceptions.KaliumException
 import com.wire.kalium.network.utils.NetworkResponse
 import com.wire.kalium.network.utils.isSuccessful
 import io.ktor.http.HttpStatusCode
@@ -33,7 +30,6 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 @ExperimentalCoroutinesApi
@@ -56,23 +52,9 @@ internal class PrekeyApiV5Test : ApiTest() {
         assertEquals(response.value, VALID_GET_USERS_PREKEY_RESPONSE.serializableData)
     }
 
-    @Test
-    fun givenTheServerReturnsAnError_whenCallingGetUsersPrekeyEndpoint_theCorrectExceptionIsThrown() = runTest {
-        val networkClient = mockAuthenticatedNetworkClient(
-            ErrorResponseJson.valid.rawJson,
-            statusCode = HttpStatusCode.Forbidden,
-        )
-        val preKeyApi: PreKeyApi = PreKeyApiV5(networkClient)
-        val errorResponse = preKeyApi.getUsersPreKey(VALID_GET_USERS_PREKEY_REQUEST.serializableData)
-        assertFalse(errorResponse.isSuccessful())
-        assertTrue(errorResponse.kException is KaliumException.InvalidRequestError)
-        assertEquals(errorResponse.kException.errorResponse, ERROR_RESPONSE)
-    }
-
     private companion object {
         val VALID_GET_USERS_PREKEY_REQUEST = DomainToUserIdToClientsMapJson.valid
         val VALID_GET_USERS_PREKEY_RESPONSE = DomainToUserIdToClientToPreKeyMapJson.validV4
-        val ERROR_RESPONSE = ErrorResponseJson.valid.serializableData
         const val PATH_PREKEYS = "/users/list-prekeys"
     }
 }

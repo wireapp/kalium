@@ -26,15 +26,9 @@ import com.wire.kalium.persistence.db.UserDBSecret
 import com.wire.kalium.persistence.db.UserDatabaseBuilder
 import com.wire.kalium.persistence.db.userDatabaseBuilder
 import com.wire.kalium.persistence.util.FileNameUtil
-import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestDispatcher
-import kotlinx.coroutines.test.resetMain
-import kotlinx.coroutines.test.setMain
-import kotlin.test.AfterTest
-import kotlin.test.BeforeTest
 
 @OptIn(ExperimentalCoroutinesApi::class)
 actual open class BaseDatabaseTest actual constructor() {
@@ -45,11 +39,6 @@ actual open class BaseDatabaseTest actual constructor() {
     actual fun deleteDatabase(userId: UserIDEntity) {
         val context: Context = ApplicationProvider.getApplicationContext()
         context.deleteDatabase(FileNameUtil.userDBName(userId))
-    }
-
-    actual fun doesDatabaseExist(userId: UserIDEntity): Boolean {
-        val context: Context = ApplicationProvider.getApplicationContext()
-        return context.getDatabasePath(FileNameUtil.userDBName(userId)).exists()
     }
 
     actual fun createDatabase(

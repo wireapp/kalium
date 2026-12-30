@@ -31,13 +31,12 @@ interface CryptoTransactionContext {
     val proteus: ProteusCoreCryptoContext
 }
 
+/**
+ * Commits are sent through [MLSTransporter], not returned to the caller.
+ */
 @Suppress("TooManyFunctions")
 interface MlsCoreCryptoContext {
 
-    /**
-     * Get the default ciphersuite for the client.
-     * the Default ciphersuite is set when creating the mls client.
-     */
     fun getDefaultCipherSuite(): MLSCiphersuite
 
     /**
@@ -77,49 +76,21 @@ interface MlsCoreCryptoContext {
         publicGroupState: ByteArray
     ): MLSGroupId
 
-    /**
-     * Query if a conversation exists
-     *
-     * @param groupId MLS group ID provided by BE
-     *
-     * @return true if conversation exists in store
-     */
     suspend fun conversationExists(groupId: MLSGroupId): Boolean
 
-    /**
-     * Query the current epoch of a conversation
-     *
-     * @return conversation epoch
-     */
     suspend fun conversationEpoch(groupId: MLSGroupId): ULong
 
-    /**
-     * Create a new MLS conversation
-     *
-     * @param groupId MLS group ID provided by BE
-     */
     suspend fun createConversation(
         groupId: MLSGroupId,
         externalSenders: ByteArray
     )
 
-    /**
-     * Get External Senders of an MLS conversation
-     *
-     * @param groupId MLS group ID provided by BE
-     */
     suspend fun getExternalSenders(
         groupId: MLSGroupId
     ): ExternalSenderKey
 
     suspend fun wipeConversation(groupId: MLSGroupId)
 
-    /**
-     * Process an incoming welcome message
-     *
-     * @param message the incoming welcome message
-     * @return MLS group ID
-     */
     suspend fun processWelcomeMessage(message: WelcomeMessage): MLSGroupId
 
     /**
@@ -129,14 +100,6 @@ interface MlsCoreCryptoContext {
      */
     suspend fun commitPendingProposals(groupId: MLSGroupId)
 
-    /**
-     * Encrypt a message for distribution in a group
-     *
-     * @param groupId MLS group ID provided by BE
-     * @param message plain text message
-     *
-     * @return encrypted ApplicationMessage
-     */
     suspend fun encryptMessage(
         groupId: MLSGroupId,
         message: PlainMessage
@@ -191,36 +154,13 @@ interface MlsCoreCryptoContext {
         message: ByteArray
     ): MLSDecryptResult
 
-    /**
-     * Current members of the group.
-     *
-     * @param groupId MLS group
-     *
-     * @return list of client IDs for all current members.
-     */
     suspend fun members(groupId: MLSGroupId): List<CryptoQualifiedClientId>
 
-    /**
-     * Add a user/client to an existing MLS group
-     *
-     * @param groupId MLS group
-     * @param membersKeyPackages list of claimed key package for each member.
-     *
-     * @return nothing, because the commit is handled by [MLSTransporter]
-     */
     suspend fun addMember(
         groupId: MLSGroupId,
         membersKeyPackages: List<MLSKeyPackage>
     )
 
-    /**
-     * Remove a user/client from an existing MLS group
-     *
-     * @param groupId MLS group
-     * @param members list of clients
-     *
-     * @return nothing, because commit is handled by [MLSTransporter]
-     */
     suspend fun removeMember(
         groupId: MLSGroupId,
         members: List<CryptoQualifiedClientId>
@@ -258,34 +198,13 @@ interface MlsCoreCryptoContext {
      */
     suspend fun isE2EIEnabled(): Boolean
 
-    /**
-     * Conversation E2EI Verification Status
-     *
-     * @return the conversation verification status
-     */
     suspend fun getGroupState(groupId: MLSGroupId): E2EIConversationState
 
-    /**
-     * Get the identity of given clients in the given conversation
-     *
-     * @param clients a list of [CryptoQualifiedClientId] values for the requested clients
-     * @param groupId MLS group ID for an existing conversation
-     *
-     * @return the exist identities for requested clients
-     */
     suspend fun getDeviceIdentities(
         groupId: MLSGroupId,
         clients: List<CryptoQualifiedClientId>
     ): List<WireIdentity>
 
-    /**
-     * Get the identity of given users in the given conversation
-     *
-     * @param users list of requested users
-     * @param groupId MLS group ID for an existing conversation
-     *
-     * @return the exist identities for requested clients
-     */
     suspend fun getUserIdentities(
         groupId: MLSGroupId,
         users: List<CryptoQualifiedID>
