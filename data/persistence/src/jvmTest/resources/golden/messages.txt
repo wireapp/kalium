@@ -1,0 +1,1212 @@
+# Messages by id
+asset-without-keys in group@wire.com = Regular(id='asset-without-keys', conversationId=group@wire.com, date=2023-11-14T22:25:20Z, senderUserId=alice@wire.com, status=SENT, visibility=HIDDEN, content=Asset(assetSizeInBytes=1000, assetName='name of ', assetMimeType='image/png', assetOtrKey=x'', assetSha256Key=x'', assetId='', assetToken='token', assetDomain='wire.com', assetEncryptionAlgorithm='AES_GCM'), isSelfMessage=false, readCount=0, sender=UserDetailsEntity(id=alice@wire.com, name='user-alice-wire.com', handle='handle-alice-wire.com', email='email-alice-wire.com', phone='phone-alice-wire.com', accentId=1, team='team', connectionStatus=ACCEPTED, previewAssetId=picture-alice@wire.com, availabilityStatus=NONE, userType=STANDARD, deleted=false, hasIncompleteMetadata=false, defederated=false, isProteusVerified=false, supportedProtocols={PROTEUS}, activeOneOnOneConversationId=oneOnOne@wire.com, isUnderLegalHold=false), senderName='user-alice-wire.com', senderClientId='client-alice', editStatus=NotEdited(), reactions=ReactionsEntity(reactions={}), expectsReadConfirmation=true, deliveryStatus=CompleteDelivery())
+audio-1 in group@wire.com = Regular(id='audio-1', conversationId=group@wire.com, date=2023-11-14T22:22:20Z, senderUserId=alice@wire.com, status=SENT, visibility=VISIBLE, content=Asset(assetSizeInBytes=1000, assetName='name of audio-1', assetMimeType='audio/mp4', assetOtrKey=x'0102', assetSha256Key=x'0304', assetId='audio-1', assetToken='token', assetDomain='wire.com', assetEncryptionAlgorithm='AES_GCM', assetDurationMs=1000, assetNormalizedLoudness=x'0102'), isSelfMessage=false, readCount=0, sender=UserDetailsEntity(id=alice@wire.com, name='user-alice-wire.com', handle='handle-alice-wire.com', email='email-alice-wire.com', phone='phone-alice-wire.com', accentId=1, team='team', connectionStatus=ACCEPTED, previewAssetId=picture-alice@wire.com, availabilityStatus=NONE, userType=STANDARD, deleted=false, hasIncompleteMetadata=false, defederated=false, isProteusVerified=false, supportedProtocols={PROTEUS}, activeOneOnOneConversationId=oneOnOne@wire.com, isUnderLegalHold=false), senderName='user-alice-wire.com', senderClientId='client-alice', editStatus=NotEdited(), reactions=ReactionsEntity(reactions={}), expectsReadConfirmation=false, deliveryStatus=CompleteDelivery())
+audio-2 in group@wire.com = Regular(id='audio-2', conversationId=group@wire.com, date=2023-11-14T22:24:20Z, senderUserId=bob@wire.com, status=SENT, visibility=VISIBLE, content=Asset(assetSizeInBytes=1000, assetName='name of audio-2', assetMimeType='audio/mp4', assetOtrKey=x'0102', assetSha256Key=x'0304', assetId='audio-2', assetToken='token', assetDomain='wire.com', assetEncryptionAlgorithm='AES_GCM', assetDurationMs=2000), isSelfMessage=false, readCount=0, sender=UserDetailsEntity(id=bob@wire.com, name='user-bob-wire.com', handle='handle-bob-wire.com', email='email-bob-wire.com', phone='phone-bob-wire.com', accentId=3, team='team', connectionStatus=BLOCKED, previewAssetId=picture-bob@wire.com, availabilityStatus=NONE, userType=STANDARD, deleted=false, hasIncompleteMetadata=false, defederated=false, isProteusVerified=false, supportedProtocols={PROTEUS}, isUnderLegalHold=false), senderName='user-bob-wire.com', senderClientId='client-bob', editStatus=NotEdited(), reactions=ReactionsEntity(reactions={}), expectsReadConfirmation=false, deliveryStatus=CompleteDelivery())
+composite in group@wire.com = Regular(id='composite', conversationId=group@wire.com, date=2023-11-14T22:31:20Z, senderUserId=alice@wire.com, status=SENT, visibility=VISIBLE, content=Composite(text=Text(messageBody='choose', linkPreview=[], mentions=[]), buttonList=[ButtonEntity(text='No', id='no', isSelected=false), ButtonEntity(text='Yes', id='yes', isSelected=true)]), isSelfMessage=false, readCount=0, sender=UserDetailsEntity(id=alice@wire.com, name='user-alice-wire.com', handle='handle-alice-wire.com', email='email-alice-wire.com', phone='phone-alice-wire.com', accentId=1, team='team', connectionStatus=ACCEPTED, previewAssetId=picture-alice@wire.com, availabilityStatus=NONE, userType=STANDARD, deleted=false, hasIncompleteMetadata=false, defederated=false, isProteusVerified=false, supportedProtocols={PROTEUS}, activeOneOnOneConversationId=oneOnOne@wire.com, isUnderLegalHold=false), senderName='user-alice-wire.com', senderClientId='client-alice', editStatus=NotEdited(), reactions=ReactionsEntity(reactions={}), expectsReadConfirmation=true, deliveryStatus=CompleteDelivery())
+failed-decryption in group@wire.com = Regular(id='failed-decryption', conversationId=group@wire.com, date=2023-11-14T22:29:20Z, senderUserId=alice@wire.com, status=SENT, visibility=VISIBLE, content=FailedDecryption(encodedData=x'09', code=1, isDecryptionResolved=false, senderUserId=alice@wire.com, senderClientId='client-alice'), isSelfMessage=false, readCount=0, sender=UserDetailsEntity(id=alice@wire.com, name='user-alice-wire.com', handle='handle-alice-wire.com', email='email-alice-wire.com', phone='phone-alice-wire.com', accentId=1, team='team', connectionStatus=ACCEPTED, previewAssetId=picture-alice@wire.com, availabilityStatus=NONE, userType=STANDARD, deleted=false, hasIncompleteMetadata=false, defederated=false, isProteusVerified=false, supportedProtocols={PROTEUS}, activeOneOnOneConversationId=oneOnOne@wire.com, isUnderLegalHold=false), senderName='user-alice-wire.com', senderClientId='client-alice', editStatus=NotEdited(), reactions=ReactionsEntity(reactions={}), expectsReadConfirmation=true, deliveryStatus=CompleteDelivery())
+file in group@wire.com = Regular(id='file', conversationId=group@wire.com, date=2023-11-14T22:23:20Z, senderUserId=deleted@wire.com, status=SENT, visibility=VISIBLE, content=Asset(assetSizeInBytes=1000, assetName='name of file', assetMimeType='application/pdf', assetOtrKey=x'0102', assetSha256Key=x'0304', assetId='file', assetToken='token', assetDomain='wire.com', assetEncryptionAlgorithm='AES_GCM'), isSelfMessage=false, readCount=0, sender=UserDetailsEntity(id=deleted@wire.com, accentId=0, connectionStatus=NOT_CONNECTED, availabilityStatus=NONE, userType=NONE, deleted=true, hasIncompleteMetadata=false, defederated=false, isProteusVerified=false, supportedProtocols={PROTEUS}, isUnderLegalHold=false), senderClientId='client-deleted', editStatus=NotEdited(), reactions=ReactionsEntity(reactions={}), expectsReadConfirmation=true, deliveryStatus=CompleteDelivery())
+image in group@wire.com = Regular(id='image', conversationId=group@wire.com, date=2023-11-14T22:20:20Z, senderUserId=bob@wire.com, status=SENT, visibility=VISIBLE, content=Asset(assetSizeInBytes=1000, assetName='name of image', assetMimeType='image/png', assetOtrKey=x'0102', assetSha256Key=x'0304', assetId='image', assetToken='token', assetDomain='wire.com', assetEncryptionAlgorithm='AES_GCM', assetWidth=10, assetHeight=20), isSelfMessage=false, readCount=0, sender=UserDetailsEntity(id=bob@wire.com, name='user-bob-wire.com', handle='handle-bob-wire.com', email='email-bob-wire.com', phone='phone-bob-wire.com', accentId=3, team='team', connectionStatus=BLOCKED, previewAssetId=picture-bob@wire.com, availabilityStatus=NONE, userType=STANDARD, deleted=false, hasIncompleteMetadata=false, defederated=false, isProteusVerified=false, supportedProtocols={PROTEUS}, isUnderLegalHold=false), senderName='user-bob-wire.com', senderClientId='client-bob', editStatus=NotEdited(), reactions=ReactionsEntity(reactions={}), expectsReadConfirmation=false, deliveryStatus=CompleteDelivery())
+image-with-preview in group@wire.com = Regular(id='image-with-preview', conversationId=group@wire.com, date=2023-11-14T22:21:20Z, senderUserId=alice@wire.com, status=SENT, visibility=VISIBLE, content=Asset(assetSizeInBytes=1000, assetName='name of image-with-preview', assetMimeType='image/jpeg', assetOtrKey=x'0102', assetSha256Key=x'0304', assetId='image-with-preview', assetToken='token', assetDomain='wire.com', assetEncryptionAlgorithm='AES_GCM', assetWidth=30, assetHeight=40, assetPreview=AssetPreviewEntity(mimeType='image/png', size=5, width=1, height=2, id='preview', domain='wire.com', token='token', otrKey=x'05', sha256=x'06', encryptionAlgorithm='AES_CBC')), isSelfMessage=false, readCount=0, sender=UserDetailsEntity(id=alice@wire.com, name='user-alice-wire.com', handle='handle-alice-wire.com', email='email-alice-wire.com', phone='phone-alice-wire.com', accentId=1, team='team', connectionStatus=ACCEPTED, previewAssetId=picture-alice@wire.com, availabilityStatus=NONE, userType=STANDARD, deleted=false, hasIncompleteMetadata=false, defederated=false, isProteusVerified=false, supportedProtocols={PROTEUS}, activeOneOnOneConversationId=oneOnOne@wire.com, isUnderLegalHold=false), senderName='user-alice-wire.com', senderClientId='client-alice', editStatus=NotEdited(), reactions=ReactionsEntity(reactions={}), expectsReadConfirmation=true, deliveryStatus=CompleteDelivery())
+knock in group@wire.com = Regular(id='knock', conversationId=group@wire.com, date=2023-11-14T22:26:20Z, senderUserId=incomplete@wire.com, status=SENT, visibility=VISIBLE, content=Knock(hotKnock=false), isSelfMessage=false, readCount=0, sender=UserDetailsEntity(id=incomplete@wire.com, accentId=0, connectionStatus=NOT_CONNECTED, availabilityStatus=NONE, userType=STANDARD, deleted=false, hasIncompleteMetadata=false, defederated=false, isProteusVerified=false, supportedProtocols={PROTEUS}, isUnderLegalHold=false), senderClientId='client-incomplete', editStatus=NotEdited(), reactions=ReactionsEntity(reactions={}), expectsReadConfirmation=false, deliveryStatus=CompleteDelivery())
+local_id_rename in group@wire.com = System(id='local_id_rename', content=ConversationRenamed(conversationName='renamed here'), conversationId=group@wire.com, date=2023-11-14T22:50:20Z, senderUserId=self@wire.com, status=SENT, readCount=0, visibility=VISIBLE, isSelfMessage=true, sender=UserDetailsEntity(id=self@wire.com, name='user-self-wire.com', handle='handle-self-wire.com', email='email-self-wire.com', phone='phone-self-wire.com', accentId=0, team='team', connectionStatus=ACCEPTED, previewAssetId=picture-self@wire.com, availabilityStatus=NONE, userType=STANDARD, deleted=false, hasIncompleteMetadata=false, defederated=false, isProteusVerified=false, supportedProtocols={PROTEUS}, isUnderLegalHold=false), senderName='user-self-wire.com')
+location in group@wire.com = Regular(id='location', conversationId=group@wire.com, date=2023-11-14T22:27:20Z, senderUserId=alice@wire.com, status=SENT, visibility=VISIBLE, content=Location(latitude=1.5, longitude=-2.5, name='place', zoom=3), isSelfMessage=false, readCount=0, sender=UserDetailsEntity(id=alice@wire.com, name='user-alice-wire.com', handle='handle-alice-wire.com', email='email-alice-wire.com', phone='phone-alice-wire.com', accentId=1, team='team', connectionStatus=ACCEPTED, previewAssetId=picture-alice@wire.com, availabilityStatus=NONE, userType=STANDARD, deleted=false, hasIncompleteMetadata=false, defederated=false, isProteusVerified=false, supportedProtocols={PROTEUS}, activeOneOnOneConversationId=oneOnOne@wire.com, isUnderLegalHold=false), senderName='user-alice-wire.com', senderClientId='client-alice', editStatus=NotEdited(), reactions=ReactionsEntity(reactions={}), expectsReadConfirmation=true, deliveryStatus=CompleteDelivery())
+mentions-self in group@wire.com = Regular(id='mentions-self', conversationId=group@wire.com, date=2023-11-14T22:39:20Z, senderUserId=alice@wire.com, status=SENT, visibility=VISIBLE, content=Text(messageBody='hey @self', linkPreview=[], mentions=[Mention(start=4, length=5, userId=self@wire.com)]), isSelfMessage=false, readCount=0, sender=UserDetailsEntity(id=alice@wire.com, name='user-alice-wire.com', handle='handle-alice-wire.com', email='email-alice-wire.com', phone='phone-alice-wire.com', accentId=1, team='team', connectionStatus=ACCEPTED, previewAssetId=picture-alice@wire.com, availabilityStatus=NONE, userType=STANDARD, deleted=false, hasIncompleteMetadata=false, defederated=false, isProteusVerified=false, supportedProtocols={PROTEUS}, activeOneOnOneConversationId=oneOnOne@wire.com, isUnderLegalHold=false), senderName='user-alice-wire.com', senderClientId='client-alice', editStatus=NotEdited(), reactions=ReactionsEntity(reactions={}), expectsReadConfirmation=true, deliveryStatus=CompleteDelivery())
+own-failed in group@wire.com = Regular(id='own-failed', conversationId=group@wire.com, date=2023-11-14T22:19:20Z, senderUserId=self@wire.com, status=FAILED, visibility=VISIBLE, content=Text(messageBody='mine, failed', linkPreview=[], mentions=[]), isSelfMessage=true, readCount=0, sender=UserDetailsEntity(id=self@wire.com, name='user-self-wire.com', handle='handle-self-wire.com', email='email-self-wire.com', phone='phone-self-wire.com', accentId=0, team='team', connectionStatus=ACCEPTED, previewAssetId=picture-self@wire.com, availabilityStatus=NONE, userType=STANDARD, deleted=false, hasIncompleteMetadata=false, defederated=false, isProteusVerified=false, supportedProtocols={PROTEUS}, isUnderLegalHold=false), senderName='user-self-wire.com', senderClientId='client-self', editStatus=NotEdited(), reactions=ReactionsEntity(reactions={}), expectsReadConfirmation=true, deliveryStatus=CompleteDelivery())
+own-pending in group@wire.com = Regular(id='own-pending', conversationId=group@wire.com, date=2023-11-14T22:18:20Z, senderUserId=self@wire.com, status=PENDING, visibility=VISIBLE, content=Text(messageBody='mine, pending', linkPreview=[], mentions=[]), isSelfMessage=true, readCount=0, sender=UserDetailsEntity(id=self@wire.com, name='user-self-wire.com', handle='handle-self-wire.com', email='email-self-wire.com', phone='phone-self-wire.com', accentId=0, team='team', connectionStatus=ACCEPTED, previewAssetId=picture-self@wire.com, availabilityStatus=NONE, userType=STANDARD, deleted=false, hasIncompleteMetadata=false, defederated=false, isProteusVerified=false, supportedProtocols={PROTEUS}, isUnderLegalHold=false), senderName='user-self-wire.com', senderClientId='client-self', editStatus=NotEdited(), reactions=ReactionsEntity(reactions={}), expectsReadConfirmation=false, deliveryStatus=CompleteDelivery())
+own-pending-2 in group@wire.com = Regular(id='own-pending-2', conversationId=group@wire.com, date=2023-11-14T22:48:20Z, senderUserId=self@wire.com, status=PENDING, visibility=VISIBLE, content=Text(messageBody='also pending', linkPreview=[], mentions=[]), isSelfMessage=true, readCount=0, sender=UserDetailsEntity(id=self@wire.com, name='user-self-wire.com', handle='handle-self-wire.com', email='email-self-wire.com', phone='phone-self-wire.com', accentId=0, team='team', connectionStatus=ACCEPTED, previewAssetId=picture-self@wire.com, availabilityStatus=NONE, userType=STANDARD, deleted=false, hasIncompleteMetadata=false, defederated=false, isProteusVerified=false, supportedProtocols={PROTEUS}, isUnderLegalHold=false), senderName='user-self-wire.com', senderClientId='client-self', editStatus=NotEdited(), reactions=ReactionsEntity(reactions={}), expectsReadConfirmation=false, deliveryStatus=CompleteDelivery())
+own-text in group@wire.com = Regular(id='own-text', conversationId=group@wire.com, date=2023-11-14T22:17:20Z, senderUserId=self@wire.com, status=DELIVERED, visibility=VISIBLE, content=Text(messageBody='mine', linkPreview=[], mentions=[]), isSelfMessage=true, readCount=3, sender=UserDetailsEntity(id=self@wire.com, name='user-self-wire.com', handle='handle-self-wire.com', email='email-self-wire.com', phone='phone-self-wire.com', accentId=0, team='team', connectionStatus=ACCEPTED, previewAssetId=picture-self@wire.com, availabilityStatus=NONE, userType=STANDARD, deleted=false, hasIncompleteMetadata=false, defederated=false, isProteusVerified=false, supportedProtocols={PROTEUS}, isUnderLegalHold=false), senderName='user-self-wire.com', senderClientId='client-self', editStatus=NotEdited(), reactions=ReactionsEntity(reactions={}), expectsReadConfirmation=true, deliveryStatus=PartialDelivery(recipientsFailedWithNoClients=[deleted@wire.com], recipientsFailedDelivery=[bob@wire.com, incomplete@wire.com]))
+poll in group@wire.com = Regular(id='poll', conversationId=group@wire.com, date=2023-11-14T22:32:20Z, senderUserId=alice@wire.com, status=SENT, visibility=VISIBLE, content=Poll(question='lunch?', options=[PollOptionEntity(id='a', text='Pizza'), PollOptionEntity(id='b', text='Soup')], allowMultipleAnswers=true, votes=[PollVoteEntity(voterId=self@wire.com, selectedOptionIds=['a'], date=2023-11-14T23:12:20Z), PollVoteEntity(voterId=unknown@wire.com, selectedOptionIds=['a', 'b'], date=2023-11-14T23:13:20Z)]), isSelfMessage=false, readCount=0, sender=UserDetailsEntity(id=alice@wire.com, name='user-alice-wire.com', handle='handle-alice-wire.com', email='email-alice-wire.com', phone='phone-alice-wire.com', accentId=1, team='team', connectionStatus=ACCEPTED, previewAssetId=picture-alice@wire.com, availabilityStatus=NONE, userType=STANDARD, deleted=false, hasIncompleteMetadata=false, defederated=false, isProteusVerified=false, supportedProtocols={PROTEUS}, activeOneOnOneConversationId=oneOnOne@wire.com, isUnderLegalHold=false), senderName='user-alice-wire.com', senderClientId='client-alice', editStatus=NotEdited(), reactions=ReactionsEntity(reactions={}), expectsReadConfirmation=false, deliveryStatus=CompleteDelivery())
+quotes-late in group@wire.com = Regular(id='quotes-late', conversationId=group@wire.com, date=2023-11-14T22:16:20Z, senderUserId=alice@wire.com, status=SENT, visibility=VISIBLE, content=Text(messageBody='too early', linkPreview=[], mentions=[], quotedMessageId='late'), isSelfMessage=false, readCount=0, sender=UserDetailsEntity(id=alice@wire.com, name='user-alice-wire.com', handle='handle-alice-wire.com', email='email-alice-wire.com', phone='phone-alice-wire.com', accentId=1, team='team', connectionStatus=ACCEPTED, previewAssetId=picture-alice@wire.com, availabilityStatus=NONE, userType=STANDARD, deleted=false, hasIncompleteMetadata=false, defederated=false, isProteusVerified=false, supportedProtocols={PROTEUS}, activeOneOnOneConversationId=oneOnOne@wire.com, isUnderLegalHold=false), senderName='user-alice-wire.com', senderClientId='client-alice', editStatus=NotEdited(), reactions=ReactionsEntity(reactions={}), expectsReadConfirmation=false, deliveryStatus=CompleteDelivery())
+quotes-text in group@wire.com = Regular(id='quotes-text', conversationId=group@wire.com, date=2023-11-14T22:47:20Z, senderUserId=alice@wire.com, status=SENT, visibility=VISIBLE, content=Text(messageBody='re text', linkPreview=[], mentions=[], quotedMessageId='text', quotedMessage=QuotedMessage(id='text', senderId=alice@wire.com, isQuotingSelfUser=false, isVerified=true, senderName='user-alice-wire.com', dateTime=2023-11-14T22:14:20Z, visibility=VISIBLE, contentType=TEXT, textBody='hello world', accentId=1)), isSelfMessage=false, readCount=0, sender=UserDetailsEntity(id=alice@wire.com, name='user-alice-wire.com', handle='handle-alice-wire.com', email='email-alice-wire.com', phone='phone-alice-wire.com', accentId=1, team='team', connectionStatus=ACCEPTED, previewAssetId=picture-alice@wire.com, availabilityStatus=NONE, userType=STANDARD, deleted=false, hasIncompleteMetadata=false, defederated=false, isProteusVerified=false, supportedProtocols={PROTEUS}, activeOneOnOneConversationId=oneOnOne@wire.com, isUnderLegalHold=false), senderName='user-alice-wire.com', senderClientId='client-alice', editStatus=NotEdited(), reactions=ReactionsEntity(reactions={}), expectsReadConfirmation=true, deliveryStatus=CompleteDelivery())
+reply-to-self in group@wire.com = Regular(id='reply-to-self', conversationId=group@wire.com, date=2023-11-14T22:38:20Z, senderUserId=bob@wire.com, status=SENT, visibility=VISIBLE, content=Text(messageBody='re', linkPreview=[], mentions=[], quotedMessageId='own-text', quotedMessage=QuotedMessage(id='own-text', senderId=self@wire.com, isQuotingSelfUser=true, isVerified=true, senderName='user-self-wire.com', dateTime=2023-11-14T22:17:20Z, visibility=VISIBLE, contentType=TEXT, textBody='mine', accentId=0)), isSelfMessage=false, readCount=0, sender=UserDetailsEntity(id=bob@wire.com, name='user-bob-wire.com', handle='handle-bob-wire.com', email='email-bob-wire.com', phone='phone-bob-wire.com', accentId=3, team='team', connectionStatus=BLOCKED, previewAssetId=picture-bob@wire.com, availabilityStatus=NONE, userType=STANDARD, deleted=false, hasIncompleteMetadata=false, defederated=false, isProteusVerified=false, supportedProtocols={PROTEUS}, isUnderLegalHold=false), senderName='user-bob-wire.com', senderClientId='client-bob', editStatus=NotEdited(), reactions=ReactionsEntity(reactions={}), expectsReadConfirmation=false, deliveryStatus=CompleteDelivery())
+restricted in group@wire.com = Regular(id='restricted', conversationId=group@wire.com, date=2023-11-14T22:30:20Z, senderUserId=alice@wire.com, status=SENT, visibility=VISIBLE, content=RestrictedAsset(mimeType='video/mp4', assetSizeInBytes=99, assetName='video'), isSelfMessage=false, readCount=0, sender=UserDetailsEntity(id=alice@wire.com, name='user-alice-wire.com', handle='handle-alice-wire.com', email='email-alice-wire.com', phone='phone-alice-wire.com', accentId=1, team='team', connectionStatus=ACCEPTED, previewAssetId=picture-alice@wire.com, availabilityStatus=NONE, userType=STANDARD, deleted=false, hasIncompleteMetadata=false, defederated=false, isProteusVerified=false, supportedProtocols={PROTEUS}, activeOneOnOneConversationId=oneOnOne@wire.com, isUnderLegalHold=false), senderName='user-alice-wire.com', senderClientId='client-alice', editStatus=NotEdited(), reactions=ReactionsEntity(reactions={}), expectsReadConfirmation=false, deliveryStatus=CompleteDelivery())
+shared-id in group@wire.com = Regular(id='shared-id', conversationId=group@wire.com, date=2023-11-14T22:36:20Z, senderUserId=alice@wire.com, status=SENT, visibility=VISIBLE, content=Text(messageBody='same id, group', linkPreview=[], mentions=[]), isSelfMessage=false, readCount=2, sender=UserDetailsEntity(id=alice@wire.com, name='user-alice-wire.com', handle='handle-alice-wire.com', email='email-alice-wire.com', phone='phone-alice-wire.com', accentId=1, team='team', connectionStatus=ACCEPTED, previewAssetId=picture-alice@wire.com, availabilityStatus=NONE, userType=STANDARD, deleted=false, hasIncompleteMetadata=false, defederated=false, isProteusVerified=false, supportedProtocols={PROTEUS}, activeOneOnOneConversationId=oneOnOne@wire.com, isUnderLegalHold=false), senderName='user-alice-wire.com', senderClientId='client-alice', editStatus=NotEdited(), reactions=ReactionsEntity(reactions={}), expectsReadConfirmation=false, deliveryStatus=CompleteDelivery())
+shared-system in group@wire.com = System(id='shared-system', content=MemberChange(memberUserIdList=[self@wire.com, alice@wire.com, unknown@wire.com], memberChangeType=ADDED), conversationId=group@wire.com, date=2023-11-14T22:49:20Z, senderUserId=alice@wire.com, status=SENT, readCount=0, visibility=VISIBLE, isSelfMessage=false, sender=UserDetailsEntity(id=alice@wire.com, name='user-alice-wire.com', handle='handle-alice-wire.com', email='email-alice-wire.com', phone='phone-alice-wire.com', accentId=1, team='team', connectionStatus=ACCEPTED, previewAssetId=picture-alice@wire.com, availabilityStatus=NONE, userType=STANDARD, deleted=false, hasIncompleteMetadata=false, defederated=false, isProteusVerified=false, supportedProtocols={PROTEUS}, activeOneOnOneConversationId=oneOnOne@wire.com, isUnderLegalHold=false), senderName='user-alice-wire.com')
+text in group@wire.com = Regular(id='text', conversationId=group@wire.com, date=2023-11-14T22:14:20Z, senderUserId=alice@wire.com, status=SENT, visibility=VISIBLE, content=Text(messageBody='hello world', linkPreview=[], mentions=[]), isSelfMessage=false, readCount=0, sender=UserDetailsEntity(id=alice@wire.com, name='user-alice-wire.com', handle='handle-alice-wire.com', email='email-alice-wire.com', phone='phone-alice-wire.com', accentId=1, team='team', connectionStatus=ACCEPTED, previewAssetId=picture-alice@wire.com, availabilityStatus=NONE, userType=STANDARD, deleted=false, hasIncompleteMetadata=false, defederated=false, isProteusVerified=false, supportedProtocols={PROTEUS}, activeOneOnOneConversationId=oneOnOne@wire.com, isUnderLegalHold=false), senderName='user-alice-wire.com', senderClientId='client-alice', editStatus=NotEdited(), reactions=ReactionsEntity(reactions={'❤️': ReactionDataEntity(count=1, isSelf=true), '👍': ReactionDataEntity(count=4, isSelf=true)}), expectsReadConfirmation=false, deliveryStatus=CompleteDelivery())
+text-with-details in group@wire.com = Regular(id='text-with-details', conversationId=group@wire.com, date=2023-11-14T22:15:20Z, senderUserId=alice@other.com, status=SENT, visibility=VISIBLE, content=Text(messageBody='@self @all see https://wire.com', linkPreview=[LinkPreview(url='https://wire.com', urlOffset=14, permanentUrl='https://wire.com/', title='Wire', summary='Summary', imageLocalPath='', imageWidth=0, imageHeight=0, imageMimeType='', imageAssetKey='', imageAssetToken='', imageAssetDomain='', imageOtrKey='', imageSha256='', imageEncryptionAlgorithm='')], mentions=[Mention(start=0, length=5, userId=self@wire.com), Mention(start=10, length=1, userId=unknown@wire.com), Mention(start=6, length=4)], quotedMessageId='text', quotedMessage=QuotedMessage(id='text', senderId=alice@wire.com, isQuotingSelfUser=false, isVerified=true, senderName='user-alice-wire.com', dateTime=2023-11-14T22:14:20Z, visibility=VISIBLE, contentType=TEXT, textBody='hello world', accentId=1)), isSelfMessage=false, readCount=0, sender=UserDetailsEntity(id=alice@other.com, name='user-alice-other.com', handle='handle-alice-other.com', email='email-alice-other.com', phone='phone-alice-other.com', accentId=2, team='team', connectionStatus=ACCEPTED, previewAssetId=picture-alice@other.com, availabilityStatus=NONE, userType=STANDARD, deleted=false, hasIncompleteMetadata=false, defederated=false, isProteusVerified=false, supportedProtocols={PROTEUS}, isUnderLegalHold=false), senderName='user-alice-other.com', senderClientId='client-alice', editStatus=NotEdited(), reactions=ReactionsEntity(reactions={}), expectsReadConfirmation=true, deliveryStatus=CompleteDelivery())
+unknown in group@wire.com = Regular(id='unknown', conversationId=group@wire.com, date=2023-11-14T22:28:20Z, senderUserId=alice@wire.com, status=SENT, visibility=VISIBLE, content=Unknown(typeName='type', encodedData=x'0708'), isSelfMessage=false, readCount=0, sender=UserDetailsEntity(id=alice@wire.com, name='user-alice-wire.com', handle='handle-alice-wire.com', email='email-alice-wire.com', phone='phone-alice-wire.com', accentId=1, team='team', connectionStatus=ACCEPTED, previewAssetId=picture-alice@wire.com, availabilityStatus=NONE, userType=STANDARD, deleted=false, hasIncompleteMetadata=false, defederated=false, isProteusVerified=false, supportedProtocols={PROTEUS}, activeOneOnOneConversationId=oneOnOne@wire.com, isUnderLegalHold=false), senderName='user-alice-wire.com', senderClientId='client-alice', editStatus=NotEdited(), reactions=ReactionsEntity(reactions={}), expectsReadConfirmation=false, deliveryStatus=CompleteDelivery())
+unread-knock in group@wire.com = Regular(id='unread-knock', conversationId=group@wire.com, date=2023-11-14T22:40:20Z, senderUserId=alice@wire.com, status=SENT, visibility=VISIBLE, content=Knock(hotKnock=false), isSelfMessage=false, readCount=0, sender=UserDetailsEntity(id=alice@wire.com, name='user-alice-wire.com', handle='handle-alice-wire.com', email='email-alice-wire.com', phone='phone-alice-wire.com', accentId=1, team='team', connectionStatus=ACCEPTED, previewAssetId=picture-alice@wire.com, availabilityStatus=NONE, userType=STANDARD, deleted=false, hasIncompleteMetadata=false, defederated=false, isProteusVerified=false, supportedProtocols={PROTEUS}, activeOneOnOneConversationId=oneOnOne@wire.com, isUnderLegalHold=false), senderName='user-alice-wire.com', senderClientId='client-alice', editStatus=NotEdited(), reactions=ReactionsEntity(reactions={}), expectsReadConfirmation=false, deliveryStatus=CompleteDelivery())
+unread-text in group@wire.com = Regular(id='unread-text', conversationId=group@wire.com, date=2023-11-14T22:41:20Z, senderUserId=alice@wire.com, status=SENT, visibility=VISIBLE, content=Text(messageBody='HELLO again 100%_done', linkPreview=[], mentions=[]), isSelfMessage=false, readCount=0, sender=UserDetailsEntity(id=alice@wire.com, name='user-alice-wire.com', handle='handle-alice-wire.com', email='email-alice-wire.com', phone='phone-alice-wire.com', accentId=1, team='team', connectionStatus=ACCEPTED, previewAssetId=picture-alice@wire.com, availabilityStatus=NONE, userType=STANDARD, deleted=false, hasIncompleteMetadata=false, defederated=false, isProteusVerified=false, supportedProtocols={PROTEUS}, activeOneOnOneConversationId=oneOnOne@wire.com, isUnderLegalHold=false), senderName='user-alice-wire.com', senderClientId='client-alice', editStatus=NotEdited(), reactions=ReactionsEntity(reactions={}), expectsReadConfirmation=true, deliveryStatus=CompleteDelivery())
+shared-id in group@other.com = Regular(id='shared-id', conversationId=group@other.com, date=2023-11-14T22:37:20Z, senderUserId=alice@other.com, status=SENT, visibility=VISIBLE, content=Knock(hotKnock=false), isSelfMessage=false, readCount=2, sender=UserDetailsEntity(id=alice@other.com, name='user-alice-other.com', handle='handle-alice-other.com', email='email-alice-other.com', phone='phone-alice-other.com', accentId=2, team='team', connectionStatus=ACCEPTED, previewAssetId=picture-alice@other.com, availabilityStatus=NONE, userType=STANDARD, deleted=false, hasIncompleteMetadata=false, defederated=false, isProteusVerified=false, supportedProtocols={PROTEUS}, isUnderLegalHold=false), senderName='user-alice-other.com', senderClientId='client-alice', editStatus=NotEdited(), reactions=ReactionsEntity(reactions={'🎉': ReactionDataEntity(count=1, isSelf=false)}), expectsReadConfirmation=true, deliveryStatus=CompleteDelivery())
+system-1 in group@other.com = System(id='system-1', content=MemberChange(memberUserIdList=[self@wire.com, alice@wire.com, unknown@wire.com], memberChangeType=REMOVED), conversationId=group@other.com, date=2023-11-14T22:54:20Z, senderUserId=alice@wire.com, status=SENT, readCount=0, visibility=VISIBLE, isSelfMessage=false, sender=UserDetailsEntity(id=alice@wire.com, name='user-alice-wire.com', handle='handle-alice-wire.com', email='email-alice-wire.com', phone='phone-alice-wire.com', accentId=1, team='team', connectionStatus=ACCEPTED, previewAssetId=picture-alice@wire.com, availabilityStatus=NONE, userType=STANDARD, deleted=false, hasIncompleteMetadata=false, defederated=false, isProteusVerified=false, supportedProtocols={PROTEUS}, activeOneOnOneConversationId=oneOnOne@wire.com, isUnderLegalHold=false), senderName='user-alice-wire.com')
+system-11 in group@other.com = System(id='system-11', content=LegalHold(memberUserIdList=[self@wire.com, alice@wire.com, unknown@wire.com], type=DISABLED_FOR_MEMBERS), conversationId=group@other.com, date=2023-11-14T23:04:20Z, senderUserId=incomplete@wire.com, status=SENT, readCount=0, visibility=VISIBLE, isSelfMessage=false, sender=UserDetailsEntity(id=incomplete@wire.com, accentId=0, connectionStatus=NOT_CONNECTED, availabilityStatus=NONE, userType=STANDARD, deleted=false, hasIncompleteMetadata=false, defederated=false, isProteusVerified=false, supportedProtocols={PROTEUS}, isUnderLegalHold=false))
+system-13 in group@other.com = System(id='system-13', content=LegalHold(memberUserIdList=[self@wire.com, alice@wire.com, unknown@wire.com], type=DISABLED_FOR_CONVERSATION), conversationId=group@other.com, date=2023-11-14T23:06:20Z, senderUserId=alice@wire.com, status=SENT, readCount=0, visibility=VISIBLE, isSelfMessage=false, sender=UserDetailsEntity(id=alice@wire.com, name='user-alice-wire.com', handle='handle-alice-wire.com', email='email-alice-wire.com', phone='phone-alice-wire.com', accentId=1, team='team', connectionStatus=ACCEPTED, previewAssetId=picture-alice@wire.com, availabilityStatus=NONE, userType=STANDARD, deleted=false, hasIncompleteMetadata=false, defederated=false, isProteusVerified=false, supportedProtocols={PROTEUS}, activeOneOnOneConversationId=oneOnOne@wire.com, isUnderLegalHold=false), senderName='user-alice-wire.com')
+system-15 in group@other.com = System(id='system-15', content=Federation(domainList=['wire.com', 'other.com'], type=CONNECTION_REMOVED), conversationId=group@other.com, date=2023-11-14T23:08:20Z, senderUserId=bob@wire.com, status=SENT, readCount=0, visibility=VISIBLE, isSelfMessage=false, sender=UserDetailsEntity(id=bob@wire.com, name='user-bob-wire.com', handle='handle-bob-wire.com', email='email-bob-wire.com', phone='phone-bob-wire.com', accentId=3, team='team', connectionStatus=BLOCKED, previewAssetId=picture-bob@wire.com, availabilityStatus=NONE, userType=STANDARD, deleted=false, hasIncompleteMetadata=false, defederated=false, isProteusVerified=false, supportedProtocols={PROTEUS}, isUnderLegalHold=false), senderName='user-bob-wire.com')
+system-17 in group@other.com = System(id='system-17', content=CryptoSessionReset(), conversationId=group@other.com, date=2023-11-14T23:10:20Z, senderUserId=incomplete@wire.com, status=SENT, readCount=0, visibility=VISIBLE, isSelfMessage=false, sender=UserDetailsEntity(id=incomplete@wire.com, accentId=0, connectionStatus=NOT_CONNECTED, availabilityStatus=NONE, userType=STANDARD, deleted=false, hasIncompleteMetadata=false, defederated=false, isProteusVerified=false, supportedProtocols={PROTEUS}, isUnderLegalHold=false))
+system-19 in group@other.com = System(id='system-19', content=TeamMemberRemoved(userName='user-alice-wire.com'), conversationId=group@other.com, date=2023-11-14T23:12:20Z, senderUserId=alice@wire.com, status=SENT, readCount=0, visibility=VISIBLE, isSelfMessage=false, sender=UserDetailsEntity(id=alice@wire.com, name='user-alice-wire.com', handle='handle-alice-wire.com', email='email-alice-wire.com', phone='phone-alice-wire.com', accentId=1, team='team', connectionStatus=ACCEPTED, previewAssetId=picture-alice@wire.com, availabilityStatus=NONE, userType=STANDARD, deleted=false, hasIncompleteMetadata=false, defederated=false, isProteusVerified=false, supportedProtocols={PROTEUS}, activeOneOnOneConversationId=oneOnOne@wire.com, isUnderLegalHold=false), senderName='user-alice-wire.com')
+system-21 in group@other.com = System(id='system-21', content=ConversationReceiptModeChanged(receiptMode=false), conversationId=group@other.com, date=2023-11-14T23:14:20Z, senderUserId=bob@wire.com, status=SENT, readCount=0, visibility=VISIBLE, isSelfMessage=false, sender=UserDetailsEntity(id=bob@wire.com, name='user-bob-wire.com', handle='handle-bob-wire.com', email='email-bob-wire.com', phone='phone-bob-wire.com', accentId=3, team='team', connectionStatus=BLOCKED, previewAssetId=picture-bob@wire.com, availabilityStatus=NONE, userType=STANDARD, deleted=false, hasIncompleteMetadata=false, defederated=false, isProteusVerified=false, supportedProtocols={PROTEUS}, isUnderLegalHold=false), senderName='user-bob-wire.com')
+system-23 in group@other.com = System(id='system-23', content=ConversationMessageTimerChanged(), conversationId=group@other.com, date=2023-11-14T23:16:20Z, senderUserId=incomplete@wire.com, status=SENT, readCount=0, visibility=VISIBLE, isSelfMessage=false, sender=UserDetailsEntity(id=incomplete@wire.com, accentId=0, connectionStatus=NOT_CONNECTED, availabilityStatus=NONE, userType=STANDARD, deleted=false, hasIncompleteMetadata=false, defederated=false, isProteusVerified=false, supportedProtocols={PROTEUS}, isUnderLegalHold=false))
+system-25 in group@other.com = System(id='system-25', content=ConversationAppsAccessChanged(isEnabled=true), conversationId=group@other.com, date=2023-11-14T23:18:20Z, senderUserId=alice@wire.com, status=SENT, readCount=0, visibility=VISIBLE, isSelfMessage=false, sender=UserDetailsEntity(id=alice@wire.com, name='user-alice-wire.com', handle='handle-alice-wire.com', email='email-alice-wire.com', phone='phone-alice-wire.com', accentId=1, team='team', connectionStatus=ACCEPTED, previewAssetId=picture-alice@wire.com, availabilityStatus=NONE, userType=STANDARD, deleted=false, hasIncompleteMetadata=false, defederated=false, isProteusVerified=false, supportedProtocols={PROTEUS}, activeOneOnOneConversationId=oneOnOne@wire.com, isUnderLegalHold=false), senderName='user-alice-wire.com')
+system-27 in group@other.com = System(id='system-27', content=HistoryLostProtocolChanged(), conversationId=group@other.com, date=2023-11-14T23:20:20Z, senderUserId=bob@wire.com, status=SENT, readCount=0, visibility=VISIBLE, isSelfMessage=false, sender=UserDetailsEntity(id=bob@wire.com, name='user-bob-wire.com', handle='handle-bob-wire.com', email='email-bob-wire.com', phone='phone-bob-wire.com', accentId=3, team='team', connectionStatus=BLOCKED, previewAssetId=picture-bob@wire.com, availabilityStatus=NONE, userType=STANDARD, deleted=false, hasIncompleteMetadata=false, defederated=false, isProteusVerified=false, supportedProtocols={PROTEUS}, isUnderLegalHold=false), senderName='user-bob-wire.com')
+system-29 in group@other.com = System(id='system-29', content=ConversationCreated(), conversationId=group@other.com, date=2023-11-14T23:22:20Z, senderUserId=incomplete@wire.com, status=SENT, readCount=0, visibility=VISIBLE, isSelfMessage=false, sender=UserDetailsEntity(id=incomplete@wire.com, accentId=0, connectionStatus=NOT_CONNECTED, availabilityStatus=NONE, userType=STANDARD, deleted=false, hasIncompleteMetadata=false, defederated=false, isProteusVerified=false, supportedProtocols={PROTEUS}, isUnderLegalHold=false))
+system-3 in group@other.com = System(id='system-3', content=MemberChange(memberUserIdList=[self@wire.com, alice@wire.com, unknown@wire.com], memberChangeType=FAILED_TO_ADD_FEDERATION), conversationId=group@other.com, date=2023-11-14T22:56:20Z, senderUserId=bob@wire.com, status=SENT, readCount=0, visibility=VISIBLE, isSelfMessage=false, sender=UserDetailsEntity(id=bob@wire.com, name='user-bob-wire.com', handle='handle-bob-wire.com', email='email-bob-wire.com', phone='phone-bob-wire.com', accentId=3, team='team', connectionStatus=BLOCKED, previewAssetId=picture-bob@wire.com, availabilityStatus=NONE, userType=STANDARD, deleted=false, hasIncompleteMetadata=false, defederated=false, isProteusVerified=false, supportedProtocols={PROTEUS}, isUnderLegalHold=false), senderName='user-bob-wire.com')
+system-31 in group@other.com = System(id='system-31', content=ConversationVerifiedMLS(), conversationId=group@other.com, date=2023-11-14T23:24:20Z, senderUserId=alice@wire.com, status=SENT, readCount=0, visibility=VISIBLE, isSelfMessage=false, sender=UserDetailsEntity(id=alice@wire.com, name='user-alice-wire.com', handle='handle-alice-wire.com', email='email-alice-wire.com', phone='phone-alice-wire.com', accentId=1, team='team', connectionStatus=ACCEPTED, previewAssetId=picture-alice@wire.com, availabilityStatus=NONE, userType=STANDARD, deleted=false, hasIncompleteMetadata=false, defederated=false, isProteusVerified=false, supportedProtocols={PROTEUS}, activeOneOnOneConversationId=oneOnOne@wire.com, isUnderLegalHold=false), senderName='user-alice-wire.com')
+system-33 in group@other.com = System(id='system-33', content=ConversationVerifiedProteus(), conversationId=group@other.com, date=2023-11-14T23:26:20Z, senderUserId=bob@wire.com, status=SENT, readCount=0, visibility=VISIBLE, isSelfMessage=false, sender=UserDetailsEntity(id=bob@wire.com, name='user-bob-wire.com', handle='handle-bob-wire.com', email='email-bob-wire.com', phone='phone-bob-wire.com', accentId=3, team='team', connectionStatus=BLOCKED, previewAssetId=picture-bob@wire.com, availabilityStatus=NONE, userType=STANDARD, deleted=false, hasIncompleteMetadata=false, defederated=false, isProteusVerified=false, supportedProtocols={PROTEUS}, isUnderLegalHold=false), senderName='user-bob-wire.com')
+system-35 in group@other.com = System(id='system-35', content=NewConversationWithCellSelfDeleteDisabledMessage(), conversationId=group@other.com, date=2023-11-14T23:28:20Z, senderUserId=incomplete@wire.com, status=SENT, readCount=0, visibility=VISIBLE, isSelfMessage=false, sender=UserDetailsEntity(id=incomplete@wire.com, accentId=0, connectionStatus=NOT_CONNECTED, availabilityStatus=NONE, userType=STANDARD, deleted=false, hasIncompleteMetadata=false, defederated=false, isProteusVerified=false, supportedProtocols={PROTEUS}, isUnderLegalHold=false))
+system-37 in group@other.com = System(id='system-37', content=CellViewerAccessMessage(), conversationId=group@other.com, date=2023-11-14T23:30:20Z, senderUserId=alice@wire.com, status=SENT, readCount=0, visibility=VISIBLE, isSelfMessage=false, sender=UserDetailsEntity(id=alice@wire.com, name='user-alice-wire.com', handle='handle-alice-wire.com', email='email-alice-wire.com', phone='phone-alice-wire.com', accentId=1, team='team', connectionStatus=ACCEPTED, previewAssetId=picture-alice@wire.com, availabilityStatus=NONE, userType=STANDARD, deleted=false, hasIncompleteMetadata=false, defederated=false, isProteusVerified=false, supportedProtocols={PROTEUS}, activeOneOnOneConversationId=oneOnOne@wire.com, isUnderLegalHold=false), senderName='user-alice-wire.com')
+system-5 in group@other.com = System(id='system-5', content=MemberChange(memberUserIdList=[self@wire.com, alice@wire.com, unknown@wire.com], memberChangeType=FAILED_TO_ADD_UNKNOWN), conversationId=group@other.com, date=2023-11-14T22:58:20Z, senderUserId=incomplete@wire.com, status=SENT, readCount=0, visibility=VISIBLE, isSelfMessage=false, sender=UserDetailsEntity(id=incomplete@wire.com, accentId=0, connectionStatus=NOT_CONNECTED, availabilityStatus=NONE, userType=STANDARD, deleted=false, hasIncompleteMetadata=false, defederated=false, isProteusVerified=false, supportedProtocols={PROTEUS}, isUnderLegalHold=false))
+system-7 in group@other.com = System(id='system-7', content=MemberChange(memberUserIdList=[self@wire.com, alice@wire.com, unknown@wire.com], memberChangeType=FEDERATION_REMOVED), conversationId=group@other.com, date=2023-11-14T23:00:20Z, senderUserId=alice@wire.com, status=SENT, readCount=0, visibility=VISIBLE, isSelfMessage=false, sender=UserDetailsEntity(id=alice@wire.com, name='user-alice-wire.com', handle='handle-alice-wire.com', email='email-alice-wire.com', phone='phone-alice-wire.com', accentId=1, team='team', connectionStatus=ACCEPTED, previewAssetId=picture-alice@wire.com, availabilityStatus=NONE, userType=STANDARD, deleted=false, hasIncompleteMetadata=false, defederated=false, isProteusVerified=false, supportedProtocols={PROTEUS}, activeOneOnOneConversationId=oneOnOne@wire.com, isUnderLegalHold=false), senderName='user-alice-wire.com')
+system-9 in group@other.com = System(id='system-9', content=MemberChange(memberUserIdList=[self@wire.com, alice@wire.com, unknown@wire.com], memberChangeType=USER_PROMOTED_TO_ADMIN), conversationId=group@other.com, date=2023-11-14T23:02:20Z, senderUserId=bob@wire.com, status=SENT, readCount=0, visibility=VISIBLE, isSelfMessage=false, sender=UserDetailsEntity(id=bob@wire.com, name='user-bob-wire.com', handle='handle-bob-wire.com', email='email-bob-wire.com', phone='phone-bob-wire.com', accentId=3, team='team', connectionStatus=BLOCKED, previewAssetId=picture-bob@wire.com, availabilityStatus=NONE, userType=STANDARD, deleted=false, hasIncompleteMetadata=false, defederated=false, isProteusVerified=false, supportedProtocols={PROTEUS}, isUnderLegalHold=false), senderName='user-bob-wire.com')
+ended in oneOnOne@wire.com = Regular(id='ended', conversationId=oneOnOne@wire.com, date=2023-11-14T22:42:20Z, senderUserId=alice@wire.com, status=SENT, visibility=VISIBLE, content=Text(messageBody='gone', linkPreview=[], mentions=[]), isSelfMessage=false, readCount=0, expireAfterMs=1000, selfDeletionEndDate=2023-11-14T22:43:20Z, sender=UserDetailsEntity(id=alice@wire.com, name='user-alice-wire.com', handle='handle-alice-wire.com', email='email-alice-wire.com', phone='phone-alice-wire.com', accentId=1, team='team', connectionStatus=ACCEPTED, previewAssetId=picture-alice@wire.com, availabilityStatus=NONE, userType=STANDARD, deleted=false, hasIncompleteMetadata=false, defederated=false, isProteusVerified=false, supportedProtocols={PROTEUS}, activeOneOnOneConversationId=oneOnOne@wire.com, isUnderLegalHold=false), senderName='user-alice-wire.com', senderClientId='client-alice', editStatus=NotEdited(), reactions=ReactionsEntity(reactions={}), expectsReadConfirmation=false, deliveryStatus=CompleteDelivery())
+ends-in-2100 in oneOnOne@wire.com = Regular(id='ends-in-2100', conversationId=oneOnOne@wire.com, date=2023-11-14T22:43:20Z, senderUserId=alice@wire.com, status=SENT, visibility=VISIBLE, content=Text(messageBody='going', linkPreview=[], mentions=[]), isSelfMessage=false, readCount=0, expireAfterMs=2000, selfDeletionEndDate=2100-01-01T00:00:00Z, sender=UserDetailsEntity(id=alice@wire.com, name='user-alice-wire.com', handle='handle-alice-wire.com', email='email-alice-wire.com', phone='phone-alice-wire.com', accentId=1, team='team', connectionStatus=ACCEPTED, previewAssetId=picture-alice@wire.com, availabilityStatus=NONE, userType=STANDARD, deleted=false, hasIncompleteMetadata=false, defederated=false, isProteusVerified=false, supportedProtocols={PROTEUS}, activeOneOnOneConversationId=oneOnOne@wire.com, isUnderLegalHold=false), senderName='user-alice-wire.com', senderClientId='client-alice', editStatus=NotEdited(), reactions=ReactionsEntity(reactions={}), expectsReadConfirmation=true, deliveryStatus=CompleteDelivery())
+not-started in oneOnOne@wire.com = Regular(id='not-started', conversationId=oneOnOne@wire.com, date=2023-11-14T22:44:20Z, senderUserId=alice@wire.com, status=SENT, visibility=VISIBLE, content=Text(messageBody='still here', linkPreview=[], mentions=[]), isSelfMessage=false, readCount=0, expireAfterMs=3000, sender=UserDetailsEntity(id=alice@wire.com, name='user-alice-wire.com', handle='handle-alice-wire.com', email='email-alice-wire.com', phone='phone-alice-wire.com', accentId=1, team='team', connectionStatus=ACCEPTED, previewAssetId=picture-alice@wire.com, availabilityStatus=NONE, userType=STANDARD, deleted=false, hasIncompleteMetadata=false, defederated=false, isProteusVerified=false, supportedProtocols={PROTEUS}, activeOneOnOneConversationId=oneOnOne@wire.com, isUnderLegalHold=false), senderName='user-alice-wire.com', senderClientId='client-alice', editStatus=NotEdited(), reactions=ReactionsEntity(reactions={}), expectsReadConfirmation=false, deliveryStatus=CompleteDelivery())
+multipart in channel@wire.com = Regular(id='multipart', conversationId=channel@wire.com, date=2023-11-14T22:34:20Z, senderUserId=bob@wire.com, status=SENT, visibility=VISIBLE, content=Multipart(messageBody='files @self', linkPreview=[], mentions=[Mention(start=6, length=5, userId=self@wire.com)], attachments=[MessageAttachmentEntity(assetId='cell-1', assetVersionId='v1', cellAsset=true, mimeType='image/png', assetPath='folder/cell-1', assetSize=10, assetWidth=1, assetHeight=2, assetTransferStatus='NOT_DOWNLOADED', contentHash='hash', assetIndex=0, isEditSupported=false), MessageAttachmentEntity(assetId='cell-2', assetVersionId='v1', cellAsset=true, mimeType='image/png', assetPath='folder/cell-2', assetSize=10, assetWidth=1, assetHeight=2, assetTransferStatus='NOT_DOWNLOADED', contentHash='hash', assetIndex=1, isEditSupported=false)], quotedMessageId='shared-id', quotedMessage=QuotedMessage(id='shared-id', senderId=self@wire.com, isQuotingSelfUser=false, isVerified=true, senderName='user-self-wire.com', dateTime=2023-11-14T22:33:20Z, visibility=VISIBLE, contentType=TEXT, textBody='same id, channel', accentId=0)), isSelfMessage=false, readCount=0, sender=UserDetailsEntity(id=bob@wire.com, name='user-bob-wire.com', handle='handle-bob-wire.com', email='email-bob-wire.com', phone='phone-bob-wire.com', accentId=3, team='team', connectionStatus=BLOCKED, previewAssetId=picture-bob@wire.com, availabilityStatus=NONE, userType=STANDARD, deleted=false, hasIncompleteMetadata=false, defederated=false, isProteusVerified=false, supportedProtocols={PROTEUS}, isUnderLegalHold=false), senderName='user-bob-wire.com', senderClientId='client-bob', editStatus=NotEdited(), reactions=ReactionsEntity(reactions={}), expectsReadConfirmation=false, deliveryStatus=CompleteDelivery())
+multipart-single in channel@wire.com = Regular(id='multipart-single', conversationId=channel@wire.com, date=2023-11-14T22:35:20Z, senderUserId=self@wire.com, status=SENT, visibility=VISIBLE, content=Multipart(linkPreview=[], mentions=[], attachments=[MessageAttachmentEntity(assetId='cell-3', assetVersionId='v1', cellAsset=true, mimeType='image/png', assetPath='folder/cell-3', assetSize=10, assetWidth=1, assetHeight=2, assetTransferStatus='NOT_DOWNLOADED', contentHash='hash', assetIndex=0, isEditSupported=false)]), isSelfMessage=true, readCount=0, sender=UserDetailsEntity(id=self@wire.com, name='user-self-wire.com', handle='handle-self-wire.com', email='email-self-wire.com', phone='phone-self-wire.com', accentId=0, team='team', connectionStatus=ACCEPTED, previewAssetId=picture-self@wire.com, availabilityStatus=NONE, userType=STANDARD, deleted=false, hasIncompleteMetadata=false, defederated=false, isProteusVerified=false, supportedProtocols={PROTEUS}, isUnderLegalHold=false), senderName='user-self-wire.com', senderClientId='client-self', editStatus=NotEdited(), reactions=ReactionsEntity(reactions={}), expectsReadConfirmation=true, deliveryStatus=CompleteDelivery())
+shared-id in channel@wire.com = Regular(id='shared-id', conversationId=channel@wire.com, date=2023-11-14T22:33:20Z, senderUserId=self@wire.com, status=SENT, visibility=VISIBLE, content=Text(messageBody='same id, channel', linkPreview=[], mentions=[]), isSelfMessage=true, readCount=2, sender=UserDetailsEntity(id=self@wire.com, name='user-self-wire.com', handle='handle-self-wire.com', email='email-self-wire.com', phone='phone-self-wire.com', accentId=0, team='team', connectionStatus=ACCEPTED, previewAssetId=picture-self@wire.com, availabilityStatus=NONE, userType=STANDARD, deleted=false, hasIncompleteMetadata=false, defederated=false, isProteusVerified=false, supportedProtocols={PROTEUS}, isUnderLegalHold=false), senderName='user-self-wire.com', senderClientId='client-self', editStatus=NotEdited(), reactions=ReactionsEntity(reactions={'🎉': ReactionDataEntity(count=1, isSelf=false)}), expectsReadConfirmation=true, deliveryStatus=CompleteDelivery())
+shared-system in channel@wire.com = System(id='shared-system', content=MemberChange(memberUserIdList=[self@wire.com, alice@wire.com, unknown@wire.com], memberChangeType=REMOVED), conversationId=channel@wire.com, date=2023-11-14T23:43:20Z, senderUserId=bob@wire.com, status=SENT, readCount=0, visibility=VISIBLE, isSelfMessage=false, sender=UserDetailsEntity(id=bob@wire.com, name='user-bob-wire.com', handle='handle-bob-wire.com', email='email-bob-wire.com', phone='phone-bob-wire.com', accentId=3, team='team', connectionStatus=BLOCKED, previewAssetId=picture-bob@wire.com, availabilityStatus=NONE, userType=STANDARD, deleted=false, hasIncompleteMetadata=false, defederated=false, isProteusVerified=false, supportedProtocols={PROTEUS}, isUnderLegalHold=false), senderName='user-bob-wire.com')
+system-0 in channel@wire.com = System(id='system-0', content=MemberChange(memberUserIdList=[self@wire.com, alice@wire.com, unknown@wire.com], memberChangeType=ADDED), conversationId=channel@wire.com, date=2023-11-14T22:53:20Z, senderUserId=self@wire.com, status=SENT, readCount=0, visibility=VISIBLE, isSelfMessage=true, sender=UserDetailsEntity(id=self@wire.com, name='user-self-wire.com', handle='handle-self-wire.com', email='email-self-wire.com', phone='phone-self-wire.com', accentId=0, team='team', connectionStatus=ACCEPTED, previewAssetId=picture-self@wire.com, availabilityStatus=NONE, userType=STANDARD, deleted=false, hasIncompleteMetadata=false, defederated=false, isProteusVerified=false, supportedProtocols={PROTEUS}, isUnderLegalHold=false), senderName='user-self-wire.com')
+system-10 in channel@wire.com = System(id='system-10', content=LegalHold(memberUserIdList=[self@wire.com, alice@wire.com, unknown@wire.com], type=ENABLED_FOR_MEMBERS), conversationId=channel@wire.com, date=2023-11-14T23:03:20Z, senderUserId=deleted@wire.com, status=SENT, readCount=0, visibility=VISIBLE, isSelfMessage=false, sender=UserDetailsEntity(id=deleted@wire.com, accentId=0, connectionStatus=NOT_CONNECTED, availabilityStatus=NONE, userType=NONE, deleted=true, hasIncompleteMetadata=false, defederated=false, isProteusVerified=false, supportedProtocols={PROTEUS}, isUnderLegalHold=false))
+system-12 in channel@wire.com = System(id='system-12', content=LegalHold(memberUserIdList=[self@wire.com, alice@wire.com, unknown@wire.com], type=ENABLED_FOR_CONVERSATION), conversationId=channel@wire.com, date=2023-11-14T23:05:20Z, senderUserId=self@wire.com, status=SENT, readCount=0, visibility=VISIBLE, isSelfMessage=true, sender=UserDetailsEntity(id=self@wire.com, name='user-self-wire.com', handle='handle-self-wire.com', email='email-self-wire.com', phone='phone-self-wire.com', accentId=0, team='team', connectionStatus=ACCEPTED, previewAssetId=picture-self@wire.com, availabilityStatus=NONE, userType=STANDARD, deleted=false, hasIncompleteMetadata=false, defederated=false, isProteusVerified=false, supportedProtocols={PROTEUS}, isUnderLegalHold=false), senderName='user-self-wire.com')
+system-14 in channel@wire.com = System(id='system-14', content=Federation(domainList=['wire.com', 'other.com'], type=DELETE), conversationId=channel@wire.com, date=2023-11-14T23:07:20Z, senderUserId=alice@other.com, status=SENT, readCount=0, visibility=VISIBLE, isSelfMessage=false, sender=UserDetailsEntity(id=alice@other.com, name='user-alice-other.com', handle='handle-alice-other.com', email='email-alice-other.com', phone='phone-alice-other.com', accentId=2, team='team', connectionStatus=ACCEPTED, previewAssetId=picture-alice@other.com, availabilityStatus=NONE, userType=STANDARD, deleted=false, hasIncompleteMetadata=false, defederated=false, isProteusVerified=false, supportedProtocols={PROTEUS}, isUnderLegalHold=false), senderName='user-alice-other.com')
+system-16 in channel@wire.com = System(id='system-16', content=MLSWrongEpochWarning(), conversationId=channel@wire.com, date=2023-11-14T23:09:20Z, senderUserId=deleted@wire.com, status=SENT, readCount=0, visibility=VISIBLE, isSelfMessage=false, sender=UserDetailsEntity(id=deleted@wire.com, accentId=0, connectionStatus=NOT_CONNECTED, availabilityStatus=NONE, userType=NONE, deleted=true, hasIncompleteMetadata=false, defederated=false, isProteusVerified=false, supportedProtocols={PROTEUS}, isUnderLegalHold=false))
+system-18 in channel@wire.com = System(id='system-18', content=ConversationRenamed(conversationName='new name'), conversationId=channel@wire.com, date=2023-11-14T23:11:20Z, senderUserId=self@wire.com, status=SENT, readCount=0, visibility=VISIBLE, isSelfMessage=true, sender=UserDetailsEntity(id=self@wire.com, name='user-self-wire.com', handle='handle-self-wire.com', email='email-self-wire.com', phone='phone-self-wire.com', accentId=0, team='team', connectionStatus=ACCEPTED, previewAssetId=picture-self@wire.com, availabilityStatus=NONE, userType=STANDARD, deleted=false, hasIncompleteMetadata=false, defederated=false, isProteusVerified=false, supportedProtocols={PROTEUS}, isUnderLegalHold=false), senderName='user-self-wire.com')
+system-2 in channel@wire.com = System(id='system-2', content=MemberChange(memberUserIdList=[self@wire.com, alice@wire.com, unknown@wire.com], memberChangeType=CREATION_ADDED), conversationId=channel@wire.com, date=2023-11-14T22:55:20Z, senderUserId=alice@other.com, status=SENT, readCount=0, visibility=VISIBLE, isSelfMessage=false, sender=UserDetailsEntity(id=alice@other.com, name='user-alice-other.com', handle='handle-alice-other.com', email='email-alice-other.com', phone='phone-alice-other.com', accentId=2, team='team', connectionStatus=ACCEPTED, previewAssetId=picture-alice@other.com, availabilityStatus=NONE, userType=STANDARD, deleted=false, hasIncompleteMetadata=false, defederated=false, isProteusVerified=false, supportedProtocols={PROTEUS}, isUnderLegalHold=false), senderName='user-alice-other.com')
+system-20 in channel@wire.com = System(id='system-20', content=NewConversationReceiptMode(receiptMode=true), conversationId=channel@wire.com, date=2023-11-14T23:13:20Z, senderUserId=alice@other.com, status=SENT, readCount=0, visibility=VISIBLE, isSelfMessage=false, sender=UserDetailsEntity(id=alice@other.com, name='user-alice-other.com', handle='handle-alice-other.com', email='email-alice-other.com', phone='phone-alice-other.com', accentId=2, team='team', connectionStatus=ACCEPTED, previewAssetId=picture-alice@other.com, availabilityStatus=NONE, userType=STANDARD, deleted=false, hasIncompleteMetadata=false, defederated=false, isProteusVerified=false, supportedProtocols={PROTEUS}, isUnderLegalHold=false), senderName='user-alice-other.com')
+system-22 in channel@wire.com = System(id='system-22', content=ConversationMessageTimerChanged(messageTimer=5000), conversationId=channel@wire.com, date=2023-11-14T23:15:20Z, senderUserId=deleted@wire.com, status=SENT, readCount=0, visibility=VISIBLE, isSelfMessage=false, sender=UserDetailsEntity(id=deleted@wire.com, accentId=0, connectionStatus=NOT_CONNECTED, availabilityStatus=NONE, userType=NONE, deleted=true, hasIncompleteMetadata=false, defederated=false, isProteusVerified=false, supportedProtocols={PROTEUS}, isUnderLegalHold=false))
+system-24 in channel@wire.com = System(id='system-24', content=ConversationProtocolChanged(protocol=MLS), conversationId=channel@wire.com, date=2023-11-14T23:17:20Z, senderUserId=self@wire.com, status=SENT, readCount=0, visibility=VISIBLE, isSelfMessage=true, sender=UserDetailsEntity(id=self@wire.com, name='user-self-wire.com', handle='handle-self-wire.com', email='email-self-wire.com', phone='phone-self-wire.com', accentId=0, team='team', connectionStatus=ACCEPTED, previewAssetId=picture-self@wire.com, availabilityStatus=NONE, userType=STANDARD, deleted=false, hasIncompleteMetadata=false, defederated=false, isProteusVerified=false, supportedProtocols={PROTEUS}, isUnderLegalHold=false), senderName='user-self-wire.com')
+system-26 in channel@wire.com = System(id='system-26', content=ConversationProtocolChangedDuringACall(), conversationId=channel@wire.com, date=2023-11-14T23:19:20Z, senderUserId=alice@other.com, status=SENT, readCount=0, visibility=VISIBLE, isSelfMessage=false, sender=UserDetailsEntity(id=alice@other.com, name='user-alice-other.com', handle='handle-alice-other.com', email='email-alice-other.com', phone='phone-alice-other.com', accentId=2, team='team', connectionStatus=ACCEPTED, previewAssetId=picture-alice@other.com, availabilityStatus=NONE, userType=STANDARD, deleted=false, hasIncompleteMetadata=false, defederated=false, isProteusVerified=false, supportedProtocols={PROTEUS}, isUnderLegalHold=false), senderName='user-alice-other.com')
+system-28 in channel@wire.com = System(id='system-28', content=HistoryLost(), conversationId=channel@wire.com, date=2023-11-14T23:21:20Z, senderUserId=deleted@wire.com, status=SENT, readCount=0, visibility=VISIBLE, isSelfMessage=false, sender=UserDetailsEntity(id=deleted@wire.com, accentId=0, connectionStatus=NOT_CONNECTED, availabilityStatus=NONE, userType=NONE, deleted=true, hasIncompleteMetadata=false, defederated=false, isProteusVerified=false, supportedProtocols={PROTEUS}, isUnderLegalHold=false))
+system-30 in channel@wire.com = System(id='system-30', content=ConversationDegradedMLS(), conversationId=channel@wire.com, date=2023-11-14T23:23:20Z, senderUserId=self@wire.com, status=SENT, readCount=0, visibility=VISIBLE, isSelfMessage=true, sender=UserDetailsEntity(id=self@wire.com, name='user-self-wire.com', handle='handle-self-wire.com', email='email-self-wire.com', phone='phone-self-wire.com', accentId=0, team='team', connectionStatus=ACCEPTED, previewAssetId=picture-self@wire.com, availabilityStatus=NONE, userType=STANDARD, deleted=false, hasIncompleteMetadata=false, defederated=false, isProteusVerified=false, supportedProtocols={PROTEUS}, isUnderLegalHold=false), senderName='user-self-wire.com')
+system-32 in channel@wire.com = System(id='system-32', content=ConversationDegradedProteus(), conversationId=channel@wire.com, date=2023-11-14T23:25:20Z, senderUserId=alice@other.com, status=SENT, readCount=0, visibility=VISIBLE, isSelfMessage=false, sender=UserDetailsEntity(id=alice@other.com, name='user-alice-other.com', handle='handle-alice-other.com', email='email-alice-other.com', phone='phone-alice-other.com', accentId=2, team='team', connectionStatus=ACCEPTED, previewAssetId=picture-alice@other.com, availabilityStatus=NONE, userType=STANDARD, deleted=false, hasIncompleteMetadata=false, defederated=false, isProteusVerified=false, supportedProtocols={PROTEUS}, isUnderLegalHold=false), senderName='user-alice-other.com')
+system-34 in channel@wire.com = System(id='system-34', content=NewConversationWithCellMessage(), conversationId=channel@wire.com, date=2023-11-14T23:27:20Z, senderUserId=deleted@wire.com, status=SENT, readCount=0, visibility=VISIBLE, isSelfMessage=false, sender=UserDetailsEntity(id=deleted@wire.com, accentId=0, connectionStatus=NOT_CONNECTED, availabilityStatus=NONE, userType=NONE, deleted=true, hasIncompleteMetadata=false, defederated=false, isProteusVerified=false, supportedProtocols={PROTEUS}, isUnderLegalHold=false))
+system-36 in channel@wire.com = System(id='system-36', content=CellEditorAccessMessage(), conversationId=channel@wire.com, date=2023-11-14T23:29:20Z, senderUserId=self@wire.com, status=SENT, readCount=0, visibility=VISIBLE, isSelfMessage=true, sender=UserDetailsEntity(id=self@wire.com, name='user-self-wire.com', handle='handle-self-wire.com', email='email-self-wire.com', phone='phone-self-wire.com', accentId=0, team='team', connectionStatus=ACCEPTED, previewAssetId=picture-self@wire.com, availabilityStatus=NONE, userType=STANDARD, deleted=false, hasIncompleteMetadata=false, defederated=false, isProteusVerified=false, supportedProtocols={PROTEUS}, isUnderLegalHold=false), senderName='user-self-wire.com')
+system-38 in channel@wire.com = System(id='system-38', content=MissedCall(), conversationId=channel@wire.com, date=2023-11-14T23:31:20Z, senderUserId=alice@other.com, status=SENT, readCount=0, visibility=VISIBLE, isSelfMessage=false, sender=UserDetailsEntity(id=alice@other.com, name='user-alice-other.com', handle='handle-alice-other.com', email='email-alice-other.com', phone='phone-alice-other.com', accentId=2, team='team', connectionStatus=ACCEPTED, previewAssetId=picture-alice@other.com, availabilityStatus=NONE, userType=STANDARD, deleted=false, hasIncompleteMetadata=false, defederated=false, isProteusVerified=false, supportedProtocols={PROTEUS}, isUnderLegalHold=false), senderName='user-alice-other.com')
+system-4 in channel@wire.com = System(id='system-4', content=MemberChange(memberUserIdList=[self@wire.com, alice@wire.com, unknown@wire.com], memberChangeType=FAILED_TO_ADD_LEGAL_HOLD), conversationId=channel@wire.com, date=2023-11-14T22:57:20Z, senderUserId=deleted@wire.com, status=SENT, readCount=0, visibility=VISIBLE, isSelfMessage=false, sender=UserDetailsEntity(id=deleted@wire.com, accentId=0, connectionStatus=NOT_CONNECTED, availabilityStatus=NONE, userType=NONE, deleted=true, hasIncompleteMetadata=false, defederated=false, isProteusVerified=false, supportedProtocols={PROTEUS}, isUnderLegalHold=false))
+system-6 in channel@wire.com = System(id='system-6', content=MemberChange(memberUserIdList=[self@wire.com, alice@wire.com, unknown@wire.com], memberChangeType=FAILED_TO_ADD_MISSING_KEY_PACKAGES), conversationId=channel@wire.com, date=2023-11-14T22:59:20Z, senderUserId=self@wire.com, status=SENT, readCount=0, visibility=VISIBLE, isSelfMessage=true, sender=UserDetailsEntity(id=self@wire.com, name='user-self-wire.com', handle='handle-self-wire.com', email='email-self-wire.com', phone='phone-self-wire.com', accentId=0, team='team', connectionStatus=ACCEPTED, previewAssetId=picture-self@wire.com, availabilityStatus=NONE, userType=STANDARD, deleted=false, hasIncompleteMetadata=false, defederated=false, isProteusVerified=false, supportedProtocols={PROTEUS}, isUnderLegalHold=false), senderName='user-self-wire.com')
+system-8 in channel@wire.com = System(id='system-8', content=MemberChange(memberUserIdList=[self@wire.com, alice@wire.com, unknown@wire.com], memberChangeType=REMOVED_FROM_TEAM), conversationId=channel@wire.com, date=2023-11-14T23:01:20Z, senderUserId=alice@other.com, status=SENT, readCount=0, visibility=VISIBLE, isSelfMessage=false, sender=UserDetailsEntity(id=alice@other.com, name='user-alice-other.com', handle='handle-alice-other.com', email='email-alice-other.com', phone='phone-alice-other.com', accentId=2, team='team', connectionStatus=ACCEPTED, previewAssetId=picture-alice@other.com, availabilityStatus=NONE, userType=STANDARD, deleted=false, hasIncompleteMetadata=false, defederated=false, isProteusVerified=false, supportedProtocols={PROTEUS}, isUnderLegalHold=false), senderName='user-alice-other.com')
+same-date-a in sameDates@wire.com = Regular(id='same-date-a', conversationId=sameDates@wire.com, date=2023-11-14T23:53:20Z, senderUserId=alice@wire.com, status=SENT, visibility=VISIBLE, content=Text(messageBody='a', linkPreview=[], mentions=[]), isSelfMessage=false, readCount=0, sender=UserDetailsEntity(id=alice@wire.com, name='user-alice-wire.com', handle='handle-alice-wire.com', email='email-alice-wire.com', phone='phone-alice-wire.com', accentId=1, team='team', connectionStatus=ACCEPTED, previewAssetId=picture-alice@wire.com, availabilityStatus=NONE, userType=STANDARD, deleted=false, hasIncompleteMetadata=false, defederated=false, isProteusVerified=false, supportedProtocols={PROTEUS}, activeOneOnOneConversationId=oneOnOne@wire.com, isUnderLegalHold=false), senderName='user-alice-wire.com', senderClientId='client-alice', editStatus=NotEdited(), reactions=ReactionsEntity(reactions={}), expectsReadConfirmation=true, deliveryStatus=CompleteDelivery())
+same-date-b in sameDates@wire.com = Regular(id='same-date-b', conversationId=sameDates@wire.com, date=2023-11-14T23:53:20Z, senderUserId=alice@wire.com, status=SENT, visibility=VISIBLE, content=Text(messageBody='b', linkPreview=[], mentions=[]), isSelfMessage=false, readCount=0, sender=UserDetailsEntity(id=alice@wire.com, name='user-alice-wire.com', handle='handle-alice-wire.com', email='email-alice-wire.com', phone='phone-alice-wire.com', accentId=1, team='team', connectionStatus=ACCEPTED, previewAssetId=picture-alice@wire.com, availabilityStatus=NONE, userType=STANDARD, deleted=false, hasIncompleteMetadata=false, defederated=false, isProteusVerified=false, supportedProtocols={PROTEUS}, activeOneOnOneConversationId=oneOnOne@wire.com, isUnderLegalHold=false), senderName='user-alice-wire.com', senderClientId='client-alice', editStatus=NotEdited(), reactions=ReactionsEntity(reactions={}), expectsReadConfirmation=true, deliveryStatus=CompleteDelivery())
+same-date-c in sameDates@wire.com = Regular(id='same-date-c', conversationId=sameDates@wire.com, date=2023-11-14T23:53:20Z, senderUserId=alice@wire.com, status=SENT, visibility=VISIBLE, content=Text(messageBody='c', linkPreview=[], mentions=[]), isSelfMessage=false, readCount=0, sender=UserDetailsEntity(id=alice@wire.com, name='user-alice-wire.com', handle='handle-alice-wire.com', email='email-alice-wire.com', phone='phone-alice-wire.com', accentId=1, team='team', connectionStatus=ACCEPTED, previewAssetId=picture-alice@wire.com, availabilityStatus=NONE, userType=STANDARD, deleted=false, hasIncompleteMetadata=false, defederated=false, isProteusVerified=false, supportedProtocols={PROTEUS}, activeOneOnOneConversationId=oneOnOne@wire.com, isUnderLegalHold=false), senderName='user-alice-wire.com', senderClientId='client-alice', editStatus=NotEdited(), reactions=ReactionsEntity(reactions={}), expectsReadConfirmation=true, deliveryStatus=CompleteDelivery())
+same-date-d in sameDates@wire.com = Regular(id='same-date-d', conversationId=sameDates@wire.com, date=2023-11-14T23:53:20Z, senderUserId=alice@wire.com, status=SENT, visibility=VISIBLE, content=Text(messageBody='d', linkPreview=[], mentions=[]), isSelfMessage=false, readCount=0, sender=UserDetailsEntity(id=alice@wire.com, name='user-alice-wire.com', handle='handle-alice-wire.com', email='email-alice-wire.com', phone='phone-alice-wire.com', accentId=1, team='team', connectionStatus=ACCEPTED, previewAssetId=picture-alice@wire.com, availabilityStatus=NONE, userType=STANDARD, deleted=false, hasIncompleteMetadata=false, defederated=false, isProteusVerified=false, supportedProtocols={PROTEUS}, activeOneOnOneConversationId=oneOnOne@wire.com, isUnderLegalHold=false), senderName='user-alice-wire.com', senderClientId='client-alice', editStatus=NotEdited(), reactions=ReactionsEntity(reactions={}), expectsReadConfirmation=true, deliveryStatus=CompleteDelivery())
+same-date-e in sameDates@wire.com = Regular(id='same-date-e', conversationId=sameDates@wire.com, date=2023-11-14T23:53:20Z, senderUserId=alice@wire.com, status=SENT, visibility=VISIBLE, content=Text(messageBody='e', linkPreview=[], mentions=[]), isSelfMessage=false, readCount=0, sender=UserDetailsEntity(id=alice@wire.com, name='user-alice-wire.com', handle='handle-alice-wire.com', email='email-alice-wire.com', phone='phone-alice-wire.com', accentId=1, team='team', connectionStatus=ACCEPTED, previewAssetId=picture-alice@wire.com, availabilityStatus=NONE, userType=STANDARD, deleted=false, hasIncompleteMetadata=false, defederated=false, isProteusVerified=false, supportedProtocols={PROTEUS}, activeOneOnOneConversationId=oneOnOne@wire.com, isUnderLegalHold=false), senderName='user-alice-wire.com', senderClientId='client-alice', editStatus=NotEdited(), reactions=ReactionsEntity(reactions={}), expectsReadConfirmation=true, deliveryStatus=CompleteDelivery())
+archived-text in archived@wire.com = Regular(id='archived-text', conversationId=archived@wire.com, date=2023-11-14T22:45:20Z, senderUserId=alice@wire.com, status=SENT, visibility=VISIBLE, content=Text(messageBody='in the archive', linkPreview=[], mentions=[]), isSelfMessage=false, readCount=0, sender=UserDetailsEntity(id=alice@wire.com, name='user-alice-wire.com', handle='handle-alice-wire.com', email='email-alice-wire.com', phone='phone-alice-wire.com', accentId=1, team='team', connectionStatus=ACCEPTED, previewAssetId=picture-alice@wire.com, availabilityStatus=NONE, userType=STANDARD, deleted=false, hasIncompleteMetadata=false, defederated=false, isProteusVerified=false, supportedProtocols={PROTEUS}, activeOneOnOneConversationId=oneOnOne@wire.com, isUnderLegalHold=false), senderName='user-alice-wire.com', senderClientId='client-alice', editStatus=NotEdited(), reactions=ReactionsEntity(reactions={}), expectsReadConfirmation=true, deliveryStatus=CompleteDelivery())
+shared-id in archived@wire.com = Regular(id='shared-id', conversationId=archived@wire.com, date=2023-11-14T22:46:20Z, senderUserId=alice@wire.com, status=SENT, visibility=VISIBLE, content=Text(messageBody='same id, last in the archive', linkPreview=[], mentions=[]), isSelfMessage=false, readCount=2, sender=UserDetailsEntity(id=alice@wire.com, name='user-alice-wire.com', handle='handle-alice-wire.com', email='email-alice-wire.com', phone='phone-alice-wire.com', accentId=1, team='team', connectionStatus=ACCEPTED, previewAssetId=picture-alice@wire.com, availabilityStatus=NONE, userType=STANDARD, deleted=false, hasIncompleteMetadata=false, defederated=false, isProteusVerified=false, supportedProtocols={PROTEUS}, activeOneOnOneConversationId=oneOnOne@wire.com, isUnderLegalHold=false), senderName='user-alice-wire.com', senderClientId='client-alice', editStatus=NotEdited(), reactions=ReactionsEntity(reactions={}), expectsReadConfirmation=false, deliveryStatus=CompleteDelivery())
+
+# Message lookups
+asset-without-keys in group@wire.com: [HIDDEN, true, 'user-alice-wire.com', alice@wire.com, null, null]
+audio-1 in group@wire.com: [VISIBLE, true, 'user-alice-wire.com', alice@wire.com, null, 'audio-2']
+audio-2 in group@wire.com: [VISIBLE, true, 'user-bob-wire.com', bob@wire.com, null, null]
+composite in group@wire.com: [VISIBLE, true, 'user-alice-wire.com', alice@wire.com, null, null]
+failed-decryption in group@wire.com: [VISIBLE, true, 'user-alice-wire.com', alice@wire.com, null, null]
+file in group@wire.com: [VISIBLE, true, null, deleted@wire.com, null, 'audio-2']
+image in group@wire.com: [VISIBLE, true, 'user-bob-wire.com', bob@wire.com, null, 'audio-1']
+image-with-preview in group@wire.com: [VISIBLE, true, 'user-alice-wire.com', alice@wire.com, null, 'audio-1']
+knock in group@wire.com: [VISIBLE, true, null, incomplete@wire.com, null, null]
+local_id_rename in group@wire.com: [VISIBLE, false, 'user-self-wire.com', self@wire.com, null, null]
+location in group@wire.com: [VISIBLE, true, 'user-alice-wire.com', alice@wire.com, null, null]
+mentions-self in group@wire.com: [VISIBLE, true, 'user-alice-wire.com', alice@wire.com, null, null]
+own-failed in group@wire.com: [VISIBLE, false, 'user-self-wire.com', self@wire.com, null, 'audio-1']
+own-pending in group@wire.com: [VISIBLE, false, 'user-self-wire.com', self@wire.com, null, 'audio-1']
+own-pending-2 in group@wire.com: [VISIBLE, false, 'user-self-wire.com', self@wire.com, null, null]
+own-text in group@wire.com: [VISIBLE, false, 'user-self-wire.com', self@wire.com, null, 'audio-1']
+poll in group@wire.com: [VISIBLE, true, 'user-alice-wire.com', alice@wire.com, null, null]
+quotes-late in group@wire.com: [VISIBLE, true, 'user-alice-wire.com', alice@wire.com, null, 'audio-1']
+quotes-text in group@wire.com: [VISIBLE, true, 'user-alice-wire.com', alice@wire.com, null, null]
+reply-to-self in group@wire.com: [VISIBLE, true, 'user-bob-wire.com', bob@wire.com, null, null]
+restricted in group@wire.com: [VISIBLE, true, 'user-alice-wire.com', alice@wire.com, null, null]
+shared-id in group@wire.com: [VISIBLE, true, 'user-alice-wire.com', alice@wire.com, null, null]
+shared-system in group@wire.com: [VISIBLE, true, 'user-alice-wire.com', alice@wire.com, null, null]
+text in group@wire.com: [VISIBLE, true, 'user-alice-wire.com', alice@wire.com, 'text', 'audio-1']
+text-with-details in group@wire.com: [VISIBLE, true, 'user-alice-other.com', alice@other.com, null, 'audio-1']
+unknown in group@wire.com: [VISIBLE, true, 'user-alice-wire.com', alice@wire.com, null, null]
+unread-knock in group@wire.com: [VISIBLE, true, 'user-alice-wire.com', alice@wire.com, null, null]
+unread-text in group@wire.com: [VISIBLE, true, 'user-alice-wire.com', alice@wire.com, null, null]
+shared-id in group@other.com: [VISIBLE, true, 'user-alice-other.com', alice@other.com, null, null]
+system-1 in group@other.com: [VISIBLE, true, 'user-alice-wire.com', alice@wire.com, null, null]
+system-11 in group@other.com: [VISIBLE, true, null, incomplete@wire.com, null, null]
+system-13 in group@other.com: [VISIBLE, true, 'user-alice-wire.com', alice@wire.com, null, null]
+system-15 in group@other.com: [VISIBLE, true, 'user-bob-wire.com', bob@wire.com, null, null]
+system-17 in group@other.com: [VISIBLE, true, null, incomplete@wire.com, null, null]
+system-19 in group@other.com: [VISIBLE, true, 'user-alice-wire.com', alice@wire.com, null, null]
+system-21 in group@other.com: [VISIBLE, true, 'user-bob-wire.com', bob@wire.com, null, null]
+system-23 in group@other.com: [VISIBLE, true, null, incomplete@wire.com, null, null]
+system-25 in group@other.com: [VISIBLE, true, 'user-alice-wire.com', alice@wire.com, null, null]
+system-27 in group@other.com: [VISIBLE, true, 'user-bob-wire.com', bob@wire.com, null, null]
+system-29 in group@other.com: [VISIBLE, true, null, incomplete@wire.com, null, null]
+system-3 in group@other.com: [VISIBLE, true, 'user-bob-wire.com', bob@wire.com, null, null]
+system-31 in group@other.com: [VISIBLE, true, 'user-alice-wire.com', alice@wire.com, null, null]
+system-33 in group@other.com: [VISIBLE, true, 'user-bob-wire.com', bob@wire.com, null, null]
+system-35 in group@other.com: [VISIBLE, true, null, incomplete@wire.com, null, null]
+system-37 in group@other.com: [VISIBLE, true, 'user-alice-wire.com', alice@wire.com, null, null]
+system-5 in group@other.com: [VISIBLE, true, null, incomplete@wire.com, null, null]
+system-7 in group@other.com: [VISIBLE, true, 'user-alice-wire.com', alice@wire.com, null, null]
+system-9 in group@other.com: [VISIBLE, true, 'user-bob-wire.com', bob@wire.com, null, null]
+ended in oneOnOne@wire.com: [VISIBLE, true, 'user-alice-wire.com', alice@wire.com, null, null]
+ends-in-2100 in oneOnOne@wire.com: [VISIBLE, true, 'user-alice-wire.com', alice@wire.com, null, null]
+not-started in oneOnOne@wire.com: [VISIBLE, true, 'user-alice-wire.com', alice@wire.com, null, null]
+multipart in channel@wire.com: [VISIBLE, true, 'user-bob-wire.com', bob@wire.com, null, null]
+multipart-single in channel@wire.com: [VISIBLE, false, 'user-self-wire.com', self@wire.com, null, null]
+shared-id in channel@wire.com: [VISIBLE, false, 'user-self-wire.com', self@wire.com, 'shared-id', null]
+shared-system in channel@wire.com: [VISIBLE, true, 'user-bob-wire.com', bob@wire.com, null, null]
+system-0 in channel@wire.com: [VISIBLE, false, 'user-self-wire.com', self@wire.com, null, null]
+system-10 in channel@wire.com: [VISIBLE, true, null, deleted@wire.com, null, null]
+system-12 in channel@wire.com: [VISIBLE, false, 'user-self-wire.com', self@wire.com, null, null]
+system-14 in channel@wire.com: [VISIBLE, true, 'user-alice-other.com', alice@other.com, null, null]
+system-16 in channel@wire.com: [VISIBLE, true, null, deleted@wire.com, null, null]
+system-18 in channel@wire.com: [VISIBLE, false, 'user-self-wire.com', self@wire.com, null, null]
+system-2 in channel@wire.com: [VISIBLE, true, 'user-alice-other.com', alice@other.com, null, null]
+system-20 in channel@wire.com: [VISIBLE, true, 'user-alice-other.com', alice@other.com, null, null]
+system-22 in channel@wire.com: [VISIBLE, true, null, deleted@wire.com, null, null]
+system-24 in channel@wire.com: [VISIBLE, false, 'user-self-wire.com', self@wire.com, null, null]
+system-26 in channel@wire.com: [VISIBLE, true, 'user-alice-other.com', alice@other.com, null, null]
+system-28 in channel@wire.com: [VISIBLE, true, null, deleted@wire.com, null, null]
+system-30 in channel@wire.com: [VISIBLE, false, 'user-self-wire.com', self@wire.com, null, null]
+system-32 in channel@wire.com: [VISIBLE, true, 'user-alice-other.com', alice@other.com, null, null]
+system-34 in channel@wire.com: [VISIBLE, true, null, deleted@wire.com, null, null]
+system-36 in channel@wire.com: [VISIBLE, false, 'user-self-wire.com', self@wire.com, null, null]
+system-38 in channel@wire.com: [VISIBLE, true, 'user-alice-other.com', alice@other.com, null, null]
+system-4 in channel@wire.com: [VISIBLE, true, null, deleted@wire.com, null, null]
+system-6 in channel@wire.com: [VISIBLE, false, 'user-self-wire.com', self@wire.com, null, null]
+system-8 in channel@wire.com: [VISIBLE, true, 'user-alice-other.com', alice@other.com, null, null]
+same-date-a in sameDates@wire.com: [VISIBLE, true, 'user-alice-wire.com', alice@wire.com, null, null]
+same-date-b in sameDates@wire.com: [VISIBLE, true, 'user-alice-wire.com', alice@wire.com, null, null]
+same-date-c in sameDates@wire.com: [VISIBLE, true, 'user-alice-wire.com', alice@wire.com, null, null]
+same-date-d in sameDates@wire.com: [VISIBLE, true, 'user-alice-wire.com', alice@wire.com, null, null]
+same-date-e in sameDates@wire.com: [VISIBLE, true, 'user-alice-wire.com', alice@wire.com, null, null]
+archived-text in archived@wire.com: [VISIBLE, true, 'user-alice-wire.com', alice@wire.com, null, null]
+shared-id in archived@wire.com: [VISIBLE, true, 'user-alice-wire.com', alice@wire.com, null, null]
+conversations with shared-id (4, any order):
+  archived@wire.com
+  channel@wire.com
+  group@other.com
+  group@wire.com
+missing: null
+message of another conversation: null
+
+# Conversation group@wire.com
+all (28):
+  local_id_rename in group@wire.com
+  shared-system in group@wire.com
+  own-pending-2 in group@wire.com
+  quotes-text in group@wire.com
+  unread-text in group@wire.com
+  unread-knock in group@wire.com
+  mentions-self in group@wire.com
+  reply-to-self in group@wire.com
+  shared-id in group@wire.com
+  poll in group@wire.com
+  composite in group@wire.com
+  restricted in group@wire.com
+  failed-decryption in group@wire.com
+  unknown in group@wire.com
+  location in group@wire.com
+  knock in group@wire.com
+  asset-without-keys in group@wire.com
+  audio-2 in group@wire.com
+  file in group@wire.com
+  audio-1 in group@wire.com
+  image-with-preview in group@wire.com
+  image in group@wire.com
+  own-failed in group@wire.com
+  own-pending in group@wire.com
+  own-text in group@wire.com
+  quotes-late in group@wire.com
+  text-with-details in group@wire.com
+  text in group@wire.com
+visible page (5):
+  quotes-text in group@wire.com
+  unread-text in group@wire.com
+  unread-knock in group@wire.com
+  mentions-self in group@wire.com
+  reply-to-self in group@wire.com
+after date (13):
+  local_id_rename in group@wire.com
+  shared-system in group@wire.com
+  own-pending-2 in group@wire.com
+  quotes-text in group@wire.com
+  unread-text in group@wire.com
+  unread-knock in group@wire.com
+  mentions-self in group@wire.com
+  reply-to-self in group@wire.com
+  shared-id in group@wire.com
+  poll in group@wire.com
+  composite in group@wire.com
+  restricted in group@wire.com
+  failed-decryption in group@wire.com
+ids through (21):
+  'text'
+  'text-with-details'
+  'quotes-late'
+  'own-text'
+  'own-pending'
+  'own-failed'
+  'image'
+  'image-with-preview'
+  'audio-1'
+  'file'
+  'audio-2'
+  'asset-without-keys'
+  'knock'
+  'location'
+  'unknown'
+  'failed-decryption'
+  'restricted'
+  'composite'
+  'poll'
+  'shared-id'
+  'reply-to-self'
+search (2):
+  unread-text in group@wire.com
+  text in group@wire.com
+search escaped (1):
+  unread-text in group@wire.com
+search position of quotes-text: 4
+expect read confirmation: {alice@other.com: ['text-with-details'], alice@wire.com: ['asset-without-keys', 'composite', 'failed-decryption', 'image-with-preview', 'location', 'mentions-self', 'quotes-text', 'unread-text'], deleted@wire.com: ['file']}
+images (2):
+  AssetMessageEntity(time=2023-11-14T22:21:20Z, username='user-alice-wire.com', messageId='image-with-preview', conversationId=group@wire.com, assetId='image-with-preview', width=30, height=40, assetPath='path/image-with-preview', isSelfAsset=false)
+  AssetMessageEntity(time=2023-11-14T22:20:20Z, username='user-bob-wire.com', messageId='image', conversationId=group@wire.com, assetId='image', width=10, height=20, assetPath='path/image', isSelfAsset=false)
+asset ids (3, any order):
+  'image'
+  'image-with-preview'
+  'preview'
+asset statuses (2):
+  MessageAssetStatusEntity(id='file', conversationId=group@wire.com, transferStatus=FAILED_DOWNLOAD)
+  MessageAssetStatusEntity(id='image', conversationId=group@wire.com, transferStatus=SAVED_INTERNALLY)
+asset status of file: FAILED_DOWNLOAD
+asset status of image: SAVED_INTERNALLY
+unread events: 7
+draft: MessageDraftEntity(conversationId=group@wire.com, text='draft @bob', editMessageId='own-text', selectedMentionList=[Mention(start=6, length=4, userId=bob@wire.com)])
+pager (28):
+  local_id_rename in group@wire.com
+  shared-system in group@wire.com
+  own-pending-2 in group@wire.com
+  quotes-text in group@wire.com
+  unread-text in group@wire.com
+  unread-knock in group@wire.com
+  mentions-self in group@wire.com
+  reply-to-self in group@wire.com
+  shared-id in group@wire.com
+  poll in group@wire.com
+  composite in group@wire.com
+  restricted in group@wire.com
+  failed-decryption in group@wire.com
+  unknown in group@wire.com
+  location in group@wire.com
+  knock in group@wire.com
+  asset-without-keys in group@wire.com
+  audio-2 in group@wire.com
+  file in group@wire.com
+  audio-1 in group@wire.com
+  image-with-preview in group@wire.com
+  image in group@wire.com
+  own-failed in group@wire.com
+  own-pending in group@wire.com
+  own-text in group@wire.com
+  quotes-late in group@wire.com
+  text-with-details in group@wire.com
+  text in group@wire.com
+search pager (12):
+  own-pending-2 in group@wire.com
+  quotes-text in group@wire.com
+  unread-text in group@wire.com
+  mentions-self in group@wire.com
+  reply-to-self in group@wire.com
+  shared-id in group@wire.com
+  own-failed in group@wire.com
+  own-pending in group@wire.com
+  own-text in group@wire.com
+  quotes-late in group@wire.com
+  text-with-details in group@wire.com
+  text in group@wire.com
+files pager (3):
+  audio-2 in group@wire.com
+  file in group@wire.com
+  audio-1 in group@wire.com
+media pager (2):
+  image-with-preview in group@wire.com
+  image in group@wire.com
+images pager (2):
+  AssetMessageEntity(time=2023-11-14T22:21:20Z, username='user-alice-wire.com', messageId='image-with-preview', conversationId=group@wire.com, assetId='image-with-preview', width=30, height=40, assetPath='path/image-with-preview', isSelfAsset=false)
+  AssetMessageEntity(time=2023-11-14T22:20:20Z, username='user-bob-wire.com', messageId='image', conversationId=group@wire.com, assetId='image', width=10, height=20, assetPath='path/image', isSelfAsset=false)
+
+# Conversation group@other.com
+all (20):
+  system-37 in group@other.com
+  system-35 in group@other.com
+  system-33 in group@other.com
+  system-31 in group@other.com
+  system-29 in group@other.com
+  system-27 in group@other.com
+  system-25 in group@other.com
+  system-23 in group@other.com
+  system-21 in group@other.com
+  system-19 in group@other.com
+  system-17 in group@other.com
+  system-15 in group@other.com
+  system-13 in group@other.com
+  system-11 in group@other.com
+  system-9 in group@other.com
+  system-7 in group@other.com
+  system-5 in group@other.com
+  system-3 in group@other.com
+  system-1 in group@other.com
+  shared-id in group@other.com
+visible page (5):
+  system-31 in group@other.com
+  system-29 in group@other.com
+  system-27 in group@other.com
+  system-25 in group@other.com
+  system-23 in group@other.com
+after date (20):
+  system-37 in group@other.com
+  system-35 in group@other.com
+  system-33 in group@other.com
+  system-31 in group@other.com
+  system-29 in group@other.com
+  system-27 in group@other.com
+  system-25 in group@other.com
+  system-23 in group@other.com
+  system-21 in group@other.com
+  system-19 in group@other.com
+  system-17 in group@other.com
+  system-15 in group@other.com
+  system-13 in group@other.com
+  system-11 in group@other.com
+  system-9 in group@other.com
+  system-7 in group@other.com
+  system-5 in group@other.com
+  system-3 in group@other.com
+  system-1 in group@other.com
+  shared-id in group@other.com
+ids through (1):
+  'shared-id'
+search (0):
+search escaped (0):
+search position of system-33: 3
+expect read confirmation: {alice@other.com: ['shared-id']}
+images (0):
+asset ids (0, any order):
+asset statuses (0):
+unread events: 1
+draft: null
+pager (20):
+  system-37 in group@other.com
+  system-35 in group@other.com
+  system-33 in group@other.com
+  system-31 in group@other.com
+  system-29 in group@other.com
+  system-27 in group@other.com
+  system-25 in group@other.com
+  system-23 in group@other.com
+  system-21 in group@other.com
+  system-19 in group@other.com
+  system-17 in group@other.com
+  system-15 in group@other.com
+  system-13 in group@other.com
+  system-11 in group@other.com
+  system-9 in group@other.com
+  system-7 in group@other.com
+  system-5 in group@other.com
+  system-3 in group@other.com
+  system-1 in group@other.com
+  shared-id in group@other.com
+search pager (0):
+files pager (0):
+media pager (0):
+images pager (0):
+
+# Conversation oneOnOne@wire.com
+all (3):
+  not-started in oneOnOne@wire.com
+  ends-in-2100 in oneOnOne@wire.com
+  ended in oneOnOne@wire.com
+visible page (0):
+after date (3):
+  not-started in oneOnOne@wire.com
+  ends-in-2100 in oneOnOne@wire.com
+  ended in oneOnOne@wire.com
+ids through (0):
+search (0):
+search escaped (0):
+search position of ended: 3
+expect read confirmation: {alice@wire.com: ['ends-in-2100']}
+images (0):
+asset ids (0, any order):
+asset statuses (0):
+unread events: 3
+draft: null
+pager (3):
+  not-started in oneOnOne@wire.com
+  ends-in-2100 in oneOnOne@wire.com
+  ended in oneOnOne@wire.com
+search pager (0):
+files pager (0):
+media pager (0):
+images pager (0):
+
+# Conversation channel@wire.com
+all (24):
+  shared-system in channel@wire.com
+  system-38 in channel@wire.com
+  system-36 in channel@wire.com
+  system-34 in channel@wire.com
+  system-32 in channel@wire.com
+  system-30 in channel@wire.com
+  system-28 in channel@wire.com
+  system-26 in channel@wire.com
+  system-24 in channel@wire.com
+  system-22 in channel@wire.com
+  system-20 in channel@wire.com
+  system-18 in channel@wire.com
+  system-16 in channel@wire.com
+  system-14 in channel@wire.com
+  system-12 in channel@wire.com
+  system-10 in channel@wire.com
+  system-8 in channel@wire.com
+  system-6 in channel@wire.com
+  system-4 in channel@wire.com
+  system-2 in channel@wire.com
+  system-0 in channel@wire.com
+  multipart-single in channel@wire.com
+  multipart in channel@wire.com
+  shared-id in channel@wire.com
+visible page (5):
+  system-34 in channel@wire.com
+  system-32 in channel@wire.com
+  system-30 in channel@wire.com
+  system-28 in channel@wire.com
+  system-26 in channel@wire.com
+after date (24):
+  shared-system in channel@wire.com
+  system-38 in channel@wire.com
+  system-36 in channel@wire.com
+  system-34 in channel@wire.com
+  system-32 in channel@wire.com
+  system-30 in channel@wire.com
+  system-28 in channel@wire.com
+  system-26 in channel@wire.com
+  system-24 in channel@wire.com
+  system-22 in channel@wire.com
+  system-20 in channel@wire.com
+  system-18 in channel@wire.com
+  system-16 in channel@wire.com
+  system-14 in channel@wire.com
+  system-12 in channel@wire.com
+  system-10 in channel@wire.com
+  system-8 in channel@wire.com
+  system-6 in channel@wire.com
+  system-4 in channel@wire.com
+  system-2 in channel@wire.com
+  system-0 in channel@wire.com
+  multipart-single in channel@wire.com
+  multipart in channel@wire.com
+  shared-id in channel@wire.com
+ids through (3):
+  'shared-id'
+  'multipart'
+  'multipart-single'
+search (0):
+search escaped (0):
+search position of system-34: 4
+expect read confirmation: {}
+images (0):
+asset ids (0, any order):
+asset statuses (0):
+unread events: 3
+draft: MessageDraftEntity(conversationId=channel@wire.com, text='reply draft', quotedMessageId='shared-id', selectedMentionList=[])
+pager (24):
+  shared-system in channel@wire.com
+  system-38 in channel@wire.com
+  system-36 in channel@wire.com
+  system-34 in channel@wire.com
+  system-32 in channel@wire.com
+  system-30 in channel@wire.com
+  system-28 in channel@wire.com
+  system-26 in channel@wire.com
+  system-24 in channel@wire.com
+  system-22 in channel@wire.com
+  system-20 in channel@wire.com
+  system-18 in channel@wire.com
+  system-16 in channel@wire.com
+  system-14 in channel@wire.com
+  system-12 in channel@wire.com
+  system-10 in channel@wire.com
+  system-8 in channel@wire.com
+  system-6 in channel@wire.com
+  system-4 in channel@wire.com
+  system-2 in channel@wire.com
+  system-0 in channel@wire.com
+  multipart-single in channel@wire.com
+  multipart in channel@wire.com
+  shared-id in channel@wire.com
+search pager (2):
+  multipart in channel@wire.com
+  shared-id in channel@wire.com
+files pager (0):
+media pager (0):
+images pager (0):
+
+# Conversation sameDates@wire.com
+all (5, any order):
+  same-date-a in sameDates@wire.com
+  same-date-b in sameDates@wire.com
+  same-date-c in sameDates@wire.com
+  same-date-d in sameDates@wire.com
+  same-date-e in sameDates@wire.com
+after date (5, any order):
+  same-date-a in sameDates@wire.com
+  same-date-b in sameDates@wire.com
+  same-date-c in sameDates@wire.com
+  same-date-d in sameDates@wire.com
+  same-date-e in sameDates@wire.com
+ids through (0, any order):
+search (0):
+search escaped (0):
+expect read confirmation: {alice@wire.com: ['same-date-a', 'same-date-b', 'same-date-c', 'same-date-d', 'same-date-e']}
+images (0):
+asset ids (0, any order):
+asset statuses (0):
+unread events: 5
+draft: MessageDraftEntity(conversationId=sameDates@wire.com, text='quotes a message', quotedMessageId='same-date-a', selectedMentionList=[])
+search pager (1, any order):
+  same-date-e in sameDates@wire.com
+files pager (0):
+media pager (0):
+images pager (0):
+
+# Conversation archived@wire.com
+all (2):
+  shared-id in archived@wire.com
+  archived-text in archived@wire.com
+visible page (0):
+after date (2):
+  shared-id in archived@wire.com
+  archived-text in archived@wire.com
+ids through (0):
+search (0):
+search escaped (0):
+expect read confirmation: {alice@wire.com: ['archived-text']}
+images (0):
+asset ids (0, any order):
+asset statuses (0):
+unread events: 2
+draft: MessageDraftEntity(conversationId=archived@wire.com, text='quotes a message', quotedMessageId='archived-text', selectedMentionList=[])
+pager (2):
+  shared-id in archived@wire.com
+  archived-text in archived@wire.com
+search pager (2):
+  shared-id in archived@wire.com
+  archived-text in archived@wire.com
+files pager (0):
+media pager (0):
+images pager (0):
+
+# Conversation empty@wire.com
+all (0):
+visible page (0):
+after date (0):
+ids through (0):
+search (0):
+search escaped (0):
+expect read confirmation: {}
+images (0):
+asset ids (0, any order):
+asset statuses (0):
+unread events: 0
+draft: null
+pager (0):
+search pager (0):
+files pager (0):
+media pager (0):
+images pager (0):
+
+# Timeline group@wire.com
+page 0 (6):
+  TimelineRows(id='local_id_rename', conversation_id=group@wire.com, creation_date=2023-11-14T22:50:20Z, content_type=CONVERSATION_RENAMED, sender_user_id=self@wire.com, status=SENT, visibility=VISIBLE, expects_read_confirmation=false, asset_complete=false, system_text='renamed here')
+  TimelineRows(id='shared-system', conversation_id=group@wire.com, creation_date=2023-11-14T22:49:20Z, content_type=MEMBER_CHANGE, sender_user_id=alice@wire.com, status=SENT, visibility=VISIBLE, expects_read_confirmation=false, asset_complete=false, system_list='self@wire.com,alice@wire.com,unknown@wire.com', system_enum='ADDED')
+  TimelineRows(id='own-pending-2', conversation_id=group@wire.com, creation_date=2023-11-14T22:48:20Z, content_type=TEXT, sender_user_id=self@wire.com, sender_client_id='client-self', status=PENDING, visibility=VISIBLE, expects_read_confirmation=false, text_body='also pending', is_quoting_self=false, asset_complete=false)
+  TimelineRows(id='quotes-text', conversation_id=group@wire.com, creation_date=2023-11-14T22:47:20Z, content_type=TEXT, sender_user_id=alice@wire.com, sender_client_id='client-alice', status=SENT, visibility=VISIBLE, expects_read_confirmation=true, text_body='re text', quoted_message_id='text', is_quote_verified=true, is_quoting_self=false, asset_complete=false, quote_sender_id=alice@wire.com, quote_date=2023-11-14T22:14:20Z, quote_visibility=VISIBLE, quote_content_type=TEXT, quote_text='hello world')
+  TimelineRows(id='unread-text', conversation_id=group@wire.com, creation_date=2023-11-14T22:41:20Z, content_type=TEXT, sender_user_id=alice@wire.com, sender_client_id='client-alice', status=SENT, visibility=VISIBLE, expects_read_confirmation=true, text_body='HELLO again 100%_done', is_quoting_self=false, asset_complete=false)
+  TimelineRows(id='unread-knock', conversation_id=group@wire.com, creation_date=2023-11-14T22:40:20Z, content_type=KNOCK, sender_user_id=alice@wire.com, sender_client_id='client-alice', status=SENT, visibility=VISIBLE, expects_read_confirmation=false, asset_complete=false)
+  system: {'local_id_rename': ConversationRenamed(conversationName='renamed here'), 'shared-system': MemberChange(memberUserIdList=[self@wire.com, alice@wire.com, unknown@wire.com], memberChangeType=ADDED)}
+  users: {alice@wire.com: TimelineUsers(qualified_id=alice@wire.com, name='user-alice-wire.com', accent_id=1, preview_asset_id=picture-alice@wire.com, user_availability_status=NONE, user_type=STANDARD, connection_status=ACCEPTED, deleted=false, defederated=false, unavailable=false, legal_hold=false), self@wire.com: TimelineUsers(qualified_id=self@wire.com, name='user-self-wire.com', accent_id=0, preview_asset_id=picture-self@wire.com, user_availability_status=NONE, user_type=STANDARD, connection_status=ACCEPTED, deleted=false, defederated=false, unavailable=false, legal_hold=false)}
+page 1 (6):
+  TimelineRows(id='mentions-self', conversation_id=group@wire.com, creation_date=2023-11-14T22:39:20Z, content_type=TEXT, sender_user_id=alice@wire.com, sender_client_id='client-alice', status=SENT, visibility=VISIBLE, expects_read_confirmation=true, text_body='hey @self', is_quoting_self=false, asset_complete=false)
+  TimelineRows(id='reply-to-self', conversation_id=group@wire.com, creation_date=2023-11-14T22:38:20Z, content_type=TEXT, sender_user_id=bob@wire.com, sender_client_id='client-bob', status=SENT, visibility=VISIBLE, expects_read_confirmation=false, text_body='re', quoted_message_id='own-text', is_quote_verified=true, is_quoting_self=true, asset_complete=false, quote_sender_id=self@wire.com, quote_date=2023-11-14T22:17:20Z, quote_visibility=VISIBLE, quote_content_type=TEXT, quote_text='mine')
+  TimelineRows(id='shared-id', conversation_id=group@wire.com, creation_date=2023-11-14T22:36:20Z, content_type=TEXT, sender_user_id=alice@wire.com, sender_client_id='client-alice', status=SENT, visibility=VISIBLE, expects_read_confirmation=false, text_body='same id, group', is_quoting_self=false, asset_complete=false)
+  TimelineRows(id='poll', conversation_id=group@wire.com, creation_date=2023-11-14T22:32:20Z, content_type=POLL, sender_user_id=alice@wire.com, sender_client_id='client-alice', status=SENT, visibility=VISIBLE, expects_read_confirmation=false, asset_complete=false)
+  TimelineRows(id='composite', conversation_id=group@wire.com, creation_date=2023-11-14T22:31:20Z, content_type=COMPOSITE, sender_user_id=alice@wire.com, sender_client_id='client-alice', status=SENT, visibility=VISIBLE, expects_read_confirmation=true, text_body='choose', is_quoting_self=false, asset_complete=false)
+  TimelineRows(id='restricted', conversation_id=group@wire.com, creation_date=2023-11-14T22:30:20Z, content_type=RESTRICTED_ASSET, sender_user_id=alice@wire.com, sender_client_id='client-alice', status=SENT, visibility=VISIBLE, expects_read_confirmation=false, asset_complete=false, restricted_name='video', restricted_mime_type='video/mp4', restricted_size=99)
+  mentions: {'mentions-self': [MessageMention(message_id='mentions-self', conversation_id=group@wire.com, start=4, length=5, user_id=self@wire.com)]}
+  buttons: {'composite': [ButtonContent(message_id='composite', conversation_id=group@wire.com, id='yes', text='Yes', is_selected=true), ButtonContent(message_id='composite', conversation_id=group@wire.com, id='no', text='No', is_selected=false)]}
+  polls: {'poll': Poll(question='lunch?', options=[PollOptionEntity(id='a', text='Pizza'), PollOptionEntity(id='b', text='Soup')], allowMultipleAnswers=true, votes=[PollVoteEntity(voterId=self@wire.com, selectedOptionIds=['a'], date=2023-11-14T23:12:20Z), PollVoteEntity(voterId=unknown@wire.com, selectedOptionIds=['a', 'b'], date=2023-11-14T23:13:20Z)])}
+  read counts: {'shared-id': 1}
+  users: {alice@wire.com: TimelineUsers(qualified_id=alice@wire.com, name='user-alice-wire.com', accent_id=1, preview_asset_id=picture-alice@wire.com, user_availability_status=NONE, user_type=STANDARD, connection_status=ACCEPTED, deleted=false, defederated=false, unavailable=false, legal_hold=false), bob@wire.com: TimelineUsers(qualified_id=bob@wire.com, name='user-bob-wire.com', accent_id=3, preview_asset_id=picture-bob@wire.com, user_availability_status=NONE, user_type=STANDARD, connection_status=BLOCKED, deleted=false, defederated=false, unavailable=false, legal_hold=false), self@wire.com: TimelineUsers(qualified_id=self@wire.com, name='user-self-wire.com', accent_id=0, preview_asset_id=picture-self@wire.com, user_availability_status=NONE, user_type=STANDARD, connection_status=ACCEPTED, deleted=false, defederated=false, unavailable=false, legal_hold=false)}
+page 2 (6):
+  TimelineRows(id='failed-decryption', conversation_id=group@wire.com, creation_date=2023-11-14T22:29:20Z, content_type=FAILED_DECRYPTION, sender_user_id=alice@wire.com, sender_client_id='client-alice', status=SENT, visibility=VISIBLE, expects_read_confirmation=true, asset_complete=false, system_integer=1, system_boolean=false)
+  TimelineRows(id='unknown', conversation_id=group@wire.com, creation_date=2023-11-14T22:28:20Z, content_type=UNKNOWN, sender_user_id=alice@wire.com, sender_client_id='client-alice', status=SENT, visibility=VISIBLE, expects_read_confirmation=false, asset_complete=false, unknown_type_name='type')
+  TimelineRows(id='location', conversation_id=group@wire.com, creation_date=2023-11-14T22:27:20Z, content_type=LOCATION, sender_user_id=alice@wire.com, sender_client_id='client-alice', status=SENT, visibility=VISIBLE, expects_read_confirmation=true, asset_complete=false, latitude=1.5, longitude=-2.5, location_name='place', location_zoom=3)
+  TimelineRows(id='knock', conversation_id=group@wire.com, creation_date=2023-11-14T22:26:20Z, content_type=KNOCK, sender_user_id=incomplete@wire.com, sender_client_id='client-incomplete', status=SENT, visibility=VISIBLE, expects_read_confirmation=false, asset_complete=false)
+  TimelineRows(id='audio-2', conversation_id=group@wire.com, creation_date=2023-11-14T22:24:20Z, content_type=ASSET, sender_user_id=bob@wire.com, sender_client_id='client-bob', status=SENT, visibility=VISIBLE, expects_read_confirmation=false, asset_id='audio-2', asset_domain='wire.com', asset_name='name of audio-2', asset_mime_type='audio/mp4', asset_size=1000, asset_duration_ms=2000, asset_complete=true)
+  TimelineRows(id='file', conversation_id=group@wire.com, creation_date=2023-11-14T22:23:20Z, content_type=ASSET, sender_user_id=deleted@wire.com, sender_client_id='client-deleted', status=SENT, visibility=VISIBLE, expects_read_confirmation=true, asset_id='file', asset_domain='wire.com', asset_name='name of file', asset_mime_type='application/pdf', asset_size=1000, asset_complete=true)
+  users: {alice@wire.com: TimelineUsers(qualified_id=alice@wire.com, name='user-alice-wire.com', accent_id=1, preview_asset_id=picture-alice@wire.com, user_availability_status=NONE, user_type=STANDARD, connection_status=ACCEPTED, deleted=false, defederated=false, unavailable=false, legal_hold=false), bob@wire.com: TimelineUsers(qualified_id=bob@wire.com, name='user-bob-wire.com', accent_id=3, preview_asset_id=picture-bob@wire.com, user_availability_status=NONE, user_type=STANDARD, connection_status=BLOCKED, deleted=false, defederated=false, unavailable=false, legal_hold=false), deleted@wire.com: TimelineUsers(qualified_id=deleted@wire.com, accent_id=0, user_availability_status=NONE, user_type=NONE, connection_status=NOT_CONNECTED, deleted=true, defederated=false, unavailable=false, legal_hold=false), incomplete@wire.com: TimelineUsers(qualified_id=incomplete@wire.com, accent_id=0, user_availability_status=NONE, user_type=STANDARD, connection_status=NOT_CONNECTED, deleted=false, defederated=false, unavailable=true, legal_hold=false)}
+page 3 (6):
+  TimelineRows(id='audio-1', conversation_id=group@wire.com, creation_date=2023-11-14T22:22:20Z, content_type=ASSET, sender_user_id=alice@wire.com, sender_client_id='client-alice', status=SENT, visibility=VISIBLE, expects_read_confirmation=false, asset_id='audio-1', asset_domain='wire.com', asset_name='name of audio-1', asset_mime_type='audio/mp4', asset_size=1000, asset_duration_ms=1000, asset_complete=true)
+  TimelineRows(id='image-with-preview', conversation_id=group@wire.com, creation_date=2023-11-14T22:21:20Z, content_type=ASSET, sender_user_id=alice@wire.com, sender_client_id='client-alice', status=SENT, visibility=VISIBLE, expects_read_confirmation=true, preview_asset_id='preview', preview_asset_domain='wire.com', asset_id='image-with-preview', asset_domain='wire.com', asset_name='name of image-with-preview', asset_mime_type='image/jpeg', asset_size=1000, asset_width=30, asset_height=40, asset_complete=true)
+  TimelineRows(id='image', conversation_id=group@wire.com, creation_date=2023-11-14T22:20:20Z, content_type=ASSET, sender_user_id=bob@wire.com, sender_client_id='client-bob', status=SENT, visibility=VISIBLE, expects_read_confirmation=false, asset_id='image', asset_domain='wire.com', asset_name='name of image', asset_mime_type='image/png', asset_size=1000, asset_width=10, asset_height=20, asset_complete=true)
+  TimelineRows(id='own-failed', conversation_id=group@wire.com, creation_date=2023-11-14T22:19:20Z, content_type=TEXT, sender_user_id=self@wire.com, sender_client_id='client-self', status=FAILED, visibility=VISIBLE, expects_read_confirmation=true, text_body='mine, failed', is_quoting_self=false, asset_complete=false)
+  TimelineRows(id='own-pending', conversation_id=group@wire.com, creation_date=2023-11-14T22:18:20Z, content_type=TEXT, sender_user_id=self@wire.com, sender_client_id='client-self', status=PENDING, visibility=VISIBLE, expects_read_confirmation=false, text_body='mine, pending', is_quoting_self=false, asset_complete=false)
+  TimelineRows(id='own-text', conversation_id=group@wire.com, creation_date=2023-11-14T22:17:20Z, content_type=TEXT, sender_user_id=self@wire.com, sender_client_id='client-self', status=DELIVERED, visibility=VISIBLE, expects_read_confirmation=true, text_body='mine', is_quoting_self=false, asset_complete=false)
+  read counts: {'own-text': 3}
+  failures: {'own-text': [MessageRecipientFailure(message_id='own-text', conversation_id=group@wire.com, recipient_failure_list=[bob@wire.com, incomplete@wire.com], recipient_failure_type=MESSAGE_DELIVERY_FAILED), MessageRecipientFailure(message_id='own-text', conversation_id=group@wire.com, recipient_failure_list=[deleted@wire.com], recipient_failure_type=NO_CLIENTS_TO_DELIVER)]}
+  users: {alice@wire.com: TimelineUsers(qualified_id=alice@wire.com, name='user-alice-wire.com', accent_id=1, preview_asset_id=picture-alice@wire.com, user_availability_status=NONE, user_type=STANDARD, connection_status=ACCEPTED, deleted=false, defederated=false, unavailable=false, legal_hold=false), bob@wire.com: TimelineUsers(qualified_id=bob@wire.com, name='user-bob-wire.com', accent_id=3, preview_asset_id=picture-bob@wire.com, user_availability_status=NONE, user_type=STANDARD, connection_status=BLOCKED, deleted=false, defederated=false, unavailable=false, legal_hold=false), deleted@wire.com: TimelineUsers(qualified_id=deleted@wire.com, accent_id=0, user_availability_status=NONE, user_type=NONE, connection_status=NOT_CONNECTED, deleted=true, defederated=false, unavailable=false, legal_hold=false), incomplete@wire.com: TimelineUsers(qualified_id=incomplete@wire.com, accent_id=0, user_availability_status=NONE, user_type=STANDARD, connection_status=NOT_CONNECTED, deleted=false, defederated=false, unavailable=true, legal_hold=false), self@wire.com: TimelineUsers(qualified_id=self@wire.com, name='user-self-wire.com', accent_id=0, preview_asset_id=picture-self@wire.com, user_availability_status=NONE, user_type=STANDARD, connection_status=ACCEPTED, deleted=false, defederated=false, unavailable=false, legal_hold=false)}
+page 4 (3):
+  TimelineRows(id='quotes-late', conversation_id=group@wire.com, creation_date=2023-11-14T22:16:20Z, content_type=TEXT, sender_user_id=alice@wire.com, sender_client_id='client-alice', status=SENT, visibility=VISIBLE, expects_read_confirmation=false, text_body='too early', quoted_message_id='late', is_quote_verified=false, is_quoting_self=false, asset_complete=false)
+  TimelineRows(id='text-with-details', conversation_id=group@wire.com, creation_date=2023-11-14T22:15:20Z, content_type=TEXT, sender_user_id=alice@other.com, sender_client_id='client-alice', status=SENT, visibility=VISIBLE, expects_read_confirmation=true, text_body='@self @all see https://wire.com', quoted_message_id='text', is_quote_verified=true, is_quoting_self=false, asset_complete=false, quote_sender_id=alice@wire.com, quote_date=2023-11-14T22:14:20Z, quote_visibility=VISIBLE, quote_content_type=TEXT, quote_text='hello world')
+  TimelineRows(id='text', conversation_id=group@wire.com, creation_date=2023-11-14T22:14:20Z, content_type=TEXT, sender_user_id=alice@wire.com, sender_client_id='client-alice', status=SENT, visibility=VISIBLE, expects_read_confirmation=false, text_body='hello world', is_quoting_self=false, asset_complete=false)
+  mentions: {'text-with-details': [MessageMention(message_id='text-with-details', conversation_id=group@wire.com, start=0, length=5, user_id=self@wire.com), MessageMention(message_id='text-with-details', conversation_id=group@wire.com, start=6, length=4), MessageMention(message_id='text-with-details', conversation_id=group@wire.com, start=10, length=1, user_id=unknown@wire.com)]}
+  previews: {'text-with-details': [TimelinePreviews(message_id='text-with-details', url='https://wire.com', url_offset=14, permanent_url='https://wire.com/', title='Wire', summary='Summary')]}
+  reactions: {'text': [TimelineReactions(message_id='text', emoji='❤️', reaction_count=1, is_self=1), TimelineReactions(message_id='text', emoji='👍', reaction_count=4, is_self=1)]}
+  users: {alice@other.com: TimelineUsers(qualified_id=alice@other.com, name='user-alice-other.com', accent_id=2, preview_asset_id=picture-alice@other.com, user_availability_status=NONE, user_type=STANDARD, connection_status=ACCEPTED, deleted=false, defederated=false, unavailable=false, legal_hold=false), alice@wire.com: TimelineUsers(qualified_id=alice@wire.com, name='user-alice-wire.com', accent_id=1, preview_asset_id=picture-alice@wire.com, user_availability_status=NONE, user_type=STANDARD, connection_status=ACCEPTED, deleted=false, defederated=false, unavailable=false, legal_hold=false)}
+around shared-id: ('shared-id', ['mentions-self', 'reply-to-self', 'shared-id', 'poll', 'composite'])
+around same-date-c: 'AnchorNotFound'
+around missing: 'AnchorNotFound'
+at read boundary: ('shared-id', ['mentions-self', 'reply-to-self', 'shared-id', 'poll', 'composite'])
+page 0 without deleted (6):
+  'local_id_rename'
+  'shared-system'
+  'own-pending-2'
+  'quotes-text'
+  'unread-text'
+  'unread-knock'
+page 1 without deleted (6):
+  'mentions-self'
+  'reply-to-self'
+  'shared-id'
+  'poll'
+  'composite'
+  'restricted'
+page 2 without deleted (6):
+  'failed-decryption'
+  'unknown'
+  'location'
+  'knock'
+  'audio-2'
+  'file'
+page 3 without deleted (6):
+  'audio-1'
+  'image-with-preview'
+  'image'
+  'own-failed'
+  'own-pending'
+  'own-text'
+page 4 without deleted (3):
+  'quotes-late'
+  'text-with-details'
+  'text'
+around shared-id: ('shared-id', ['mentions-self', 'reply-to-self', 'shared-id', 'poll', 'composite'])
+around same-date-c: 'AnchorNotFound'
+around missing: 'AnchorNotFound'
+at read boundary: ('shared-id', ['mentions-self', 'reply-to-self', 'shared-id', 'poll', 'composite'])
+
+# Timeline group@other.com
+page 0 (6):
+  TimelineRows(id='system-37', conversation_id=group@other.com, creation_date=2023-11-14T23:30:20Z, content_type=CELL_VIEWER_ACCESS, sender_user_id=alice@wire.com, status=SENT, visibility=VISIBLE, expects_read_confirmation=false, asset_complete=false)
+  TimelineRows(id='system-35', conversation_id=group@other.com, creation_date=2023-11-14T23:28:20Z, content_type=CONVERSATION_WITH_CELL_SELF_DELETE_DISABLED, sender_user_id=incomplete@wire.com, status=SENT, visibility=VISIBLE, expects_read_confirmation=false, asset_complete=false)
+  TimelineRows(id='system-33', conversation_id=group@other.com, creation_date=2023-11-14T23:26:20Z, content_type=CONVERSATION_VERIFIED_PROTEUS, sender_user_id=bob@wire.com, status=SENT, visibility=VISIBLE, expects_read_confirmation=false, asset_complete=false)
+  TimelineRows(id='system-31', conversation_id=group@other.com, creation_date=2023-11-14T23:24:20Z, content_type=CONVERSATION_VERIFIED_MLS, sender_user_id=alice@wire.com, status=SENT, visibility=VISIBLE, expects_read_confirmation=false, asset_complete=false)
+  TimelineRows(id='system-29', conversation_id=group@other.com, creation_date=2023-11-14T23:22:20Z, content_type=CONVERSATION_CREATED, sender_user_id=incomplete@wire.com, status=SENT, visibility=VISIBLE, expects_read_confirmation=false, asset_complete=false)
+  TimelineRows(id='system-27', conversation_id=group@other.com, creation_date=2023-11-14T23:20:20Z, content_type=HISTORY_LOST_PROTOCOL_CHANGED, sender_user_id=bob@wire.com, status=SENT, visibility=VISIBLE, expects_read_confirmation=false, asset_complete=false)
+  system: {'system-27': HistoryLostProtocolChanged(), 'system-29': ConversationCreated(), 'system-31': ConversationVerifiedMLS(), 'system-33': ConversationVerifiedProteus(), 'system-35': NewConversationWithCellSelfDeleteDisabledMessage(), 'system-37': CellViewerAccessMessage()}
+  users: {alice@wire.com: TimelineUsers(qualified_id=alice@wire.com, name='user-alice-wire.com', accent_id=1, preview_asset_id=picture-alice@wire.com, user_availability_status=NONE, user_type=STANDARD, connection_status=ACCEPTED, deleted=false, defederated=false, unavailable=false, legal_hold=false), bob@wire.com: TimelineUsers(qualified_id=bob@wire.com, name='user-bob-wire.com', accent_id=3, preview_asset_id=picture-bob@wire.com, user_availability_status=NONE, user_type=STANDARD, connection_status=BLOCKED, deleted=false, defederated=false, unavailable=false, legal_hold=false), incomplete@wire.com: TimelineUsers(qualified_id=incomplete@wire.com, accent_id=0, user_availability_status=NONE, user_type=STANDARD, connection_status=NOT_CONNECTED, deleted=false, defederated=false, unavailable=true, legal_hold=false)}
+page 1 (6):
+  TimelineRows(id='system-25', conversation_id=group@other.com, creation_date=2023-11-14T23:18:20Z, content_type=CONVERSATION_APPS_ENABLED_CHANGED, sender_user_id=alice@wire.com, status=SENT, visibility=VISIBLE, expects_read_confirmation=false, asset_complete=false, system_boolean=true)
+  TimelineRows(id='system-23', conversation_id=group@other.com, creation_date=2023-11-14T23:16:20Z, content_type=CONVERSATION_MESSAGE_TIMER_CHANGED, sender_user_id=incomplete@wire.com, status=SENT, visibility=VISIBLE, expects_read_confirmation=false, asset_complete=false)
+  TimelineRows(id='system-21', conversation_id=group@other.com, creation_date=2023-11-14T23:14:20Z, content_type=CONVERSATION_RECEIPT_MODE_CHANGED, sender_user_id=bob@wire.com, status=SENT, visibility=VISIBLE, expects_read_confirmation=false, asset_complete=false, system_boolean=false)
+  TimelineRows(id='system-19', conversation_id=group@other.com, creation_date=2023-11-14T23:12:20Z, content_type=REMOVED_FROM_TEAM, sender_user_id=alice@wire.com, status=SENT, visibility=VISIBLE, expects_read_confirmation=false, asset_complete=false)
+  TimelineRows(id='system-17', conversation_id=group@other.com, creation_date=2023-11-14T23:10:20Z, content_type=CRYPTO_SESSION_RESET, sender_user_id=incomplete@wire.com, status=SENT, visibility=VISIBLE, expects_read_confirmation=false, asset_complete=false)
+  TimelineRows(id='system-15', conversation_id=group@other.com, creation_date=2023-11-14T23:08:20Z, content_type=FEDERATION, sender_user_id=bob@wire.com, status=SENT, visibility=VISIBLE, expects_read_confirmation=false, asset_complete=false, system_list='wire.com,other.com', system_enum='CONNECTION_REMOVED')
+  system: {'system-15': Federation(domainList=['wire.com', 'other.com'], type=CONNECTION_REMOVED), 'system-17': CryptoSessionReset(), 'system-19': TeamMemberRemoved(userName=''), 'system-21': ConversationReceiptModeChanged(receiptMode=false), 'system-23': ConversationMessageTimerChanged(), 'system-25': ConversationAppsAccessChanged(isEnabled=true)}
+  users: {alice@wire.com: TimelineUsers(qualified_id=alice@wire.com, name='user-alice-wire.com', accent_id=1, preview_asset_id=picture-alice@wire.com, user_availability_status=NONE, user_type=STANDARD, connection_status=ACCEPTED, deleted=false, defederated=false, unavailable=false, legal_hold=false), bob@wire.com: TimelineUsers(qualified_id=bob@wire.com, name='user-bob-wire.com', accent_id=3, preview_asset_id=picture-bob@wire.com, user_availability_status=NONE, user_type=STANDARD, connection_status=BLOCKED, deleted=false, defederated=false, unavailable=false, legal_hold=false), incomplete@wire.com: TimelineUsers(qualified_id=incomplete@wire.com, accent_id=0, user_availability_status=NONE, user_type=STANDARD, connection_status=NOT_CONNECTED, deleted=false, defederated=false, unavailable=true, legal_hold=false)}
+page 2 (6):
+  TimelineRows(id='system-13', conversation_id=group@other.com, creation_date=2023-11-14T23:06:20Z, content_type=LEGAL_HOLD, sender_user_id=alice@wire.com, status=SENT, visibility=VISIBLE, expects_read_confirmation=false, asset_complete=false, system_list='self@wire.com,alice@wire.com,unknown@wire.com', system_enum='DISABLED_FOR_CONVERSATION')
+  TimelineRows(id='system-11', conversation_id=group@other.com, creation_date=2023-11-14T23:04:20Z, content_type=LEGAL_HOLD, sender_user_id=incomplete@wire.com, status=SENT, visibility=VISIBLE, expects_read_confirmation=false, asset_complete=false, system_list='self@wire.com,alice@wire.com,unknown@wire.com', system_enum='DISABLED_FOR_MEMBERS')
+  TimelineRows(id='system-9', conversation_id=group@other.com, creation_date=2023-11-14T23:02:20Z, content_type=MEMBER_CHANGE, sender_user_id=bob@wire.com, status=SENT, visibility=VISIBLE, expects_read_confirmation=false, asset_complete=false, system_list='self@wire.com,alice@wire.com,unknown@wire.com', system_enum='USER_PROMOTED_TO_ADMIN')
+  TimelineRows(id='system-7', conversation_id=group@other.com, creation_date=2023-11-14T23:00:20Z, content_type=MEMBER_CHANGE, sender_user_id=alice@wire.com, status=SENT, visibility=VISIBLE, expects_read_confirmation=false, asset_complete=false, system_list='self@wire.com,alice@wire.com,unknown@wire.com', system_enum='FEDERATION_REMOVED')
+  TimelineRows(id='system-5', conversation_id=group@other.com, creation_date=2023-11-14T22:58:20Z, content_type=MEMBER_CHANGE, sender_user_id=incomplete@wire.com, status=SENT, visibility=VISIBLE, expects_read_confirmation=false, asset_complete=false, system_list='self@wire.com,alice@wire.com,unknown@wire.com', system_enum='FAILED_TO_ADD_UNKNOWN')
+  TimelineRows(id='system-3', conversation_id=group@other.com, creation_date=2023-11-14T22:56:20Z, content_type=MEMBER_CHANGE, sender_user_id=bob@wire.com, status=SENT, visibility=VISIBLE, expects_read_confirmation=false, asset_complete=false, system_list='self@wire.com,alice@wire.com,unknown@wire.com', system_enum='FAILED_TO_ADD_FEDERATION')
+  system: {'system-11': LegalHold(memberUserIdList=[self@wire.com, alice@wire.com, unknown@wire.com], type=DISABLED_FOR_MEMBERS), 'system-13': LegalHold(memberUserIdList=[self@wire.com, alice@wire.com, unknown@wire.com], type=DISABLED_FOR_CONVERSATION), 'system-3': MemberChange(memberUserIdList=[self@wire.com, alice@wire.com, unknown@wire.com], memberChangeType=FAILED_TO_ADD_FEDERATION), 'system-5': MemberChange(memberUserIdList=[self@wire.com, alice@wire.com, unknown@wire.com], memberChangeType=FAILED_TO_ADD_UNKNOWN), 'system-7': MemberChange(memberUserIdList=[self@wire.com, alice@wire.com, unknown@wire.com], memberChangeType=FEDERATION_REMOVED), 'system-9': MemberChange(memberUserIdList=[self@wire.com, alice@wire.com, unknown@wire.com], memberChangeType=USER_PROMOTED_TO_ADMIN)}
+  users: {alice@wire.com: TimelineUsers(qualified_id=alice@wire.com, name='user-alice-wire.com', accent_id=1, preview_asset_id=picture-alice@wire.com, user_availability_status=NONE, user_type=STANDARD, connection_status=ACCEPTED, deleted=false, defederated=false, unavailable=false, legal_hold=false), bob@wire.com: TimelineUsers(qualified_id=bob@wire.com, name='user-bob-wire.com', accent_id=3, preview_asset_id=picture-bob@wire.com, user_availability_status=NONE, user_type=STANDARD, connection_status=BLOCKED, deleted=false, defederated=false, unavailable=false, legal_hold=false), incomplete@wire.com: TimelineUsers(qualified_id=incomplete@wire.com, accent_id=0, user_availability_status=NONE, user_type=STANDARD, connection_status=NOT_CONNECTED, deleted=false, defederated=false, unavailable=true, legal_hold=false), self@wire.com: TimelineUsers(qualified_id=self@wire.com, name='user-self-wire.com', accent_id=0, preview_asset_id=picture-self@wire.com, user_availability_status=NONE, user_type=STANDARD, connection_status=ACCEPTED, deleted=false, defederated=false, unavailable=false, legal_hold=false)}
+page 3 (2):
+  TimelineRows(id='system-1', conversation_id=group@other.com, creation_date=2023-11-14T22:54:20Z, content_type=MEMBER_CHANGE, sender_user_id=alice@wire.com, status=SENT, visibility=VISIBLE, expects_read_confirmation=false, asset_complete=false, system_list='self@wire.com,alice@wire.com,unknown@wire.com', system_enum='REMOVED')
+  TimelineRows(id='shared-id', conversation_id=group@other.com, creation_date=2023-11-14T22:37:20Z, content_type=KNOCK, sender_user_id=alice@other.com, sender_client_id='client-alice', status=SENT, visibility=VISIBLE, expects_read_confirmation=true, asset_complete=false)
+  reactions: {'shared-id': [TimelineReactions(message_id='shared-id', emoji='🎉', reaction_count=1, is_self=0)]}
+  system: {'system-1': MemberChange(memberUserIdList=[self@wire.com, alice@wire.com, unknown@wire.com], memberChangeType=REMOVED)}
+  users: {alice@other.com: TimelineUsers(qualified_id=alice@other.com, name='user-alice-other.com', accent_id=2, preview_asset_id=picture-alice@other.com, user_availability_status=NONE, user_type=STANDARD, connection_status=ACCEPTED, deleted=false, defederated=false, unavailable=false, legal_hold=false), alice@wire.com: TimelineUsers(qualified_id=alice@wire.com, name='user-alice-wire.com', accent_id=1, preview_asset_id=picture-alice@wire.com, user_availability_status=NONE, user_type=STANDARD, connection_status=ACCEPTED, deleted=false, defederated=false, unavailable=false, legal_hold=false), self@wire.com: TimelineUsers(qualified_id=self@wire.com, name='user-self-wire.com', accent_id=0, preview_asset_id=picture-self@wire.com, user_availability_status=NONE, user_type=STANDARD, connection_status=ACCEPTED, deleted=false, defederated=false, unavailable=false, legal_hold=false)}
+around shared-id: ('shared-id', ['system-7', 'system-5', 'system-3', 'system-1', 'shared-id'])
+around same-date-c: 'AnchorNotFound'
+around missing: 'AnchorNotFound'
+at read boundary: ('shared-id', ['system-7', 'system-5', 'system-3', 'system-1', 'shared-id'])
+page 0 without deleted (6):
+  'system-37'
+  'system-35'
+  'system-33'
+  'system-31'
+  'system-29'
+  'system-27'
+page 1 without deleted (6):
+  'system-25'
+  'system-23'
+  'system-21'
+  'system-19'
+  'system-17'
+  'system-15'
+page 2 without deleted (6):
+  'system-13'
+  'system-11'
+  'system-9'
+  'system-7'
+  'system-5'
+  'system-3'
+page 3 without deleted (2):
+  'system-1'
+  'shared-id'
+around shared-id: ('shared-id', ['system-7', 'system-5', 'system-3', 'system-1', 'shared-id'])
+around same-date-c: 'AnchorNotFound'
+around missing: 'AnchorNotFound'
+at read boundary: ('shared-id', ['system-7', 'system-5', 'system-3', 'system-1', 'shared-id'])
+
+# Timeline oneOnOne@wire.com
+page 0 (3):
+  TimelineRows(id='not-started', conversation_id=oneOnOne@wire.com, creation_date=2023-11-14T22:44:20Z, content_type=TEXT, sender_user_id=alice@wire.com, sender_client_id='client-alice', status=SENT, visibility=VISIBLE, expects_read_confirmation=false, expire_after_millis=3000, text_body='still here', is_quoting_self=false, asset_complete=false)
+  TimelineRows(id='ends-in-2100', conversation_id=oneOnOne@wire.com, creation_date=2023-11-14T22:43:20Z, content_type=TEXT, sender_user_id=alice@wire.com, sender_client_id='client-alice', status=SENT, visibility=VISIBLE, expects_read_confirmation=true, expire_after_millis=2000, self_deletion_end_date=2100-01-01T00:00:00Z, text_body='going', is_quoting_self=false, asset_complete=false)
+  TimelineRows(id='ended', conversation_id=oneOnOne@wire.com, creation_date=2023-11-14T22:42:20Z, content_type=TEXT, sender_user_id=alice@wire.com, sender_client_id='client-alice', status=SENT, visibility=VISIBLE, expects_read_confirmation=false, expire_after_millis=1000, self_deletion_end_date=2023-11-14T22:43:20Z, text_body='gone', is_quoting_self=false, asset_complete=false)
+  users: {alice@wire.com: TimelineUsers(qualified_id=alice@wire.com, name='user-alice-wire.com', accent_id=1, preview_asset_id=picture-alice@wire.com, user_availability_status=NONE, user_type=STANDARD, connection_status=ACCEPTED, deleted=false, defederated=false, unavailable=false, legal_hold=false)}
+around shared-id: 'AnchorNotFound'
+around same-date-c: 'AnchorNotFound'
+around missing: 'AnchorNotFound'
+at read boundary: ('ended', ['not-started', 'ends-in-2100', 'ended'])
+page 0 without deleted (3):
+  'not-started'
+  'ends-in-2100'
+  'ended'
+around shared-id: 'AnchorNotFound'
+around same-date-c: 'AnchorNotFound'
+around missing: 'AnchorNotFound'
+at read boundary: ('ended', ['not-started', 'ends-in-2100', 'ended'])
+
+# Timeline channel@wire.com
+page 0 (6):
+  TimelineRows(id='shared-system', conversation_id=channel@wire.com, creation_date=2023-11-14T23:43:20Z, content_type=MEMBER_CHANGE, sender_user_id=bob@wire.com, status=SENT, visibility=VISIBLE, expects_read_confirmation=false, asset_complete=false, system_list='self@wire.com,alice@wire.com,unknown@wire.com', system_enum='REMOVED')
+  TimelineRows(id='system-38', conversation_id=channel@wire.com, creation_date=2023-11-14T23:31:20Z, content_type=MISSED_CALL, sender_user_id=alice@other.com, status=SENT, visibility=VISIBLE, expects_read_confirmation=false, asset_complete=false)
+  TimelineRows(id='system-36', conversation_id=channel@wire.com, creation_date=2023-11-14T23:29:20Z, content_type=CELL_EDITOR_ACCESS, sender_user_id=self@wire.com, status=SENT, visibility=VISIBLE, expects_read_confirmation=false, asset_complete=false)
+  TimelineRows(id='system-34', conversation_id=channel@wire.com, creation_date=2023-11-14T23:27:20Z, content_type=CONVERSATION_WITH_CELL, sender_user_id=deleted@wire.com, status=SENT, visibility=VISIBLE, expects_read_confirmation=false, asset_complete=false)
+  TimelineRows(id='system-32', conversation_id=channel@wire.com, creation_date=2023-11-14T23:25:20Z, content_type=CONVERSATION_DEGRADED_PROTEUS, sender_user_id=alice@other.com, status=SENT, visibility=VISIBLE, expects_read_confirmation=false, asset_complete=false)
+  TimelineRows(id='system-30', conversation_id=channel@wire.com, creation_date=2023-11-14T23:23:20Z, content_type=CONVERSATION_DEGRADED_MLS, sender_user_id=self@wire.com, status=SENT, visibility=VISIBLE, expects_read_confirmation=false, asset_complete=false)
+  system: {'shared-system': MemberChange(memberUserIdList=[self@wire.com, alice@wire.com, unknown@wire.com], memberChangeType=REMOVED), 'system-30': ConversationDegradedMLS(), 'system-32': ConversationDegradedProteus(), 'system-34': NewConversationWithCellMessage(), 'system-36': CellEditorAccessMessage(), 'system-38': MissedCall()}
+  users: {alice@other.com: TimelineUsers(qualified_id=alice@other.com, name='user-alice-other.com', accent_id=2, preview_asset_id=picture-alice@other.com, user_availability_status=NONE, user_type=STANDARD, connection_status=ACCEPTED, deleted=false, defederated=false, unavailable=false, legal_hold=false), alice@wire.com: TimelineUsers(qualified_id=alice@wire.com, name='user-alice-wire.com', accent_id=1, preview_asset_id=picture-alice@wire.com, user_availability_status=NONE, user_type=STANDARD, connection_status=ACCEPTED, deleted=false, defederated=false, unavailable=false, legal_hold=false), bob@wire.com: TimelineUsers(qualified_id=bob@wire.com, name='user-bob-wire.com', accent_id=3, preview_asset_id=picture-bob@wire.com, user_availability_status=NONE, user_type=STANDARD, connection_status=BLOCKED, deleted=false, defederated=false, unavailable=false, legal_hold=false), deleted@wire.com: TimelineUsers(qualified_id=deleted@wire.com, accent_id=0, user_availability_status=NONE, user_type=NONE, connection_status=NOT_CONNECTED, deleted=true, defederated=false, unavailable=false, legal_hold=false), self@wire.com: TimelineUsers(qualified_id=self@wire.com, name='user-self-wire.com', accent_id=0, preview_asset_id=picture-self@wire.com, user_availability_status=NONE, user_type=STANDARD, connection_status=ACCEPTED, deleted=false, defederated=false, unavailable=false, legal_hold=false)}
+page 1 (6):
+  TimelineRows(id='system-28', conversation_id=channel@wire.com, creation_date=2023-11-14T23:21:20Z, content_type=HISTORY_LOST, sender_user_id=deleted@wire.com, status=SENT, visibility=VISIBLE, expects_read_confirmation=false, asset_complete=false)
+  TimelineRows(id='system-26', conversation_id=channel@wire.com, creation_date=2023-11-14T23:19:20Z, content_type=CONVERSATION_PROTOCOL_CHANGED_DURING_CALL, sender_user_id=alice@other.com, status=SENT, visibility=VISIBLE, expects_read_confirmation=false, asset_complete=false)
+  TimelineRows(id='system-24', conversation_id=channel@wire.com, creation_date=2023-11-14T23:17:20Z, content_type=CONVERSATION_PROTOCOL_CHANGED, sender_user_id=self@wire.com, status=SENT, visibility=VISIBLE, expects_read_confirmation=false, asset_complete=false, system_enum='MLS')
+  TimelineRows(id='system-22', conversation_id=channel@wire.com, creation_date=2023-11-14T23:15:20Z, content_type=CONVERSATION_MESSAGE_TIMER_CHANGED, sender_user_id=deleted@wire.com, status=SENT, visibility=VISIBLE, expects_read_confirmation=false, asset_complete=false, system_integer=5000)
+  TimelineRows(id='system-20', conversation_id=channel@wire.com, creation_date=2023-11-14T23:13:20Z, content_type=NEW_CONVERSATION_RECEIPT_MODE, sender_user_id=alice@other.com, status=SENT, visibility=VISIBLE, expects_read_confirmation=false, asset_complete=false, system_boolean=true)
+  TimelineRows(id='system-18', conversation_id=channel@wire.com, creation_date=2023-11-14T23:11:20Z, content_type=CONVERSATION_RENAMED, sender_user_id=self@wire.com, status=SENT, visibility=VISIBLE, expects_read_confirmation=false, asset_complete=false, system_text='new name')
+  system: {'system-18': ConversationRenamed(conversationName='new name'), 'system-20': NewConversationReceiptMode(receiptMode=true), 'system-22': ConversationMessageTimerChanged(messageTimer=5000), 'system-24': ConversationProtocolChanged(protocol=MLS), 'system-26': ConversationProtocolChangedDuringACall(), 'system-28': HistoryLost()}
+  users: {alice@other.com: TimelineUsers(qualified_id=alice@other.com, name='user-alice-other.com', accent_id=2, preview_asset_id=picture-alice@other.com, user_availability_status=NONE, user_type=STANDARD, connection_status=ACCEPTED, deleted=false, defederated=false, unavailable=false, legal_hold=false), deleted@wire.com: TimelineUsers(qualified_id=deleted@wire.com, accent_id=0, user_availability_status=NONE, user_type=NONE, connection_status=NOT_CONNECTED, deleted=true, defederated=false, unavailable=false, legal_hold=false), self@wire.com: TimelineUsers(qualified_id=self@wire.com, name='user-self-wire.com', accent_id=0, preview_asset_id=picture-self@wire.com, user_availability_status=NONE, user_type=STANDARD, connection_status=ACCEPTED, deleted=false, defederated=false, unavailable=false, legal_hold=false)}
+page 2 (6):
+  TimelineRows(id='system-16', conversation_id=channel@wire.com, creation_date=2023-11-14T23:09:20Z, content_type=MLS_WRONG_EPOCH_WARNING, sender_user_id=deleted@wire.com, status=SENT, visibility=VISIBLE, expects_read_confirmation=false, asset_complete=false)
+  TimelineRows(id='system-14', conversation_id=channel@wire.com, creation_date=2023-11-14T23:07:20Z, content_type=FEDERATION, sender_user_id=alice@other.com, status=SENT, visibility=VISIBLE, expects_read_confirmation=false, asset_complete=false, system_list='wire.com,other.com', system_enum='DELETE')
+  TimelineRows(id='system-12', conversation_id=channel@wire.com, creation_date=2023-11-14T23:05:20Z, content_type=LEGAL_HOLD, sender_user_id=self@wire.com, status=SENT, visibility=VISIBLE, expects_read_confirmation=false, asset_complete=false, system_list='self@wire.com,alice@wire.com,unknown@wire.com', system_enum='ENABLED_FOR_CONVERSATION')
+  TimelineRows(id='system-10', conversation_id=channel@wire.com, creation_date=2023-11-14T23:03:20Z, content_type=LEGAL_HOLD, sender_user_id=deleted@wire.com, status=SENT, visibility=VISIBLE, expects_read_confirmation=false, asset_complete=false, system_list='self@wire.com,alice@wire.com,unknown@wire.com', system_enum='ENABLED_FOR_MEMBERS')
+  TimelineRows(id='system-8', conversation_id=channel@wire.com, creation_date=2023-11-14T23:01:20Z, content_type=MEMBER_CHANGE, sender_user_id=alice@other.com, status=SENT, visibility=VISIBLE, expects_read_confirmation=false, asset_complete=false, system_list='self@wire.com,alice@wire.com,unknown@wire.com', system_enum='REMOVED_FROM_TEAM')
+  TimelineRows(id='system-6', conversation_id=channel@wire.com, creation_date=2023-11-14T22:59:20Z, content_type=MEMBER_CHANGE, sender_user_id=self@wire.com, status=SENT, visibility=VISIBLE, expects_read_confirmation=false, asset_complete=false, system_list='self@wire.com,alice@wire.com,unknown@wire.com', system_enum='FAILED_TO_ADD_MISSING_KEY_PACKAGES')
+  system: {'system-10': LegalHold(memberUserIdList=[self@wire.com, alice@wire.com, unknown@wire.com], type=ENABLED_FOR_MEMBERS), 'system-12': LegalHold(memberUserIdList=[self@wire.com, alice@wire.com, unknown@wire.com], type=ENABLED_FOR_CONVERSATION), 'system-14': Federation(domainList=['wire.com', 'other.com'], type=DELETE), 'system-16': MLSWrongEpochWarning(), 'system-6': MemberChange(memberUserIdList=[self@wire.com, alice@wire.com, unknown@wire.com], memberChangeType=FAILED_TO_ADD_MISSING_KEY_PACKAGES), 'system-8': MemberChange(memberUserIdList=[self@wire.com, alice@wire.com, unknown@wire.com], memberChangeType=REMOVED_FROM_TEAM)}
+  users: {alice@other.com: TimelineUsers(qualified_id=alice@other.com, name='user-alice-other.com', accent_id=2, preview_asset_id=picture-alice@other.com, user_availability_status=NONE, user_type=STANDARD, connection_status=ACCEPTED, deleted=false, defederated=false, unavailable=false, legal_hold=false), alice@wire.com: TimelineUsers(qualified_id=alice@wire.com, name='user-alice-wire.com', accent_id=1, preview_asset_id=picture-alice@wire.com, user_availability_status=NONE, user_type=STANDARD, connection_status=ACCEPTED, deleted=false, defederated=false, unavailable=false, legal_hold=false), deleted@wire.com: TimelineUsers(qualified_id=deleted@wire.com, accent_id=0, user_availability_status=NONE, user_type=NONE, connection_status=NOT_CONNECTED, deleted=true, defederated=false, unavailable=false, legal_hold=false), self@wire.com: TimelineUsers(qualified_id=self@wire.com, name='user-self-wire.com', accent_id=0, preview_asset_id=picture-self@wire.com, user_availability_status=NONE, user_type=STANDARD, connection_status=ACCEPTED, deleted=false, defederated=false, unavailable=false, legal_hold=false)}
+page 3 (6):
+  TimelineRows(id='system-4', conversation_id=channel@wire.com, creation_date=2023-11-14T22:57:20Z, content_type=MEMBER_CHANGE, sender_user_id=deleted@wire.com, status=SENT, visibility=VISIBLE, expects_read_confirmation=false, asset_complete=false, system_list='self@wire.com,alice@wire.com,unknown@wire.com', system_enum='FAILED_TO_ADD_LEGAL_HOLD')
+  TimelineRows(id='system-2', conversation_id=channel@wire.com, creation_date=2023-11-14T22:55:20Z, content_type=MEMBER_CHANGE, sender_user_id=alice@other.com, status=SENT, visibility=VISIBLE, expects_read_confirmation=false, asset_complete=false, system_list='self@wire.com,alice@wire.com,unknown@wire.com', system_enum='CREATION_ADDED')
+  TimelineRows(id='system-0', conversation_id=channel@wire.com, creation_date=2023-11-14T22:53:20Z, content_type=MEMBER_CHANGE, sender_user_id=self@wire.com, status=SENT, visibility=VISIBLE, expects_read_confirmation=false, asset_complete=false, system_list='self@wire.com,alice@wire.com,unknown@wire.com', system_enum='ADDED')
+  TimelineRows(id='multipart-single', conversation_id=channel@wire.com, creation_date=2023-11-14T22:35:20Z, content_type=MULTIPART, sender_user_id=self@wire.com, sender_client_id='client-self', status=SENT, visibility=VISIBLE, expects_read_confirmation=true, is_quoting_self=false, asset_complete=false)
+  TimelineRows(id='multipart', conversation_id=channel@wire.com, creation_date=2023-11-14T22:34:20Z, content_type=MULTIPART, sender_user_id=bob@wire.com, sender_client_id='client-bob', status=SENT, visibility=VISIBLE, expects_read_confirmation=false, text_body='files @self', quoted_message_id='shared-id', is_quote_verified=true, is_quoting_self=false, asset_complete=false, quote_sender_id=self@wire.com, quote_date=2023-11-14T22:33:20Z, quote_visibility=VISIBLE, quote_content_type=TEXT, quote_text='same id, channel')
+  TimelineRows(id='shared-id', conversation_id=channel@wire.com, creation_date=2023-11-14T22:33:20Z, content_type=TEXT, sender_user_id=self@wire.com, sender_client_id='client-self', status=SENT, visibility=VISIBLE, expects_read_confirmation=true, text_body='same id, channel', is_quoting_self=false, asset_complete=false)
+  mentions: {'multipart': [MessageMention(message_id='multipart', conversation_id=channel@wire.com, start=6, length=5, user_id=self@wire.com)]}
+  reactions: {'shared-id': [TimelineReactions(message_id='shared-id', emoji='🎉', reaction_count=1, is_self=0)]}
+  read counts: {'shared-id': 1}
+  attachments: {'multipart': [TimelineAttachments(message_id='multipart', asset_id='cell-1', asset_index=0, assetVersionId='v1', cellAsset=1, assetMimeType='image/png', size=10, assetPath='folder/cell-1', assetWidth=1, assetHeight=2, assetTransferStatus='NOT_DOWNLOADED', editSupported=0), TimelineAttachments(message_id='multipart', asset_id='cell-2', asset_index=1, assetVersionId='v1', cellAsset=1, assetMimeType='image/png', size=10, assetPath='folder/cell-2', assetWidth=1, assetHeight=2, assetTransferStatus='NOT_DOWNLOADED', editSupported=0)], 'multipart-single': [TimelineAttachments(message_id='multipart-single', asset_id='cell-3', asset_index=0, assetVersionId='v1', cellAsset=1, assetMimeType='image/png', size=10, assetPath='folder/cell-3', assetWidth=1, assetHeight=2, assetTransferStatus='NOT_DOWNLOADED', editSupported=0)]}
+  system: {'system-0': MemberChange(memberUserIdList=[self@wire.com, alice@wire.com, unknown@wire.com], memberChangeType=ADDED), 'system-2': MemberChange(memberUserIdList=[self@wire.com, alice@wire.com, unknown@wire.com], memberChangeType=CREATION_ADDED), 'system-4': MemberChange(memberUserIdList=[self@wire.com, alice@wire.com, unknown@wire.com], memberChangeType=FAILED_TO_ADD_LEGAL_HOLD)}
+  users: {alice@other.com: TimelineUsers(qualified_id=alice@other.com, name='user-alice-other.com', accent_id=2, preview_asset_id=picture-alice@other.com, user_availability_status=NONE, user_type=STANDARD, connection_status=ACCEPTED, deleted=false, defederated=false, unavailable=false, legal_hold=false), alice@wire.com: TimelineUsers(qualified_id=alice@wire.com, name='user-alice-wire.com', accent_id=1, preview_asset_id=picture-alice@wire.com, user_availability_status=NONE, user_type=STANDARD, connection_status=ACCEPTED, deleted=false, defederated=false, unavailable=false, legal_hold=false), bob@wire.com: TimelineUsers(qualified_id=bob@wire.com, name='user-bob-wire.com', accent_id=3, preview_asset_id=picture-bob@wire.com, user_availability_status=NONE, user_type=STANDARD, connection_status=BLOCKED, deleted=false, defederated=false, unavailable=false, legal_hold=false), deleted@wire.com: TimelineUsers(qualified_id=deleted@wire.com, accent_id=0, user_availability_status=NONE, user_type=NONE, connection_status=NOT_CONNECTED, deleted=true, defederated=false, unavailable=false, legal_hold=false), self@wire.com: TimelineUsers(qualified_id=self@wire.com, name='user-self-wire.com', accent_id=0, preview_asset_id=picture-self@wire.com, user_availability_status=NONE, user_type=STANDARD, connection_status=ACCEPTED, deleted=false, defederated=false, unavailable=false, legal_hold=false)}
+around shared-id: ('shared-id', ['system-2', 'system-0', 'multipart-single', 'multipart', 'shared-id'])
+around same-date-c: 'AnchorNotFound'
+around missing: 'AnchorNotFound'
+at read boundary: ('multipart', ['system-2', 'system-0', 'multipart-single', 'multipart', 'shared-id'])
+page 0 without deleted (6):
+  'shared-system'
+  'system-38'
+  'system-36'
+  'system-34'
+  'system-32'
+  'system-30'
+page 1 without deleted (6):
+  'system-28'
+  'system-26'
+  'system-24'
+  'system-22'
+  'system-20'
+  'system-18'
+page 2 without deleted (6):
+  'system-16'
+  'system-14'
+  'system-12'
+  'system-10'
+  'system-8'
+  'system-6'
+page 3 without deleted (6):
+  'system-4'
+  'system-2'
+  'system-0'
+  'multipart-single'
+  'multipart'
+  'shared-id'
+around shared-id: ('shared-id', ['system-2', 'system-0', 'multipart-single', 'multipart', 'shared-id'])
+around same-date-c: 'AnchorNotFound'
+around missing: 'AnchorNotFound'
+at read boundary: ('multipart', ['system-2', 'system-0', 'multipart-single', 'multipart', 'shared-id'])
+
+# Timeline sameDates@wire.com
+page 0 (5):
+  TimelineRows(id='same-date-e', conversation_id=sameDates@wire.com, creation_date=2023-11-14T23:53:20Z, content_type=TEXT, sender_user_id=alice@wire.com, sender_client_id='client-alice', status=SENT, visibility=VISIBLE, expects_read_confirmation=true, text_body='e', is_quoting_self=false, asset_complete=false)
+  TimelineRows(id='same-date-d', conversation_id=sameDates@wire.com, creation_date=2023-11-14T23:53:20Z, content_type=TEXT, sender_user_id=alice@wire.com, sender_client_id='client-alice', status=SENT, visibility=VISIBLE, expects_read_confirmation=true, text_body='d', is_quoting_self=false, asset_complete=false)
+  TimelineRows(id='same-date-c', conversation_id=sameDates@wire.com, creation_date=2023-11-14T23:53:20Z, content_type=TEXT, sender_user_id=alice@wire.com, sender_client_id='client-alice', status=SENT, visibility=VISIBLE, expects_read_confirmation=true, text_body='c', is_quoting_self=false, asset_complete=false)
+  TimelineRows(id='same-date-b', conversation_id=sameDates@wire.com, creation_date=2023-11-14T23:53:20Z, content_type=TEXT, sender_user_id=alice@wire.com, sender_client_id='client-alice', status=SENT, visibility=VISIBLE, expects_read_confirmation=true, text_body='b', is_quoting_self=false, asset_complete=false)
+  TimelineRows(id='same-date-a', conversation_id=sameDates@wire.com, creation_date=2023-11-14T23:53:20Z, content_type=TEXT, sender_user_id=alice@wire.com, sender_client_id='client-alice', status=SENT, visibility=VISIBLE, expects_read_confirmation=true, text_body='a', is_quoting_self=false, asset_complete=false)
+  users: {alice@wire.com: TimelineUsers(qualified_id=alice@wire.com, name='user-alice-wire.com', accent_id=1, preview_asset_id=picture-alice@wire.com, user_availability_status=NONE, user_type=STANDARD, connection_status=ACCEPTED, deleted=false, defederated=false, unavailable=false, legal_hold=false)}
+around shared-id: 'AnchorNotFound'
+around same-date-c: ('same-date-c', ['same-date-e', 'same-date-d', 'same-date-c', 'same-date-b', 'same-date-a'])
+around missing: 'AnchorNotFound'
+at read boundary: ('same-date-a', ['same-date-e', 'same-date-d', 'same-date-c', 'same-date-b', 'same-date-a'])
+page 0 without deleted (5):
+  'same-date-e'
+  'same-date-d'
+  'same-date-c'
+  'same-date-b'
+  'same-date-a'
+around shared-id: 'AnchorNotFound'
+around same-date-c: ('same-date-c', ['same-date-e', 'same-date-d', 'same-date-c', 'same-date-b', 'same-date-a'])
+around missing: 'AnchorNotFound'
+at read boundary: ('same-date-a', ['same-date-e', 'same-date-d', 'same-date-c', 'same-date-b', 'same-date-a'])
+
+# Timeline archived@wire.com
+page 0 (2):
+  TimelineRows(id='shared-id', conversation_id=archived@wire.com, creation_date=2023-11-14T22:46:20Z, content_type=TEXT, sender_user_id=alice@wire.com, sender_client_id='client-alice', status=SENT, visibility=VISIBLE, expects_read_confirmation=false, text_body='same id, last in the archive', is_quoting_self=false, asset_complete=false)
+  TimelineRows(id='archived-text', conversation_id=archived@wire.com, creation_date=2023-11-14T22:45:20Z, content_type=TEXT, sender_user_id=alice@wire.com, sender_client_id='client-alice', status=SENT, visibility=VISIBLE, expects_read_confirmation=true, text_body='in the archive', is_quoting_self=false, asset_complete=false)
+  users: {alice@wire.com: TimelineUsers(qualified_id=alice@wire.com, name='user-alice-wire.com', accent_id=1, preview_asset_id=picture-alice@wire.com, user_availability_status=NONE, user_type=STANDARD, connection_status=ACCEPTED, deleted=false, defederated=false, unavailable=false, legal_hold=false)}
+around shared-id: ('shared-id', ['shared-id', 'archived-text'])
+around same-date-c: 'AnchorNotFound'
+around missing: 'AnchorNotFound'
+at read boundary: ('archived-text', ['shared-id', 'archived-text'])
+page 0 without deleted (2):
+  'shared-id'
+  'archived-text'
+around shared-id: ('shared-id', ['shared-id', 'archived-text'])
+around same-date-c: 'AnchorNotFound'
+around missing: 'AnchorNotFound'
+at read boundary: ('archived-text', ['shared-id', 'archived-text'])
+
+# Timeline empty@wire.com
+page 0 (0):
+around shared-id: 'AnchorNotFound'
+around same-date-c: 'AnchorNotFound'
+around missing: 'AnchorNotFound'
+at read boundary: (null, [])
+page 0 without deleted (0):
+around shared-id: 'AnchorNotFound'
+around same-date-c: 'AnchorNotFound'
+around missing: 'AnchorNotFound'
+at read boundary: (null, [])
+
+# Across conversations
+last messages by conversation: {archived@wire.com: 'shared-id', channel@wire.com: 'shared-system', group@other.com: 'system-33', group@wire.com: 'local_id_rename', oneOnOne@wire.com: 'not-started', sameDates@wire.com: 'same-date-b'}
+last messages (6, any order):
+  MessagePreviewEntity(id='local_id_rename', conversationId=group@wire.com, content=ConversationNameChange(adminName='user-self-wire.com'), visibility=VISIBLE, isSelfMessage=true, senderUserId=self@wire.com)
+  MessagePreviewEntity(id='not-started', conversationId=oneOnOne@wire.com, content=Ephemeral(isGroupConversation=false), visibility=VISIBLE, isSelfMessage=false, senderUserId=alice@wire.com)
+  MessagePreviewEntity(id='same-date-b', conversationId=sameDates@wire.com, content=Text(senderName='user-alice-wire.com', messageBody='b'), visibility=VISIBLE, isSelfMessage=false, senderUserId=alice@wire.com)
+  MessagePreviewEntity(id='shared-id', conversationId=archived@wire.com, content=Text(senderName='user-alice-wire.com', messageBody='same id, last in the archive'), visibility=VISIBLE, isSelfMessage=false, senderUserId=alice@wire.com)
+  MessagePreviewEntity(id='shared-system', conversationId=channel@wire.com, content=ConversationMembersRemoved(senderName='user-bob-wire.com', otherUserIdList=[alice@wire.com, unknown@wire.com], isContainSelfUserId=true), visibility=VISIBLE, isSelfMessage=false, senderUserId=bob@wire.com)
+  MessagePreviewEntity(id='system-33', conversationId=group@other.com, content=ConversationVerifiedProteus(), visibility=VISIBLE, isSelfMessage=false, senderUserId=bob@wire.com)
+notifications (5):
+  NotificationMessageEntity(id='system-38', contentType=MISSED_CALL, isSelfDelete=false, senderUserId=alice@other.com, senderImage=picture-alice@other.com, date=2023-11-14T23:31:20Z, senderName='user-alice-other.com', isQuotingSelf=false, conversationId=channel@wire.com, conversationName='name of channel@wire.com', mutedStatus=ALL_ALLOWED, conversationType=CHANNEL(), degradedConversationNotified=true, legalHoldStatus=DISABLED, legalHoldStatusChangeNotified=true)
+  NotificationMessageEntity(id='not-started', contentType=TEXT, isSelfDelete=true, senderUserId=alice@wire.com, senderImage=picture-alice@wire.com, date=2023-11-14T22:44:20Z, senderName='user-alice-wire.com', text='still here', isQuotingSelf=false, conversationId=oneOnOne@wire.com, conversationName='name of oneOnOne@wire.com', mutedStatus=ALL_ALLOWED, conversationType=ONE_ON_ONE(), degradedConversationNotified=true, legalHoldStatus=DISABLED, legalHoldStatusChangeNotified=true)
+  NotificationMessageEntity(id='ends-in-2100', contentType=TEXT, isSelfDelete=true, senderUserId=alice@wire.com, senderImage=picture-alice@wire.com, date=2023-11-14T22:43:20Z, senderName='user-alice-wire.com', text='going', isQuotingSelf=false, conversationId=oneOnOne@wire.com, conversationName='name of oneOnOne@wire.com', mutedStatus=ALL_ALLOWED, conversationType=ONE_ON_ONE(), degradedConversationNotified=true, legalHoldStatus=DISABLED, legalHoldStatusChangeNotified=true)
+  NotificationMessageEntity(id='ended', contentType=TEXT, isSelfDelete=true, senderUserId=alice@wire.com, senderImage=picture-alice@wire.com, date=2023-11-14T22:42:20Z, senderName='user-alice-wire.com', text='gone', isQuotingSelf=false, conversationId=oneOnOne@wire.com, conversationName='name of oneOnOne@wire.com', mutedStatus=ALL_ALLOWED, conversationType=ONE_ON_ONE(), degradedConversationNotified=true, legalHoldStatus=DISABLED, legalHoldStatusChangeNotified=true)
+  NotificationMessageEntity(id='shared-id', contentType=KNOCK, isSelfDelete=false, senderUserId=alice@other.com, senderImage=picture-alice@other.com, date=2023-11-14T22:37:20Z, senderName='user-alice-other.com', isQuotingSelf=false, conversationId=group@other.com, conversationName='name of group@other.com', mutedStatus=ALL_ALLOWED, conversationType=GROUP(), degradedConversationNotified=true, legalHoldStatus=DISABLED, legalHoldStatusChangeNotified=true)
+pending (2, any order):
+  own-pending in group@wire.com
+  own-pending-2 in group@wire.com
+pending ephemeral (1, any order):
+  ends-in-2100 in oneOnOne@wire.com
+ended ephemeral (1, any order):
+  ended in oneOnOne@wire.com
+search (16):
+  own-pending-2 in group@wire.com
+  quotes-text in group@wire.com
+  shared-id in archived@wire.com
+  archived-text in archived@wire.com
+  unread-text in group@wire.com
+  mentions-self in group@wire.com
+  reply-to-self in group@wire.com
+  shared-id in group@wire.com
+  multipart in channel@wire.com
+  shared-id in channel@wire.com
+  own-failed in group@wire.com
+  own-pending in group@wire.com
+  own-text in group@wire.com
+  quotes-late in group@wire.com
+  text-with-details in group@wire.com
+  text in group@wire.com
+backup count: 78
+backup (78, any order):
+  archived-text in archived@wire.com
+  audio-1 in group@wire.com
+  audio-2 in group@wire.com
+  composite in group@wire.com
+  failed-decryption in group@wire.com
+  file in group@wire.com
+  image in group@wire.com
+  image-with-preview in group@wire.com
+  knock in group@wire.com
+  local_id_rename in group@wire.com
+  location in group@wire.com
+  mentions-self in group@wire.com
+  multipart in channel@wire.com
+  multipart-single in channel@wire.com
+  own-failed in group@wire.com
+  own-pending in group@wire.com
+  own-pending-2 in group@wire.com
+  own-text in group@wire.com
+  poll in group@wire.com
+  quotes-late in group@wire.com
+  quotes-text in group@wire.com
+  reply-to-self in group@wire.com
+  restricted in group@wire.com
+  same-date-a in sameDates@wire.com
+  same-date-b in sameDates@wire.com
+  same-date-c in sameDates@wire.com
+  same-date-d in sameDates@wire.com
+  same-date-e in sameDates@wire.com
+  shared-id in archived@wire.com
+  shared-id in channel@wire.com
+  shared-id in group@other.com
+  shared-id in group@wire.com
+  shared-system in channel@wire.com
+  shared-system in group@wire.com
+  system-0 in channel@wire.com
+  system-1 in group@other.com
+  system-10 in channel@wire.com
+  system-11 in group@other.com
+  system-12 in channel@wire.com
+  system-13 in group@other.com
+  system-14 in channel@wire.com
+  system-15 in group@other.com
+  system-16 in channel@wire.com
+  system-17 in group@other.com
+  system-18 in channel@wire.com
+  system-19 in group@other.com
+  system-2 in channel@wire.com
+  system-20 in channel@wire.com
+  system-21 in group@other.com
+  system-22 in channel@wire.com
+  system-23 in group@other.com
+  system-24 in channel@wire.com
+  system-25 in group@other.com
+  system-26 in channel@wire.com
+  system-27 in group@other.com
+  system-28 in channel@wire.com
+  system-29 in group@other.com
+  system-3 in group@other.com
+  system-30 in channel@wire.com
+  system-31 in group@other.com
+  system-32 in channel@wire.com
+  system-33 in group@other.com
+  system-34 in channel@wire.com
+  system-35 in group@other.com
+  system-36 in channel@wire.com
+  system-37 in group@other.com
+  system-38 in channel@wire.com
+  system-4 in channel@wire.com
+  system-5 in group@other.com
+  system-6 in channel@wire.com
+  system-7 in group@other.com
+  system-8 in channel@wire.com
+  system-9 in group@other.com
+  text in group@wire.com
+  text-with-details in group@wire.com
+  unknown in group@wire.com
+  unread-knock in group@wire.com
+  unread-text in group@wire.com
+backup in small pages (72):
+  'archived-text'
+  'audio-1'
+  'audio-2'
+  'composite'
+  'failed-decryption'
+  'file'
+  'image'
+  'image-with-preview'
+  'knock'
+  'local_id_rename'
+  'location'
+  'mentions-self'
+  'multipart'
+  'multipart-single'
+  'own-failed'
+  'own-pending'
+  'own-pending-2'
+  'own-text'
+  'poll'
+  'quotes-late'
+  'quotes-text'
+  'reply-to-self'
+  'restricted'
+  'same-date-a'
+  'same-date-b'
+  'same-date-c'
+  'same-date-d'
+  'same-date-e'
+  'system-0'
+  'system-1'
+  'system-10'
+  'system-11'
+  'system-12'
+  'system-13'
+  'system-14'
+  'system-15'
+  'system-16'
+  'system-17'
+  'system-18'
+  'system-19'
+  'system-2'
+  'system-20'
+  'system-21'
+  'system-22'
+  'system-23'
+  'system-24'
+  'system-25'
+  'system-26'
+  'system-27'
+  'system-28'
+  'system-29'
+  'system-3'
+  'system-30'
+  'system-31'
+  'system-32'
+  'system-33'
+  'system-34'
+  'system-35'
+  'system-36'
+  'system-37'
+  'system-38'
+  'system-4'
+  'system-5'
+  'system-6'
+  'system-7'
+  'system-8'
+  'system-9'
+  'text'
+  'text-with-details'
+  'unknown'
+  'unread-knock'
+  'unread-text'
+backup reaction count: 2
+backup reactions (3, any order):
+  MessageReactionsEntity(messageId='shared-id', conversationId=channel@wire.com, reactions=[MessageReactionUserEntity(emoji='🎉', userId=bob@wire.com)])
+  MessageReactionsEntity(messageId='shared-id', conversationId=group@other.com, reactions=[MessageReactionUserEntity(emoji='🎉', userId=incomplete@wire.com)])
+  MessageReactionsEntity(messageId='text', conversationId=group@wire.com, reactions=[MessageReactionUserEntity(emoji='❤️', userId=self@wire.com), MessageReactionUserEntity(emoji='👍', userId=alice@other.com), MessageReactionUserEntity(emoji='👍', userId=alice@wire.com), MessageReactionUserEntity(emoji='👍', userId=reader@wire.com), MessageReactionUserEntity(emoji='👍', userId=self@wire.com)])
+unread by conversation (6, any order):
+  ConversationUnreadEventEntity(conversationId=archived@wire.com, unreadEvents={MESSAGE: 2})
+  ConversationUnreadEventEntity(conversationId=channel@wire.com, unreadEvents={MESSAGE: 2, MISSED_CALL: 1})
+  ConversationUnreadEventEntity(conversationId=group@other.com, unreadEvents={KNOCK: 1})
+  ConversationUnreadEventEntity(conversationId=group@wire.com, unreadEvents={KNOCK: 1, MENTION: 1, MESSAGE: 4, REPLY: 1})
+  ConversationUnreadEventEntity(conversationId=oneOnOne@wire.com, unreadEvents={MESSAGE: 3})
+  ConversationUnreadEventEntity(conversationId=sameDates@wire.com, unreadEvents={MESSAGE: 5})
+unread events: {archived@wire.com: [MESSAGE, MESSAGE], channel@wire.com: [MISSED_CALL, MESSAGE, MESSAGE], group@other.com: [KNOCK], group@wire.com: [KNOCK, MENTION, REPLY, MESSAGE, MESSAGE, MESSAGE, MESSAGE], oneOnOne@wire.com: [MESSAGE, MESSAGE, MESSAGE], sameDates@wire.com: [MESSAGE, MESSAGE, MESSAGE, MESSAGE, MESSAGE]}
+unread messages: {archived@wire.com: 2, channel@wire.com: 1, group@other.com: 1, group@wire.com: 6, oneOnOne@wire.com: 3, sameDates@wire.com: 5}
+asset statuses (2, any order):
+  MessageAssetTransferStatus(message_id='file', conversation_id=group@wire.com, transfer_status=FAILED_DOWNLOAD)
+  MessageAssetTransferStatus(message_id='image', conversation_id=group@wire.com, transfer_status=SAVED_INTERNALLY)
+notifications to remove (3, any order):
+  NotificationMessageKey(messageId='shared-id', conversationId=channel@wire.com)
+  NotificationMessageKey(messageId='text', conversationId=group@wire.com)
+  NotificationMessageKey(messageId='text-with-details', conversationId=group@wire.com)
+drafts (4, any order):
+  MessageDraftEntity(conversationId=archived@wire.com, text='quotes a message', quotedMessageId='archived-text', selectedMentionList=[])
+  MessageDraftEntity(conversationId=channel@wire.com, text='reply draft', quotedMessageId='shared-id', selectedMentionList=[])
+  MessageDraftEntity(conversationId=group@wire.com, text='draft @bob', editMessageId='own-text', selectedMentionList=[Mention(start=6, length=4, userId=bob@wire.com)])
+  MessageDraftEntity(conversationId=sameDates@wire.com, text='quotes a message', quotedMessageId='same-date-a', selectedMentionList=[])
+attachments (3, any order):
+  MessageAttachmentEntity(assetId='cell-1', assetVersionId='v1', cellAsset=true, mimeType='image/png', assetPath='folder/cell-1', assetSize=10, assetWidth=1, assetHeight=2, assetTransferStatus='NOT_DOWNLOADED', contentHash='hash', assetIndex=0, isEditSupported=false)
+  MessageAttachmentEntity(assetId='cell-2', assetVersionId='v1', cellAsset=true, mimeType='image/png', assetPath='folder/cell-2', assetSize=10, assetWidth=1, assetHeight=2, assetTransferStatus='NOT_DOWNLOADED', contentHash='hash', assetIndex=1, isEditSupported=false)
+  MessageAttachmentEntity(assetId='cell-3', assetVersionId='v1', cellAsset=true, mimeType='image/png', assetPath='folder/cell-3', assetSize=10, assetWidth=1, assetHeight=2, assetTransferStatus='NOT_DOWNLOADED', contentHash='hash', assetIndex=0, isEditSupported=false)
+
+# Message details
+DELIVERY receipts of own-text in group@wire.com (1):
+  DetailedReceiptEntity(type=DELIVERY, date=2023-11-14T23:10:20Z, userId=bob@wire.com, userName='user-bob-wire.com', userHandle='handle-bob-wire.com', userPreviewAssetId=picture-bob@wire.com, userType=STANDARD, isUserDeleted=false, connectionStatus=BLOCKED, availabilityStatus=NONE, accentId=3)
+READ receipts of own-text in group@wire.com (3):
+  DetailedReceiptEntity(type=READ, date=2023-11-14T23:09:20Z, userId=alice@other.com, userName='user-alice-other.com', userHandle='handle-alice-other.com', userPreviewAssetId=picture-alice@other.com, userType=STANDARD, isUserDeleted=false, connectionStatus=ACCEPTED, availabilityStatus=NONE, accentId=2)
+  DetailedReceiptEntity(type=READ, date=2023-11-14T23:08:20Z, userId=alice@wire.com, userName='user-alice-wire.com', userHandle='handle-alice-wire.com', userPreviewAssetId=picture-alice@wire.com, userType=STANDARD, isUserDeleted=false, connectionStatus=ACCEPTED, availabilityStatus=NONE, accentId=1)
+  DetailedReceiptEntity(type=READ, date=2023-11-14T23:09:20Z, userId=reader@wire.com, userName='user-reader-wire.com', userHandle='handle-reader-wire.com', userPreviewAssetId=picture-reader@wire.com, userType=STANDARD, isUserDeleted=false, connectionStatus=ACCEPTED, availabilityStatus=NONE, accentId=6)
+READ receipts of shared-id in group@wire.com (1):
+  DetailedReceiptEntity(type=READ, date=2023-11-14T23:08:20Z, userId=alice@wire.com, userName='user-alice-wire.com', userHandle='handle-alice-wire.com', userPreviewAssetId=picture-alice@wire.com, userType=STANDARD, isUserDeleted=false, connectionStatus=ACCEPTED, availabilityStatus=NONE, accentId=1)
+reactions to text in group@wire.com (5, any order):
+  MessageReactionEntity(emoji='❤️', userId=self@wire.com, name='user-self-wire.com', handle='handle-self-wire.com', previewAssetIdEntity=picture-self@wire.com, userTypeEntity=STANDARD, deleted=false, connectionStatus=ACCEPTED, availabilityStatus=NONE, accentId=0)
+  MessageReactionEntity(emoji='👍', userId=alice@other.com, name='user-alice-other.com', handle='handle-alice-other.com', previewAssetIdEntity=picture-alice@other.com, userTypeEntity=STANDARD, deleted=false, connectionStatus=ACCEPTED, availabilityStatus=NONE, accentId=2)
+  MessageReactionEntity(emoji='👍', userId=alice@wire.com, name='user-alice-wire.com', handle='handle-alice-wire.com', previewAssetIdEntity=picture-alice@wire.com, userTypeEntity=STANDARD, deleted=false, connectionStatus=ACCEPTED, availabilityStatus=NONE, accentId=1)
+  MessageReactionEntity(emoji='👍', userId=reader@wire.com, name='user-reader-wire.com', handle='handle-reader-wire.com', previewAssetIdEntity=picture-reader@wire.com, userTypeEntity=STANDARD, deleted=false, connectionStatus=ACCEPTED, availabilityStatus=NONE, accentId=6)
+  MessageReactionEntity(emoji='👍', userId=self@wire.com, name='user-self-wire.com', handle='handle-self-wire.com', previewAssetIdEntity=picture-self@wire.com, userTypeEntity=STANDARD, deleted=false, connectionStatus=ACCEPTED, availabilityStatus=NONE, accentId=0)
+emoji order of text in group@wire.com: ['❤️', '👍', '👍', '👍', '👍']
+own reactions to text in group@wire.com: {'❤️', '👍'}
+reactions to shared-id in group@other.com (1, any order):
+  MessageReactionEntity(emoji='🎉', userId=incomplete@wire.com, userTypeEntity=STANDARD, deleted=false, connectionStatus=NOT_CONNECTED, availabilityStatus=NONE, accentId=0)
+emoji order of shared-id in group@other.com: ['🎉']
+own reactions to shared-id in group@other.com: {}
+attachments of multipart in channel@wire.com (2):
+  MessageAttachmentEntity(assetId='cell-1', assetVersionId='v1', cellAsset=true, mimeType='image/png', assetPath='folder/cell-1', assetSize=10, assetWidth=1, assetHeight=2, assetTransferStatus='NOT_DOWNLOADED', contentHash='hash', assetIndex=0, isEditSupported=false)
+  MessageAttachmentEntity(assetId='cell-2', assetVersionId='v1', cellAsset=true, mimeType='image/png', assetPath='folder/cell-2', assetSize=10, assetWidth=1, assetHeight=2, assetTransferStatus='NOT_DOWNLOADED', contentHash='hash', assetIndex=1, isEditSupported=false)
+attachments of multipart-single in channel@wire.com (1):
+  MessageAttachmentEntity(assetId='cell-3', assetVersionId='v1', cellAsset=true, mimeType='image/png', assetPath='folder/cell-3', assetSize=10, assetWidth=1, assetHeight=2, assetTransferStatus='NOT_DOWNLOADED', contentHash='hash', assetIndex=0, isEditSupported=false)
+reactions to shared-id in channel@wire.com (1, any order):
+  MessageReactionEntity(emoji='🎉', userId=bob@wire.com, name='user-bob-wire.com', handle='handle-bob-wire.com', previewAssetIdEntity=picture-bob@wire.com, userTypeEntity=STANDARD, deleted=false, connectionStatus=BLOCKED, availabilityStatus=NONE, accentId=3)
+emoji order of shared-id in channel@wire.com: ['🎉']
+own reactions to shared-id in channel@wire.com: {}
+READ receipts of shared-id in channel@wire.com (1):
+  DetailedReceiptEntity(type=READ, date=2023-11-14T23:11:20Z, userId=alice@wire.com, userName='user-alice-wire.com', userHandle='handle-alice-wire.com', userPreviewAssetId=picture-alice@wire.com, userType=STANDARD, isUserDeleted=false, connectionStatus=ACCEPTED, availabilityStatus=NONE, accentId=1)
+vote of self@wire.com: PollVoteEntity(voterId=self@wire.com, selectedOptionIds=['a'], date=2023-11-14T23:12:20Z)
+vote of alice@wire.com: null
+vote of unknown@wire.com: PollVoteEntity(voterId=unknown@wire.com, selectedOptionIds=['a', 'b'], date=2023-11-14T23:13:20Z)
+
+# Conversation list
+details with events, archive=false (6):
+  ConversationDetailsWithEventsEntity(conversationViewEntity=ConversationViewEntity(id=group@wire.com, name='name of group@wire.com', type=GROUP(), mutedStatus=ALL_ALLOWED, teamId='teamID', lastModifiedDate=2023-11-14T22:48:20Z, lastReadDate=2023-11-14T22:33:20Z, lastNotificationDate=2023-11-14T22:48:20Z, selfRole=Admin(), protocolInfo=Proteus(), accessList=[LINK, INVITE], accessRoleList=[NON_TEAM_MEMBER, TEAM_MEMBER], protocol=PROTEUS, mlsCipherSuite=MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519, mlsEpoch=0, mlsLastKeyingMaterialUpdateDate=1970-01-01T00:00:00Z, mlsGroupState=ESTABLISHED, mutedTime=0, creatorId='someValue', receiptMode=ENABLED, archived=false, mlsVerificationStatus=NOT_VERIFIED, proteusVerificationStatus=DEGRADED, legalHoldStatus=DISABLED, accentId=0, isFavorite=false, channelAccess=PRIVATE, channelAddPermission=EVERYONE, historySharingRetentionSeconds=0), lastMessage=MessagePreviewEntity(id='local_id_rename', conversationId=group@wire.com, content=ConversationNameChange(adminName='user-self-wire.com'), visibility=VISIBLE, isSelfMessage=true, senderUserId=self@wire.com), messageDraft=MessageDraftEntity(conversationId=group@wire.com, text='draft @bob', editMessageId='own-text', selectedMentionList=[Mention(start=6, length=4, userId=bob@wire.com)]), unreadEvents=ConversationUnreadEventEntity(conversationId=group@wire.com, unreadEvents={KNOCK: 1, MENTION: 1, MESSAGE: 4, REPLY: 1}), hasNewActivitiesToShow=true)
+  ConversationDetailsWithEventsEntity(conversationViewEntity=ConversationViewEntity(id=oneOnOne@wire.com, name='user-alice-wire.com', type=ONE_ON_ONE(), previewAssetId=picture-alice@wire.com, mutedStatus=ALL_ALLOWED, teamId='team', lastModifiedDate=2023-11-14T22:44:20Z, lastReadDate=2023-11-14T22:33:20Z, userAvailabilityStatus=NONE, userType=STANDARD, userDeleted=false, userDefederated=false, connectionStatus=ACCEPTED, otherUserId=alice@wire.com, lastNotificationDate=2023-11-14T22:23:20Z, selfRole=Admin(), protocolInfo=Proteus(), accessList=[LINK, INVITE], accessRoleList=[NON_TEAM_MEMBER, TEAM_MEMBER], protocol=PROTEUS, mlsCipherSuite=MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519, mlsEpoch=0, mlsLastKeyingMaterialUpdateDate=1970-01-01T00:00:00Z, mlsGroupState=ESTABLISHED, mutedTime=0, creatorId='someValue', receiptMode=ENABLED, archived=false, mlsVerificationStatus=NOT_VERIFIED, userSupportedProtocols={PROTEUS}, userActiveOneOnOneConversationId=oneOnOne@wire.com, proteusVerificationStatus=DEGRADED, legalHoldStatus=DISABLED, accentId=1, isFavorite=false, channelAccess=PRIVATE, channelAddPermission=EVERYONE, historySharingRetentionSeconds=0), lastMessage=MessagePreviewEntity(id='not-started', conversationId=oneOnOne@wire.com, content=Ephemeral(isGroupConversation=false), visibility=VISIBLE, isSelfMessage=false, senderUserId=alice@wire.com), unreadEvents=ConversationUnreadEventEntity(conversationId=oneOnOne@wire.com, unreadEvents={MESSAGE: 3}), hasNewActivitiesToShow=true)
+  ConversationDetailsWithEventsEntity(conversationViewEntity=ConversationViewEntity(id=group@other.com, name='name of group@other.com', type=GROUP(), mutedStatus=ALL_ALLOWED, teamId='teamID', lastModifiedDate=2023-11-14T22:37:20Z, lastReadDate=2023-11-14T22:33:20Z, lastNotificationDate=2023-11-14T22:23:20Z, selfRole=Admin(), protocolInfo=Proteus(), accessList=[LINK, INVITE], accessRoleList=[NON_TEAM_MEMBER, TEAM_MEMBER], protocol=PROTEUS, mlsCipherSuite=MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519, mlsEpoch=0, mlsLastKeyingMaterialUpdateDate=1970-01-01T00:00:00Z, mlsGroupState=ESTABLISHED, mutedTime=0, creatorId='someValue', receiptMode=ENABLED, archived=false, mlsVerificationStatus=NOT_VERIFIED, proteusVerificationStatus=DEGRADED, legalHoldStatus=DISABLED, accentId=0, isFavorite=false, channelAccess=PRIVATE, channelAddPermission=EVERYONE, historySharingRetentionSeconds=0), lastMessage=MessagePreviewEntity(id='system-33', conversationId=group@other.com, content=ConversationVerifiedProteus(), visibility=VISIBLE, isSelfMessage=false, senderUserId=bob@wire.com), unreadEvents=ConversationUnreadEventEntity(conversationId=group@other.com, unreadEvents={KNOCK: 1}), hasNewActivitiesToShow=true)
+  ConversationDetailsWithEventsEntity(conversationViewEntity=ConversationViewEntity(id=channel@wire.com, name='name of channel@wire.com', type=CHANNEL(), mutedStatus=ALL_ALLOWED, teamId='teamID', lastModifiedDate=2023-11-14T22:35:20Z, lastReadDate=2023-11-14T22:33:20Z, lastNotificationDate=2023-11-14T22:35:20Z, selfRole=Admin(), protocolInfo=Proteus(), accessList=[LINK, INVITE], accessRoleList=[NON_TEAM_MEMBER, TEAM_MEMBER], protocol=PROTEUS, mlsCipherSuite=MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519, mlsEpoch=0, mlsLastKeyingMaterialUpdateDate=1970-01-01T00:00:00Z, mlsGroupState=ESTABLISHED, mutedTime=0, creatorId='someValue', receiptMode=ENABLED, archived=false, mlsVerificationStatus=NOT_VERIFIED, proteusVerificationStatus=DEGRADED, legalHoldStatus=DISABLED, accentId=0, isFavorite=false, channelAccess=PRIVATE, channelAddPermission=EVERYONE, wireCell='cell', historySharingRetentionSeconds=0), lastMessage=MessagePreviewEntity(id='shared-system', conversationId=channel@wire.com, content=ConversationMembersRemoved(senderName='user-bob-wire.com', otherUserIdList=[alice@wire.com, unknown@wire.com], isContainSelfUserId=true), visibility=VISIBLE, isSelfMessage=false, senderUserId=bob@wire.com), messageDraft=MessageDraftEntity(conversationId=channel@wire.com, text='reply draft', quotedMessageId='shared-id', selectedMentionList=[]), unreadEvents=ConversationUnreadEventEntity(conversationId=channel@wire.com, unreadEvents={MESSAGE: 2, MISSED_CALL: 1}), hasNewActivitiesToShow=true)
+  ConversationDetailsWithEventsEntity(conversationViewEntity=ConversationViewEntity(id=sameDates@wire.com, name='name of sameDates@wire.com', type=GROUP(), mutedStatus=ALL_ALLOWED, teamId='teamID', lastModifiedDate=2023-11-14T22:13:20Z, lastReadDate=2023-11-14T22:33:20Z, lastNotificationDate=2023-11-14T22:23:20Z, selfRole=Admin(), protocolInfo=Proteus(), accessList=[LINK, INVITE], accessRoleList=[NON_TEAM_MEMBER, TEAM_MEMBER], protocol=PROTEUS, mlsCipherSuite=MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519, mlsEpoch=0, mlsLastKeyingMaterialUpdateDate=1970-01-01T00:00:00Z, mlsGroupState=ESTABLISHED, mutedTime=0, creatorId='someValue', receiptMode=ENABLED, archived=false, mlsVerificationStatus=NOT_VERIFIED, proteusVerificationStatus=DEGRADED, legalHoldStatus=DISABLED, accentId=0, isFavorite=false, channelAccess=PRIVATE, channelAddPermission=EVERYONE, historySharingRetentionSeconds=0), lastMessage=MessagePreviewEntity(id='same-date-b', conversationId=sameDates@wire.com, content=Text(senderName='user-alice-wire.com', messageBody='b'), visibility=VISIBLE, isSelfMessage=false, senderUserId=alice@wire.com), messageDraft=MessageDraftEntity(conversationId=sameDates@wire.com, text='quotes a message', quotedMessageId='same-date-a', selectedMentionList=[]), unreadEvents=ConversationUnreadEventEntity(conversationId=sameDates@wire.com, unreadEvents={MESSAGE: 5}), hasNewActivitiesToShow=true)
+  ConversationDetailsWithEventsEntity(conversationViewEntity=ConversationViewEntity(id=empty@wire.com, name='name of empty@wire.com', type=GROUP(), mutedStatus=ALL_ALLOWED, teamId='teamID', lastModifiedDate=2023-11-14T22:13:20Z, lastReadDate=2023-11-14T22:33:20Z, lastNotificationDate=2023-11-14T22:23:20Z, selfRole=Admin(), protocolInfo=Proteus(), accessList=[LINK, INVITE], accessRoleList=[NON_TEAM_MEMBER, TEAM_MEMBER], protocol=PROTEUS, mlsCipherSuite=MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519, mlsEpoch=0, mlsLastKeyingMaterialUpdateDate=1970-01-01T00:00:00Z, mlsGroupState=ESTABLISHED, mutedTime=0, creatorId='someValue', receiptMode=ENABLED, archived=false, mlsVerificationStatus=NOT_VERIFIED, proteusVerificationStatus=DEGRADED, legalHoldStatus=DISABLED, accentId=0, isFavorite=false, channelAccess=PRIVATE, channelAddPermission=EVERYONE, historySharingRetentionSeconds=0), unreadEvents=ConversationUnreadEventEntity(conversationId=empty@wire.com, unreadEvents={}), hasNewActivitiesToShow=false)
+details, archive=false (6):
+  ConversationViewEntity(id=group@wire.com, name='name of group@wire.com', type=GROUP(), mutedStatus=ALL_ALLOWED, teamId='teamID', lastModifiedDate=2023-11-14T22:48:20Z, lastReadDate=2023-11-14T22:33:20Z, lastNotificationDate=2023-11-14T22:48:20Z, selfRole=Admin(), protocolInfo=Proteus(), accessList=[LINK, INVITE], accessRoleList=[NON_TEAM_MEMBER, TEAM_MEMBER], protocol=PROTEUS, mlsCipherSuite=MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519, mlsEpoch=0, mlsLastKeyingMaterialUpdateDate=1970-01-01T00:00:00Z, mlsGroupState=ESTABLISHED, mutedTime=0, creatorId='someValue', receiptMode=ENABLED, archived=false, mlsVerificationStatus=NOT_VERIFIED, proteusVerificationStatus=DEGRADED, legalHoldStatus=DISABLED, accentId=0, isFavorite=false, channelAccess=PRIVATE, channelAddPermission=EVERYONE, historySharingRetentionSeconds=0)
+  ConversationViewEntity(id=oneOnOne@wire.com, name='user-alice-wire.com', type=ONE_ON_ONE(), previewAssetId=picture-alice@wire.com, mutedStatus=ALL_ALLOWED, teamId='team', lastModifiedDate=2023-11-14T22:44:20Z, lastReadDate=2023-11-14T22:33:20Z, userAvailabilityStatus=NONE, userType=STANDARD, userDeleted=false, userDefederated=false, connectionStatus=ACCEPTED, otherUserId=alice@wire.com, lastNotificationDate=2023-11-14T22:23:20Z, selfRole=Admin(), protocolInfo=Proteus(), accessList=[LINK, INVITE], accessRoleList=[NON_TEAM_MEMBER, TEAM_MEMBER], protocol=PROTEUS, mlsCipherSuite=MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519, mlsEpoch=0, mlsLastKeyingMaterialUpdateDate=1970-01-01T00:00:00Z, mlsGroupState=ESTABLISHED, mutedTime=0, creatorId='someValue', receiptMode=ENABLED, archived=false, mlsVerificationStatus=NOT_VERIFIED, userSupportedProtocols={PROTEUS}, userActiveOneOnOneConversationId=oneOnOne@wire.com, proteusVerificationStatus=DEGRADED, legalHoldStatus=DISABLED, accentId=1, isFavorite=false, channelAccess=PRIVATE, channelAddPermission=EVERYONE, historySharingRetentionSeconds=0)
+  ConversationViewEntity(id=group@other.com, name='name of group@other.com', type=GROUP(), mutedStatus=ALL_ALLOWED, teamId='teamID', lastModifiedDate=2023-11-14T22:37:20Z, lastReadDate=2023-11-14T22:33:20Z, lastNotificationDate=2023-11-14T22:23:20Z, selfRole=Admin(), protocolInfo=Proteus(), accessList=[LINK, INVITE], accessRoleList=[NON_TEAM_MEMBER, TEAM_MEMBER], protocol=PROTEUS, mlsCipherSuite=MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519, mlsEpoch=0, mlsLastKeyingMaterialUpdateDate=1970-01-01T00:00:00Z, mlsGroupState=ESTABLISHED, mutedTime=0, creatorId='someValue', receiptMode=ENABLED, archived=false, mlsVerificationStatus=NOT_VERIFIED, proteusVerificationStatus=DEGRADED, legalHoldStatus=DISABLED, accentId=0, isFavorite=false, channelAccess=PRIVATE, channelAddPermission=EVERYONE, historySharingRetentionSeconds=0)
+  ConversationViewEntity(id=channel@wire.com, name='name of channel@wire.com', type=CHANNEL(), mutedStatus=ALL_ALLOWED, teamId='teamID', lastModifiedDate=2023-11-14T22:35:20Z, lastReadDate=2023-11-14T22:33:20Z, lastNotificationDate=2023-11-14T22:35:20Z, selfRole=Admin(), protocolInfo=Proteus(), accessList=[LINK, INVITE], accessRoleList=[NON_TEAM_MEMBER, TEAM_MEMBER], protocol=PROTEUS, mlsCipherSuite=MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519, mlsEpoch=0, mlsLastKeyingMaterialUpdateDate=1970-01-01T00:00:00Z, mlsGroupState=ESTABLISHED, mutedTime=0, creatorId='someValue', receiptMode=ENABLED, archived=false, mlsVerificationStatus=NOT_VERIFIED, proteusVerificationStatus=DEGRADED, legalHoldStatus=DISABLED, accentId=0, isFavorite=false, channelAccess=PRIVATE, channelAddPermission=EVERYONE, wireCell='cell', historySharingRetentionSeconds=0)
+  ConversationViewEntity(id=empty@wire.com, name='name of empty@wire.com', type=GROUP(), mutedStatus=ALL_ALLOWED, teamId='teamID', lastModifiedDate=2023-11-14T22:13:20Z, lastReadDate=2023-11-14T22:33:20Z, lastNotificationDate=2023-11-14T22:23:20Z, selfRole=Admin(), protocolInfo=Proteus(), accessList=[LINK, INVITE], accessRoleList=[NON_TEAM_MEMBER, TEAM_MEMBER], protocol=PROTEUS, mlsCipherSuite=MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519, mlsEpoch=0, mlsLastKeyingMaterialUpdateDate=1970-01-01T00:00:00Z, mlsGroupState=ESTABLISHED, mutedTime=0, creatorId='someValue', receiptMode=ENABLED, archived=false, mlsVerificationStatus=NOT_VERIFIED, proteusVerificationStatus=DEGRADED, legalHoldStatus=DISABLED, accentId=0, isFavorite=false, channelAccess=PRIVATE, channelAddPermission=EVERYONE, historySharingRetentionSeconds=0)
+  ConversationViewEntity(id=sameDates@wire.com, name='name of sameDates@wire.com', type=GROUP(), mutedStatus=ALL_ALLOWED, teamId='teamID', lastModifiedDate=2023-11-14T22:13:20Z, lastReadDate=2023-11-14T22:33:20Z, lastNotificationDate=2023-11-14T22:23:20Z, selfRole=Admin(), protocolInfo=Proteus(), accessList=[LINK, INVITE], accessRoleList=[NON_TEAM_MEMBER, TEAM_MEMBER], protocol=PROTEUS, mlsCipherSuite=MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519, mlsEpoch=0, mlsLastKeyingMaterialUpdateDate=1970-01-01T00:00:00Z, mlsGroupState=ESTABLISHED, mutedTime=0, creatorId='someValue', receiptMode=ENABLED, archived=false, mlsVerificationStatus=NOT_VERIFIED, proteusVerificationStatus=DEGRADED, legalHoldStatus=DISABLED, accentId=0, isFavorite=false, channelAccess=PRIVATE, channelAddPermission=EVERYONE, historySharingRetentionSeconds=0)
+details with events, archive=true (1):
+  ConversationDetailsWithEventsEntity(conversationViewEntity=ConversationViewEntity(id=archived@wire.com, name='name of archived@wire.com', type=GROUP(), mutedStatus=ALL_ALLOWED, teamId='teamID', lastModifiedDate=2023-11-14T22:46:20Z, lastReadDate=2023-11-14T22:33:20Z, lastNotificationDate=2023-11-14T22:23:20Z, selfRole=Admin(), protocolInfo=Proteus(), accessList=[LINK, INVITE], accessRoleList=[NON_TEAM_MEMBER, TEAM_MEMBER], protocol=PROTEUS, mlsCipherSuite=MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519, mlsEpoch=0, mlsLastKeyingMaterialUpdateDate=1970-01-01T00:00:00Z, mlsGroupState=ESTABLISHED, mutedTime=0, creatorId='someValue', receiptMode=ENABLED, archived=true, mlsVerificationStatus=NOT_VERIFIED, proteusVerificationStatus=DEGRADED, legalHoldStatus=DISABLED, accentId=0, isFavorite=false, channelAccess=PRIVATE, channelAddPermission=EVERYONE, historySharingRetentionSeconds=0), unreadEvents=ConversationUnreadEventEntity(conversationId=archived@wire.com, unreadEvents={MESSAGE: 2}), hasNewActivitiesToShow=true)
+details, archive=true (1):
+  ConversationViewEntity(id=archived@wire.com, name='name of archived@wire.com', type=GROUP(), mutedStatus=ALL_ALLOWED, teamId='teamID', lastModifiedDate=2023-11-14T22:46:20Z, lastReadDate=2023-11-14T22:33:20Z, lastNotificationDate=2023-11-14T22:23:20Z, selfRole=Admin(), protocolInfo=Proteus(), accessList=[LINK, INVITE], accessRoleList=[NON_TEAM_MEMBER, TEAM_MEMBER], protocol=PROTEUS, mlsCipherSuite=MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519, mlsEpoch=0, mlsLastKeyingMaterialUpdateDate=1970-01-01T00:00:00Z, mlsGroupState=ESTABLISHED, mutedTime=0, creatorId='someValue', receiptMode=ENABLED, archived=true, mlsVerificationStatus=NOT_VERIFIED, proteusVerificationStatus=DEGRADED, legalHoldStatus=DISABLED, accentId=0, isFavorite=false, channelAccess=PRIVATE, channelAddPermission=EVERYONE, historySharingRetentionSeconds=0)
+details of group@wire.com: ConversationViewEntity(id=group@wire.com, name='name of group@wire.com', type=GROUP(), mutedStatus=ALL_ALLOWED, teamId='teamID', lastModifiedDate=2023-11-14T22:48:20Z, lastReadDate=2023-11-14T22:33:20Z, lastNotificationDate=2023-11-14T22:48:20Z, selfRole=Admin(), protocolInfo=Proteus(), accessList=[LINK, INVITE], accessRoleList=[NON_TEAM_MEMBER, TEAM_MEMBER], protocol=PROTEUS, mlsCipherSuite=MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519, mlsEpoch=0, mlsLastKeyingMaterialUpdateDate=1970-01-01T00:00:00Z, mlsGroupState=ESTABLISHED, mutedTime=0, creatorId='someValue', receiptMode=ENABLED, archived=false, mlsVerificationStatus=NOT_VERIFIED, proteusVerificationStatus=DEGRADED, legalHoldStatus=DISABLED, accentId=0, isFavorite=false, channelAccess=PRIVATE, channelAddPermission=EVERYONE, historySharingRetentionSeconds=0)
+details of group@other.com: ConversationViewEntity(id=group@other.com, name='name of group@other.com', type=GROUP(), mutedStatus=ALL_ALLOWED, teamId='teamID', lastModifiedDate=2023-11-14T22:37:20Z, lastReadDate=2023-11-14T22:33:20Z, lastNotificationDate=2023-11-14T22:23:20Z, selfRole=Admin(), protocolInfo=Proteus(), accessList=[LINK, INVITE], accessRoleList=[NON_TEAM_MEMBER, TEAM_MEMBER], protocol=PROTEUS, mlsCipherSuite=MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519, mlsEpoch=0, mlsLastKeyingMaterialUpdateDate=1970-01-01T00:00:00Z, mlsGroupState=ESTABLISHED, mutedTime=0, creatorId='someValue', receiptMode=ENABLED, archived=false, mlsVerificationStatus=NOT_VERIFIED, proteusVerificationStatus=DEGRADED, legalHoldStatus=DISABLED, accentId=0, isFavorite=false, channelAccess=PRIVATE, channelAddPermission=EVERYONE, historySharingRetentionSeconds=0)
+details of oneOnOne@wire.com: ConversationViewEntity(id=oneOnOne@wire.com, name='user-alice-wire.com', type=ONE_ON_ONE(), previewAssetId=picture-alice@wire.com, mutedStatus=ALL_ALLOWED, teamId='team', lastModifiedDate=2023-11-14T22:44:20Z, lastReadDate=2023-11-14T22:33:20Z, userAvailabilityStatus=NONE, userType=STANDARD, userDeleted=false, userDefederated=false, connectionStatus=ACCEPTED, otherUserId=alice@wire.com, lastNotificationDate=2023-11-14T22:23:20Z, selfRole=Admin(), protocolInfo=Proteus(), accessList=[LINK, INVITE], accessRoleList=[NON_TEAM_MEMBER, TEAM_MEMBER], protocol=PROTEUS, mlsCipherSuite=MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519, mlsEpoch=0, mlsLastKeyingMaterialUpdateDate=1970-01-01T00:00:00Z, mlsGroupState=ESTABLISHED, mutedTime=0, creatorId='someValue', receiptMode=ENABLED, archived=false, mlsVerificationStatus=NOT_VERIFIED, userSupportedProtocols={PROTEUS}, userActiveOneOnOneConversationId=oneOnOne@wire.com, proteusVerificationStatus=DEGRADED, legalHoldStatus=DISABLED, accentId=1, isFavorite=false, channelAccess=PRIVATE, channelAddPermission=EVERYONE, historySharingRetentionSeconds=0)
+details of channel@wire.com: ConversationViewEntity(id=channel@wire.com, name='name of channel@wire.com', type=CHANNEL(), mutedStatus=ALL_ALLOWED, teamId='teamID', lastModifiedDate=2023-11-14T22:35:20Z, lastReadDate=2023-11-14T22:33:20Z, lastNotificationDate=2023-11-14T22:35:20Z, selfRole=Admin(), protocolInfo=Proteus(), accessList=[LINK, INVITE], accessRoleList=[NON_TEAM_MEMBER, TEAM_MEMBER], protocol=PROTEUS, mlsCipherSuite=MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519, mlsEpoch=0, mlsLastKeyingMaterialUpdateDate=1970-01-01T00:00:00Z, mlsGroupState=ESTABLISHED, mutedTime=0, creatorId='someValue', receiptMode=ENABLED, archived=false, mlsVerificationStatus=NOT_VERIFIED, proteusVerificationStatus=DEGRADED, legalHoldStatus=DISABLED, accentId=0, isFavorite=false, channelAccess=PRIVATE, channelAddPermission=EVERYONE, wireCell='cell', historySharingRetentionSeconds=0)
+details of sameDates@wire.com: ConversationViewEntity(id=sameDates@wire.com, name='name of sameDates@wire.com', type=GROUP(), mutedStatus=ALL_ALLOWED, teamId='teamID', lastModifiedDate=2023-11-14T22:13:20Z, lastReadDate=2023-11-14T22:33:20Z, lastNotificationDate=2023-11-14T22:23:20Z, selfRole=Admin(), protocolInfo=Proteus(), accessList=[LINK, INVITE], accessRoleList=[NON_TEAM_MEMBER, TEAM_MEMBER], protocol=PROTEUS, mlsCipherSuite=MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519, mlsEpoch=0, mlsLastKeyingMaterialUpdateDate=1970-01-01T00:00:00Z, mlsGroupState=ESTABLISHED, mutedTime=0, creatorId='someValue', receiptMode=ENABLED, archived=false, mlsVerificationStatus=NOT_VERIFIED, proteusVerificationStatus=DEGRADED, legalHoldStatus=DISABLED, accentId=0, isFavorite=false, channelAccess=PRIVATE, channelAddPermission=EVERYONE, historySharingRetentionSeconds=0)
+details of archived@wire.com: ConversationViewEntity(id=archived@wire.com, name='name of archived@wire.com', type=GROUP(), mutedStatus=ALL_ALLOWED, teamId='teamID', lastModifiedDate=2023-11-14T22:46:20Z, lastReadDate=2023-11-14T22:33:20Z, lastNotificationDate=2023-11-14T22:23:20Z, selfRole=Admin(), protocolInfo=Proteus(), accessList=[LINK, INVITE], accessRoleList=[NON_TEAM_MEMBER, TEAM_MEMBER], protocol=PROTEUS, mlsCipherSuite=MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519, mlsEpoch=0, mlsLastKeyingMaterialUpdateDate=1970-01-01T00:00:00Z, mlsGroupState=ESTABLISHED, mutedTime=0, creatorId='someValue', receiptMode=ENABLED, archived=true, mlsVerificationStatus=NOT_VERIFIED, proteusVerificationStatus=DEGRADED, legalHoldStatus=DISABLED, accentId=0, isFavorite=false, channelAccess=PRIVATE, channelAddPermission=EVERYONE, historySharingRetentionSeconds=0)
+details of empty@wire.com: ConversationViewEntity(id=empty@wire.com, name='name of empty@wire.com', type=GROUP(), mutedStatus=ALL_ALLOWED, teamId='teamID', lastModifiedDate=2023-11-14T22:13:20Z, lastReadDate=2023-11-14T22:33:20Z, lastNotificationDate=2023-11-14T22:23:20Z, selfRole=Admin(), protocolInfo=Proteus(), accessList=[LINK, INVITE], accessRoleList=[NON_TEAM_MEMBER, TEAM_MEMBER], protocol=PROTEUS, mlsCipherSuite=MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519, mlsEpoch=0, mlsLastKeyingMaterialUpdateDate=1970-01-01T00:00:00Z, mlsGroupState=ESTABLISHED, mutedTime=0, creatorId='someValue', receiptMode=ENABLED, archived=false, mlsVerificationStatus=NOT_VERIFIED, proteusVerificationStatus=DEGRADED, legalHoldStatus=DISABLED, accentId=0, isFavorite=false, channelAccess=PRIVATE, channelAddPermission=EVERYONE, historySharingRetentionSeconds=0)
+details of the 1:1 with alice: ConversationViewEntity(id=oneOnOne@wire.com, name='user-alice-wire.com', type=ONE_ON_ONE(), previewAssetId=picture-alice@wire.com, mutedStatus=ALL_ALLOWED, teamId='team', lastModifiedDate=2023-11-14T22:44:20Z, lastReadDate=2023-11-14T22:33:20Z, userAvailabilityStatus=NONE, userType=STANDARD, userDeleted=false, userDefederated=false, connectionStatus=ACCEPTED, otherUserId=alice@wire.com, lastNotificationDate=2023-11-14T22:23:20Z, selfRole=Admin(), protocolInfo=Proteus(), accessList=[LINK, INVITE], accessRoleList=[NON_TEAM_MEMBER, TEAM_MEMBER], protocol=PROTEUS, mlsCipherSuite=MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519, mlsEpoch=0, mlsLastKeyingMaterialUpdateDate=1970-01-01T00:00:00Z, mlsGroupState=ESTABLISHED, mutedTime=0, creatorId='someValue', receiptMode=ENABLED, archived=false, mlsVerificationStatus=NOT_VERIFIED, userSupportedProtocols={PROTEUS}, userActiveOneOnOneConversationId=oneOnOne@wire.com, proteusVerificationStatus=DEGRADED, legalHoldStatus=DISABLED, accentId=1, isFavorite=false, channelAccess=PRIVATE, channelAddPermission=EVERYONE, historySharingRetentionSeconds=0)
+unread conversations: 6
+unread archived conversations: 1
+who removed self from group@wire.com: null
+who removed self from group@other.com: alice@wire.com
+who removed self from oneOnOne@wire.com: null
+who removed self from channel@wire.com: bob@wire.com
+who removed self from sameDates@wire.com: null
+who removed self from archived@wire.com: null
+who removed self from empty@wire.com: null
