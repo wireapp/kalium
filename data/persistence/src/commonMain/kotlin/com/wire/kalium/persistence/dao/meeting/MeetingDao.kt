@@ -262,7 +262,7 @@ internal class MeetingDaoImpl(
         }
 }
 
-private suspend fun MeetingsQueries.upsertMeeting(meeting: MeetingEntity) {
+internal suspend fun MeetingsQueries.upsertMeeting(meeting: MeetingEntity) {
     upsertMeeting(
         meeting_id = meeting.meetingId,
         conversation_id = meeting.conversationId,

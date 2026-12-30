@@ -120,21 +120,6 @@ class UserDAOTest : BaseDatabaseTest() {
     }
 
     @Test
-    fun givenExistingUser_ThenUserCanBeUpdated() = runTest(dispatcher) {
-        db.userDAO.upsertUser(user1)
-        val updatedUser1 = newUserEntity(user1.id).copy(
-            name = "John Doe",
-            handle = "johndoe",
-            email = "email1",
-            phone = "phone1",
-            accentId = 1
-        )
-        db.userDAO.upsertUser(updatedUser1)
-        val result = db.userDAO.observeUserDetailsByQualifiedID(user1.id).first()
-        assertEquals(result?.toSimpleEntity(), updatedUser1)
-    }
-
-    @Test
     fun givenRetrievedUser_ThenUpdatesArePropagatedThroughFlow() = runTest(dispatcher) {
         val collectedValues = mutableListOf<UserEntity?>()
 
@@ -503,6 +488,67 @@ class UserDAOTest : BaseDatabaseTest() {
     }
 
     @Test
+    fun givenUsersOfEachUserType_WhenInsertingAndRetrieving_ThenUserTypesAreUnchanged() = runTest(dispatcher) {
+        val users = UserTypeEntity.entries.map { newUserEntity(it.name).copy(userType = it) }
+
+        db.userDAO.upsertUsers(users)
+
+        users.forEach { user ->
+            assertEquals(user.userType, db.userDAO.observeUserDetailsByQualifiedID(user.id).first()?.userType)
+        }
+        val allUsers = db.userDAO.getAllUsersDetails().first()
+        assertEquals(users.size, allUsers.size)
+        assertEquals(users.associate { it.id to it.userType }, allUsers.associate { it.id to it.userType })
+    }
+
+    @Test
+    fun givenUserWithBotType_WhenSearchingByNameOrHandle_ThenUserTypeIsPreserved() = runTest(dispatcher) {
+        // given
+        val botUser = newUserEntity("searchable-bot").copy(
+            name = "SearchBot",
+            handle = "searchbot",
+            userType = UserTypeEntity.SERVICE
+        )
+
+        // when
+        db.userDAO.upsertUser(botUser)
+
+        // then
+        db.userDAO.getUserDetailsByNameOrHandleOrEmailAndConnectionStates(
+            "Search",
+            listOf(ConnectionEntity.State.ACCEPTED)
+        ).test {
+            val result = awaitItem()
+            assertEquals(1, result.size)
+            assertEquals(UserTypeEntity.SERVICE, result.first().userType)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun givenUserWithAppType_WhenSearchingByHandle_ThenUserTypeIsPreserved() = runTest(dispatcher) {
+        // given
+        val appUser = newUserEntity("searchable-app").copy(
+            handle = "myapp",
+            userType = UserTypeEntity.APP
+        )
+
+        // when
+        db.userDAO.upsertUser(appUser)
+
+        // then
+        db.userDAO.getUserDetailsByHandleAndConnectionStates(
+            "myapp",
+            listOf(ConnectionEntity.State.ACCEPTED)
+        ).test {
+            val result = awaitItem()
+            assertEquals(1, result.size)
+            assertEquals(UserTypeEntity.APP, result.first().userType)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
     fun givenDeletedUser_whenInserting_thenDoNotOverrideOldData() = runTest(dispatcher) {
         // given
         val commonPrefix = "common"
@@ -530,47 +576,22 @@ class UserDAOTest : BaseDatabaseTest() {
         db.userDAO.upsertUsers(listOf(updatedUser1, user2))
         // then
         val updated1 = db.userDAO.observeUserDetailsByQualifiedID(updatedUser1.id)
-        val inserted2 = db.userDAO.observeUserDetailsByQualifiedID(user2.id)
+        val inserted2 = db.userDAO.observeUserDetailsByQualifiedID(user2.id).first()
         assertEquals(newNameA, updated1.first()?.name)
         assertNotNull(inserted2)
     }
 
     @Test
     fun givenExistingUsers_whenMarkUserAsDeletedAndRemoveFromGroupConv_thenRetainBasicInformation() = runTest {
-        val user = newUserEntity().copy(id = UserIDEntity("user-1", "domain-1"))
-        val groupConversation =
-            newConversationEntity(id = ConversationIDEntity("conversationId", "domain")).copy(type = ConversationEntity.Type.GROUP)
-        val oneOnOneConversation =
-            newConversationEntity(id = ConversationIDEntity("conversationId1on1", "domain")).copy(type = ConversationEntity.Type.ONE_ON_ONE)
-        db.userDAO.upsertUsers(listOf(user))
-        db.conversationDAO.insertConversation(groupConversation)
-        db.conversationDAO.insertConversation(oneOnOneConversation)
-        db.memberDAO.insertMember(MemberEntity(user.id, MemberEntity.Role.Member), groupConversation.id)
-        db.memberDAO.insertMember(MemberEntity(user.id, MemberEntity.Role.Member), oneOnOneConversation.id)
-        // when
-        db.userDAO.markUserAsDeletedAndRemoveFromGroupConv(user.id)
-
-        // then
-        db.userDAO.getAllUsersDetails().first().firstOrNull { it.id == user.id }.also {
-            assertNotNull(it)
-            assertTrue { it.deleted }
-            assertEquals(user.name, it.name)
-            assertEquals(user.handle, it.handle)
-            assertEquals(user.email, it.email)
-            assertEquals(user.phone, it.phone)
-        }
-
-        db.memberDAO.observeIsUserMember(userId = user.id, conversationId = groupConversation.id).first().also {
-            assertFalse(it)
-        }
-
-        db.memberDAO.observeIsUserMember(userId = user.id, conversationId = oneOnOneConversation.id).first().also {
-            assertTrue(it)
-        }
+        verifyDeletionRetainsBasicInformation { db.userDAO.markUserAsDeletedAndRemoveFromGroupConv(it.id) }
     }
 
     @Test
     fun givenExistingUsers_whenUpsertToDeleted_thenRetainBasicInformation() = runTest {
+        verifyDeletionRetainsBasicInformation { db.userDAO.upsertUser(it.copy(deleted = true)) }
+    }
+
+    private suspend fun verifyDeletionRetainsBasicInformation(deleteUser: suspend (UserEntity) -> Unit) {
         val user = newUserEntity().copy(id = UserIDEntity("user-1", "domain-1"))
         val groupConversation =
             newConversationEntity(id = ConversationIDEntity("conversationId", "domain")).copy(type = ConversationEntity.Type.GROUP)
@@ -582,17 +603,11 @@ class UserDAOTest : BaseDatabaseTest() {
         db.memberDAO.insertMember(MemberEntity(user.id, MemberEntity.Role.Member), groupConversation.id)
         db.memberDAO.insertMember(MemberEntity(user.id, MemberEntity.Role.Member), oneOnOneConversation.id)
         // when
-        db.userDAO.upsertUser(user.copy(deleted = true))
+        deleteUser(user)
 
         // then
-        db.userDAO.getAllUsersDetails().first().firstOrNull { it.id == user.id }.also {
-            assertNotNull(it)
-            assertTrue { it.deleted }
-            assertEquals(user.name, it.name)
-            assertEquals(user.handle, it.handle)
-            assertEquals(user.email, it.email)
-            assertEquals(user.phone, it.phone)
-        }
+        val deletedUser = db.userDAO.getAllUsersDetails().first().firstOrNull { it.id == user.id }
+        assertEquals(user.copy(deleted = true, userType = UserTypeEntity.NONE), deletedUser?.toSimpleEntity())
 
         db.memberDAO.observeIsUserMember(userId = user.id, conversationId = groupConversation.id).first().also {
             assertFalse(it)
@@ -669,7 +684,7 @@ class UserDAOTest : BaseDatabaseTest() {
         db.userDAO.upsertUsers(listOf(updatedUser1, user2))
         // then
         val updated1 = db.userDAO.observeUserDetailsByQualifiedID(updatedUser1.id)
-        val inserted2 = db.userDAO.observeUserDetailsByQualifiedID(user2.id)
+        val inserted2 = db.userDAO.observeUserDetailsByQualifiedID(user2.id).first()
         assertEquals(newTeamId, updated1.first()?.team)
         assertEquals(ConnectionEntity.State.ACCEPTED, updated1.first()?.connectionStatus)
         assertNotNull(inserted2)
@@ -683,17 +698,6 @@ class UserDAOTest : BaseDatabaseTest() {
         val result = db.userDAO.getUsersDetailsByQualifiedIDList(requestedIds)
         assertEquals(result.map { it.toSimpleEntity() }, users)
         assertTrue(!result.map { it.toSimpleEntity() }.contains(user3))
-    }
-
-    @Test
-    fun givenUser_WhenMarkingAsDeleted_ThenProperValueShouldBeUpdated() = runTest(dispatcher) {
-        val user = user1
-        db.userDAO.upsertUser(user)
-        val deletedUser = user1.copy(deleted = true, userType = UserTypeEntity.NONE)
-        db.userDAO.markUserAsDeletedAndRemoveFromGroupConv(user1.id)
-        val result = db.userDAO.observeUserDetailsByQualifiedID(user1.id).first()
-        assertEquals(result?.toSimpleEntity(), deletedUser)
-
     }
 
     @Test
@@ -744,31 +748,17 @@ class UserDAOTest : BaseDatabaseTest() {
     }
 
     @Test
-    fun givenExistingUserWithoutMetadata_whenQueryingThem_thenShouldReturnUsersWithoutMetadata() = runTest(dispatcher) {
-        // given
-        db.userDAO.upsertUser(user1.copy(name = null, handle = null, hasIncompleteMetadata = true))
-
-        // when
-        val usersWithoutMetadata = db.userDAO.getUsersDetailsWithoutMetadata()
-
-        // then
-        assertEquals(1, usersWithoutMetadata.size)
-        assertEquals(user1.id, usersWithoutMetadata.first().id)
-    }
-
-    @Test
     fun givenExistingUser_WhenRemoveUserAsset_ThenUserAssetIsRemoved() = runTest(dispatcher) {
         // given
-        db.userDAO.upsertUser(user1)
-        val assetId = UserAssetIdEntity("asset1", "domain")
-        val updatedUser1 = user1.copy(previewAssetId = assetId)
+        val completeAssetId = UserAssetIdEntity("completeAsset", "domain")
+        db.userDAO.upsertUser(user1.copy(previewAssetId = UserAssetIdEntity("previewAsset", "domain"), completeAssetId = completeAssetId))
 
         // when
-        db.userDAO.removeUserAsset(assetId)
+        db.userDAO.removeUserAsset(completeAssetId)
 
         // then
         val result = db.userDAO.observeUserDetailsByQualifiedID(user1.id).first()
-        assertEquals(result?.toSimpleEntity(), updatedUser1.copy(previewAssetId = null))
+        assertEquals(user1.copy(previewAssetId = null, completeAssetId = null), result?.toSimpleEntity())
     }
 
     @Test
@@ -854,6 +844,7 @@ class UserDAOTest : BaseDatabaseTest() {
     @Test
     fun givenAnExistingUser_whenPerformingPartialUpdate_thenChangedFieldIsUpdatedOthersAreUnchanged() = runTest(dispatcher) {
         // given
+        val user1 = user1.copy(userType = UserTypeEntity.EXTERNAL)
         val expectedName = "new name"
         val update = PartialUserEntity(name = expectedName, id = user1.id)
         db.userDAO.upsertUser(user1)
@@ -870,6 +861,7 @@ class UserDAOTest : BaseDatabaseTest() {
         assertEquals(user1.previewAssetId, persistedUser?.previewAssetId)
         assertEquals(user1.completeAssetId, persistedUser?.completeAssetId)
         assertEquals(user1.supportedProtocols, persistedUser?.supportedProtocols)
+        assertEquals(user1.userType, persistedUser?.userType)
     }
 
     @Test
@@ -1211,25 +1203,6 @@ class UserDAOTest : BaseDatabaseTest() {
         // then
         val result = db.userDAO.observeUserDetailsByQualifiedID(user1.id).first()
         assertEquals(newAccentId, result?.accentId)
-    }
-
-    @Test
-    fun givenUser_whenUpdatingAccentColor_thenChangesAreEmittedThroughFlow() = runTest(dispatcher) {
-        // given
-        db.userDAO.upsertUser(user1)
-        val newAccentId = 5
-
-        db.userDAO.observeUserDetailsByQualifiedID(user1.id).take(2).collect { item ->
-            if (item == null) return@collect
-            val simple = item.toSimpleEntity()
-            if (simple.accentId == user1.accentId) {
-                // when
-                db.userDAO.updateUserAccentColor(user1.id, newAccentId)
-            } else {
-                // then
-                assertEquals(newAccentId, simple.accentId)
-            }
-        }
     }
 
     private companion object {

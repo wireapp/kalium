@@ -27,150 +27,65 @@ import kotlinx.coroutines.test.runTest
 import kotlin.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class UnreadEventsTest : BaseMessageTest() {
 
+    private val readDate = Instant.fromEpochSeconds(10)
+    private val convId = TEST_CONVERSATION_1.id
+
     @Test
     fun givenUnreadRegularMessagesFromOthers_thenShouldCount() = runTest {
-        insertInitialData()
-        val readDate = Instant.fromEpochSeconds(10)
-        val convId = TEST_CONVERSATION_1.id
-        conversationDAO.updateConversationReadDate(convId, readDate)
-
-        val unreadMessages = listOf(
-            newRegularMessageEntity(
-                id = "1",
-                conversationId = convId,
-                senderUserId = OTHER_USER.id,
-                content = MessageEntityContent.Text("Hi"),
-                date = readDate + 1.seconds
-            ),
-            newRegularMessageEntity(
-                id = "2",
-                conversationId = convId,
-                senderUserId = OTHER_USER.id,
-                content = MessageEntityContent.Text("Yo"),
-                date = readDate + 1.minutes
-            )
+        insertInitialDataWithReadDate()
+        insertMessagesFromOther(
+            1.seconds to MessageEntityContent.Text("Hi"),
+            1.minutes to MessageEntityContent.Text("Yo")
         )
-        messageDAO.insertOrIgnoreMessages(unreadMessages)
 
-        val result = messageDAO.observeConversationsUnreadEvents().first()
-            .first { it.conversationId == convId }.unreadEvents
-        assertNotNull(result)
-        assertEquals(unreadMessages.size, result[UnreadEventTypeEntity.MESSAGE])
+        assertEquals(2, getUnreadEvents()?.get(UnreadEventTypeEntity.MESSAGE))
     }
 
     @Test
     fun givenUnreadKnockMessagesFromOthers_thenShouldCount() = runTest {
-        insertInitialData()
-        val readDate = Instant.fromEpochSeconds(10)
-        val convId = TEST_CONVERSATION_1.id
-        conversationDAO.updateConversationReadDate(convId, readDate)
-
-        val unreadMessages = listOf(
-            newRegularMessageEntity(
-                id = "1",
-                conversationId = convId,
-                senderUserId = OTHER_USER.id,
-                content = MessageEntityContent.Knock(true),
-                date = readDate + 1.seconds
-            ),
-            newRegularMessageEntity(
-                id = "2",
-                conversationId = convId,
-                senderUserId = OTHER_USER.id,
-                content = MessageEntityContent.Knock(false),
-                date = readDate + 1.minutes
-            )
+        insertInitialDataWithReadDate()
+        insertMessagesFromOther(
+            1.seconds to MessageEntityContent.Knock(true),
+            1.minutes to MessageEntityContent.Knock(false)
         )
-        messageDAO.insertOrIgnoreMessages(unreadMessages)
 
-        val result = messageDAO.observeConversationsUnreadEvents().first()
-            .first { it.conversationId == convId }.unreadEvents
-        assertNotNull(result)
-        assertEquals(unreadMessages.size, result[UnreadEventTypeEntity.KNOCK])
+        assertEquals(2, getUnreadEvents()?.get(UnreadEventTypeEntity.KNOCK))
     }
 
     @Test
     fun givenMissedCallsFromOthers_thenShouldCount() = runTest {
-        insertInitialData()
-        val readDate = Instant.fromEpochSeconds(10)
-        val convId = TEST_CONVERSATION_1.id
-        conversationDAO.updateConversationReadDate(convId, readDate)
-
-        val unreadMessages = listOf(
-            newSystemMessageEntity(
-                id = "1",
-                conversationId = convId,
-                senderUserId = OTHER_USER.id,
-                content = MessageEntityContent.MissedCall,
-                date = readDate + 1.seconds
-            ),
-            newSystemMessageEntity(
-                id = "2",
-                conversationId = convId,
-                senderUserId = OTHER_USER.id,
-                content = MessageEntityContent.MissedCall,
-                date = readDate + 1.minutes
-            )
+        insertInitialDataWithReadDate()
+        insertMessagesFromOther(
+            1.seconds to MessageEntityContent.MissedCall,
+            1.minutes to MessageEntityContent.MissedCall
         )
-        messageDAO.insertOrIgnoreMessages(unreadMessages)
 
-        val result = messageDAO.observeConversationsUnreadEvents().first()
-            .first { it.conversationId == convId }.unreadEvents
-        assertNotNull(result)
-        assertEquals(unreadMessages.size, result[UnreadEventTypeEntity.MISSED_CALL])
+        assertEquals(2, getUnreadEvents()?.get(UnreadEventTypeEntity.MISSED_CALL))
     }
 
     @Test
     fun givenUnreadSelfMentionsFromOthers_thenShouldCount() = runTest {
-        insertInitialData()
-        val readDate = Instant.fromEpochSeconds(10)
-        val convId = TEST_CONVERSATION_1.id
-        conversationDAO.updateConversationReadDate(convId, readDate)
-
-        val unreadMessages = listOf(
-            newRegularMessageEntity(
-                id = "1",
-                conversationId = convId,
-                senderUserId = OTHER_USER.id,
-                content = MessageEntityContent.Text(
-                    "@John",
-                    mentions = listOf(MessageEntity.Mention(0, 5, SELF_USER_ID))
-                ),
-                date = readDate + 1.seconds
-            ),
-            newRegularMessageEntity(
-                id = "2",
-                conversationId = convId,
-                senderUserId = OTHER_USER.id,
-                content = MessageEntityContent.Text(
-                    "@John are you available?",
-                    mentions = listOf(MessageEntity.Mention(0, 5, SELF_USER_ID))
-                ),
-                date = readDate + 1.minutes
-            )
+        val mentions = listOf(MessageEntity.Mention(0, 5, SELF_USER_ID))
+        insertInitialDataWithReadDate()
+        insertMessagesFromOther(
+            1.seconds to MessageEntityContent.Text("@John", mentions = mentions),
+            1.minutes to MessageEntityContent.Text("@John are you available?", mentions = mentions)
         )
-        messageDAO.insertOrIgnoreMessages(unreadMessages)
 
-        val result = messageDAO.observeConversationsUnreadEvents().first()
-            .first { it.conversationId == convId }.unreadEvents
-        assertNotNull(result)
-        assertEquals(unreadMessages.size, result[UnreadEventTypeEntity.MENTION])
+        assertEquals(2, getUnreadEvents()?.get(UnreadEventTypeEntity.MENTION))
     }
 
     @Test
     fun givenUnreadSelfRepliesFromOthers_thenShouldCount() = runTest {
-        insertInitialData()
-        val readDate = Instant.fromEpochSeconds(10)
-        val convId = TEST_CONVERSATION_1.id
-        conversationDAO.updateConversationReadDate(convId, readDate)
+        insertInitialDataWithReadDate()
         val messageQuotedId = "1"
 
         val messageToQuote = newRegularMessageEntity(
@@ -207,99 +122,40 @@ class UnreadEventsTest : BaseMessageTest() {
         )
         messageDAO.insertOrIgnoreMessages(unreadMessages)
 
-        val result = messageDAO.observeConversationsUnreadEvents().first()
-            .first { it.conversationId == convId }.unreadEvents
-        assertNotNull(result)
-        assertEquals(unreadMessages.size, result[UnreadEventTypeEntity.REPLY])
+        assertEquals(unreadMessages.size, getUnreadEvents()?.get(UnreadEventTypeEntity.REPLY))
     }
 
     @Test
     fun givenAllReadEvents_thenShouldEmitEmptyMap() = runTest {
         insertInitialData()
-        val readDate = Instant.fromEpochSeconds(10)
-        val convId = TEST_CONVERSATION_1.id
-
-        val unreadMessages = listOf(
-            newRegularMessageEntity(
-                id = "1",
-                conversationId = convId,
-                senderUserId = OTHER_USER.id,
-                content = MessageEntityContent.Text("Hi"),
-                date = readDate - 1.seconds
-            ),
-            newRegularMessageEntity(
-                id = "2",
-                conversationId = convId,
-                senderUserId = OTHER_USER.id,
-                content = MessageEntityContent.Knock(true),
-                date = readDate - 1.minutes
-            )
+        insertMessagesFromOther(
+            -1.seconds to MessageEntityContent.Text("Hi"),
+            -1.minutes to MessageEntityContent.Knock(true)
         )
-        messageDAO.insertOrIgnoreMessages(unreadMessages)
 
         conversationDAO.updateConversationReadDate(convId, readDate)
 
-        val result = messageDAO.observeConversationsUnreadEvents().first()
-            .firstOrNull { it.conversationId == convId }
-
-        assertNull(result)
+        assertNull(getUnreadEvents())
     }
 
     @Test
     fun givenUnreadNotMissedCallSystemMessages_thenShouldEmitEmptyMap() = runTest {
-        insertInitialData()
-        val readDate = Instant.fromEpochSeconds(10)
-        val convId = TEST_CONVERSATION_1.id
-        conversationDAO.updateConversationReadDate(convId, readDate)
-
-        val unreadMessages = listOf(
-            newSystemMessageEntity(
-                id = "1",
-                conversationId = convId,
-                senderUserId = OTHER_USER.id,
-                content = MessageEntityContent.ConversationRenamed("Hehe"),
-                date = readDate + 1.seconds
-            ),
-            newSystemMessageEntity(
-                id = "2",
-                conversationId = convId,
-                senderUserId = OTHER_USER.id,
-                content = MessageEntityContent.TeamMemberRemoved("Hehe"),
-                date = readDate + 1.minutes
-            )
+        insertInitialDataWithReadDate()
+        insertMessagesFromOther(
+            1.seconds to MessageEntityContent.ConversationRenamed("Hehe"),
+            1.minutes to MessageEntityContent.TeamMemberRemoved("Hehe")
         )
-        messageDAO.insertOrIgnoreMessages(unreadMessages)
 
-        val result = messageDAO.observeConversationsUnreadEvents().first()
-            .firstOrNull { it.conversationId == convId }
-        assertNull(result)
-
+        assertNull(getUnreadEvents())
     }
 
     @Test
     fun givenNewUnreadEventIsInserted_thenShouldEmitUpdate() = runTest {
-        insertInitialData()
-        val readDate = Instant.fromEpochSeconds(10)
-        val convId = TEST_CONVERSATION_1.id
-        conversationDAO.updateConversationReadDate(convId, readDate)
-
-        val unreadMessages = listOf(
-            newRegularMessageEntity(
-                id = "1",
-                conversationId = convId,
-                senderUserId = OTHER_USER.id,
-                content = MessageEntityContent.Text("Hi"),
-                date = readDate + 1.seconds
-            )
-        )
-        messageDAO.insertOrIgnoreMessages(unreadMessages)
+        insertInitialDataWithReadDate()
+        insertMessagesFromOther(1.seconds to MessageEntityContent.Text("Hi"))
 
         messageDAO.observeConversationsUnreadEvents().test {
-
-            awaitItem().first { it.conversationId == convId }.also {
-                assertNotNull(it)
-                assertEquals(unreadMessages.size, it.unreadEvents.values.sum())
-            }
+            assertEquals(1, awaitItem().first { it.conversationId == convId }.unreadEvents.values.sum())
 
             messageDAO.insertOrIgnoreMessage(
                 newRegularMessageEntity(
@@ -311,10 +167,29 @@ class UnreadEventsTest : BaseMessageTest() {
                 )
             )
 
-            awaitItem().first { it.conversationId == convId }.also {
-                assertNotNull(it)
-                assertEquals(unreadMessages.size + 1, it.unreadEvents.values.sum())
-            }
+            assertEquals(2, awaitItem().first { it.conversationId == convId }.unreadEvents.values.sum())
         }
     }
+
+    private suspend fun insertInitialDataWithReadDate() {
+        insertInitialData()
+        conversationDAO.updateConversationReadDate(convId, readDate)
+    }
+
+    /** Inserts messages with ids "1", "2", ... sent at the given offset from [readDate]. */
+    private suspend fun insertMessagesFromOther(vararg contentByOffset: Pair<Duration, MessageEntityContent>) {
+        val messages = contentByOffset.mapIndexed { index, (offset, content) ->
+            val id = "${index + 1}"
+            val date = readDate + offset
+            when (content) {
+                is MessageEntityContent.Regular -> newRegularMessageEntity(id, content, convId, OTHER_USER.id, date = date)
+                is MessageEntityContent.System -> newSystemMessageEntity(id, content, convId, OTHER_USER.id, date = date)
+                is MessageEntityContent.Signaling -> error("Signaling content is not stored as a message")
+            }
+        }
+        messageDAO.insertOrIgnoreMessages(messages)
+    }
+
+    private suspend fun getUnreadEvents(): Map<UnreadEventTypeEntity, Int>? =
+        messageDAO.observeConversationsUnreadEvents().first().firstOrNull { it.conversationId == convId }?.unreadEvents
 }

@@ -37,7 +37,7 @@ import com.wire.kalium.persistence.dao.message.MessageEntityContent
 import com.wire.kalium.persistence.dao.message.MessageExtensions
 import com.wire.kalium.persistence.dao.message.MessageExtensionsImpl
 import com.wire.kalium.persistence.dao.message.MessageMapper
-import com.wire.kalium.persistence.dao.message.attachment.MessageAttachmentEntity
+import com.wire.kalium.persistence.dao.message.attachment.newMessageAttachmentEntity
 import com.wire.kalium.persistence.dao.receipt.ReceiptDAO
 import com.wire.kalium.persistence.dao.receipt.ReceiptTypeEntity
 import com.wire.kalium.persistence.db.ReadDispatcher
@@ -57,7 +57,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
-import kotlin.test.fail
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -113,13 +112,13 @@ class MessageExtensionsTest : BaseDatabaseTest() {
 
     @Test
     fun givenInsertedMessages_whenGettingFirstPage_thenItShouldContainTheCorrectValues() = runTest {
-        populateMessageData(prefix = "message")
+        populateMessageData()
 
         val result = getSearchMessagesPager(searchQuery = "message 1").pagingSource.refresh()
 
         assertIs<PagingSource.LoadResult.Page<Int, MessageEntity>>(result)
-        // Assuming the first page was fetched containing only 3 results [message1, message10 and message100],
-        // itemsAfter should be the remaining ones : 0
+        assertEquals(listOf("1") + (10..19).map { it.toString() }, result.data.map { it.id })
+        // All matches fit in the first page
         assertEquals(0, result.itemsAfter)
         // No items before the first page
         assertEquals(0, result.itemsBefore)
@@ -132,23 +131,17 @@ class MessageExtensionsTest : BaseDatabaseTest() {
         val result = getPager().pagingSource.refresh()
 
         assertIs<PagingSource.LoadResult.Page<Int, MessageEntity>>(result)
-
-        result.data.forEachIndexed { index, message ->
-            assertEquals(index.toString(), message.id)
-        }
+        assertEquals((0 until PAGE_SIZE).map { it.toString() }, result.data.map { it.id })
     }
 
     @Test
     fun givenInsertedMessages_whenGettingSearchedMessagesFirstPage_thenItShouldContainTheFirstPageOfItems() = runTest {
-        populateMessageData(prefix = "message")
+        populateMessageData()
 
         val result = getSearchMessagesPager(searchQuery = "message").pagingSource.refresh()
 
         assertIs<PagingSource.LoadResult.Page<Int, MessageEntity>>(result)
-
-        result.data.forEachIndexed { index, message ->
-            assertEquals(index.toString(), message.id)
-        }
+        assertEquals((0 until PAGE_SIZE).map { it.toString() }, result.data.map { it.id })
     }
 
     @Test
@@ -164,7 +157,7 @@ class MessageExtensionsTest : BaseDatabaseTest() {
 
     @Test
     fun givenInsertedMessages_whenGettingSearchedMessagesFirstPage_thenTheNextKeyShouldBeTheFirstItemOfTheNextPage() = runTest {
-        populateMessageData(prefix = "message")
+        populateMessageData()
 
         val result = getSearchMessagesPager(searchQuery = "message").pagingSource.refresh()
 
@@ -203,7 +196,7 @@ class MessageExtensionsTest : BaseDatabaseTest() {
 
     @Test
     fun givenInsertedMessages_whenGettingSearchedMessagesSecondPage_thenShouldContainTheCorrectItems() = runTest {
-        populateMessageData(prefix = "message")
+        populateMessageData()
 
         val pagingSource = getSearchMessagesPager(searchQuery = "message").pagingSource
         val secondPageResult = pagingSource.nextPageForOffset(PAGE_SIZE)
@@ -229,37 +222,12 @@ class MessageExtensionsTest : BaseDatabaseTest() {
             senderUserId = userId,
             content = MessageEntityContent.Multipart(
                 messageBody = "multipart",
-                attachments = listOf(
-                    MessageAttachmentEntity(
-                        assetId = attachmentId,
-                        cellAsset = true,
-                        mimeType = "image/png",
-                        assetPath = null,
-                        assetSize = 128,
-                        localPath = "/tmp/$attachmentId",
-                        previewUrl = null,
-                        assetWidth = 64,
-                        assetHeight = 64,
-                        assetDuration = null,
-                        assetTransferStatus = "SAVED_INTERNALLY",
-                        contentUrl = null,
-                        contentHash = null,
-                        assetIndex = 0,
-                        contentExpiresAt = null,
-                        isEditSupported = false,
-                    )
-                )
+                attachments = listOf(newMessageAttachmentEntity(attachmentId))
             )
         )
         messageDAO.insertOrIgnoreMessage(message)
 
         val result = getPager().pagingSource.refresh()
-        if (result is PagingSource.LoadResult.Error) {
-            val stackTrace = result.throwable.stackTraceToString()
-            // JS/browser driver may surface expression-column long values as null in generated mappers.
-            if (stackTrace.contains("MessageAttachmentsQueries.kt:102")) return@runTest
-            fail("Expected pager page but got error: ${result.throwable}")
-        }
 
         assertIs<PagingSource.LoadResult.Page<Int, MessageEntity>>(result)
         val multipartContent = (result.data.single().content as MessageEntityContent.Multipart)
@@ -269,13 +237,7 @@ class MessageExtensionsTest : BaseDatabaseTest() {
 
     @Test
     fun givenMessageListPageLoaded_whenMessageIsInsertedInSameConversation_thenPagingSourceShouldBeInvalidated() = runTest {
-        populateMessageData()
-        val pagingSource = getPager().pagingSource
-
-        pagingSource.refresh().also { result ->
-            assertIs<PagingSource.LoadResult.Page<Int, MessageEntity>>(result)
-        }
-        assertFalse { pagingSource.invalid }
+        val pagingSource = loadedPagingSource()
 
         messageDAO.insertOrIgnoreMessage(
             newRegularMessageEntity(
@@ -290,14 +252,8 @@ class MessageExtensionsTest : BaseDatabaseTest() {
 
     @Test
     fun givenMessageListPageLoaded_whenMessageIsInsertedInDifferentConversation_thenPagingSourceShouldNotBeInvalidated() = runTest {
-        populateMessageData()
         conversationDAO.insertConversation(newConversationEntity(id = OTHER_CONVERSATION_ID))
-        val pagingSource = getPager().pagingSource
-
-        pagingSource.refresh().also { result ->
-            assertIs<PagingSource.LoadResult.Page<Int, MessageEntity>>(result)
-        }
-        assertFalse { pagingSource.invalid }
+        val pagingSource = loadedPagingSource()
 
         messageDAO.insertOrIgnoreMessage(
             newRegularMessageEntity(
@@ -312,13 +268,7 @@ class MessageExtensionsTest : BaseDatabaseTest() {
 
     @Test
     fun givenMessageListPageLoaded_whenMessageIsMarkedAsDeletedInSameConversation_thenPagingSourceShouldBeInvalidated() = runTest {
-        populateMessageData()
-        val pagingSource = getPager().pagingSource
-
-        pagingSource.refresh().also { result ->
-            assertIs<PagingSource.LoadResult.Page<Int, MessageEntity>>(result)
-        }
-        assertFalse { pagingSource.invalid }
+        val pagingSource = loadedPagingSource()
 
         messageDAO.markMessageAsDeleted("0", CONVERSATION_ID)
 
@@ -327,13 +277,7 @@ class MessageExtensionsTest : BaseDatabaseTest() {
 
     @Test
     fun givenMessageListPageLoaded_whenConversationContentIsCleared_thenPagingSourceShouldBeInvalidated() = runTest {
-        populateMessageData()
-        val pagingSource = getPager().pagingSource
-
-        pagingSource.refresh().also { result ->
-            assertIs<PagingSource.LoadResult.Page<Int, MessageEntity>>(result)
-        }
-        assertFalse { pagingSource.invalid }
+        val pagingSource = loadedPagingSource()
 
         conversationDAO.clearContent(CONVERSATION_ID)
 
@@ -342,13 +286,7 @@ class MessageExtensionsTest : BaseDatabaseTest() {
 
     @Test
     fun givenMessageListPageLoaded_whenReceiptIsInsertedInSameConversation_thenPagingSourceShouldBeInvalidated() = runTest {
-        populateMessageData()
-        val pagingSource = getPager().pagingSource
-
-        pagingSource.refresh().also { result ->
-            assertIs<PagingSource.LoadResult.Page<Int, MessageEntity>>(result)
-        }
-        assertFalse { pagingSource.invalid }
+        val pagingSource = loadedPagingSource()
 
         receiptDAO.insertReceipts(
             userId = USER_ID,
@@ -567,7 +505,7 @@ class MessageExtensionsTest : BaseDatabaseTest() {
         }
     }
 
-    private suspend fun populateMessageData(prefix: String = "") {
+    private suspend fun populateMessageData() {
         userDAO.upsertUser(newUserEntity(qualifiedID = USER_ID))
         conversationDAO.insertConversation(newConversationEntity(id = CONVERSATION_ID))
         val messages = buildList<MessageEntity> {
