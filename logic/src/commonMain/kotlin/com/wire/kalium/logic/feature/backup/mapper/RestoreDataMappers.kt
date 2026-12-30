@@ -18,6 +18,7 @@
 package com.wire.kalium.logic.feature.backup.mapper
 
 import com.wire.backup.data.BackupConversation
+import com.wire.backup.data.BackupConversationType
 import com.wire.backup.data.BackupMessage
 import com.wire.backup.data.BackupMessageContent
 import com.wire.backup.data.BackupQualifiedId
@@ -26,6 +27,7 @@ import com.wire.kalium.common.logger.kaliumLogger
 import com.wire.kalium.logic.data.conversation.ClientId
 import com.wire.kalium.logic.data.conversation.Conversation
 import com.wire.kalium.logic.data.conversation.MutedConversationStatus
+import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.id.QualifiedID
 import com.wire.kalium.logic.data.message.AssetContent
 import com.wire.kalium.logic.data.message.Message
@@ -77,10 +79,12 @@ internal fun BackupConversation.toConversation(): Conversation? = id.toQualified
     Conversation(
         id = qualifiedId,
         name = name,
-        type = if (name.isBlank()) {
-            Conversation.Type.OneOnOne
-        } else {
-            Conversation.Type.Group.Regular
+        type = when (type) {
+            BackupConversationType.ONE_ON_ONE -> Conversation.Type.OneOnOne
+            BackupConversationType.GROUP -> Conversation.Type.Group.Regular
+            BackupConversationType.CHANNEL -> Conversation.Type.Group.Channel
+            // Older backups don't say. Guess from the name, which misreads an unnamed group as a 1:1.
+            null -> if (name.isBlank()) Conversation.Type.OneOnOne else Conversation.Type.Group.Regular
         },
         teamId = null,
         protocol = Conversation.ProtocolInfo.Proteus,
@@ -102,6 +106,14 @@ internal fun BackupConversation.toConversation(): Conversation? = id.toQualified
         proteusVerificationStatus = Conversation.VerificationStatus.NOT_VERIFIED,
         legalHoldStatus = Conversation.LegalHoldStatus.UNKNOWN,
     )
+}
+
+/** The participant saved for a 1:1, if the backup has one. */
+internal fun BackupConversation.oneOnOnePeerOrNull(): Pair<ConversationId, UserId>? {
+    if (type != BackupConversationType.ONE_ON_ONE) return null
+    val conversationId = id.toQualifiedIdOrNull("restore.conversation")
+    val peerId = oneOnOnePeerId?.toQualifiedIdOrNull("restore.conversation.oneOnOnePeerId")
+    return if (conversationId != null && peerId != null) conversationId to peerId else null
 }
 
 internal fun BackupMessage.toMessage(selfUserId: UserId): Message.Standalone? =

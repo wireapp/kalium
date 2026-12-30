@@ -33,6 +33,7 @@ import com.wire.kalium.logic.data.message.mention.MessageMention
 import com.wire.kalium.logic.data.message.reaction.MessageReactionWithUsers
 import com.wire.kalium.logic.data.message.reaction.MessageReactions
 import com.wire.kalium.logic.data.user.OtherUser
+import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.data.user.UserRepository
 import com.wire.kalium.logic.feature.backup.provider.MPBackupExporterProviderImpl
 import com.wire.kalium.logic.feature.backup.provider.MPBackupImporterProviderImpl
@@ -139,6 +140,36 @@ class MPBackupRealCompressionIntegrationTest {
     }
 
     @Test
+    fun givenUnnamedOneOnOneAndGroup_whenCreatingAndRestoringBackup_thenTypesAndOneOnOnePeerArePreserved() = runTest {
+        val oneOnOne = MockConversation.oneOnOne(id = ConversationId("one-on-one", "domain")).copy(name = null)
+        val group = MockConversation.group(id = ConversationId("group", "domain")).copy(name = null)
+        val peer = UserId("deleted-peer", "domain")
+        val userRepository = mock<UserRepository>()
+        everySuspend { userRepository.getSelfUser() } returns TestUser.SELF.right()
+        val createUseCase = CreateMPBackupUseCaseImpl(
+            backupRepository = BackupRepositoryStub(
+                conversations = listOf(oneOnOne, group),
+                oneOnOnePeers = mapOf(oneOnOne.id to peer),
+            ),
+            userRepository = userRepository,
+            kaliumFileSystem = kaliumFileSystem,
+            fileSystem = fileSystem,
+            exporterProvider = MPBackupExporterProviderImpl(fileSystem),
+            dispatchers = dispatchers,
+        )
+        val created = assertIs<CreateBackupResult.Success>(createUseCase("") {})
+
+        val restored = BackupRepositoryStub()
+        assertIs<RestoreBackupResult.Success>(restoreUseCase(restored, backgroundScope).invoke(created.backupFilePath, "") {})
+
+        assertEquals(
+            mapOf(oneOnOne.id to Conversation.Type.OneOnOne, group.id to Conversation.Type.Group.Regular),
+            restored.insertedConversations.associate { it.id to it.type },
+        )
+        assertEquals(mapOf(oneOnOne.id to peer), restored.insertedOneOnOnePeers)
+    }
+
+    @Test
     fun givenMalformedMentions_whenCreatingAndRestoringEncryptedBackup_thenHistoryIsPreserved() = runTest {
         assertMalformedMentionsRoundTrip("test_password", backgroundScope)
     }
@@ -226,10 +257,12 @@ class MPBackupRealCompressionIntegrationTest {
         private val conversations: List<Conversation> = emptyList(),
         private val messages: List<Message.Standalone> = emptyList(),
         private val reactions: List<MessageReactions> = emptyList(),
+        private val oneOnOnePeers: Map<ConversationId, UserId> = emptyMap(),
         private val messagesPerPage: Int = 1000,
     ) : BackupRepository {
         val insertedUsers = mutableListOf<OtherUser>()
         val insertedConversations = mutableListOf<Conversation>()
+        val insertedOneOnOnePeers = mutableMapOf<ConversationId, UserId>()
         val insertedMessages = mutableListOf<Message.Standalone>()
         val insertedReactions = mutableListOf<MessageReactions>()
 
@@ -249,6 +282,13 @@ class MPBackupRealCompressionIntegrationTest {
 
         override suspend fun insertConversations(conversations: List<Conversation>): Either<CoreFailure, Unit> {
             insertedConversations += conversations
+            return Unit.right()
+        }
+
+        override suspend fun getOneOnOnePeers(): Map<ConversationId, UserId> = oneOnOnePeers
+
+        override suspend fun insertOneOnOnePeers(peers: Map<ConversationId, UserId>): Either<CoreFailure, Unit> {
+            insertedOneOnOnePeers += peers
             return Unit.right()
         }
 

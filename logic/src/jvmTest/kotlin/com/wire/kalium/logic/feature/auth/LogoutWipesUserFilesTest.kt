@@ -51,6 +51,7 @@ import com.wire.kalium.logic.data.user.ConnectionState
 import com.wire.kalium.logic.data.user.OtherUser
 import com.wire.kalium.logic.data.user.SelfUser
 import com.wire.kalium.logic.data.user.UserAvailabilityStatus
+import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.data.user.UserRepository
 import com.wire.kalium.logic.data.user.type.UserType
 import com.wire.kalium.logic.data.user.type.UserTypeInfo
@@ -323,6 +324,8 @@ class LogoutWipesUserFilesTest {
         override suspend fun getReactions(pageSize: Int): Flow<PagedData<MessageReactions>> = flowOf(PagedData(emptyList(), 1))
         override suspend fun insertUsers(users: List<OtherUser>): Either<CoreFailure, Unit> = Unit.right()
         override suspend fun insertConversations(conversations: List<Conversation>): Either<CoreFailure, Unit> = Unit.right()
+        override suspend fun getOneOnOnePeers(): Map<ConversationId, UserId> = emptyMap()
+        override suspend fun insertOneOnOnePeers(peers: Map<ConversationId, UserId>): Either<CoreFailure, Unit> = Unit.right()
         override suspend fun insertMessages(
             messages: List<Message.Standalone>,
             conversationsWithReadDate: Set<ConversationId>,

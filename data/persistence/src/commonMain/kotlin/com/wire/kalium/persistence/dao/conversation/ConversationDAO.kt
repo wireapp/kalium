@@ -58,6 +58,12 @@ interface ConversationDAO {
     suspend fun insertConversations(conversationEntities: List<ConversationEntity>)
     suspend fun insertIncompleteConversationsOrBumpLastModified(datesByConversation: Map<QualifiedIDEntity, Instant>)
     suspend fun insertOrUpdateLastModified(conversationEntities: List<ConversationEntity>)
+
+    /** The other participant of each 1:1: its member other than [selfId], or the user whose active 1:1 it is. */
+    suspend fun getOneOnOnePeers(selfId: UserIDEntity): Map<QualifiedIDEntity, UserIDEntity>
+
+    /** Adds each peer as a member of its 1:1, unless the conversation is not a 1:1 or already has another participant. */
+    suspend fun insertOneOnOnePeers(peers: Map<QualifiedIDEntity, UserIDEntity>, selfId: UserIDEntity)
     suspend fun updateConversation(conversationEntity: ConversationEntity)
     suspend fun updateConversationGroupState(groupState: ConversationEntity.GroupState, groupId: String)
     suspend fun updateConversationGroupStateByConversationId(

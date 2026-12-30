@@ -35,6 +35,7 @@ import com.wire.kalium.persistence.PendingActionsQueries
 import com.wire.kalium.persistence.UnreadEventsQueries
 import com.wire.kalium.persistence.dao.QualifiedIDEntity
 import com.wire.kalium.persistence.dao.UserIDEntity
+import com.wire.kalium.persistence.dao.member.MemberEntity
 import com.wire.kalium.persistence.dao.pendingaction.PendingActionType
 import com.wire.kalium.persistence.db.ReadDispatcher
 import com.wire.kalium.persistence.db.WriteDispatcher
@@ -189,6 +190,22 @@ internal class ConversationDAOImpl internal constructor(
             }
         }
     }
+
+    override suspend fun getOneOnOnePeers(selfId: UserIDEntity): Map<QualifiedIDEntity, UserIDEntity> =
+        withContext(readDispatcher.value) {
+            conversationQueries.selectOneOnOnePeers(selfId).awaitAsList().associate { it.conversation_id to it.peer_id }
+        }
+
+    override suspend fun insertOneOnOnePeers(peers: Map<QualifiedIDEntity, UserIDEntity>, selfId: UserIDEntity) =
+        withContext(writeDispatcher.value) {
+            conversationQueries.transaction {
+                peers.forEach { (conversationId, peerId) ->
+                    if (conversationQueries.canAddOneOnOnePeer(conversationId, peerId, selfId).awaitAsOne()) {
+                        memberQueries.insertMember(peerId, conversationId, MemberEntity.Role.Member)
+                    }
+                }
+            }
+        }
 
     override suspend fun insertOrUpdateLastModified(conversationEntities: List<ConversationEntity>) = withContext(writeDispatcher.value) {
         conversationQueries.transaction {
