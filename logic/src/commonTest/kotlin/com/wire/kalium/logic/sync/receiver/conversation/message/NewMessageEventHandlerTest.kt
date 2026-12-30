@@ -473,7 +473,7 @@ class NewMessageEventHandlerTest {
     }
 
     @Test
-    fun givenMLSEventFailsWithWrongEpoch_whenHandling_shouldCallWrongEpochHandler() = runTest {
+    fun givenMLSEventFailsWithWrongEpoch_whenHandling_shouldQueueRejoinInsteadOfRejoiningInsideTheBatch() = runTest {
         val (arrangement, newMessageEventHandler) = Arrangement()
             .withMLSUnpackerReturning(Either.Left(MLSFailure.WrongEpoch))
             .withVerifyEpoch(Either.Right(Unit))
@@ -484,13 +484,54 @@ class NewMessageEventHandlerTest {
         newMessageEventHandler.handleNewMLSMessage(arrangement.transactionContext, newMessageEvent, TestEvent.liveDeliveryInfo)
 
         coVerify {
+            arrangement.rejoinQueue.request(eq(newMessageEvent.conversationId), eq(newMessageEvent.messageInstant))
+        }.wasInvoked(exactly = once)
+        coVerify {
+            arrangement.staleEpochVerifier.verifyEpoch(any(), any(), any(), any())
+        }.wasNotInvoked()
+    }
+
+    @Test
+    fun givenMLSEventFailsWithConversationNotFound_whenHandling_shouldQueueRejoinWithoutDecryptionError() = runTest {
+        val (arrangement, newMessageEventHandler) = Arrangement()
+            .withMLSUnpackerReturning(Either.Left(MLSFailure.ConversationNotFound))
+            .arrange()
+
+        val newMessageEvent = TestEvent.newMLSMessageEvent(DateTimeUtil.currentInstant())
+
+        newMessageEventHandler.handleNewMLSMessage(arrangement.transactionContext, newMessageEvent, TestEvent.liveDeliveryInfo)
+
+        coVerify {
+            arrangement.rejoinQueue.request(eq(newMessageEvent.conversationId), eq(newMessageEvent.messageInstant))
+        }.wasInvoked(exactly = once)
+        coVerify {
+            arrangement.applicationMessageHandler.handleDecryptionError(any(), any(), any(), any(), any(), any())
+        }.wasNotInvoked()
+    }
+
+    @Test
+    fun givenSubconversationMLSEventFailsWithWrongEpoch_whenHandling_shouldStillVerifyEpochInline() = runTest {
+        val (arrangement, newMessageEventHandler) = Arrangement()
+            .withMLSUnpackerReturning(Either.Left(MLSFailure.WrongEpoch))
+            .withVerifyEpoch(Either.Right(Unit))
+            .arrange()
+
+        val newMessageEvent = TestEvent.newMLSMessageEvent(
+            dateTime = DateTimeUtil.currentInstant(),
+            subConversationId = SubconversationId("subconversation-id")
+        )
+
+        newMessageEventHandler.handleNewMLSMessage(arrangement.transactionContext, newMessageEvent, TestEvent.liveDeliveryInfo)
+
+        coVerify {
             arrangement.staleEpochVerifier.verifyEpoch(
                 any(),
                 eq(newMessageEvent.conversationId),
-                any(),
+                eq(newMessageEvent.subconversationId),
                 eq(newMessageEvent.messageInstant)
             )
         }.wasInvoked(exactly = once)
+        coVerify { arrangement.rejoinQueue.request(any(), any()) }.wasNotInvoked()
     }
 
     @Test
@@ -546,6 +587,11 @@ class NewMessageEventHandlerTest {
         val confirmationDeliveryHandler = mock(ConfirmationDeliveryHandler::class)
         val legalHoldHandler = mock(LegalHoldHandler::class)
         val resetMlsConversation = mock(ResetMLSConversationUseCase::class)
+        val rejoinQueue = mock(MLSRejoinQueue::class)
+
+        init {
+            runBlocking { coEvery { rejoinQueue.request(any(), any()) }.returns(Unit) }
+        }
 
         private val newMessageEventHandler: NewMessageEventHandler = NewMessageEventHandlerImpl(
             proteusMessageUnpacker,
@@ -564,6 +610,7 @@ class NewMessageEventHandlerTest {
             SELF_USER_ID,
             staleEpochVerifier,
             resetMlsConversation,
+            rejoinQueue,
         )
 
         suspend fun withProteusUnpackerReturning(result: Either<CoreFailure, MessageUnpackResult.ApplicationMessage>) = apply {

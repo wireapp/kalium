@@ -18,6 +18,9 @@
 
 package com.wire.kalium.logic.sync.receiver
 
+import com.wire.kalium.logic.feature.keypackage.KeyPackageManager
+import dev.mokkery.MockMode
+import dev.mokkery.mock as mokkeryMock
 import com.wire.kalium.common.error.StorageFailure
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.logic.configuration.FileSharingStatus
@@ -403,7 +406,12 @@ class FeatureConfigEventReceiverTest {
                 GuestRoomConfigHandler(userConfigRepository, kaliumConfigs),
                 FileSharingConfigHandler(userConfigRepository),
                 MLSConfigHandler(userConfigRepository, updateSupportedProtocolsAndResolveOneOnOnes, cryptoTransactionProvider),
-                MLSMigrationConfigHandler(userConfigRepository, updateSupportedProtocolsAndResolveOneOnOnes, cryptoTransactionProvider),
+                MLSMigrationConfigHandler(
+                    userConfigRepository,
+                    updateSupportedProtocolsAndResolveOneOnOnes,
+                    cryptoTransactionProvider,
+                    lazy { mokkeryMock<KeyPackageManager>(mode = MockMode.autoUnit) }
+                ),
                 ClassifiedDomainsConfigHandler(userConfigRepository),
                 ConferenceCallingConfigHandler(userConfigRepository),
                 SelfDeletingMessagesConfigHandler(userConfigRepository, kaliumConfigs),

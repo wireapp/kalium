@@ -32,8 +32,7 @@ import com.wire.kalium.logic.data.e2ei.CertificateRevocationListRepository
 import com.wire.kalium.logic.data.e2ei.RevocationListChecker
 import com.wire.kalium.logic.data.event.Event
 import com.wire.kalium.logic.data.id.GroupID
-import com.wire.kalium.logic.feature.keypackage.RefillKeyPackagesResult
-import com.wire.kalium.logic.feature.keypackage.RefillKeyPackagesUseCase
+import com.wire.kalium.logic.feature.keypackage.KeyPackageManager
 import com.wire.kalium.logic.framework.TestConversation
 import com.wire.kalium.logic.framework.TestConversationDetails
 import com.wire.kalium.logic.framework.TestUser
@@ -53,9 +52,11 @@ import io.mockative.any
 import io.mockative.coEvery
 import io.mockative.coVerify
 import io.mockative.eq
+import io.mockative.every
 import io.mockative.mock
 import io.mockative.once
 import io.mockative.twice
+import io.mockative.verify
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -106,15 +107,14 @@ class MLSWelcomeEventHandlerTest {
             arrangement.mlsContext.processWelcomeMessage(any())
         }.wasNotInvoked()
 
-        coVerify {
-            arrangement.refillKeyPackagesUseCase.invoke(any())
+        verify {
+            arrangement.keyPackageManager.scheduleRefill()
         }.wasNotInvoked()
     }
 
     @Test
     fun givenProcessingOfWelcomeSucceeds_thenShouldFetchConversationIfUnknown() = runTest {
         val (arrangement, mlsWelcomeEventHandler) = arrange {
-            withRefillKeyPackagesReturning(RefillKeyPackagesResult.Success)
             withMLSClientProcessingOfWelcomeMessageReturnsSuccessfully()
             withFetchConversationIfUnknownSucceeding()
             withUpdateGroupStateReturning(Either.Right(Unit))
@@ -131,7 +131,6 @@ class MLSWelcomeEventHandlerTest {
     @Test
     fun givenProcessingOfWelcomeSucceeds_thenShouldMarkConversationAsEstablished() = runTest {
         val (arrangement, mlsWelcomeEventHandler) = arrange {
-            withRefillKeyPackagesReturning(RefillKeyPackagesResult.Success)
             withMLSClientProcessingOfWelcomeMessageReturnsSuccessfully()
             withFetchConversationIfUnknownSucceeding()
             withUpdateGroupStateReturning(Either.Right(Unit))
@@ -151,7 +150,6 @@ class MLSWelcomeEventHandlerTest {
     @Test
     fun givenProcessingOfWelcomeForOneOnOneSucceeds_thenShouldResolveConversation() = runTest {
         val (arrangement, mlsWelcomeEventHandler) = arrange {
-            withRefillKeyPackagesReturning(RefillKeyPackagesResult.Success)
             withMLSClientProcessingOfWelcomeMessageReturnsSuccessfully()
             withFetchConversationIfUnknownSucceeding()
             withUpdateGroupStateReturning(Either.Right(Unit))
@@ -169,7 +167,6 @@ class MLSWelcomeEventHandlerTest {
     @Test
     fun givenProcessingOfWelcomeForGroupSucceeds_thenShouldNotResolveConversation() = runTest {
         val (arrangement, mlsWelcomeEventHandler) = arrange {
-            withRefillKeyPackagesReturning(RefillKeyPackagesResult.Success)
             withMLSClientProcessingOfWelcomeMessageReturnsSuccessfully()
             withFetchConversationIfUnknownSucceeding()
             withUpdateGroupStateReturning(Either.Right(Unit))
@@ -228,15 +225,14 @@ class MLSWelcomeEventHandlerTest {
 
         mlsWelcomeEventHandler.handle(arrangement.transactionContext, WELCOME_EVENT)
 
-        coVerify {
-            arrangement.refillKeyPackagesUseCase.invoke(any())
+        verify {
+            arrangement.keyPackageManager.scheduleRefill()
         }.wasNotInvoked()
     }
 
     @Test
     fun givenAllSucceeds_whenHandlingEvent_thenShouldAttemptToRefillKeyPackages() = runTest {
         val (arrangement, mlsWelcomeEventHandler) = arrange {
-            withRefillKeyPackagesReturning(RefillKeyPackagesResult.Success)
             withMLSClientProcessingOfWelcomeMessageReturnsSuccessfully()
             withFetchConversationIfUnknownSucceeding()
             withUpdateGroupStateReturning(Either.Right(Unit))
@@ -245,8 +241,8 @@ class MLSWelcomeEventHandlerTest {
 
         mlsWelcomeEventHandler.handle(arrangement.transactionContext, WELCOME_EVENT)
 
-        coVerify {
-            arrangement.refillKeyPackagesUseCase.invoke(any())
+        verify {
+            arrangement.keyPackageManager.scheduleRefill()
         }.wasInvoked(exactly = once)
     }
 
@@ -286,7 +282,6 @@ class MLSWelcomeEventHandlerTest {
             withWipeConversationReturningSuccessfully()
             withUpdateGroupStateReturning(Either.Right(Unit))
             withObserveConversationDetailsByIdReturning(Either.Right(CONVERSATION_GROUP))
-            withRefillKeyPackagesReturning(RefillKeyPackagesResult.Success)
         }
 
         mlsWelcomeEventHandler.handle(arrangement.transactionContext, WELCOME_EVENT).shouldSucceed()
@@ -317,7 +312,6 @@ class MLSWelcomeEventHandlerTest {
                 )
             )
             withMLSConversationExists(true)
-            withRefillKeyPackagesReturning(RefillKeyPackagesResult.Success)
         }
 
         mlsWelcomeEventHandler.handle(arrangement.transactionContext, WELCOME_EVENT).shouldSucceed()
@@ -348,7 +342,6 @@ class MLSWelcomeEventHandlerTest {
                 )
             )
             withJoinExistingMLSConversationReturning(Either.Right(Unit))
-            withRefillKeyPackagesReturning(RefillKeyPackagesResult.Success)
         }
 
         mlsWelcomeEventHandler.handle(arrangement.transactionContext, WELCOME_EVENT).shouldSucceed()
@@ -363,7 +356,7 @@ class MLSWelcomeEventHandlerTest {
         FetchConversationIfUnknownUseCaseArrangement by FetchConversationIfUnknownUseCaseArrangementImpl(),
         CryptoTransactionProviderArrangement by CryptoTransactionProviderArrangementImpl(),
         OneOnOneResolverArrangement by OneOnOneResolverArrangementImpl() {
-        val refillKeyPackagesUseCase = mock(RefillKeyPackagesUseCase::class)
+        val keyPackageManager = mock(KeyPackageManager::class)
         val checkRevocationList = mock(RevocationListChecker::class)
         val certificateRevocationListRepository = mock(CertificateRevocationListRepository::class)
         val joinExistingMLSConversation = mock(JoinExistingMLSConversationUseCase::class)
@@ -423,22 +416,17 @@ class MLSWelcomeEventHandlerTest {
             }.returns(Either.Right(1uL))
         }
 
-        suspend fun withRefillKeyPackagesReturning(result: RefillKeyPackagesResult) = apply {
-            coEvery {
-                refillKeyPackagesUseCase.invoke(any())
-            }.returns(result)
-        }
-
         suspend fun arrange() = run {
+            every { keyPackageManager.scheduleRefill() }.returns(Unit)
             block()
             this@Arrangement to MLSWelcomeEventHandlerImpl(
                 conversationRepository = conversationRepository,
                 oneOnOneResolver = oneOnOneResolver,
-                refillKeyPackages = refillKeyPackagesUseCase,
                 revocationListChecker = checkRevocationList,
                 certificateRevocationListRepository = certificateRevocationListRepository,
                 joinExistingMLSConversation = joinExistingMLSConversation,
-                fetchConversationIfUnknown = fetchConversationIfUnknown
+                fetchConversationIfUnknown = fetchConversationIfUnknown,
+                keyPackageManager = keyPackageManager
             )
         }
     }

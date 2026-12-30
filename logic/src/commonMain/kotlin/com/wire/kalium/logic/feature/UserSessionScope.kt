@@ -260,6 +260,9 @@ import com.wire.kalium.logic.feature.connection.SyncConnectionsUseCaseImpl
 import com.wire.kalium.logic.feature.conversation.ConversationScope
 import com.wire.kalium.logic.feature.conversation.ConversationsRecoveryManager
 import com.wire.kalium.logic.feature.conversation.ConversationsRecoveryManagerImpl
+import com.wire.kalium.logic.feature.conversation.JoinPendingMLSConversationsManager
+import com.wire.kalium.logic.feature.conversation.JoinPendingMLSConversationsManagerImpl
+import com.wire.kalium.logic.feature.conversation.mls.RecoverPendingMLSGroupJoinsUseCaseImpl
 import com.wire.kalium.logic.feature.conversation.MLSConversationsRecoveryManager
 import com.wire.kalium.logic.feature.conversation.MLSConversationsRecoveryManagerImpl
 import com.wire.kalium.logic.feature.conversation.MLSFaultyKeysConversationsRepairUseCaseImpl
@@ -487,6 +490,8 @@ import com.wire.kalium.logic.sync.receiver.conversation.message.ApplicationMessa
 import com.wire.kalium.logic.sync.receiver.conversation.message.ApplicationMessageHandlerImpl
 import com.wire.kalium.logic.sync.receiver.conversation.message.MLSMessageUnpacker
 import com.wire.kalium.logic.sync.receiver.conversation.message.MLSMessageUnpackerImpl
+import com.wire.kalium.logic.sync.receiver.conversation.message.MLSRejoinQueue
+import com.wire.kalium.logic.sync.receiver.conversation.message.MLSRejoinQueueImpl
 import com.wire.kalium.logic.sync.receiver.conversation.message.NewMessageEventHandler
 import com.wire.kalium.logic.sync.receiver.conversation.message.NewMessageEventHandlerImpl
 import com.wire.kalium.logic.sync.receiver.conversation.message.ProteusMessageUnpacker
@@ -750,7 +755,7 @@ public class UserSessionScope internal constructor(
         )
 
     private val keyPackageLimitsProvider: KeyPackageLimitsProvider
-        get() = KeyPackageLimitsProviderImpl(kaliumConfigs)
+        get() = KeyPackageLimitsProviderImpl(kaliumConfigs, userConfigRepository)
 
     private val proteusMigrationRecoveryHandler: ProteusMigrationRecoveryHandler by lazy {
         ProteusMigrationRecoveryHandlerImpl(lazy { logout })
@@ -1373,6 +1378,20 @@ public class UserSessionScope internal constructor(
         )
     }
 
+    private val joinPendingMLSConversationsManager: JoinPendingMLSConversationsManager by lazy {
+        JoinPendingMLSConversationsManagerImpl(
+            incrementalSyncRepository,
+            userConfigRepository,
+            RecoverPendingMLSGroupJoinsUseCaseImpl(
+                transactionProvider = cryptoTransactionProvider,
+                joinExistingMLSConversation = joinExistingMLSConversationUseCase,
+                conversationRepository = conversationRepository,
+                mlsConversationRepository = mlsConversationRepository,
+            ),
+            userScopedLogger
+        )
+    }
+
     private val mlsFaultyKeysConversationsRepairUseCase: MLSFaultyKeysConversationsRepairUseCaseImpl by lazy {
         MLSFaultyKeysConversationsRepairUseCaseImpl(
             selfUserId = userId,
@@ -1401,6 +1420,7 @@ public class UserSessionScope internal constructor(
             userStorage.database,
             eventRepository,
             userScopedLogger,
+            mlsRejoinQueue,
         )
     }
     private val incrementalSyncRecoveryHandler: IncrementalSyncRecoveryHandlerImpl
@@ -1479,8 +1499,7 @@ public class UserSessionScope internal constructor(
         lazy { clientRepository },
         lazy { client.refillKeyPackages },
         lazy { client.mlsKeyPackageCountUseCase },
-        lazy { users.timestampKeyRepository },
-        cryptoTransactionProvider
+        lazy { users.timestampKeyRepository }
     )
 
     internal val keyingMaterialsManager: KeyingMaterialsManager
@@ -1520,6 +1539,7 @@ public class UserSessionScope internal constructor(
             mlsConfigHandler,
             mlsMigrationConfigHandler,
             mlsMigrator,
+            conversationRepository,
         )
 
     internal val mlsMigrationManager: MLSMigrationManager
@@ -1748,7 +1768,12 @@ public class UserSessionScope internal constructor(
             userId,
             staleEpochVerifier,
             resetMlsConversation,
+            mlsRejoinQueue,
         )
+
+    private val mlsRejoinQueue: MLSRejoinQueue by lazy {
+        MLSRejoinQueueImpl(cryptoTransactionProvider, staleEpochVerifier)
+    }
 
     private val newGroupConversationSystemMessagesCreator: NewGroupConversationSystemMessagesCreator
         get() = NewGroupConversationSystemMessagesCreatorImpl(
@@ -1808,11 +1833,11 @@ public class UserSessionScope internal constructor(
         get() = MLSWelcomeEventHandlerImpl(
             conversationRepository = conversationRepository,
             oneOnOneResolver = oneOnOneResolver,
-            refillKeyPackages = client.refillKeyPackages,
             revocationListChecker = checkRevocationList,
             certificateRevocationListRepository = certificateRevocationListRepository,
             joinExistingMLSConversation = joinExistingMLSConversationUseCase,
-            fetchConversationIfUnknown = fetchConversationIfUnknownUseCase
+            fetchConversationIfUnknown = fetchConversationIfUnknownUseCase,
+            keyPackageManager = keyPackageManager
         )
 
     private val renamedConversationHandler: RenamedConversationEventHandler
@@ -2017,7 +2042,12 @@ public class UserSessionScope internal constructor(
         get() = MLSConfigHandler(userConfigRepository, updateSupportedProtocolsAndResolveOneOnOnes, cryptoTransactionProvider)
 
     private val mlsMigrationConfigHandler
-        get() = MLSMigrationConfigHandler(userConfigRepository, updateSupportedProtocolsAndResolveOneOnOnes, cryptoTransactionProvider)
+        get() = MLSMigrationConfigHandler(
+            userConfigRepository,
+            updateSupportedProtocolsAndResolveOneOnOnes,
+            cryptoTransactionProvider,
+            lazy { keyPackageManager }
+        )
 
     private val classifiedDomainsConfigHandler
         get() = ClassifiedDomainsConfigHandler(userConfigRepository)
@@ -2750,6 +2780,10 @@ public class UserSessionScope internal constructor(
 
         launch {
             mlsConversationsRecoveryManager.invoke()
+        }
+
+        launch {
+            joinPendingMLSConversationsManager.invoke()
         }
 
         launch {

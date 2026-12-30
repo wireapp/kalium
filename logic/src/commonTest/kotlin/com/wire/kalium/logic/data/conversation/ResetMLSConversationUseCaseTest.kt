@@ -28,6 +28,8 @@ import com.wire.kalium.logic.data.call.EndCallOnMLSResetUseCase
 import com.wire.kalium.logic.data.conversation.mls.MLSAdditionResult
 import com.wire.kalium.logic.feature.backup.UserId
 import com.wire.kalium.logic.featureFlags.KaliumConfigs
+import com.wire.kalium.network.api.authenticated.conversation.ConvProtocol
+import com.wire.kalium.util.ConversationPersistenceApi
 import com.wire.kalium.logic.framework.TestConversation
 import com.wire.kalium.logic.util.arrangement.provider.CryptoTransactionProviderArrangement
 import com.wire.kalium.logic.util.arrangement.provider.CryptoTransactionProviderArrangementImpl
@@ -298,6 +300,73 @@ class ResetMLSConversationUseCaseTest {
         coVerify { arrangement.endCallOnMLSReset(eq(TEST_CONVERSATION_ID)) }.wasInvoked(exactly = 1)
     }
 
+    @Test
+    fun givenLocalEpochUnknownBecauseGroupIsPending_whenUseCaseCalled_thenResetsWithBackendEpoch() = runTest {
+        val (arrangement, useCase) = Arrangement()
+            .withFeatureEnabled()
+            .withLocalEpochFailing(RuntimeException("The conversation with the specified id is pending"))
+            .withRemoteConversation(groupId = TestConversation.GROUP_ID.value, epoch = REMOTE_EPOCH)
+            .arrange()
+
+        val result = useCase(TEST_CONVERSATION_ID)
+
+        assertEquals(ResetMLSConversationResult.Success, result)
+        coVerify {
+            arrangement.conversationRepository.resetMlsConversation(eq(TestConversation.GROUP_ID), eq(REMOTE_EPOCH))
+        }.wasInvoked(exactly = 1)
+    }
+
+    @Test
+    fun givenLocalGroupMissing_whenUseCaseCalled_thenResetsWithBackendEpochInsteadOfStoredOne() = runTest {
+        val (arrangement, useCase) = Arrangement()
+            .withFeatureEnabled()
+            .withLocalEpochFailing(RuntimeException("Conversation not found"))
+            .withRemoteConversation(groupId = TestConversation.GROUP_ID.value, epoch = REMOTE_EPOCH)
+            .arrange()
+
+        useCase(TEST_CONVERSATION_ID)
+
+        coVerify {
+            arrangement.conversationRepository.resetMlsConversation(eq(TestConversation.GROUP_ID), eq(REMOTE_EPOCH))
+        }.wasInvoked(exactly = 1)
+    }
+
+    @Test
+    fun givenLocalEpochUnknownAndBackendAlreadyMovedToNewGroup_whenUseCaseCalled_thenResetIsSkippedAndConversationSynced() = runTest {
+        val (arrangement, useCase) = Arrangement()
+            .withFeatureEnabled()
+            .withLocalEpochFailing(RuntimeException("The conversation with the specified id is pending"))
+            .withRemoteConversation(groupId = "newGroupId", epoch = REMOTE_EPOCH)
+            .arrange()
+
+        val result = useCase(TEST_CONVERSATION_ID)
+
+        assertEquals(ResetMLSConversationResult.Success, result)
+        coVerify {
+            arrangement.conversationRepository.resetMlsConversation(any(), any())
+        }.wasNotInvoked()
+        coVerify {
+            arrangement.fetchConversationUseCase(any(), any(), reason = eq(ConversationSyncReason.ConversationReset))
+        }.wasInvoked(exactly = 1)
+    }
+
+    @Test
+    @OptIn(ConversationPersistenceApi::class)
+    fun givenLocalEpochKnown_whenUseCaseCalled_thenResetsWithLocalEpochWithoutAskingTheBackend() = runTest {
+        val (arrangement, useCase) = Arrangement()
+            .withFeatureEnabled()
+            .arrange()
+
+        useCase(TEST_CONVERSATION_ID)
+
+        coVerify {
+            arrangement.conversationRepository.resetMlsConversation(eq(TestConversation.GROUP_ID), eq(15UL))
+        }.wasInvoked(exactly = 1)
+        coVerify {
+            arrangement.conversationRepository.fetchConversation(any())
+        }.wasNotInvoked()
+    }
+
     private class Arrangement : CryptoTransactionProviderArrangement by CryptoTransactionProviderArrangementImpl() {
 
         private val TEST_USER_ID = UserId("testUser", "domain")
@@ -309,6 +378,22 @@ class ResetMLSConversationUseCaseTest {
         val mlsConversationRepository = mock(MLSConversationRepository::class)
         val fetchConversationUseCase = mock(FetchConversationUseCase::class)
         var kaliumConfigs = KaliumConfigs(isMlsResetEnabled = true)
+        private var localEpochFailure: Throwable? = null
+
+        fun withLocalEpochFailing(failure: Throwable) = apply {
+            localEpochFailure = failure
+        }
+
+        @OptIn(ConversationPersistenceApi::class)
+        suspend fun withRemoteConversation(groupId: String, epoch: ULong) = apply {
+            coEvery {
+                conversationRepository.fetchConversation(any())
+            } returns TestConversation.CONVERSATION_RESPONSE.copy(
+                protocol = ConvProtocol.MLS,
+                groupId = groupId,
+                epoch = epoch
+            ).right()
+        }
 
         fun withCompileTimeFlagDisabled() = apply {
             kaliumConfigs = kaliumConfigs.copy(isMlsResetEnabled = false)
@@ -359,9 +444,11 @@ class ResetMLSConversationUseCaseTest {
             withTransactionReturning(Either.Right(Unit))
 
 
-            coEvery {
+            localEpochFailure?.let { failure ->
+                coEvery { mlsContext.conversationEpoch(any()) }.throws(failure)
+            } ?: coEvery {
                 mlsContext.conversationEpoch(any())
-            } returns 15UL
+            }.returns(15UL)
 
             coEvery {
                 conversationRepository.getConversationById(any())
@@ -404,5 +491,9 @@ class ResetMLSConversationUseCaseTest {
                 kaliumConfigs = kaliumConfigs,
             )
         }
+    }
+
+    private companion object {
+        const val REMOTE_EPOCH = 42UL
     }
 }

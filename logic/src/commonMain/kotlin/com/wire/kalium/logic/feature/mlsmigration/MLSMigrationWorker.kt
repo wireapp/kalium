@@ -19,12 +19,16 @@ package com.wire.kalium.logic.feature.mlsmigration
 
 import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.logic.configuration.UserConfigRepository
+import com.wire.kalium.logic.data.conversation.Conversation
+import com.wire.kalium.logic.data.conversation.Conversation.ProtocolInfo.MLSCapable.GroupState
+import com.wire.kalium.logic.data.conversation.ConversationRepository
 import com.wire.kalium.logic.data.featureConfig.FeatureConfigRepository
 import com.wire.kalium.logic.feature.featureConfig.handler.MLSConfigHandler
 import com.wire.kalium.logic.feature.featureConfig.handler.MLSMigrationConfigHandler
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.functional.flatMap
 import com.wire.kalium.common.functional.getOrNull
+import com.wire.kalium.common.functional.onFailure
 import com.wire.kalium.common.logger.kaliumLogger
 import io.mockative.Mockable
 
@@ -39,10 +43,12 @@ internal class MLSMigrationWorkerImpl(
     private val mlsConfigHandler: MLSConfigHandler,
     private val mlsMigrationConfigHandler: MLSMigrationConfigHandler,
     private val mlsMigrator: MLSMigrator,
+    private val conversationRepository: ConversationRepository,
 ) : MLSMigrationWorker {
 
     override suspend fun runMigration() =
         syncMigrationConfigurations().flatMap {
+            requestJoinOfGroupsStuckWaitingForWelcome()
             userConfigRepository.getMigrationConfiguration().getOrNull()?.let { configuration ->
                 if (configuration.status.toBoolean() && configuration.hasMigrationStarted()) {
                     kaliumLogger.i("Running proteus to MLS migration")
@@ -69,4 +75,20 @@ internal class MLSMigrationWorkerImpl(
                     } ?: Either.Right(Unit)
                 }
         }
+
+    /**
+     * A migration killed after a conversation switched protocol, but before its new MLS group was saved, leaves the
+     * conversation waiting for a Welcome that never comes: this device was the one creating the group, and the
+     * migration skips conversations that are no longer Proteus. Ask for those groups to be joined once sync is live.
+     * A killed migration doesn't count as a successful check, so this runs again on the next start.
+     */
+    private suspend fun requestJoinOfGroupsStuckWaitingForWelcome() {
+        val stuckGroups = conversationRepository.getConversationsByGroupState(GroupState.PENDING_WELCOME_MESSAGE)
+            .getOrNull().orEmpty()
+            .filter { it.type is Conversation.Type.Group && it.protocol is Conversation.ProtocolInfo.MLSCapable }
+        if (stuckGroups.isEmpty()) return
+        kaliumLogger.i("Found ${stuckGroups.size} MLS group(s) waiting for a Welcome, requesting to join them")
+        userConfigRepository.setShouldJoinPendingMLSConversations(true)
+            .onFailure { kaliumLogger.w("Failed to request joining MLS groups waiting for a Welcome: $it") }
+    }
 }

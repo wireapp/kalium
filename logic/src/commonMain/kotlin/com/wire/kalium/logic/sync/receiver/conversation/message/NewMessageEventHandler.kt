@@ -18,6 +18,8 @@
 
 package com.wire.kalium.logic.sync.receiver.conversation.message
 
+import com.wire.kalium.common.error.MLSFailure
+
 import com.wire.kalium.logger.KaliumLogger
 import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.common.error.ProteusFailure
@@ -70,6 +72,7 @@ internal class NewMessageEventHandlerImpl(
     private val selfUserId: UserId,
     private val staleEpochVerifier: StaleEpochVerifier,
     private val resetMLSConversation: ResetMLSConversationUseCase,
+    private val rejoinQueue: MLSRejoinQueue,
 ) : NewMessageEventHandler {
 
     private val logger by lazy { kaliumLogger.withFeatureId(KaliumLogger.Companion.ApplicationFlow.EVENT_RECEIVER) }
@@ -154,6 +157,13 @@ internal class NewMessageEventHandlerImpl(
         var eventLogger = logger.createEventProcessingLogger(event)
         transactionContext.wrapInMLSContext { mlsMessageUnpacker.unpackMlsMessage(it, event) }
             .onFailure {
+                if (event.subconversationId == null && it.needsRejoin()) {
+                    // Rejoin after the batch, in its own transaction. A rejoin enters at the remote epoch,
+                    // so this message can't be decrypted afterwards either way.
+                    rejoinQueue.request(event.conversationId, event.messageInstant)
+                    eventLogger.logFailure(it, "protocol" to "MLS", "mlsOutcome" to "REJOIN_QUEUED")
+                    return@onFailure
+                }
                 when (MLSMessageFailureHandler.handleFailure(it)) {
                     is MLSMessageFailureResolution.Ignore -> {
                         eventLogger.logFailure(it, "protocol" to "MLS", "mlsOutcome" to "IGNORE")
@@ -207,6 +217,9 @@ internal class NewMessageEventHandlerImpl(
                 }
             }
     }
+
+    // Stale (WrongEpoch) or lost (ConversationNotFound, e.g. after a killed migration) group.
+    private fun CoreFailure.needsRejoin() = this is MLSFailure.WrongEpoch || this == MLSFailure.ConversationNotFound
 
     private suspend fun processApplicationMessage(
         transactionContext: CryptoTransactionContext,

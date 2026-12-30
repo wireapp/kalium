@@ -26,10 +26,14 @@ import com.wire.kalium.logic.util.arrangement.repository.UserConfigRepositoryArr
 import com.wire.kalium.logic.util.arrangement.repository.UserConfigRepositoryArrangementImpl
 import com.wire.kalium.logic.util.arrangement.usecase.UpdateSupportedProtocolsAndResolveOneOnOnesArrangement
 import com.wire.kalium.logic.util.arrangement.usecase.UpdateSupportedProtocolsAndResolveOneOnOnesArrangementImpl
+import com.wire.kalium.logic.feature.keypackage.KeyPackageManager
 import io.mockative.any
 import io.mockative.coVerify
 import io.mockative.eq
+import io.mockative.every
+import io.mockative.mock
 import io.mockative.once
+import io.mockative.verify
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.Instant
@@ -111,11 +115,39 @@ class MLSMigrationConfigHandlerTest {
         }.wasNotInvoked()
     }
 
+    @Test
+    fun givenUpcomingOrOngoingMigration_whenHandling_thenScheduleKeyPackageRefill() = runTest {
+        val (arrangement, handler) = arrange {
+            withSetMigrationConfigurationSuccessful()
+        }
+
+        handler.handle(MIGRATION_CONFIG.copy(startTime = Instant.DISTANT_FUTURE), duringSlowSync = true)
+
+        verify { arrangement.keyPackageManager.scheduleRefill() }.wasInvoked(exactly = once)
+    }
+
+    @Test
+    fun givenEndedMigration_whenHandling_thenDoNotScheduleKeyPackageRefill() = runTest {
+        val (arrangement, handler) = arrange {
+            withSetMigrationConfigurationSuccessful()
+        }
+
+        handler.handle(
+            MIGRATION_CONFIG.copy(startTime = Instant.DISTANT_PAST, endTime = Instant.DISTANT_PAST),
+            duringSlowSync = true
+        )
+
+        verify { arrangement.keyPackageManager.scheduleRefill() }.wasNotInvoked()
+    }
+
     private class Arrangement(private val block: suspend Arrangement.() -> Unit) :
         UserConfigRepositoryArrangement by UserConfigRepositoryArrangementImpl(),
         CryptoTransactionProviderArrangement by CryptoTransactionProviderArrangementImpl(),
         UpdateSupportedProtocolsAndResolveOneOnOnesArrangement by UpdateSupportedProtocolsAndResolveOneOnOnesArrangementImpl() {
+        val keyPackageManager = mock(KeyPackageManager::class)
+
         fun arrange() = run {
+            every { keyPackageManager.scheduleRefill() }.returns(Unit)
             runBlocking {
                 withTransactionReturning(Either.Right(Unit))
                 block()
@@ -123,7 +155,8 @@ class MLSMigrationConfigHandlerTest {
             this@Arrangement to MLSMigrationConfigHandler(
                 userConfigRepository = userConfigRepository,
                 updateSupportedProtocolsAndResolveOneOnOnes = updateSupportedProtocolsAndResolveOneOnOnes,
-                transactionProvider = cryptoTransactionProvider
+                transactionProvider = cryptoTransactionProvider,
+                keyPackageManager = lazy { keyPackageManager }
             )
         }
     }

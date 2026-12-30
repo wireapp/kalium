@@ -19,8 +19,10 @@
 package com.wire.kalium.logic.sync.receiver.conversation.message
 
 import com.wire.kalium.common.error.CoreFailure
+import com.wire.kalium.common.error.MLSFailure
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.functional.flatMap
+import com.wire.kalium.common.functional.getOrNull
 import com.wire.kalium.common.functional.map
 import com.wire.kalium.common.logger.kaliumLogger
 import com.wire.kalium.common.logger.logStructuredJson
@@ -30,6 +32,7 @@ import com.wire.kalium.logger.KaliumLogger
 import com.wire.kalium.logic.data.conversation.Conversation
 import com.wire.kalium.logic.data.conversation.ConversationRepository
 import com.wire.kalium.logic.data.conversation.DecryptedMessageBundle
+import com.wire.kalium.logic.data.conversation.isPastEpochDecryptFailure
 import com.wire.kalium.logic.data.conversation.MLSConversationRepository
 import com.wire.kalium.logic.data.conversation.SubconversationRepository
 import com.wire.kalium.logic.data.event.Event
@@ -153,9 +156,32 @@ internal class MLSMessageUnpackerImpl(
                         "protocolInfo" to protocolInfo.toLogMap()
                     )
                 )
-                mlsConversationRepository.decryptMessage(mlsContext, Base64.decode(messageEvent.content), protocolInfo.groupId)
+                decryptConversationMessage(mlsContext, messageEvent, protocolInfo.groupId)
             } else {
                 Either.Left(CoreFailure.NotSupportedByProteus)
             }
         }
+
+    private suspend fun decryptConversationMessage(
+        mlsContext: MlsCoreCryptoContext,
+        messageEvent: Event.Conversation.NewMLSMessage,
+        groupId: GroupID
+    ): Either<CoreFailure, List<DecryptedMessageBundle>> {
+        val message = Base64.decode(messageEvent.content)
+        val result = mlsConversationRepository.decryptMessage(mlsContext, message, groupId)
+        // After a rejoin, CoreCrypto can't decrypt a message from before it: skip it instead of showing a decryption error.
+        val pastEpoch = result is Either.Left && isPastEpochDecryptFailure(result.value, message) {
+            mlsConversationRepository.getLocalGroupEpoch(mlsContext, groupId).getOrNull()
+        }
+        if (!pastEpoch) return result
+        logger.logStructuredJson(
+            KaliumLogLevel.INFO,
+            "Skipping MLS message from a past epoch",
+            mapOf(
+                "conversationId" to messageEvent.conversationId.toLogString(),
+                "groupID" to groupId.toLogString()
+            )
+        )
+        return Either.Left(MLSFailure.MessageEpochTooOld)
+    }
 }

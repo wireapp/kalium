@@ -26,6 +26,7 @@ import com.wire.kalium.logic.data.client.toCrypto
 import com.wire.kalium.logic.data.conversation.ClientId
 import com.wire.kalium.logic.data.id.CurrentClientIdProvider
 import com.wire.kalium.logic.data.keypackage.KeyPackageLimitsProvider
+import com.wire.kalium.logic.data.keypackage.KeyPackagePool
 import com.wire.kalium.logic.data.keypackage.KeyPackageRepository
 import com.wire.kalium.logic.data.mls.CipherSuite
 import com.wire.kalium.logic.feature.keypackage.MLSKeyPackageCountUseCaseTest.Arrangement.Companion.CLIENT_FETCH_ERROR
@@ -153,10 +154,10 @@ class MLSKeyPackageCountUseCaseTest {
             }.returns(result)
         }
 
-        fun withKeyPackageLimitSucceed() = apply {
-            every {
-                keyPackageLimitsProvider.needsRefill(any())
-            }.returns(true)
+        suspend fun withKeyPackageLimitSucceed() = apply {
+            coEvery {
+                keyPackageLimitsProvider.keyPackagePool()
+            }.returns(KeyPackagePool(targetSize = 100))
         }
 
         suspend fun withAvailableKeyPackageCountReturn(result: Either<NetworkFailure, KeyPackageCountDTO>) = apply {

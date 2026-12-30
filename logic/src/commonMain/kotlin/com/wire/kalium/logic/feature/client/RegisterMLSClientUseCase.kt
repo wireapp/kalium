@@ -71,10 +71,18 @@ internal class RegisterMLSClientUseCaseImpl(
                 .flatMap { (publicKey, cipherSuite) ->
                     clientRepository.registerMLSClient(clientId, publicKey, cipherSuite.toModel())
                 }.flatMap {
-                    mlsClient.transaction("uploadNewKeyPackages") { context ->
-                        keyPackageRepository.uploadNewKeyPackages(context, clientId, keyPackageLimitsProvider.refillAmount())
-                    }
-                        .map { RegisterMLSClientResult.Success }
+                    // Nobody could add this client to MLS groups before it had an MLS identity (e.g. conversations
+                    // migrated from Proteus meanwhile), so those can only be joined by external commit.
+                    userConfigRepository.setShouldJoinPendingMLSConversations(true)
+                }.flatMap {
+                    // Commit private keys before publishing their key packages to the backend.
+                    wrapMLSRequest {
+                        mlsClient.transaction("GenerateKeyPackages") { context ->
+                            context.generateKeyPackages(keyPackageLimitsProvider.refillAmount())
+                        }
+                    }.flatMap { keyPackages ->
+                        keyPackageRepository.uploadKeyPackages(clientId, keyPackages)
+                    }.map { RegisterMLSClientResult.Success }
                 }
         }.onFailure {
             kaliumLogger.e("Failed to register MLS client: $it")

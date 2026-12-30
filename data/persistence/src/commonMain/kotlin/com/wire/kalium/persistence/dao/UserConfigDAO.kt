@@ -87,6 +87,8 @@ interface UserConfigDAO {
     suspend fun getWireCellsConfig(): WireCellsConfigEntity?
     suspend fun isMlsFaultyKeysRepairExecuted(): Boolean
     suspend fun setMlsFaultyKeysRepairExecuted(repaired: Boolean)
+    suspend fun setShouldJoinPendingMLSConversations(shouldJoin: Boolean)
+    suspend fun observeShouldJoinPendingMLSConversations(): Flow<Boolean>
 }
 
 @Suppress("TooManyFunctions")
@@ -308,6 +310,13 @@ internal class UserConfigDAOImpl internal constructor(
     override suspend fun observeAppsEnabled(): Flow<Boolean> =
         metadataDAO.valueByKeyFlow(APPS_ENABLED_KEY).map { it?.toBoolean() ?: false }
 
+    override suspend fun setShouldJoinPendingMLSConversations(shouldJoin: Boolean) {
+        metadataDAO.insertValue(shouldJoin.toString(), SHOULD_JOIN_PENDING_MLS_CONVERSATIONS)
+    }
+
+    override suspend fun observeShouldJoinPendingMLSConversations(): Flow<Boolean> =
+        metadataDAO.valueByKeyFlow(SHOULD_JOIN_PENDING_MLS_CONVERSATIONS).map { it?.toBoolean() ?: false }
+
     private companion object {
         private const val DEFAULT_CIPHER_SUITE_KEY = "DEFAULT_CIPHER_SUITE"
         private const val SELF_DELETING_MESSAGES_KEY = "SELF_DELETING_MESSAGES"
@@ -328,5 +337,6 @@ internal class UserConfigDAOImpl internal constructor(
         private const val ASSET_AUDIT_LOG_ENABLED = "asset_audit_log"
         private const val WIRE_CELLS_CONFIG = "wire_cells_config"
         private const val MLS_FAULTY_CONVERSATIONS_REPAIRED = "mls_faulty_conversations_repaired"
+        private const val SHOULD_JOIN_PENDING_MLS_CONVERSATIONS = "should_join_pending_mls_conversations"
     }
 }
