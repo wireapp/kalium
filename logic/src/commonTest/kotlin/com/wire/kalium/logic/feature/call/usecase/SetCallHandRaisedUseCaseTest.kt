@@ -173,6 +173,7 @@ class SetCallHandRaisedUseCaseTest {
         val calls = mock<CallRepository>(MockMode.autoUnit)
         val client = mock<CurrentClientIdProvider>()
         var metadata = CallMetadata(
+            localCallId = "test-call",
             callerId = TestUser.SELF.id, isMuted = false, isCameraOn = false, isCbrEnabled = false,
             conversationName = "Group", conversationType = Conversation.Type.Group.Regular,
             callerName = null, callerTeamName = null, callStatus = CallStatus.ESTABLISHED,

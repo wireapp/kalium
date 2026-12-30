@@ -198,6 +198,7 @@ class CreateAndPersistRecentlyEndedCallMetadataUseCaseTest {
 
         private fun callMetadata(): CallMetadata {
             return CallMetadata(
+                localCallId = "test-call",
                 callerId = CALLER_ID.copy(value = "ownerId"),
                 isMuted = true,
                 isCameraOn = false,

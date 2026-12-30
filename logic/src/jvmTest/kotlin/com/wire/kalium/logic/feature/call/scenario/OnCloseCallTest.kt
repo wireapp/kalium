@@ -471,6 +471,7 @@ class OnCloseCallTest {
         private const val clientId = "clientId"
 
         private val callMetadata = CallMetadata(
+            localCallId = "test-call",
             callerId = TestCall.CALLER_ID,
             isMuted = false,
             isCameraOn = false,

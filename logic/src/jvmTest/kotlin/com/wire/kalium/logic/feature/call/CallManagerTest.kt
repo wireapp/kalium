@@ -345,6 +345,7 @@ internal class CallManagerTest {
             expirationData = null
         )
         private val CALL_METADATA = CallMetadata(
+            localCallId = "test-call",
             callerId = TestCall.CALLER_ID,
             isMuted = false,
             isCameraOn = false,

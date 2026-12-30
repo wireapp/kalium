@@ -91,6 +91,7 @@ import dev.mokkery.verify.VerifyMode
 import dev.mokkery.verifySuspend
 import io.ktor.http.HttpStatusCode
 import io.ktor.util.reflect.instanceOf
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -107,6 +108,7 @@ import kotlinx.coroutines.test.TestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.yield
@@ -314,6 +316,7 @@ class CallRepositoryTest {
 
         val created = assertNotNull(callRepository.getCallMetadata(Arrangement.conversationId))
         assertEquals(ConversationTypeForCall.Conference, created.callRoute)
+        assertTrue(created.localCallId.isNotBlank())
     }
 
     @Test
@@ -873,6 +876,84 @@ class CallRepositoryTest {
                 callEntity.conversationId
             )
         }
+    }
+
+    @Test
+    fun rollbackOnlyClosesTheMatchingStartedAttemptAfterMediaUpdates() = runTest {
+        val id = Arrangement.conversationId
+        val started = createCallMetadata().copy(callStatus = CallStatus.STARTED)
+        val (arrangement, repository) = Arrangement(testDispatcher.testKaliumDispatcher())
+            .withInitialCallMetadataProfile(CallMetadataProfile(mapOf(id to started)))
+            .arrange()
+
+        repository.updateIsMutedById(id, false)
+        repository.closeStartedCallIfCurrent(id, "older-attempt")
+        assertEquals(started.copy(isMuted = false), repository.getCallMetadata(id))
+        verifySuspend(VerifyMode.not) { arrangement.callDAO.updateLastCallStatusByConversationId(any(), any()) }
+
+        repository.closeStartedCallIfCurrent(id, started.localCallId)
+        assertEquals(CallStatus.CLOSED, repository.getCallMetadata(id)?.callStatus)
+        verifySuspend(VerifyMode.exactly(1)) {
+            arrangement.callDAO.updateLastCallStatusByConversationId(CallEntity.Status.CLOSED, id.toDao())
+        }
+    }
+
+    @Test
+    fun rollbackCannotCloseAnEstablishedOrMissingCall() = runTest {
+        val id = Arrangement.conversationId
+        val established = createCallMetadata().copy(callStatus = CallStatus.ESTABLISHED)
+        val (arrangement, repository) = Arrangement(testDispatcher.testKaliumDispatcher())
+            .withInitialCallMetadataProfile(CallMetadataProfile(mapOf(id to established)))
+            .arrange()
+
+        repository.closeStartedCallIfCurrent(id, established.localCallId)
+        repository.closeStartedCallIfCurrent(Arrangement.randomConversationId, established.localCallId)
+
+        assertEquals(established, repository.getCallMetadata(id))
+        verifySuspend(VerifyMode.not) { arrangement.callDAO.updateLastCallStatusByConversationId(any(), any()) }
+    }
+
+    @Test
+    fun rollbackRechecksIdentityAfterWaitingForAnIncomingReplacement() = runTest {
+        val id = Arrangement.conversationId
+        val started = createOneOnOneCallMetadata(CallStatus.STARTED)
+        val (arrangement, repository) = Arrangement(testDispatcher.testKaliumDispatcher())
+            .withInitialCallMetadataProfile(CallMetadataProfile(mapOf(id to started)))
+            .givenObserveConversationDetailsByIdReturns(flowOf(Either.Right(Arrangement.oneOnOneConversationDetails)))
+            .givenGetKnownUserSucceeds()
+            .givenGetTeamSucceeds()
+            .arrange()
+
+        // Suspend createCall inside the lock while the old STARTED metadata is still visible.
+        val resumeCreation = CompletableDeferred<Unit>()
+        everySuspend { arrangement.callDAO.getCallStatusByConversationId(any()) } calls {
+            resumeCreation.await()
+            CallEntity.Status.STARTED
+        }
+        val incoming = launch {
+            repository.createCall(
+                conversationId = id,
+                status = CallStatus.INCOMING,
+                callerId = callerId,
+                isMuted = false,
+                isCameraOn = false,
+                isCbrEnabled = false,
+                type = ConversationTypeForCall.OneOnOne
+            )
+        }
+        runCurrent()
+        val rollback = launch { repository.closeStartedCallIfCurrent(id, started.localCallId) }
+        runCurrent()
+        assertTrue(rollback.isActive)
+        assertEquals(started, repository.getCallMetadata(id))
+
+        resumeCreation.complete(Unit)
+        joinAll(incoming, rollback)
+
+        val replacement = assertNotNull(repository.getCallMetadata(id))
+        assertNotEquals(started.localCallId, replacement.localCallId)
+        assertEquals(CallStatus.INCOMING, replacement.callStatus)
+        verifySuspend(VerifyMode.not) { arrangement.callDAO.updateLastCallStatusByConversationId(any(), any()) }
     }
 
     @Test
@@ -2376,6 +2457,7 @@ class CallRepositoryTest {
     }
 
     private fun createCallMetadata() = CallMetadata(
+        localCallId = "test-call",
         callerId = callerId,
         isMuted = true,
         isCameraOn = false,
