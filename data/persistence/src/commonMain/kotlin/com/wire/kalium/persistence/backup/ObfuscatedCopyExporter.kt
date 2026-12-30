@@ -194,7 +194,6 @@ class ObfuscatedCopyExporter internal constructor(
     }
 
     private companion object {
-        // THIS MUST MATCH THE PLAIN DATABASE ALIAS IN DumpContent.sq DO NOT CHANGE
         const val OBFUSCATED_PLAIN_DB = "obfuscated_plain_db"
     }
 }
