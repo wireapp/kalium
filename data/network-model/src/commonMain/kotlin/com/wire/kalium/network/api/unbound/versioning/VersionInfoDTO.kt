@@ -25,7 +25,7 @@ import kotlinx.serialization.Serializable
 data class VersionInfoDTO(
     @SerialName("development") val developmentSupported: List<Int>?,
     @SerialName("domain") val domain: String?,
-    @SerialName("federation") val federation: Boolean,
+    @SerialName("federation") val federation: Boolean = true,
     @SerialName("supported") val supported: List<Int>
 ) {
     constructor() : this(emptyList(), null, false, listOf(0))

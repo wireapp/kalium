@@ -25,7 +25,7 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 
 object VersionInfoDTOJson {
-    private val defaultParametersJson = { serializable: VersionInfoDTO ->
+    private fun json(serializable: VersionInfoDTO, includeFederation: Boolean = true): String =
         buildJsonObject {
             serializable.developmentSupported?.let {
                 putJsonArray("development") {
@@ -35,15 +35,21 @@ object VersionInfoDTOJson {
             putJsonArray("supported") {
                 serializable.supported.forEach { add(it) }
             }
-            put("federation", serializable.federation)
+            if (includeFederation) put("federation", serializable.federation)
             serializable.domain?.let { put("domain", it) }
         }.toString()
-    }
 
     val valid404Result = VersionInfoDTO(null, null, false, listOf(0))
 
     val valid = ValidJsonProvider(
-        VersionInfoDTO(listOf(6), "wire.com", true, listOf(4, 5)),
-        defaultParametersJson
-    )
+        VersionInfoDTO(listOf(6), "wire.com", true, listOf(4, 5))
+    ) { json(it) }
+
+    val notFederated = ValidJsonProvider(
+        VersionInfoDTO(listOf(6), "wire.com", false, listOf(4, 5))
+    ) { json(it) }
+
+    val missingFederation = ValidJsonProvider(
+        VersionInfoDTO(listOf(6), "wire.com", true, listOf(4, 5))
+    ) { json(it, includeFederation = false) }
 }

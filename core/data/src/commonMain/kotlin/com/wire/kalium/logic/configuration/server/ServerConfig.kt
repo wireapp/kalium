@@ -93,7 +93,7 @@ public data class ServerConfig(
 
     @Serializable
     public data class VersionInfo(
-        @SerialName("federation") val federation: Boolean,
+        @SerialName("federation") val federation: Boolean = true,
         @SerialName("supported") val supported: List<Int>,
         @SerialName("domain") val domain: String? = null,
         @SerialName("development") val developmentSupported: List<Int>? = null,
