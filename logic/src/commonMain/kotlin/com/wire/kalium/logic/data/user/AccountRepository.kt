@@ -44,6 +44,7 @@ internal interface AccountRepository {
     suspend fun updateSelfEmail(email: String): Either<NetworkFailure, Boolean>
     suspend fun updateLocalSelfUserHandle(handle: String): Either<CoreFailure, Unit>
     suspend fun updateSelfUserAvailabilityStatus(status: UserAvailabilityStatus): Either<StorageFailure, Unit>
+    suspend fun updateSelfAvailabilityAndQueue(status: UserAvailabilityStatus, key: String, pending: String): Either<StorageFailure, Unit>
 }
 
 internal class AccountRepositoryImpl(
@@ -91,4 +92,12 @@ internal class AccountRepositoryImpl(
         )
     }
 
+    override suspend fun updateSelfAvailabilityAndQueue(status: UserAvailabilityStatus, key: String, pending: String) = wrapStorageRequest {
+        userDAO.updateSelfAvailabilityAndQueue(
+            selfUserId.toDao(),
+            availabilityStatusMapper.fromModelAvailabilityStatusToDao(status),
+            key,
+            pending
+        )
+    }
 }

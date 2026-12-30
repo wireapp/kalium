@@ -57,6 +57,7 @@ internal class SendPendingMessagesUseCaseImpl(
     private val sendPendingAssetMessage: SendPendingAssetMessageUseCase,
     private val messageSendFailureHandler: MessageSendFailureHandler,
     private val clock: Clock = Clock.System,
+    private val sendPendingAvailability: suspend () -> Unit = {},
 ) : SendPendingMessagesUseCase {
 
     override suspend operator fun invoke(): SendPendingMessagesUseCase.Result {
@@ -102,6 +103,7 @@ internal class SendPendingMessagesUseCaseImpl(
                 result = SendPendingMessagesUseCase.Result.Failure
             }
 
+        sendPendingAvailability()
         return result
     }
 
