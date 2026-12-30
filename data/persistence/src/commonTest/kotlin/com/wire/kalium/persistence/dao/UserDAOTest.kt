@@ -1192,17 +1192,18 @@ class UserDAOTest : BaseDatabaseTest() {
     }
 
     @Test
-    fun givenExistingUser_WhenUpdateUserAccentColor_ThenAccentIsUpdated() = runTest(dispatcher) {
-        // given
-        db.userDAO.upsertUser(user1)
+    fun givenObservedUser_WhenUpdateUserAccentColor_ThenNewAccentIsEmitted() = runTest(dispatcher) {
         val newAccentId = 7
+        db.userDAO.upsertUser(user1)
 
-        // when
-        db.userDAO.updateUserAccentColor(user1.id, newAccentId)
+        db.userDAO.observeUserDetailsByQualifiedID(user1.id).test {
+            assertEquals(user1.accentId, awaitItem()?.accentId)
 
-        // then
-        val result = db.userDAO.observeUserDetailsByQualifiedID(user1.id).first()
-        assertEquals(newAccentId, result?.accentId)
+            db.userDAO.updateUserAccentColor(user1.id, newAccentId)
+
+            assertEquals(newAccentId, awaitItem()?.accentId)
+            cancelAndIgnoreRemainingEvents()
+        }
     }
 
     private companion object {
