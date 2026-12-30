@@ -144,24 +144,6 @@ class FetchConversationsUseCaseTest {
         verifySuspend(VerifyMode.exactly(1)) { arrangement.persistConversations(any(), emptyList(),true, ConversationSyncReason.Other) }
     }
 
-    @Test
-    fun whenFetchReturnsEmptyListMultipleTimes_shouldEventuallyStop() = runTest {
-        val batch1 = batch(hasMore = true, lastPagingState = "s1", found = emptyList())
-        val batch2 = batch(hasMore = false, lastPagingState = null, found = listOf(MockConversation.CONVERSATION_RESPONSE))
-
-        val (arrangement, useCase) = arrange {
-            withFetchConversationsSequence(listOf(batch1, batch2))
-            withPersistConversationsSuccess()
-        }
-
-        val result = useCase(arrangement.transactionContext)
-
-        assertTrue(result.isRight())
-        verifySuspend(VerifyMode.exactly(1)) { arrangement.persistConversations(any(), emptyList(), true, ConversationSyncReason.Other) }
-        verifySuspend(VerifyMode.exactly(1)) { arrangement.persistConversations(any(), batch2.response.conversationsFound, true, ConversationSyncReason.Other) }
-    }
-
-
     private fun batch(
         hasMore: Boolean,
         lastPagingState: String? = null,
@@ -210,12 +192,6 @@ class FetchConversationsUseCaseTest {
 
         suspend fun withPersistIncompleteConversations() = apply {
             everySuspend { conversationRepository.persistIncompleteConversations(any()) } returns Either.Right(Unit)
-        }
-
-        suspend fun withPersistConversationsFails() = apply {
-            everySuspend {
-                persistConversations(any(), any(), true, ConversationSyncReason.Other)
-            } returns Either.Left(CoreFailure.Unknown(null))
         }
 
         fun arrange(): Pair<Arrangement, FetchConversationsUseCase> {

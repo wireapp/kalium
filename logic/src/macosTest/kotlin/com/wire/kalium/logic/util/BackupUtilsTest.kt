@@ -26,7 +26,6 @@ import com.wire.kalium.logic.data.asset.KaliumFileSystem
 import okio.Buffer
 import okio.FileSystem
 import okio.Path
-import okio.Path.Companion.toPath
 import okio.Sink
 import okio.Source
 import okio.buffer
@@ -68,19 +67,6 @@ class BackupUtilsTest {
     // region createCompressedFile
 
     @Test
-    fun givenSingleFile_whenCreatingCompressedFile_thenReturnsRightWithSize() {
-        val content = "hello backup world"
-        val sources = listOf(content.toSource() to "test.txt")
-        val outputBuffer = Buffer()
-
-        val result = createCompressedFile(sources, outputBuffer)
-
-        assertIs<Either.Right<Long>>(result)
-        assertTrue(result.value > 0, "Compressed size should be positive")
-        assertTrue(outputBuffer.size > 0, "Output buffer should contain data")
-    }
-
-    @Test
     fun givenMultipleFiles_whenCreatingCompressedFile_thenAllFilesAreIncluded() {
         val files = listOf(
             "content-a".toSource() to "file_a.txt",
@@ -108,30 +94,6 @@ class BackupUtilsTest {
     // endregion
 
     // region extractCompressedFile
-
-    @Test
-    fun givenCompressedFile_whenExtractingAll_thenFilesAreExtracted() {
-        val originalContent = "extract me please"
-        val zipPath = testDir / "extract-all.zip"
-        createCompressedFile(
-            listOf(originalContent.toSource() to "payload.txt"),
-            fileSystem.sink(zipPath)
-        )
-
-        val outputDir = testDir / "extracted-all"
-        val result = extractCompressedFile(
-            inputSource = fileSystem.source(zipPath),
-            outputRootPath = outputDir,
-            param = ExtractFilesParam.All,
-            fileSystem = testKaliumFileSystem,
-        )
-
-        assertIs<Either.Right<Long>>(result)
-        assertTrue(result.value > 0)
-
-        val extractedContent = fileSystem.source(outputDir / "payload.txt").buffer().use { it.readUtf8() }
-        assertEquals(originalContent, extractedContent)
-    }
 
     @Test
     fun givenCompressedFileWithMultipleEntries_whenExtractingOnly_thenOnlyMatchingFilesAreExtracted() {
@@ -193,6 +155,7 @@ class BackupUtilsTest {
             fileSystem.sink(zipPath)
         )
         assertIs<Either.Right<Long>>(createResult)
+        assertTrue(createResult.value > 0, "Compressed size should be positive")
 
         val outputDir = testDir / "roundtrip-extracted"
         val extractResult = extractCompressedFile(

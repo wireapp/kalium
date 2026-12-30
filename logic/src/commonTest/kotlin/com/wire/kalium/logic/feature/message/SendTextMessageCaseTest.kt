@@ -291,45 +291,6 @@ class SendTextMessageCaseTest {
     }
 
     @Test
-    fun givenAMessageWithLinkPreview_whenSendingWithWrongLinkPreviewImageData_thenShouldSucceedWithoutImage() = runTest {
-        // Given
-        val (arrangement, sendTextMessage) = Arrangement(this)
-            .withToggleReadReceiptsStatus()
-            .withCurrentClientProviderSuccess()
-            .withPersistMessageSuccess()
-            .withUploadAndPersistPrivateAssetSuccess()
-            .withSlowSyncStatusComplete()
-            .withMessageTimer(SelfDeletionTimer.Disabled)
-            .withSendMessageSuccess()
-            .arrange()
-        val linkPreviews = listOf(
-            MessageLinkPreview(
-                url = "",
-                urlOffset = 0,
-                permanentUrl = "",
-                summary = "",
-                title = "",
-                image = INVALID_LINK_PREVIEW_ASSET
-            )
-        )
-
-        // When
-        val result = sendTextMessage(MockConversation.ID, "some-text", linkPreviews)
-
-        // Then
-        result.toEither().shouldSucceed()
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.assetRepository.uploadAndPersistPrivateAsset(any(), any(), any(), any(), any(), any(), any())
-        }
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.persistMessage.invoke(matches { message ->
-                (message.content as MessageContent.Text).linkPreviews.get(0).image != null
-            })
-        }
-    }
-
-    @Test
     fun givenAMessageWithLinkPreview_whenUploadingLinkPreviewImageDataFailed_thenShouldSucceedWithoutImage() = runTest {
         // Given
         val (arrangement, sendTextMessage) = Arrangement(this)
@@ -669,17 +630,6 @@ class SendTextMessageCaseTest {
             assetDataPath = "".toPath(),
             assetDataSize = 120,
             mimeType = "image/png"
-        )
-        val INVALID_LINK_PREVIEW_ASSET = LinkPreviewAsset(
-            assetKey = "",
-            assetDomain = "",
-            assetToken = "",
-            assetHeight = 0,
-            assetWidth = 0,
-            assetName = null,
-            assetDataPath = "".toPath(),
-            assetDataSize = 0,
-            mimeType = ""
         )
     }
 

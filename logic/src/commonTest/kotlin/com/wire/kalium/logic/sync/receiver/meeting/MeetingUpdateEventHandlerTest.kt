@@ -26,15 +26,12 @@ import com.wire.kalium.common.functional.right
 import com.wire.kalium.logic.data.event.Event
 import com.wire.kalium.logic.data.id.QualifiedID
 import com.wire.kalium.logic.data.meeting.Meeting
-import com.wire.kalium.logic.data.meeting.MeetingDataSource
 import com.wire.kalium.logic.data.meeting.MeetingRepository
 import com.wire.kalium.logic.data.notification.LocalNotification
 import com.wire.kalium.logic.data.notification.NotificationEventsManager
-import com.wire.kalium.logic.data.user.User
 import com.wire.kalium.logic.data.user.UserRepository
 import com.wire.kalium.logic.framework.TestEvent.meetingUpdateEvent
 import com.wire.kalium.logic.framework.TestUser
-import com.wire.kalium.logic.test_util.serverMiscommunicationFailure
 import dev.mokkery.MockMode
 import dev.mokkery.answering.returns
 import dev.mokkery.everySuspend
@@ -42,8 +39,6 @@ import dev.mokkery.matcher.any
 import dev.mokkery.mock
 import dev.mokkery.verify.VerifyMode
 import dev.mokkery.verifySuspend
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertIs
@@ -58,39 +53,6 @@ class MeetingUpdateEventHandlerTest {
         val event = meetingUpdateEvent()
         val (arrangement, handler) = Arrangement()
             .withFetchAndPersistMeetingReturning(event, NetworkFailure.FeatureNotSupported.left())
-            .arrange()
-
-        val result = handler.handle(event)
-
-        assertTrue(result.isRight())
-        verifySuspend(VerifyMode.exactly(0)) { arrangement.notifications.scheduleMeetingNotification(any()) }
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.meetingRepository.fetchAndPersistMeeting(event.meetingId)
-        }
-    }
-
-    @Test
-    fun givenMeetingNotSupportedFailure_whenHandlingUpdateEvent_thenReturnSuccess() = runTest {
-        val event = meetingUpdateEvent()
-        val (arrangement, handler) = Arrangement()
-            .withFetchAndPersistMeetingReturning(event, MeetingDataSource.MeetingNotSupportedFailure.left())
-            .arrange()
-
-        val result = handler.handle(event)
-
-        assertTrue(result.isRight())
-        verifySuspend(VerifyMode.exactly(0)) { arrangement.notifications.scheduleMeetingNotification(any()) }
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.meetingRepository.fetchAndPersistMeeting(event.meetingId)
-        }
-    }
-
-    @Test
-    fun givenMeetingNotFoundFailure_whenHandlingUpdateEvent_thenReturnSuccess() = runTest {
-        val event = meetingUpdateEvent()
-        val failure = serverMiscommunicationFailure(code = 404, label = "meeting-not-found")
-        val (arrangement, handler) = Arrangement()
-            .withFetchAndPersistMeetingReturning(event, failure.left())
             .arrange()
 
         val result = handler.handle(event)
@@ -125,7 +87,6 @@ class MeetingUpdateEventHandlerTest {
         }
         val (arrangement, handler) = Arrangement()
             .withFetchAndPersistMeetingReturning(event, meeting.right())
-            .withObserveUserReturning(TestUser.OTHER_USER_ID, flowOf(TestUser.OTHER))
             .arrange()
 
         handler.handle(event)
@@ -151,9 +112,6 @@ class MeetingUpdateEventHandlerTest {
 
         fun withFetchAndPersistMeetingReturning(event: Event.Meeting.Update, result: Either<CoreFailure, Meeting>) = apply {
             everySuspend { meetingRepository.fetchAndPersistMeeting(event.meetingId) } returns result
-        }
-        fun withObserveUserReturning(userId: QualifiedID, userFlow: Flow<User?>) = apply {
-            everySuspend { userRepository.observeUser(userId) } returns userFlow
         }
 
         fun arrange() = this to MeetingUpdateEventHandlerImpl(

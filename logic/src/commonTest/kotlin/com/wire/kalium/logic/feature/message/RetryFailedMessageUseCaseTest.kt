@@ -44,7 +44,6 @@ import com.wire.kalium.logic.data.message.getType
 import com.wire.kalium.logic.feature.asset.GetAssetMessageTransferStatusUseCase
 import com.wire.kalium.logic.feature.asset.UpdateAssetMessageTransferStatusUseCase
 import com.wire.kalium.logic.feature.asset.UpdateTransferStatusResult
-import com.wire.kalium.logic.framework.TestAsset.mockedLongAssetData
 import com.wire.kalium.logic.framework.TestMessage.ASSET_CONTENT
 import com.wire.kalium.logic.framework.TestMessage.TEST_DATE
 import com.wire.kalium.logic.framework.TestMessage.TEXT_MESSAGE
@@ -74,7 +73,6 @@ import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.days
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
@@ -88,10 +86,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import okio.Path
 import okio.Path.Companion.toPath
-import okio.buffer
-import okio.use
 
-@OptIn(ExperimentalCoroutinesApi::class)
 @Suppress("LargeClass")
 class RetryFailedMessageUseCaseTest {
 
@@ -328,7 +323,6 @@ class RetryFailedMessageUseCaseTest {
                 .withUpdateMessageStatus(Either.Right(Unit))
                 .withUpdateAssetMessageTransferStatus(UpdateTransferStatusResult.Success)
                 .withFetchPrivateDecodedAsset(Either.Right(path))
-                .withStoredData(mockedLongAssetData(), path)
                 .withGetAssetMessageTransferStatus(AssetTransferStatus.FAILED_UPLOAD)
                 .withUploadAndPersistPrivateAsset(Either.Right(uploadedAssetId to uploadedAssetSha))
                 .withPersistMessage(Either.Right(Unit))
@@ -360,7 +354,6 @@ class RetryFailedMessageUseCaseTest {
                 .withUpdateMessageStatus(Either.Right(Unit))
                 .withUpdateAssetMessageTransferStatus(UpdateTransferStatusResult.Success)
                 .withFetchPrivateDecodedAsset(Either.Right(path))
-                .withStoredData(mockedLongAssetData(), path)
                 .withGetAssetMessageTransferStatus(AssetTransferStatus.FAILED_UPLOAD)
                 .withUploadAndPersistPrivateAsset(Either.Right(uploadedAssetId to uploadedAssetSha))
                 .withPersistMessage(Either.Right(Unit))
@@ -411,7 +404,6 @@ class RetryFailedMessageUseCaseTest {
                 .withUpdateAssetMessageTransferStatus(UpdateTransferStatusResult.Success)
                 .withGetAssetMessageTransferStatus(AssetTransferStatus.UPLOADED)
                 .withFetchPrivateDecodedAsset(Either.Right(path))
-                .withStoredData(mockedLongAssetData(), path)
                 .withPersistMessage(Either.Right(Unit))
                 .withSendMessage(Either.Right(Unit))
                 .arrange()
@@ -477,31 +469,6 @@ class RetryFailedMessageUseCaseTest {
         }
 
     @Test
-    fun givenUploadingAssetReturnsFailure_whenRetryingFailedMessage_thenShouldStillReturnSuccess() =
-        runTest(testDispatcher.default) {
-            // given
-            val name = "some_asset.txt"
-            val content = MessageContent.Asset(ASSET_CONTENT.value.copy(name = name))
-            val path = fakeKaliumFileSystem.providePersistentAssetPath(name)
-            val message = assetMessage().copy(content = content, status = Message.Status.Failed)
-            val (_, useCase) = Arrangement()
-                .withGetMessageById(Either.Right(message))
-                .withUpdateMessageStatus(Either.Right(Unit))
-                .withUpdateAssetMessageTransferStatus(UpdateTransferStatusResult.Success)
-                .withFetchPrivateDecodedAsset(Either.Right(path))
-                .withStoredData(mockedLongAssetData(), path)
-                .withUploadAndPersistPrivateAsset(Either.Left(NetworkFailure.ServerMiscommunication(TestNetworkException.missingAuth)))
-                .arrange()
-
-            // when
-            val result = useCase.invoke(message.id, message.conversationId)
-            advanceUntilIdle()
-
-            // then
-            assertIs<MessageOperationResult.Success>(result)
-        }
-
-    @Test
     fun givenUploadingAssetIsSuccessfulButSendingAssetMessageReturnsFailure_whenRetryingFailedMessage_thenPersistTheAssetRemoteData() =
         runTest(testDispatcher.default) {
             // given
@@ -516,7 +483,6 @@ class RetryFailedMessageUseCaseTest {
                 .withUpdateMessageStatus(Either.Right(Unit))
                 .withUpdateAssetMessageTransferStatus(UpdateTransferStatusResult.Success)
                 .withFetchPrivateDecodedAsset(Either.Right(path))
-                .withStoredData(mockedLongAssetData(), path)
                 .withGetAssetMessageTransferStatus(AssetTransferStatus.FAILED_UPLOAD)
                 .withUploadAndPersistPrivateAsset(Either.Right(uploadedAssetId to uploadedAssetSha))
                 .withPersistMessage(Either.Right(Unit))
@@ -1202,7 +1168,6 @@ class RetryFailedMessageUseCaseTest {
             everySuspend {
                 messageRepository.updateMessageStatus(any(), any(), any())
             } returns result
-            everySuspend { assetRepository.deleteAssetLocally(any()) } returns Either.Right(Unit)
             everySuspend { messageRepository.claimFailedMessageForRetry(any(), any()) } returns result.map { true }
             everySuspend { messageRepository.updateMessageStatusIfNotAcknowledged(any(), any(), any()) } returns result
         }
@@ -1244,13 +1209,6 @@ class RetryFailedMessageUseCaseTest {
             everySuspend {
                 messageSender.sendMessage(any(), any())
             } returns result
-        }
-
-        fun withStoredData(data: ByteArray, dataPath: Path): Arrangement = apply {
-            fakeKaliumFileSystem.sink(dataPath).buffer().use {
-                it.write(data)
-                it.flush()
-            }
         }
 
         suspend fun withGetAssetMessageTransferStatus(result: AssetTransferStatus) = apply {

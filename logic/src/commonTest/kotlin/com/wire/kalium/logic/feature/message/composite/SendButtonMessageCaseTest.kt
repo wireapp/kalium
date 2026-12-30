@@ -17,7 +17,6 @@
  */
 package com.wire.kalium.logic.feature.message.composite
 
-import com.wire.kalium.common.error.NetworkFailure
 import com.wire.kalium.logic.data.MockConversation
 import com.wire.kalium.logic.data.conversation.ClientId
 import com.wire.kalium.logic.data.id.CurrentClientIdProvider
@@ -96,12 +95,6 @@ class SendButtonMessageCaseTest {
             everySuspend {
                 messageSender.sendMessage(any(), any())
             } returns Either.Right(Unit)
-        }
-
-        suspend fun withSendMessageFailure() = apply {
-            everySuspend {
-                messageSender.sendMessage(any(), any())
-            } returns Either.Left(NetworkFailure.NoNetworkConnection(null))
         }
 
         suspend fun withCurrentClientProviderSuccess(clientId: ClientId = TestClient.CLIENT_ID) = apply {

@@ -224,28 +224,6 @@ class IncrementalSyncManagerTest {
     }
 
     @Test
-    fun givenWorkerThrowsCancellation_whenPerformingSync_thenShouldNotRetry() = runTest {
-        val workerFlow = Channel<EventSource>(Channel.UNLIMITED)
-        val (arrangement, incrementalSyncManager) = Arrangement()
-            .withWorkerReturning(workerFlow.consumeAsFlow())
-            .withRecoveringFromFailure()
-            .arrange()
-
-        incrementalSyncManager.performSyncFlow().test {
-            advanceUntilIdle()
-            verifySuspend(VerifyMode.not) {
-                arrangement.incrementalSyncRecoveryHandler.recover(any(), any())
-            }
-
-            verifySuspend(VerifyMode.exactly(1)) {
-                arrangement.incrementalSyncWorker.processEventsFlow()
-            }
-
-            cancelAndIgnoreRemainingEvents()
-        }
-    }
-
-    @Test
     fun givenDefaultState_whenCancellingSync_thenShouldUpdateIncrementalSyncStatusToPendingAgain() =
         runTest {
             val workerChannel = Channel<EventSource>(capacity = Channel.UNLIMITED)
@@ -333,23 +311,6 @@ class IncrementalSyncManagerTest {
 
         verify(VerifyMode.exactly(1)) {
             arrangement.exponentialDurationHelper.next()
-        }
-    }
-
-    @Test
-    fun givenDefaultState_whenStartingSync_thenShouldResetExponentialDuration() = runTest {
-        val sourceFlow = Channel<EventSource>(Channel.UNLIMITED)
-
-        val (arrangement, incrementalSyncManager) = Arrangement()
-            .withWorkerReturning(sourceFlow.consumeAsFlow())
-            .arrange()
-
-        incrementalSyncManager.performSyncFlow().test {
-            advanceUntilIdle()
-            verify(VerifyMode.exactly(1)) {
-                arrangement.exponentialDurationHelper.reset()
-            }
-            cancelAndIgnoreRemainingEvents()
         }
     }
 

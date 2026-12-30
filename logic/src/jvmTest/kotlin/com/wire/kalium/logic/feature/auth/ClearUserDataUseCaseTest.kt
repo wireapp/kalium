@@ -38,7 +38,6 @@ import okio.Path
 import okio.Path.Companion.toPath
 import okio.buffer
 import okio.use
-import java.io.File
 import java.nio.file.Files
 import java.util.concurrent.Executors
 import kotlin.test.AfterTest

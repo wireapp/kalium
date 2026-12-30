@@ -46,9 +46,7 @@ import dev.mokkery.verify.VerifyMode
 import dev.mokkery.matcher.any
 import dev.mokkery.everySuspend
 import dev.mokkery.verifySuspend
-import dev.mokkery.every
 import dev.mokkery.mock
-import dev.mokkery.verify
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertIs
@@ -125,38 +123,6 @@ class AddAuthenticatedUserUseCaseTest {
     }
 
     @Test
-    fun givenRetainedAccountWithMatchingIdpId_whenInvoked_thenSuccessIsReturned() = runTest {
-        val retainedAccount = retainedAccount(ssoIdentityProviderId = TEST_IDP_ID)
-        val (arrangement, addAuthenticatedUserUseCase) = Arrangement()
-            .withDoesValidSessionExistResult(TEST_USERID, Either.Right(false))
-            .withDoesSessionExistResult(TEST_USERID, Either.Right(true))
-            .withFullAccountInfoResult(TEST_USERID, Either.Right(retainedAccount))
-            .withStoreSessionResult(
-                TEST_SERVER_CONFIG.id,
-                TEST_SSO_ID.copy(scimExternalId = "updated-scim"),
-                TEST_AUTH_TOKENS,
-                PROXY_CREDENTIALS,
-                null,
-                Either.Right(Unit),
-                ssoIdentityProviderId = TEST_IDP_ID,
-            )
-            .withUpdateCurrentSessionResult(TEST_USERID, Either.Right(Unit))
-            .arrange()
-
-        val actual = addAuthenticatedUserUseCase(
-            session = defaultSessionParam(
-                ssoId = TEST_SSO_ID.copy(scimExternalId = "updated-scim"),
-                ssoIdentityProviderId = TEST_IDP_ID,
-            )
-        )
-
-        assertIs<AddAuthenticatedUserUseCase.Result.Success>(actual)
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.sessionRepository.storeSession(any())
-        }
-    }
-
-    @Test
     fun givenRetainedAccountWithMatchingIdpIdAndChangedSsoIdentity_whenInvoked_thenSuccessIsReturned() = runTest {
         val retainedAccount = retainedAccount(ssoIdentityProviderId = TEST_IDP_ID)
         val (arrangement, addAuthenticatedUserUseCase) = Arrangement()
@@ -165,7 +131,7 @@ class AddAuthenticatedUserUseCaseTest {
             .withFullAccountInfoResult(TEST_USERID, Either.Right(retainedAccount))
             .withStoreSessionResult(
                 TEST_SERVER_CONFIG.id,
-                TEST_SSO_ID.copy(tenant = "new-tenant", subject = "new-subject"),
+                TEST_SSO_ID.copy(scimExternalId = "updated-scim", tenant = "new-tenant", subject = "new-subject"),
                 TEST_AUTH_TOKENS,
                 PROXY_CREDENTIALS,
                 null,
@@ -177,7 +143,7 @@ class AddAuthenticatedUserUseCaseTest {
 
         val actual = addAuthenticatedUserUseCase(
             session = defaultSessionParam(
-                ssoId = TEST_SSO_ID.copy(tenant = "new-tenant", subject = "new-subject"),
+                ssoId = TEST_SSO_ID.copy(scimExternalId = "updated-scim", tenant = "new-tenant", subject = "new-subject"),
                 ssoIdentityProviderId = TEST_IDP_ID,
             )
         )

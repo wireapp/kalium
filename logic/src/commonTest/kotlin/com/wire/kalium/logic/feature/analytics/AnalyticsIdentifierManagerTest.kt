@@ -48,7 +48,6 @@ class AnalyticsIdentifierManagerTest {
     fun givenAnalyticsMigrationIsComplete_whenDeletingPreviousTrackingIdentifier_thenUserConfigRepositoryIsCalled() = runTest {
         // given
         val (arrangement, manager) = Arrangement().arrange {
-            withWaitUntilLiveSuccessful()
             withDeletePreviousTrackingIdentifier()
         }
 
@@ -65,7 +64,6 @@ class AnalyticsIdentifierManagerTest {
     fun givenAnIdentifier_whenPropagatingTrackingIdentifier_thenSignalingMessageIsSent() = runTest {
         // given
         val (arrangement, manager) = Arrangement().arrange {
-            withWaitUntilLiveSuccessful()
             withCurrentClientIdSuccess(SELF_CLIENT_ID)
             withSelfConversationIds(listOf(SELF_CONVERSATION_ID))
             withSendMessageSucceed()
@@ -86,7 +84,6 @@ class AnalyticsIdentifierManagerTest {
     fun givenAnIdentifierAndNoClientId_whenPropagatingTrackingIdentifier_thenMessageIsNotSent() = runTest {
         // given
         val (arrangement, manager) = Arrangement().arrange {
-            withWaitUntilLiveSuccessful()
             withCurrentClientIdFailure(StorageFailure.DataNotFound)
         }
 
@@ -121,12 +118,6 @@ class AnalyticsIdentifierManagerTest {
             selfConversationIdProvider = selfConversationIdProvider,
             syncManager = syncManager
         )
-
-        suspend fun withWaitUntilLiveSuccessful() = apply {
-            everySuspend {
-                syncManager.waitUntilLiveOrFailure()
-            } returns Either.Right(Unit)
-        }
 
         suspend fun withDeletePreviousTrackingIdentifier() = apply {
             everySuspend {

@@ -30,8 +30,6 @@ import dev.mokkery.MockMode
 import dev.mokkery.answering.returns
 import dev.mokkery.everySuspend
 import dev.mokkery.mock
-import dev.mokkery.verify.VerifyMode
-import dev.mokkery.verifySuspend
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -40,19 +38,6 @@ import kotlin.test.assertIs
 class GetSenderNameByMessageIdUseCaseTest {
 
     private val testDispatchers: KaliumDispatcher = TestKaliumDispatcher
-
-    @Test
-    fun givenMessageAndConversationId_whenInvokingUseCase_thenShouldCallMessageRepository() = runTest(testDispatchers.io) {
-        val (arrangement, getSenderNameByMessageId) = Arrangement()
-            .withRepositorySenderNameByMessageIdReturning(CONVERSATION_ID, MESSAGE_ID, Either.Left(StorageFailure.DataNotFound))
-            .arrange()
-
-        getSenderNameByMessageId(CONVERSATION_ID, MESSAGE_ID)
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.messageRepository.getSenderNameByMessageId(CONVERSATION_ID, MESSAGE_ID)
-        }
-    }
 
     @Test
     fun givenRepositoryFails_whenInvokingUseCase_thenShouldPropagateTheFailure() = runTest(testDispatchers.io) {

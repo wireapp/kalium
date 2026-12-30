@@ -89,6 +89,8 @@ internal class ConversationMapperTest {
             conversationMemberMapper,
             messageMapper,
         )
+        every { conversationStatusMapper.fromMutedStatusApiToDaoModel(any()) }
+            .returns(ConversationEntity.MutedStatus.ALL_ALLOWED)
     }
 
     @Test
@@ -145,18 +147,6 @@ internal class ConversationMapperTest {
     fun givenAConversationResponse_whenMappingFromConversationResponse_thenTheNameShouldBeCorrect() {
         val response = CONVERSATION_RESPONSE
 
-        every {
-            conversationStatusMapper.fromMutedStatusDaoModel(any())
-        }.returns(
-            MutedConversationStatus.AllAllowed
-        )
-
-        every {
-            conversationStatusMapper.fromMutedStatusApiToDaoModel(any())
-        }.returns(
-            ConversationEntity.MutedStatus.ALL_ALLOWED
-        )
-
         val mappedResponse = conversationMapper.fromApiModelToDaoModel(response, mlsGroupState = null, SELF_USER_TEAM_ID)
 
         assertEquals(mappedResponse.name, response.name)
@@ -187,18 +177,6 @@ internal class ConversationMapperTest {
             cellsState = "ready"
         )
 
-        every {
-            conversationStatusMapper.fromMutedStatusDaoModel(any())
-        }.returns(
-            MutedConversationStatus.AllAllowed
-        )
-
-        every {
-            conversationStatusMapper.fromMutedStatusApiToDaoModel(any())
-        }.returns(
-            ConversationEntity.MutedStatus.ALL_ALLOWED
-        )
-
         val entity = conversationMapper.fromApiModelToDaoModel(response, mlsGroupState = null, SELF_USER_TEAM_ID)
 
         assertEquals(ORIGINAL_CONVERSATION_ID.toModel().toString(), entity.wireCell)
@@ -210,18 +188,6 @@ internal class ConversationMapperTest {
             cellsState = "pending"
         )
 
-        every {
-            conversationStatusMapper.fromMutedStatusDaoModel(any())
-        }.returns(
-            MutedConversationStatus.AllAllowed
-        )
-
-        every {
-            conversationStatusMapper.fromMutedStatusApiToDaoModel(any())
-        }.returns(
-            ConversationEntity.MutedStatus.ALL_ALLOWED
-        )
-
         val entity = conversationMapper.fromApiModelToDaoModel(response, mlsGroupState = null, SELF_USER_TEAM_ID)
 
         assertEquals(ORIGINAL_CONVERSATION_ID.toModel().toString(), entity.wireCell)
@@ -231,18 +197,6 @@ internal class ConversationMapperTest {
     fun givenAConversationResponseWithCellDisabledState_whenMappingFromConversationResponseToDaoModel_thenWireCellIsDisabled() {
         val response = CONVERSATION_RESPONSE.copy(
             cellsState = "disabled"
-        )
-
-        every {
-            conversationStatusMapper.fromMutedStatusDaoModel(any())
-        }.returns(
-            MutedConversationStatus.AllAllowed
-        )
-
-        every {
-            conversationStatusMapper.fromMutedStatusApiToDaoModel(any())
-        }.returns(
-            ConversationEntity.MutedStatus.ALL_ALLOWED
         )
 
         val entity = conversationMapper.fromApiModelToDaoModel(response, mlsGroupState = null, SELF_USER_TEAM_ID)
@@ -257,18 +211,6 @@ internal class ConversationMapperTest {
             type = ConversationResponse.Type.GROUP
         )
 
-        every {
-            conversationStatusMapper.fromMutedStatusDaoModel(any())
-        }.returns(
-            MutedConversationStatus.AllAllowed
-        )
-
-        every {
-            conversationStatusMapper.fromMutedStatusApiToDaoModel(any())
-        }.returns(
-            ConversationEntity.MutedStatus.ALL_ALLOWED
-        )
-
         val result = conversationMapper.fromApiModelToDaoModel(response, mlsGroupState = null, SELF_USER_TEAM_ID)
 
         assertEquals(ConversationEntity.Type.CHANNEL, result.type)
@@ -279,18 +221,6 @@ internal class ConversationMapperTest {
         val response = CONVERSATION_RESPONSE.copy(
             conversationGroupType = ConversationResponse.GroupType.RegularGroup,
             type = ConversationResponse.Type.GROUP
-        )
-
-        every {
-            conversationStatusMapper.fromMutedStatusDaoModel(any())
-        }.returns(
-            MutedConversationStatus.AllAllowed
-        )
-
-        every {
-            conversationStatusMapper.fromMutedStatusApiToDaoModel(any())
-        }.returns(
-            ConversationEntity.MutedStatus.ALL_ALLOWED
         )
 
         val result = conversationMapper.fromApiModelToDaoModel(response, mlsGroupState = null, SELF_USER_TEAM_ID)
@@ -305,18 +235,6 @@ internal class ConversationMapperTest {
             type = ConversationResponse.Type.GROUP
         )
 
-        every {
-            conversationStatusMapper.fromMutedStatusDaoModel(any())
-        }.returns(
-            MutedConversationStatus.AllAllowed
-        )
-
-        every {
-            conversationStatusMapper.fromMutedStatusApiToDaoModel(any())
-        }.returns(
-            ConversationEntity.MutedStatus.ALL_ALLOWED
-        )
-
         val result = conversationMapper.fromApiModelToDaoModel(response, mlsGroupState = null, SELF_USER_TEAM_ID)
 
         assertEquals(ConversationEntity.Type.MEETING, result.type)
@@ -327,18 +245,6 @@ internal class ConversationMapperTest {
         val response = CONVERSATION_RESPONSE.copy(
             conversationGroupType = null,
             type = ConversationResponse.Type.GROUP
-        )
-
-        every {
-            conversationStatusMapper.fromMutedStatusDaoModel(any())
-        }.returns(
-            MutedConversationStatus.AllAllowed
-        )
-
-        every {
-            conversationStatusMapper.fromMutedStatusApiToDaoModel(any())
-        }.returns(
-            ConversationEntity.MutedStatus.ALL_ALLOWED
         )
 
         val result = conversationMapper.fromApiModelToDaoModel(response, mlsGroupState = null, SELF_USER_TEAM_ID)
@@ -352,9 +258,6 @@ internal class ConversationMapperTest {
             conversationGroupType = ConversationResponse.GroupType.Unknown("future_group_type"),
             type = ConversationResponse.Type.GROUP
         )
-
-        every { conversationStatusMapper.fromMutedStatusApiToDaoModel(any()) }
-            .returns(ConversationEntity.MutedStatus.ALL_ALLOWED)
 
         val result = conversationMapper.fromApiModelToDaoModel(response, mlsGroupState = null, SELF_USER_TEAM_ID)
 
@@ -374,18 +277,6 @@ internal class ConversationMapperTest {
             teamId = SELF_USER_TEAM_ID.value
         )
 
-        every {
-            conversationStatusMapper.fromMutedStatusDaoModel(any())
-        }.returns(
-            MutedConversationStatus.AllAllowed
-        )
-
-        every {
-            conversationStatusMapper.fromMutedStatusApiToDaoModel(any())
-        }.returns(
-            ConversationEntity.MutedStatus.ALL_ALLOWED
-        )
-
         val result = conversationMapper.fromApiModelToDaoModel(response, mlsGroupState = null, SELF_USER_TEAM_ID)
 
         assertEquals(ConversationEntity.Type.ONE_ON_ONE, result.type)
@@ -394,18 +285,6 @@ internal class ConversationMapperTest {
     @Test
     fun givenAGroupConversationResponseWithoutName_whenMappingFromConversationResponseToDaoModel_thenShouldMapToGroupType() {
         val response = CONVERSATION_RESPONSE.copy(type = ConversationResponse.Type.GROUP, name = null)
-
-        every {
-            conversationStatusMapper.fromMutedStatusDaoModel(any())
-        }.returns(
-            MutedConversationStatus.AllAllowed
-        )
-
-        every {
-            conversationStatusMapper.fromMutedStatusApiToDaoModel(any())
-        }.returns(
-            ConversationEntity.MutedStatus.ALL_ALLOWED
-        )
 
         val result = conversationMapper.fromApiModelToDaoModel(response, mlsGroupState = null, SELF_USER_TEAM_ID)
 

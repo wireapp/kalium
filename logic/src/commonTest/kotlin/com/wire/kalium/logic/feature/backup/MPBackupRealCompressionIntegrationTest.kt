@@ -46,7 +46,6 @@ import dev.mokkery.mock
 import kotlinx.coroutines.CoroutineScope
 import com.wire.kalium.logic.feature.conversation.RefreshConversationsWithoutMetadataUseCase
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.asFlow
 import kotlinx.coroutines.test.resetMain
@@ -66,7 +65,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
-@OptIn(ExperimentalCoroutinesApi::class)
 class MPBackupRealCompressionIntegrationTest {
 
     private val dispatchers = TestKaliumDispatcher

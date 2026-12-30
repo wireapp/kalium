@@ -35,14 +35,11 @@ class GetSessionsUseCaseTest {
 
     @Test
     fun givenValidSession_whenGettingValidSessions_thenReturnThatSession() = runTest {
-        // given
         val validSession = AccountInfo.Valid(UserId("id", "domain"))
         val (_, useCase) = Arrangement()
             .withAllValidSessions(Either.Right(listOf(validSession)))
             .arrange()
-        // when
         val result = useCase()
-        // then
         assertIs<GetAllSessionsResult.Success>(result).also {
             assertEquals(listOf(validSession), it.sessions)
         }
@@ -50,25 +47,19 @@ class GetSessionsUseCaseTest {
 
     @Test
     fun givenDataNotFound_whenGettingValidSessions_thenReturnNoSessionFound() = runTest {
-        // given
         val (_, useCase) = Arrangement()
             .withAllValidSessions(Either.Left(StorageFailure.DataNotFound))
             .arrange()
-        // when
         val result = useCase()
-        // then
         assertIs<GetAllSessionsResult.Failure.NoSessionFound>(result)
     }
 
     @Test
     fun givenFailure_whenGettingValidSessions_thenReturnFailure() = runTest {
-        // given
         val (_, useCase) = Arrangement()
             .withAllValidSessions(Either.Left(StorageFailure.Generic(Throwable("error"))))
             .arrange()
-        // when
         val result = useCase()
-        // then
         assertIs<GetAllSessionsResult.Failure.Generic>(result)
     }
 

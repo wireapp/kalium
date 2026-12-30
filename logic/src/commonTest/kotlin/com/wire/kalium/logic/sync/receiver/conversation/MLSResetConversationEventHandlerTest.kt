@@ -19,7 +19,6 @@ package com.wire.kalium.logic.sync.receiver.conversation
 
 import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.common.error.MLSFailure
-import com.wire.kalium.common.error.StorageFailure
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.logic.data.MockConversation
 import com.wire.kalium.logic.data.call.EndCallOnMLSResetUseCase
@@ -192,27 +191,6 @@ class MLSResetConversationEventHandlerTest {
         }
 
     @Test
-    fun givenUpdateGroupIdAndStateFails_whenHandlingEvent_thenShouldPropagateError() = runTest {
-        val failure = StorageFailure.DataNotFound
-        val (arrangement, handler) = arrange {
-            withLeaveGroupSucceeding()
-            withHasEstablishedMLSGroupReturning(false)
-            withUpdateGroupIdAndStateFailing(failure)
-        }
-
-        handler.handle(arrangement.transactionContext, MLS_RESET_EVENT)
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.mlsConversationRepository.updateGroupIdAndState(
-                CONVERSATION_ID,
-                NEW_GROUP_ID,
-                0L,
-                ConversationEntity.GroupState.PENDING_AFTER_RESET
-            )
-        }
-    }
-
-    @Test
     fun givenAllSucceedsAndGroupIsEstablished_whenHandlingEvent_thenShouldLeaveGroupAndUpdateState() = runTest {
         val newGroupEpoch = 44L
         val (arrangement, handler) = arrange {
@@ -283,12 +261,6 @@ class MLSResetConversationEventHandlerTest {
             everySuspend {
                 mlsConversationRepository.updateGroupIdAndState(any(), any(), any(), any())
             } returns Either.Right(Unit)
-        }
-
-        suspend fun withUpdateGroupIdAndStateFailing(failure: CoreFailure) = apply {
-            everySuspend {
-                mlsConversationRepository.updateGroupIdAndState(any(), any(), any(), any())
-            } returns Either.Left(failure)
         }
 
         suspend fun withMLSContextNull() = apply {

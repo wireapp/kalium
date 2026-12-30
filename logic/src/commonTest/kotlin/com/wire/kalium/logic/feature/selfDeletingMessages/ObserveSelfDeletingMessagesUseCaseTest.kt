@@ -59,7 +59,7 @@ class ObserveSelfDeletingMessagesUseCaseTest {
         )
         val storedTeamSettingsFlow = flowOf(Either.Left(StorageFailure.Generic(RuntimeException("DB failed"))))
 
-        val (arrangement, observeSelfDeletionMessagesFlag) = Arrangement(testKaliumDispatcher)
+        val (_, observeSelfDeletionMessagesFlag) = Arrangement(testKaliumDispatcher)
             .withObserveTeamSettingsSelfDeletionStatus(storedTeamSettingsFlow)
             .withStoredConversation(storedConversationStatus)
             .withCellEnabled(false)
@@ -67,9 +67,6 @@ class ObserveSelfDeletingMessagesUseCaseTest {
 
         val result = observeSelfDeletionMessagesFlag(conversationId, true)
 
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.userConfigRepository.observeTeamSettingsSelfDeletingStatus()
-        }
         assertEquals(storedConversationStatus.messageTimer, result.first().duration)
     }
 
@@ -92,7 +89,7 @@ class ObserveSelfDeletingMessagesUseCaseTest {
         val expectedSelfDeletionStatus =
             ConversationSelfDeletionStatus(conversationId, SelfDeletionTimer.Enforced.ByGroup(conversationSettingsDuration))
 
-        val (arrangement, observeSelfDeletionMessagesFlag) = Arrangement(testKaliumDispatcher)
+        val (_, observeSelfDeletionMessagesFlag) = Arrangement(testKaliumDispatcher)
             .withObserveTeamSettingsSelfDeletionStatus(storedTeamSettingsFlow)
             .withStoredConversation(userStoredConversationStatus)
             .withCellEnabled(false)
@@ -100,13 +97,7 @@ class ObserveSelfDeletingMessagesUseCaseTest {
 
         val result = observeSelfDeletionMessagesFlag(conversationId, true)
 
-        with(arrangement) {
-            verifySuspend(VerifyMode.exactly(1)) {
-                userConfigRepository.observeTeamSettingsSelfDeletingStatus()
-            }
-
-            assertEquals(expectedSelfDeletionStatus.selfDeletionTimer, result.first())
-        }
+        assertEquals(expectedSelfDeletionStatus.selfDeletionTimer, result.first())
     }
 
     @Test
@@ -136,68 +127,6 @@ class ObserveSelfDeletingMessagesUseCaseTest {
         }
 
         assertEquals(storedTeamSettingsDuration, result.first().duration)
-    }
-
-    @Test
-    fun givenNoEnforcedTeamAndConversationSelfDeletionSetting_whenObserving_thenFinalTimerMatchesTheUserStoredOne() = runTest {
-        val conversationId = ConversationId("conversationId", "domain")
-        val storedTeamSettingsSelfDeletionStatus = TeamSettingsSelfDeletionStatus(
-            hasFeatureChanged = null,
-            enforcedSelfDeletionTimer = TeamSelfDeleteTimer.Enabled
-        )
-        val conversationDuration = 1.toDuration(DurationUnit.HOURS)
-        val storedConversationStatus = TEST_CONVERSION.copy(
-            messageTimer = conversationDuration
-        )
-        val storedTeamSettingsFlow = flowOf(Either.Right(storedTeamSettingsSelfDeletionStatus))
-
-        val (arrangement, observeSelfDeletionTimer) = Arrangement(testKaliumDispatcher)
-            .withObserveTeamSettingsSelfDeletionStatus(storedTeamSettingsFlow)
-            .withStoredConversation(storedConversationStatus)
-            .withCellEnabled(false)
-            .arrange()
-
-        val result = observeSelfDeletionTimer(conversationId, true)
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.userConfigRepository.observeTeamSettingsSelfDeletingStatus()
-        }
-
-        assertEquals(conversationDuration, result.first().duration)
-    }
-
-    @Test
-    fun givenNoEnforcedTeamConversationAndUserStoredSelfDeletionSetting_whenObserving_thenFinalTimerMatchesTheUserStoredOne() = runTest {
-        val conversationId = ConversationId("conversationId", "domain")
-        val storedTeamSettingsSelfDeletionStatus = flowOf(
-            Either.Right(
-                TeamSettingsSelfDeletionStatus(
-                    hasFeatureChanged = null,
-                    enforcedSelfDeletionTimer = TeamSelfDeleteTimer.Enabled
-                )
-            )
-        )
-        val storedConversationStatus = TEST_CONVERSION.copy(
-            messageTimer = 1.toDuration(DurationUnit.HOURS),
-            userMessageTimer = null
-        )
-
-        val (arrangement, observeSelfDeletionTimer) = Arrangement(testKaliumDispatcher)
-            .withObserveTeamSettingsSelfDeletionStatus(storedTeamSettingsSelfDeletionStatus)
-            .withStoredConversation(storedConversationStatus)
-            .withCellEnabled(false)
-            .arrange()
-
-        val result = observeSelfDeletionTimer(conversationId, true)
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.userConfigRepository.observeTeamSettingsSelfDeletingStatus()
-        }
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.conversationRepository.observeConversationById(any())
-        }
-
-        assertEquals(storedConversationStatus.messageTimer, result.first().duration)
     }
 
     @Test

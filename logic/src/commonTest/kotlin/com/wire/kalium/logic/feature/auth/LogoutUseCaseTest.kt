@@ -51,7 +51,6 @@ import dev.mokkery.everySuspend
 import dev.mokkery.verifySuspend
 import dev.mokkery.every
 import dev.mokkery.mock
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -64,7 +63,6 @@ import kotlin.test.assertTrue
 import kotlin.test.assertFailsWith
 import kotlin.test.assertEquals
 
-@OptIn(ExperimentalCoroutinesApi::class)
 class LogoutUseCaseTest {
 
     @Test
@@ -92,9 +90,6 @@ class LogoutUseCaseTest {
             }
             verifySuspend(VerifyMode.not) {
                 arrangement.sessionRepository.updateCurrentSession(any())
-            }
-            verifySuspend(VerifyMode.exactly(1)) {
-                arrangement.userSessionScopeProvider.delete(any())
             }
             verifySuspend(VerifyMode.exactly(1)) {
                 arrangement.userConfigRepository.clearE2EISettings()

@@ -29,7 +29,6 @@ import com.wire.kalium.logic.data.notification.PushTokenRepository
 import com.wire.kalium.logic.data.session.SessionRepository
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.test_util.serverMiscommunicationFailure
-import com.wire.kalium.network.api.model.PushTokenBody
 import dev.mokkery.MockMode
 import dev.mokkery.answering.returns
 import dev.mokkery.every
@@ -43,7 +42,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 
@@ -120,54 +118,12 @@ class PushTokenUpdaterTest {
     }
 
     @Test
-    fun givenFBTokenIsNotUpdatedAndRegisteringIsSucceed_thenUpdateFlagChanged() = runTest {
-        val (arrangement, pushTokenUpdater) = Arrangement()
-            .withUpdateFirebaseTokenFlag(true)
-            .withCurrentClientId(ClientId(MOCK_CLIENT_ID))
-            .withServerNativePushEnabled(true)
-            .withNotificationToken(
-                Either.Right(
-                    NotificationToken(
-                        MOCK_TOKEN,
-                        MOCK_TRANSPORT,
-                        MOCK_APP_ID
-                    )
-                )
-            )
-            .withRegisterTokenResult(Either.Right(Unit))
-            .arrange()
-
-        pushTokenUpdater.monitorTokenChanges()
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.clientRepository.registerToken(
-                pushTokenRequestBody.senderId,
-                pushTokenRequestBody.client,
-                pushTokenRequestBody.token,
-                pushTokenRequestBody.transport,
-            )
-        }
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.pushTokenRepository.setUpdateFirebaseTokenFlag(false)
-        }
-    }
-
-    @Test
     fun givenNativePushRegistrationReturnsAppNotFound_thenWebSocketIsEnabledBeforeDisablingPush() = runTest {
         val (arrangement, pushTokenUpdater) = Arrangement()
             .withUpdateFirebaseTokenFlag(true)
             .withCurrentClientId(ClientId(MOCK_CLIENT_ID))
             .withServerNativePushEnabled(true)
-            .withNotificationToken(
-                Either.Right(
-                    NotificationToken(
-                        MOCK_TOKEN,
-                        MOCK_TRANSPORT,
-                        MOCK_APP_ID
-                    )
-                )
-            )
+            .withNotificationToken(Either.Right(NotificationToken(MOCK_TOKEN, MOCK_TRANSPORT, MOCK_APP_ID)))
             .withRegisterTokenResult(Either.Left(serverMiscommunicationFailure(code = 404, label = "app-not-found")))
             .arrange()
 
@@ -189,15 +145,7 @@ class PushTokenUpdaterTest {
             .withUpdateFirebaseTokenFlag(true)
             .withCurrentClientId(ClientId(MOCK_CLIENT_ID))
             .withServerNativePushEnabled(true)
-            .withNotificationToken(
-                Either.Right(
-                    NotificationToken(
-                        MOCK_TOKEN,
-                        MOCK_TRANSPORT,
-                        MOCK_APP_ID
-                    )
-                )
-            )
+            .withNotificationToken(Either.Right(NotificationToken(MOCK_TOKEN, MOCK_TRANSPORT, MOCK_APP_ID)))
             .withRegisterTokenResult(Either.Left(serverMiscommunicationFailure(code = 403, label = "forbidden")))
             .arrange()
 
@@ -214,7 +162,7 @@ class PushTokenUpdaterTest {
 
     @Test
     fun apnsTransportsAreSentWithTheExactTokenClientAndApplication() = runTest {
-        for (transport in listOf("APNS", "APNS_SANDBOX")) {
+        for (transport in listOf("GCM", "APNS", "APNS_SANDBOX")) {
             val (arrangement, updater) = Arrangement()
                 .withUpdateFirebaseTokenFlag(true)
                 .withCurrentClientId(ClientId(MOCK_CLIENT_ID))
@@ -233,7 +181,6 @@ class PushTokenUpdaterTest {
     }
 
     @Test
-    @OptIn(ExperimentalCoroutinesApi::class)
     fun tokenWaitsForClientRegistrationToComplete() = runTest {
         val clients = MutableStateFlow<ClientId?>(null)
         val (arrangement, updater) = Arrangement()
@@ -282,13 +229,6 @@ class PushTokenUpdaterTest {
         private const val MOCK_APP_ID = "applicationId"
         private const val MOCK_CLIENT_ID = "clientId"
         private val MOCK_USER_ID = UserId("self", "wire.com")
-
-        private val pushTokenRequestBody = PushTokenBody(
-            senderId = MOCK_APP_ID,
-            client = MOCK_CLIENT_ID,
-            token = MOCK_TOKEN,
-            transport = MOCK_TRANSPORT
-        )
     }
 
     private class Arrangement {

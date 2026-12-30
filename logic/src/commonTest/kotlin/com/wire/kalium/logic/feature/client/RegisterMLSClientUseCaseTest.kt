@@ -103,7 +103,6 @@ class RegisterMLSClientUseCaseTest {
     fun givenRegisterMLSClientUseCaseAndE2EIIsRequired_whenInvokedAndE2EIIsNotEnrolled_thenNotRegisterMLSClient() =
         runTest {
             val e2eiIsRequired = true
-            val e2eiIsEnrolled = false
             val (arrangement, registerMLSClient) = Arrangement()
                 .withGetMLSClientSuccessful()
                 .withIsMLSClientInitialisedReturns(false)

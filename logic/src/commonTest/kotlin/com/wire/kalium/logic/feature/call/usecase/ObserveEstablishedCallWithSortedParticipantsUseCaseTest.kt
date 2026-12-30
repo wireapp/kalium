@@ -28,7 +28,6 @@ import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.user.UserId
 import dev.mokkery.MockMode
 import dev.mokkery.answering.returns
-import dev.mokkery.verify.VerifyMode
 import dev.mokkery.everySuspend
 import dev.mokkery.mock
 import kotlinx.coroutines.flow.flowOf

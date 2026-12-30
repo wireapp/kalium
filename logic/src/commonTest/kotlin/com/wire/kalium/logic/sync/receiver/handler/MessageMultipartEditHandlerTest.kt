@@ -234,13 +234,6 @@ class MessageMultipartEditHandlerTest {
                 updateMessageStatus()
                 return statusResult
             }
-
-            override suspend fun updateLinkPreviewImageLocalPath(
-                conversationId: ConversationId,
-                messageId: String,
-                urlOffset: Int,
-                localPath: String
-            ): Either<CoreFailure, Unit> = Unit.right()
         }
 
         private val notificationEventsManager = object : FakeNotificationEventsManager() {

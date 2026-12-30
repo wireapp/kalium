@@ -38,7 +38,6 @@ import dev.mokkery.everySuspend
 import dev.mokkery.mock
 import dev.mokkery.verify.VerifyMode
 import dev.mokkery.verifySuspend
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -50,7 +49,6 @@ import kotlin.time.Duration.Companion.seconds
 
 private val dispatchers = TestKaliumDispatcher
 
-@OptIn(ExperimentalCoroutinesApi::class)
 class UserConfigSyncWorkerTest {
 
     @Test

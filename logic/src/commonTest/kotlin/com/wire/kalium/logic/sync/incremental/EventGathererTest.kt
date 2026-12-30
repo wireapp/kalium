@@ -39,7 +39,6 @@ import dev.mokkery.mock
 import dev.mokkery.verify.VerifyMode
 import dev.mokkery.verify
 import dev.mokkery.verifySuspend
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -55,7 +54,6 @@ import kotlin.test.assertIs
 import kotlin.time.Clock
 import kotlin.time.Instant
 
-@OptIn(ExperimentalCoroutinesApi::class)
 class EventGathererTest {
 
     @Test
@@ -116,52 +114,6 @@ class EventGathererTest {
             cancelAndIgnoreRemainingEvents()
         }
     }
-
-//     @Test
-//     fun givenWebSocketOpensAndFetchingPendingEventsFail_whenGathering_thenGatheringShouldFailWithSyncException() = runTest(testScope) {
-//         val liveEventsChannel = Channel<WebSocketEvent<EventVersion>>(capacity = Channel.UNLIMITED)
-//
-//         val failureCause = NetworkFailure.ServerMiscommunication(IOException())
-//         val (_, eventGatherer) = Arrangement()
-//             .withLastEventIdReturning(Either.Right("lastEventId"))
-//             .withLiveEventsReturning(Either.Right(liveEventsChannel.consumeAsFlow()))
-//             .withFetchServerTimeReturning(null)
-//             .arrange()
-//
-//         eventGatherer.receiveEvents().test {
-//             // Open Websocket should trigger fetching pending events
-//             liveEventsChannel.send(WebSocketEvent.Open())
-//             advanceUntilIdle()
-//
-//             val error = awaitError()
-//             assertIs<KaliumSyncException>(error)
-//             assertEquals(failureCause, error.coreFailureCause)
-//             cancelAndIgnoreRemainingEvents()
-//         }
-//     }
-
-//     @Test
-//     fun givenWebSocketReceivesEventsAndFetchingPendingEventsFail_whenGathering_thenEventsShouldNotBeEmitted() = runTest(testScope) {
-//         val liveEventsChannel = Channel<WebSocketEvent<EventVersion>>(capacity = Channel.UNLIMITED)
-//
-//         val failureCause = NetworkFailure.ServerMiscommunication(IOException())
-//         val (_, eventGatherer) = Arrangement()
-//             .withLastEventIdReturning(Either.Right("lastEventId"))
-//             .withLiveEventsReturning(Either.Right(liveEventsChannel.receiveAsFlow()))
-//             .withFetchServerTimeReturning(null)
-//             .arrange()
-//
-//         eventGatherer.receiveEvents().test {
-//             // Open Websocket should trigger fetching pending events
-//             liveEventsChannel.send(WebSocketEvent.Open())
-//             liveEventsChannel.send(WebSocketEvent.BinaryPayloadReceived(EventVersion.LEGACY))
-//
-//             advanceUntilIdle()
-//
-//             awaitError()
-//             cancelAndIgnoreRemainingEvents()
-//         }
-//     }
 
     @Test
     fun givenWebSocketOpens_whenGatheringAndAsyncNotificationsCapable_thenShouldNotFetchLastEvent() = runTest(testScope) {

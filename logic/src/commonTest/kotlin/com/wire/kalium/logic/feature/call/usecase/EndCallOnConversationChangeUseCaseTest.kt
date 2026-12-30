@@ -169,13 +169,6 @@ class EndCallOnConversationChangeUseCaseTest {
                 endCallListener = endCallDialogManager
             )
         }.also {
-            everySuspend {
-                endCall.invoke(conversationId)
-            } returns (Unit)
-            everySuspend {
-                endCallDialogManager.onCallEndedBecauseOfVerificationDegraded()
-            } returns (Unit)
-
             withEstablishedCallsFlow(listOf(call))
         }
 

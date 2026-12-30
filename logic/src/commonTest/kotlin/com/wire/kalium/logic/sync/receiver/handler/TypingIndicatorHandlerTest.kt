@@ -20,17 +20,13 @@ package com.wire.kalium.logic.sync.receiver.handler
 import com.wire.kalium.logic.data.MockConversation
 import com.wire.kalium.logic.data.conversation.Conversation
 import com.wire.kalium.logic.data.conversation.TypingIndicatorIncomingRepository
-import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.framework.TestEvent
 import com.wire.kalium.logic.framework.TestUser
 import com.wire.kalium.logic.util.shouldSucceed
 import dev.mokkery.MockMode
-import dev.mokkery.answering.returns
-import dev.mokkery.everySuspend
 import dev.mokkery.mock
 import dev.mokkery.verify.VerifyMode
 import dev.mokkery.verifySuspend
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 
@@ -38,9 +34,7 @@ class TypingIndicatorHandlerTest {
 
     @Test
     fun givenTypingEventStarted_whenIsSelfUser_thenSkipIt() = runTest {
-        val (arrangement, handler) = Arrangement()
-            .withTypingIndicatorObserve(setOf(TestUser.SELF.id))
-            .arrange()
+        val (arrangement, handler) = Arrangement().arrange()
 
         val result = handler.handle(TestEvent.typingIndicator(Conversation.TypingIndicatorMode.STARTED))
 
@@ -52,9 +46,7 @@ class TypingIndicatorHandlerTest {
 
     @Test
     fun givenTypingEvent_whenIsModeStarted_thenHandleToAdd() = runTest {
-        val (arrangement, handler) = Arrangement()
-            .withTypingIndicatorObserve(setOf(TestUser.OTHER_USER_ID))
-            .arrange()
+        val (arrangement, handler) = Arrangement().arrange()
 
         val result = handler.handle(TestEvent.typingIndicator(Conversation.TypingIndicatorMode.STARTED))
 
@@ -66,9 +58,7 @@ class TypingIndicatorHandlerTest {
 
     @Test
     fun givenTypingEvent_whenIsModeStopped_thenHandleToRemove() = runTest {
-        val (arrangement, handler) = Arrangement()
-            .withTypingIndicatorObserve(setOf(TestUser.OTHER_USER_ID))
-            .arrange()
+        val (arrangement, handler) = Arrangement().arrange()
 
         val result = handler.handle(TestEvent.typingIndicator(Conversation.TypingIndicatorMode.STOPPED))
 
@@ -80,9 +70,7 @@ class TypingIndicatorHandlerTest {
 
     @Test
     fun givenTypingEventStopped_whenIsSelfUser_thenSkipIt() = runTest {
-        val (arrangement, handler) = Arrangement()
-            .withTypingIndicatorObserve(setOf(TestUser.SELF.id))
-            .arrange()
+        val (arrangement, handler) = Arrangement().arrange()
 
         val result = handler.handle(TestEvent.typingIndicator(Conversation.TypingIndicatorMode.STOPPED))
 
@@ -94,12 +82,6 @@ class TypingIndicatorHandlerTest {
 
     private class Arrangement {
         val typingIndicatorIncomingRepository: TypingIndicatorIncomingRepository = mock(mode = MockMode.autoUnit)
-
-        suspend fun withTypingIndicatorObserve(usersId: Set<UserId>) = apply {
-            everySuspend {
-                typingIndicatorIncomingRepository.observeUsersTyping(MockConversation.ID)
-            } returns flowOf(usersId)
-        }
 
         fun arrange() = this to TypingIndicatorHandlerImpl(TestUser.SELF.id, typingIndicatorIncomingRepository)
     }

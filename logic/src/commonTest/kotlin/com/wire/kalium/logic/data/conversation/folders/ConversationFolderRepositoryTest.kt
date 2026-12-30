@@ -170,8 +170,6 @@ class ConversationFolderRepositoryTest {
         val conversationId = MockConversation.ID
         val arrangement = Arrangement()
             .withAddConversationToFolder()
-            .withGetFoldersWithConversations()
-            .withUpdateLabels(NetworkResponse.Success(Unit, mapOf(), 200))
 
         // when
         val result = arrangement.repository.addConversationToFolder(conversationId, folderId)
@@ -188,10 +186,6 @@ class ConversationFolderRepositoryTest {
         val conversationId = MockConversation.ID
         val arrangement = Arrangement()
             .withRemoveConversationFromFolder()
-            .withGetFoldersWithConversations()
-            .withSuccessfulFolderRemoval()
-            .withConversationsFromFolder(folderId, listOf())
-            .withUpdateLabels(NetworkResponse.Success(Unit, mapOf(), 200))
 
         // when
         val result = arrangement.repository.removeConversationFromFolder(conversationId, folderId)
@@ -199,6 +193,7 @@ class ConversationFolderRepositoryTest {
         // then
         result.shouldSucceed()
         verifySuspend { arrangement.conversationFolderDAO.removeConversationFromFolder(conversationId.toDao(), folderId) }
+        verifySuspend(VerifyMode.not) { arrangement.conversationFolderDAO.removeFolder(folderId) }
     }
 
     @Test
@@ -252,76 +247,6 @@ class ConversationFolderRepositoryTest {
         result.shouldSucceed()
         verifySuspend { arrangement.conversationFolderDAO.addFolder(folder.toDao()) }
     }
-
-    @Test
-    fun givenLastConversationRemovedFromFolder_whenRemovingConversation_thenFolderShouldRemain() = runTest {
-        // given
-        val folderId = "folder1"
-        val conversationId = MockConversation.ID
-
-        val arrangement = Arrangement()
-            .withRemoveConversationFromFolder()
-            .withSuccessfulFolderRemoval()
-            .withConversationsFromFolder(folderId, emptyList())
-
-        // when
-        val result = arrangement.repository.removeConversationFromFolder(conversationId, folderId)
-
-        // then
-        result.shouldSucceed()
-
-        verifySuspend { arrangement.conversationFolderDAO.removeConversationFromFolder(conversationId.toDao(), folderId) }
-        verifySuspend(VerifyMode.not) { arrangement.conversationFolderDAO.removeFolder(folderId) }
-    }
-
-    @Test
-    fun givenLastConversationRemovedFromFavorite_whenRemovingConversation_thenFavoriteShouldNotBeDeleted() = runTest {
-        // given
-        val folderId = "folder1"
-        val conversationId = MockConversation.ID
-
-        val arrangement = Arrangement()
-            .withRemoveConversationFromFolder()
-            .withSuccessfulFolderRemoval()
-            .withConversationsFromFolder(folderId, emptyList())
-
-        // when
-        val result = arrangement.repository.removeConversationFromFolder(conversationId, folderId, true)
-
-        // then
-        result.shouldSucceed()
-
-        verifySuspend { arrangement.conversationFolderDAO.removeConversationFromFolder(conversationId.toDao(), folderId) }
-        verifySuspend(VerifyMode.not) { arrangement.conversationFolderDAO.removeFolder(folderId) }
-    }
-
-    @Test
-    fun givenRemainingConversationsInFolder_whenRemovingConversation_thenFolderShouldNotBeDeleted() = runTest {
-        // given
-        val folderId = "folder1"
-        val conversationId = MockConversation.ID
-        val remainingConversation = ConversationDetailsWithEventsEntity(
-            conversationViewEntity = MockConversation.VIEW_ENTITY,
-            lastMessage = null,
-            messageDraft = null,
-            unreadEvents = ConversationUnreadEventEntity(MockConversation.VIEW_ENTITY.id, mapOf())
-        )
-
-        val arrangement = Arrangement()
-            .withRemoveConversationFromFolder()
-            .withSuccessfulFolderRemoval()
-            .withConversationsFromFolder(folderId, listOf(remainingConversation))
-
-        // when
-        val result = arrangement.repository.removeConversationFromFolder(conversationId, folderId)
-
-        // then
-        result.shouldSucceed()
-
-        verifySuspend { arrangement.conversationFolderDAO.removeConversationFromFolder(conversationId.toDao(), folderId) }
-        verifySuspend(VerifyMode.not) { arrangement.conversationFolderDAO.removeFolder(folderId) }
-    }
-
 
     @Test
     fun batchSavePreservesOtherFoldersAndSendsOneSnapshot() = runTest {

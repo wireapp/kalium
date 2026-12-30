@@ -38,15 +38,12 @@ class ObserveSessionsUseCaseTest {
 
     @Test
     fun givenValidSession_whenObservingValidSessions_thenEmitThatSession() = runTest {
-        // given
         val validSession = AccountInfo.Valid(UserId("id", "domain"))
         val (_, useCase) = Arrangement()
             .withAllValidSessionsFlow(flowOf(Either.Right(listOf(validSession))))
             .arrange()
-        // when
         useCase().test {
             val result = awaitItem()
-            // then
             assertIs<GetAllSessionsResult.Success>(result).also {
                 assertEquals(listOf(validSession), it.sessions)
             }
@@ -57,14 +54,11 @@ class ObserveSessionsUseCaseTest {
 
     @Test
     fun givenDataNotFound_whenObservingValidSessions_thenEmitNoSessionFound() = runTest {
-        // given
         val (_, useCase) = Arrangement()
             .withAllValidSessionsFlow(flowOf(Either.Left(StorageFailure.DataNotFound)))
             .arrange()
-        // when
         useCase().test {
             val result = awaitItem()
-            // then
             assertIs<GetAllSessionsResult.Failure.NoSessionFound>(result)
             cancelAndIgnoreRemainingEvents()
         }
@@ -72,14 +66,11 @@ class ObserveSessionsUseCaseTest {
 
     @Test
     fun givenFailure_whenObservingValidSessions_thenEmitFailure() = runTest {
-        // given
         val (_, useCase) = Arrangement()
             .withAllValidSessionsFlow(flowOf(Either.Left(StorageFailure.Generic(Throwable("error")))))
             .arrange()
-        // when
         useCase().test {
             val result = awaitItem()
-            // then
             assertIs<GetAllSessionsResult.Failure.Generic>(result)
             cancelAndIgnoreRemainingEvents()
         }

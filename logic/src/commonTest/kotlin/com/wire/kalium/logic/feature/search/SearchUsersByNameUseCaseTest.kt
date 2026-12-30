@@ -69,32 +69,6 @@ class SearchUsersByNameUseCaseTest {
     }
 
     @Test
-    fun givenEmptySearchQueryAndExcludedConversation_whenInvokingSearch_thenReturnAllKnownContactsExcludingConversationId() = runTest {
-
-        val conversationId = ConversationId("conversationId", "conversationDomain")
-        val (arrangement, searchUseCase) = Arrangement().arrange {
-            withGetKnownContacts(
-                result = emptyList<UserSearchDetails>().right()
-            )
-        }
-
-        val result = searchUseCase(
-            searchQuery = "",
-            excludingMembersOfConversation = conversationId,
-            customDomain = null
-        )
-
-        val expectedSearchUsersOptions = SearchUsersOptions.Default.copy(conversationMembersExcluded = conversationId)
-        assertEquals(
-            expected = emptyList(),
-            actual = result.connected
-        )
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.searchUserRepository.getKnownContacts(searchUsersOptions = expectedSearchUsersOptions)
-        }
-    }
-
-    @Test
     fun givenNoExcludedConversation_whenSearching_thenSearchesLocalAndRemote() = runTest {
         val (arrangement, searchUseCase) = Arrangement().arrange {
             withSearchLocalByName(
@@ -130,45 +104,8 @@ class SearchUsersByNameUseCaseTest {
     }
 
     @Test
-    fun givenNonEmptySearchQueryAndExcludedConversation_whenInvokingSearch_thenSearchRemoteAndLocalExcludingConversationId() = runTest {
-        val conversationId = ConversationId("conversationId", "conversationDomain")
-        val (arrangement, searchUseCase) = Arrangement().arrange {
-            withSearchLocalByName(
-                result = emptyList<UserSearchDetails>().right(),
-            )
-            withSearchUserRemoteDirectory(
-                result = UserSearchResult(emptyList()).right(),
-            )
-        }
-
-        val result = searchUseCase(
-            searchQuery = "searchQuery",
-            excludingMembersOfConversation = conversationId,
-            customDomain = null
-        )
-
-        assertEquals(
-            expected = emptyList(),
-            actual = result.connected
-        )
-
-        val expectedSearchUsersOptions = SearchUsersOptions(conversationMembersExcluded = conversationId)
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.searchUserRepository.searchUserRemoteDirectory(
-                searchQuery = "searchquery",
-                domain = any(),
-                maxResultSize = any(),
-                searchUsersOptions = expectedSearchUsersOptions
-            )
-        }
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.searchUserRepository.searchLocalByName(name = "searchquery", searchUsersOptions = expectedSearchUsersOptions)
-        }
-    }
-
-    @Test
     fun givenEmptySearchQueryAndSearchForOnlySelfTeamAndDomain_whenInvokingSearch_thenReturnOnlySelfTeamAndDomainContacts() = runTest {
+        val conversationId = ConversationId("excluded", "domain")
         val (arrangement, searchUseCase) = Arrangement().arrange {
             withGetKnownContacts(
                 result = emptyList<UserSearchDetails>().right()
@@ -177,12 +114,12 @@ class SearchUsersByNameUseCaseTest {
 
         val result = searchUseCase(
             searchQuery = "",
-            excludingMembersOfConversation = null,
+            excludingMembersOfConversation = conversationId,
             onlySelfTeamAndDomain = true,
             customDomain = null
         )
 
-        val expectedSearchUsersOptions = SearchUsersOptions.Default.copy(onlySelfTeamAndDomain = true)
+        val expectedSearchUsersOptions = SearchUsersOptions(conversationId, onlySelfTeamAndDomain = true)
         assertEquals(
             expected = emptyList(),
             actual = result.connected

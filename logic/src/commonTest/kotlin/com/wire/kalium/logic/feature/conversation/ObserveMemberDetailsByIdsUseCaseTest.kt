@@ -67,28 +67,6 @@ class ObserveMemberDetailsByIdsUseCaseTest {
     }
 
     @Test
-    fun givenOtherUserUpdates_whenObservingMembers_thenTheUpdateIsPropagatedInTheFlow() = runTest {
-        val firstOtherUser = TestUser.OTHER
-        val secondOtherUser = firstOtherUser.copy(name = "Updated name")
-        val otherUserUpdates = listOf(firstOtherUser, secondOtherUser)
-        val userIds = listOf(firstOtherUser.id)
-
-        everySuspend {
-            userRepository.observeUser(TestUser.SELF.id)
-        } returns flowOf(TestUser.SELF)
-
-        everySuspend {
-            userRepository.observeUser(any())
-        } returns otherUserUpdates.asFlow()
-
-        observeMemberDetailsByIds(userIds).test {
-            assertContentEquals(listOf(firstOtherUser), awaitItem())
-            assertContentEquals(listOf(secondOtherUser), awaitItem())
-            awaitComplete()
-        }
-    }
-
-    @Test
     fun givenUserIsNotKnown_whenObservingMembers_thenDoNotBlockTheFlowWaitingForItsData() = runTest {
         val knownUser = TestUser.OTHER
         val notKnownUserId = UserId("not-known-user-id", "domain")

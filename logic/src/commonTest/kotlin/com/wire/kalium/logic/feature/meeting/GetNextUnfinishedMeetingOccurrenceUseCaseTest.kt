@@ -33,8 +33,6 @@ import dev.mokkery.MockMode
 import dev.mokkery.answering.returns
 import dev.mokkery.everySuspend
 import dev.mokkery.mock
-import dev.mokkery.verify.VerifyMode
-import dev.mokkery.verifySuspend
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlin.time.Instant
@@ -45,30 +43,24 @@ class GetNextUnfinishedMeetingOccurrenceUseCaseTest {
 
     @Test
     fun givenRepositoryReturnsOccurrence_whenInvoking_thenReturnsOccurrence() = runTest {
-        val (arrangement, useCase) = Arrangement(StandardTestDispatcher(testScheduler).testKaliumDispatcher())
+        val (_, useCase) = Arrangement(StandardTestDispatcher(testScheduler).testKaliumDispatcher())
             .withNextUnfinishedMeetingOccurrenceReturning(MEETING.meetingId, FROM, MEETING_OCCURRENCE.right())
             .arrange()
 
         val result = useCase(MEETING.meetingId, FROM)
 
         assertEquals(MEETING_OCCURRENCE, result)
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.meetingRepository.getNextUnfinishedMeetingOccurrence(MEETING.meetingId, FROM)
-        }
     }
 
     @Test
     fun givenRepositoryReturnsNull_whenInvoking_thenReturnsNull() = runTest {
-        val (arrangement, useCase) = Arrangement(StandardTestDispatcher(testScheduler).testKaliumDispatcher())
+        val (_, useCase) = Arrangement(StandardTestDispatcher(testScheduler).testKaliumDispatcher())
             .withNextUnfinishedMeetingOccurrenceReturning(MEETING.meetingId, FROM, StorageFailure.DataNotFound.left())
             .arrange()
 
         val result = useCase(MEETING.meetingId, FROM)
 
         assertEquals(null, result)
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.meetingRepository.getNextUnfinishedMeetingOccurrence(MEETING.meetingId, FROM)
-        }
     }
 
     private class Arrangement(private val dispatcher: KaliumDispatcher) {

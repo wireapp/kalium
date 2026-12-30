@@ -25,10 +25,6 @@ import dev.mokkery.answering.returns
 import dev.mokkery.everySuspend
 import dev.mokkery.matcher.any as mokkeryAny
 import dev.mokkery.mock as mokkeryMock
-import dev.mokkery.matcher.any
-import dev.mokkery.everySuspend
-import dev.mokkery.MockMode
-import dev.mokkery.mock
 
 internal interface EventRepositoryArrangement {
     val eventRepository: EventRepository
@@ -42,8 +38,6 @@ internal interface EventRepositoryArrangement {
     suspend fun withLastSavedEventIdReturning(result: Either<StorageFailure, String>)
 
     suspend fun withUpdateLastSavedEventIdReturning(result: Either<StorageFailure, Unit>)
-
-    suspend fun withUpdateLastProcessedEventIdReturning(result: Either<StorageFailure, Unit>)
 
     suspend fun withRecentEmptyNotificationStreamMarker(result: Boolean)
 
@@ -86,12 +80,6 @@ internal class EventRepositoryArrangementMokkeryImpl : EventRepositoryArrangemen
         } returns result
     }
 
-    override suspend fun withUpdateLastProcessedEventIdReturning(result: Either<StorageFailure, Unit>) {
-        everySuspend {
-            eventRepository.setEventAsProcessed(mokkeryAny())
-        } returns result
-    }
-
     override suspend fun withRecentEmptyNotificationStreamMarker(result: Boolean) {
         everySuspend {
             eventRepository.hasRecentEmptyNotificationStreamMarker(mokkeryAny())
@@ -107,65 +95,6 @@ internal class EventRepositoryArrangementMokkeryImpl : EventRepositoryArrangemen
     override suspend fun withMarkNotificationStreamEmptyReturning(result: Either<StorageFailure, Unit>) {
         everySuspend {
             eventRepository.markNotificationStreamEmpty(mokkeryAny())
-        } returns result
-    }
-}
-
-internal class EventRepositoryArrangementImpl : EventRepositoryArrangement {
-
-    override val eventRepository = mock<EventRepository>(mode = MockMode.autoUnit)
-
-    override suspend fun withOldestEventIdReturning(result: Either<CoreFailure, String>) {
-        everySuspend {
-            eventRepository.fetchOldestAvailableEventId()
-        }.returns(result)
-    }
-
-    override suspend fun withClearLastEventIdReturning(result: Either<StorageFailure, Unit>) {
-        everySuspend {
-            eventRepository.clearLastSavedEventId()
-        }.returns(result)
-    }
-
-    override suspend fun withFetchMostRecentEventReturning(result: Either<CoreFailure, String>) {
-        everySuspend {
-            eventRepository.fetchMostRecentEventId()
-        }.returns(result)
-    }
-
-    override suspend fun withLastSavedEventIdReturning(result: Either<StorageFailure, String>) {
-        everySuspend {
-            eventRepository.lastSavedEventId()
-        }.returns(result)
-    }
-
-    override suspend fun withUpdateLastSavedEventIdReturning(result: Either<StorageFailure, Unit>) {
-        everySuspend {
-            eventRepository.updateLastSavedEventId(any())
-        }.returns(result)
-    }
-
-    override suspend fun withUpdateLastProcessedEventIdReturning(result: Either<StorageFailure, Unit>) {
-        everySuspend {
-            eventRepository.setEventAsProcessed(any())
-        }.returns(result)
-    }
-
-    override suspend fun withRecentEmptyNotificationStreamMarker(result: Boolean) {
-        everySuspend {
-            eventRepository.hasRecentEmptyNotificationStreamMarker(any())
-        } returns result
-    }
-
-    override suspend fun withEmptyNotificationStreamMarker(result: Either<StorageFailure, Boolean>) {
-        everySuspend {
-            eventRepository.hasEmptyNotificationStreamMarker()
-        } returns result
-    }
-
-    override suspend fun withMarkNotificationStreamEmptyReturning(result: Either<StorageFailure, Unit>) {
-        everySuspend {
-            eventRepository.markNotificationStreamEmpty(any())
         } returns result
     }
 }

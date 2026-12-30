@@ -41,7 +41,6 @@ class DataTransferEventHandlerTest {
         // given
         val (arrangement, handler) = Arrangement().arrange {
             withGetTrackingIdentifier(null)
-            withSetTrackingIdentifier()
         }
 
         // when
@@ -59,9 +58,7 @@ class DataTransferEventHandlerTest {
     @Test
     fun givenOtherUserSentDataTransferContent_whenHandlingEvent_thenTrackingIdentifierIsNotSet() = runTest {
         // given
-        val (arrangement, handler) = Arrangement().arrange {
-            withSetTrackingIdentifier()
-        }
+        val (arrangement, handler) = Arrangement().arrange {}
 
         // when
         handler.handle(
@@ -78,9 +75,7 @@ class DataTransferEventHandlerTest {
     @Test
     fun givenSelfUserDataTransferContentWithNullIdentifier_whenHandlingEvent_thenTrackingIdentifierIsNotSet() = runTest {
         // given
-        val (arrangement, handler) = Arrangement().arrange {
-            withSetTrackingIdentifier()
-        }
+        val (arrangement, handler) = Arrangement().arrange {}
 
         // when
         handler.handle(
@@ -176,10 +171,6 @@ class DataTransferEventHandlerTest {
             selfUserId = SELF_USER_ID,
             userConfigRepository = userConfigRepository
         )
-
-        suspend fun withSetTrackingIdentifier() = apply {
-            everySuspend { userConfigRepository.setCurrentTrackingIdentifier(any()) } returns Unit
-        }
 
         suspend fun withGetTrackingIdentifier(result: String?) = apply {
             everySuspend { userConfigRepository.getCurrentTrackingIdentifier() } returns result

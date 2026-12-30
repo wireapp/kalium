@@ -28,7 +28,6 @@ import com.wire.kalium.logic.data.conversation.ConversationSyncReason
 import com.wire.kalium.logic.data.conversation.FetchConversationIfUnknownUseCase
 import com.wire.kalium.logic.data.message.MessageContent
 import com.wire.kalium.logic.data.message.PersistMessageUseCase
-import com.wire.kalium.logic.data.user.UserRepository
 import com.wire.kalium.logic.framework.TestEvent
 import com.wire.kalium.logic.framework.TestUser
 import com.wire.kalium.logic.util.arrangement.provider.CryptoTransactionProviderArrangement
@@ -47,7 +46,7 @@ import kotlin.test.assertEquals
 class MemberChangeEventHandlerTest {
 
     @Test
-    fun givenMemberChangeEvent_whenHandlingIt_thenShouldFetchConversationIfUnknown() = runTest {
+    fun givenMemberChangeEvent_whenHandlingIt_thenShouldFetchConversationIfUnknownAndUpdateMember() = runTest {
         val updatedMember = Member(TestUser.USER_ID, Member.Role.Admin)
         val event = TestEvent.memberChange(member = updatedMember)
 
@@ -56,13 +55,15 @@ class MemberChangeEventHandlerTest {
             .withConversationMemberRole(null)
             .withUpdateMemberSucceeding()
             .withPersistMessageSucceeding()
-            .withFetchUsersIfUnknownByIdsReturning(Either.Right(Unit))
             .arrange()
 
         eventHandler.handle(arrangement.transactionContext, event)
 
         verifySuspend(VerifyMode.exactly(1)) {
             arrangement.fetchConversationIfUnknown(any(), event.conversationId, ConversationSyncReason.Other)
+        }
+        verifySuspend(VerifyMode.exactly(1)) {
+            arrangement.conversationRepository.updateMemberFromEvent(updatedMember, event.conversationId)
         }
     }
 
@@ -73,7 +74,6 @@ class MemberChangeEventHandlerTest {
         val (arrangement, eventHandler) = Arrangement()
             .withFetchConversationIfUnknownSucceeding()
             .withUpdateMutedStatusLocally(Either.Right(Unit))
-            .withFetchUsersIfUnknownByIdsReturning(Either.Right(Unit))
             .arrange()
 
         eventHandler.handle(arrangement.transactionContext, event)
@@ -95,7 +95,6 @@ class MemberChangeEventHandlerTest {
         val (arrangement, eventHandler) = Arrangement()
             .withFetchConversationIfUnknownSucceeding()
             .withUpdateArchivedStatusLocally(Either.Right(Unit))
-            .withFetchUsersIfUnknownByIdsReturning(Either.Right(Unit))
             .arrange()
 
         eventHandler.handle(arrangement.transactionContext, event)
@@ -119,26 +118,6 @@ class MemberChangeEventHandlerTest {
 
         assertEquals(failure, eventHandler.handle(arrangement.transactionContext, TestEvent.memberChangeMutedStatus()))
         assertEquals(failure, eventHandler.handle(arrangement.transactionContext, TestEvent.memberChangeArchivedStatus()))
-    }
-
-    @Test
-    fun givenMemberChangeEvent_whenHandlingIt_thenShouldUpdateMembers() = runTest {
-        val updatedMember = Member(TestUser.USER_ID, Member.Role.Admin)
-        val event = TestEvent.memberChange(member = updatedMember)
-
-        val (arrangement, eventHandler) = Arrangement()
-            .withFetchConversationIfUnknownSucceeding()
-            .withConversationMemberRole(null)
-            .withUpdateMemberSucceeding()
-            .withPersistMessageSucceeding()
-            .withFetchUsersIfUnknownByIdsReturning(Either.Right(Unit))
-            .arrange()
-
-        eventHandler.handle(arrangement.transactionContext, event)
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.conversationRepository.updateMemberFromEvent(updatedMember, event.conversationId)
-        }
     }
 
     @Test
@@ -268,7 +247,6 @@ class MemberChangeEventHandlerTest {
     private class Arrangement : CryptoTransactionProviderArrangement by CryptoTransactionProviderArrangementMokkeryImpl() {
 
         val conversationRepository = mock<ConversationRepository>()
-        private val userRepository = mock<UserRepository>()
         val fetchConversationIfUnknown = mock<FetchConversationIfUnknownUseCase>()
         val persistMessage = mock<PersistMessageUseCase>()
 
@@ -312,12 +290,6 @@ class MemberChangeEventHandlerTest {
         suspend fun withUpdateArchivedStatusLocally(result: Either<StorageFailure, Unit>) = apply {
             everySuspend {
                 conversationRepository.updateArchivedStatusLocally(any(), any(), any())
-            } returns result
-        }
-
-        suspend fun withFetchUsersIfUnknownByIdsReturning(result: Either<StorageFailure, Unit>) = apply {
-            everySuspend {
-                userRepository.fetchUsersIfUnknownByIds(any())
             } returns result
         }
 

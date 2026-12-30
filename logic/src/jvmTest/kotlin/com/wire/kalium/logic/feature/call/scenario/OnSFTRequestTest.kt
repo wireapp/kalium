@@ -45,7 +45,6 @@ import dev.mokkery.every
 import dev.mokkery.matcher.matches
 import dev.mokkery.mock
 import dev.mokkery.verify
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -57,7 +56,6 @@ import kotlin.test.assertContains
 import kotlin.test.assertFalse
 import kotlin.time.Duration.Companion.seconds
 
-@OptIn(ExperimentalCoroutinesApi::class)
 class OnSFTRequestTest {
     private val testScope = TestScope()
 

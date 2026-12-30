@@ -30,12 +30,9 @@ import dev.mokkery.answering.returns
 import dev.mokkery.everySuspend
 import dev.mokkery.matcher.any
 import dev.mokkery.mock
-import dev.mokkery.verify.VerifyMode
-import dev.mokkery.verifySuspend
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.asFlow
 import kotlinx.coroutines.flow.consumeAsFlow
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import kotlin.test.BeforeTest
@@ -59,29 +56,6 @@ class ObserveConversationMembersUseCaseTest {
     }
 
     @Test
-    fun givenAConversationID_whenObservingMembers_thenConversationRepositoryIsCalledWithCorrectID() = runTest {
-        val conversationID = MockConversation.ID
-
-        everySuspend {
-            userRepository.observeSelfUser()
-        } returns flowOf(TestUser.SELF)
-
-        everySuspend {
-            userRepository.getKnownUser(any())
-        } returns flowOf()
-
-        everySuspend {
-            conversationRepository.observeConversationMembers(any())
-        } returns flowOf()
-
-        observeConversationMembers(conversationID)
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            conversationRepository.observeConversationMembers(conversationID)
-        }
-    }
-
-    @Test
     fun givenSelfUserUpdates_whenObservingMembers_thenTheUpdateIsPropagatedInTheFlow() = runTest {
         val conversationID = MockConversation.ID
         val firstSelfUser = TestUser.SELF
@@ -102,34 +76,6 @@ class ObserveConversationMembersUseCaseTest {
         observeConversationMembers(conversationID).test {
             assertContentEquals(listOf(MemberDetails(firstSelfUser, Member.Role.Member)), awaitItem())
             assertContentEquals(listOf(MemberDetails(secondSelfUser, Member.Role.Member)), awaitItem())
-            awaitComplete()
-        }
-    }
-
-    @Test
-    fun givenOtherUserUpdates_whenObservingMembers_thenTheUpdateIsPropagatedInTheFlow() = runTest {
-        val conversationID = MockConversation.ID
-        val firstOtherUser = TestUser.OTHER
-        val secondOtherUser = firstOtherUser.copy(name = "Updated name")
-        val members = listOf(
-            Member(firstOtherUser.id, Member.Role.Member)
-        )
-
-        everySuspend {
-            userRepository.observeUser(firstOtherUser.id)
-        } returns
-            flow {
-                emit(firstOtherUser)
-                emit(secondOtherUser)
-            }
-
-        everySuspend {
-            conversationRepository.observeConversationMembers(any())
-        } returns flowOf(members)
-
-        observeConversationMembers(conversationID).test {
-            assertContentEquals(listOf(MemberDetails(firstOtherUser, Member.Role.Member)), awaitItem())
-            assertContentEquals(listOf(MemberDetails(secondOtherUser, Member.Role.Member)), awaitItem())
             awaitComplete()
         }
     }

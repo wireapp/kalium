@@ -19,8 +19,6 @@ package com.wire.kalium.logic.feature.client
 
 import com.wire.kalium.common.error.StorageFailure
 import com.wire.kalium.logic.data.client.ClientRepository
-import com.wire.kalium.logic.data.client.DeviceType
-import com.wire.kalium.logic.data.client.OtherUserClient
 import com.wire.kalium.logic.data.conversation.ClientId
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.common.functional.Either
@@ -114,14 +112,5 @@ class UpdateClientVerificationStatusUseCaseTest {
                 clientRepository.updateClientProteusVerificationStatus(any(), any(), any())
             } returns result
         }
-    }
-
-    companion object {
-        private val OTHER_USER_CLIENT = OtherUserClient(
-            deviceType = DeviceType.Phone,
-            id = "some_id",
-            isValid = true,
-            isProteusVerified = true
-        )
     }
 }

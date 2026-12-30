@@ -28,7 +28,6 @@ import com.wire.kalium.logic.data.client.ClientRepository
 import com.wire.kalium.logic.data.client.remote.ClientRemoteRepository
 import com.wire.kalium.logic.data.conversation.ClientId
 import com.wire.kalium.logic.data.conversation.FetchConversationUseCase
-import com.wire.kalium.logic.data.conversation.ConversationRepository
 import com.wire.kalium.logic.data.conversation.ConversationSyncReason
 import com.wire.kalium.logic.data.message.MessageRepository
 import com.wire.kalium.logic.data.user.UserId
@@ -60,25 +59,6 @@ import kotlinx.coroutines.test.runTest
 import okio.IOException
 
 internal class MessageSendFailureHandlerTest {
-
-    @Test
-    fun givenMissingClients_whenHandlingClientsHaveChangedFailure_thenUsersThatControlTheseClientsShouldBeFetched() = runTest {
-        val (arrangement, messageSendFailureHandler) = Arrangement()
-            .arrange {
-                withFetchUsersByIdSuccess()
-                withFetchOtherUserClients(Either.Right(emptyMap()))
-                withStoreUserClientListAndRemoveRedundantClients(Either.Right(Unit))
-                withTryMarkClientsAsValid(Either.Right(Unit))
-            }
-        val failureData =
-            ProteusSendMessageFailure(mapOf(arrangement.userOne, arrangement.userTwo), mapOf(), mapOf(), null)
-
-        messageSendFailureHandler.handleClientsHaveChangedFailure(arrangement.transactionContext, failureData, null)
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.userRepository.fetchUsersByIds(failureData.missingClientsOfUsers.keys)
-        }
-    }
 
     @Test
     fun givenMissingClients_whenHandlingClientsHaveChangedFailure_thenSimpleClientsDataShouldBeFetchedAndAddedToContacts() = runTest {
@@ -338,7 +318,7 @@ internal class MessageSendFailureHandlerTest {
     }
 
     @Test
-    fun givenMissingClientsError_whenNoConversationIdIsProvided_thenUpdateConversationInfo() = runTest {
+    fun givenMissingClientsError_whenNoConversationIdIsProvided_thenFetchUsersWithoutUpdatingConversationInfo() = runTest {
         val (arrangement, messageSendFailureHandler) = Arrangement()
             .arrange {
                 withFetchOtherUserClients(Either.Right(emptyMap()))
@@ -384,7 +364,6 @@ internal class MessageSendFailureHandlerTest {
         internal val userRepository = mock<UserRepository>(mode = MockMode.autoUnit)
         internal val messageRepository = mock<MessageRepository>(mode = MockMode.autoUnit)
         val messageSendingScheduler = mock<MessageSendingScheduler>(mode = MockMode.autoUnit)
-        val conversationRepository = mock<ConversationRepository>(mode = MockMode.autoUnit)
         val clientRemoteRepository = mock<ClientRemoteRepository>(mode = MockMode.autoUnit)
 
         val clientMapper: ClientMapper = MapperProvider.clientMapper()

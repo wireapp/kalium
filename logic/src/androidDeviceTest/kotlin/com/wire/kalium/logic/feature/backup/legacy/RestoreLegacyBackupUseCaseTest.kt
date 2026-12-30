@@ -21,10 +21,8 @@ package com.wire.kalium.logic.feature.backup.legacy
 import com.wire.kalium.cryptography.backup.legacy.BackupCoder
 import com.wire.kalium.cryptography.backup.legacy.ChaCha20Encryptor.encryptBackupFile
 import com.wire.kalium.cryptography.backup.legacy.Passphrase
-import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.logic.clientPlatform
 import com.wire.kalium.logic.data.asset.FakeKaliumFileSystem
-import com.wire.kalium.logic.data.asset.KaliumFileSystem
 import com.wire.kalium.logic.data.conversation.ClientId
 import com.wire.kalium.logic.data.user.SelfUser
 import com.wire.kalium.logic.data.user.UserId
@@ -38,11 +36,8 @@ import com.wire.kalium.logic.feature.backup.legacy.LegacyBackupArchive.METADATA_
 import com.wire.kalium.logic.framework.TestUser
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.functional.right
-import com.wire.kalium.logic.util.ExtractFilesParam
 import com.wire.kalium.logic.util.createCompressedFile
-import com.wire.kalium.logic.util.extractCompressedFile
 import com.wire.kalium.persistence.backup.legacy.LegacyDatabaseImporter
-import com.wire.kalium.persistence.db.UserDBSecret
 import com.wire.kalium.util.DateTimeUtil
 import dev.mokkery.MockMode
 import dev.mokkery.answering.returns
@@ -56,10 +51,8 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import okio.Path
-import okio.Source
 import okio.buffer
 import okio.use
-import kotlin.test.Ignore
 import kotlin.test.Test
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
@@ -160,7 +153,6 @@ class RestoreLegacyBackupUseCaseTest {
         }
     }
 
-    @Ignore
     @Test
     fun givenAnEncryptedBackupFileFromDifferentUserID_whenRestoring_thenTheRightErrorIsThrown() = runTest {
         // given
@@ -185,7 +177,6 @@ class RestoreLegacyBackupUseCaseTest {
         }
     }
 
-    @Ignore
     @Test
     fun givenACorrectlyEncryptedBackup_whenRestoringWithWrongPassword_thenTheRightErrorIsThrown() = runTest {
         // given
@@ -244,7 +235,7 @@ class RestoreLegacyBackupUseCaseTest {
         private val fakeDBData = fakeDBFileName.encodeToByteArray()
         private val idMapper = MapperProvider.idMapper()
 
-        private fun createMetadataFile(metadataFilePath: Path, userId: UserId, userDBSecret: UserDBSecret? = null): Path {
+        private fun createMetadataFile(metadataFilePath: Path, userId: UserId): Path {
             val clientId = "dummy-client-id"
             val creationTime = DateTimeUtil.currentIsoDateTimeString()
             val metadataJson = Json.encodeToString(
@@ -266,12 +257,11 @@ class RestoreLegacyBackupUseCaseTest {
             path: Path,
             userId: UserId,
             withWrongMetadataFile: Boolean = false,
-            userDBSecret: UserDBSecret? = null,
         ) {
             with(fakeFileSystem) {
                 val metadataFileName = if (withWrongMetadataFile) "wrong-metadata.json" else METADATA_FILE_NAME
                 val metadataPath = tempFilePath(metadataFileName)
-                createMetadataFile(metadataPath, userId, userDBSecret)
+                createMetadataFile(metadataPath, userId)
                 val dbPath = tempFilePath(fakeDBFileName)
                 sink(dbPath).buffer().use { it.write(fakeDBData) }
                 val outputSink = sink(path)
@@ -283,18 +273,15 @@ class RestoreLegacyBackupUseCaseTest {
             encryptedBackupPath: Path,
             userId: UserId,
             password: String,
-            withWrongMetadataFile: Boolean = false,
-            userDBSecret: UserDBSecret? = null,
         ): Path = with(fakeFileSystem) {
             val compressedBackupFilePath = fakeFileSystem.tempFilePath("backup.zip")
-            createCompressedBackup(compressedBackupFilePath, userId, withWrongMetadataFile, userDBSecret)
+            createCompressedBackup(compressedBackupFilePath, userId)
 
             val cryptoUserId = idMapper.toCryptoModel(userId)
-            val coder = BackupCoder(cryptoUserId, Passphrase(password))
             val inputSource = source(compressedBackupFilePath)
             val outputSink = sink(encryptedBackupPath)
 
-            encryptBackupFile(inputSource, outputSink, cryptoUserId, coder.passphrase)
+            encryptBackupFile(inputSource, outputSink, cryptoUserId, Passphrase(password))
             return encryptedBackupPath
         }
 
@@ -302,9 +289,8 @@ class RestoreLegacyBackupUseCaseTest {
             path: Path,
             userId: UserId,
             withWrongMetadataFile: Boolean = false,
-            userDBSecret: UserDBSecret? = null,
         ) = apply {
-            createCompressedBackup(path, userId, withWrongMetadataFile, userDBSecret)
+            createCompressedBackup(path, userId, withWrongMetadataFile)
         }
 
         suspend fun withEncryptedBackup(path: Path, userId: UserId, password: String) = apply {
@@ -316,13 +302,13 @@ class RestoreLegacyBackupUseCaseTest {
             }
         }
 
-        suspend fun withCorrectDbImportAction(userDBSecret: UserDBSecret? = null) = apply {
+        suspend fun withCorrectDbImportAction() = apply {
             everySuspend {
                 databaseImporter.importFromFile(any(), any())
             } returns (Unit)
         }
 
-        suspend fun withIncorrectDbImportAction(userDBSecret: UserDBSecret? = null) = apply {
+        suspend fun withIncorrectDbImportAction() = apply {
             everySuspend {
                 databaseImporter.importFromFile(any(), any())
             } throws RuntimeException("DB import failed")
@@ -339,22 +325,6 @@ class RestoreLegacyBackupUseCaseTest {
                 userRepository.getSelfUser()
             } returns (selfUser.right())
         }
-
-        lateinit var extractZipFile: (
-        inputSource: Source,
-        outputRootPath: Path,
-        param: ExtractFilesParam,
-        fileSystem: KaliumFileSystem
-        ) -> Either<CoreFailure, Long>
-
-        fun withSuccessfulExtractZipFile() = apply {
-            extractZipFile = { _, _, _, _ -> Either.Right(10L) }
-        }
-
-        fun withDefaultExtractZipFile() = apply {
-            extractZipFile = ::extractCompressedFile
-        }
-
 
         fun arrange() = this to RestoreLegacyBackupUseCaseImpl(
             databaseImporter = databaseImporter,

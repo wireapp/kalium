@@ -175,7 +175,6 @@ class ServerConfigMapperTest {
     }
 
     private companion object {
-        val DTO_TEST: ServerConfigDTO = newServerConfigDTO(1)
         val SERVER_CONFIG_TEST: ServerConfig = newServerConfig(1)
         val ENTITY_TEST: ServerConfigEntity = newServerConfigEntity(1)
     }

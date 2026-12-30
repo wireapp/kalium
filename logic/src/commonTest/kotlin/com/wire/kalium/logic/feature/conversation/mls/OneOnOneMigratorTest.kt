@@ -51,7 +51,6 @@ import dev.mokkery.verify.VerifyMode
 import dev.mokkery.verifySuspend
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
-import kotlin.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import com.wire.kalium.network.api.model.UserId as UserIdDTO
@@ -286,10 +285,8 @@ class OneOnOneMigratorTest {
         val (arrangement, oneOneMigrator) = arrange {
             withResolveConversationReturning(Either.Right(MockConversation.ID))
             withGetOneOnOneConversationsWithOtherUserReturning(Either.Right(listOf(MockConversation.ID)))
-            withGetConversationByIdReturning(MockConversation.CONVERSATION.copy(id = MockConversation.ID))
             withMoveMessagesToAnotherConversation(Either.Right(Unit))
             withUpdateOneOnOneConversationReturning(Either.Left(failure))
-            withUpdateConversationModifiedDate(Either.Right(Unit))
         }
 
         oneOneMigrator.migrateToMLS(arrangement.transactionContext, user)
@@ -308,10 +305,8 @@ class OneOnOneMigratorTest {
         val (arrangement, oneOneMigrator) = arrange {
             withResolveConversationReturning(Either.Right(resolvedConversationId))
             withGetOneOnOneConversationsWithOtherUserReturning(Either.Right(listOf(originalConversationId)))
-            withGetConversationByIdReturning(MockConversation.CONVERSATION.copy(id = originalConversationId))
             withMoveMessagesToAnotherConversation(Either.Right(Unit))
             withUpdateOneOnOneConversationReturning(Either.Right(Unit))
-            withUpdateConversationModifiedDate(Either.Right(Unit))
         }
 
         oneOneMigrator.migrateToMLS(arrangement.transactionContext, user)
@@ -336,10 +331,8 @@ class OneOnOneMigratorTest {
         val (arrangement, oneOneMigrator) = arrange {
             withResolveConversationReturning(Either.Right(resolvedConversationId))
             withGetOneOnOneConversationsWithOtherUserReturning(Either.Right(listOf(originalConversationId)))
-            withGetConversationByIdReturning(MockConversation.CONVERSATION.copy(id = originalConversationId))
             withMoveMessagesToAnotherConversation(Either.Right(Unit))
             withUpdateOneOnOneConversationReturning(Either.Right(Unit))
-            withUpdateConversationModifiedDate(Either.Right(Unit))
         }
 
         oneOneMigrator.migrateToMLS(arrangement.transactionContext, user)
@@ -366,10 +359,8 @@ class OneOnOneMigratorTest {
         val (arrangement, oneOneMigrator) = arrange {
             withResolveConversationReturning(Either.Right(resolvedConversationId))
             withGetOneOnOneConversationsWithOtherUserReturning(Either.Right(listOf(originalConversation.id)))
-            withGetConversationByIdReturning(originalConversation)
             withMoveMessagesToAnotherConversation(Either.Right(Unit))
             withUpdateOneOnOneConversationReturning(Either.Right(Unit))
-            withUpdateConversationModifiedDate(Either.Right(Unit))
         }
 
         oneOneMigrator.migrateToMLS(arrangement.transactionContext, user)
@@ -388,8 +379,6 @@ class OneOnOneMigratorTest {
         val (arrangement, oneOneMigrator) = arrange {
             withResolveConversationReturning(Either.Right(resolvedConversationId))
             withGetOneOnOneConversationsWithOtherUserReturning(Either.Right(listOf()))
-            withMoveMessagesToAnotherConversation(Either.Right(Unit))
-            withUpdateConversationModifiedDate(Either.Right(Unit))
             withUpdateOneOnOneConversationReturning(Either.Right(Unit))
         }
 
@@ -452,14 +441,6 @@ class OneOnOneMigratorTest {
 
         suspend fun withMoveMessagesToAnotherConversation(result: Either<StorageFailure, Unit>) {
             everySuspend { messageRepository.moveMessagesToAnotherConversation(any(), any()) } returns result
-        }
-
-        suspend fun withGetConversationByIdReturning(conversation: Conversation) {
-            everySuspend { conversationRepository.getConversationById(any()) } returns Either.Right(conversation)
-        }
-
-        suspend fun withUpdateConversationModifiedDate(result: Either<StorageFailure, Unit>) {
-            everySuspend { conversationRepository.updateConversationModifiedDateToMaxOfSources(any(), any()) } returns result
         }
     }
 

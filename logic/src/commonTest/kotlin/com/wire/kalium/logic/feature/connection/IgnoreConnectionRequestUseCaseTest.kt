@@ -21,9 +21,6 @@ package com.wire.kalium.logic.feature.connection
 import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.logic.data.connection.ConnectionRepository
-import com.wire.kalium.logic.data.id.ConversationId
-import com.wire.kalium.logic.data.user.Connection
-import com.wire.kalium.logic.data.user.ConnectionState
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.util.arrangement.provider.CryptoTransactionProviderArrangement
 import com.wire.kalium.logic.util.arrangement.provider.CryptoTransactionProviderArrangementImpl
@@ -34,7 +31,6 @@ import dev.mokkery.mock
 import dev.mokkery.verify.VerifyMode
 import dev.mokkery.verifySuspend
 import kotlinx.coroutines.test.runTest
-import kotlin.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -92,15 +88,5 @@ class IgnoreConnectionRequestUseCaseTest {
 
     private companion object {
         val userId = UserId("some_user", "some_domain")
-        val connection = Connection(
-            "someId",
-            "from",
-            Instant.DISTANT_PAST,
-            ConversationId("someId", "someDomain"),
-            ConversationId("someId", "someDomain"),
-            ConnectionState.NOT_CONNECTED,
-            "toId",
-            null
-        )
     }
 }

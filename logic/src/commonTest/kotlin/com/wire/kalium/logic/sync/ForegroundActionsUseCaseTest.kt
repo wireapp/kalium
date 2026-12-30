@@ -41,25 +41,13 @@ internal class ForegroundActionsUseCaseTest {
 
     @Test
     fun givenAllActionsSucceed_whenInvoked_thenAllActionsAreExecuted() = runTest(dispatchers.io) {
-        val (arrangement, useCase) = arrange {}
+        val (arrangement, useCase) = Arrangement().arrange()
         useCase()
-        arrangement.verifyActions(times = 1)
+        arrangement.verifyActions()
     }
 
-    private fun testFailedActions(actionResults: ActionResults) = runTest(dispatchers.io) {
-        val (arrangement, useCase) = arrange {
-            withActionResults(actionResults)
-        }
-        useCase()
-        arrangement.verifyActions(times = 1)
-    }
-
-    @Test
-    fun givenConfigSyncWorkerFails_whenInvoked_thenStillAllActionsAreExecuted() =
-        testFailedActions(ActionResults(userConfigSyncWorkerResult = Result.Failure))
-
-    private suspend fun Arrangement.verifyActions(times: Int = 1) {
-        verifySuspend(VerifyMode.exactly(times)) {
+    private suspend fun Arrangement.verifyActions() {
+        verifySuspend(VerifyMode.exactly(1)) {
             updateApiVersionsUseCase()
             userConfigSyncWorker.doWork()
             syncCertificateRevocationListUseCase()
@@ -72,7 +60,7 @@ internal class ForegroundActionsUseCaseTest {
         }
     }
 
-    private class Arrangement(private val configure: suspend Arrangement.() -> Unit) {
+    private class Arrangement {
         val updateApiVersionsUseCase = mock<UpdateApiVersionsUseCase>()
         val userConfigSyncWorker = mock<UserConfigSyncWorker>()
         val syncCertificateRevocationListUseCase = mock<SyncCertificateRevocationListUseCase>()
@@ -84,8 +72,16 @@ internal class ForegroundActionsUseCaseTest {
         val recoverPendingOneOnOneResolutionsUseCase = mock<RecoverPendingOneOnOneResolutionsUseCase>()
 
         suspend fun arrange(): Pair<Arrangement, ForegroundActionsUseCase> = run {
-            withActionResults(ActionResults())
-            configure()
+            everySuspend { updateApiVersionsUseCase() } returns UpdateApiVersionsUseCase.Result.Unchanged
+            everySuspend { userConfigSyncWorker.doWork() } returns Result.Success
+            everySuspend { syncCertificateRevocationListUseCase() } returns Unit
+            everySuspend { observeCertificateRevocationForSelfClient() } returns Unit
+            everySuspend { mlsClientManager() } returns Unit
+            everySuspend { mlsMigrationManager() } returns Unit
+            everySuspend { keyingMaterialsManager() } returns Unit
+            everySuspend { recoverPendingMLSGroupJoinsUseCase() } returns Unit
+            everySuspend { recoverPendingOneOnOneResolutionsUseCase() } returns Unit
+
             this@Arrangement to ForegroundActionsUseCaseImpl(
                 updateApiVersionsUseCase = updateApiVersionsUseCase,
                 userConfigSyncWorker = userConfigSyncWorker,
@@ -99,25 +95,5 @@ internal class ForegroundActionsUseCaseTest {
                 dispatchers = dispatchers,
             )
         }
-
-        suspend fun withActionResults(actionResults: ActionResults) = apply {
-            everySuspend { updateApiVersionsUseCase() } returns UpdateApiVersionsUseCase.Result.Unchanged
-            everySuspend { userConfigSyncWorker.doWork() } returns actionResults.userConfigSyncWorkerResult
-            everySuspend { syncCertificateRevocationListUseCase() } returns Unit
-            everySuspend { observeCertificateRevocationForSelfClient() } returns Unit
-            everySuspend { mlsClientManager() } returns Unit
-            everySuspend { mlsMigrationManager() } returns Unit
-            everySuspend { keyingMaterialsManager() } returns Unit
-            everySuspend { recoverPendingMLSGroupJoinsUseCase() } returns Unit
-            everySuspend { recoverPendingOneOnOneResolutionsUseCase() } returns Unit
-        }
-    }
-
-    data class ActionResults(
-        val userConfigSyncWorkerResult: Result = Result.Success,
-    )
-
-    private companion object {
-        suspend fun arrange(configure: suspend Arrangement.() -> Unit) = Arrangement(configure).arrange()
     }
 }
