@@ -51,7 +51,7 @@ actual fun userDatabaseBuilder(
         context = platformDatabaseData.context,
         dbName = dbName,
         passphrase = passphrase?.value,
-        schema = UserDatabase.Schema.synchronous()
+        schema = UserDatabase.Schema.synchronous().withFastIndexCleanup()
     ) {
         isWALEnabled = enableWAL
     }

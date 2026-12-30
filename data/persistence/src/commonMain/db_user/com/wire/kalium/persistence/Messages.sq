@@ -30,17 +30,11 @@ CREATE TABLE Message (
 
 -- Allows optimized querying of messages sorting by date.
 CREATE INDEX message_creation_date_index ON Message(creation_date);
-CREATE INDEX message_content_type_index ON Message(content_type);
-CREATE INDEX message_visibility_index ON Message(visibility);
-CREATE INDEX message_sender_user_index ON Message(sender_user_id);
-CREATE INDEX message_conversation_index ON Message(conversation_id);
-CREATE INDEX message_status_index ON Message(status);
-CREATE INDEX message_expire_time_index ON Message(expire_after_millis);
-CREATE INDEX message_self_deletion_end_date ON Message(self_deletion_end_date);
+CREATE INDEX message_self_deletion_end_date ON Message(self_deletion_end_date) WHERE self_deletion_end_date IS NOT NULL;
 
-CREATE INDEX idx_msg_conv_date_id_desc ON Message(conversation_id, creation_date DESC, id DESC);
-CREATE INDEX idx_msg_conv_date_desc ON Message(conversation_id, creation_date DESC);
-CREATE INDEX idx_msg_conv_vis_date_desc ON Message(conversation_id, visibility, creation_date DESC);
+-- Every index on this table repeats long text ids for each message, so add one only when a query needs it.
+-- This one serves all reads of a conversation. Visibility comes last so that counting needs no table lookups.
+CREATE INDEX idx_msg_conv_date_id_desc ON Message(conversation_id, creation_date DESC, id DESC, visibility);
 CREATE INDEX idx_msg_pending ON Message(conversation_id, creation_date DESC) WHERE status = 'PENDING';
 
 CREATE TABLE MessageLinkPreview (
@@ -78,7 +72,6 @@ CREATE TABLE MessageMention (
       FOREIGN KEY (message_id, conversation_id) REFERENCES Message(id, conversation_id) ON DELETE CASCADE ON UPDATE CASCADE,
       PRIMARY KEY (message_id, conversation_id, start) -- there should not be any overlapping mentions
 );
-CREATE INDEX message_mentioned_user_id_and_message_index ON MessageMention(user_id, message_id);
 
 CREATE TABLE MessageTextContent (
       message_id TEXT NOT NULL,
@@ -162,7 +155,6 @@ CREATE TABLE MessageMissedCallContent (
       FOREIGN KEY (message_id, conversation_id) REFERENCES Message(id, conversation_id) ON DELETE CASCADE ON UPDATE CASCADE,
       PRIMARY KEY (message_id, conversation_id)
 );
-CREATE INDEX message_missed_call_caller_index ON MessageMissedCallContent(caller_id);
 
 CREATE TABLE MessageRecipientFailure (
       message_id TEXT NOT NULL,
@@ -250,16 +242,17 @@ SELECT (
 
 getUnreadMessagesCount:
 SELECT
-    conversation_id,
+    Message.conversation_id,
     COUNT()
-FROM Message
-JOIN SelfUser
-JOIN Conversation ON Conversation.qualified_id = Message.conversation_id
+FROM Conversation
+-- CROSS JOIN keeps this order, so only the unread range of each conversation is read.
+CROSS JOIN SelfUser
+CROSS JOIN Message ON Message.conversation_id = Conversation.qualified_id
 WHERE Message.creation_date > Conversation.last_read_date
 AND Message.sender_user_id != SelfUser.id
-AND visibility = 'VISIBLE'
-AND content_type IN ('TEXT', 'ASSET', 'KNOCK', 'MISSED_CALL')
-GROUP BY conversation_id;
+AND Message.visibility = 'VISIBLE'
+AND Message.content_type IN ('TEXT', 'ASSET', 'KNOCK', 'MISSED_CALL')
+GROUP BY Conversation.qualified_id;
 
 deleteAllMessages:
 -- @NotifyCustomKey message_list
@@ -693,8 +686,9 @@ selectMessagesByConversationIdAndVisibilityAfterDate:
 -- @CustomKey message_list
 SELECT * FROM MessageDetailsView WHERE MessageDetailsView.conversationId = ? AND visibility IN ? AND date > ? ORDER BY date DESC;
 
-selectMessagesFromUserByStatus:
-SELECT * FROM MessageDetailsView WHERE senderUserId = ? AND status = ?;
+-- The literal status lets SQLite use the partial index idx_msg_pending. A bound value would scan the table.
+selectPendingMessagesFromUser:
+SELECT * FROM MessageDetailsView WHERE senderUserId = ? AND status = 'PENDING';
 
 selectByConversationIdAndSenderIdAndTimeAndType:
 SELECT * FROM MessageDetailsView WHERE conversationId = ? AND senderUserId = ? AND date = ? AND contentType = ?;

@@ -50,7 +50,7 @@ actual fun userDatabaseBuilder(
             databaseDriver(
                 platformDatabaseData.storageData.storePath,
                 FileNameUtil.userDBName(userId),
-                UserDatabase.Schema.synchronous(),
+                UserDatabase.Schema.synchronous().withFastIndexCleanup(),
                 passphrase?.value
             ) {
                 isWALEnabled = enableWAL
