@@ -153,7 +153,7 @@ public actual class CoreLogic(
 
     /**
      * Cancels this JVM instance's managed scopes and releases its databases without logging out or deleting data.
-     * Shared file storage stays open until its last owner releases it. Cached in-memory account data survives.
+     * Cached in-memory account data survives.
      *
      * Call from a host-owned coroutine after stopping external operations and observers. A coroutine owned by
      * this instance cannot wait for its own shutdown. Concurrent and repeated calls share the same outcome.

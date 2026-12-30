@@ -20,36 +20,6 @@ plugins {
     id(libs.plugins.kalium.library.get().pluginId)
 }
 
-// Shared compile-time cache policy for provider-level caches across modules.
-val providerCacheScopeFlag = "kalium.providerCacheScope"
-val providerCacheScopeValues = linkedSetOf("LOCAL", "GLOBAL")
-
-val providerCacheScope: String = resolveRequiredEnumGradleProperty(
-    propertyName = providerCacheScopeFlag,
-    allowedValues = providerCacheScopeValues,
-    purpose = "it defines provider cache scope (instance-local vs process-global)"
-)
-val generatedCommonMainKotlinDir = layout.buildDirectory.dir("generated/userstorage/commonMain/kotlin")
-
-val generateUserStorageCacheConfig by tasks.registering(GenerateKotlinSourceTask::class) {
-    outputDirectory.set(generatedCommonMainKotlinDir)
-    relativePath.set("com/wire/kalium/userstorage/di/UserStorageBuildConfig.kt")
-    source.set(
-        """
-        package com.wire.kalium.userstorage.di
-
-        /**
-         * Controls provider cache scope via shared compile-time policy.
-         *
-         * - [ProviderCacheScope.GLOBAL]: all provider instances share one in-memory cache.
-         * - [ProviderCacheScope.LOCAL]: each provider instance keeps an isolated in-memory cache.
-         */
-        internal enum class ProviderCacheScope { LOCAL, GLOBAL }
-        internal val PROVIDER_CACHE_SCOPE: ProviderCacheScope = ProviderCacheScope.$providerCacheScope
-        """.trimIndent() + "\n"
-    )
-}
-
 kaliumLibrary {
     multiplatform {
         enableJs.set(false)
@@ -60,7 +30,6 @@ kotlin {
     explicitApi()
     sourceSets {
         val commonMain by getting {
-            kotlin.srcDir(generateUserStorageCacheConfig)
             dependencies {
                 implementation(projects.core.data)
                 api(projects.data.persistence)
