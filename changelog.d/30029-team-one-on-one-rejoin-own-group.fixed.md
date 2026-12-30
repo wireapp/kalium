@@ -1,0 +1,1 @@
+A migrated team group with two members (typed as a 1:1 locally) is now rejoined through its own group. Before, a pending or stale one was refreshed and joined through the peer's real MLS 1:1, so the team group stayed pending and every rejoin dropped the peer's messages from the previous epoch.
