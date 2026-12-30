@@ -272,6 +272,51 @@ class ConfirmationDeliveryHandlerTest {
         assertTrue(arrangement.pendingConfirmationMessages[MockConversation.ID]?.isEmpty() ?: true)
     }
 
+    @Test
+    fun givenGroupMessages_whenCollectingDeliveryConfirmations_thenTheyAreDroppedAndNotLookedUpAgain() = runTest {
+        val group = MockConversation.CONVERSATION.copy(type = Conversation.Type.Group.Regular)
+        val (arrangement, sut) = Arrangement()
+            .withConversationResult(group.right())
+            .withSendDeliverSignalResult()
+            .arrange()
+        val groupIds = List(3) { MockConversation.ID.copy(value = "group-$it") }
+
+        val job = launch { sut.sendPendingConfirmations() }
+        advanceUntilIdle()
+
+        groupIds.forEach { groupId ->
+            sut.enqueueConfirmationDelivery(groupId, TestMessage.TEST_MESSAGE_ID)
+            advanceUntilIdle()
+        }
+        job.cancel()
+
+        // One lookup per group. Kept messages would make it 1 + 2 + 3.
+        verifySuspend(VerifyMode.exactly(groupIds.size)) { arrangement.conversationRepository.getConversationById(any()) }
+        verifySuspend(VerifyMode.not) { arrangement.sendDeliverSignal(any(), any()) }
+        assertTrue(arrangement.pendingConfirmationMessages.isEmpty())
+    }
+
+    @Test
+    fun givenMessageArrivesWhileSending_whenSendingFinishes_thenItStaysInTheQueue() = runTest {
+        val (arrangement, sut) = Arrangement()
+            .withConversationResult(MockConversation.CONVERSATION.right())
+            .arrange()
+        val lateMessageId = "late-message"
+        everySuspend { arrangement.sendDeliverSignal(any(), any()) } calls {
+            arrangement.pendingConfirmationMessages.block { it.getValue(MockConversation.ID).add(lateMessageId) }
+            MessageOperationResult.Success
+        }
+
+        val job = launch { sut.sendPendingConfirmations() }
+        advanceUntilIdle()
+
+        sut.enqueueConfirmationDelivery(MockConversation.ID, TestMessage.TEST_MESSAGE_ID)
+        advanceUntilIdle()
+        job.cancel()
+
+        assertEquals(setOf(lateMessageId), arrangement.pendingConfirmationMessages[MockConversation.ID]?.toSet())
+    }
+
     private class Arrangement {
 
         val syncManager: SyncStateObserver = mock<SyncStateObserver>(mode = MockMode.autoUnit)

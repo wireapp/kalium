@@ -57,8 +57,9 @@ internal class ConfirmationDeliveryHandlerImpl(
     private val holder = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
     override suspend fun enqueueConfirmationDelivery(conversationId: ConversationId, messageId: String) {
-        val conversationMessages = pendingConfirmationMessages.computeIfAbsent(conversationId) { mutableSetOf() }
-        val isNewMessage = conversationMessages.add(messageId)
+        val isNewMessage = pendingConfirmationMessages.block {
+            it.getOrPut(conversationId) { mutableSetOf() }.add(messageId)
+        }
         if (isNewMessage) {
             kaliumLogger.logStructuredJson(
                 level = KaliumLogLevel.DEBUG,
@@ -78,7 +79,8 @@ internal class ConfirmationDeliveryHandlerImpl(
         holder.debounce(DEBOUNCE_SEND_CONFIRMATION_TIME).collectLatest {
             syncManager.waitUntilLive()
             kaliumLogger.d("Started collecting pending messages for delivery confirmation")
-            val messagesToSend = pendingConfirmationMessages.block { it.toMap() }
+            // Copy the sets too: a message enqueued while a confirmation is being sent must stay in the queue.
+            val messagesToSend = pendingConfirmationMessages.block { pending -> pending.mapValues { it.value.toSet() } }
             messagesToSend.forEach { (conversationId, messages) ->
                 conversationRepository.getConversationById(conversationId).flatMap { conversation ->
                     if (conversation.type == Conversation.Type.OneOnOne) {
@@ -89,6 +91,8 @@ internal class ConfirmationDeliveryHandlerImpl(
                             removePendingConfirmations(conversationId, messages)
                         }
                     } else {
+                        // Never confirmed, so drop them. Otherwise every later run looks up this conversation again.
+                        removePendingConfirmations(conversationId, messages)
                         kaliumLogger.logStructuredJson(
                             level = KaliumLogLevel.DEBUG,
                             leadingMessage = "Skipping group conversation: ${conversation.id.toLogString()}",
