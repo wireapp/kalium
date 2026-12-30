@@ -63,17 +63,12 @@ internal class LegacyDatabaseExporterImpl internal constructor(
 
     @Suppress("TooGenericExceptionCaught", "ReturnCount")
     override suspend fun exportToPlainDB(localDBPassphrase: UserDBSecret?): String? {
-        // delete the backup DB file if it exists
         if (!deleteBackupDBFile()) {
             kaliumLogger.e("Failed to delete the backup DB file")
             return null
         }
 
-        // create a new backup DB file with empty passphrase
-        // this will force the app to use sql Cipher and enable the encrypted local DB
-        // to be attached to the plain DB
-        // also unencrypted DB (in debug mode) can be attached to the plain DB
-        // win win
+        // The empty passphrase forces SQLCipher, so that both an encrypted and an unencrypted local DB can be attached
         val plainDatabase: UserDatabaseBuilder =
             userDatabaseBuilder(
                 platformDatabaseData,
@@ -83,7 +78,6 @@ internal class LegacyDatabaseExporterImpl internal constructor(
                 false
             )
 
-        // check the plain DB path and return null if it was not created successfully
         plainDatabase.dbFileLocation().also {
             if (it == null) {
                 kaliumLogger.e("Failed to get the plain DB path")
@@ -91,7 +85,6 @@ internal class LegacyDatabaseExporterImpl internal constructor(
             }
         }
 
-        // copy the data from the user DB to the backup DB
         if (!attachLocalToPlain(localDatabase, plainDatabase, localDBPassphrase)) {
             plainDatabase.sqlDriver.close()
             deleteBackupDBFile()
@@ -99,23 +92,18 @@ internal class LegacyDatabaseExporterImpl internal constructor(
         }
 
         try {
-            // attach the plain DB to the user DB
-            // dump the content of the user DB into the plain DB
             plainDatabase.database.dumpContentQueries.dumpAllTables().await()
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             kaliumLogger.e("Failed to dump the user DB to the plain DB ${e.stackTraceToString()}")
-            // if the dump failed, delete the backup DB file
             deleteBackupDBFile()
             return null
         } finally {
-            // detach the plain DB from the user DB
             plainDatabase.sqlDriver.execute(null, "DETACH DATABASE $MAIN_DB_ALIAS", 0)
             if (plainDatabase.sqlDriver.checkFKViolations()) {
                 kaliumLogger.e("Failed to dump the user DB to the plain DB, FK violations")
                 plainDatabase.sqlDriver.close()
-                // if the dump failed, delete the backup DB file
                 deleteBackupDBFile()
                 return null
             }

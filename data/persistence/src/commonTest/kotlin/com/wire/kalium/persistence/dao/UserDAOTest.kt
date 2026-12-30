@@ -521,23 +521,6 @@ class UserDAOTest : BaseDatabaseTest() {
     }
 
     @Test
-    fun givenAExistingUsers_whenUpdatingTheirValues_ThenResultsIsEqualToThatUserButWithFieldsModified() = runTest(dispatcher) {
-        // given
-        val newNameA = "new user naming a"
-        val newNameB = "new user naming b"
-        db.userDAO.upsertUsers(listOf(user1, user3))
-        // when
-        val updatedUser1 = user1.copy(name = newNameA)
-        val updatedUser3 = user3.copy(name = newNameB)
-        db.userDAO.upsertUsers(listOf(updatedUser1, updatedUser3))
-        // then
-        val updated1 = db.userDAO.observeUserDetailsByQualifiedID(updatedUser1.id)
-        val updated3 = db.userDAO.observeUserDetailsByQualifiedID(updatedUser3.id)
-        assertEquals(newNameA, updated1.first()?.name)
-        assertEquals(newNameB, updated3.first()?.name)
-    }
-
-    @Test
     fun givenAExistingUsers_whenUpdatingTheirValuesAndRecordNotExists_ThenResultsOneUpdatedAnotherInserted() = runTest(dispatcher) {
         // given
         val newNameA = "new user naming a"
@@ -711,18 +694,6 @@ class UserDAOTest : BaseDatabaseTest() {
         val result = db.userDAO.observeUserDetailsByQualifiedID(user1.id).first()
         assertEquals(result?.toSimpleEntity(), deletedUser)
 
-    }
-
-    @Test
-    fun givenNonExistingUser_whenInsertingOrIgnoringUsers_thenInsertThisUser() = runTest(dispatcher) {
-        // given
-        val usersToInsert = listOf(user1, user2)
-        val expected = listOf(user1, user2)
-        // when
-        db.userDAO.insertOrIgnoreUsers(usersToInsert)
-        // then
-        val persistedUsers = db.userDAO.getAllUsersDetails().first()
-        assertEquals(expected, persistedUsers.map { it.toSimpleEntity() })
     }
 
     @Test

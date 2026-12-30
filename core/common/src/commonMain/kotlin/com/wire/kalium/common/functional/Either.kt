@@ -30,15 +30,13 @@ import kotlin.contracts.contract
  * FP Convention dictates that [Left] is used for "failure"
  * and [Right] is used for "success".
  *
- * @see Left
- * @see Right
+ * The operators are right-biased: they work on [Right] and return [Left] unchanged.
+ * Those with "Left" in the name do the opposite.
  */
 
 sealed class Either<out L, out R> {
-    /** * Represents the left side of [Either] class which by convention is a "Failure". */
     data class Left<out L>(val value: L) : Either<L, Nothing>()
 
-    /** * Represents the right side of [Either] class which by convention is a "Success". */
     data class Right<out R>(val value: R) : Either<Nothing, R>()
 
     /**
@@ -55,18 +53,10 @@ sealed class Either<out L, out R> {
 
 }
 
-/**
- * Applies fnL if this is a Left or fnR if this is a Right.
- * @see Left
- * @see Right
- */
+/** Applies [fnL] if this is a [Left] or [fnR] if this is a [Right]. */
 inline fun <L, R, T : Any> Either<L, R>.fold(fnL: (L) -> T, fnR: (R) -> T): T = nullableFold(fnL, fnR)!!
 
-/**
- * Applies fnL if this is a Left or fnR if this is a Right.
- * @see Left
- * @see Right
- */
+/** Like [fold], but the result can be null. */
 inline fun <L, R, T> Either<L, R>.nullableFold(fnL: (L) -> T?, fnR: (R) -> T?): T? =
     when (this) {
         is Left -> fnL(value)
@@ -99,66 +89,43 @@ fun <L, R> Either<L, R>.isLeft(): Boolean {
     return this is Left<L>
 }
 
-/**
- * Right-biased flatMap() FP convention which means that Right is assumed to be the default case
- * to operate on. If it is Left, operations like map, flatMap, ... return the Left value unchanged.
- */
+/** Returns the result of [fn] if this is a [Right]. */
 inline fun <T, L, R> Either<L, R>.flatMap(fn: (R) -> Either<L, T>): Either<L, T> =
     when (this) {
         is Left -> Left(value)
         is Right -> fn(value)
     }
 
-/**
- * Right-biased getOrFail() FP convention which means that Right is assumed to be the default case
- * to operate on and return the result. If it is Left, operations like map, flatMap, ... return the Left value unchanged.
- */
+/** Returns the value if this is a [Right], or the result of [fn] if this is a [Left]. */
 inline fun <L, R> Either<L, R>.getOrFail(fn: (failure: L) -> R): R =
     when (this) {
         is Left -> fn(value)
         is Right -> value
     }
 
-/**
- * Left-biased flatMap() FP convention which means that Left is assumed to be the default case
- * to operate on. If it is Right, operations like map, flatMap, ... return the Right value unchanged.
- */
+/** Returns the result of [fn] if this is a [Left]. */
 inline fun <T, L, R> Either<L, R>.flatMapLeft(fn: (L) -> Either<T, R>): Either<T, R> =
     when (this) {
         is Left -> fn(value)
         is Right -> Right(value)
     }
 
-/**
- * Left-biased onFailure() FP convention dictates that when this class is Left, it'll perform
- * the onFailure functionality passed as a parameter, but, overall will still return an [Either]
- * object, so you chain calls.
- */
+/** Runs [fn] if this is a [Left] and returns this, so calls can be chained. */
 inline fun <L, R> Either<L, R>.onFailure(fn: (failure: L) -> Unit): Either<L, R> =
     this.apply { if (this is Left) fn(value) }
 
-/**
- * Right-biased onSuccess() FP convention dictates that when this class is Right, it'll perform
- * the onSuccess functionality passed as a parameter, but, overall will still return an [Either]
- * object, so you chain calls.
- */
+/** Runs [fn] if this is a [Right] and returns this, so calls can be chained. */
 inline fun <L, R> Either<L, R>.onSuccess(fn: (success: R) -> Unit): Either<L, R> =
     this.apply { if (this is Right) fn(value) }
 
-/**
- * Right-biased map() FP convention which means that Right is assumed to be the default case
- * to operate on. If it is Left, operations like map, flatMap, ... return the Left value unchanged.
- */
+/** Transforms the value of a [Right] with [fn]. */
 inline fun <T, L, R> Either<L, R>.map(fn: (R) -> (T)): Either<L, T> =
     when (this) {
         is Left -> Left(value)
         is Right -> Right(fn(value))
     }
 
-/**
- * Left-biased map() FP convention which means that Right is assumed to be the default case
- * to operate on. If it is Right, operations like map, flatMap, ... return the Right value unchanged.
- */
+/** Transforms the value of a [Left] with [fn]. */
 inline fun <T, L, R> Either<L, R>.mapLeft(fn: (L) -> (T)): Either<T, R> =
     when (this) {
         is Left -> Left(fn(value))

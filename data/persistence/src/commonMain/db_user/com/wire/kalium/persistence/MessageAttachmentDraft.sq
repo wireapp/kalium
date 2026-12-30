@@ -62,6 +62,3 @@ DELETE FROM MessageAttachmentDraft WHERE attachment_id = ?;
 
 deleteDraftsForConversation:
 DELETE FROM MessageAttachmentDraft WHERE conversation_id = ?;
-
-selectChanges:
-SELECT changes();
