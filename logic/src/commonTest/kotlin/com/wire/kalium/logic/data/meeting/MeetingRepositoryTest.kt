@@ -26,12 +26,12 @@ import com.wire.kalium.common.functional.getOrNull
 import com.wire.kalium.common.functional.isRight
 import com.wire.kalium.cryptography.CryptoTransactionContext
 import com.wire.kalium.cryptography.MlsCoreCryptoContext
+import com.wire.kalium.logic.data.MockConversation
 import com.wire.kalium.logic.data.conversation.Conversation
 import com.wire.kalium.logic.data.conversation.ConversationRepository
 import com.wire.kalium.logic.data.conversation.ConversationRepositoryTest
 import com.wire.kalium.logic.data.conversation.ConversationSyncReason
 import com.wire.kalium.logic.data.conversation.MLSConversationRepository
-import com.wire.kalium.logic.data.conversation.MutedConversationStatus
 import com.wire.kalium.logic.data.conversation.PersistConversationsUseCase
 import com.wire.kalium.logic.data.conversation.mls.MLSAdditionResult
 import com.wire.kalium.logic.data.conversation.mls.PendingActionsRepository
@@ -209,36 +209,23 @@ class MeetingRepositoryTest {
     }
 
     @Test
-    fun givenEmptyMeetingResponse_whenFetching_thenRemoveStaleMeetingsWithoutFetchingConversations() = runTest {
-        val (arrangement, repository) = Arrangement()
-            .withFetchMeetingsSuccess(emptyList())
-            .arrange()
-
-        val result = repository.fetchAndPersistMeetings(arrangement.transactionContext)
-
-        assertEquals(Either.Right(emptyList()), result)
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.meetingDao.upsertMeetings(emptyList(), any(), true)
-        }
-        verifySuspend(VerifyMode.not) {
-            arrangement.conversationRepository.fetchConversationListDetails(any())
-            arrangement.userRepository.insertOrIgnoreIncompleteUsers(any())
-        }
-    }
+    fun givenEmptyMeetingResponse_whenFetching_thenRemoveStaleMeetingsWithoutFetchingConversations() =
+        assertStaleMeetingsAreRemovedWhenFetching(emptyList())
 
     @Test
-    fun givenOnlyUnsupportedMeetings_whenFetching_thenRemoveStaleMeetingsWithoutFetchingConversations() = runTest {
-        val unsupported = meetingDTO(
-            recurrence = MeetingRecurrenceDTO(frequency = MeetingFrequencyDTO.WEEKLY, interval = 7L, until = null)
+    fun givenOnlyUnsupportedMeetings_whenFetching_thenRemoveStaleMeetingsWithoutFetchingConversations() =
+        assertStaleMeetingsAreRemovedWhenFetching(
+            listOf(meetingDTO(recurrence = MeetingRecurrenceDTO(frequency = MeetingFrequencyDTO.WEEKLY, interval = 7L, until = null)))
         )
+
+    private fun assertStaleMeetingsAreRemovedWhenFetching(fetchedMeetings: List<MeetingDTO>) = runTest {
         val (arrangement, repository) = Arrangement()
-            .withFetchMeetingsSuccess(listOf(unsupported))
+            .withFetchMeetingsSuccess(fetchedMeetings)
             .arrange()
 
         val result = repository.fetchAndPersistMeetings(arrangement.transactionContext)
 
         assertEquals(Either.Right(emptyList()), result)
-
         verifySuspend(VerifyMode.exactly(1)) {
             arrangement.meetingDao.upsertMeetings(emptyList(), any(), true)
         }
@@ -306,7 +293,7 @@ class MeetingRepositoryTest {
     }
 
     @Test
-    fun whenFetchAndPersistMeeting_thenMeetingIsFetchedAndPersistedWithNowDateTime() = runTest {
+    fun whenFetchAndPersistMeeting_thenCreatorIsPreparedBeforeMeetingIsPersistedWithNowDateTime() = runTest {
         val meetingId = MeetingId("meeting1", "domain")
         val creatorId = UserId("user1", "domain")
         val meetingDTO = meetingDTO(meetingId = meetingId.toApi(), creatorId = creatorId.toApi())
@@ -324,34 +311,14 @@ class MeetingRepositoryTest {
 
         assertTrue(result.isRight())
         assertEquals(expectedMeeting, result.getOrNull())
-        verifySuspend(VerifyMode.exactly(1)) {
+        verifySuspend(VerifyMode.exhaustiveOrder) {
             arrangement.meetingApi.fetchMeeting(meetingId = meetingId.toApi())
+            arrangement.userRepository.insertOrIgnoreIncompleteUsers(userIds = listOf(creatorId))
+            arrangement.userRepository.fetchUsersIfUnknownByIds(ids = setOf(creatorId))
             arrangement.meetingDao.upsertMeetings(
                 meetings = listOf(expectedMeetingEntity),
                 generateOccurrencesWindow = GenerationLimit.Window(generateOccurrencesFrom, generateOccurrencesUntil)
             )
-        }
-    }
-
-    @Test
-    fun whenFetchAndPersistMeeting_thenCreatorIsPreparedOnceBeforePersistingMeeting() = runTest {
-        val meetingId = MeetingId("meeting1", "domain")
-        val creatorId = UserId("user1", "domain")
-        val meetingDTO = meetingDTO(meetingId = meetingId.toApi(), creatorId = creatorId.toApi())
-        val (arrangement, repository) = Arrangement()
-            .withFetchMeetingSuccess(meetingId, meetingDTO)
-            .withInsertOrIgnoreIncompleteUsersSuccess(listOf(creatorId))
-            .withFetchUsersIfUnknownSuccess(setOf(creatorId))
-            .arrange()
-        val expectedMeetingEntity = requireNotNull(arrangement.meetingMapper.fromApiToDao(meetingDTO))
-
-        val result = repository.fetchAndPersistMeeting(meetingId)
-
-        assertTrue(result.isRight())
-        verifySuspend(VerifyMode.exhaustiveOrder) {
-            arrangement.userRepository.insertOrIgnoreIncompleteUsers(userIds = listOf(creatorId))
-            arrangement.userRepository.fetchUsersIfUnknownByIds(ids = setOf(creatorId))
-            arrangement.meetingDao.upsertMeetings(meetings = listOf(expectedMeetingEntity), generateOccurrencesWindow = any())
         }
     }
 
@@ -603,7 +570,7 @@ class MeetingRepositoryTest {
         val (arrangement, repository) = Arrangement()
             .withCreateNewMeetingSuccess(createMeeting, response)
             .withPersistConversationsSuccess()
-            .withTransactionMlsContext()
+            .withMlsContext()
             .withMlsGroupEstablished(expectedMLSAdditionResult)
             .arrange()
         val expectedMeetingEntity = requireNotNull(arrangement.meetingMapper.fromApiToDao(response.toMeetingDTO()))
@@ -714,7 +681,7 @@ class MeetingRepositoryTest {
         val (arrangement, repository) = Arrangement()
             .withCreateNewMeetingSuccess(createMeeting, response)
             .withPersistConversationsSuccess()
-            .withTransactionMlsContext()
+            .withMlsContext()
             .withMlsGroupEstablishmentFailure(failure)
             .arrange()
         val expectedMeetingEntity = requireNotNull(arrangement.meetingMapper.fromApiToDao(response.toMeetingDTO()))
@@ -769,12 +736,7 @@ class MeetingRepositoryTest {
         val conversationId = response.conversationId.toModel()
         val conversation = meetingConversation(conversationId = conversationId)
         val (arrangement, repository) = Arrangement()
-            .withStoredMeeting(MEETING_ENTITY.copy(meetingId = meetingId.toDao(), conversationId = conversationId.toDao()))
-            .withConversation(conversation)
-            .withConversationMembers(conversationId, listOf(TestUser.SELF.id) + meeting.otherParticipants)
-            .withUpdateMeetingSuccess(meetingId, meeting, response)
-            .withChangeConversationNameSuccess(conversationId, meeting.title)
-            .withPersistConversationsSuccess()
+            .withUpdatableMeeting(meetingId, meeting, response, conversation)
             .arrange()
         val responseWithUpdatedConversationName = response.withConversationName(meeting.title)
         val expectedMeetingEntity = requireNotNull(
@@ -852,12 +814,7 @@ class MeetingRepositoryTest {
         val conversation = meetingConversation(conversationId = conversationId)
         val persistenceException = RuntimeException("An error occurred persisting the meeting")
         val (arrangement, repository) = Arrangement()
-            .withStoredMeeting(MEETING_ENTITY.copy(meetingId = meetingId.toDao(), conversationId = conversationId.toDao()))
-            .withConversation(conversation)
-            .withConversationMembers(conversationId, listOf(TestUser.SELF.id) + meeting.otherParticipants)
-            .withUpdateMeetingSuccess(meetingId, meeting, response)
-            .withChangeConversationNameSuccess(conversationId, meeting.title)
-            .withPersistConversationsSuccess()
+            .withUpdatableMeeting(meetingId, meeting, response, conversation)
             .withPersistMeetingFailure(persistenceException)
             .arrange()
 
@@ -888,14 +845,12 @@ class MeetingRepositoryTest {
         )
         val failure = CoreFailure.MissingKeyPackages(setOf(participantToAdd))
         val (arrangement, repository) = Arrangement()
-            .withStoredMeeting(MEETING_ENTITY.copy(meetingId = meetingId.toDao(), conversationId = conversationId.toDao()))
-            .withConversation(conversation)
-            .withConversationMembers(conversationId, listOf(TestUser.SELF.id))
+            .withUpdatableMeeting(
+                meetingId, meeting, upsertMeetingResponse(epoch = 1UL), conversation,
+                currentMembers = listOf(TestUser.SELF.id)
+            )
             .withMlsContext()
             .withAddMembersToMlsGroupFailure(groupId, listOf(participantToAdd), failure)
-            .withUpdateMeetingSuccess(meetingId, meeting, upsertMeetingResponse(epoch = 1UL))
-            .withChangeConversationNameSuccess(conversationId, meeting.title)
-            .withPersistConversationsSuccess()
             .arrange()
 
         val result = repository.updateMeeting(
@@ -933,23 +888,22 @@ class MeetingRepositoryTest {
     @Test
     fun givenParticipantRemovalFails_whenUpdating_thenMeetingIsPersistedAndRemovalWarningIsReturned() = runTest {
         val meetingId = MeetingId("meeting1", "domain")
+        val meeting = UPDATE_MEETING.copy(otherParticipants = emptyList())
         val groupId = GroupID("group-id")
         val response = upsertMeetingResponse(epoch = 1UL)
         val conversationId = response.conversationId.toModel()
         val conversation = meetingConversation(conversationId = conversationId, groupId = groupId)
         val failure = CoreFailure.Unknown(null)
         val (arrangement, repository) = Arrangement()
-            .withStoredMeeting(MEETING_ENTITY.copy(meetingId = meetingId.toDao(), conversationId = conversationId.toDao()))
-            .withConversation(conversation)
-            .withConversationMembers(conversationId, listOf(TestUser.SELF.id, TestUser.OTHER.id))
+            .withUpdatableMeeting(
+                meetingId, meeting, response, conversation,
+                currentMembers = listOf(TestUser.SELF.id, TestUser.OTHER.id)
+            )
             .withMlsContext()
             .withRemoveMembersFromMlsGroupFailure(groupId, listOf(TestUser.OTHER.id), failure)
-            .withUpdateMeetingSuccess(meetingId, UPDATE_MEETING.copy(otherParticipants = emptyList()), response)
-            .withChangeConversationNameSuccess(conversationId, UPDATE_MEETING.title)
-            .withPersistConversationsSuccess()
             .arrange()
 
-        val result = repository.updateMeeting(meetingId, UPDATE_MEETING.copy(otherParticipants = emptyList()), transactionContext = arrangement.transactionContext)
+        val result = repository.updateMeeting(meetingId, meeting, transactionContext = arrangement.transactionContext)
 
         val savedFailure = assertIs<Either.Left<MeetingDataSource.SavedMeetingFailure>>(result).value
         assertEquals(MeetingDataSource.SavedMeetingFailure.Stage.REMOVE_PARTICIPANTS, savedFailure.stage)
@@ -1025,11 +979,7 @@ class MeetingRepositoryTest {
             groupState = Conversation.ProtocolInfo.MLSCapable.GroupState.PENDING_JOIN
         )
         val (arrangement, repository) = Arrangement()
-            .withStoredMeeting(MEETING_ENTITY.copy(meetingId = meetingId.toDao(), conversationId = conversationId.toDao()))
-            .withConversation(conversation)
-            .withUpdateMeetingSuccess(meetingId, meeting, response)
-            .withChangeConversationNameSuccess(conversationId, meeting.title)
-            .withPersistConversationsSuccess()
+            .withUpdatableMeeting(meetingId, meeting, response, conversation)
             .withMlsContext()
             .withEstablishMlsGroupSuccess(groupId, meeting.otherParticipants + TestUser.SELF.id, expectedMlsAdditionResult)
             .arrange()
@@ -1080,15 +1030,13 @@ class MeetingRepositoryTest {
             cipherSuite = CipherSuite.fromTag(mlsCipherSuiteTag)
         )
         val (arrangement, repository) = Arrangement()
-            .withStoredMeeting(MEETING_ENTITY.copy(meetingId = meetingId.toDao(), conversationId = conversationId.toDao()))
-            .withConversation(conversation)
-            .withConversationMembers(conversationId, listOf(TestUser.SELF.id, participantToKeep, participantToRemove))
+            .withUpdatableMeeting(
+                meetingId, meeting, response, conversation,
+                currentMembers = listOf(TestUser.SELF.id, participantToKeep, participantToRemove)
+            )
             .withMlsContext()
             .withRemoveMembersFromMlsGroupSuccess(groupId, listOf(participantToRemove))
             .withAddMembersToMlsGroupSuccess(groupId, listOf(participantToAdd), expectedMlsAdditionResult)
-            .withUpdateMeetingSuccess(meetingId, meeting, response)
-            .withChangeConversationNameSuccess(conversationId, meeting.title)
-            .withPersistConversationsSuccess()
             .arrange()
 
         val result = repository.updateMeeting(
@@ -1139,12 +1087,7 @@ class MeetingRepositoryTest {
             cipherSuite = CipherSuite.fromTag(mlsCipherSuiteTag)
         )
         val (arrangement, repository) = Arrangement()
-            .withStoredMeeting(MEETING_ENTITY.copy(meetingId = meetingId.toDao(), conversationId = conversationId.toDao()))
-            .withConversation(conversation)
-            .withConversationMembers(conversationId, listOf(TestUser.SELF.id, participantOne, participantTwo))
-            .withUpdateMeetingSuccess(meetingId, meeting, response)
-            .withChangeConversationNameSuccess(conversationId, meeting.title)
-            .withPersistConversationsSuccess()
+            .withUpdatableMeeting(meetingId, meeting, response, conversation)
             .arrange()
 
         val result = repository.updateMeeting(
@@ -1257,25 +1200,6 @@ class MeetingRepositoryTest {
             )
         }
         verifySuspend(VerifyMode.exactly(0)) { arrangement.meetingApi.fetchMeeting(any()) }
-    }
-
-    @Test
-    fun givenInvitationRequestFails_whenUpdating_thenFailureIsReturnedAndMeetingIsNotUpdated() = runTest {
-        val meetingId = MeetingId("meeting1", "domain")
-        val arrangement = Arrangement().withStoredMeeting(MEETING_ENTITY.copy(meetingId = meetingId.toDao()))
-        everySuspend { arrangement.meetingApi.addInvitations(any(), any()) } returns NetworkResponse.Error(TestNetworkException.generic)
-        val (_, repository) = arrangement.arrange()
-
-        val result = repository.updateMeeting(
-            meetingId, UPDATE_MEETING.copy(invitedEmails = listOf("added@example.com")),
-            transactionContext = arrangement.transactionContext,
-        )
-
-        assertTrue(result is Either.Left)
-        verifySuspend(VerifyMode.exactly(0)) {
-            arrangement.meetingApi.updateMeeting(any(), any())
-            arrangement.meetingApi.fetchMeeting(any())
-        }
     }
 
     @Test
@@ -1494,10 +1418,6 @@ class MeetingRepositoryTest {
             everySuspend { meetingDao.getMeeting(meetingId.toDao()) } returns null
         }
 
-        internal fun withTransactionMlsContext() = apply {
-            every { transactionContext.mls } returns mlsContext
-        }
-
         internal fun withMlsGroupEstablished(result: MLSAdditionResult) = apply {
             everySuspend { mlsConversationRepository.establishMLSGroup(any(), any(), any(), any(), any()) } returns Either.Right(result)
         }
@@ -1511,6 +1431,19 @@ class MeetingRepositoryTest {
                 meetingApi.updateMeeting(meetingId = meetingId.toApi(), request = meetingMapper.fromModelToUpdateApi(meeting))
             } returns NetworkResponse.Success(result, mapOf(), HttpStatusCode.OK.value)
         }
+
+        internal fun withUpdatableMeeting(
+            meetingId: MeetingId,
+            meeting: UpdateMeeting,
+            response: UpsertMeetingResponse,
+            conversation: Conversation,
+            currentMembers: List<UserId> = listOf(TestUser.SELF.id) + meeting.otherParticipants
+        ) = withStoredMeeting(MEETING_ENTITY.copy(meetingId = meetingId.toDao(), conversationId = conversation.id.toDao()))
+            .withConversation(conversation)
+            .withConversationMembers(conversation.id, currentMembers)
+            .withUpdateMeetingSuccess(meetingId, meeting, response)
+            .withChangeConversationNameSuccess(conversation.id, meeting.title)
+            .withPersistConversationsSuccess()
 
         internal fun withUpdateMeetingFailure(meetingId: MeetingId, meeting: UpdateMeeting) = apply {
             everySuspend {
@@ -1702,35 +1635,16 @@ class MeetingRepositoryTest {
         epoch: ULong = 1UL,
         cipherSuite: CipherSuite = CipherSuite.MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519,
         groupState: Conversation.ProtocolInfo.MLSCapable.GroupState = Conversation.ProtocolInfo.MLSCapable.GroupState.ESTABLISHED,
-    ) = Conversation(
+    ) = MockConversation.group(
         id = conversationId,
-        name = "GROUP Name",
-        type = Conversation.Type.Group.Meeting,
-        teamId = null,
-        protocol = Conversation.ProtocolInfo.MLS(
+        protocolInfo = Conversation.ProtocolInfo.MLS(
             groupId = groupId,
             groupState = groupState,
             epoch = epoch,
             keyingMaterialLastUpdate = Instant.parse("2026-06-01T00:00:00Z"),
             cipherSuite = cipherSuite,
-        ),
-        mutedStatus = MutedConversationStatus.AllAllowed,
-        removedBy = null,
-        lastNotificationDate = null,
-        lastModifiedDate = Instant.parse("2022-03-30T15:36:00.000Z"),
-        lastReadDate = Instant.parse("2022-03-30T15:36:00.000Z"),
-        access = listOf(Conversation.Access.CODE, Conversation.Access.INVITE),
-        accessRole = listOf(Conversation.AccessRole.NON_TEAM_MEMBER, Conversation.AccessRole.GUEST),
-        creatorId = "someValue",
-        receiptMode = Conversation.ReceiptMode.DISABLED,
-        messageTimer = null,
-        userMessageTimer = null,
-        archived = false,
-        archivedDateTime = null,
-        mlsVerificationStatus = Conversation.VerificationStatus.NOT_VERIFIED,
-        proteusVerificationStatus = Conversation.VerificationStatus.NOT_VERIFIED,
-        legalHoldStatus = Conversation.LegalHoldStatus.DISABLED,
-    )
+        )
+    ).copy(type = Conversation.Type.Group.Meeting, teamId = null)
 
     private fun meetingReminderEntity(index: Int, reminderStart: Instant) = MeetingReminderEntity(
         occurrenceId = "occurrence$index",

@@ -17,7 +17,6 @@
  */
 package com.wire.kalium.logic.data.client
 
-import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.common.error.MLSFailure
 import com.wire.kalium.common.error.NetworkFailure
 import com.wire.kalium.common.error.StorageFailure
@@ -53,7 +52,6 @@ import dev.mokkery.matcher.any
 import dev.mokkery.mock
 import dev.mokkery.verify.VerifyMode
 import dev.mokkery.verifySuspend
-import io.ktor.util.reflect.instanceOf
 import okio.FileSystem
 import kotlin.uuid.Uuid
 import kotlin.coroutines.cancellation.CancellationException
@@ -158,7 +156,7 @@ class MLSClientProviderTest {
 
             // then
             result.shouldFail {
-                it.instanceOf(CoreFailure.Unknown::class)
+                assertIs<MLSFailure.Disabled>(it)
             }
 
             verifySuspend(VerifyMode.not) { arrangement.userConfigRepository.getSupportedCipherSuite() }

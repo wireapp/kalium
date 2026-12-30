@@ -53,190 +53,51 @@ import kotlin.time.Duration
 class DeleteMessageHandlerTest {
 
     @Test
-    fun givenDeleteNotFromTheOriginalSender_whenOriginalMessageIsEpheral_thenDelete() = runTest {
-        val originalMessageID = "originalMessageID"
-        val content = MessageContent.DeleteMessage(originalMessageID)
-        val conversationId = ConversationId("conversationId", "conversationDomain")
-
-        val originalMessage =
-            TestMessage.TEXT_MESSAGE.copy(
-                senderUserId = SELF_USER_ID,
-                id = originalMessageID,
-                conversationId = conversationId,
-                expirationData = Message.ExpirationData(expireAfter = Duration.parse("PT1H"))
-            )
-
-        val (arrangement, handler) = arrange {
-            withGetMessageById(Either.Right(originalMessage))
-        }
-
-        handler(
-            content = content,
-            senderUserId = UserId("requesterID", "requesterDomain"),
-            conversationId = conversationId
-        )
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.messageDAO.deleteMessage(originalMessageID, conversationId.toDao())
-        }
+    fun givenOwnEphemeralMessage_whenAnotherUserSendsDelete_thenDelete() = runTest {
+        testDeletion(SELF_USER_ID, OTHER_USER_ID, expireAfter = Duration.parse("PT1H"), expected = ReceivedMessageDeletion.REMOVE)
     }
 
     @Test
-    fun givenRequesterIsNotOriginalMessageSender_whenReceivingDeleteSignal_thenMarkAsDelete() = runTest {
-        val originalMessageID = "originalMessageID"
-        val deleteMessageSenderID = UserId("deleteMessageSenderID", "deleteMessageSenderDomain")
-        val content = MessageContent.DeleteMessage(originalMessageID)
-        val conversationId = ConversationId("conversationId", "conversationDomain")
-
-        val originalMessage =
-            TestMessage.TEXT_MESSAGE.copy(
-                senderUserId = deleteMessageSenderID,
-                id = originalMessageID,
-                conversationId = conversationId,
-                expirationData = null
-            )
-        val (arrangement, handler) = arrange {
-            withGetMessageById(Either.Right(originalMessage))
-        }
-
-        handler(
-            content = content,
-            senderUserId = UserId("requesterID", "requesterDomain"),
-            conversationId = conversationId
-        )
-
-        verifySuspend(VerifyMode.not) {
-            arrangement.messageDAO.markMessageAsDeleted(originalMessageID, conversationId.toDao())
-        }
-
-        verifySuspend(VerifyMode.not) {
-            arrangement.messageDAO.deleteMessage(originalMessageID, conversationId.toDao())
-        }
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.messageRepository.getMessageById(conversationId, originalMessageID)
-        }
-
-        verifySuspend(VerifyMode.not) {
-            arrangement.notificationEventsManager.scheduleDeleteMessageNotification(any())
-        }
+    fun givenRequesterIsNotOriginalMessageSender_whenReceivingDeleteSignal_thenNothingIsDeleted() = runTest {
+        testDeletion(SENDER_USER_ID, OTHER_USER_ID, expireAfter = null, expected = ReceivedMessageDeletion.NONE)
     }
 
     @Test
     fun givenOriginalMessageIsNotSelfDelete_whenReceivingDeleteSignal_thenMarkAsDelete() = runTest {
-        val originalMessageID = "originalMessageID"
-        val deleteMessageSenderID = UserId("deleteMessageSenderID", "deleteMessageSenderDomain")
-        val content = MessageContent.DeleteMessage(originalMessageID)
-        val conversationId = ConversationId("conversationId", "conversationDomain")
-
-        val originalMessage =
-            TestMessage.TEXT_MESSAGE.copy(
-                senderUserId = deleteMessageSenderID,
-                id = originalMessageID,
-                conversationId = conversationId,
-                expirationData = null
-            )
-        val (arrangement, handler) = arrange {
-            withGetMessageById(Either.Right(originalMessage))
-        }
-
-        handler(
-            content = content,
-            senderUserId = deleteMessageSenderID,
-            conversationId = conversationId
-        )
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.messageDAO.markMessageAsDeleted(originalMessageID, conversationId.toDao())
-        }
-
-        verifySuspend(VerifyMode.not) {
-            arrangement.messageDAO.deleteMessage(originalMessageID, conversationId.toDao())
-        }
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.messageRepository.getMessageById(conversationId, originalMessageID)
-        }
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.notificationEventsManager.scheduleDeleteMessageNotification(originalMessage)
-        }
+        testDeletion(SENDER_USER_ID, SENDER_USER_ID, expireAfter = null, expected = ReceivedMessageDeletion.TOMBSTONE)
     }
 
     @Test
     fun givenOriginalMessageIsSelfDelete_whenReceivingDeleteSignal_thenDelete() = runTest {
-        val originalMessageID = "originalMessageID"
-        val deleteMessageSenderID = UserId("deleteMessageSenderID", "deleteMessageSenderDomain")
-        val content = MessageContent.DeleteMessage(originalMessageID)
-        val conversationId = ConversationId("conversationId", "conversationDomain")
-
-        val originalMessage =
-            TestMessage.TEXT_MESSAGE.copy(
-                senderUserId = deleteMessageSenderID,
-                id = originalMessageID,
-                conversationId = conversationId,
-                expirationData = Message.ExpirationData(Duration.parse("10s"))
-            )
-        val (arrangement, handler) = arrange {
-            withGetMessageById(Either.Right(originalMessage))
-        }
-
-        handler(content = content, senderUserId = deleteMessageSenderID, conversationId = conversationId)
-
-        verifySuspend(VerifyMode.not) {
-            arrangement.messageDAO.markMessageAsDeleted(originalMessageID, conversationId.toDao())
-        }
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.messageDAO.deleteMessage(originalMessageID, conversationId.toDao())
-        }
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.messageRepository.getMessageById(conversationId, originalMessageID)
-        }
-
-        verifySuspend(VerifyMode.not) {
-            arrangement.notificationEventsManager.scheduleDeleteMessageNotification(any())
-        }
+        testDeletion(SENDER_USER_ID, SENDER_USER_ID, expireAfter = Duration.parse("10s"), expected = ReceivedMessageDeletion.REMOVE)
     }
 
     @Test
     fun givenSelfIsTheOneSentTheDeleteEvent_whenReceivingDeleteSignal_thenDelete() = runTest {
-        val originalMessageID = "originalMessageID"
-        val originalMessageSenderID = UserId("originalMessageSenderID", "originalMessageSenderDomain")
+        testDeletion(SENDER_USER_ID, SELF_USER_ID, expireAfter = Duration.parse("10s"), expected = ReceivedMessageDeletion.REMOVE)
+    }
 
-        val deleteMessageSenderID = SELF_USER_ID
-        val content = MessageContent.DeleteMessage(originalMessageID)
+    private suspend fun testDeletion(author: UserId, requester: UserId, expireAfter: Duration?, expected: ReceivedMessageDeletion) {
+        val messageId = "originalMessageID"
         val conversationId = ConversationId("conversationId", "conversationDomain")
-
-        val originalMessage =
-            TestMessage.TEXT_MESSAGE.copy(
-                senderUserId = originalMessageSenderID,
-                id = originalMessageID,
-                conversationId = conversationId,
-                expirationData = Message.ExpirationData(Duration.parse("10s"))
-            )
+        val originalMessage = TestMessage.TEXT_MESSAGE.copy(
+            senderUserId = author,
+            id = messageId,
+            conversationId = conversationId,
+            expirationData = expireAfter?.let { Message.ExpirationData(it) }
+        )
         val (arrangement, handler) = arrange {
             withGetMessageById(Either.Right(originalMessage))
         }
 
-        handler(content = content, senderUserId = deleteMessageSenderID, conversationId = conversationId)
+        handler(MessageContent.DeleteMessage(messageId), conversationId, requester)
 
-        verifySuspend(VerifyMode.not) {
-            arrangement.messageDAO.markMessageAsDeleted(originalMessageID, conversationId.toDao())
-        }
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.messageDAO.deleteMessage(originalMessageID, conversationId.toDao())
-        }
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.messageRepository.getMessageById(conversationId, originalMessageID)
-        }
-
-        verifySuspend(VerifyMode.not) {
-            arrangement.notificationEventsManager.scheduleDeleteMessageNotification(any())
-        }
+        val removals = if (expected == ReceivedMessageDeletion.REMOVE) 1 else 0
+        val tombstones = if (expected == ReceivedMessageDeletion.TOMBSTONE) 1 else 0
+        verifySuspend(VerifyMode.exactly(1)) { arrangement.messageRepository.getMessageById(conversationId, messageId) }
+        verifySuspend(VerifyMode.exactly(removals)) { arrangement.messageDAO.deleteMessage(messageId, conversationId.toDao()) }
+        verifySuspend(VerifyMode.exactly(tombstones)) { arrangement.messageDAO.markMessageAsDeleted(messageId, conversationId.toDao()) }
+        verifySuspend(VerifyMode.exactly(tombstones)) { arrangement.notificationEventsManager.scheduleDeleteMessageNotification(any()) }
     }
 
     @Test
@@ -347,6 +208,8 @@ class DeleteMessageHandlerTest {
 
     private companion object {
         val SELF_USER_ID = UserId("selfID", "selfDomain")
+        val SENDER_USER_ID = UserId("senderID", "senderDomain")
+        val OTHER_USER_ID = UserId("otherID", "otherDomain")
     }
 
     private fun arrange(block: suspend Arrangement.() -> Unit) = Arrangement(block).arrange()

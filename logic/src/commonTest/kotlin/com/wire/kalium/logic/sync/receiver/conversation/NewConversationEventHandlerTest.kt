@@ -62,58 +62,7 @@ import kotlin.test.assertEquals
 class NewConversationEventHandlerTest {
 
     @Test
-    fun givenNewConversationOriginatedFromEvent_whenHandlingIt_thenPersistConversationShouldBeCalled() = runTest {
-        val event = testNewConversationEvent()
-        val members = event.conversation.members.otherMembers.map { it.id.toModel() }.toSet()
-        val teamIdValue = "teamId"
-        val teamId = TeamId(teamIdValue)
-
-        val (arrangement, eventHandler) = Arrangement()
-            .withUpdateConversationModifiedDateReturning(Either.Right(Unit))
-            .withPersistingConversations(Either.Right(true))
-            .withFetchUsersIfUnknownIds(members)
-            .withSelfUserTeamId(Either.Right(teamId))
-            .withConversationStartedSystemMessage()
-            .withConversationResolvedMembersSystemMessage()
-            .withReadReceiptsSystemMessage()
-            .arrange()
-
-        eventHandler.handle(arrangement.transactionContext, event)
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.persistConversation(any(), event.conversation, any())
-        }
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.userRepository.fetchUsersIfUnknownByIds(members)
-        }
-    }
-
-    @Test
-    fun givenNewConversationEvent_whenHandlingIt_thenConversationLastModifiedShouldBeUpdated() = runTest {
-        val event = testNewConversationEvent()
-        val members = event.conversation.members.otherMembers.map { it.id.toModel() }.toSet()
-        val teamId = TestTeam.TEAM_ID
-
-        val (arrangement, eventHandler) = Arrangement()
-            .withUpdateConversationModifiedDateReturning(Either.Right(Unit))
-            .withPersistingConversations(Either.Right(true))
-            .withFetchUsersIfUnknownIds(members)
-            .withSelfUserTeamId(Either.Right(teamId))
-            .withConversationStartedSystemMessage()
-            .withConversationResolvedMembersSystemMessage()
-            .withReadReceiptsSystemMessage()
-            .arrange()
-
-        eventHandler.handle(arrangement.transactionContext, event)
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.conversationRepository.updateConversationModifiedDate(event.conversationId, matches { it.wasInTheLastSecond })
-        }
-    }
-
-    @Test
-    fun givenNewGroupConversationEvent_whenHandlingIt_thenPersistTheSystemMessagesForNewConversation() = runTest {
+    fun givenNewGroupConversationEvent_whenHandlingIt_thenPersistTheConversationAndItsSystemMessages() = runTest {
         // given
         val event = testNewConversationEvent(
             conversation = MockConversation.CONVERSATION_RESPONSE.copy(
@@ -139,6 +88,18 @@ class NewConversationEventHandlerTest {
         eventHandler.handle(arrangement.transactionContext, event)
 
         // then
+        verifySuspend(VerifyMode.exactly(1)) {
+            arrangement.persistConversation(any(), event.conversation, any())
+        }
+
+        verifySuspend(VerifyMode.exactly(1)) {
+            arrangement.userRepository.fetchUsersIfUnknownByIds(members)
+        }
+
+        verifySuspend(VerifyMode.exactly(1)) {
+            arrangement.conversationRepository.updateConversationModifiedDate(event.conversationId, matches { it.wasInTheLastSecond })
+        }
+
         verifySuspend(VerifyMode.exactly(1)) {
             arrangement.newGroupConversationSystemMessagesCreator.conversationStarted(any<UserId>(), event.conversation, any())
         }

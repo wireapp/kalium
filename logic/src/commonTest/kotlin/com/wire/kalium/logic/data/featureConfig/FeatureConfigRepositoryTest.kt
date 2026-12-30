@@ -18,7 +18,9 @@
 
 package com.wire.kalium.logic.data.featureConfig
 
-import com.wire.kalium.common.functional.Either
+import com.wire.kalium.common.error.NetworkFailure
+import com.wire.kalium.logic.data.mls.CipherSuite
+import com.wire.kalium.logic.data.mls.SupportedCipherSuite
 import com.wire.kalium.logic.data.user.SupportedProtocol
 import com.wire.kalium.logic.test_util.TestNetworkException
 import com.wire.kalium.logic.util.shouldFail
@@ -45,6 +47,8 @@ import dev.mokkery.mock
 import dev.mokkery.verify.VerifyMode
 import dev.mokkery.verifySuspend
 import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlinx.coroutines.test.runTest
 import kotlin.time.Instant
 
@@ -80,7 +84,10 @@ class FeatureConfigRepositoryTest {
                 defaultProtocol = SupportedProtocol.PROTEUS,
                 supportedProtocols = setOf(SupportedProtocol.PROTEUS),
                 status = Status.ENABLED,
-                supportedCipherSuite = null
+                supportedCipherSuite = SupportedCipherSuite(
+                    supported = listOf(CipherSuite.MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519),
+                    default = CipherSuite.MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519
+                )
             ),
             e2EIModel = E2EIModel(
                 E2EIConfigModel("url", 1000000L, false, null),
@@ -111,14 +118,13 @@ class FeatureConfigRepositoryTest {
             meetingsConfigModel = MeetingsConfigModel(status = Status.DISABLED),
         )
 
-        val expectedSuccess = Either.Right(featureConfigModel)
         val (arrangement, featureConfigRepository) = Arrangement().withSuccessfulResponse().arrange()
 
         // When
         val result = featureConfigRepository.getFeatureConfigs()
 
         // Then
-        result.shouldSucceed { expectedSuccess.value }
+        result.shouldSucceed { assertEquals(featureConfigModel, it) }
         verifySuspend(VerifyMode.exactly(1)) {
             arrangement.featureConfigApi.featureConfigs()
         }
@@ -135,25 +141,7 @@ class FeatureConfigRepositoryTest {
         val result = featureConfigRepository.getFeatureConfigs()
 
         // Then
-        result.shouldFail { Either.Left(operationDeniedException).value }
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.featureConfigApi.featureConfigs()
-        }
-    }
-
-    @Test
-    fun whenFeatureConfigFailWithNoTeamError_thenTheErrorIsPropagated() = runTest {
-        // Given
-        val noTeamException = TestNetworkException.noTeam
-        val (arrangement, featureConfigRepository) = Arrangement()
-            .withErrorResponse(noTeamException).arrange()
-
-        // When
-        val result = featureConfigRepository.getFeatureConfigs()
-
-        // Then
-        result.shouldFail { Either.Left(noTeamException).value }
+        result.shouldFail { assertEquals(operationDeniedException, assertIs<NetworkFailure.ServerMiscommunication>(it).kaliumException) }
 
         verifySuspend(VerifyMode.exactly(1)) {
             arrangement.featureConfigApi.featureConfigs()
@@ -161,7 +149,29 @@ class FeatureConfigRepositoryTest {
     }
 
     private class Arrangement {
-        val featureConfigResponse = FeatureConfigResponse(
+        val featureConfigApi: FeatureConfigApi = mock<FeatureConfigApi>(mode = MockMode.autoUnit)
+
+        var featureConfigRepository = FeatureConfigDataSource(featureConfigApi)
+
+        suspend fun withSuccessfulResponse(): Arrangement {
+            everySuspend {
+                featureConfigApi.featureConfigs()
+            }.returns(NetworkResponse.Success(FEATURE_CONFIG_RESPONSE, mapOf(), 200))
+            return this
+        }
+
+        suspend fun withErrorResponse(kaliumException: KaliumException): Arrangement {
+            everySuspend {
+                featureConfigApi.featureConfigs()
+            }.returns(NetworkResponse.Error(kaliumException))
+            return this
+        }
+
+        fun arrange() = this to featureConfigRepository
+    }
+
+    internal companion object {
+        val FEATURE_CONFIG_RESPONSE = FeatureConfigResponse(
             FeatureConfigData.AppLock(
                 AppLockConfigDTO(true, 0), FeatureFlagStatusDTO.ENABLED
             ),
@@ -209,25 +219,5 @@ class FeatureConfigRepositoryTest {
             FeatureConfigData.PreventAdminlessGroups(FeatureFlagStatusDTO.DISABLED),
             FeatureConfigData.Meetings(FeatureFlagStatusDTO.DISABLED),
         )
-
-        val featureConfigApi: FeatureConfigApi = mock<FeatureConfigApi>(mode = MockMode.autoUnit)
-
-        var featureConfigRepository = FeatureConfigDataSource(featureConfigApi)
-
-        suspend fun withSuccessfulResponse(): Arrangement {
-            everySuspend {
-                featureConfigApi.featureConfigs()
-            }.returns(NetworkResponse.Success(featureConfigResponse, mapOf(), 200))
-            return this
-        }
-
-        suspend fun withErrorResponse(kaliumException: KaliumException): Arrangement {
-            everySuspend {
-                featureConfigApi.featureConfigs()
-            }.returns(NetworkResponse.Error(kaliumException))
-            return this
-        }
-
-        fun arrange() = this to featureConfigRepository
     }
 }

@@ -42,7 +42,6 @@ import dev.mokkery.matcher.any
 import dev.mokkery.mock
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertNull
@@ -56,15 +55,10 @@ class MLSSubconversationMappingRecoveryTest {
 
     @Test
     fun missingSubgroupMappingIsRecoveredBeforeHandlerConsumesProposal() = withArrangement { arrangement ->
-        val event = TestEvent.newMLSMessageEvent(EVENT_TIME, SUBCONVERSATION_ID)
         arrangement.remoteSubconversation(PARENT_ID, SUBCONVERSATION_ID, SUBGROUP_ID)
         everySuspend { arrangement.mlsContext.conversationExists(SUBGROUP_ID.value) } returns true
 
-        arrangement.handler.handleNewMLSMessage(
-            arrangement.transactionContext,
-            event,
-            TestEvent.liveDeliveryInfo,
-        ).shouldSucceed()
+        arrangement.receive().shouldSucceed()
 
         val reopenedRepository = SubconversationRepositoryImpl(
             arrangement.api,
@@ -73,13 +67,10 @@ class MLSSubconversationMappingRecoveryTest {
         assertEquals(SUBGROUP_ID, reopenedRepository.getSubconversationInfo(PARENT_ID, SUBCONVERSATION_ID))
         assertEquals(listOf(SUBGROUP_ID), arrangement.decryptionGroups)
         assertEquals(listOf(SUBGROUP_ID to EVENT_TIME.plus(COMMIT_DELAY.seconds)), arrangement.scheduledProposals)
-        assertFalse(arrangement.parentFallbackAttempted)
-        assertTrue(arrangement.proposalConsumed)
     }
 
     @Test
     fun mismatchedAuthenticatedSubgroupIdentityThrowsWithoutPersistingOrDecrypting() = withArrangement { arrangement ->
-        val event = TestEvent.newMLSMessageEvent(EVENT_TIME, SUBCONVERSATION_ID)
         val mismatches = listOf(
             PARENT_ID.copy(domain = "other.example") to SUBCONVERSATION_ID,
             PARENT_ID to SubconversationId("other-subconversation"),
@@ -88,117 +79,62 @@ class MLSSubconversationMappingRecoveryTest {
         mismatches.forEach { (remoteParentId, remoteSubconversationId) ->
             arrangement.remoteSubconversation(remoteParentId, remoteSubconversationId, SUBGROUP_ID)
 
-            val failure = assertFailsWith<KaliumSyncException> {
-                arrangement.handler.handleNewMLSMessage(
-                    arrangement.transactionContext,
-                    event,
-                    TestEvent.liveDeliveryInfo,
-                )
-            }
+            val failure = assertFailsWith<KaliumSyncException> { arrangement.receive() }
             assertEquals(MLSFailure.InvalidGroupId, failure.coreFailureCause)
-            assertNull(arrangement.subconversations.getSubconversationInfo(PARENT_ID, SUBCONVERSATION_ID))
-            assertTrue(arrangement.decryptionGroups.isEmpty())
-            assertTrue(arrangement.scheduledProposals.isEmpty())
-            assertFalse(arrangement.proposalConsumed)
+            arrangement.assertNothingStoredOrDecrypted()
         }
     }
 
     @Test
     fun missingNativeSubgroupDoesNotRestoreOrDecryptAndHandlerCanConsumeDelayedEvent() = withArrangement { arrangement ->
-        val event = TestEvent.newMLSMessageEvent(EVENT_TIME, SUBCONVERSATION_ID)
         arrangement.remoteSubconversation(PARENT_ID, SUBCONVERSATION_ID, SUBGROUP_ID)
         everySuspend { arrangement.mlsContext.conversationExists(SUBGROUP_ID.value) } returns false
 
-        arrangement.handler.handleNewMLSMessage(
-            arrangement.transactionContext,
-            event,
-            TestEvent.liveDeliveryInfo,
-        ).shouldSucceed()
+        arrangement.receive().shouldSucceed()
 
-        assertNull(arrangement.subconversations.getSubconversationInfo(PARENT_ID, SUBCONVERSATION_ID))
-        assertTrue(arrangement.decryptionGroups.isEmpty())
-        assertTrue(arrangement.scheduledProposals.isEmpty())
-        assertFalse(arrangement.proposalConsumed)
+        arrangement.assertNothingStoredOrDecrypted()
     }
 
     @Test
     fun remoteFetchFailureThrowsWithoutPersistingOrDecrypting() = withArrangement { arrangement ->
-        val event = TestEvent.newMLSMessageEvent(EVENT_TIME, SUBCONVERSATION_ID)
         arrangement.remoteSubconversationFailure()
 
-        val failure = assertFailsWith<KaliumSyncException> {
-            arrangement.handler.handleNewMLSMessage(
-                arrangement.transactionContext,
-                event,
-                TestEvent.liveDeliveryInfo,
-            )
-        }
+        val failure = assertFailsWith<KaliumSyncException> { arrangement.receive() }
 
         assertIs<NetworkFailure.NoNetworkConnection>(failure.coreFailureCause)
-        assertNull(arrangement.subconversations.getSubconversationInfo(PARENT_ID, SUBCONVERSATION_ID))
-        assertTrue(arrangement.decryptionGroups.isEmpty())
-        assertTrue(arrangement.scheduledProposals.isEmpty())
-        assertFalse(arrangement.proposalConsumed)
+        arrangement.assertNothingStoredOrDecrypted()
     }
 
     @Test
     fun deletedRemoteConversationDoesNotRestoreOrDecryptAndHandlerCanConsumeDelayedEvent() = withArrangement { arrangement ->
-        val event = TestEvent.newMLSMessageEvent(EVENT_TIME, SUBCONVERSATION_ID)
         arrangement.remoteConversationNotFound()
 
-        arrangement.handler.handleNewMLSMessage(
-            arrangement.transactionContext,
-            event,
-            TestEvent.liveDeliveryInfo,
-        ).shouldSucceed()
+        arrangement.receive().shouldSucceed()
 
-        assertNull(arrangement.subconversations.getSubconversationInfo(PARENT_ID, SUBCONVERSATION_ID))
-        assertTrue(arrangement.decryptionGroups.isEmpty())
-        assertTrue(arrangement.scheduledProposals.isEmpty())
-        assertFalse(arrangement.proposalConsumed)
+        arrangement.assertNothingStoredOrDecrypted()
     }
 
     @Test
     fun nativeLookupFailureThrowsWithoutPersistingOrDecrypting() = withArrangement { arrangement ->
-        val event = TestEvent.newMLSMessageEvent(EVENT_TIME, SUBCONVERSATION_ID)
         arrangement.remoteSubconversation(PARENT_ID, SUBCONVERSATION_ID, SUBGROUP_ID)
         everySuspend { arrangement.mlsContext.conversationExists(SUBGROUP_ID.value) } calls {
             error("native lookup failed")
         }
 
-        val failure = assertFailsWith<KaliumSyncException> {
-            arrangement.handler.handleNewMLSMessage(
-                arrangement.transactionContext,
-                event,
-                TestEvent.liveDeliveryInfo,
-            )
-        }
+        val failure = assertFailsWith<KaliumSyncException> { arrangement.receive() }
 
         assertIs<MLSFailure.Generic>(failure.coreFailureCause)
-        assertNull(arrangement.subconversations.getSubconversationInfo(PARENT_ID, SUBCONVERSATION_ID))
-        assertTrue(arrangement.decryptionGroups.isEmpty())
-        assertTrue(arrangement.scheduledProposals.isEmpty())
-        assertFalse(arrangement.proposalConsumed)
+        arrangement.assertNothingStoredOrDecrypted()
     }
 
     @Test
     fun mappingWriteFailurePreventsDecryptingOrConsumingProposal() = withArrangement(failMappingWrites = true) { arrangement ->
-        val event = TestEvent.newMLSMessageEvent(EVENT_TIME, SUBCONVERSATION_ID)
         arrangement.remoteSubconversation(PARENT_ID, SUBCONVERSATION_ID, SUBGROUP_ID)
         everySuspend { arrangement.mlsContext.conversationExists(SUBGROUP_ID.value) } returns true
 
-        assertFailsWith<IllegalStateException> {
-            arrangement.handler.handleNewMLSMessage(
-                arrangement.transactionContext,
-                event,
-                TestEvent.liveDeliveryInfo,
-            )
-        }
+        assertFailsWith<IllegalStateException> { arrangement.receive() }
 
-        assertNull(arrangement.subconversations.getSubconversationInfo(PARENT_ID, SUBCONVERSATION_ID))
-        assertTrue(arrangement.decryptionGroups.isEmpty())
-        assertTrue(arrangement.scheduledProposals.isEmpty())
-        assertFalse(arrangement.proposalConsumed)
+        arrangement.assertNothingStoredOrDecrypted()
     }
 
     private fun withArrangement(
@@ -243,8 +179,6 @@ class MLSSubconversationMappingRecoveryTest {
         val subconversations = SubconversationRepositoryImpl(api, subgroupStorage)
         val decryptionGroups = mutableListOf<GroupID>()
         val scheduledProposals = mutableListOf<Pair<GroupID, Instant>>()
-        var parentFallbackAttempted = false
-        var proposalConsumed = false
 
         private val protoContentMapper = mock<ProtoContentMapper>()
         private val applicationMessageHandler = mock<ApplicationMessageHandler>(mode = MockMode.autoUnit)
@@ -280,10 +214,8 @@ class MLSSubconversationMappingRecoveryTest {
                 val groupId = it.args[2] as GroupID
                 decryptionGroups += groupId
                 if (groupId == PARENT_GROUP_ID) {
-                    parentFallbackAttempted = true
                     Either.Left(MLSFailure.InvalidGroupId)
                 } else {
-                    proposalConsumed = true
                     Either.Right(
                         listOf(
                             DecryptedMessageBundle.Proposal(
@@ -300,6 +232,18 @@ class MLSSubconversationMappingRecoveryTest {
             }
             everySuspend { staleEpochVerifier.verifyEpoch(any(), any(), any(), any()) } returns
                 Either.Left(MLSFailure.InvalidGroupId)
+        }
+
+        suspend fun receive() = handler.handleNewMLSMessage(
+            transactionContext,
+            TestEvent.newMLSMessageEvent(EVENT_TIME, SUBCONVERSATION_ID),
+            TestEvent.liveDeliveryInfo,
+        )
+
+        suspend fun assertNothingStoredOrDecrypted() {
+            assertNull(subconversations.getSubconversationInfo(PARENT_ID, SUBCONVERSATION_ID))
+            assertTrue(decryptionGroups.isEmpty())
+            assertTrue(scheduledProposals.isEmpty())
         }
 
         suspend fun remoteSubconversation(

@@ -61,7 +61,7 @@ class IdMapperTest {
 
     @Test
     fun givenProtoQualifiedConversationId_whenMappingFromProtoModel_thenTheIDShouldBeMappedCorrectly() {
-        val qualifiedConversationId = QualifiedConversationId("Test", "Test")
+        val qualifiedConversationId = QualifiedConversationId("value", "domain")
 
         val conversationId = idMapper.fromProtoModel(qualifiedConversationId)
 
@@ -71,7 +71,7 @@ class IdMapperTest {
 
     @Test
     fun givenConversationId_whenMappingToProtoModel_thenTheIDShouldBeMappedCorrectly() {
-        val conversationId = ConversationId("Test", "Test")
+        val conversationId = ConversationId("value", "domain")
 
         val qualifiedConversationId = idMapper.toProtoModel(conversationId)
 

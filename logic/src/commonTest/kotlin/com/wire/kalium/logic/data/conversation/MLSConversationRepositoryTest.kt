@@ -1455,20 +1455,18 @@ class MLSConversationRepositoryTest {
             } returns Unit
         }
 
+        private fun <T> failingFirst(times: Int, exception: Exception, result: T): () -> T {
+            var invocationCounter = 0
+            return { if (invocationCounter++ < times) throw exception else result }
+        }
+
         fun withAddMLSMemberThrowing(
             exception: Exception,
             times: Int = Int.MAX_VALUE,
         ) = apply {
-            var invocationCounter = 0
+            val answer = failingFirst(times, exception, Unit)
             everySuspend { mlsContext.addMember(any(), any()) }
-                .calls {
-                    if (invocationCounter < times) {
-                        invocationCounter++
-                        throw exception
-                    } else {
-                        Unit
-                    }
-                }
+                .calls { answer() }
         }
 
         fun withGetGroupEpochReturn(epoch: ULong) = apply {
@@ -1487,16 +1485,9 @@ class MLSConversationRepositoryTest {
             exception: Exception, times: Int = Int.MAX_VALUE,
             groupId: String = MLS_GROUP_ID,
         ) = apply {
-            var invocationCounter = 0
+            val answer = failingFirst(times, exception, groupId)
             everySuspend { mlsContext.joinByExternalCommit(any()) }
-                .calls {
-                    if (invocationCounter < times) {
-                        invocationCounter++
-                        throw exception
-                    } else {
-                        groupId
-                    }
-                }
+                .calls { answer() }
         }
 
         fun withCommitPendingProposalsSuccessful() = apply {
@@ -1506,16 +1497,9 @@ class MLSConversationRepositoryTest {
         }
 
         fun withCommitPendingProposalsThrowing(exception: Exception, times: Int = Int.MAX_VALUE) = apply {
-            var invocationCounter = 0
+            val answer = failingFirst(times, exception, Unit)
             everySuspend { mlsContext.commitPendingProposals(any()) }
-                .calls {
-                    if (invocationCounter < times) {
-                        invocationCounter++
-                        throw exception
-                    } else {
-                        Unit
-                    }
-                }
+                .calls { answer() }
         }
 
         fun withUpdateKeyingMaterialSuccessful() = apply {
@@ -1525,16 +1509,9 @@ class MLSConversationRepositoryTest {
         }
 
         fun withUpdateKeyingMaterialThrowing(exception: Exception, times: Int = Int.MAX_VALUE) = apply {
-            var invocationCounter = 0
+            val answer = failingFirst(times, exception, Unit)
             everySuspend { mlsContext.updateKeyingMaterial(any()) }
-                .calls {
-                    if (invocationCounter < times) {
-                        invocationCounter++
-                        throw exception
-                    } else {
-                        Unit
-                    }
-                }
+                .calls { answer() }
         }
 
         fun withDecryptMLSMessageReturning(result: MLSDecryptResult) = apply {
@@ -1550,16 +1527,9 @@ class MLSConversationRepositoryTest {
         }
 
         fun withRemoveMemberThrowing(exception: Exception, times: Int = Int.MAX_VALUE) = apply {
-            var invocationCounter = 0
+            val answer = failingFirst(times, exception, Unit)
             everySuspend { mlsContext.removeMember(any(), any()) }
-                .calls {
-                    if (invocationCounter < times) {
-                        invocationCounter++
-                        throw exception
-                    } else {
-                        Unit
-                    }
-                }
+                .calls { answer() }
         }
 
         fun withFetchClientsOfUsersSuccessful() = apply {

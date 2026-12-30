@@ -20,8 +20,8 @@ package com.wire.kalium.logic.data.properties
 
 import com.wire.kalium.common.error.StorageFailure
 import com.wire.kalium.common.functional.Either
+import com.wire.kalium.common.functional.isLeft
 import com.wire.kalium.logic.configuration.UserConfigRepository
-import com.wire.kalium.logic.util.shouldFail
 import com.wire.kalium.logic.util.shouldSucceed
 import com.wire.kalium.network.api.model.GenericAPIErrorResponse
 import com.wire.kalium.network.api.authenticated.properties.PropertyKey
@@ -41,6 +41,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class UserPropertyRepositoryTest {
 
@@ -97,18 +98,58 @@ class UserPropertyRepositoryTest {
     }
 
     @Test
-    fun whenSyncingPropertiesStatusesAndValuesExist_thenShouldPersistAllWithSingleCall() = runTest {
+    fun whenSyncingPropertiesStatusesAndValuesExist_thenShouldPersistAllValues() = runTest {
+        assertSyncPersists(
+            PropertyKey.WIRE_RECEIPT_MODE to JsonPrimitive(1),
+            PropertyKey.WIRE_TYPING_INDICATOR_MODE to JsonPrimitive(0),
+            PropertyKey.WIRE_LINK_PREVIEWS to JsonPrimitive(1),
+            PropertyKey.WIRE_SCREENSHOT_CENSORING_MODE to JsonPrimitive(1),
+            readReceipts = true, typingIndicator = false, linkPreviews = true, screenshotCensoring = true
+        )
+        assertSyncPersists(
+            PropertyKey.WIRE_RECEIPT_MODE to JsonPrimitive("1"),
+            PropertyKey.WIRE_TYPING_INDICATOR_MODE to JsonPrimitive("0"),
+            PropertyKey.WIRE_LINK_PREVIEWS to JsonPrimitive("1"),
+            PropertyKey.WIRE_SCREENSHOT_CENSORING_MODE to JsonPrimitive("1"),
+            readReceipts = true, typingIndicator = false, linkPreviews = true, screenshotCensoring = true
+        )
+    }
+
+    @Test
+    fun whenSyncingPropertiesStatusesAndSomeValuesMissing_thenShouldPersistTheirDefaults() = runTest {
+        assertSyncPersists(readReceipts = true, typingIndicator = true, linkPreviews = false, screenshotCensoring = false)
+        assertSyncPersists(
+            PropertyKey.WIRE_RECEIPT_MODE to JsonPrimitive(1),
+            readReceipts = true, typingIndicator = true, linkPreviews = false, screenshotCensoring = false
+        )
+        assertSyncPersists(
+            PropertyKey.WIRE_RECEIPT_MODE to JsonPrimitive(0),
+            readReceipts = false, typingIndicator = true, linkPreviews = false, screenshotCensoring = false
+        )
+        assertSyncPersists(
+            PropertyKey.WIRE_TYPING_INDICATOR_MODE to JsonPrimitive(0),
+            readReceipts = true, typingIndicator = false, linkPreviews = false, screenshotCensoring = false
+        )
+        assertSyncPersists(
+            PropertyKey.WIRE_SCREENSHOT_CENSORING_MODE to JsonPrimitive(1),
+            readReceipts = true, typingIndicator = true, linkPreviews = false, screenshotCensoring = true
+        )
+        assertSyncPersists(
+            PropertyKey.WIRE_TYPING_INDICATOR_MODE to JsonPrimitive(1),
+            PropertyKey.WIRE_SCREENSHOT_CENSORING_MODE to JsonPrimitive(0),
+            readReceipts = true, typingIndicator = true, linkPreviews = false, screenshotCensoring = false
+        )
+    }
+
+    private suspend fun assertSyncPersists(
+        vararg properties: Pair<PropertyKey, JsonPrimitive>,
+        readReceipts: Boolean,
+        typingIndicator: Boolean,
+        linkPreviews: Boolean,
+        screenshotCensoring: Boolean
+    ) {
         val (arrangement, repository) = Arrangement()
-            .withGetPropertiesValuesReturning(
-                JsonObject(
-                    mapOf(
-                        PropertyKey.WIRE_RECEIPT_MODE.key to JsonPrimitive(1),
-                        PropertyKey.WIRE_TYPING_INDICATOR_MODE.key to JsonPrimitive(0),
-                        PropertyKey.WIRE_LINK_PREVIEWS.key to JsonPrimitive(1),
-                        PropertyKey.WIRE_SCREENSHOT_CENSORING_MODE.key to JsonPrimitive(1),
-                    )
-                )
-            )
+            .withGetPropertiesValuesReturning(JsonObject(properties.associate { (property, value) -> property.key to value }))
             .withUpdateReadReceiptsLocallySuccess()
             .withUpdateTypingIndicatorLocallySuccess()
             .withUpdateLinkPreviewsLocallySuccess()
@@ -119,199 +160,28 @@ class UserPropertyRepositoryTest {
 
         result.shouldSucceed()
         verifySuspend { arrangement.propertiesApi.getPropertiesValues() }
-        verifySuspend { arrangement.userConfigRepository.setReadReceiptsStatus(true) }
-        verifySuspend { arrangement.userConfigRepository.setTypingIndicatorStatus(false) }
-        verifySuspend { arrangement.userConfigRepository.setLinkPreviewsStatus(true) }
-        verifySuspend { arrangement.userConfigRepository.setScreenshotCensoringConfig(true) }
+        verifySuspend { arrangement.userConfigRepository.setReadReceiptsStatus(readReceipts) }
+        verifySuspend { arrangement.userConfigRepository.setTypingIndicatorStatus(typingIndicator) }
+        verifySuspend { arrangement.userConfigRepository.setLinkPreviewsStatus(linkPreviews) }
+        verifySuspend { arrangement.userConfigRepository.setScreenshotCensoringConfig(screenshotCensoring) }
     }
 
     @Test
-    fun whenSyncingPropertiesStatusesAndSomeValuesMissing_thenShouldPersistDefaults() = runTest {
-        val (arrangement, repository) = Arrangement()
-            .withGetPropertiesValuesReturning(
-                JsonObject(mapOf(PropertyKey.WIRE_RECEIPT_MODE.key to JsonPrimitive(1)))
-            )
-            .withUpdateReadReceiptsLocallySuccess()
-            .withUpdateTypingIndicatorLocallySuccess()
-            .withUpdateLinkPreviewsLocallySuccess()
-            .withUpdateScreenshotCensoringLocallySuccess()
-            .arrange()
+    fun whenSyncingPropertiesStatusesAndBulkEndpointFails_thenShouldReturnFailureAndPersistNothing() = runTest {
+        listOf(HttpStatusCode.BadRequest, HttpStatusCode.NotFound).forEach { statusCode ->
+            val (arrangement, repository) = Arrangement()
+                .withGetPropertiesValuesFailing(statusCode)
+                .arrange()
 
-        val result = repository.syncPropertiesStatuses()
+            val result = repository.syncPropertiesStatuses()
 
-        result.shouldSucceed()
-        verifySuspend { arrangement.userConfigRepository.setReadReceiptsStatus(true) }
-        verifySuspend { arrangement.userConfigRepository.setTypingIndicatorStatus(true) }
-        verifySuspend { arrangement.userConfigRepository.setLinkPreviewsStatus(false) }
-        verifySuspend { arrangement.userConfigRepository.setScreenshotCensoringConfig(false) }
-    }
-
-    @Test
-    fun whenSyncingPropertiesStatusesAndResponseIsEmptyJson_thenShouldPersistAllDefaults() = runTest {
-        // readReceipts defaults to true, typingIndicator defaults to true, screenshotCensoring defaults to false
-        val (arrangement, repository) = Arrangement()
-            .withGetPropertiesValuesReturning(JsonObject(emptyMap()))
-            .withUpdateReadReceiptsLocallySuccess()
-            .withUpdateTypingIndicatorLocallySuccess()
-            .withUpdateLinkPreviewsLocallySuccess()
-            .withUpdateScreenshotCensoringLocallySuccess()
-            .arrange()
-
-        val result = repository.syncPropertiesStatuses()
-
-        result.shouldSucceed()
-        verifySuspend { arrangement.userConfigRepository.setReadReceiptsStatus(true) }
-        verifySuspend { arrangement.userConfigRepository.setTypingIndicatorStatus(true) }
-        verifySuspend { arrangement.userConfigRepository.setLinkPreviewsStatus(false) }
-        verifySuspend { arrangement.userConfigRepository.setScreenshotCensoringConfig(false) }
-    }
-
-    @Test
-    fun whenSyncingPropertiesStatusesAndOnlyTypingIndicatorPresent_thenOthersShouldDefaultCorrectly() = runTest {
-        val (arrangement, repository) = Arrangement()
-            .withGetPropertiesValuesReturning(
-                JsonObject(mapOf(PropertyKey.WIRE_TYPING_INDICATOR_MODE.key to JsonPrimitive(0)))
-            )
-            .withUpdateReadReceiptsLocallySuccess()
-            .withUpdateTypingIndicatorLocallySuccess()
-            .withUpdateLinkPreviewsLocallySuccess()
-            .withUpdateScreenshotCensoringLocallySuccess()
-            .arrange()
-
-        val result = repository.syncPropertiesStatuses()
-
-        result.shouldSucceed()
-        verifySuspend { arrangement.userConfigRepository.setReadReceiptsStatus(true) }
-        verifySuspend { arrangement.userConfigRepository.setTypingIndicatorStatus(false) }
-        verifySuspend { arrangement.userConfigRepository.setLinkPreviewsStatus(false) }
-        verifySuspend { arrangement.userConfigRepository.setScreenshotCensoringConfig(false) }
-    }
-
-    @Test
-    fun whenSyncingPropertiesStatusesAndOnlyScreenshotCensoringPresent_thenOthersShouldDefaultCorrectly() = runTest {
-        val (arrangement, repository) = Arrangement()
-            .withGetPropertiesValuesReturning(
-                JsonObject(mapOf(PropertyKey.WIRE_SCREENSHOT_CENSORING_MODE.key to JsonPrimitive(1)))
-            )
-            .withUpdateReadReceiptsLocallySuccess()
-            .withUpdateTypingIndicatorLocallySuccess()
-            .withUpdateLinkPreviewsLocallySuccess()
-            .withUpdateScreenshotCensoringLocallySuccess()
-            .arrange()
-
-        val result = repository.syncPropertiesStatuses()
-
-        result.shouldSucceed()
-        verifySuspend { arrangement.userConfigRepository.setReadReceiptsStatus(true) }
-        verifySuspend { arrangement.userConfigRepository.setTypingIndicatorStatus(true) }
-        verifySuspend { arrangement.userConfigRepository.setLinkPreviewsStatus(false) }
-        verifySuspend { arrangement.userConfigRepository.setScreenshotCensoringConfig(true) }
-    }
-
-    @Test
-    fun whenSyncingPropertiesAndReadReceiptModeIsNull_thenShouldDefaultToTrue() = runTest {
-        val (arrangement, repository) = Arrangement()
-            .withGetPropertiesValuesReturning(
-                JsonObject(
-                    mapOf(
-                        PropertyKey.WIRE_TYPING_INDICATOR_MODE.key to JsonPrimitive(1),
-                        PropertyKey.WIRE_SCREENSHOT_CENSORING_MODE.key to JsonPrimitive(0),
-                    )
-                )
-            )
-            .withUpdateReadReceiptsLocallySuccess()
-            .withUpdateTypingIndicatorLocallySuccess()
-            .withUpdateLinkPreviewsLocallySuccess()
-            .withUpdateScreenshotCensoringLocallySuccess()
-            .arrange()
-
-        val result = repository.syncPropertiesStatuses()
-
-        result.shouldSucceed()
-        verifySuspend { arrangement.userConfigRepository.setReadReceiptsStatus(true) }
-    }
-
-    @Test
-    fun whenSyncingPropertiesAndReadReceiptModeIsZero_thenShouldBeFalse() = runTest {
-        val (arrangement, repository) = Arrangement()
-            .withGetPropertiesValuesReturning(
-                JsonObject(
-                    mapOf(
-                        PropertyKey.WIRE_RECEIPT_MODE.key to JsonPrimitive(0),
-                    )
-                )
-            )
-            .withUpdateReadReceiptsLocallySuccess()
-            .withUpdateTypingIndicatorLocallySuccess()
-            .withUpdateLinkPreviewsLocallySuccess()
-            .withUpdateScreenshotCensoringLocallySuccess()
-            .arrange()
-
-        val result = repository.syncPropertiesStatuses()
-
-        result.shouldSucceed()
-        verifySuspend { arrangement.userConfigRepository.setReadReceiptsStatus(false) }
-    }
-
-    @Test
-    fun whenSyncingPropertiesStatusesAndValuesAreStringNumbers_thenShouldPersistAllValues() = runTest {
-        val (arrangement, repository) = Arrangement()
-            .withGetPropertiesValuesReturning(
-                JsonObject(
-                    mapOf(
-                        PropertyKey.WIRE_RECEIPT_MODE.key to JsonPrimitive("1"),
-                        PropertyKey.WIRE_TYPING_INDICATOR_MODE.key to JsonPrimitive("0"),
-                        PropertyKey.WIRE_LINK_PREVIEWS.key to JsonPrimitive("1"),
-                        PropertyKey.WIRE_SCREENSHOT_CENSORING_MODE.key to JsonPrimitive("1"),
-                    )
-                )
-            )
-            .withUpdateReadReceiptsLocallySuccess()
-            .withUpdateTypingIndicatorLocallySuccess()
-            .withUpdateLinkPreviewsLocallySuccess()
-            .withUpdateScreenshotCensoringLocallySuccess()
-            .arrange()
-
-        val result = repository.syncPropertiesStatuses()
-
-        result.shouldSucceed()
-        verifySuspend { arrangement.propertiesApi.getPropertiesValues() }
-        verifySuspend { arrangement.userConfigRepository.setReadReceiptsStatus(true) }
-        verifySuspend { arrangement.userConfigRepository.setTypingIndicatorStatus(false) }
-        verifySuspend { arrangement.userConfigRepository.setLinkPreviewsStatus(true) }
-        verifySuspend { arrangement.userConfigRepository.setScreenshotCensoringConfig(true) }
-    }
-
-    @Test
-    fun whenSyncingPropertiesStatusesAndBulkEndpointFailsWithNonNotFound_thenShouldReturnFailureAndNotFallback() = runTest {
-        val (arrangement, repository) = Arrangement()
-            .withGetPropertiesValuesBadRequest()
-            .arrange()
-
-        val result = repository.syncPropertiesStatuses()
-
-        result.shouldFail()
-        verifySuspend { arrangement.propertiesApi.getPropertiesValues() }
-        verifySuspend(VerifyMode.not) { arrangement.userConfigRepository.setReadReceiptsStatus(any()) }
-        verifySuspend(VerifyMode.not) { arrangement.userConfigRepository.setTypingIndicatorStatus(any()) }
-        verifySuspend(VerifyMode.not) { arrangement.userConfigRepository.setLinkPreviewsStatus(any()) }
-        verifySuspend(VerifyMode.not) { arrangement.userConfigRepository.setScreenshotCensoringConfig(any()) }
-    }
-
-    @Test
-    fun whenSyncingPropertiesStatusesAndBulkEndpointFailsWithNotFound_thenShouldReturnFailureAndNotFallback() = runTest {
-        val (arrangement, repository) = Arrangement()
-            .withGetPropertiesValuesNotFound()
-            .arrange()
-
-        val result = repository.syncPropertiesStatuses()
-
-        result.shouldFail()
-        verifySuspend { arrangement.propertiesApi.getPropertiesValues() }
-        verifySuspend(VerifyMode.not) { arrangement.userConfigRepository.setReadReceiptsStatus(any()) }
-        verifySuspend(VerifyMode.not) { arrangement.userConfigRepository.setTypingIndicatorStatus(any()) }
-        verifySuspend(VerifyMode.not) { arrangement.userConfigRepository.setLinkPreviewsStatus(any()) }
-        verifySuspend(VerifyMode.not) { arrangement.userConfigRepository.setScreenshotCensoringConfig(any()) }
+            assertTrue(result.isLeft(), "$statusCode")
+            verifySuspend { arrangement.propertiesApi.getPropertiesValues() }
+            verifySuspend(VerifyMode.not) { arrangement.userConfigRepository.setReadReceiptsStatus(any()) }
+            verifySuspend(VerifyMode.not) { arrangement.userConfigRepository.setTypingIndicatorStatus(any()) }
+            verifySuspend(VerifyMode.not) { arrangement.userConfigRepository.setLinkPreviewsStatus(any()) }
+            verifySuspend(VerifyMode.not) { arrangement.userConfigRepository.setScreenshotCensoringConfig(any()) }
+        }
     }
 
     @Test
@@ -410,16 +280,18 @@ class UserPropertyRepositoryTest {
             } returns NetworkResponse.Success(value, mapOf(), 200)
         }
 
-        suspend fun withGetPropertiesValuesNotFound() = apply {
+        suspend fun withGetPropertiesValuesFailing(statusCode: HttpStatusCode) = apply {
             everySuspend {
                 propertiesApi.getPropertiesValues()
-            } returns notFoundResponse()
-        }
-
-        suspend fun withGetPropertiesValuesBadRequest() = apply {
-            everySuspend {
-                propertiesApi.getPropertiesValues()
-            } returns badRequestResponse()
+            } returns NetworkResponse.Error(
+                KaliumException.InvalidRequestError(
+                    GenericAPIErrorResponse(
+                        code = statusCode.value,
+                        label = "error",
+                        message = statusCode.description
+                    )
+                )
+            )
         }
 
         suspend fun withDeleteReadReceiptsSuccess() = apply {
@@ -483,26 +355,5 @@ class UserPropertyRepositoryTest {
         }
 
         fun arrange() = this to userPropertyRepository
-
-        private fun notFoundResponse(): NetworkResponse.Error = NetworkResponse.Error(
-            KaliumException.InvalidRequestError(
-                GenericAPIErrorResponse(
-                    code = HttpStatusCode.NotFound.value,
-                    label = "not_found",
-                    message = "not found"
-                )
-            )
-        )
-
-        private fun badRequestResponse(): NetworkResponse.Error = NetworkResponse.Error(
-            KaliumException.InvalidRequestError(
-                GenericAPIErrorResponse(
-                    code = HttpStatusCode.BadRequest.value,
-                    label = "bad_request",
-                    message = "bad request"
-                )
-            )
-        )
-
     }
 }

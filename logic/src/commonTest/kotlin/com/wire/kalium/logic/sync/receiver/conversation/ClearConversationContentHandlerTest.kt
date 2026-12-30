@@ -149,31 +149,14 @@ class ClearConversationContentHandlerTest {
     }
 
     @Test
-    fun givenSelfSenderAndNeedToRemoveLocally_whenMessageInSelfConversation_thenConversationDeleted() = runTest {
-        // given
-        val (arrangement, handler) = Arrangement()
-            .arrange {
-                withMessageSentInSelfConversation(true)
-            }
-
-        // when
-        handler.handle(
-            message = OWN_MESSAGE,
-            messageContent = MessageContent.Cleared(
-                conversationId = CONVERSATION_ID,
-                time = Instant.DISTANT_PAST,
-                needToRemoveLocally = true
-            ),
-            transactionContext = arrangement.transactionContext
-        )
-
-        // then
-        verifySuspend(VerifyMode.exactly(1)) { arrangement.deleteConversation(any(), any()) }
-        verifySuspend(VerifyMode.exactly(1)) { arrangement.conversationRepository.clearContent(any()) }
-    }
+    fun givenSelfSenderAndNeedToRemoveLocally_whenMessageInSelfConversation_thenConversationDeleted() =
+        testClearFromSelfConversation(needToRemoveLocally = true, expectedConversationDeletions = 1)
 
     @Test
-    fun givenMessageFromTheSelfUser_whenMessageInSelfConversationAndNoNeedToRemove_thenOnlyContentRemoved() = runTest {
+    fun givenMessageFromTheSelfUser_whenMessageInSelfConversationAndNoNeedToRemove_thenOnlyContentRemoved() =
+        testClearFromSelfConversation(needToRemoveLocally = false, expectedConversationDeletions = 0)
+
+    private fun testClearFromSelfConversation(needToRemoveLocally: Boolean, expectedConversationDeletions: Int) = runTest {
         // given
         val (arrangement, handler) = Arrangement()
             .arrange {
@@ -186,13 +169,13 @@ class ClearConversationContentHandlerTest {
             messageContent = MessageContent.Cleared(
                 conversationId = CONVERSATION_ID,
                 time = Instant.DISTANT_PAST,
-                needToRemoveLocally = false
+                needToRemoveLocally = needToRemoveLocally
             ),
             transactionContext = arrangement.transactionContext
         )
 
         // then
-        verifySuspend(VerifyMode.not) { arrangement.deleteConversation(any(), any()) }
+        verifySuspend(VerifyMode.exactly(expectedConversationDeletions)) { arrangement.deleteConversation(any(), any()) }
         verifySuspend(VerifyMode.exactly(1)) { arrangement.conversationRepository.clearContent(any()) }
     }
 

@@ -34,9 +34,7 @@ class CodeDeletedHandlerTest {
 
     @Test
     fun givenCodeUpdateEvent_whenHandlerIsInvoked_thenCodeIsUpdated() = runTest {
-        val (arrangement, handler) = Arrangement().arrange {
-            withDeleteGustLink()
-        }
+        val (arrangement, handler) = Arrangement().arrange()
 
         val event = Event.Conversation.CodeDeleted(
             conversationId = ConversationId("conversationId", "domain"),
@@ -60,11 +58,6 @@ class CodeDeletedHandlerTest {
 
         private val handler: CodeDeletedHandler = CodeDeletedHandlerImpl(conversionDAO)
 
-        fun withDeleteGustLink() = apply {}
-
-        fun arrange(block: Arrangement.() -> Unit) = run {
-            block()
-            this to handler
-        }
+        fun arrange() = this to handler
     }
 }

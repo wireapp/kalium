@@ -135,57 +135,16 @@ class NewMessageEventHandlerTest {
     }
 
     @Test
-    fun givenProteusInformUserFailure_whenHandling_thenPersistResolvedDecryptionFailure() = runTest {
-        val (arrangement, newMessageEventHandler) = Arrangement()
-            .withProteusUnpackerReturning(
-                Either.Left(
-                    ProteusFailure(
-                        ProteusException(
-                            message = null,
-                            code = ProteusException.Code.INVALID_SIGNATURE,
-                            intCode = 5
-                        )
-                    )
-                )
-            )
-            .arrange()
-
-        val newMessageEvent = TestEvent.newMessageEvent("encryptedContent")
-
-        newMessageEventHandler.handleNewProteusMessage(arrangement.transactionContext, newMessageEvent, TestEvent.liveDeliveryInfo)
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.applicationMessageHandler.handleDecryptionError(
-                eventId = newMessageEvent.id,
-                conversationId = newMessageEvent.conversationId,
-                messageInstant = newMessageEvent.messageInstant,
-                senderUserId = newMessageEvent.senderUserId,
-                senderClientId = newMessageEvent.senderClientId,
-                content = MessageContent.FailedDecryption(
-                        encodedData = newMessageEvent.encryptedExternalContent?.data,
-                        errorCode = 5,
-                        isDecryptionResolved = true,
-                        senderUserId = newMessageEvent.senderUserId,
-                        clientId = ClientId(newMessageEvent.senderClientId.value)
-                    )
-            )
-        }
-    }
+    fun givenProteusInformUserFailure_whenHandling_thenPersistResolvedDecryptionFailure() =
+        assertDecryptionFailureIsPersisted(ProteusException.Code.INVALID_SIGNATURE, intCode = 5, expectedResolved = true)
 
     @Test
-    fun givenProteusRecoverSessionFailure_whenHandling_thenPersistUnresolvedDecryptionFailure() = runTest {
+    fun givenProteusRecoverSessionFailure_whenHandling_thenPersistUnresolvedDecryptionFailure() =
+        assertDecryptionFailureIsPersisted(ProteusException.Code.SESSION_NOT_FOUND, intCode = 2, expectedResolved = false)
+
+    private fun assertDecryptionFailureIsPersisted(code: ProteusException.Code, intCode: Int, expectedResolved: Boolean) = runTest {
         val (arrangement, newMessageEventHandler) = Arrangement()
-            .withProteusUnpackerReturning(
-                Either.Left(
-                    ProteusFailure(
-                        ProteusException(
-                            message = null,
-                            code = ProteusException.Code.SESSION_NOT_FOUND,
-                            intCode = 2
-                        )
-                    )
-                )
-            )
+            .withProteusUnpackerReturning(Either.Left(ProteusFailure(ProteusException(message = null, code = code, intCode = intCode))))
             .arrange()
 
         val newMessageEvent = TestEvent.newMessageEvent("encryptedContent")
@@ -200,12 +159,12 @@ class NewMessageEventHandlerTest {
                 senderUserId = newMessageEvent.senderUserId,
                 senderClientId = newMessageEvent.senderClientId,
                 content = MessageContent.FailedDecryption(
-                        encodedData = newMessageEvent.encryptedExternalContent?.data,
-                        errorCode = 2,
-                        isDecryptionResolved = false,
-                        senderUserId = newMessageEvent.senderUserId,
-                        clientId = ClientId(newMessageEvent.senderClientId.value)
-                    )
+                    encodedData = newMessageEvent.encryptedExternalContent?.data,
+                    errorCode = intCode,
+                    isDecryptionResolved = expectedResolved,
+                    senderUserId = newMessageEvent.senderUserId,
+                    clientId = ClientId(newMessageEvent.senderClientId.value)
+                )
             )
         }
     }
@@ -267,14 +226,19 @@ class NewMessageEventHandlerTest {
     }
 
     @Test
-    fun givenTextMessageReceivedAsTargeted_whenHandling_thenMessageIsRejected() = runTest {
-        val message = applicationMessage.copy(
-            senderUserId = TestUser.OTHER_USER_ID_2,
-            content = applicationMessage.content.copy(legalHoldStatus = Conversation.LegalHoldStatus.ENABLED),
-            targeted = true
+    fun givenTextMessageReceivedAsTargeted_whenHandling_thenMessageIsRejected() =
+        assertMLSMessageIsRejected(applicationMessage.copy(senderUserId = TestUser.OTHER_USER_ID_2, targeted = true))
+
+    @Test
+    fun givenTextMessageReceivedAsTransient_whenHandling_thenMessageIsRejected() =
+        assertMLSMessageIsRejected(applicationMessage.copy(transient = true))
+
+    private fun assertMLSMessageIsRejected(message: MessageUnpackResult.ApplicationMessage) = runTest {
+        val messageWithLegalHold = message.copy(
+            content = message.content.copy(legalHoldStatus = Conversation.LegalHoldStatus.ENABLED)
         )
         val (arrangement, handler) = Arrangement()
-            .withMLSUnpackerReturning(Either.Right(listOf(message)))
+            .withMLSUnpackerReturning(Either.Right(listOf(messageWithLegalHold)))
             .arrange()
 
         handler.handleNewMLSMessage(
@@ -286,26 +250,6 @@ class NewMessageEventHandlerTest {
         verifySuspend(VerifyMode.not) { arrangement.legalHoldHandler.handleNewMessage(any(), any()) }
         verifySuspend(VerifyMode.not) { arrangement.applicationMessageHandler.handleContent(any(), any(), any(), any(), any(), any()) }
         verifySuspend(VerifyMode.not) { arrangement.confirmationDeliveryHandler.enqueueConfirmationDelivery(any(), any()) }
-    }
-
-    @Test
-    fun givenTextMessageReceivedAsTransient_whenHandling_thenMessageIsRejected() = runTest {
-        val message = applicationMessage.copy(
-            content = applicationMessage.content.copy(legalHoldStatus = Conversation.LegalHoldStatus.ENABLED),
-            transient = true
-        )
-        val (arrangement, handler) = Arrangement()
-            .withMLSUnpackerReturning(Either.Right(listOf(message)))
-            .arrange()
-
-        handler.handleNewMLSMessage(
-            arrangement.transactionContext,
-            TestEvent.newMLSMessageEvent(DateTimeUtil.currentInstant()),
-            TestEvent.liveDeliveryInfo
-        ).shouldSucceed()
-
-        verifySuspend(VerifyMode.not) { arrangement.legalHoldHandler.handleNewMessage(any(), any()) }
-        verifySuspend(VerifyMode.not) { arrangement.applicationMessageHandler.handleContent(any(), any(), any(), any(), any(), any()) }
     }
 
     @Test

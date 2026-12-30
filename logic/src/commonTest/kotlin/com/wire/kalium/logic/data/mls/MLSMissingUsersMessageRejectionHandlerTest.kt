@@ -38,7 +38,6 @@ import kotlin.time.Clock
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
-import kotlin.test.assertTrue
 
 class MLSMissingUsersMessageRejectionHandlerTest {
 
@@ -46,140 +45,82 @@ class MLSMissingUsersMessageRejectionHandlerTest {
 
     @Test
     fun givenConversationIsNotMLS_whenHandling_thenShouldReturnConversationDoesNotSupportMLS() = runTest {
-        val memberAdder = MLSMemberAdder { throw IllegalStateException("This should not be called in this test") }
-        val subject = MLSMissingUsersMessageRejectionHandlerImpl(
-            mlsMemberAdder = memberAdder,
-            protocolGetter = { _ -> Either.Right(Conversation.ProtocolInfo.Proteus) },
-            logger = KaliumLogger.disabled()
-        )
-
-        subject.handle(
-            cryptoTransactionProviderArrangement.transactionContext,
-            MockConversation.ID,
-            GroupID("test"),
-            NetworkFailure.MlsMessageRejectedFailure.GroupOutOfSync(
-                listOf(TestUser.OTHER_USER_ID)
-            )
-        ).shouldFail { failure ->
-            assertIs<MLSFailure.ConversationDoesNotSupportMLS>(failure)
-        }
+        handle(protocolGetter = { Either.Right(Conversation.ProtocolInfo.Proteus) })
+            .shouldFail { failure -> assertIs<MLSFailure.ConversationDoesNotSupportMLS>(failure) }
     }
 
     @Test
     fun givenEmptyMissingUserList_whenHandling_thenShouldReturnSucceed() = runTest {
-        val memberAdder = MLSMemberAdder { throw IllegalStateException("This should not be called in this test") }
-        val subject = MLSMissingUsersMessageRejectionHandlerImpl(
-            mlsMemberAdder = memberAdder,
-            protocolGetter = { _ -> throw IllegalStateException("This should not be called in this test") },
-            logger = KaliumLogger.disabled()
-        )
-
-        subject.handle(
-            cryptoTransactionProviderArrangement.transactionContext,
-            MockConversation.ID,
-            GroupID("test"),
-            NetworkFailure.MlsMessageRejectedFailure.GroupOutOfSync(
-                emptyList()
-            )
+        handle(
+            missingUsers = emptyList(),
+            protocolGetter = { throw IllegalStateException("This should not be called in this test") }
         ).shouldSucceed()
     }
 
     @Test
     fun givenGettingProtocolFails_whenHandling_thenShouldBubbleUpTheFailure() = runTest {
         val expectedFailure = CoreFailure.DevelopmentAPINotAllowedOnProduction
-        val memberAdder = MLSMemberAdder { throw IllegalStateException("This should not be called in this test") }
-        val groupID = GroupID("test")
-        val subject = MLSMissingUsersMessageRejectionHandlerImpl(
-            mlsMemberAdder = memberAdder,
-            protocolGetter = { _ -> Either.Left(expectedFailure) },
-            logger = KaliumLogger.disabled()
-        )
 
-        subject.handle(
-            cryptoTransactionProviderArrangement.transactionContext,
-            MockConversation.ID,
-            groupID,
-            NetworkFailure.MlsMessageRejectedFailure.GroupOutOfSync(
-                listOf(TestUser.OTHER_USER_ID)
-            )
-        ).shouldFail { failure ->
-            assertEquals(expectedFailure, failure)
-        }
+        handle(protocolGetter = { Either.Left(expectedFailure) })
+            .shouldFail { failure -> assertEquals(expectedFailure, failure) }
     }
 
     @Test
     fun givenMLSCapableConversationAndUserList_whenHandling_thenShouldAttemptToAddMembers() = runTest {
-        var memberAddedCalled = false
-        val memberAdder = MLSMemberAdder { Either.Right(MLSAdditionResult.Empty).also { memberAddedCalled = true } }
-        val groupID = GroupID("test")
-        val subject = MLSMissingUsersMessageRejectionHandlerImpl(
-            mlsMemberAdder = memberAdder,
-            protocolGetter = { _ ->
-                Either.Right(
-                    Conversation.ProtocolInfo.MLS(
-                        groupID,
-                        Conversation.ProtocolInfo.MLSCapable.GroupState.ESTABLISHED,
-                        0UL,
-                        Clock.System.now(),
-                        CipherSuite.MLS_128_DHKEMP256_AES128GCM_SHA256_P256
-                    )
-                )
-            },
-            logger = KaliumLogger.disabled()
-        )
+        var addedUsers: List<UserId>? = null
 
-        subject.handle(
-            cryptoTransactionProviderArrangement.transactionContext,
-            MockConversation.ID,
-            groupID,
-            NetworkFailure.MlsMessageRejectedFailure.GroupOutOfSync(
-                listOf(TestUser.OTHER_USER_ID)
-            )
+        handle(
+            memberAdder = MLSMemberAdder { users -> Either.Right(MLSAdditionResult.Empty).also { addedUsers = users } },
+            protocolGetter = { Either.Right(MLS_PROTOCOL_INFO) }
         ).shouldSucceed()
 
-        assertTrue { memberAddedCalled }
+        assertEquals(listOf(TestUser.OTHER_USER_ID), addedUsers)
     }
 
     @Test
     fun givenAddingMemberFails_whenHandling_thenShouldBubbleUpTheFailure() = runTest {
         val expectedFailure = CoreFailure.DevelopmentAPINotAllowedOnProduction
-        val memberAdder = MLSMemberAdder { Either.Left(expectedFailure) }
-        val groupID = GroupID("test")
-        val subject = MLSMissingUsersMessageRejectionHandlerImpl(
-            mlsMemberAdder = memberAdder,
-            protocolGetter = { _ ->
-                Either.Right(
-                    Conversation.ProtocolInfo.MLS(
-                        groupID,
-                        Conversation.ProtocolInfo.MLSCapable.GroupState.ESTABLISHED,
-                        0UL,
-                        Clock.System.now(),
-                        CipherSuite.MLS_128_DHKEMP256_AES128GCM_SHA256_P256
-                    )
-                )
-            },
-            logger = KaliumLogger.disabled()
-        )
 
-        subject.handle(
-            cryptoTransactionProviderArrangement.transactionContext,
-            MockConversation.ID,
-            groupID,
-            NetworkFailure.MlsMessageRejectedFailure.GroupOutOfSync(
-                listOf(TestUser.OTHER_USER_ID)
-            )
-        ).shouldFail { failure ->
-            assertEquals(expectedFailure, failure)
-        }
+        handle(
+            memberAdder = MLSMemberAdder { Either.Left(expectedFailure) },
+            protocolGetter = { Either.Right(MLS_PROTOCOL_INFO) }
+        ).shouldFail { failure -> assertEquals(expectedFailure, failure) }
     }
 
-    private fun MLSMemberAdder(addMemberToMLSGroup: suspend () -> Either<CoreFailure, MLSAdditionResult>) = object : MLSMemberAdder {
-        override suspend fun addMemberToMLSGroup(
-            mlsContext: MlsCoreCryptoContext,
-            groupID: GroupID,
-            userIdList: List<UserId>,
-            cipherSuite: CipherSuite,
-            allowPartialMemberList: Boolean
-        ): Either<CoreFailure, MLSAdditionResult> = addMemberToMLSGroup()
+    private suspend fun handle(
+        missingUsers: List<UserId> = listOf(TestUser.OTHER_USER_ID),
+        memberAdder: MLSMemberAdder = MLSMemberAdder { throw IllegalStateException("This should not be called in this test") },
+        protocolGetter: ConversationProtocolGetter
+    ): Either<CoreFailure, Unit> = MLSMissingUsersMessageRejectionHandlerImpl(
+        mlsMemberAdder = memberAdder,
+        protocolGetter = protocolGetter,
+        logger = KaliumLogger.disabled()
+    ).handle(
+        cryptoTransactionProviderArrangement.transactionContext,
+        MockConversation.ID,
+        GROUP_ID,
+        NetworkFailure.MlsMessageRejectedFailure.GroupOutOfSync(missingUsers)
+    )
+
+    private fun MLSMemberAdder(addMembers: suspend (List<UserId>) -> Either<CoreFailure, MLSAdditionResult>) =
+        object : MLSMemberAdder {
+            override suspend fun addMemberToMLSGroup(
+                mlsContext: MlsCoreCryptoContext,
+                groupID: GroupID,
+                userIdList: List<UserId>,
+                cipherSuite: CipherSuite,
+                allowPartialMemberList: Boolean
+            ): Either<CoreFailure, MLSAdditionResult> = addMembers(userIdList)
+        }
+
+    private companion object {
+        val GROUP_ID = GroupID("test")
+        val MLS_PROTOCOL_INFO = Conversation.ProtocolInfo.MLS(
+            GROUP_ID,
+            Conversation.ProtocolInfo.MLSCapable.GroupState.ESTABLISHED,
+            0UL,
+            Clock.System.now(),
+            CipherSuite.MLS_128_DHKEMP256_AES128GCM_SHA256_P256
+        )
     }
 }

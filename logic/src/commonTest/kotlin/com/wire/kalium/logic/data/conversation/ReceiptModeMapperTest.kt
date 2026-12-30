@@ -18,161 +18,42 @@
 
 package com.wire.kalium.logic.data.conversation
 
-import com.wire.kalium.logic.data.id.IdMapper
 import com.wire.kalium.network.api.authenticated.conversation.ReceiptMode
 import com.wire.kalium.persistence.dao.conversation.ConversationEntity
-import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class ReceiptModeMapperTest {
 
-    val idMapper = IdMapper()
+    private val receiptModeMapper: ReceiptModeMapper = ReceiptModeMapperImpl()
 
-    private lateinit var receiptModeMapper: ReceiptModeMapper
-
-    @BeforeTest
-    fun setUp() {
-        receiptModeMapper = ReceiptModeMapperImpl(idMapper)
+    @Test
+    fun givenConversationReceiptModes_whenMappingToDaoModel_thenReturnMatchingEntityReceiptModes() {
+        assertEquals(ConversationEntity.ReceiptMode.ENABLED, receiptModeMapper.toDaoModel(Conversation.ReceiptMode.ENABLED))
+        assertEquals(ConversationEntity.ReceiptMode.DISABLED, receiptModeMapper.toDaoModel(Conversation.ReceiptMode.DISABLED))
     }
 
     @Test
-    fun givenAConversationReceiptModeEnabled_whenMappingToDaoModel_thenReturnConversationEntityReceiptModeEnabled() {
-        // given
-        val conversationReceiptMode = Conversation.ReceiptMode.ENABLED
-
-        val expectedResult = ConversationEntity.ReceiptMode.ENABLED
-
-        // when
-        val result = receiptModeMapper.toDaoModel(conversationReceiptMode)
-
-        // then
-        assertEquals(expectedResult, result)
+    fun givenApiReceiptModes_whenMappingFromApiToDaoModel_thenReturnMatchingEntityReceiptModes() {
+        assertEquals(ConversationEntity.ReceiptMode.ENABLED, receiptModeMapper.fromApiToDaoModel(ReceiptMode.ENABLED))
+        assertEquals(ConversationEntity.ReceiptMode.DISABLED, receiptModeMapper.fromApiToDaoModel(ReceiptMode.DISABLED))
     }
 
     @Test
-    fun givenAConversationReceiptModeDisabled_whenMappingToDaoModel_thenReturnConversationEntityReceiptModeDisabled() {
-        // given
-        val conversationReceiptMode = Conversation.ReceiptMode.DISABLED
-
-        val expectedResult = ConversationEntity.ReceiptMode.DISABLED
-
-        // when
-        val result = receiptModeMapper.toDaoModel(conversationReceiptMode)
-
-        // then
-        assertEquals(expectedResult, result)
+    fun givenApiReceiptModes_whenMappingFromApiToModel_thenReturnMatchingConversationReceiptModes() {
+        assertEquals(Conversation.ReceiptMode.ENABLED, receiptModeMapper.fromApiToModel(ReceiptMode.ENABLED))
+        assertEquals(Conversation.ReceiptMode.DISABLED, receiptModeMapper.fromApiToModel(ReceiptMode.DISABLED))
     }
 
     @Test
-    fun givenAnApiReceiptModeEnabled_whenMappingFromApiToDaoModel_thenReturnConversationEntityReceiptModeEnabled() {
-        // given
-        val conversationReceiptMode = ReceiptMode.ENABLED
-
-        val expectedResult = ConversationEntity.ReceiptMode.ENABLED
-
-        // when
-        val result = receiptModeMapper.fromApiToDaoModel(conversationReceiptMode)
-
-        // then
-        assertEquals(expectedResult, result)
+    fun givenEntityReceiptModes_whenMappingFromEntityToModel_thenReturnMatchingConversationReceiptModes() {
+        assertEquals(Conversation.ReceiptMode.ENABLED, receiptModeMapper.fromEntityToModel(ConversationEntity.ReceiptMode.ENABLED))
+        assertEquals(Conversation.ReceiptMode.DISABLED, receiptModeMapper.fromEntityToModel(ConversationEntity.ReceiptMode.DISABLED))
     }
 
     @Test
-    fun givenAnApiReceiptModeDisabled_whenMappingFromApiToDaoModel_thenReturnConversationEntityReceiptModeDisabled() {
-        // given
-        val conversationReceiptMode = ReceiptMode.DISABLED
-
-        val expectedResult = ConversationEntity.ReceiptMode.DISABLED
-
-        // when
-        val result = receiptModeMapper.fromApiToDaoModel(conversationReceiptMode)
-
-        // then
-        assertEquals(expectedResult, result)
-    }
-
-    @Test
-    fun givenAnApiReceiptModeEnabled_whenMappingFromApiToModel_thenReturnConversationReceiptModeEnabled() {
-        // given
-        val conversationReceiptMode = ReceiptMode.ENABLED
-
-        val expectedResult = Conversation.ReceiptMode.ENABLED
-
-        // when
-        val result = receiptModeMapper.fromApiToModel(conversationReceiptMode)
-
-        // then
-        assertEquals(expectedResult, result)
-    }
-
-    @Test
-    fun givenAnApiReceiptModeDisabled_whenMappingFromApiToModel_thenReturnConversationReceiptModeDisabled() {
-        // given
-        val conversationReceiptMode = ReceiptMode.DISABLED
-
-        val expectedResult = Conversation.ReceiptMode.DISABLED
-
-        // when
-        val result = receiptModeMapper.fromApiToModel(conversationReceiptMode)
-
-        // then
-        assertEquals(expectedResult, result)
-    }
-
-    @Test
-    fun givenAConversationEntityReceiptModeEnabled_whenMappingFromEntityToModel_thenReturnConversationReceiptModeEnabled() {
-        // given
-        val conversationReceiptMode = ConversationEntity.ReceiptMode.ENABLED
-
-        val expectedResult = Conversation.ReceiptMode.ENABLED
-
-        // when
-        val result = receiptModeMapper.fromEntityToModel(conversationReceiptMode)
-
-        // then
-        assertEquals(expectedResult, result)
-    }
-
-    @Test
-    fun givenAConversationEntityReceiptModeDisabled_whenMappingFromEntityToModel_thenReturnConversationReceiptModeDisabled() {
-        // given
-        val conversationReceiptMode = ConversationEntity.ReceiptMode.DISABLED
-
-        val expectedResult = Conversation.ReceiptMode.DISABLED
-
-        // when
-        val result = receiptModeMapper.fromEntityToModel(conversationReceiptMode)
-
-        // then
-        assertEquals(expectedResult, result)
-    }
-
-    @Test
-    fun givenAConversationReceiptModeEnabled_whenMappingFromModelToApi_thenReturnApiReceiptModeEnabled() {
-        // given
-        val conversationReceiptMode = Conversation.ReceiptMode.ENABLED
-
-        val expectedResult = ReceiptMode.ENABLED
-
-        // when
-        val result = receiptModeMapper.fromModelToApi(conversationReceiptMode)
-
-        // then
-        assertEquals(expectedResult, result)
-    }
-
-    @Test
-    fun givenAConversationReceiptModeDisabled_whenMappingFromModelToApi_thenReturnApiReceiptModeDisabled() {
-        // given
-        val conversationReceiptMode = Conversation.ReceiptMode.DISABLED
-
-        val expectedResult = ReceiptMode.DISABLED
-
-        // when
-        val result = receiptModeMapper.fromModelToApi(conversationReceiptMode)
-
-        // then
-        assertEquals(expectedResult, result)
+    fun givenConversationReceiptModes_whenMappingFromModelToApi_thenReturnMatchingApiReceiptModes() {
+        assertEquals(ReceiptMode.ENABLED, receiptModeMapper.fromModelToApi(Conversation.ReceiptMode.ENABLED))
+        assertEquals(ReceiptMode.DISABLED, receiptModeMapper.fromModelToApi(Conversation.ReceiptMode.DISABLED))
     }
 }

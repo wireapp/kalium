@@ -28,6 +28,7 @@ import com.wire.kalium.logic.data.notification.LocalNotification
 import com.wire.kalium.logic.data.notification.NotificationEventsManager
 import com.wire.kalium.logic.data.user.User
 import com.wire.kalium.logic.data.user.UserRepository
+import com.wire.kalium.logic.feature.meeting.TestMeeting
 import com.wire.kalium.logic.framework.TestEvent.meetingDeleteEvent
 import com.wire.kalium.logic.framework.TestUser
 import dev.mokkery.MockMode
@@ -126,15 +127,11 @@ class MeetingDeleteEventHandlerTest {
         }
     }
 
-    private fun meeting(event: Event.Meeting.Delete) = Meeting(
+    private fun meeting(event: Event.Meeting.Delete) = TestMeeting.MEETING.copy(
         meetingId = event.meetingId,
-        conversationId = QualifiedID("conversation", "domain"),
         creatorId = TestUser.SELF.id,
-        title = "Planning",
         startTime = event.dateTime + 1.hours,
         endTime = event.dateTime + 2.hours,
-        tzid = "UTC",
-        recurrence = null,
     )
 
     private class Arrangement {

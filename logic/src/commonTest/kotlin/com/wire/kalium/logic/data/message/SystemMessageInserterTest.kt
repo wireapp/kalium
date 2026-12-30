@@ -25,14 +25,13 @@ import dev.mokkery.answering.calls
 import dev.mokkery.answering.returns
 import dev.mokkery.everySuspend
 import dev.mokkery.matcher.any
-import dev.mokkery.matcher.matches
 import dev.mokkery.mock
-import dev.mokkery.verify.VerifyMode
-import dev.mokkery.verifySuspend
 import com.wire.kalium.logic.data.id.GroupID
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
+import kotlin.test.assertNull
 import kotlin.time.Instant
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
@@ -40,218 +39,30 @@ import kotlinx.coroutines.test.runTest
 class SystemMessageInserterTest {
 
     @Test
-    fun givenAppsAccessEnabledTrue_whenInsertingSystemMessage_thenMessageIsPersistedWithCorrectContent() = runTest {
-        // Given
-        val conversationId = MockConversation.ID
-        val senderUserId = TestUser.SELF.id
-        val isAppsAccessEnabled = true
+    fun givenAppsAccessChanged_whenInsertingSystemMessage_thenMessageIsPersistedWithAllFields() = runTest {
+        listOf(true, false).forEach { isAppsAccessEnabled ->
+            val (arrangement, systemMessageInserter) = Arrangement().arrange()
+            val messages = mutableListOf<Message.Standalone>()
+            everySuspend { arrangement.persistMessage(any()) } calls {
+                messages += it.args[0] as Message.Standalone
+                Unit.right()
+            }
 
-        val (arrangement, systemMessageInserter) = Arrangement()
-            .arrange()
-
-        // When
-        systemMessageInserter.insertConversationAppsAccessChanged(
-            conversationId = conversationId,
-            senderUserId = senderUserId,
-            isAppsAccessEnabled = isAppsAccessEnabled
-        )
-
-        // Then
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.persistMessage(
-                matches { message ->
-                    message is Message.System &&
-                            message.content is MessageContent.ConversationAppsEnabledChanged &&
-                            (message.content as MessageContent.ConversationAppsEnabledChanged).isEnabled
-                }
+            systemMessageInserter.insertConversationAppsAccessChanged(
+                eventId = "custom-event-id-456",
+                conversationId = MockConversation.ID,
+                senderUserId = TestUser.OTHER_USER_ID,
+                isAppsAccessEnabled = isAppsAccessEnabled
             )
-        }
-    }
 
-    @Test
-    fun givenAppsAccessEnabledFalse_whenInsertingSystemMessage_thenMessageIsPersistedWithCorrectContent() = runTest {
-        // Given
-        val conversationId = MockConversation.ID
-        val senderUserId = TestUser.SELF.id
-        val isAppsAccessEnabled = false
-
-        val (arrangement, systemMessageInserter) = Arrangement()
-            .arrange()
-
-        // When
-        systemMessageInserter.insertConversationAppsAccessChanged(
-            conversationId = conversationId,
-            senderUserId = senderUserId,
-            isAppsAccessEnabled = isAppsAccessEnabled
-        )
-
-        // Then
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.persistMessage(
-                matches { message ->
-                    message is Message.System &&
-                            message.content is MessageContent.ConversationAppsEnabledChanged &&
-                            !(message.content as MessageContent.ConversationAppsEnabledChanged).isEnabled
-                }
-            )
-        }
-    }
-
-    @Test
-    fun givenEventId_whenInsertingSystemMessage_thenMessageUsesProvidedEventId() = runTest {
-        // Given
-        val eventId = "custom-event-id-456"
-        val conversationId = MockConversation.ID
-        val senderUserId = TestUser.SELF.id
-
-        val (arrangement, systemMessageInserter) = Arrangement()
-            .arrange()
-
-        // When
-        systemMessageInserter.insertConversationAppsAccessChanged(
-            eventId = eventId,
-            conversationId = conversationId,
-            senderUserId = senderUserId,
-            isAppsAccessEnabled = true
-        )
-
-        // Then
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.persistMessage(
-                matches { message ->
-                    message is Message.System && message.id == eventId
-                }
-            )
-        }
-    }
-
-    @Test
-    fun givenConversationId_whenInsertingSystemMessage_thenMessageHasCorrectConversationId() = runTest {
-        // Given
-        val conversationId = MockConversation.ID
-        val senderUserId = TestUser.SELF.id
-
-        val (arrangement, systemMessageInserter) = Arrangement()
-            .arrange()
-
-        // When
-        systemMessageInserter.insertConversationAppsAccessChanged(
-            conversationId = conversationId,
-            senderUserId = senderUserId,
-            isAppsAccessEnabled = true
-        )
-
-        // Then
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.persistMessage(
-                matches { message ->
-                    message is Message.System && message.conversationId == conversationId
-                }
-            )
-        }
-    }
-
-    @Test
-    fun givenSenderUserId_whenInsertingSystemMessage_thenMessageHasCorrectSender() = runTest {
-        // Given
-        val conversationId = MockConversation.ID
-        val senderUserId = TestUser.OTHER_USER_ID
-
-        val (arrangement, systemMessageInserter) = Arrangement()
-            .arrange()
-
-        // When
-        systemMessageInserter.insertConversationAppsAccessChanged(
-            conversationId = conversationId,
-            senderUserId = senderUserId,
-            isAppsAccessEnabled = true
-        )
-
-        // Then
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.persistMessage(
-                matches { message ->
-                    message is Message.System && message.senderUserId == senderUserId
-                }
-            )
-        }
-    }
-
-    @Test
-    fun givenSystemMessage_whenInserting_thenMessageVisibilityIsVisible() = runTest {
-        // Given
-        val conversationId = MockConversation.ID
-        val senderUserId = TestUser.SELF.id
-
-        val (arrangement, systemMessageInserter) = Arrangement()
-            .arrange()
-
-        // When
-        systemMessageInserter.insertConversationAppsAccessChanged(
-            conversationId = conversationId,
-            senderUserId = senderUserId,
-            isAppsAccessEnabled = true
-        )
-
-        // Then
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.persistMessage(
-                matches { message ->
-                    message is Message.System && message.visibility == Message.Visibility.VISIBLE
-                }
-            )
-        }
-    }
-
-    @Test
-    fun givenSystemMessage_whenInserting_thenMessageStatusIsSent() = runTest {
-        // Given
-        val conversationId = MockConversation.ID
-        val senderUserId = TestUser.SELF.id
-
-        val (arrangement, systemMessageInserter) = Arrangement()
-            .arrange()
-
-        // When
-        systemMessageInserter.insertConversationAppsAccessChanged(
-            conversationId = conversationId,
-            senderUserId = senderUserId,
-            isAppsAccessEnabled = true
-        )
-
-        // Then
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.persistMessage(
-                matches { message ->
-                    message is Message.System && message.status == Message.Status.Sent
-                }
-            )
-        }
-    }
-
-    @Test
-    fun givenSystemMessage_whenInserting_thenExpirationDataIsNull() = runTest {
-        // Given
-        val conversationId = MockConversation.ID
-        val senderUserId = TestUser.SELF.id
-
-        val (arrangement, systemMessageInserter) = Arrangement()
-            .arrange()
-
-        // When
-        systemMessageInserter.insertConversationAppsAccessChanged(
-            conversationId = conversationId,
-            senderUserId = senderUserId,
-            isAppsAccessEnabled = true
-        )
-
-        // Then
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.persistMessage(
-                matches { message ->
-                    message is Message.System && message.expirationData == null
-                }
-            )
+            val message = assertIs<Message.System>(messages.single())
+            assertEquals(MessageContent.ConversationAppsEnabledChanged(isAppsAccessEnabled), message.content)
+            assertEquals("custom-event-id-456", message.id)
+            assertEquals(MockConversation.ID, message.conversationId)
+            assertEquals(TestUser.OTHER_USER_ID, message.senderUserId)
+            assertEquals(Message.Visibility.VISIBLE, message.visibility)
+            assertEquals(Message.Status.Sent, message.status)
+            assertNull(message.expirationData)
         }
     }
 

@@ -80,12 +80,12 @@ class UseCaseRulesTest {
         val scope = Konsist.scopeFromProduction()
         val violations = mutableListOf<String>()
 
-        // Check public interfaces in kalium/logic module only
-        scope.interfaces()
+        // Check public classes and interfaces in kalium/logic module only
+        scope.classesAndInterfaces()
             .filter { it.containingFile.path.contains("/logic/src/") }
             .filter { it.hasPublicOrDefaultModifier }
-            .forEach { iface ->
-                iface.functions()
+            .forEach { type ->
+                type.functions()
                     .filter { it.hasPublicOrDefaultModifier }
                     .filter { it.returnType?.sourceType?.contains("Either<") == true }
                     .filter { func ->
@@ -99,32 +99,7 @@ class UseCaseRulesTest {
                     }
                     .forEach { func ->
                         violations.add(
-                            "Public interface '${iface.name}' in ${iface.containingFile.name} " +
-                                    "has function '${func.name}' returning Either: ${func.returnType?.sourceType}"
-                        )
-                    }
-            }
-
-        // Check public classes in kalium/logic module only
-        scope.classes()
-            .filter { it.containingFile.path.contains("/logic/src/") }
-            .filter { it.hasPublicOrDefaultModifier }
-            .forEach { clazz ->
-                clazz.functions()
-                    .filter { it.hasPublicOrDefaultModifier }
-                    .filter { it.returnType?.sourceType?.contains("Either<") == true }
-                    .filter { func ->
-                        // Exclude functions with the suppression annotation
-                        !func.hasAnnotation { it.name == "Suppress" } ||
-                                !func.annotations.any {
-                                    it.arguments.any { arg ->
-                                        arg.value?.contains("konsist.kaliumLogicModuleShouldNotExposeEitherTypesInPublicAPI") == true
-                                    }
-                                }
-                    }
-                    .forEach { func ->
-                        violations.add(
-                            "Public class '${clazz.name}' in ${clazz.containingFile.name} " +
+                            "Public type '${type.name}' in ${type.containingFile.name} " +
                                     "has function '${func.name}' returning Either: ${func.returnType?.sourceType}"
                         )
                     }

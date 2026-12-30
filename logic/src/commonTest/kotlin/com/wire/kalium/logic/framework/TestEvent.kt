@@ -31,8 +31,6 @@ import com.wire.kalium.logic.data.event.Event
 import com.wire.kalium.logic.data.event.EventDeliveryInfo
 import com.wire.kalium.logic.data.event.EventEnvelope
 import com.wire.kalium.logic.data.event.MemberLeaveReason
-import com.wire.kalium.logic.data.featureConfig.AppLockModel
-import com.wire.kalium.logic.data.featureConfig.Status
 import com.wire.kalium.logic.data.id.MeetingId
 import com.wire.kalium.logic.data.id.SubconversationId
 import com.wire.kalium.logic.data.user.Connection
@@ -275,14 +273,6 @@ internal object TestEvent {
         conversationId = MockConversation.ID,
         channelAddPermission = ConversationDetails.Group.Channel.ChannelAddPermission.ADMINS,
         senderUserId = TestUser.OTHER_USER_ID
-    )
-
-    fun newFeatureConfigEvent() = Event.FeatureConfig.AppLockUpdated(
-        id = "eventId",
-        model = AppLockModel(
-            inactivityTimeoutSecs = 60,
-            status = Status.ENABLED
-        )
     )
 
     fun newUnknownFeatureUpdate() = Event.FeatureConfig.UnknownFeatureUpdated(

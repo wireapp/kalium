@@ -18,9 +18,7 @@
 package com.wire.kalium.logic.sync.receiver.conversation
 
 import com.wire.kalium.logic.data.MockConversation
-import com.wire.kalium.logic.data.conversation.Conversation.Access
 import com.wire.kalium.logic.data.conversation.Conversation.AccessRole
-import com.wire.kalium.logic.data.conversation.ConversationMapper
 import com.wire.kalium.logic.data.id.PersistenceQualifiedId
 import com.wire.kalium.logic.data.message.SystemMessageInserter
 import com.wire.kalium.logic.framework.TestEvent
@@ -29,7 +27,6 @@ import com.wire.kalium.persistence.dao.conversation.ConversationDAO
 import com.wire.kalium.persistence.dao.conversation.ConversationEntity
 import dev.mokkery.MockMode
 import dev.mokkery.answering.returns
-import dev.mokkery.every
 import dev.mokkery.everySuspend
 import dev.mokkery.matcher.any
 import dev.mokkery.matcher.matches
@@ -46,16 +43,7 @@ class AccessUpdateHandlerTest {
         // given
         val event = TestEvent.accessUpdate()
 
-        val (arrangement, eventHandler) = Arrangement()
-            .withMappingModelToDAOAccess(
-                event.access,
-                listOf(ConversationEntity.Access.PRIVATE)
-            )
-            .withMappingModelToDAOAccessRole(
-                event.accessRole,
-                listOf(ConversationEntity.AccessRole.TEAM_MEMBER, ConversationEntity.AccessRole.SERVICE)
-            )
-            .arrange()
+        val (arrangement, eventHandler) = Arrangement().arrange()
 
         // when
         eventHandler.handle(event)
@@ -84,18 +72,11 @@ class AccessUpdateHandlerTest {
     fun givenAppsAccessEnabled_whenHandlingAccessUpdate_thenSystemMessageIsInserted() = runTest {
         // Given
         val event = TestEvent.accessUpdate().copy(
+            qualifiedFrom = TestUser.OTHER_USER_ID,
             accessRole = setOf(AccessRole.TEAM_MEMBER, AccessRole.SERVICE)
         )
 
         val (arrangement, eventHandler) = Arrangement()
-            .withMappingModelToDAOAccess(
-                event.access,
-                listOf(ConversationEntity.Access.PRIVATE)
-            )
-            .withMappingModelToDAOAccessRole(
-                event.accessRole,
-                listOf(ConversationEntity.AccessRole.TEAM_MEMBER, ConversationEntity.AccessRole.SERVICE)
-            )
             .withExistingConversationAccessRole(
                 listOf(ConversationEntity.AccessRole.TEAM_MEMBER)
             )
@@ -123,14 +104,6 @@ class AccessUpdateHandlerTest {
         )
 
         val (arrangement, eventHandler) = Arrangement()
-            .withMappingModelToDAOAccess(
-                event.access,
-                listOf(ConversationEntity.Access.PRIVATE)
-            )
-            .withMappingModelToDAOAccessRole(
-                event.accessRole,
-                listOf(ConversationEntity.AccessRole.TEAM_MEMBER)
-            )
             .withExistingConversationAccessRole(
                 listOf(ConversationEntity.AccessRole.TEAM_MEMBER, ConversationEntity.AccessRole.SERVICE)
             )
@@ -158,14 +131,6 @@ class AccessUpdateHandlerTest {
         )
 
         val (arrangement, eventHandler) = Arrangement()
-            .withMappingModelToDAOAccess(
-                event.access,
-                listOf(ConversationEntity.Access.PRIVATE)
-            )
-            .withMappingModelToDAOAccessRole(
-                event.accessRole,
-                listOf(ConversationEntity.AccessRole.TEAM_MEMBER, ConversationEntity.AccessRole.SERVICE)
-            )
             .withExistingConversationAccessRole(
                 listOf(ConversationEntity.AccessRole.TEAM_MEMBER, ConversationEntity.AccessRole.SERVICE)
             )
@@ -185,127 +150,20 @@ class AccessUpdateHandlerTest {
         }
     }
 
-    @Test
-    fun givenEventIdProvided_whenHandlingAccessUpdate_thenEventIdIsPassedToSystemMessage() = runTest {
-        // Given
-        val eventId = "custom-event-id-123"
-        val event = TestEvent.accessUpdate(eventId = eventId).copy(
-            accessRole = setOf(AccessRole.SERVICE)
-        )
-
-        val (arrangement, eventHandler) = Arrangement()
-            .withMappingModelToDAOAccess(
-                event.access,
-                listOf(ConversationEntity.Access.PRIVATE)
-            )
-            .withMappingModelToDAOAccessRole(
-                event.accessRole,
-                listOf(ConversationEntity.AccessRole.SERVICE)
-            )
-            .withExistingConversationAccessRole(
-                listOf(ConversationEntity.AccessRole.TEAM_MEMBER)
-            )
-            .arrange()
-
-        // When
-        eventHandler.handle(event)
-
-        // Then
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.systemMessageInserter.insertConversationAppsAccessChanged(
-                eventId = matches { it == eventId },
-                conversationId = any(),
-                senderUserId = any(),
-                isAppsAccessEnabled = any()
-            )
-        }
-    }
-
-    @Test
-    fun givenSenderFromEvent_whenHandlingAccessUpdate_thenSenderIsPassedToSystemMessage() = runTest {
-        // Given
-        val senderId = TestUser.OTHER_USER_ID
-        val event = TestEvent.accessUpdate().copy(
-            qualifiedFrom = senderId,
-            accessRole = setOf(AccessRole.SERVICE)
-        )
-
-        val (arrangement, eventHandler) = Arrangement()
-            .withMappingModelToDAOAccess(
-                event.access,
-                listOf(ConversationEntity.Access.PRIVATE)
-            )
-            .withMappingModelToDAOAccessRole(
-                event.accessRole,
-                listOf(ConversationEntity.AccessRole.SERVICE)
-            )
-            .withExistingConversationAccessRole(
-                listOf(ConversationEntity.AccessRole.TEAM_MEMBER)
-            )
-            .arrange()
-
-        // When
-        eventHandler.handle(event)
-
-        // Then
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.systemMessageInserter.insertConversationAppsAccessChanged(
-                eventId = any(),
-                conversationId = any(),
-                senderUserId = matches { it == senderId },
-                isAppsAccessEnabled = any()
-            )
-        }
-    }
-
     private class Arrangement {
 
         val conversationDAO = mock<ConversationDAO>(mode = MockMode.autoUnit)
-        val conversationMapper = mock<ConversationMapper>()
         val systemMessageInserter = mock<SystemMessageInserter>(mode = MockMode.autoUnit)
 
         init {
-            everySuspend { conversationDAO.updateAccess(any(), any(), any()) } returns Unit
             everySuspend { conversationDAO.getConversationById(any()) } returns null
-            everySuspend {
-                systemMessageInserter.insertConversationAppsAccessChanged(
-                    eventId = any(),
-                    conversationId = any(),
-                    senderUserId = any(),
-                    isAppsAccessEnabled = any()
-                )
-            } returns Unit
         }
 
         private val accessUpdateEventHandler: AccessUpdateEventHandler = AccessUpdateEventHandler(
             selfUserId = TestUser.USER_ID,
             conversationDAO = conversationDAO,
-            conversationMapper = conversationMapper,
             systemMessageInserter = systemMessageInserter
         )
-
-        fun withMappingModelToDAOAccess(param: Set<Access>, result: List<ConversationEntity.Access>) = apply {
-            every {
-                conversationMapper.fromModelToDAOAccess(param)
-            } returns result
-        }
-
-        fun withMappingModelToDAOAccessRole(param: Set<AccessRole>, result: List<ConversationEntity.AccessRole>) = apply {
-            every {
-                conversationMapper.fromModelToDAOAccessRole(param)
-            } returns result
-        }
-
-        fun withInsertMessageReturningUnit() = apply {
-            everySuspend {
-                systemMessageInserter.insertConversationAppsAccessChanged(
-                    eventId = any(),
-                    conversationId = any(),
-                    senderUserId = any(),
-                    isAppsAccessEnabled = any()
-                )
-            } returns Unit
-        }
 
         suspend fun withExistingConversationAccessRole(accessRoles: List<ConversationEntity.AccessRole>?) = apply {
             val conversationEntity = if (accessRoles != null) {

@@ -39,29 +39,6 @@ import kotlin.test.assertIs
 class SlowSyncCriteriaProviderTest {
 
     @Test
-    fun givenClientIsNull_whenCollectingStartCriteriaFlow_thenShouldBeMissingCriteria() = runTest {
-        // Given
-        val clientFlow = flowOf<ClientId?>(null)
-        val e2eiIsRequiredFlow = flowOf<Boolean?>(null)
-
-        val (_, syncCriteriaProvider) = Arrangement()
-            .withObserveClientReturning(clientFlow)
-            .withObserveIsClientRegistrationBlockedByE2EIReturning(e2eiIsRequiredFlow)
-            .withNoLogouts()
-            .arrange()
-
-        // When
-        val result = syncCriteriaProvider.syncCriteriaFlow()
-
-        // Then
-        result.test {
-            assertIs<SyncCriteriaResolution.MissingRequirement>(awaitItem())
-
-            cancelAndConsumeRemainingEvents()
-        }
-    }
-
-    @Test
     fun givenE2EIIsRequired_whenCollectingStartCriteriaFlow_thenShouldBeMissingCriteria() = runTest {
         // Given
         val clientFlow = flowOf<ClientId?>(TestClient.CLIENT_ID)

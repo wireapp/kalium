@@ -17,6 +17,9 @@
  */
 package com.wire.kalium.logic.sync.receiver
 
+import com.wire.kalium.common.error.StorageFailure
+import com.wire.kalium.logic.data.connection.ConnectionRepository
+import com.wire.kalium.logic.data.conversation.ConversationDetails
 import com.wire.kalium.logic.data.event.Event
 import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.id.toDao
@@ -32,8 +35,6 @@ import com.wire.kalium.logic.util.arrangement.dao.MemberDAOArrangement
 import com.wire.kalium.logic.util.arrangement.dao.MemberDAOArrangementImpl
 import com.wire.kalium.logic.util.arrangement.provider.CryptoTransactionProviderArrangement
 import com.wire.kalium.logic.util.arrangement.provider.CryptoTransactionProviderArrangementMokkeryImpl
-import com.wire.kalium.logic.util.arrangement.repository.ConnectionRepositoryArrangement
-import com.wire.kalium.logic.util.arrangement.repository.ConnectionRepositoryArrangementImpl
 import com.wire.kalium.logic.util.arrangement.repository.ConversationRepositoryArrangement
 import com.wire.kalium.logic.util.arrangement.repository.ConversationRepositoryArrangementImpl
 import com.wire.kalium.logic.util.arrangement.repository.UserRepositoryArrangement
@@ -42,10 +43,15 @@ import com.wire.kalium.logic.util.arrangement.usecase.PersistMessageUseCaseArran
 import com.wire.kalium.logic.util.arrangement.usecase.PersistMessageUseCaseArrangementImpl
 import com.wire.kalium.logic.util.shouldSucceed
 import com.wire.kalium.util.KaliumDispatcher
+import dev.mokkery.MockMode
+import dev.mokkery.answering.returns
+import dev.mokkery.everySuspend
 import dev.mokkery.matcher.any
 import dev.mokkery.matcher.matches
+import dev.mokkery.mock
 import dev.mokkery.verify.VerifyMode
 import dev.mokkery.verifySuspend
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -231,13 +237,21 @@ class FederationEventReceiverTest {
         private val block: suspend Arrangement.() -> Unit
     ) : CryptoTransactionProviderArrangement by CryptoTransactionProviderArrangementMokkeryImpl(),
         ConversationRepositoryArrangement by ConversationRepositoryArrangementImpl(),
-        ConnectionRepositoryArrangement by ConnectionRepositoryArrangementImpl(),
         UserRepositoryArrangement by UserRepositoryArrangementImpl(),
         MemberDAOArrangement by MemberDAOArrangementImpl(),
         PersistMessageUseCaseArrangement by PersistMessageUseCaseArrangementImpl()
     {
 
+        val connectionRepository = mock<ConnectionRepository>(mode = MockMode.autoUnit)
         var dispatcher: KaliumDispatcher = TestKaliumDispatcher
+
+        suspend fun withGetConnections(result: Either<StorageFailure, Flow<List<ConversationDetails>>>) {
+            everySuspend { connectionRepository.getConnections() } returns result
+        }
+
+        suspend fun withDeleteConnection(result: Either<StorageFailure, Unit>) {
+            everySuspend { connectionRepository.deleteConnection(any()) } returns result
+        }
 
         suspend fun arrange() = run {
             block()

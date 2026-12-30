@@ -47,458 +47,251 @@ class NetworkStateObserverImplTest {
 
     private val dispatcher = TestKaliumDispatcher
 
-    // region network state tests
-
     @Test
     fun givenNoNetworkConnected_thenStateIsNotConnected() = runTest(dispatcher.default) {
-        // given
-        val (_, networkStateObserverImpl) = Arrangement()
-            .arrange()
-        // then
-        assertEquals(NetworkState.NotConnected, networkStateObserverImpl.observeNetworkState().value)
+        val (_, observer) = Arrangement().arrange()
+
+        assertEquals(NetworkState.NotConnected, observer.observeNetworkState().value)
+        assertEquals(null, observer.observeCurrentNetwork().value)
     }
 
     @Test
     fun givenOneNetworkConnectedWithoutInternetValidated_thenStateIsConnectedWithoutInternet() = runTest(dispatcher.default) {
-        // given
-        val (_, networkStateObserverImpl) = Arrangement()
+        val (_, observer) = Arrangement()
             .connectNetwork(networkType = NetworkType.MOBILE, setAsDefault = true, withInternetValidated = false)
             .arrange()
-        // then
-        assertEquals(NetworkState.ConnectedWithoutInternet, networkStateObserverImpl.observeNetworkState().value)
+
+        assertEquals(NetworkState.ConnectedWithoutInternet, observer.observeNetworkState().value)
+        assertEquals(NetworkType.MOBILE.toCurrentNetwork(false), observer.observeCurrentNetwork().value)
     }
 
     @Test
     fun givenOneNetworkConnectedWithInternetValidated_thenStateIsConnectedWithInternet() = runTest(dispatcher.default) {
-        // given
-        val (_, networkStateObserverImpl) = Arrangement()
+        val (_, observer) = Arrangement()
             .connectNetwork(networkType = NetworkType.MOBILE, setAsDefault = true, withInternetValidated = true)
             .arrange()
-        // then
-        assertEquals(NetworkState.ConnectedWithInternet, networkStateObserverImpl.observeNetworkState().value)
+
+        assertEquals(NetworkState.ConnectedWithInternet, observer.observeNetworkState().value)
+        assertEquals(NetworkType.MOBILE.toCurrentNetwork(true), observer.observeCurrentNetwork().value)
     }
 
     @Test
     fun givenNoNetworkConnected_whenOneConnectsWithoutInternetValidated_thenStateChangesToConnectedWithoutInternet() =
         runTest(dispatcher.default) {
-            // given
-            val (arrangement, networkStateObserverImpl) = Arrangement()
-                .arrange()
-            // when-then
-            networkStateObserverImpl.observeNetworkState().test {
-                assertEquals(NetworkState.NotConnected, awaitItem())
+            val (arrangement, observer) = Arrangement().arrange()
+
+            observer.assertBothFlows(
+                before = NetworkState.NotConnected to null,
+                after = NetworkState.ConnectedWithoutInternet to NetworkType.MOBILE.toCurrentNetwork(false)
+            ) {
                 arrangement.connectNetwork(networkType = NetworkType.MOBILE, setAsDefault = true, withInternetValidated = false)
-                assertEquals(NetworkState.ConnectedWithoutInternet, awaitItem())
             }
         }
 
     @Test
     fun givenNoNetworkConnected_whenOneConnectsWithInternetValidated_thenStateChangesToConnectedWithInternet() =
         runTest(dispatcher.default) {
-            // given
-            val (arrangement, networkStateObserverImpl) = Arrangement()
-                .arrange()
-            // when-then
-            networkStateObserverImpl.observeNetworkState().test {
-                assertEquals(NetworkState.NotConnected, awaitItem())
+            val (arrangement, observer) = Arrangement().arrange()
+
+            observer.assertBothFlows(
+                before = NetworkState.NotConnected to null,
+                after = NetworkState.ConnectedWithInternet to NetworkType.MOBILE.toCurrentNetwork(true)
+            ) {
                 arrangement.connectNetwork(networkType = NetworkType.MOBILE, setAsDefault = true, withInternetValidated = true)
-                assertEquals(NetworkState.ConnectedWithInternet, awaitItem())
             }
         }
 
     @Test
     fun givenOneNetworkConnectedWithInternetValidated_whenItLosesInternetValidation_thenStateChangesToConnectedWithoutInternet() =
         runTest(dispatcher.default) {
-            // given
-            val (arrangement, networkStateObserverImpl) = Arrangement()
+            val (arrangement, observer) = Arrangement()
                 .connectNetwork(networkType = NetworkType.MOBILE, setAsDefault = true, withInternetValidated = true)
                 .arrange()
-            // when-then
-            networkStateObserverImpl.observeNetworkState().test {
-                assertEquals(NetworkState.ConnectedWithInternet, awaitItem())
+
+            observer.assertBothFlows(
+                before = NetworkState.ConnectedWithInternet to NetworkType.MOBILE.toCurrentNetwork(true),
+                after = NetworkState.ConnectedWithoutInternet to NetworkType.MOBILE.toCurrentNetwork(false)
+            ) {
                 arrangement.changeNetworkCapabilities(networkType = NetworkType.MOBILE, withInternetValidated = false)
-                assertEquals(NetworkState.ConnectedWithoutInternet, awaitItem())
             }
         }
 
     @Test
     fun givenOneNetworkConnectedWithInternetValidated_whenItDisconnects_thenStateChangesToNotConnected() = runTest(dispatcher.default) {
-        // given
-        val (arrangement, networkStateObserverImpl) = Arrangement()
+        val (arrangement, observer) = Arrangement()
             .connectNetwork(networkType = NetworkType.MOBILE, setAsDefault = true, withInternetValidated = true)
             .arrange()
-        // when-then
-        networkStateObserverImpl.observeNetworkState().test {
-            assertEquals(NetworkState.ConnectedWithInternet, awaitItem())
+
+        observer.assertBothFlows(
+            before = NetworkState.ConnectedWithInternet to NetworkType.MOBILE.toCurrentNetwork(true),
+            after = NetworkState.NotConnected to null
+        ) {
             arrangement.disconnectNetwork(networkType = NetworkType.MOBILE)
-            assertEquals(NetworkState.NotConnected, awaitItem())
         }
     }
 
     @Test
-    fun givenOneNetworkConnectedWithInternetValidated_whenOtherConnectsWithInternetValidated_thenStateDoesNotChange() =
+    fun givenOneNetworkConnectedWithInternetValidated_whenOtherConnectsWithInternetValidated_thenOnlyCurrentNetworkChanges() =
         runTest(dispatcher.default) {
-            // given
-            val (arrangement, networkStateObserverImpl) = Arrangement()
+            val (arrangement, observer) = Arrangement()
                 .connectNetwork(networkType = NetworkType.MOBILE, setAsDefault = true, withInternetValidated = true)
                 .arrange()
-            // when-then
-            networkStateObserverImpl.observeNetworkState().test {
-                assertEquals(NetworkState.ConnectedWithInternet, awaitItem())
+
+            observer.assertBothFlows(
+                before = NetworkState.ConnectedWithInternet to NetworkType.MOBILE.toCurrentNetwork(true),
+                after = NetworkState.ConnectedWithInternet to NetworkType.WIFI.toCurrentNetwork(true)
+            ) {
                 arrangement.connectNetwork(networkType = NetworkType.WIFI, setAsDefault = true, withInternetValidated = true)
-                expectNoEvents()
             }
         }
 
     @Test
-    fun givenBothNetworksConnectedWithInternetValidated_whenDefaultDisconnectsAndDefaultIsChanged_thenStateDoesNotChange() =
+    fun givenBothNetworksConnectedWithInternetValidated_whenDefaultDisconnectsAndDefaultIsChanged_thenOnlyCurrentNetworkChanges() =
         runTest(dispatcher.default) {
-            // given
-            val (arrangement, networkStateObserverImpl) = Arrangement()
+            val (arrangement, observer) = Arrangement()
                 .connectNetwork(networkType = NetworkType.MOBILE, setAsDefault = true, withInternetValidated = true)
                 .connectNetwork(networkType = NetworkType.WIFI, setAsDefault = false, withInternetValidated = true)
                 .arrange()
-            // when-then
-            networkStateObserverImpl.observeNetworkState().test {
-                assertEquals(NetworkState.ConnectedWithInternet, awaitItem())
+
+            observer.assertBothFlows(
+                before = NetworkState.ConnectedWithInternet to NetworkType.MOBILE.toCurrentNetwork(true),
+                after = NetworkState.ConnectedWithInternet to NetworkType.WIFI.toCurrentNetwork(true)
+            ) {
                 arrangement.disconnectNetwork(networkType = NetworkType.MOBILE)
-                expectNoEvents()
             }
         }
 
     @Test
     fun givenBothNetworksConnectedWithInternetValidated_whenOtherDisconnects_thenStateDoesNotChange() = runTest(dispatcher.default) {
-        // given
-        val (arrangement, networkStateObserverImpl) = Arrangement()
+        val (arrangement, observer) = Arrangement()
             .connectNetwork(networkType = NetworkType.MOBILE, setAsDefault = true, withInternetValidated = true)
             .connectNetwork(networkType = NetworkType.WIFI, setAsDefault = false, withInternetValidated = true)
             .arrange()
-        // when-then
-        networkStateObserverImpl.observeNetworkState().test {
-            assertEquals(NetworkState.ConnectedWithInternet, awaitItem())
+
+        observer.assertBothFlows(
+            before = NetworkState.ConnectedWithInternet to NetworkType.MOBILE.toCurrentNetwork(true),
+            after = NetworkState.ConnectedWithInternet to NetworkType.MOBILE.toCurrentNetwork(true)
+        ) {
             arrangement.disconnectNetwork(networkType = NetworkType.WIFI)
-            expectNoEvents()
         }
     }
 
     @Test
-    fun givenBothNetworksConnectedWithInternetValidated_whenDefaultNetworkChanges_thenStateDoesNotChange() = runTest(dispatcher.default) {
-        // given
-        val (arrangement, networkStateObserverImpl) = Arrangement()
-            .connectNetwork(networkType = NetworkType.MOBILE, setAsDefault = true, withInternetValidated = true)
-            .connectNetwork(networkType = NetworkType.WIFI, setAsDefault = false, withInternetValidated = true)
-            .changeDefaultNetwork(NetworkType.MOBILE)
-            .arrange()
-        // when-then
-        networkStateObserverImpl.observeNetworkState().test {
-            assertEquals(NetworkState.ConnectedWithInternet, awaitItem())
-            arrangement.changeDefaultNetwork(NetworkType.WIFI)
-            expectNoEvents()
+    fun givenBothNetworksConnectedWithInternetValidated_whenDefaultNetworkChanges_thenOnlyCurrentNetworkChanges() =
+        runTest(dispatcher.default) {
+            val (arrangement, observer) = Arrangement()
+                .connectNetwork(networkType = NetworkType.MOBILE, setAsDefault = true, withInternetValidated = true)
+                .connectNetwork(networkType = NetworkType.WIFI, setAsDefault = false, withInternetValidated = true)
+                .changeDefaultNetwork(NetworkType.MOBILE)
+                .arrange()
+
+            observer.assertBothFlows(
+                before = NetworkState.ConnectedWithInternet to NetworkType.MOBILE.toCurrentNetwork(true),
+                after = NetworkState.ConnectedWithInternet to NetworkType.WIFI.toCurrentNetwork(true)
+            ) {
+                arrangement.changeDefaultNetwork(NetworkType.WIFI)
+            }
         }
-    }
 
     @Test
     fun givenOneNetworkConnectedWithInternetValidated_whenItChangesToBlocked_thenStateChangesToConnectedWithoutInternet() =
         runTest(dispatcher.default) {
-            // given
-            val (arrangement, networkStateObserverImpl) = Arrangement()
+            val (arrangement, observer) = Arrangement()
                 .connectNetwork(networkType = NetworkType.MOBILE, setAsDefault = true, withInternetValidated = true)
                 .arrange()
-            // when-then
-            networkStateObserverImpl.observeNetworkState().test {
-                assertEquals(NetworkState.ConnectedWithInternet, awaitItem())
+
+            observer.assertBothFlows(
+                before = NetworkState.ConnectedWithInternet to NetworkType.MOBILE.toCurrentNetwork(true),
+                after = NetworkState.ConnectedWithoutInternet to NetworkType.MOBILE.toCurrentNetwork(false)
+            ) {
                 arrangement.changeNetworkBlocked(NetworkType.MOBILE, true)
-                assertEquals(NetworkState.ConnectedWithoutInternet, awaitItem())
             }
         }
 
     @Test
     fun givenOneNetworkConnectedWithInternetValidatedButBlocked_whenItChangesToNotBlocked_thenStateChangesToConnectedWithInternet() =
         runTest(dispatcher.default) {
-            // given
-            val (arrangement, networkStateObserverImpl) = Arrangement()
+            val (arrangement, observer) = Arrangement()
                 .connectNetwork(networkType = NetworkType.MOBILE, setAsDefault = true, withInternetValidated = true)
                 .arrange()
             // needs to be done after the observer is created to be handled by the callback as it's not a network state but just a network event
             arrangement.changeNetworkBlocked(NetworkType.MOBILE, true)
             advanceUntilIdle()
-            // when-then
-            networkStateObserverImpl.observeNetworkState().test {
-                assertEquals(NetworkState.ConnectedWithoutInternet, awaitItem())
+
+            observer.assertBothFlows(
+                before = NetworkState.ConnectedWithoutInternet to NetworkType.MOBILE.toCurrentNetwork(false),
+                after = NetworkState.ConnectedWithInternet to NetworkType.MOBILE.toCurrentNetwork(true)
+            ) {
                 arrangement.changeNetworkBlocked(NetworkType.MOBILE, false)
-                assertEquals(NetworkState.ConnectedWithInternet, awaitItem())
             }
         }
 
     @Test
     fun givenNetworkNotConnectedAndButBlocked_whenItChangesToNotBlocked_thenStateChangesToConnectedWithInternet() =
         runTest(dispatcher.default) {
-            // given
-            val (arrangement, networkStateObserverImpl) = Arrangement()
-                .arrange()
-            // when-then
-            networkStateObserverImpl.observeNetworkState().test {
-                assertEquals(NetworkState.NotConnected, awaitItem())
+            val (arrangement, observer) = Arrangement().arrange()
+
+            observer.assertBothFlows(
+                before = NetworkState.NotConnected to null,
+                after = NetworkState.ConnectedWithInternet to NetworkType.MOBILE.toCurrentNetwork(true)
+            ) {
                 arrangement.connectNetwork(networkType = NetworkType.MOBILE, setAsDefault = true, withInternetValidated = true)
-                arrangement.changeNetworkBlocked(networkType = NetworkType.MOBILE, false)
-                assertEquals(NetworkState.ConnectedWithInternet, awaitItem())
+                arrangement.changeNetworkBlocked(NetworkType.MOBILE, false)
             }
         }
 
     @Test
     fun givenOneNetworkConnectedWithoutInternetValidated_whenItChangesToBlocked_thenStateDoesNotChange() = runTest(dispatcher.default) {
-        // given
-        val (arrangement, networkStateObserverImpl) = Arrangement()
+        val (arrangement, observer) = Arrangement()
             .connectNetwork(networkType = NetworkType.MOBILE, setAsDefault = true, withInternetValidated = false)
             .arrange()
-        // when-then
-        networkStateObserverImpl.observeNetworkState().test {
-            assertEquals(NetworkState.ConnectedWithoutInternet, awaitItem())
+
+        observer.assertBothFlows(
+            before = NetworkState.ConnectedWithoutInternet to NetworkType.MOBILE.toCurrentNetwork(false),
+            after = NetworkState.ConnectedWithoutInternet to NetworkType.MOBILE.toCurrentNetwork(false)
+        ) {
             arrangement.changeNetworkBlocked(NetworkType.MOBILE, true)
-            expectNoEvents()
         }
     }
 
     @Test
     fun givenOneNetworkConnectedWithoutInternetValidatedButBlocked_whenItChangesToNotBlocked_thenStateDoesNotChange() =
         runTest(dispatcher.default) {
-            // given
-            val (arrangement, networkStateObserverImpl) = Arrangement()
+            val (arrangement, observer) = Arrangement()
                 .connectNetwork(networkType = NetworkType.MOBILE, setAsDefault = true, withInternetValidated = false)
                 .arrange()
             // needs to be done after the observer is created to be handled by the callback as it's not a network state but just a network event
             arrangement.changeNetworkBlocked(NetworkType.MOBILE, true)
             advanceUntilIdle()
-            // when-then
-            networkStateObserverImpl.observeNetworkState().test {
-                assertEquals(NetworkState.ConnectedWithoutInternet, awaitItem())
+
+            observer.assertBothFlows(
+                before = NetworkState.ConnectedWithoutInternet to NetworkType.MOBILE.toCurrentNetwork(false),
+                after = NetworkState.ConnectedWithoutInternet to NetworkType.MOBILE.toCurrentNetwork(false)
+            ) {
                 arrangement.changeNetworkBlocked(NetworkType.MOBILE, false)
-                expectNoEvents()
             }
         }
 
-    // endregion network state tests
+    /** Runs [event] while both flows are collected. A flow whose value is the same [before] and [after] must not emit again. */
+    private suspend fun NetworkStateObserverImpl.assertBothFlows(
+        before: Pair<NetworkState, CurrentNetwork?>,
+        after: Pair<NetworkState, CurrentNetwork?>,
+        event: () -> Unit
+    ) = observeNetworkState().test {
+        val states = this
+        observeCurrentNetwork().test {
+            val networks = this
+            assertEquals(before.first, states.awaitItem())
+            assertEquals(before.second, networks.awaitItem())
 
-    // region connected network tests
+            event()
 
-    @Test
-    fun givenNoDefaultNetworkConnected_thenCurrentNetworkIsNull() = runTest(dispatcher.default) {
-        // given
-        val (_, networkStateObserverImpl) = Arrangement()
-            .arrange()
-        // then
-        assertEquals(null, networkStateObserverImpl.observeCurrentNetwork().value)
+            if (after.first != before.first) assertEquals(after.first, states.awaitItem())
+            if (after.second != before.second) assertEquals(after.second, networks.awaitItem())
+            states.expectNoEvents()
+            networks.expectNoEvents()
+        }
     }
-
-    @Test
-    fun givenDefaultNetworkConnectedWithoutInternetValidated_thenCurrentNetworkDoesNotHaveInternet() = runTest(dispatcher.default) {
-        // given
-        val (_, networkStateObserverImpl) = Arrangement()
-            .connectNetwork(networkType = NetworkType.MOBILE, setAsDefault = true, withInternetValidated = false)
-            .arrange()
-        // then
-        assertEquals(NetworkType.MOBILE.toCurrentNetwork(false), networkStateObserverImpl.observeCurrentNetwork().value)
-    }
-
-    @Test
-    fun givenDefaultNetworkConnectedWithInternetValidated_thenCurrentNetworkHasInternet() = runTest(dispatcher.default) {
-        // given
-        val (_, networkStateObserverImpl) = Arrangement()
-            .connectNetwork(networkType = NetworkType.MOBILE, setAsDefault = true, withInternetValidated = true)
-            .arrange()
-        // then
-        assertEquals(NetworkType.MOBILE.toCurrentNetwork(true), networkStateObserverImpl.observeCurrentNetwork().value)
-    }
-
-    @Test
-    fun givenNoDefaultNetworkConnected_whenDefaultConnectsWithoutInternetValidated_thenCurrentNetworkChangesToNotHaveInternet() =
-        runTest(dispatcher.default) {
-            // given
-            val (arrangement, networkStateObserverImpl) = Arrangement()
-                .arrange()
-            // when-then
-            networkStateObserverImpl.observeCurrentNetwork().test {
-                assertEquals(null, awaitItem())
-                arrangement.connectNetwork(networkType = NetworkType.MOBILE, setAsDefault = true, withInternetValidated = false)
-                assertEquals(NetworkType.MOBILE.toCurrentNetwork(false), awaitItem())
-            }
-        }
-
-    @Test
-    fun givenNoDefaultNetworkConnected_whenDefaultConnectsWithInternetValidated_thenCurrentNetworkChangesToHaveInternet() =
-        runTest(dispatcher.default) {
-            // given
-            val (arrangement, networkStateObserverImpl) = Arrangement()
-                .arrange()
-            // when-then
-            networkStateObserverImpl.observeCurrentNetwork().test {
-                assertEquals(null, awaitItem())
-                arrangement.connectNetwork(networkType = NetworkType.MOBILE, setAsDefault = true, withInternetValidated = true)
-                assertEquals(NetworkType.MOBILE.toCurrentNetwork(true), awaitItem())
-            }
-        }
-
-    @Test
-    fun givenDefaultNetworkConnectedWithInternetValidated_whenItLosesInternetValidation_thenCurrentNetworkChangesToNotHaveInternet() =
-        runTest(dispatcher.default) {
-            // given
-            val (arrangement, networkStateObserverImpl) = Arrangement()
-                .connectNetwork(networkType = NetworkType.MOBILE, setAsDefault = true, withInternetValidated = true)
-                .arrange()
-            // when-then
-            networkStateObserverImpl.observeCurrentNetwork().test {
-                assertEquals(NetworkType.MOBILE.toCurrentNetwork(true), awaitItem())
-                arrangement.changeNetworkCapabilities(networkType = NetworkType.MOBILE, withInternetValidated = false)
-                assertEquals(NetworkType.MOBILE.toCurrentNetwork(false), awaitItem())
-            }
-        }
-
-    @Test
-    fun givenDefaultNetworkConnectedWithInternetValidated_whenItDisconnects_thenCurrentNetworkChangesToNull() =
-        runTest(dispatcher.default) {
-            // given
-            val (arrangement, networkStateObserverImpl) = Arrangement()
-                .connectNetwork(networkType = NetworkType.MOBILE, setAsDefault = true, withInternetValidated = true)
-                .arrange()
-            // when-then
-            networkStateObserverImpl.observeCurrentNetwork().test {
-                assertEquals(NetworkType.MOBILE.toCurrentNetwork(true), awaitItem())
-                arrangement.disconnectNetwork(networkType = NetworkType.MOBILE)
-                assertEquals(null, awaitItem())
-            }
-        }
-
-    @Test
-    fun givenDefaultNetworkConnectedWithInternetValidated_whenOtherDefaultConnectsWithInternetValidated_thenCurrentNetworkChanges() =
-        runTest(dispatcher.default) {
-            // given
-            val (arrangement, networkStateObserverImpl) = Arrangement()
-                .connectNetwork(networkType = NetworkType.MOBILE, setAsDefault = true, withInternetValidated = true)
-                .arrange()
-            // when-then
-            networkStateObserverImpl.observeCurrentNetwork().test {
-                assertEquals(NetworkType.MOBILE.toCurrentNetwork(true), awaitItem())
-                arrangement.connectNetwork(networkType = NetworkType.WIFI, setAsDefault = true, withInternetValidated = true)
-                assertEquals(NetworkType.WIFI.toCurrentNetwork(true), awaitItem())
-            }
-        }
-
-    @Test
-    fun givenDefaultAndOtherNetworksConnectedWithInternetValidated_whenDefaultDisconnectsAndDefaultIsChanged_thenCurrentNetworkChanges() =
-        runTest(dispatcher.default) {
-            // given
-            val (arrangement, networkStateObserverImpl) = Arrangement()
-                .connectNetwork(networkType = NetworkType.MOBILE, setAsDefault = true, withInternetValidated = true)
-                .connectNetwork(networkType = NetworkType.WIFI, setAsDefault = false, withInternetValidated = true)
-                .arrange()
-            // when-then
-            networkStateObserverImpl.observeCurrentNetwork().test {
-                assertEquals(NetworkType.MOBILE.toCurrentNetwork(true), awaitItem())
-                arrangement.disconnectNetwork(networkType = NetworkType.MOBILE)
-                assertEquals(NetworkType.WIFI.toCurrentNetwork(true), awaitItem())
-            }
-        }
-
-    @Test
-    fun givenDefaultAndOtherNetworksConnectedWithInternetValidated_whenOtherDisconnects_thenCurrentNetworkDoesNotChange() =
-        runTest(dispatcher.default) {
-            // given
-            val (arrangement, networkStateObserverImpl) = Arrangement()
-                .connectNetwork(networkType = NetworkType.MOBILE, setAsDefault = true, withInternetValidated = true)
-                .connectNetwork(networkType = NetworkType.WIFI, setAsDefault = false, withInternetValidated = true)
-                .arrange()
-            // when-then
-            networkStateObserverImpl.observeCurrentNetwork().test {
-                assertEquals(NetworkType.MOBILE.toCurrentNetwork(true), awaitItem())
-                arrangement.disconnectNetwork(networkType = NetworkType.WIFI)
-                expectNoEvents()
-            }
-        }
-
-    @Test
-    fun givenDefaultAndOtherNetworksConnectedWithInternetValidated_whenDefaultNetworkChanges_thenCurrentNetworkChanges() =
-        runTest(dispatcher.default) {
-            // given
-            val (arrangement, networkStateObserverImpl) = Arrangement()
-                .connectNetwork(networkType = NetworkType.MOBILE, setAsDefault = true, withInternetValidated = true)
-                .connectNetwork(networkType = NetworkType.WIFI, setAsDefault = false, withInternetValidated = true)
-                .changeDefaultNetwork(NetworkType.MOBILE)
-                .arrange()
-            // when-then
-            networkStateObserverImpl.observeCurrentNetwork().test {
-                assertEquals(NetworkType.MOBILE.toCurrentNetwork(true), awaitItem())
-                arrangement.changeDefaultNetwork(NetworkType.WIFI)
-                assertEquals(NetworkType.WIFI.toCurrentNetwork(true), awaitItem())
-            }
-        }
-
-    @Test
-    fun givenDefaultNetworkConnectedWithInternetValidated_whenItChangesToBlocked_thenCurrentNetworkChangesToNotHaveInternet() =
-        runTest(dispatcher.default) {
-            // given
-            val (arrangement, networkStateObserverImpl) = Arrangement()
-                .connectNetwork(networkType = NetworkType.MOBILE, setAsDefault = true, withInternetValidated = true)
-                .arrange()
-            // when-then
-            networkStateObserverImpl.observeCurrentNetwork().test {
-                assertEquals(NetworkType.MOBILE.toCurrentNetwork(true), awaitItem())
-                arrangement.changeNetworkBlocked(NetworkType.MOBILE, true)
-                assertEquals(NetworkType.MOBILE.toCurrentNetwork(false), awaitItem())
-            }
-        }
-
-    @Test
-    fun givenDefaultNetworkConnectedWithInternetValidatedButBlocked_whenItChangesToNotBlocked_thenCurrentNetworkChangesToHaveInternet() =
-        runTest(dispatcher.default) {
-            // given
-            val (arrangement, networkStateObserverImpl) = Arrangement()
-                .connectNetwork(networkType = NetworkType.MOBILE, setAsDefault = true, withInternetValidated = true)
-                .arrange()
-            // needs to be done after the observer is created to be handled by the callback as it's not a network state but just a network event
-            arrangement.changeNetworkBlocked(NetworkType.MOBILE, true)
-            advanceUntilIdle()
-            // when-then
-            networkStateObserverImpl.observeCurrentNetwork().test {
-                assertEquals(NetworkType.MOBILE.toCurrentNetwork(false), awaitItem())
-                arrangement.changeNetworkBlocked(NetworkType.MOBILE, false)
-                assertEquals(NetworkType.MOBILE.toCurrentNetwork(true), awaitItem())
-            }
-        }
-
-    @Test
-    fun givenDefaultNetworkConnectedWithoutInternetValidated_whenItChangesToBlocked_thenCurrentNetworkDoesNotChange() =
-        runTest(dispatcher.default) {
-            // given
-            val (arrangement, networkStateObserverImpl) = Arrangement()
-                .connectNetwork(networkType = NetworkType.MOBILE, setAsDefault = true, withInternetValidated = false)
-                .arrange()
-            // when-then
-            networkStateObserverImpl.observeCurrentNetwork().test {
-                assertEquals(NetworkType.MOBILE.toCurrentNetwork(false), awaitItem())
-                arrangement.changeNetworkBlocked(NetworkType.MOBILE, true)
-                expectNoEvents()
-            }
-        }
-
-    @Test
-    fun givenDefaultNetworkConnectedWithoutInternetValidatedButBlocked_whenItChangesToNotBlocked_thenCurrentNetworkDoesNotChange() =
-        runTest(dispatcher.default) {
-            // given
-            val (arrangement, networkStateObserverImpl) = Arrangement()
-                .connectNetwork(networkType = NetworkType.MOBILE, setAsDefault = true, withInternetValidated = false)
-                .arrange()
-            // needs to be done after the observer is created to be handled by the callback as it's not a network state but just a network event
-            arrangement.changeNetworkBlocked(NetworkType.MOBILE, true)
-            advanceUntilIdle()
-            // when-then
-            networkStateObserverImpl.observeCurrentNetwork().test {
-                assertEquals(NetworkType.MOBILE.toCurrentNetwork(false), awaitItem())
-                arrangement.changeNetworkBlocked(NetworkType.MOBILE, false)
-                expectNoEvents()
-            }
-        }
-
-    // endregion connected network tests
 
     /*
      * All the network logic and changes emulated by functions in this class are following Android network state documentation and examples
@@ -606,12 +399,8 @@ class NetworkStateObserverImplTest {
 
         fun changeNetworkBlocked(networkType: NetworkType, isBlocked: Boolean) = apply {
             connectivityManager.getNetworkByType(networkType)?.let { network ->
-                (connectivityManager.getNetworkCapabilities(network) ?: ShadowNetworkCapabilities.newInstance()).let { capabilities ->
-                    shadowOf(connectivityManager).apply {
-                        networkCallbacks.forEach {
-                            it.onBlockedStatusChanged(network, isBlocked)
-                        }
-                    }
+                shadowOf(connectivityManager).networkCallbacks.forEach {
+                    it.onBlockedStatusChanged(network, isBlocked)
                 }
             }
         }

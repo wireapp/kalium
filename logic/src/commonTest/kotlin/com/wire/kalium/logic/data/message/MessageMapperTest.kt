@@ -25,19 +25,14 @@ import kotlin.test.assertNull
 import com.wire.kalium.logic.data.conversation.ClientId
 import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.id.toDao
-import com.wire.kalium.logic.data.id.toModel
 import com.wire.kalium.logic.data.message.mention.toModel
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.framework.TestUser
 import com.wire.kalium.persistence.dao.QualifiedIDEntity
-import com.wire.kalium.persistence.dao.UserDetailsEntity
-import com.wire.kalium.persistence.dao.message.DeliveryStatusEntity
 import com.wire.kalium.persistence.dao.message.MessageEntity
 import com.wire.kalium.persistence.dao.message.MessageEntityContent
-import com.wire.kalium.persistence.dao.reaction.ReactionsEntity
 import kotlin.time.Instant
 import kotlin.test.Test
-import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 
@@ -222,178 +217,58 @@ internal class MessageMapperTest {
     }
 
     @Test
-    fun givenLegalHoldForMembersEnabled_whenMappingToMessageEntityContent_thenResultShouldHaveExpectedData() {
-        // given
-        val memberUserIdList = listOf(UserId("value1", "domain1"), UserId("value2", "domain2"))
-        val messageContent = MessageContent.LegalHold.ForMembers.Enabled(memberUserIdList)
-        // when
-        val messageEntityContent = messageContent.toMessageEntityContent()
-        // then
-        assertIs<MessageEntityContent.LegalHold>(messageEntityContent)
-        assertEquals(MessageEntity.LegalHoldType.ENABLED_FOR_MEMBERS, messageEntityContent.type)
-        assertContentEquals(memberUserIdList.map { it.toDao() }, messageEntityContent.memberUserIdList)
-    }
-    @Test
-    fun givenLegalHoldForMembersDisabled_whenMappingToMessageEntityContent_thenResultShouldHaveExpectedData() {
-        // given
-        val memberUserIdList = listOf(UserId("value1", "domain1"), UserId("value2", "domain2"))
-        val messageContent = MessageContent.LegalHold.ForMembers.Disabled(memberUserIdList)
-        // when
-        val messageEntityContent = messageContent.toMessageEntityContent()
-        // then
-        assertIs<MessageEntityContent.LegalHold>(messageEntityContent)
-        assertEquals(MessageEntity.LegalHoldType.DISABLED_FOR_MEMBERS, messageEntityContent.type)
-        assertContentEquals(memberUserIdList.map { it.toDao() }, messageEntityContent.memberUserIdList)
-    }
-    @Test
-    fun givenLegalHoldForConversationDisabled_whenMappingToMessageEntityContent_thenResultShouldHaveExpectedData() {
-        // given
-        val messageContent = MessageContent.LegalHold.ForConversation.Disabled
-        // when
-        val messageEntityContent = messageContent.toMessageEntityContent()
-        // then
-        assertIs<MessageEntityContent.LegalHold>(messageEntityContent)
-        assertEquals(MessageEntity.LegalHoldType.DISABLED_FOR_CONVERSATION, messageEntityContent.type)
-        assertContentEquals(emptyList(), messageEntityContent.memberUserIdList)
-    }
-    @Test
-    fun givenLegalHoldForConversationEnabled_whenMappingToMessageEntityContent_thenResultShouldHaveExpectedData() {
-        // given
-        val messageContent = MessageContent.LegalHold.ForConversation.Enabled
-        // when
-        val messageEntityContent = messageContent.toMessageEntityContent()
-        // then
-        assertIs<MessageEntityContent.LegalHold>(messageEntityContent)
-        assertEquals(MessageEntity.LegalHoldType.ENABLED_FOR_CONVERSATION, messageEntityContent.type)
-        assertContentEquals(emptyList(), messageEntityContent.memberUserIdList)
-    }
-    @Test
-    fun givenLegalHoldContentWithTypeEnabledForMembers_whenMappingToMessageContent_thenResultShouldHaveExpectedData() {
-        // given
-        val memberUserIdList = listOf(QualifiedIDEntity("value1", "domain1"), QualifiedIDEntity("value2", "domain2"))
-        val messageEntityContent = MessageEntityContent.LegalHold(memberUserIdList, MessageEntity.LegalHoldType.ENABLED_FOR_MEMBERS)
-        // when
-        val messageContent = messageEntityContent.toMessageContent()
-        // then
-        assertIs<MessageContent.LegalHold.ForMembers.Enabled>(messageContent)
-        assertContentEquals(memberUserIdList.map { it.toModel() }, messageContent.members)
-    }
-    @Test
-    fun givenLegalHoldContentWithTypeDisabledForMembers_whenMappingToMessageContent_thenResultShouldHaveExpectedData() {
-        // given
-        val memberUserIdList = listOf(QualifiedIDEntity("value1", "domain1"), QualifiedIDEntity("value2", "domain2"))
-        val messageEntityContent = MessageEntityContent.LegalHold(memberUserIdList, MessageEntity.LegalHoldType.DISABLED_FOR_MEMBERS)
-        // when
-        val messageContent = messageEntityContent.toMessageContent()
-        // then
-        assertIs<MessageContent.LegalHold.ForMembers.Disabled>(messageContent)
-        assertContentEquals(memberUserIdList.map { it.toModel() }, messageContent.members)
-    }
-    @Test
-    fun givenLegalHoldContentWithTypeDisabledForConversation_whenMappingToMessageContent_thenResultShouldHaveExpectedData() {
-        // given
-        val messageEntityContent = MessageEntityContent.LegalHold(emptyList(), MessageEntity.LegalHoldType.DISABLED_FOR_CONVERSATION)
-        // when
-        val messageContent = messageEntityContent.toMessageContent()
-        // then
-        assertIs<MessageContent.LegalHold.ForConversation.Disabled>(messageContent)
-    }
-    @Test
-    fun givenLegalHoldContentWithTypeEnabledForConversation_whenMappingToMessageContent_thenResultShouldHaveExpectedData() {
-        // given
-        val messageEntityContent = MessageEntityContent.LegalHold(emptyList(), MessageEntity.LegalHoldType.ENABLED_FOR_CONVERSATION)
-        // when
-        val messageContent = messageEntityContent.toMessageContent()
-        // then
-        assertIs<MessageContent.LegalHold.ForConversation.Enabled>(messageContent)
+    fun givenLegalHoldContent_whenMappingToAndFromEntityContent_thenTypeAndMembersMatch() {
+        val members = listOf(UserId("value1", "domain1"), UserId("value2", "domain2"))
+        val memberEntities = listOf(QualifiedIDEntity("value1", "domain1"), QualifiedIDEntity("value2", "domain2"))
+
+        listOf(
+            MessageContent.LegalHold.ForMembers.Enabled(members) to
+                MessageEntityContent.LegalHold(memberEntities, MessageEntity.LegalHoldType.ENABLED_FOR_MEMBERS),
+            MessageContent.LegalHold.ForMembers.Disabled(members) to
+                MessageEntityContent.LegalHold(memberEntities, MessageEntity.LegalHoldType.DISABLED_FOR_MEMBERS),
+            MessageContent.LegalHold.ForConversation.Enabled to
+                MessageEntityContent.LegalHold(emptyList(), MessageEntity.LegalHoldType.ENABLED_FOR_CONVERSATION),
+            MessageContent.LegalHold.ForConversation.Disabled to
+                MessageEntityContent.LegalHold(emptyList(), MessageEntity.LegalHoldType.DISABLED_FOR_CONVERSATION),
+        ).forEach { (messageContent, entityContent) ->
+            assertEquals(entityContent, messageContent.toMessageEntityContent(), "to entity: ${entityContent.type}")
+            assertEquals(messageContent, entityContent.toMessageContent(), "from entity: ${entityContent.type}")
+        }
     }
 
     class Arrangement {
 
         val messageMapper = MessageMapperImpl(UserId(value = "someValue", "someDomain"))
 
-        @Suppress("LongParameterList")
-        fun withRegularMessageEntity(
-            id: String = "someId",
-            conversationId: QualifiedIDEntity = QualifiedIDEntity("someId", "someDomain"),
-            date: Instant = Instant.DISTANT_PAST,
-            senderUserId: QualifiedIDEntity = QualifiedIDEntity("someId", "someDomain"),
-            status: MessageEntity.Status = MessageEntity.Status.DELIVERED,
-            visibility: MessageEntity.Visibility = MessageEntity.Visibility.VISIBLE,
-            content: MessageEntityContent.Regular = MessageEntityContent.Text("someText"),
-            isSelfMessage: Boolean = false,
-            readCount: Long = 0,
-            expireAfterMs: Long? = null,
-            selfDeletionEndDate: Instant? = null,
-            senderName: String? = null,
-            senderClientId: String = "someId",
-            editStatus: MessageEntity.EditStatus = MessageEntity.EditStatus.NotEdited,
-            reactions: ReactionsEntity = ReactionsEntity.EMPTY,
-            expectsReadConfirmation: Boolean = false,
-            deliveryStatus: DeliveryStatusEntity = DeliveryStatusEntity.CompleteDelivery,
-            sender : UserDetailsEntity? = null
-        ): Message.Standalone {
-            return messageMapper.fromEntityToMessage(
+        fun withRegularMessageEntity(status: MessageEntity.Status, readCount: Long = 0): Message.Standalone =
+            messageMapper.fromEntityToMessage(
                 MessageEntity.Regular(
-                    id,
-                    conversationId,
-                    date,
-                    senderUserId,
-                    status,
-                    visibility,
-                    content,
-                    isSelfMessage,
-                    readCount,
-                    expireAfterMs,
-                    selfDeletionEndDate,
-                    sender,
-                    senderName,
-                    senderClientId,
-                    editStatus,
-                    reactions,
-                    expectsReadConfirmation,
-                    deliveryStatus
-                )
-            )
-        }
-
-        @Suppress("LongParameterList")
-        fun withRegularMessage(
-            id: String = "someId",
-            content: MessageContent.Regular = MessageContent.Text("someText"),
-            conversationId: ConversationId = ConversationId("someValue", "someDomain"),
-            date: Instant = Instant.DISTANT_PAST,
-            senderUserId: UserId = UserId(value = "someValue", "someDomain"),
-            status: Message.Status = Message.Status.Sent,
-            visibility: Message.Visibility = Message.Visibility.VISIBLE,
-            senderUserName: String? = null,
-            isSelfMessage: Boolean = false,
-            senderClientId: ClientId = ClientId("someValue"),
-            editStatus: Message.EditStatus = Message.EditStatus.NotEdited,
-            expirationData: Message.ExpirationData? = null,
-            reactions: Message.Reactions = Message.Reactions.EMPTY,
-            expectsReadConfirmation: Boolean = false,
-            deliveryStatus: DeliveryStatus = DeliveryStatus.CompleteDelivery
-        ): MessageEntity {
-            return messageMapper.fromMessageToEntity(
-                message = Message.Regular(
-                    id = id,
-                    content = content,
-                    conversationId = conversationId,
-                    date = date,
-                    senderUserId = senderUserId,
+                    id = "someId",
+                    conversationId = QualifiedIDEntity("someId", "someDomain"),
+                    date = Instant.DISTANT_PAST,
+                    senderUserId = QualifiedIDEntity("someId", "someDomain"),
                     status = status,
-                    visibility = visibility,
-                    senderUserName = senderUserName,
-                    isSelfMessage = isSelfMessage,
-                    senderClientId = senderClientId,
-                    editStatus = editStatus,
-                    expirationData = expirationData,
-                    reactions = reactions,
-                    expectsReadConfirmation = expectsReadConfirmation,
-                    deliveryStatus = deliveryStatus
+                    content = MessageEntityContent.Text("someText"),
+                    readCount = readCount,
+                    senderName = null,
+                    senderClientId = "someId",
+                    editStatus = MessageEntity.EditStatus.NotEdited
                 )
             )
-        }
+
+        fun withRegularMessage(status: Message.Status): MessageEntity =
+            messageMapper.fromMessageToEntity(
+                Message.Regular(
+                    id = "someId",
+                    content = MessageContent.Text("someText"),
+                    conversationId = ConversationId("someValue", "someDomain"),
+                    date = Instant.DISTANT_PAST,
+                    senderUserId = UserId(value = "someValue", "someDomain"),
+                    status = status,
+                    isSelfMessage = false,
+                    senderClientId = ClientId("someValue"),
+                    editStatus = Message.EditStatus.NotEdited
+                )
+            )
     }
 }

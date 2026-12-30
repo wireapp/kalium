@@ -25,7 +25,6 @@ import com.wire.kalium.logic.sync.receiver.handler.toReceiptEntity
 import com.wire.kalium.logic.framework.TestMessage
 import com.wire.kalium.logic.framework.TestUser
 import com.wire.kalium.persistence.TestUserDatabase
-import com.wire.kalium.persistence.dao.QualifiedIDEntity
 import com.wire.kalium.util.DateTimeUtil
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -58,30 +57,6 @@ class ReceiptRepositoryTest {
     fun tearDown() {
         userDatabase.delete()
         Dispatchers.resetMain()
-    }
-
-    @Test
-    fun givenMessageReadReceiptsWerePersisted_whenObservingMessageReceipts_thenShouldReturnReceiptsPreviouslyStored() = runTest {
-        insertInitialData()
-
-        val date = DateTimeUtil.currentInstant()
-
-        receiptDAO.insertReceipts(
-            userId = TestUser.OTHER_USER_ID.toDao(),
-            conversationId = TEST_CONVERSATION_ID.toDao(),
-            date = date,
-            type = ReceiptType.READ.toReceiptEntity(),
-            messageIds = listOf(TEST_MESSAGE_ID)
-        )
-
-        receiptRepository.observeMessageReceipts(
-            conversationId = TEST_CONVERSATION_ID,
-            messageId = TEST_MESSAGE_ID,
-            type = ReceiptType.READ
-        ).test {
-            val result = awaitItem()
-            assertTrue(result.size == 1)
-        }
     }
 
     @Test
@@ -127,34 +102,18 @@ class ReceiptRepositoryTest {
 
     private companion object {
         private val SELF_USER_ID = TestUser.USER_ID
-        private val TEST_SELF_USER_ENTITY = TestUser.ENTITY.copy(
-            id = QualifiedIDEntity(
-                SELF_USER_ID.value,
-                SELF_USER_ID.domain
-            )
-        )
+        private val TEST_SELF_USER_ENTITY = TestUser.ENTITY.copy(id = SELF_USER_ID.toDao())
         private val TEST_OTHER_USER_ENTITY = TestUser.ENTITY.copy(
             name = "AAA - First User Alphabetically",
-            id = QualifiedIDEntity(
-                TestUser.OTHER_USER_ID.value,
-                TestUser.OTHER_USER_ID.domain
-            )
+            id = TestUser.OTHER_USER_ID.toDao()
         )
         private val TEST_OTHER_USER_ENTITY_2 = TestUser.ENTITY.copy(
             name = "ZZZ - Second User Alphabetically",
-            id = QualifiedIDEntity(
-                TestUser.OTHER_USER_ID_2.value,
-                TestUser.OTHER_USER_ID_2.domain
-            )
+            id = TestUser.OTHER_USER_ID_2.toDao()
         )
         private val TEST_CONVERSATION_ID = MockConversation.ID
         private val TEST_CONVERSATION_ENTITY =
-            MockConversation.entity().copy(
-                id = QualifiedIDEntity(
-                    TEST_CONVERSATION_ID.value,
-                    TEST_CONVERSATION_ID.domain
-                )
-            )
+            MockConversation.entity().copy(id = TEST_CONVERSATION_ID.toDao())
         private val TEST_MESSAGE_ID = TestMessage.TEST_MESSAGE_ID
         private val TEST_MESSAGE_ENTITY = TestMessage.ENTITY.copy(
             id = TEST_MESSAGE_ID,

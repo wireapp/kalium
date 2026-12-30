@@ -18,6 +18,7 @@
 
 package com.wire.kalium.logic.sync.receiver.conversation
 
+import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.common.error.NetworkFailure
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.functional.right
@@ -25,28 +26,29 @@ import com.wire.kalium.logic.data.MockConversation
 import com.wire.kalium.logic.data.conversation.Conversation
 import com.wire.kalium.logic.data.conversation.Conversation.Member
 import com.wire.kalium.logic.data.conversation.ConversationSyncReason
+import com.wire.kalium.logic.data.conversation.FetchConversationUseCase
+import com.wire.kalium.logic.data.conversation.NewGroupConversationSystemMessagesCreator
 import com.wire.kalium.logic.data.message.Message
 import com.wire.kalium.logic.data.message.MessageContent
 import com.wire.kalium.logic.featureFlags.KaliumConfigs
 import com.wire.kalium.logic.framework.TestEvent
 import com.wire.kalium.logic.framework.TestTeam
 import com.wire.kalium.logic.framework.TestUser
-import com.wire.kalium.logic.util.arrangement.NewGroupConversationSystemMessageCreatorArrangement
-import com.wire.kalium.logic.util.arrangement.NewGroupConversationSystemMessageCreatorArrangementImpl
-import com.wire.kalium.logic.util.arrangement.eventHandler.LegalHoldHandlerArrangement
-import com.wire.kalium.logic.util.arrangement.eventHandler.LegalHoldHandlerArrangementImpl
+import com.wire.kalium.logic.sync.receiver.handler.legalhold.LegalHoldHandler
 import com.wire.kalium.logic.util.arrangement.provider.CryptoTransactionProviderArrangement
 import com.wire.kalium.logic.util.arrangement.provider.CryptoTransactionProviderArrangementMokkeryImpl
 import com.wire.kalium.logic.util.arrangement.repository.ConversationRepositoryArrangement
 import com.wire.kalium.logic.util.arrangement.repository.ConversationRepositoryArrangementImpl
 import com.wire.kalium.logic.util.arrangement.repository.UserRepositoryArrangement
 import com.wire.kalium.logic.util.arrangement.repository.UserRepositoryArrangementImpl
-import com.wire.kalium.logic.util.arrangement.usecase.FetchConversationUseCaseArrangement
-import com.wire.kalium.logic.util.arrangement.usecase.FetchConversationUseCaseArrangementImpl
 import com.wire.kalium.logic.util.arrangement.usecase.PersistMessageUseCaseArrangement
 import com.wire.kalium.logic.util.arrangement.usecase.PersistMessageUseCaseArrangementImpl
+import dev.mokkery.MockMode
+import dev.mokkery.answering.returns
+import dev.mokkery.everySuspend
 import dev.mokkery.matcher.any
 import dev.mokkery.matcher.matches
+import dev.mokkery.mock
 import dev.mokkery.verify.VerifyMode
 import dev.mokkery.verifySuspend
 import kotlinx.coroutines.test.runTest
@@ -94,7 +96,6 @@ class MemberJoinEventHandlerTest {
         val event = TestEvent.memberJoin(members = newMembers)
 
         val (arrangement, eventHandler) = arrange {
-            withFetchConversationIfUnknownFailingWith(NetworkFailure.NoNetworkConnection(null))
             withFetchConversationFailingWith(NetworkFailure.NoNetworkConnection(null))
             withConversationDetailsByIdReturning(TEST_GROUP_CONVERSATION.right())
         }
@@ -107,7 +108,7 @@ class MemberJoinEventHandlerTest {
     }
 
     @Test
-    fun givenMemberJoinEventInGroupConversation_whenHandlingIt_thenShouldPersistMemberChangeSystemMessage() = runTest {
+    fun givenMemberJoinEventInGroupConversation_whenHandlingIt_thenShouldPersistSystemMessageAndUpdateLegalHold() = runTest {
         val newMembers = listOf(Member(TestUser.USER_ID, Member.Role.Admin))
         val conversation = TEST_GROUP_CONVERSATION
         val event = TestEvent.memberJoin(members = newMembers)
@@ -125,6 +126,9 @@ class MemberJoinEventHandlerTest {
                     it is Message.System && it.content is MessageContent.MemberChange
                 }
             )
+        }
+        verifySuspend(VerifyMode.exactly(1)) {
+            arrangement.legalHoldHandler.handleConversationMembersChanged(event.conversationId)
         }
     }
 
@@ -185,32 +189,9 @@ class MemberJoinEventHandlerTest {
     }
 
     @Test
-    fun givenMemberJoinEventIn1o1Conversation_whenHandlingIt_1o1ConversationForTheUserShouldBeSetIffItWasNotBefore() = runTest {
-        val userId = TestUser.USER_ID
-        val conversation = TEST_ONE_ON_ONE_CONVERSATION
-        val newMembers = listOf(Member(userId, Member.Role.Admin))
-        val event = TestEvent.memberJoin(members = newMembers)
-
-        val (arrangement, eventHandler) = arrange {
-            withFetchConversationSucceeding()
-            withUpdateActiveOneOnOneConversationIfNotSet(Unit.right())
-            withConversationDetailsByIdReturning(conversation.right())
-        }
-
-        eventHandler.handle(arrangement.transactionContext, event)
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.userRepository.updateActiveOneOnOneConversationIfNotSet(
-                userId = any(),
-                conversationId = any()
-            )
-        }
-    }
-
-    @Test
-    fun givenMemberJoinEventWithEmptyId_whenHandlingIt_thenShouldPersistSystemMessage() = runTest {
+    fun givenMemberJoinEventWithEmptySystemMessageId_whenHandlingIt_thenShouldPersistSystemMessageWithGeneratedId() = runTest {
         val newMembers = listOf(Member(TestUser.USER_ID, Member.Role.Admin))
-        val event = TestEvent.memberJoin(members = newMembers).copy(id = "")
+        val event = TestEvent.memberJoin(members = newMembers).copy(systemMessageId = "")
 
         val (arrangement, eventHandler) = arrange {
             withFetchConversationSucceeding()
@@ -326,39 +307,16 @@ class MemberJoinEventHandlerTest {
         }
     }
 
-    @Test
-    fun givenMemberJoinEvent_whenHandlingIt_thenShouldUpdateConversationLegalHoldIfNeeded() = runTest {
-        // given
-        val newMembers = listOf(Member(TestUser.USER_ID, Member.Role.Admin))
-        val event = TestEvent.memberJoin(members = newMembers)
-        val (arrangement, eventHandler) = arrange {
-            withPersistingMessage(Either.Right(Unit))
-            withFetchConversationSucceeding()
-            withConversationDetailsByIdReturning(MockConversation.group(teamId = TestTeam.TEAM_ID).right())
-            withFetchUsersIfUnknownByIdsReturning(Either.Right(Unit))
-            withPersistMembers(Unit.right())
-        }
-        // when
-        eventHandler.handle(arrangement.transactionContext, event)
-        // then
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.persistMessageUseCase.invoke(
-                matches {
-                    it is Message.System && it.content is MessageContent.MemberChange && it.id.isNotEmpty()
-                }
-            )
-        }
-    }
-
     private class Arrangement(
         private val block: suspend Arrangement.() -> Unit
     ) : CryptoTransactionProviderArrangement by CryptoTransactionProviderArrangementMokkeryImpl(),
         ConversationRepositoryArrangement by ConversationRepositoryArrangementImpl(),
         UserRepositoryArrangement by UserRepositoryArrangementImpl(),
-        PersistMessageUseCaseArrangement by PersistMessageUseCaseArrangementImpl(),
-        LegalHoldHandlerArrangement by LegalHoldHandlerArrangementImpl(),
-        FetchConversationUseCaseArrangement by FetchConversationUseCaseArrangementImpl(),
-        NewGroupConversationSystemMessageCreatorArrangement by NewGroupConversationSystemMessageCreatorArrangementImpl() {
+        PersistMessageUseCaseArrangement by PersistMessageUseCaseArrangementImpl() {
+
+        val legalHoldHandler = mock<LegalHoldHandler>(mode = MockMode.autoUnit)
+        val fetchConversation = mock<FetchConversationUseCase>(mode = MockMode.autoUnit)
+        val newGroupConversationSystemMessagesCreator = mock<NewGroupConversationSystemMessagesCreator>(mode = MockMode.autoUnit)
 
         private var kaliumConfigs = KaliumConfigs()
 
@@ -370,8 +328,10 @@ class MemberJoinEventHandlerTest {
             withFetchUsersIfUnknownByIdsReturning(Unit.right())
             withPersistMembers(Unit.right())
             withSetConversationDeletedLocallySucceeding()
-            withHandleConversationMembersChanged(Unit.right())
-            withPersistCellAccessMessageSuccess()
+            everySuspend { legalHoldHandler.handleConversationMembersChanged(any()) } returns Unit.right()
+            everySuspend {
+                newGroupConversationSystemMessagesCreator.conversationCellAccessStatus(any(), any(), any(), any(), any())
+            } returns Unit.right()
 
             this to MemberJoinEventHandlerImpl(
                 conversationRepository = conversationRepository,
@@ -385,12 +345,16 @@ class MemberJoinEventHandlerTest {
             )
         }
 
-        fun withDrivePermissionsEnabled(enabled: Boolean) = apply {
-            kaliumConfigs = kaliumConfigs.copy(drivePermissionsEnabled = enabled)
+        suspend fun withFetchConversationSucceeding() {
+            everySuspend { fetchConversation(any(), any(), any()) } returns Unit.right()
         }
 
-        suspend fun withFetchConversationIfUnknownFailingWith(coreFailure: com.wire.kalium.common.error.CoreFailure) = apply {
-            withFetchConversationFailingWith(coreFailure)
+        suspend fun withFetchConversationFailingWith(coreFailure: CoreFailure) {
+            everySuspend { fetchConversation(any(), any(), any()) } returns Either.Left(coreFailure)
+        }
+
+        fun withDrivePermissionsEnabled(enabled: Boolean) = apply {
+            kaliumConfigs = kaliumConfigs.copy(drivePermissionsEnabled = enabled)
         }
     }
 

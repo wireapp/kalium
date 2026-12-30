@@ -68,7 +68,7 @@ import kotlin.test.Test
 class SendPendingAssetMessageUseCaseTest {
 
     @Test
-    fun givenFailedUploadStatus_whenInvoked_thenFetchesLocalAssetAndUploads() = runTest {
+    fun givenFailedUploadStatus_whenUploadSucceeds_thenUploadsLocalAssetPersistsUpdatedMessageAndSends() = runTest {
         val name = "photo.jpg"
         val content = MessageContent.Asset(ASSET_CONTENT.value.copy(name = name))
         val path = fakeKaliumFileSystem.providePersistentAssetPath(name)
@@ -99,29 +99,6 @@ class SendPendingAssetMessageUseCaseTest {
                 filetype = any()
             )
         }
-    }
-
-    @Test
-    fun givenFailedUploadStatus_whenUploadSucceeds_thenPersistsUpdatedMessageAndSends() = runTest {
-        val name = "photo.jpg"
-        val content = MessageContent.Asset(ASSET_CONTENT.value.copy(name = name))
-        val path = fakeKaliumFileSystem.providePersistentAssetPath(name)
-        val message = assetMessage().copy(content = content)
-        val uploadedAssetId = UploadedAssetId("remote_key", "remote_domain", "remote_token")
-        val uploadedSha = SHA256Key(byteArrayOf())
-
-        val (arrangement, useCase) = Arrangement()
-            .withGetAssetMessageTransferStatus(AssetTransferStatus.FAILED_UPLOAD)
-            .withUpdateAssetMessageTransferStatus(UpdateTransferStatusResult.Success)
-            .withFetchPrivateDecodedAsset(Either.Right(path))
-            .withStoredData(mockedLongAssetData(), path)
-            .withUploadAndPersistPrivateAsset(Either.Right(uploadedAssetId to uploadedSha))
-            .withPersistMessage(Either.Right(Unit))
-            .withSendMessage(Either.Right(Unit))
-            .arrange()
-
-        useCase(message)
-
         verifySuspend(VerifyMode.exactly(1)) {
             arrangement.persistMessage.invoke(
                 matches {

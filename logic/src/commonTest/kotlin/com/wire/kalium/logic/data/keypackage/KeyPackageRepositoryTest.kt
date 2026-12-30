@@ -36,6 +36,7 @@ import com.wire.kalium.network.api.authenticated.keypackage.KeyPackageDTO
 import com.wire.kalium.network.api.authenticated.keypackage.KeyPackageRef
 import com.wire.kalium.network.api.base.authenticated.keypackage.KeyPackageApi
 import com.wire.kalium.network.api.model.FederationErrorResponse
+import com.wire.kalium.network.api.model.GenericAPIErrorResponse
 import com.wire.kalium.network.exceptions.FederationError
 import com.wire.kalium.network.exceptions.KaliumException
 import com.wire.kalium.network.utils.NetworkResponse
@@ -87,7 +88,7 @@ internal class KeyPackageRepositoryTest {
     fun givenExistingClient_whenClaimingKeyPackages_thenResultShouldBePropagated() = runTest {
         val (_, keyPackageRepository) = Arrangement()
             .withCurrentClientId()
-            .withClaimKeyPackagesSuccessful(Arrangement.USER_ID)
+            .withClaimKeyPackages(Arrangement.USER_ID, Arrangement.CLAIMED_RESPONSE)
             .arrange()
 
         val result = keyPackageRepository.claimKeyPackages(listOf(Arrangement.USER_ID), CIPHER_SUITE)
@@ -103,7 +104,7 @@ internal class KeyPackageRepositoryTest {
             val user = Arrangement.USER_ID
             val (_, keyPackageRepository) = Arrangement()
                 .withCurrentClientId()
-                .withClaimKeyPackagesForMultipleClients(user)
+                .withClaimKeyPackages(user, Arrangement.MULTI_CLIENT_CLAIMED_RESPONSE)
                 .arrange()
 
             val result = keyPackageRepository.claimKeyPackages(listOf(user), CIPHER_SUITE)
@@ -170,8 +171,8 @@ internal class KeyPackageRepositoryTest {
         val userWithout = userWith.copy(value = "missingKP")
         val (_, keyPackageRepository) = Arrangement()
             .withCurrentClientId()
-            .withClaimKeyPackagesSuccessful(userWith)
-            .withClaimKeyPackagesSuccessfulWithEmptyResponse(userWithout)
+            .withClaimKeyPackages(userWith, Arrangement.CLAIMED_RESPONSE)
+            .withClaimKeyPackages(userWithout, Arrangement.NO_KEY_PACKAGES_RESPONSE)
             .arrange()
 
         val result = keyPackageRepository.claimKeyPackages(listOf(userWith, userWithout), CIPHER_SUITE)
@@ -198,7 +199,7 @@ internal class KeyPackageRepositoryTest {
             val (_, keyPackageRepository) = Arrangement()
                 .withCurrentClientId().also { arrangement ->
                     usersWithout.forEach { userWithout ->
-                        arrangement.withClaimKeyPackagesSuccessfulWithEmptyResponse(userWithout)
+                        arrangement.withClaimKeyPackages(userWithout, Arrangement.NO_KEY_PACKAGES_RESPONSE)
                     }
                 }
                 .arrange()
@@ -214,13 +215,13 @@ internal class KeyPackageRepositoryTest {
     @Test
     fun givenMixedFailures_whenClaimingKeyPackages_thenUsersAreSeparatedByFailureType() = runTest {
         val userWithNoKP = Arrangement.USER_ID.copy(value = "noKP")
-        val userFedFailed = UserId("bob", "unreachable.com")
+        val userFedFailed = UserId("bob", Arrangement.UNREACHABLE_DOMAIN)
         val userSuccess = Arrangement.USER_ID
         val (_, keyPackageRepository) = Arrangement()
             .withCurrentClientId()
-            .withClaimKeyPackagesSuccessful(userSuccess)
-            .withClaimKeyPackagesSuccessfulWithEmptyResponse(userWithNoKP)
-            .withClaimKeyPackagesFederationError(userFedFailed)
+            .withClaimKeyPackages(userSuccess, Arrangement.CLAIMED_RESPONSE)
+            .withClaimKeyPackages(userWithNoKP, Arrangement.NO_KEY_PACKAGES_RESPONSE)
+            .withClaimKeyPackages(userFedFailed, Arrangement.UNREACHABLE_BACKEND_RESPONSE)
             .arrange()
 
         val result = keyPackageRepository.claimKeyPackages(listOf(userSuccess, userWithNoKP, userFedFailed), CIPHER_SUITE)
@@ -237,13 +238,14 @@ internal class KeyPackageRepositoryTest {
 
         val (_, keyPackageRepository) = Arrangement()
             .withCurrentClientId()
-            .withClaimKeyPackagesSuccessfulWithEmptyResponse(Arrangement.SELF_USER_ID)
+            .withClaimKeyPackages(Arrangement.SELF_USER_ID, Arrangement.NO_KEY_PACKAGES_RESPONSE)
             .arrange()
 
         val result = keyPackageRepository.claimKeyPackages(listOf(Arrangement.SELF_USER_ID), CIPHER_SUITE)
 
         result.shouldSucceed { keyPackages ->
             assertEquals(emptyList(), keyPackages.successfullyFetchedKeyPackages)
+            assertEquals(emptySet(), keyPackages.usersWithoutKeyPackages)
         }
     }
 
@@ -253,7 +255,7 @@ internal class KeyPackageRepositoryTest {
         val user2 = Arrangement.USER_ID.copy(value = "user2")
         val (arrangement, keyPackageRepository) = Arrangement()
             .withCurrentClientId()
-            .withClaimKeyPackagesNoNetworkError(user1)
+            .withClaimKeyPackages(user1, NetworkResponse.Error(KaliumException.NoNetwork()))
             .arrange(maxConcurrentClaims = 1)
 
         val result = keyPackageRepository.claimKeyPackages(listOf(user1, user2), CIPHER_SUITE)
@@ -321,18 +323,18 @@ internal class KeyPackageRepositoryTest {
         val successA = Arrangement.USER_ID.copy(value = "successA")
         val successB = Arrangement.USER_ID.copy(value = "successB")
         val noKeyPackages = Arrangement.USER_ID.copy(value = "noKP")
-        val federated = UserId("alice", "unreachable.com")
+        val federated = UserId("alice", Arrangement.UNREACHABLE_DOMAIN)
         val serverError = Arrangement.USER_ID.copy(value = "serverError")
         val users = listOf(successA, noKeyPackages, federated, successB, serverError)
 
         suspend fun claimWith(maxConcurrentClaims: Int): KeyPackageClaimResult {
             val (_, keyPackageRepository) = Arrangement()
                 .withCurrentClientId()
-                .withClaimKeyPackagesSuccessful(successA)
-                .withClaimKeyPackagesSuccessful(successB)
-                .withClaimKeyPackagesSuccessfulWithEmptyResponse(noKeyPackages)
-                .withClaimKeyPackagesFederationError(federated)
-                .withClaimKeyPackagesServerError(serverError)
+                .withClaimKeyPackages(successA, Arrangement.CLAIMED_RESPONSE)
+                .withClaimKeyPackages(successB, Arrangement.CLAIMED_RESPONSE)
+                .withClaimKeyPackages(noKeyPackages, Arrangement.NO_KEY_PACKAGES_RESPONSE)
+                .withClaimKeyPackages(federated, Arrangement.UNREACHABLE_BACKEND_RESPONSE)
+                .withClaimKeyPackages(serverError, Arrangement.SERVER_ERROR_RESPONSE)
                 .arrange(maxConcurrentClaims = maxConcurrentClaims)
 
             lateinit var claimResult: KeyPackageClaimResult
@@ -376,66 +378,12 @@ internal class KeyPackageRepositoryTest {
             }.returns(NetworkResponse.Success(KEY_PACKAGE_COUNT_DTO, mapOf(), 200))
         }
 
-        suspend fun withClaimKeyPackagesSuccessful(userId: UserId) = apply {
+        suspend fun withClaimKeyPackages(userId: UserId, response: NetworkResponse<ClaimedKeyPackageList>) = apply {
             everySuspend {
                 keyPackageApi.claimKeyPackages(
                     KeyPackageApi.Param.SkipOwnClient(userId.toApi(), SELF_CLIENT_ID.value, CIPHER_SUITE.tag)
                 )
-            }.returns(NetworkResponse.Success(CLAIMED_KEY_PACKAGES, mapOf(), 200))
-        }
-
-        suspend fun withClaimKeyPackagesForMultipleClients(userId: UserId) = apply {
-            everySuspend {
-                keyPackageApi.claimKeyPackages(
-                    KeyPackageApi.Param.SkipOwnClient(userId.toApi(), SELF_CLIENT_ID.value, CIPHER_SUITE.tag)
-                )
-            }.returns(NetworkResponse.Success(MULTI_CLIENT_CLAIMED_KEY_PACKAGES, mapOf(), 200))
-        }
-
-        suspend fun withClaimKeyPackagesSuccessfulWithEmptyResponse(userId: UserId) = apply {
-            everySuspend {
-                keyPackageApi.claimKeyPackages(
-                    KeyPackageApi.Param.SkipOwnClient(
-                            userId.toApi(),
-                            SELF_CLIENT_ID.value,
-                            CIPHER_SUITE.tag
-                        )
-                )
-            }.returns(NetworkResponse.Success(EMPTY_CLAIMED_KEY_PACKAGES, mapOf(), 200))
-        }
-
-        suspend fun withClaimKeyPackagesFederationError(userId: UserId) = apply {
-            everySuspend {
-                keyPackageApi.claimKeyPackages(
-                    KeyPackageApi.Param.SkipOwnClient(userId.toApi(), SELF_CLIENT_ID.value, CIPHER_SUITE.tag)
-                )
-            }.returns(
-                NetworkResponse.Error(
-                    FederationError(FederationErrorResponse.Unreachable(listOf(userId.domain)))
-                )
-            )
-        }
-
-        suspend fun withClaimKeyPackagesNoNetworkError(userId: UserId) = apply {
-            everySuspend {
-                keyPackageApi.claimKeyPackages(
-                    KeyPackageApi.Param.SkipOwnClient(userId.toApi(), SELF_CLIENT_ID.value, CIPHER_SUITE.tag)
-                )
-            }.returns(NetworkResponse.Error(KaliumException.NoNetwork()))
-        }
-
-        suspend fun withClaimKeyPackagesServerError(userId: UserId) = apply {
-            everySuspend {
-                keyPackageApi.claimKeyPackages(
-                    KeyPackageApi.Param.SkipOwnClient(userId.toApi(), SELF_CLIENT_ID.value, CIPHER_SUITE.tag)
-                )
-            }.returns(
-                NetworkResponse.Error(
-                    KaliumException.ServerError(
-                        com.wire.kalium.network.api.model.GenericAPIErrorResponse(500, "internal server error", "server-error")
-                    )
-                )
-            )
+            }.returns(response)
         }
 
         fun arrange(maxConcurrentClaims: Int = 4) =
@@ -451,9 +399,6 @@ internal class KeyPackageRepositoryTest {
             val SELF_USER_ID = UserId("self_user_id", "wire.com")
             val KEY_PACKAGES = listOf("keypackage".encodeToByteArray())
             val KEY_PACKAGES_BASE64 = KEY_PACKAGES.map { Base64.encode(it) }
-            val EMPTY_CLAIMED_KEY_PACKAGES = ClaimedKeyPackageList(
-                emptyList()
-            )
             val CLAIMED_KEY_PACKAGES = ClaimedKeyPackageList(
                 listOf(
                     KeyPackageDTO(OTHER_CLIENT_ID.value, "wire.com", KeyPackage(), KeyPackageRef(), "user_id")
@@ -464,6 +409,16 @@ internal class KeyPackageRepositoryTest {
                     KeyPackageDTO("client_a", "wire.com", "keyPackageA", "refA", USER_ID.value),
                     KeyPackageDTO("client_b", "wire.com", "keyPackageB", "refB", USER_ID.value),
                 )
+            )
+            const val UNREACHABLE_DOMAIN = "unreachable.com"
+            val CLAIMED_RESPONSE = NetworkResponse.Success(CLAIMED_KEY_PACKAGES, mapOf(), 200)
+            val MULTI_CLIENT_CLAIMED_RESPONSE = NetworkResponse.Success(MULTI_CLIENT_CLAIMED_KEY_PACKAGES, mapOf(), 200)
+            val NO_KEY_PACKAGES_RESPONSE = NetworkResponse.Success(ClaimedKeyPackageList(emptyList()), mapOf(), 200)
+            val UNREACHABLE_BACKEND_RESPONSE = NetworkResponse.Error(
+                FederationError(FederationErrorResponse.Unreachable(listOf(UNREACHABLE_DOMAIN)))
+            )
+            val SERVER_ERROR_RESPONSE = NetworkResponse.Error(
+                KaliumException.ServerError(GenericAPIErrorResponse(500, "internal server error", "server-error"))
             )
         }
     }

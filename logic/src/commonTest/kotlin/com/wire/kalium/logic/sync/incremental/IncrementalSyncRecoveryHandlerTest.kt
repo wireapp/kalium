@@ -35,12 +35,9 @@ class IncrementalSyncRecoveryHandlerTest {
 
     @Test
     fun givenClientOrEventNotFoundFailure_whenRecovering_thenClearLastEventIdAndRestartSlowSync() = runTest {
-        val oldestEventId = "oldestEventId"
         // given
         val (arrangement, recoveryHandler) = arrange {
-            withOldestEventIdReturning(Either.Right(oldestEventId))
             withClearLastEventIdReturning(Either.Right(Unit))
-            withUpdateLastSavedEventIdReturning(Either.Right(Unit))
         }
 
         var wasInvoked = false
@@ -63,11 +60,10 @@ class IncrementalSyncRecoveryHandlerTest {
     }
 
     @Test
-    fun givenUnknownFailure_whenRecovering_thenRetryIncrementalSync() = runTest {
+    fun givenUnknownFailure_whenRecovering_thenRetryIncrementalSyncWithoutClearingLastEventId() = runTest {
         // given
         val (arrangement, recoveryHandler) = arrange {
-            withOldestEventIdReturning(Either.Right("oldestEventId"))
-            withUpdateLastSavedEventIdReturning(Either.Right(Unit))
+            withClearLastEventIdReturning(Either.Right(Unit))
         }
 
         var wasInvoked = false
@@ -80,30 +76,13 @@ class IncrementalSyncRecoveryHandlerTest {
         // then
         with(arrangement) {
             verifySuspend(VerifyMode.not) {
+                eventRepository.clearLastSavedEventId()
+            }
+            verifySuspend(VerifyMode.not) {
                 restartSlowSyncProcessForRecoveryUseCase.invoke()
             }
         }
         assertTrue(wasInvoked)
-    }
-
-    @Test
-    fun givenUnknownFailure_whenRecovering_thenShouldNotClearLastSavedEventId() = runTest {
-        // given
-        val (arrangement, recoveryHandler) = arrange {
-            withOldestEventIdReturning(Either.Right("oldestEventId"))
-            withClearLastEventIdReturning(Either.Right(Unit))
-            withUpdateLastSavedEventIdReturning(Either.Right(Unit))
-        }
-
-        // when
-        recoveryHandler.recover(CoreFailure.Unknown(IllegalStateException("Some illegal state exception"))) {}
-
-        // then
-        with(arrangement) {
-            verifySuspend(VerifyMode.not) {
-                eventRepository.clearLastSavedEventId()
-            }
-        }
     }
 
     private class Arrangement(private val configure: suspend Arrangement.() -> Unit) :

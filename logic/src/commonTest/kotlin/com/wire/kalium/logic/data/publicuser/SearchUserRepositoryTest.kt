@@ -34,8 +34,6 @@ import com.wire.kalium.logic.di.MapperProvider
 import com.wire.kalium.logic.framework.TestUser
 import com.wire.kalium.logic.framework.TestUser.USER_PROFILE_DTO
 import com.wire.kalium.logic.test_util.TestNetworkResponseError
-import com.wire.kalium.logic.util.arrangement.dao.SearchDAOArrangement
-import com.wire.kalium.logic.util.arrangement.dao.SearchDAOArrangementImpl
 import com.wire.kalium.logic.util.arrangement.provider.SelfTeamIdProviderArrangement
 import com.wire.kalium.logic.util.arrangement.provider.SelfTeamIdProviderArrangementImpl
 import com.wire.kalium.logic.util.shouldSucceed
@@ -47,9 +45,13 @@ import com.wire.kalium.network.api.authenticated.userDetails.ListUsersDTO
 import com.wire.kalium.network.api.authenticated.userDetails.qualifiedIds
 import com.wire.kalium.network.api.base.authenticated.userDetails.UserDetailsApi
 import com.wire.kalium.network.api.model.ContactStatusDTO
+import com.wire.kalium.network.api.model.UserProfileDTO
 import com.wire.kalium.network.utils.NetworkResponse
+import com.wire.kalium.persistence.dao.AppDAO
 import com.wire.kalium.persistence.dao.ConnectionEntity
+import com.wire.kalium.persistence.dao.ConversationIDEntity
 import com.wire.kalium.persistence.dao.PartialUserEntity
+import com.wire.kalium.persistence.dao.SearchDAO
 import com.wire.kalium.persistence.dao.UserDAO
 import com.wire.kalium.persistence.dao.UserDetailsEntity
 import com.wire.kalium.persistence.dao.UserIDEntity
@@ -61,11 +63,10 @@ import dev.mokkery.answering.sequentiallyReturns
 import dev.mokkery.answering.throws
 import dev.mokkery.everySuspend
 import dev.mokkery.matcher.any
+import dev.mokkery.matcher.matches
 import dev.mokkery.mock
 import dev.mokkery.verify.VerifyMode
 import dev.mokkery.verifySuspend
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.test.Test
@@ -162,9 +163,9 @@ class SearchUserRepositoryTest {
     }
 
     @Test
-    fun givenContactSearchApiFailure_whenSearchPublicContact_resultIsFailure() = runTest {
+    fun givenContactSearchApiFailure_whenSearchPublicContact_thenResultIsFailureAndUserDetailsApiIsNotInvoked() = runTest {
         // given
-        val (_, searchUserRepository) = Arrangement()
+        val (arrangement, searchUserRepository) = Arrangement()
             .arrange {
                 withSearchResult(Either.Left(TestNetworkResponseError.noNetworkConnection()))
                 withTeamId(Either.Right(TestUser.SELF.teamId))
@@ -175,47 +176,18 @@ class SearchUserRepositoryTest {
 
         // then
         assertIs<Either.Left<NetworkFailure>>(actual)
-    }
-
-    @Test
-    fun givenContactSearchApiFailure_whenSearchPublicContact_thenOnlyContactSearchApiISInvoked() = runTest {
-        // given
-        val (arrangement, searchUserRepository) = Arrangement()
-            .arrange {
-                withTeamId(Either.Right(TestUser.SELF.teamId))
-                withSearchResult(Either.Left(TestNetworkResponseError.noNetworkConnection()))
-            }
-
-        // when
-        searchUserRepository.searchUserRemoteDirectory(TEST_QUERY, TEST_DOMAIN, null, SearchUsersOptions.Default)
-
-        // then
         verifySuspend(VerifyMode.exactly(1)) {
             arrangement.userSearchApiWrapper.search(any(), any(), any(), any(), any())
         }
-    }
-
-    @Test
-    fun givenContactSearchApiFailure_whenSearchPublicContact_thenUserDetailsApiAndPublicUserMapperIsNotInvoked() = runTest {
-        // given
-        val (arrangement, searchUserRepository) = Arrangement()
-            .arrange {
-                withSearchResult(Either.Left(TestNetworkResponseError.noNetworkConnection()))
-                withTeamId(Either.Right(TestUser.SELF.teamId))
-            }
-
-        // when
-        searchUserRepository.searchUserRemoteDirectory(TEST_QUERY, TEST_DOMAIN, null, SearchUsersOptions.Default)
-        // then
-        verifySuspend(VerifyMode.exactly(0)) {
+        verifySuspend(VerifyMode.not) {
             arrangement.userDetailsApi.getMultipleUsers(any())
         }
     }
 
     @Test
-    fun givenContactSearchApiSuccessButuserDetailsApiFailure_whenSearchPublicContact_resultIsFailure() = runTest {
+    fun givenContactSearchApiSuccessButUserDetailsApiFailure_whenSearchPublicContact_thenResultIsFailureAndBothApisAreInvoked() = runTest {
         // given
-        val (_, searchUserRepository) = Arrangement()
+        val (arrangement, searchUserRepository) = Arrangement()
             .arrange {
                 withTeamId(Either.Right(TestUser.SELF.teamId))
                 withSearchResult(Either.Right(CONTACT_SEARCH_RESPONSE))
@@ -227,150 +199,53 @@ class SearchUserRepositoryTest {
 
         // then
         assertIs<Either.Left<NetworkFailure>>(actual)
-    }
-
-    @Test
-    fun givenContactSearchApiSuccessButUserDetailsApiFailure_whenSearchPublicContact_ThenContactSearchApiAndUserDetailsApiIsInvoked() =
-        runTest {
-            // given
-            val (arrangement, searchUserRepository) = Arrangement()
-                .arrange {
-                    withSearchResult(Either.Right(CONTACT_SEARCH_RESPONSE))
-                    withGetMultipleUsersResult(TestNetworkResponseError.genericResponseError())
-                    withTeamId(Either.Right(TestUser.SELF.teamId))
-                }
-
-            // when
-            searchUserRepository.searchUserRemoteDirectory(TEST_QUERY, TEST_DOMAIN, null, SearchUsersOptions.Default)
-
-            // then
-            verifySuspend(VerifyMode.exactly(1)) {
-                arrangement.userSearchApiWrapper.search(any(), any(), any(), any(), any())
-            }
-
-            verifySuspend(VerifyMode.exactly(1)) {
-                arrangement.userDetailsApi.getMultipleUsers(any())
-            }
+        verifySuspend(VerifyMode.exactly(1)) {
+            arrangement.userSearchApiWrapper.search(any(), any(), any(), any(), any())
         }
-
-    @Test
-    fun givenContactSearchApiAndUserDetailsApiAndPublicUserApiReturnSuccess_WhenSearchPublicContact_ThenResultIsSuccess() = runTest {
-        // given
-        val (_, searchUserRepository) = Arrangement()
-            .arrange {
-                withSearchResult(Either.Right(CONTACT_SEARCH_RESPONSE))
-                withGetMultipleUsersResult(NetworkResponse.Success(USER_RESPONSE, mapOf(), 200))
-                withObserveUserDetailsByQualifiedIdResult(flowOf(TestUser.DETAILS_ENTITY))
-                withTeamId(Either.Right(TestUser.SELF.teamId))
-            }
-
-        // when
-        val actual = searchUserRepository.searchUserRemoteDirectory(TEST_QUERY, TEST_DOMAIN, null, SearchUsersOptions.Default)
-
-        // then
-        assertIs<Either.Right<UserSearchResult>>(actual)
-    }
-
-    @Test
-    fun givenRemoteUserWithSentConnectionRequest_whenSearchingPublicContacts_thenSentStateIsPreserved() = runTest {
-        val remoteUser = USER_PROFILE_DTO.copy(teamId = "otherTeamId")
-        val localUser = TestUser.DETAILS_ENTITY.copy(
-            team = "otherTeamId",
-            connectionStatus = ConnectionEntity.State.SENT
-        )
-        val (_, searchUserRepository) = Arrangement()
-            .arrange {
-                withTeamId(Either.Right(TestUser.SELF.teamId))
-                withSearchResult(Either.Right(CONTACT_SEARCH_RESPONSE))
-                withGetMultipleUsersResult(
-                    NetworkResponse.Success(ListUsersDTO(emptyList(), listOf(remoteUser)), mapOf(), 200)
-                )
-                withGetUsersDetailsByQualifiedIdListResult(listOf(localUser))
-            }
-
-        searchUserRepository.searchUserRemoteDirectory(
-            TEST_QUERY,
-            TEST_DOMAIN,
-            null,
-            SearchUsersOptions.Default
-        ).shouldSucceed { result ->
-            assertEquals(ConnectionState.SENT, result.result.single().connectionStatus)
+        verifySuspend(VerifyMode.exactly(1)) {
+            arrangement.userDetailsApi.getMultipleUsers(any())
         }
     }
 
     @Test
-    fun givenRemoteUserWithPendingConnectionRequest_whenSearchingPublicContacts_thenPendingStateIsPreserved() = runTest {
-        val remoteUser = USER_PROFILE_DTO.copy(teamId = "otherTeamId")
-        val localUser = TestUser.DETAILS_ENTITY.copy(
-            team = "otherTeamId",
-            connectionStatus = ConnectionEntity.State.PENDING
-        )
-        val (_, searchUserRepository) = Arrangement()
-            .arrange {
-                withTeamId(Either.Right(TestUser.SELF.teamId))
-                withSearchResult(Either.Right(CONTACT_SEARCH_RESPONSE))
-                withGetMultipleUsersResult(
-                    NetworkResponse.Success(ListUsersDTO(emptyList(), listOf(remoteUser)), mapOf(), 200)
-                )
+    fun givenRemoteUserWithSentOrPendingConnectionRequest_whenSearchingPublicContacts_thenStateIsPreserved() = runTest {
+        listOf(
+            ConnectionEntity.State.SENT to ConnectionState.SENT,
+            ConnectionEntity.State.PENDING to ConnectionState.PENDING
+        ).forEach { (storedStatus, expected) ->
+            val localUser = TestUser.DETAILS_ENTITY.copy(team = "otherTeamId", connectionStatus = storedStatus)
+            assertConnectionStatusAfterSearch(expected, remoteUser = USER_PROFILE_DTO.copy(teamId = "otherTeamId")) {
                 withGetUsersDetailsByQualifiedIdListResult(listOf(localUser))
             }
-
-        searchUserRepository.searchUserRemoteDirectory(
-            TEST_QUERY,
-            TEST_DOMAIN,
-            null,
-            SearchUsersOptions.Default
-        ).shouldSucceed { result ->
-            assertEquals(ConnectionState.PENDING, result.result.single().connectionStatus)
         }
     }
 
     @Test
     fun givenRemoteUserWithoutLocalRecord_whenSearchingPublicContacts_thenUserRemainsNotConnected() = runTest {
-        val remoteUser = USER_PROFILE_DTO.copy(teamId = "otherTeamId")
-        val (_, searchUserRepository) = Arrangement()
-            .arrange {
-                withTeamId(Either.Right(TestUser.SELF.teamId))
-                withSearchResult(Either.Right(CONTACT_SEARCH_RESPONSE))
-                withGetMultipleUsersResult(
-                    NetworkResponse.Success(ListUsersDTO(emptyList(), listOf(remoteUser)), mapOf(), 200)
-                )
-                withGetUsersDetailsByQualifiedIdListResult(emptyList())
-            }
-
-        searchUserRepository.searchUserRemoteDirectory(
-            TEST_QUERY,
-            TEST_DOMAIN,
-            null,
-            SearchUsersOptions.Default
-        ).shouldSucceed { result ->
-            assertEquals(ConnectionState.NOT_CONNECTED, result.result.single().connectionStatus)
+        assertConnectionStatusAfterSearch(ConnectionState.NOT_CONNECTED, remoteUser = USER_PROFILE_DTO.copy(teamId = "otherTeamId")) {
+            withGetUsersDetailsByQualifiedIdListResult(emptyList())
         }
     }
 
     @Test
     fun givenRemoteTeamMemberWithoutLocalRecord_whenSearchingPublicContacts_thenUserRemainsAccepted() = runTest {
-        val (_, searchUserRepository) = Arrangement()
-            .arrange {
-                withTeamId(Either.Right(TestUser.SELF.teamId))
-                withSearchResult(Either.Right(CONTACT_SEARCH_RESPONSE))
-                withGetMultipleUsersResult(NetworkResponse.Success(USER_RESPONSE, mapOf(), 200))
-                withGetUsersDetailsByQualifiedIdListResult(emptyList())
-            }
-
-        searchUserRepository.searchUserRemoteDirectory(
-            TEST_QUERY,
-            TEST_DOMAIN,
-            null,
-            SearchUsersOptions.Default
-        ).shouldSucceed { result ->
-            assertEquals(ConnectionState.ACCEPTED, result.result.single().connectionStatus)
+        assertConnectionStatusAfterSearch(ConnectionState.ACCEPTED, remoteUser = USER_PROFILE_DTO) {
+            withGetUsersDetailsByQualifiedIdListResult(emptyList())
         }
     }
 
     @Test
     fun givenLocalConnectionLookupFails_whenSearchingPublicContacts_thenRemoteResultsAreStillReturned() = runTest {
-        val remoteUser = USER_PROFILE_DTO.copy(teamId = "otherTeamId")
+        assertConnectionStatusAfterSearch(ConnectionState.NOT_CONNECTED, remoteUser = USER_PROFILE_DTO.copy(teamId = "otherTeamId")) {
+            withGetUsersDetailsByQualifiedIdListFailure(IllegalStateException("database failure"))
+        }
+    }
+
+    private suspend fun assertConnectionStatusAfterSearch(
+        expected: ConnectionState,
+        remoteUser: UserProfileDTO,
+        stubLocalUsers: Arrangement.() -> Unit
+    ) {
         val (_, searchUserRepository) = Arrangement()
             .arrange {
                 withTeamId(Either.Right(TestUser.SELF.teamId))
@@ -378,7 +253,7 @@ class SearchUserRepositoryTest {
                 withGetMultipleUsersResult(
                     NetworkResponse.Success(ListUsersDTO(emptyList(), listOf(remoteUser)), mapOf(), 200)
                 )
-                withGetUsersDetailsByQualifiedIdListFailure(IllegalStateException("database failure"))
+                stubLocalUsers()
             }
 
         searchUserRepository.searchUserRemoteDirectory(
@@ -387,7 +262,7 @@ class SearchUserRepositoryTest {
             null,
             SearchUsersOptions.Default
         ).shouldSucceed { result ->
-            assertEquals(ConnectionState.NOT_CONNECTED, result.result.single().connectionStatus)
+            assertEquals(expected, result.result.single().connectionStatus)
         }
     }
 
@@ -459,7 +334,6 @@ class SearchUserRepositoryTest {
                     withTeamId(Either.Right(TestUser.SELF.teamId))
                     withSearchResult(Either.Right(CONTACT_SEARCH_RESPONSE))
                     withGetMultipleUsersResult(NetworkResponse.Success(USER_RESPONSE.copy(usersFound = emptyList()), mapOf(), 200))
-                    withObserveUserDetailsByQualifiedIdResult(flowOf(TestUser.DETAILS_ENTITY))
                 }
 
             val expectedResult = UserSearchResult(
@@ -535,7 +409,6 @@ class SearchUserRepositoryTest {
                 withTeamId(Either.Right(selfUser.teamId))
                 withSearchResult(Either.Right(userSearchResponse))
                 withGetMultipleUsersResult(NetworkResponse.Success(userListResponse, mapOf(), 200))
-                withUpsertUsersSuccess()
             }
 
         // when
@@ -553,38 +426,15 @@ class SearchUserRepositoryTest {
     @Test
     fun givenNotExcludedConversation_whenCallingGetKnownContacts_thenTheCorrectDAOFunctionIsCalled() = runTest {
         // given
-        val searchResult = listOf(
-            UserSearchEntity(
-                id = UserIDEntity("id", "domain"),
-                name = "name",
-                completeAssetId = null,
-                previewAssetId = null,
-                connectionStatus = ConnectionEntity.State.ACCEPTED,
-                type = UserTypeEntity.STANDARD,
-                handle = "handle"
-            )
-        )
-
-        val expected = searchResult.map {
-            UserSearchDetails(
-                id = it.id.toModel(),
-                name = it.name,
-                completeAssetId = it.completeAssetId?.toModel(),
-                previewAssetId = it.previewAssetId?.toModel(),
-                type = UserTypeInfo.Regular(UserType.INTERNAL),
-                connectionStatus = ConnectionState.ACCEPTED,
-                handle = "handle"
-            )
-        }
         val (arrangement, searchUserRepository) = Arrangement()
             .arrange {
                 withTeamId(Either.Left(StorageFailure.DataNotFound))
-                withGetKnownContacts(searchResult)
+                withGetKnownContacts(LOCAL_SEARCH_RESULT)
             }
 
         // when
         searchUserRepository.getKnownContacts(SearchUsersOptions.Default).shouldSucceed {
-            assertEquals(expected, it)
+            assertEquals(EXPECTED_LOCAL_SEARCH_RESULT, it)
         }
 
         // then
@@ -598,41 +448,17 @@ class SearchUserRepositoryTest {
     fun givenExcludedConversationAndRestrictedSearch_whenCallingGetKnownContacts_thenTheCorrectDAOFunctionIsCalled() = runTest {
         // given
         val conversationId = ConversationId("conversationId", "domain")
-        val searchResult = listOf(
-            UserSearchEntity(
-                id = UserIDEntity("id", "domain"),
-                name = "name",
-                completeAssetId = null,
-                previewAssetId = null,
-                connectionStatus = ConnectionEntity.State.ACCEPTED,
-                type = UserTypeEntity.STANDARD,
-                handle = "handle"
-            )
-        )
-
-        val expected = searchResult.map {
-            UserSearchDetails(
-                id = it.id.toModel(),
-                name = it.name,
-                completeAssetId = it.completeAssetId?.toModel(),
-                previewAssetId = it.previewAssetId?.toModel(),
-                type = UserTypeInfo.Regular(UserType.INTERNAL),
-                connectionStatus = ConnectionState.ACCEPTED,
-                handle = "handle"
-            )
-        }
-
         val (arrangement, searchUserRepository) = Arrangement()
             .arrange {
                 withTeamId(Either.Right(TestUser.SELF.teamId))
-                withGetKnownContacts(result = searchResult, excludeConversationId = { it == conversationId.toDao() })
+                withGetKnownContacts(result = LOCAL_SEARCH_RESULT, excludeConversationId = { it == conversationId.toDao() })
             }
 
         // when
         searchUserRepository.getKnownContacts(
             SearchUsersOptions(conversationMembersExcluded = conversationId, onlySelfTeamAndDomain = true)
         ).shouldSucceed {
-            assertEquals(expected, it)
+            assertEquals(EXPECTED_LOCAL_SEARCH_RESULT, it)
         }
 
         // then
@@ -649,38 +475,15 @@ class SearchUserRepositoryTest {
     @Test
     fun givenNotExcludedConversation_whenCallingSearchLocalByName_thenTheCorrectDAOFunctionIsCalled() = runTest {
         // given
-        val searchResult = listOf(
-            UserSearchEntity(
-                id = UserIDEntity("id", "domain"),
-                name = "name",
-                completeAssetId = null,
-                previewAssetId = null,
-                connectionStatus = ConnectionEntity.State.ACCEPTED,
-                type = UserTypeEntity.STANDARD,
-                handle = "handle"
-            )
-        )
-
-        val expected = searchResult.map {
-            UserSearchDetails(
-                id = it.id.toModel(),
-                name = it.name,
-                completeAssetId = it.completeAssetId?.toModel(),
-                previewAssetId = it.previewAssetId?.toModel(),
-                type = UserTypeInfo.Regular(UserType.INTERNAL),
-                connectionStatus = ConnectionState.ACCEPTED,
-                handle = "handle"
-            )
-        }
         val (arrangement, searchUserRepository) = Arrangement()
             .arrange {
                 withTeamId(Either.Left(StorageFailure.DataNotFound))
-                withSearchByName(searchResult)
+                withSearchByName(LOCAL_SEARCH_RESULT)
             }
 
         // when
         searchUserRepository.searchLocalByName("name", SearchUsersOptions.Default).shouldSucceed {
-            assertEquals(expected, it)
+            assertEquals(EXPECTED_LOCAL_SEARCH_RESULT, it)
         }
 
         // then
@@ -694,34 +497,10 @@ class SearchUserRepositoryTest {
     fun givenExcludedConversationAndRestrictedSearch_whenCallingSearchLocalByName_thenTheCorrectDAOFunctionIsCalled() = runTest {
         // given
         val conversationId = ConversationId("conversationId", "domain")
-        val searchResult = listOf(
-            UserSearchEntity(
-                id = UserIDEntity("id", "domain"),
-                name = "name",
-                completeAssetId = null,
-                previewAssetId = null,
-                connectionStatus = ConnectionEntity.State.ACCEPTED,
-                type = UserTypeEntity.STANDARD,
-                handle = "handle"
-            )
-        )
-
-        val expected = searchResult.map {
-            UserSearchDetails(
-                id = it.id.toModel(),
-                name = it.name,
-                completeAssetId = it.completeAssetId?.toModel(),
-                previewAssetId = it.previewAssetId?.toModel(),
-                type = UserTypeInfo.Regular(UserType.INTERNAL),
-                connectionStatus = ConnectionState.ACCEPTED,
-                handle = "handle"
-            )
-        }
-
         val (arrangement, searchUserRepository) = Arrangement()
             .arrange {
                 withTeamId(Either.Right(TestUser.SELF.teamId))
-                withSearchByName(result = searchResult, excludeConversationId = { it == conversationId.toDao() })
+                withSearchByName(result = LOCAL_SEARCH_RESULT, excludeConversationId = { it == conversationId.toDao() })
             }
 
         // when
@@ -729,7 +508,7 @@ class SearchUserRepositoryTest {
             "name",
             SearchUsersOptions(conversationMembersExcluded = conversationId, onlySelfTeamAndDomain = true)
         ).shouldSucceed {
-            assertEquals(expected, it)
+            assertEquals(EXPECTED_LOCAL_SEARCH_RESULT, it)
         }
 
         // then
@@ -798,8 +577,9 @@ class SearchUserRepositoryTest {
     }
 
     internal class Arrangement :
-        SelfTeamIdProviderArrangement by SelfTeamIdProviderArrangementImpl(),
-        SearchDAOArrangement by SearchDAOArrangementImpl() {
+        SelfTeamIdProviderArrangement by SelfTeamIdProviderArrangementImpl() {
+        internal val searchDAO: SearchDAO = mock<SearchDAO>(mode = MockMode.autoUnit)
+        internal val appDAO: AppDAO = mock<AppDAO>(mode = MockMode.autoUnit)
         internal val userDetailsApi: UserDetailsApi = mock<UserDetailsApi>(mode = MockMode.autoUnit)
         internal val userSearchApiWrapper: UserSearchApiWrapper = mock<UserSearchApiWrapper>(mode = MockMode.autoUnit)
         internal val userDAO: UserDAO = mock<UserDAO>(mode = MockMode.autoUnit)
@@ -818,6 +598,33 @@ class SearchUserRepositoryTest {
 
         inline fun arrange(block: Arrangement.() -> Unit = { }) = apply(block).run {
             this to searchUserRepository
+        }
+
+        fun withGetKnownContacts(
+            result: List<UserSearchEntity>,
+            excludeConversationId: (ConversationIDEntity?) -> Boolean = { true },
+        ) = apply {
+            everySuspend {
+                searchDAO.getKnownContacts(matches { excludeConversationId(it) }, any(), any())
+            }.returns(result)
+        }
+
+        fun withSearchByName(
+            result: List<UserSearchEntity>,
+            excludeConversationId: (ConversationIDEntity?) -> Boolean = { true },
+        ) = apply {
+            everySuspend {
+                searchDAO.searchByName(any(), matches { excludeConversationId(it) }, any(), any())
+            }.returns(result)
+        }
+
+        fun withSearchByHandle(
+            result: List<UserSearchEntity>,
+            excludeConversationId: (ConversationIDEntity?) -> Boolean = { true },
+        ) = apply {
+            everySuspend {
+                searchDAO.searchByHandle(any(), matches { excludeConversationId(it) }, any(), any())
+            }.returns(result)
         }
 
         fun withSearchResult(result: Either<NetworkFailure, UserSearchResponse>) = apply {
@@ -842,18 +649,6 @@ class SearchUserRepositoryTest {
             everySuspend {
                 userDAO.getUsersDetailsByQualifiedIDList(any())
             }.throws(exception)
-        }
-
-        fun withObserveUserDetailsByQualifiedIdResult(result: Flow<UserDetailsEntity?>) = apply {
-            everySuspend {
-                userDAO.observeUserDetailsByQualifiedID(any())
-            }.returns(result)
-        }
-
-        fun withUpsertUsersSuccess() = apply {
-            everySuspend {
-                userDAO.upsertUsers(any())
-            }.returns(Unit)
         }
     }
 
@@ -894,6 +689,30 @@ class SearchUserRepositoryTest {
         )
 
         val USER_RESPONSE = ListUsersDTO(usersFailed = emptyList(), usersFound = listOf(USER_PROFILE_DTO))
+
+        val LOCAL_SEARCH_RESULT = listOf(
+            UserSearchEntity(
+                id = UserIDEntity("id", "domain"),
+                name = "name",
+                completeAssetId = null,
+                previewAssetId = null,
+                connectionStatus = ConnectionEntity.State.ACCEPTED,
+                type = UserTypeEntity.STANDARD,
+                handle = "handle"
+            )
+        )
+
+        val EXPECTED_LOCAL_SEARCH_RESULT = LOCAL_SEARCH_RESULT.map {
+            UserSearchDetails(
+                id = it.id.toModel(),
+                name = it.name,
+                completeAssetId = it.completeAssetId?.toModel(),
+                previewAssetId = it.previewAssetId?.toModel(),
+                type = UserTypeInfo.Regular(UserType.INTERNAL),
+                connectionStatus = ConnectionState.ACCEPTED,
+                handle = "handle"
+            )
+        }
     }
 
 }

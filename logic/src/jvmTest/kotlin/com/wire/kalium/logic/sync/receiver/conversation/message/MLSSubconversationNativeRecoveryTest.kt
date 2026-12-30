@@ -73,6 +73,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -133,8 +134,64 @@ class MLSSubconversationNativeRecoveryTest {
     }
 
     @Test
-    fun committedLeaveWithoutSqlAcknowledgementIsRetiredByNextOwner() = runTest(TestKaliumDispatcher.default) {
-        val root = Files.createTempDirectory("kalium-leave-retirement")
+    fun committedLeaveWithoutSqlAcknowledgementIsRetiredByNextOwner() = runLeaveTest {
+        native.client.transaction("committed-leave") { context ->
+            assertIs<Either.Right<*>>(leave(context, PARENT_ID, SUBCONVERSATION_ID))
+        }
+        assertFalse(native.client.transaction("check-left") { it.conversationExists(SUBGROUP_ID.value) })
+        assertNull(subgroups.getSubconversationInfo(PARENT_ID, SUBCONVERSATION_ID))
+        // Interrupt the protocol after native commit by omitting the caller's SQL acknowledgement.
+        val restartedQueue = PendingSubconversationProposalsImpl(database.builder.pendingSubconversationProposalDAO)
+        assertEquals(originalToken, restartedQueue.current(SUBGROUP_ID)?.token)
+        val provider = mock<CryptoTransactionProvider>()
+        everySuspend { provider.transaction<Unit>(any(), any()) } calls {
+            @Suppress("UNCHECKED_CAST")
+            val callback = it.args[1] as suspend (CryptoTransactionContext) -> Either<CoreFailure, Unit>
+            native.client.transaction("resume-proposal") { context -> callback(NativeTransactionContext(context)) }
+        }
+        val mls = mock<MLSConversationRepository>()
+        everySuspend { mls.observeProposalTimers() } returns emptyFlow()
+        var commitsToMissingGroup = 0
+        everySuspend { mls.commitPendingProposals(any(), any()) } calls {
+            commitsToMissingGroup++
+            commitPendingMLSProposals(it.args[0] as MlsCoreCryptoContext, it.args[1] as GroupID, database.builder.conversationDAO)
+        }
+        val sync = InMemoryIncrementalSyncRepository()
+        PendingProposalSchedulerImpl(
+            sync, lazy { mls }, lazy { subgroups }, provider, restartedQueue,
+            TestKaliumDispatcher, scope.backgroundScope.coroutineContext,
+        )
+        sync.updateIncrementalSyncState(IncrementalSyncStatus.Live)
+        // CoreCrypto runs on native threads; virtual time must not outrun its transaction.
+        val retired = withContext(Dispatchers.Default) {
+            withTimeoutOrNull(12.seconds) {
+                while (restartedQueue.current(SUBGROUP_ID) != null) delay(100)
+                true
+            }
+        }
+        assertNotNull(retired, "A committed leave must not leave a proposal retrying a permanently absent native group")
+        assertEquals(0, commitsToMissingGroup)
+        sync.updateIncrementalSyncState(IncrementalSyncStatus.Pending)
+    }
+
+    @Test
+    fun failedOuterLeaveTransactionPreservesNativeGroupAndDurableIntent() = runLeaveTest {
+        assertFailsWith<IllegalStateException> {
+            native.client.transaction("rolled-back-leave") { context ->
+                assertIs<Either.Right<*>>(leave(context, PARENT_ID, SUBCONVERSATION_ID))
+                error("Abort after wipe, before native commit")
+            }
+        }
+
+        assertTrue(native.client.transaction("check-rollback") { it.conversationExists(SUBGROUP_ID.value) })
+        val persisted = PendingSubconversationProposalsImpl(database.builder.pendingSubconversationProposalDAO).current(SUBGROUP_ID)
+        assertNotNull(persisted)
+        assertEquals(originalToken, persisted.token)
+        assertTrue(persisted.leaveRequested)
+    }
+
+    private fun runLeaveTest(test: suspend LeaveFixture.() -> Unit) = runTest(TestKaliumDispatcher.default) {
+        val root = Files.createTempDirectory("kalium-leave")
         val database = TestUserDatabase(TestUser.SELF.id.toDao(), TestKaliumDispatcher.default)
         val native = createNativeClient(root.resolve("native"), RECEIVER_CLIENT, this)
         try {
@@ -151,83 +208,7 @@ class MLSSubconversationNativeRecoveryTest {
             subgroups.insertSubconversation(PARENT_ID, SUBCONVERSATION_ID, SUBGROUP_ID)
             queue.schedule(SUBGROUP_ID, Instant.DISTANT_PAST)
             val originalToken = queue.current(SUBGROUP_ID)!!.token
-            native.client.transaction("committed-leave") { context ->
-                assertIs<Either.Right<*>>(leave(context, PARENT_ID, SUBCONVERSATION_ID))
-            }
-            assertFalse(native.client.transaction("check-left") { it.conversationExists(SUBGROUP_ID.value) })
-            assertNull(subgroups.getSubconversationInfo(PARENT_ID, SUBCONVERSATION_ID))
-            // Interrupt the protocol after native commit by omitting the caller's SQL acknowledgement.
-            val restartedQueue = PendingSubconversationProposalsImpl(database.builder.pendingSubconversationProposalDAO)
-            assertEquals(originalToken, restartedQueue.current(SUBGROUP_ID)?.token)
-            val provider = mock<CryptoTransactionProvider>()
-            everySuspend { provider.transaction<Unit>(any(), any()) } calls {
-                @Suppress("UNCHECKED_CAST")
-                val callback = it.args[1] as suspend (CryptoTransactionContext) -> Either<CoreFailure, Unit>
-                native.client.transaction("resume-proposal") { context -> callback(NativeTransactionContext(context)) }
-            }
-            val mls = mock<MLSConversationRepository>()
-            everySuspend { mls.observeProposalTimers() } returns emptyFlow()
-            var commitsToMissingGroup = 0
-            everySuspend { mls.commitPendingProposals(any(), any()) } calls {
-                commitsToMissingGroup++
-                commitPendingMLSProposals(it.args[0] as MlsCoreCryptoContext, it.args[1] as GroupID, database.builder.conversationDAO)
-            }
-            val sync = InMemoryIncrementalSyncRepository()
-            PendingProposalSchedulerImpl(
-                sync, lazy { mls }, lazy { subgroups }, provider, restartedQueue,
-                TestKaliumDispatcher, backgroundScope.coroutineContext,
-            )
-            sync.updateIncrementalSyncState(IncrementalSyncStatus.Live)
-            // CoreCrypto runs on native threads; virtual time must not outrun its transaction.
-            val retired = withContext(Dispatchers.Default) {
-                withTimeoutOrNull(12.seconds) {
-                    while (restartedQueue.current(SUBGROUP_ID) != null) delay(100)
-                    true
-                }
-            }
-            assertNotNull(retired, "A committed leave must not leave a proposal retrying a permanently absent native group")
-            assertEquals(0, commitsToMissingGroup)
-            sync.updateIncrementalSyncState(IncrementalSyncStatus.Pending)
-        } finally {
-            native.close()
-            database.builder.close()
-            database.delete()
-            root.toFile().deleteRecursively()
-        }
-    }
-
-    @Test
-    fun failedOuterLeaveTransactionPreservesNativeGroupAndDurableIntent() = runTest(TestKaliumDispatcher.default) {
-        val root = Files.createTempDirectory("kalium-leave-rollback")
-        val database = TestUserDatabase(TestUser.SELF.id.toDao(), TestKaliumDispatcher.default)
-        val native = createNativeClient(root.resolve("native"), RECEIVER_CLIENT, this)
-        try {
-            val queue = PendingSubconversationProposalsImpl(database.builder.pendingSubconversationProposalDAO)
-            val api = mock<ConversationApi>()
-            val subgroups = SubconversationRepositoryImpl(api, database.builder.subconversationDAO)
-            val clientId = mock<CurrentClientIdProvider>()
-            everySuspend { clientId.invoke() } returns Either.Right(ClientId("123456abcdef"))
-            everySuspend { api.leaveSubconversation(any(), any()) } returns NetworkResponse.Success(Unit, emptyMap(), 200)
-            val leave = LeaveSubconversationUseCaseImpl(api, subgroups, TestUser.SELF.id, clientId, queue)
-            native.client.transaction("create-before-rollback") {
-                it.createConversation(SUBGROUP_ID.value, EXTERNAL_SENDER_KEY)
-            }
-            subgroups.insertSubconversation(PARENT_ID, SUBCONVERSATION_ID, SUBGROUP_ID)
-            queue.schedule(SUBGROUP_ID, Instant.DISTANT_PAST)
-            val originalToken = queue.current(SUBGROUP_ID)!!.token
-
-            assertFailsWith<IllegalStateException> {
-                native.client.transaction("rolled-back-leave") { context ->
-                    assertIs<Either.Right<*>>(leave(context, PARENT_ID, SUBCONVERSATION_ID))
-                    error("Abort after wipe, before native commit")
-                }
-            }
-
-            assertTrue(native.client.transaction("check-rollback") { it.conversationExists(SUBGROUP_ID.value) })
-            val persisted = PendingSubconversationProposalsImpl(database.builder.pendingSubconversationProposalDAO).current(SUBGROUP_ID)
-            assertNotNull(persisted)
-            assertEquals(originalToken, persisted.token)
-            assertTrue(persisted.leaveRequested)
+            LeaveFixture(this, database, native, subgroups, leave, originalToken).test()
         } finally {
             native.close()
             database.builder.close()
@@ -300,6 +281,16 @@ class MLSSubconversationNativeRecoveryTest {
             central.close()
         }
     }
+
+    /** A native subgroup and its mapping, with a proposal scheduled for it as [originalToken]. */
+    private class LeaveFixture(
+        val scope: TestScope,
+        val database: TestUserDatabase,
+        val native: NativeClient,
+        val subgroups: SubconversationRepositoryImpl,
+        val leave: LeaveSubconversationUseCaseImpl,
+        val originalToken: String,
+    )
 
     private class NativeTransactionContext(
         override val mls: MlsCoreCryptoContext,

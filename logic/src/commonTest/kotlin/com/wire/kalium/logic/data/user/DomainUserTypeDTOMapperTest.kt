@@ -22,6 +22,7 @@ import com.wire.kalium.logic.data.user.type.DomainUserTypeMapper
 import com.wire.kalium.logic.data.user.type.DomainUserTypeMapperImpl
 import com.wire.kalium.logic.data.user.type.UserType
 import com.wire.kalium.logic.data.user.type.UserTypeInfo
+import com.wire.kalium.persistence.dao.UserTypeEntity
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -30,63 +31,20 @@ class DomainUserTypeDTOMapperTest {
     private val domainUserTypeMapper: DomainUserTypeMapper = DomainUserTypeMapperImpl()
 
     @Test
-    fun givenStandardUserTypeEntity_whenMapping_thenReturnsRegularInternal() {
-        val result = domainUserTypeMapper.fromUserTypeEntity(com.wire.kalium.persistence.dao.UserTypeEntity.STANDARD)
-        assertEquals(UserTypeInfo.Regular(UserType.INTERNAL), result)
-    }
-
-    @Test
-    fun givenExternalUserTypeEntity_whenMapping_thenReturnsRegularExternal() {
-        val result = domainUserTypeMapper.fromUserTypeEntity(com.wire.kalium.persistence.dao.UserTypeEntity.EXTERNAL)
-        assertEquals(UserTypeInfo.Regular(UserType.EXTERNAL), result)
-    }
-
-    @Test
-    fun givenFederatedUserTypeEntity_whenMapping_thenReturnsRegularFederated() {
-        val result = domainUserTypeMapper.fromUserTypeEntity(com.wire.kalium.persistence.dao.UserTypeEntity.FEDERATED)
-        assertEquals(UserTypeInfo.Regular(UserType.FEDERATED), result)
-    }
-
-    @Test
-    fun givenGuestUserTypeEntity_whenMapping_thenReturnsRegularGuest() {
-        val result = domainUserTypeMapper.fromUserTypeEntity(com.wire.kalium.persistence.dao.UserTypeEntity.GUEST)
-        assertEquals(UserTypeInfo.Regular(UserType.GUEST), result)
-    }
-
-    @Test
-    fun givenNoneUserTypeEntity_whenMapping_thenReturnsRegularNone() {
-        val result = domainUserTypeMapper.fromUserTypeEntity(com.wire.kalium.persistence.dao.UserTypeEntity.NONE)
-        assertEquals(UserTypeInfo.Regular(UserType.NONE), result)
-    }
-
-    @Test
-    fun givenOwnerUserTypeEntity_whenMapping_thenReturnsRegularOwner() {
-        val result = domainUserTypeMapper.fromUserTypeEntity(com.wire.kalium.persistence.dao.UserTypeEntity.OWNER)
-        assertEquals(UserTypeInfo.Regular(UserType.OWNER), result)
-    }
-
-    @Test
-    fun givenAdminUserTypeEntity_whenMapping_thenReturnsRegularAdmin() {
-        val result = domainUserTypeMapper.fromUserTypeEntity(com.wire.kalium.persistence.dao.UserTypeEntity.ADMIN)
-        assertEquals(UserTypeInfo.Regular(UserType.ADMIN), result)
-    }
-
-    @Test
-    fun givenServiceUserTypeEntity_whenMapping_thenReturnsBot() {
-        val result = domainUserTypeMapper.fromUserTypeEntity(com.wire.kalium.persistence.dao.UserTypeEntity.SERVICE)
-        assertEquals(UserTypeInfo.Bot, result)
-    }
-
-    @Test
-    fun givenAppUserTypeEntity_whenMapping_thenReturnsApp() {
-        val result = domainUserTypeMapper.fromUserTypeEntity(com.wire.kalium.persistence.dao.UserTypeEntity.APP)
-        assertEquals(UserTypeInfo.App, result)
-    }
-
-    @Test
-    fun givenNullUserTypeEntity_whenMapping_thenReturnsRegularNone() {
-        val result = domainUserTypeMapper.fromUserTypeEntity(null)
-        assertEquals(UserTypeInfo.Regular(UserType.NONE), result)
+    fun givenUserTypeEntity_whenMapping_thenReturnsTheMatchingUserTypeInfo() {
+        listOf(
+            UserTypeEntity.STANDARD to UserTypeInfo.Regular(UserType.INTERNAL),
+            UserTypeEntity.EXTERNAL to UserTypeInfo.Regular(UserType.EXTERNAL),
+            UserTypeEntity.FEDERATED to UserTypeInfo.Regular(UserType.FEDERATED),
+            UserTypeEntity.GUEST to UserTypeInfo.Regular(UserType.GUEST),
+            UserTypeEntity.NONE to UserTypeInfo.Regular(UserType.NONE),
+            UserTypeEntity.OWNER to UserTypeInfo.Regular(UserType.OWNER),
+            UserTypeEntity.ADMIN to UserTypeInfo.Regular(UserType.ADMIN),
+            UserTypeEntity.SERVICE to UserTypeInfo.Bot,
+            UserTypeEntity.APP to UserTypeInfo.App,
+            null to UserTypeInfo.Regular(UserType.NONE)
+        ).forEach { (entity, expected) ->
+            assertEquals(expected, domainUserTypeMapper.fromUserTypeEntity(entity), "$entity")
+        }
     }
 }
-

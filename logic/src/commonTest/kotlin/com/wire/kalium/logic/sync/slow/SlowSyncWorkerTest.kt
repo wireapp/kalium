@@ -71,40 +71,10 @@ import kotlin.time.Instant
 class SlowSyncWorkerTest {
 
     @Test
-    fun givenSuccess_whenPerformingSlowSync_thenRunAllUseCases() = runTest(TestKaliumDispatcher.default) {
-        val (arrangement, worker) = Arrangement()
-            .withSyncSelfUserSuccess()
-            .withUpdateSupportedProtocolsSuccess()
-            .withSyncFeatureConfigsSuccess()
-            .withSyncConversationsSuccess()
-            .withSyncConnectionsSuccess()
-            .withSyncSelfTeamSuccess()
-            .withSyncContactsSuccess()
-            .withSyncMeetingsSuccess()
-            .withJoinMLSConversationsSuccess()
-            .withResolveOneOnOneConversationsSuccess()
-            .withFetchLegalHoldStatusSuccess()
-            .arrange()
-
-        worker.slowSyncStepsFlow(successfullyMigration).collect()
-
-        assertUseCases(arrangement, SlowSyncStep.entries.toHashSet())
-    }
-
-    @Test
     fun givenMeetingsDisabled_whenPerformingSlowSync_thenDoNotExecuteMeetingsStep() = runTest(TestKaliumDispatcher.default) {
         val (arrangement, worker) = Arrangement()
-            .withSyncSelfUserSuccess()
-            .withUpdateSupportedProtocolsSuccess()
-            .withSyncFeatureConfigsSuccess()
-            .withSyncConversationsSuccess()
-            .withSyncConnectionsSuccess()
-            .withSyncSelfTeamSuccess()
-            .withSyncContactsSuccess()
+            .withAllStepsSucceeding(allowJoinByExternalCommit = false)
             .withSyncMeetingsDisabled()
-            .withJoinMLSConversationsSuccess()
-            .withResolveOneOnOneConversationsSuccess()
-            .withFetchLegalHoldStatusSuccess()
             .arrange()
 
         worker.slowSyncStepsFlow(successfullyMigration).collect()
@@ -113,38 +83,10 @@ class SlowSyncWorkerTest {
     }
 
     @Test
-    fun givenSyncSelfUserFails_whenPerformingSlowSync_thenThrowSyncException() = runTest(TestKaliumDispatcher.default) {
-        val steps = hashSetOf(SlowSyncStep.MIGRATION, SlowSyncStep.SELF_USER)
-        val (arrangement, worker) = Arrangement()
-            .withSyncSelfUserFailure()
-            .arrange()
-
-        assertFailsWith<KaliumSyncException> {
-            worker.slowSyncStepsFlow(successfullyMigration).collect {
-                assertTrue {
-                    it in steps
-                }
-            }
-        }
-
-        assertUseCases(arrangement, steps)
-    }
-
-    @Test
     fun givenSyncUserPropertiesFails_whenPerformingSlowSync_thenContinueWithNextSteps() = runTest(TestKaliumDispatcher.default) {
         val (arrangement, worker) = Arrangement()
-            .withSyncSelfUserSuccess()
+            .withAllStepsSucceeding(allowJoinByExternalCommit = false)
             .withSyncUserPropertiesFailure()
-            .withSyncFeatureConfigsSuccess()
-            .withUpdateSupportedProtocolsSuccess()
-            .withSyncConversationsSuccess()
-            .withSyncConnectionsSuccess()
-            .withSyncSelfTeamSuccess()
-            .withFetchLegalHoldStatusSuccess()
-            .withSyncContactsSuccess()
-            .withSyncMeetingsSuccess()
-            .withJoinMLSConversationsSuccess()
-            .withResolveOneOnOneConversationsSuccess()
             .arrange()
 
         worker.slowSyncStepsFlow(successfullyMigration).collect()
@@ -155,17 +97,7 @@ class SlowSyncWorkerTest {
     @Test
     fun givenAllStepsEnabled_whenPerformingSlowSync_thenStepsAreEmittedInOrder() = runTest(TestKaliumDispatcher.default) {
         val (arrangement, worker) = Arrangement()
-            .withSyncSelfUserSuccess()
-            .withUpdateSupportedProtocolsSuccess()
-            .withSyncFeatureConfigsSuccess()
-            .withSyncConversationsSuccess()
-            .withSyncConnectionsSuccess()
-            .withSyncSelfTeamSuccess()
-            .withFetchLegalHoldStatusSuccess()
-            .withSyncContactsSuccess()
-            .withSyncMeetingsSuccess()
-            .withJoinMLSConversationsSuccess()
-            .withResolveOneOnOneConversationsSuccess()
+            .withAllStepsSucceeding(allowJoinByExternalCommit = false)
             .arrange()
 
         val emittedSteps = mutableListOf<SlowSyncStep>()
@@ -174,315 +106,40 @@ class SlowSyncWorkerTest {
             emittedSteps += it
         }
 
-        assertEquals(
-            listOf(
-                SlowSyncStep.MIGRATION,
-                SlowSyncStep.SELF_USER,
-                SlowSyncStep.USER_PROPERTIES,
-                SlowSyncStep.FEATURE_FLAGS,
-                SlowSyncStep.UPDATE_SUPPORTED_PROTOCOLS,
-                SlowSyncStep.CONVERSATIONS,
-                SlowSyncStep.CONNECTIONS,
-                SlowSyncStep.SELF_TEAM,
-                SlowSyncStep.LEGAL_HOLD,
-                SlowSyncStep.CONTACTS,
-                SlowSyncStep.MEETINGS,
-                SlowSyncStep.JOINING_MLS_CONVERSATIONS,
-                SlowSyncStep.RESOLVE_ONE_ON_ONE_PROTOCOLS,
-                SlowSyncStep.OPTIMIZE_DB
-            ),
-            emittedSteps
-        )
+        assertEquals(stepsInOrder, emittedSteps)
 
         assertUseCases(arrangement, SlowSyncStep.entries.toHashSet())
     }
 
     @Test
-    fun givenSyncFeatureConfigsFails_whenPerformingSlowSync_thenThrowSyncException() = runTest(TestKaliumDispatcher.default) {
-        val steps = hashSetOf(
-            SlowSyncStep.MIGRATION,
-            SlowSyncStep.SELF_USER,
-            SlowSyncStep.USER_PROPERTIES,
-            SlowSyncStep.FEATURE_FLAGS
+    fun givenAStepFails_whenPerformingSlowSync_thenThrowSyncExceptionWithoutRunningLaterSteps() = runTest(TestKaliumDispatcher.default) {
+        val failures = listOf<Pair<SlowSyncStep, Arrangement.() -> Unit>>(
+            SlowSyncStep.SELF_USER to { withSyncSelfUserFailure() },
+            SlowSyncStep.FEATURE_FLAGS to { withSyncFeatureConfigsFailure() },
+            SlowSyncStep.UPDATE_SUPPORTED_PROTOCOLS to { withUpdateSupportedProtocolsFailure() },
+            SlowSyncStep.CONVERSATIONS to { withSyncConversationsFailure() },
+            SlowSyncStep.CONNECTIONS to { withSyncConnectionsFailure() },
+            SlowSyncStep.SELF_TEAM to { withSyncSelfTeamFailure() },
+            SlowSyncStep.LEGAL_HOLD to { withFetchLegalHoldStatusFailure() },
+            SlowSyncStep.CONTACTS to { withSyncContactsFailure() },
+            SlowSyncStep.MEETINGS to { withSyncMeetingsFailure() },
+            SlowSyncStep.JOINING_MLS_CONVERSATIONS to { withJoinMLSConversationsFailure() },
         )
-        val (arrangement, worker) = Arrangement()
-            .withSyncSelfUserSuccess()
-            .withSyncFeatureConfigsFailure()
-            .arrange()
+        for ((failingStep, withFailure) in failures) {
+            val (arrangement, worker) = Arrangement()
+                .withAllStepsSucceeding(allowJoinByExternalCommit = false)
+                .apply(withFailure)
+                .arrange()
+            val emittedSteps = mutableListOf<SlowSyncStep>()
 
-        assertFailsWith<KaliumSyncException> {
-            worker.slowSyncStepsFlow(successfullyMigration).collect {
-                assertTrue {
-                    it in steps
-                }
+            assertFailsWith<KaliumSyncException>("Failing step: $failingStep") {
+                worker.slowSyncStepsFlow(successfullyMigration).collect { emittedSteps += it }
             }
+
+            val expectedSteps = stepsInOrder.takeWhile { it != failingStep } + failingStep
+            assertEquals(expectedSteps, emittedSteps, "Failing step: $failingStep")
+            assertUseCases(arrangement, expectedSteps.toHashSet())
         }
-
-        assertUseCases(arrangement, steps)
-    }
-
-    @Test
-    fun givenUpdateSupportedProtocolsFails_whenPerformingSlowSync_thenThrowSyncException() = runTest(TestKaliumDispatcher.default) {
-        val steps = hashSetOf(
-            SlowSyncStep.MIGRATION,
-            SlowSyncStep.SELF_USER,
-            SlowSyncStep.USER_PROPERTIES,
-            SlowSyncStep.FEATURE_FLAGS,
-            SlowSyncStep.UPDATE_SUPPORTED_PROTOCOLS
-        )
-        val (arrangement, worker) = Arrangement()
-            .withSyncSelfUserSuccess()
-            .withSyncFeatureConfigsSuccess()
-            .withUpdateSupportedProtocolsFailure()
-            .arrange()
-
-        assertFailsWith<KaliumSyncException> {
-            worker.slowSyncStepsFlow(successfullyMigration).collect {
-                assertTrue {
-                    it in steps
-                }
-            }
-        }
-
-        assertUseCases(arrangement, steps)
-    }
-
-    @Test
-    fun givenSyncConversationsFails_whenPerformingSlowSync_thenThrowSyncException() = runTest(TestKaliumDispatcher.default) {
-        val steps = hashSetOf(
-            SlowSyncStep.MIGRATION,
-            SlowSyncStep.SELF_USER,
-            SlowSyncStep.USER_PROPERTIES,
-            SlowSyncStep.UPDATE_SUPPORTED_PROTOCOLS,
-            SlowSyncStep.FEATURE_FLAGS,
-            SlowSyncStep.CONVERSATIONS
-        )
-        val (arrangement, worker) = Arrangement()
-            .withSyncSelfUserSuccess()
-            .withUpdateSupportedProtocolsSuccess()
-            .withSyncFeatureConfigsSuccess()
-            .withSyncConversationsFailure()
-            .arrange()
-
-        assertFailsWith<KaliumSyncException> {
-            worker.slowSyncStepsFlow(successfullyMigration).collect {
-                assertTrue {
-                    it in steps
-                }
-            }
-        }
-
-        assertUseCases(arrangement, steps)
-    }
-
-    @Test
-    fun givenSyncConnectionsFails_whenPerformingSlowSync_thenThrowSyncException() = runTest(TestKaliumDispatcher.default) {
-        val steps = hashSetOf(
-            SlowSyncStep.MIGRATION,
-            SlowSyncStep.SELF_USER,
-            SlowSyncStep.USER_PROPERTIES,
-            SlowSyncStep.UPDATE_SUPPORTED_PROTOCOLS,
-            SlowSyncStep.FEATURE_FLAGS,
-            SlowSyncStep.CONVERSATIONS,
-            SlowSyncStep.CONNECTIONS,
-        )
-        val (arrangement, worker) = Arrangement()
-            .withSyncSelfUserSuccess()
-            .withUpdateSupportedProtocolsSuccess()
-            .withSyncFeatureConfigsSuccess()
-            .withSyncConversationsSuccess()
-            .withSyncConnectionsFailure()
-            .arrange()
-
-        assertFailsWith<KaliumSyncException> {
-            worker.slowSyncStepsFlow(successfullyMigration).collect {
-                assertTrue {
-                    it in steps
-                }
-            }
-        }
-
-        assertUseCases(arrangement, steps)
-    }
-
-    @Test
-    fun givenSyncSelfTeamFails_whenPerformingSlowSync_thenThrowSyncException() = runTest(TestKaliumDispatcher.default) {
-        val steps = hashSetOf(
-            SlowSyncStep.MIGRATION,
-            SlowSyncStep.SELF_USER,
-            SlowSyncStep.USER_PROPERTIES,
-            SlowSyncStep.UPDATE_SUPPORTED_PROTOCOLS,
-            SlowSyncStep.FEATURE_FLAGS,
-            SlowSyncStep.CONVERSATIONS,
-            SlowSyncStep.CONNECTIONS,
-            SlowSyncStep.SELF_TEAM,
-        )
-        val (arrangement, worker) = Arrangement()
-            .withSyncSelfUserSuccess()
-            .withUpdateSupportedProtocolsSuccess()
-            .withSyncFeatureConfigsSuccess()
-            .withSyncConversationsSuccess()
-            .withSyncConnectionsSuccess()
-            .withSyncSelfTeamFailure()
-            .arrange()
-
-        assertFailsWith<KaliumSyncException> {
-            worker.slowSyncStepsFlow(successfullyMigration).collect {
-                assertTrue {
-                    it in steps
-                }
-            }
-        }
-
-        assertUseCases(arrangement, steps)
-    }
-
-    @Test
-    fun givenFetchLegalHoldStatusFails_whenPerformingSlowSync_thenThrowSyncException() = runTest(TestKaliumDispatcher.default) {
-        val steps = hashSetOf(
-            SlowSyncStep.MIGRATION,
-            SlowSyncStep.SELF_USER,
-            SlowSyncStep.USER_PROPERTIES,
-            SlowSyncStep.UPDATE_SUPPORTED_PROTOCOLS,
-            SlowSyncStep.FEATURE_FLAGS,
-            SlowSyncStep.CONVERSATIONS,
-            SlowSyncStep.CONNECTIONS,
-            SlowSyncStep.SELF_TEAM,
-            SlowSyncStep.LEGAL_HOLD,
-        )
-        val (arrangement, worker) = Arrangement()
-            .withSyncSelfUserSuccess()
-            .withUpdateSupportedProtocolsSuccess()
-            .withSyncFeatureConfigsSuccess()
-            .withSyncConversationsSuccess()
-            .withSyncConnectionsSuccess()
-            .withSyncSelfTeamSuccess()
-            .withFetchLegalHoldStatusFailure()
-            .arrange()
-
-        assertFailsWith<KaliumSyncException> {
-            worker.slowSyncStepsFlow(successfullyMigration).collect {
-                assertTrue {
-                    it in steps
-                }
-            }
-        }
-
-        assertUseCases(arrangement, steps)
-    }
-
-    @Test
-    fun givenSyncContactsFails_whenPerformingSlowSync_thenThrowSyncException() = runTest(TestKaliumDispatcher.default) {
-        val steps = hashSetOf(
-            SlowSyncStep.MIGRATION,
-            SlowSyncStep.SELF_USER,
-            SlowSyncStep.USER_PROPERTIES,
-            SlowSyncStep.UPDATE_SUPPORTED_PROTOCOLS,
-            SlowSyncStep.FEATURE_FLAGS,
-            SlowSyncStep.CONVERSATIONS,
-            SlowSyncStep.CONNECTIONS,
-            SlowSyncStep.SELF_TEAM,
-            SlowSyncStep.LEGAL_HOLD,
-            SlowSyncStep.CONTACTS,
-        )
-        val (arrangement, worker) = Arrangement()
-            .withSyncSelfUserSuccess()
-            .withUpdateSupportedProtocolsSuccess()
-            .withSyncFeatureConfigsSuccess()
-            .withSyncConversationsSuccess()
-            .withSyncConnectionsSuccess()
-            .withSyncSelfTeamSuccess()
-            .withFetchLegalHoldStatusSuccess()
-            .withSyncContactsFailure()
-            .arrange()
-
-        assertFailsWith<KaliumSyncException> {
-            worker.slowSyncStepsFlow(successfullyMigration).collect {
-                assertTrue {
-                    it in steps
-                }
-            }
-        }
-
-        assertUseCases(arrangement, steps)
-    }
-
-    @Test
-    fun givenSyncMeetingsFails_whenPerformingSlowSync_thenThrowSyncException() = runTest(TestKaliumDispatcher.default) {
-        val steps = hashSetOf(
-            SlowSyncStep.MIGRATION,
-            SlowSyncStep.SELF_USER,
-            SlowSyncStep.USER_PROPERTIES,
-            SlowSyncStep.UPDATE_SUPPORTED_PROTOCOLS,
-            SlowSyncStep.FEATURE_FLAGS,
-            SlowSyncStep.CONVERSATIONS,
-            SlowSyncStep.CONNECTIONS,
-            SlowSyncStep.SELF_TEAM,
-            SlowSyncStep.LEGAL_HOLD,
-            SlowSyncStep.CONTACTS,
-            SlowSyncStep.MEETINGS
-        )
-        val (arrangement, worker) = Arrangement()
-            .withSyncSelfUserSuccess()
-            .withUpdateSupportedProtocolsSuccess()
-            .withSyncFeatureConfigsSuccess()
-            .withSyncConversationsSuccess()
-            .withSyncConnectionsSuccess()
-            .withSyncSelfTeamSuccess()
-            .withFetchLegalHoldStatusSuccess()
-            .withSyncContactsSuccess()
-            .withSyncMeetingsFailure()
-            .arrange()
-
-        assertFailsWith<KaliumSyncException> {
-            worker.slowSyncStepsFlow(successfullyMigration).collect {
-                assertTrue {
-                    it in steps
-                }
-            }
-        }
-
-        assertUseCases(arrangement, steps)
-    }
-
-    @Test
-    fun givenJoinMLSConversationsFails_whenPerformingSlowSync_thenThrowSyncException() = runTest(TestKaliumDispatcher.default) {
-        val steps = hashSetOf(
-            SlowSyncStep.MIGRATION,
-            SlowSyncStep.SELF_USER,
-            SlowSyncStep.USER_PROPERTIES,
-            SlowSyncStep.UPDATE_SUPPORTED_PROTOCOLS,
-            SlowSyncStep.FEATURE_FLAGS,
-            SlowSyncStep.CONVERSATIONS,
-            SlowSyncStep.CONNECTIONS,
-            SlowSyncStep.SELF_TEAM,
-            SlowSyncStep.LEGAL_HOLD,
-            SlowSyncStep.CONTACTS,
-            SlowSyncStep.MEETINGS,
-            SlowSyncStep.JOINING_MLS_CONVERSATIONS
-        )
-        val (arrangement, worker) = Arrangement()
-            .withSyncSelfUserSuccess()
-            .withUpdateSupportedProtocolsSuccess()
-            .withSyncFeatureConfigsSuccess()
-            .withSyncConversationsSuccess()
-            .withSyncConnectionsSuccess()
-            .withSyncSelfTeamSuccess()
-            .withFetchLegalHoldStatusSuccess()
-            .withSyncContactsSuccess()
-            .withSyncMeetingsSuccess()
-            .withJoinMLSConversationsFailure()
-            .arrange()
-
-        assertFailsWith<KaliumSyncException> {
-            worker.slowSyncStepsFlow(successfullyMigration).collect {
-                assertTrue {
-                    it in steps
-                }
-            }
-        }
-
-        assertUseCases(arrangement, steps)
     }
 
     @Test
@@ -668,18 +325,7 @@ class SlowSyncWorkerTest {
             withLastSavedEventIdReturning(Either.Left(StorageFailure.DataNotFound))
             withFetchMostRecentEventReturning(Either.Right(fetchedEventId))
             withUpdateLastSavedEventIdReturning(Either.Right(Unit))
-        }.withSyncSelfUserSuccess()
-            .withUpdateSupportedProtocolsSuccess()
-            .withSyncFeatureConfigsSuccess()
-            .withSyncConversationsSuccess()
-            .withSyncConnectionsSuccess()
-            .withSyncSelfTeamSuccess()
-            .withFetchLegalHoldStatusSuccess()
-            .withSyncContactsSuccess()
-            .withSyncMeetingsSuccess()
-            .withJoinMLSConversationsSuccess(allowJoinByExternalCommit = true)
-            .withResolveOneOnOneConversationsSuccess(allowJoinByExternalCommit = true)
-            .withFetchLegalHoldStatusSuccess()
+        }.withAllStepsSucceeding(allowJoinByExternalCommit = true)
             .arrange()
 
         slowSyncWorker.slowSyncStepsFlow(successfullyMigration).collect()
@@ -690,19 +336,9 @@ class SlowSyncWorkerTest {
     }
 
     @Test
-    fun givenAlreadyExistingLastProcessedId_whenJoiningMlsConversations_thenSkipExternalCommitJoins() = runTest {
+    fun givenAlreadyExistingLastProcessedId_whenJoiningMlsConversationsAndResolvingOneOnOnes_thenSkipExternalCommitJoins() = runTest {
         val (arrangement, slowSyncWorker) = Arrangement()
-            .withSyncSelfUserSuccess()
-            .withUpdateSupportedProtocolsSuccess()
-            .withSyncFeatureConfigsSuccess()
-            .withSyncConversationsSuccess()
-            .withSyncConnectionsSuccess()
-            .withSyncSelfTeamSuccess()
-            .withFetchLegalHoldStatusSuccess()
-            .withSyncContactsSuccess()
-            .withSyncMeetingsSuccess()
-            .withJoinMLSConversationsSuccess(allowJoinByExternalCommit = false)
-            .withResolveOneOnOneConversationsSuccess()
+            .withAllStepsSucceeding(allowJoinByExternalCommit = false)
             .arrange()
 
         slowSyncWorker.slowSyncStepsFlow(successfullyMigration).collect()
@@ -710,27 +346,19 @@ class SlowSyncWorkerTest {
         verifySuspend(VerifyMode.exactly(1)) {
             arrangement.joinMLSConversations.invoke(true, false, any(), any())
         }
+        verifySuspend(VerifyMode.exactly(1)) {
+            arrangement.oneOnOneResolver.resolveAllOneOnOneConversations(any(), false, false)
+        }
     }
 
     @Test
-    fun givenNoExistingLastProcessedId_whenJoiningMlsConversations_thenAllowExternalCommitJoins() = runTest {
+    fun givenNoExistingLastProcessedId_whenJoiningMlsConversationsAndResolvingOneOnOnes_thenAllowExternalCommitJoins() = runTest {
         val fetchedEventId = "aTestEventId"
         val (arrangement, slowSyncWorker) = Arrangement().apply {
             withLastSavedEventIdReturning(Either.Left(StorageFailure.DataNotFound))
             withFetchMostRecentEventReturning(Either.Right(fetchedEventId))
             withUpdateLastSavedEventIdReturning(Either.Right(Unit))
-        }
-            .withSyncSelfUserSuccess()
-            .withUpdateSupportedProtocolsSuccess()
-            .withSyncFeatureConfigsSuccess()
-            .withSyncConversationsSuccess()
-            .withSyncConnectionsSuccess()
-            .withSyncSelfTeamSuccess()
-            .withFetchLegalHoldStatusSuccess()
-            .withSyncContactsSuccess()
-            .withSyncMeetingsSuccess()
-            .withJoinMLSConversationsSuccess(allowJoinByExternalCommit = true)
-            .withResolveOneOnOneConversationsSuccess(allowJoinByExternalCommit = true)
+        }.withAllStepsSucceeding(allowJoinByExternalCommit = true)
             .arrange()
 
         slowSyncWorker.slowSyncStepsFlow(successfullyMigration).collect()
@@ -738,54 +366,6 @@ class SlowSyncWorkerTest {
         verifySuspend(VerifyMode.exactly(1)) {
             arrangement.joinMLSConversations.invoke(true, true, any(), any())
         }
-    }
-
-    @Test
-    fun givenAlreadyExistingLastProcessedId_whenResolvingOneOnOnes_thenSkipExternalCommitJoins() = runTest {
-        val (arrangement, slowSyncWorker) = Arrangement()
-            .withSyncSelfUserSuccess()
-            .withUpdateSupportedProtocolsSuccess()
-            .withSyncFeatureConfigsSuccess()
-            .withSyncConversationsSuccess()
-            .withSyncConnectionsSuccess()
-            .withSyncSelfTeamSuccess()
-            .withFetchLegalHoldStatusSuccess()
-            .withSyncContactsSuccess()
-            .withSyncMeetingsSuccess()
-            .withJoinMLSConversationsSuccess(allowJoinByExternalCommit = false)
-            .withResolveOneOnOneConversationsSuccess(allowJoinByExternalCommit = false)
-            .arrange()
-
-        slowSyncWorker.slowSyncStepsFlow(successfullyMigration).collect()
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.oneOnOneResolver.resolveAllOneOnOneConversations(any(), false, false)
-        }
-    }
-
-    @Test
-    fun givenNoExistingLastProcessedId_whenResolvingOneOnOnes_thenAllowExternalCommitJoins() = runTest {
-        val fetchedEventId = "aTestEventId"
-        val (arrangement, slowSyncWorker) = Arrangement().apply {
-            withLastSavedEventIdReturning(Either.Left(StorageFailure.DataNotFound))
-            withFetchMostRecentEventReturning(Either.Right(fetchedEventId))
-            withUpdateLastSavedEventIdReturning(Either.Right(Unit))
-        }
-            .withSyncSelfUserSuccess()
-            .withUpdateSupportedProtocolsSuccess()
-            .withSyncFeatureConfigsSuccess()
-            .withSyncConversationsSuccess()
-            .withSyncConnectionsSuccess()
-            .withSyncSelfTeamSuccess()
-            .withFetchLegalHoldStatusSuccess()
-            .withSyncContactsSuccess()
-            .withSyncMeetingsSuccess()
-            .withJoinMLSConversationsSuccess(allowJoinByExternalCommit = true)
-            .withResolveOneOnOneConversationsSuccess(allowJoinByExternalCommit = true)
-            .arrange()
-
-        slowSyncWorker.slowSyncStepsFlow(successfullyMigration).collect()
-
         verifySuspend(VerifyMode.exactly(1)) {
             arrangement.oneOnOneResolver.resolveAllOneOnOneConversations(any(), false, true)
         }
@@ -1121,6 +701,23 @@ class SlowSyncWorkerTest {
             SuccessSyncMigration(1),
             FailureSyncMigration(2),
             MigrationCrashStep(3, "this step should never be executed"),
+        )
+
+        val stepsInOrder = listOf(
+            SlowSyncStep.MIGRATION,
+            SlowSyncStep.SELF_USER,
+            SlowSyncStep.USER_PROPERTIES,
+            SlowSyncStep.FEATURE_FLAGS,
+            SlowSyncStep.UPDATE_SUPPORTED_PROTOCOLS,
+            SlowSyncStep.CONVERSATIONS,
+            SlowSyncStep.CONNECTIONS,
+            SlowSyncStep.SELF_TEAM,
+            SlowSyncStep.LEGAL_HOLD,
+            SlowSyncStep.CONTACTS,
+            SlowSyncStep.MEETINGS,
+            SlowSyncStep.JOINING_MLS_CONVERSATIONS,
+            SlowSyncStep.RESOLVE_ONE_ON_ONE_PROTOCOLS,
+            SlowSyncStep.OPTIMIZE_DB
         )
 
         fun stepsWithMeetingsDisabled(): HashSet<SlowSyncStep> =

@@ -32,6 +32,7 @@ import dev.mokkery.matcher.any
 import dev.mokkery.mock
 import dev.mokkery.verify.VerifyMode
 import dev.mokkery.verifySuspend
+import kotlin.test.assertIs
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 
@@ -103,7 +104,7 @@ class ButtonActionConfirmationHandlerTest {
         }
 
         handler.handle(convId, senderId, content).shouldFail {
-            it is CoreFailure.InvalidEventSenderID
+            assertIs<CoreFailure.InvalidEventSenderID>(it)
         }
 
         verifySuspend(VerifyMode.not) {

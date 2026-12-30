@@ -99,69 +99,56 @@ class MLSResetConversationEventHandlerTest {
 
     @Test
     fun givenNewGroupAlreadyEstablished_whenHandlingEvent_thenShouldUpdateWithEstablishedState() =
-        runTest {
-            val newGroupEpoch = 42L
-            val (arrangement, handler) = arrange {
-                withLeaveGroupSucceeding()
-                withHasEstablishedMLSGroupReturning(true)
-                withNewGroupEpoch(newGroupEpoch)
-                withUpdateGroupIdAndStateSucceeding()
-            }
-
-            handler.handle(arrangement.transactionContext, MLS_RESET_EVENT)
-
-            verifySuspend(VerifyMode.exactly(1)) {
-                arrangement.mlsConversationRepository.leaveGroup(any(), GROUP_ID)
-            }
-
-            verifySuspend(VerifyMode.exactly(1)) {
-                arrangement.mlsConversationRepository.hasEstablishedMLSGroup(
-                    any(),
-                    NEW_GROUP_ID
-                )
-            }
-
-            verifySuspend(VerifyMode.exactly(1)) {
-                arrangement.mlsConversationRepository.updateGroupIdAndState(
-                    CONVERSATION_ID,
-                    NEW_GROUP_ID,
-                    newGroupEpoch,
-                    ConversationEntity.GroupState.ESTABLISHED
-                )
-            }
-        }
+        assertGroupIdAndStateAreUpdated(
+            isNewGroupEstablished = true,
+            expectedEpoch = NEW_GROUP_EPOCH,
+            expectedState = ConversationEntity.GroupState.ESTABLISHED
+        )
 
     @Test
     fun givenNewGroupNotEstablished_whenHandlingEvent_thenShouldUpdateWithPendingWelcomeState() =
-        runTest {
-            val (arrangement, handler) = arrange {
-                withLeaveGroupSucceeding()
-                withHasEstablishedMLSGroupReturning(false)
-                withUpdateGroupIdAndStateSucceeding()
-            }
+        assertGroupIdAndStateAreUpdated(
+            isNewGroupEstablished = false,
+            expectedEpoch = 0L,
+            expectedState = ConversationEntity.GroupState.PENDING_AFTER_RESET
+        )
 
-            handler.handle(arrangement.transactionContext, MLS_RESET_EVENT)
-
-            verifySuspend(VerifyMode.exactly(1)) {
-                arrangement.mlsConversationRepository.leaveGroup(any(), GROUP_ID)
-            }
-
-            verifySuspend(VerifyMode.exactly(1)) {
-                arrangement.mlsConversationRepository.hasEstablishedMLSGroup(
-                    any(),
-                    NEW_GROUP_ID
-                )
-            }
-
-            verifySuspend(VerifyMode.exactly(1)) {
-                arrangement.mlsConversationRepository.updateGroupIdAndState(
-                    CONVERSATION_ID,
-                    NEW_GROUP_ID,
-                    0L,
-                    ConversationEntity.GroupState.PENDING_AFTER_RESET
-                )
-            }
+    private fun assertGroupIdAndStateAreUpdated(
+        isNewGroupEstablished: Boolean,
+        expectedEpoch: Long,
+        expectedState: ConversationEntity.GroupState
+    ) = runTest {
+        val (arrangement, handler) = arrange {
+            withLeaveGroupSucceeding()
+            withHasEstablishedMLSGroupReturning(isNewGroupEstablished)
+            withNewGroupEpoch(NEW_GROUP_EPOCH)
+            withUpdateGroupIdAndStateSucceeding()
         }
+
+        handler.handle(arrangement.transactionContext, MLS_RESET_EVENT)
+
+        verifySuspend(VerifyMode.order) {
+            arrangement.endCallOnMLSReset(CONVERSATION_ID)
+            arrangement.mlsConversationRepository.leaveGroup(any(), GROUP_ID)
+        }
+
+        verifySuspend(VerifyMode.not) {
+            arrangement.mlsConversationRepository.leaveGroup(any(), any())
+        }
+
+        verifySuspend(VerifyMode.exactly(1)) {
+            arrangement.mlsConversationRepository.hasEstablishedMLSGroup(any(), NEW_GROUP_ID)
+        }
+
+        verifySuspend(VerifyMode.exactly(1)) {
+            arrangement.mlsConversationRepository.updateGroupIdAndState(
+                CONVERSATION_ID,
+                NEW_GROUP_ID,
+                expectedEpoch,
+                expectedState
+            )
+        }
+    }
 
     @Test
     fun givenHasEstablishedGroupFails_whenHandlingEvent_thenShouldUpdateGroupIdWithNotEstablished() =
@@ -189,37 +176,6 @@ class MLSResetConversationEventHandlerTest {
                 )
             }
         }
-
-    @Test
-    fun givenAllSucceedsAndGroupIsEstablished_whenHandlingEvent_thenShouldLeaveGroupAndUpdateState() = runTest {
-        val newGroupEpoch = 44L
-        val (arrangement, handler) = arrange {
-            withLeaveGroupSucceeding()
-            withHasEstablishedMLSGroupReturning(true)
-            withNewGroupEpoch(newGroupEpoch)
-            withUpdateGroupIdAndStateSucceeding()
-        }
-
-        handler.handle(arrangement.transactionContext, MLS_RESET_EVENT)
-
-        verifySuspend(VerifyMode.order) {
-            arrangement.endCallOnMLSReset(CONVERSATION_ID)
-            arrangement.mlsConversationRepository.leaveGroup(any(), GROUP_ID)
-        }
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.mlsConversationRepository.hasEstablishedMLSGroup(any(), NEW_GROUP_ID)
-        }
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.mlsConversationRepository.updateGroupIdAndState(
-                CONVERSATION_ID,
-                NEW_GROUP_ID,
-                newGroupEpoch,
-                ConversationEntity.GroupState.ESTABLISHED
-            )
-        }
-    }
 
     private class Arrangement(private val block: suspend Arrangement.() -> Unit) :
         CryptoTransactionProviderArrangement by CryptoTransactionProviderArrangementMokkeryImpl() {
@@ -282,6 +238,7 @@ class MLSResetConversationEventHandlerTest {
 
         val GROUP_ID = GroupID("old_group_id")
         val NEW_GROUP_ID = GroupID("new_group_id")
+        const val NEW_GROUP_EPOCH = 42L
         val CONVERSATION_ID = MockConversation.ID
         val USER_ID = TestUser.USER_ID
 

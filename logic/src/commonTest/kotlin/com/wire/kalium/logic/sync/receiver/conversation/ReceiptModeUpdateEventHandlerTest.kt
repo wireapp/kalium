@@ -19,12 +19,14 @@
 package com.wire.kalium.logic.sync.receiver.conversation
 
 import com.wire.kalium.logic.data.conversation.Conversation
+import com.wire.kalium.logic.data.id.toDao
 import com.wire.kalium.logic.data.message.MessageContent
 import com.wire.kalium.logic.data.message.PersistMessageUseCase
 import com.wire.kalium.logic.di.MapperProvider
 import com.wire.kalium.logic.framework.TestEvent
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.persistence.dao.conversation.ConversationDAO
+import com.wire.kalium.persistence.dao.conversation.ConversationEntity
 import com.wire.kalium.persistence.dao.message.MessageDAO
 import dev.mokkery.MockMode
 import dev.mokkery.answering.returns
@@ -40,31 +42,21 @@ import kotlin.test.Test
 class ReceiptModeUpdateEventHandlerTest {
 
     @Test
-    fun givenAConversationEventReceiptMode_whenHandlingIt_thenShouldUpdateTheConversation() = runTest {
-        // given
-        val event = TestEvent.receiptModeUpdate()
-        val (arrangement, eventHandler) = Arrangement()
-            .withUpdateReceiptModeSuccess()
-            .withPersistingSystemMessage()
-            .arrange()
-
-        // when
-        eventHandler.handle(event)
-
-        // then
-        with(arrangement) {
-            verifySuspend(VerifyMode.exactly(1)) {
-                conversationDAO.updateConversationReceiptMode(any(), any())
-            }
-        }
-    }
+    fun givenReceiptModeIsEnabled_whenHandlingIt_thenShouldUpdateTheConversationAndPersistSystemMessage() =
+        testReceiptModeUpdate(Conversation.ReceiptMode.ENABLED, ConversationEntity.ReceiptMode.ENABLED, isEnabled = true)
 
     @Test
-    fun givenAConversationEventReceiptMode_whenHandlingIt_thenShouldPersistEnabledReceiptModeChangedSystemMessage() = runTest {
+    fun givenReceiptModeIsDisabled_whenHandlingIt_thenShouldUpdateTheConversationAndPersistSystemMessage() =
+        testReceiptModeUpdate(Conversation.ReceiptMode.DISABLED, ConversationEntity.ReceiptMode.DISABLED, isEnabled = false)
+
+    private fun testReceiptModeUpdate(
+        receiptMode: Conversation.ReceiptMode,
+        storedReceiptMode: ConversationEntity.ReceiptMode,
+        isEnabled: Boolean
+    ) = runTest {
         // given
-        val event = TestEvent.receiptModeUpdate()
+        val event = TestEvent.receiptModeUpdate().copy(receiptMode = receiptMode)
         val (arrangement, eventHandler) = Arrangement()
-            .withUpdateReceiptModeSuccess()
             .withPersistingSystemMessage()
             .arrange()
 
@@ -73,35 +65,13 @@ class ReceiptModeUpdateEventHandlerTest {
 
         // then
         verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.persistMessage.invoke(
-                matches {
-                    val content = it.content as MessageContent.ConversationReceiptModeChanged
-                    content.receiptMode && it.date == event.dateTime
-                }
-            )
+            arrangement.conversationDAO.updateConversationReceiptMode(event.conversationId.toDao(), storedReceiptMode)
         }
-    }
-
-    @Test
-    fun givenAConversationEventReceiptMode_whenHandlingIt_thenShouldPersistDisabledReceiptModeChangedSystemMessage() = runTest {
-        // given
-        val event = TestEvent.receiptModeUpdate().copy(
-            receiptMode = Conversation.ReceiptMode.DISABLED
-        )
-        val (arrangement, eventHandler) = Arrangement()
-            .withUpdateReceiptModeSuccess()
-            .withPersistingSystemMessage()
-            .arrange()
-
-        // when
-        eventHandler.handle(event)
-
-        // then
         verifySuspend(VerifyMode.exactly(1)) {
             arrangement.persistMessage.invoke(
                 matches {
                     val content = it.content as MessageContent.ConversationReceiptModeChanged
-                    content.receiptMode.not()
+                    content.receiptMode == isEnabled && it.date == event.dateTime
                 }
             )
         }
@@ -118,12 +88,6 @@ class ReceiptModeUpdateEventHandlerTest {
             messageDAO = messageDAO,
             persistMessage = persistMessage
         )
-
-        suspend fun withUpdateReceiptModeSuccess() = apply {
-            everySuspend {
-                conversationDAO.updateConversationReceiptMode(any(), any())
-            } returns Unit
-        }
 
         suspend fun withPersistingSystemMessage() = apply {
             everySuspend {

@@ -27,6 +27,7 @@ import com.wire.kalium.common.functional.right
 import com.wire.kalium.logic.data.MockConversation
 import com.wire.kalium.logic.data.MockConversation.ADD_MEMBER_TO_CONVERSATION_SUCCESSFUL_RESPONSE
 import com.wire.kalium.logic.data.MockConversation.ADD_SERVICE_TO_CONVERSATION_SUCCESSFUL_RESPONSE
+import com.wire.kalium.logic.data.conversation.ConversationRepositoryTest.Companion.CONVERSATION_RESPONSE
 import com.wire.kalium.logic.data.conversation.mls.MLSAdditionResult
 import com.wire.kalium.logic.data.conversation.mls.PendingActionsRepository
 import com.wire.kalium.logic.data.id.ConversationId
@@ -41,6 +42,7 @@ import com.wire.kalium.logic.data.legalhold.ids
 import com.wire.kalium.logic.data.message.MessageContent
 import com.wire.kalium.logic.data.mls.CipherSuite
 import com.wire.kalium.logic.data.service.ServiceId
+import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.data.user.UserRepository
 import com.wire.kalium.logic.framework.TestUser
 import com.wire.kalium.logic.sync.local.LocalEventRepository
@@ -51,21 +53,15 @@ import com.wire.kalium.logic.util.arrangement.provider.CryptoTransactionProvider
 import com.wire.kalium.logic.util.shouldFail
 import com.wire.kalium.logic.util.shouldSucceed
 import com.wire.kalium.network.api.authenticated.conversation.AddServiceRequest
-import com.wire.kalium.network.api.authenticated.conversation.ConvProtocol
 import com.wire.kalium.network.api.authenticated.conversation.ConvProtocol.MLS
 import com.wire.kalium.network.api.authenticated.conversation.ConversationMemberAddedResponse
-import com.wire.kalium.network.api.authenticated.conversation.ConversationMemberDTO
 import com.wire.kalium.network.api.authenticated.conversation.ConversationMemberRemovedResponse
-import com.wire.kalium.network.api.authenticated.conversation.ConversationMembersResponse
 import com.wire.kalium.network.api.authenticated.conversation.ConversationResponse
-import com.wire.kalium.network.api.authenticated.conversation.ReceiptMode
 import com.wire.kalium.network.api.authenticated.conversation.guestroomlink.ConversationInviteLinkResponse
 import com.wire.kalium.network.api.authenticated.conversation.messagetimer.ConversationMessageTimerDTO
 import com.wire.kalium.network.api.authenticated.conversation.model.ConversationCodeInfo
 import com.wire.kalium.network.api.authenticated.notification.EventContentDTO
 import com.wire.kalium.network.api.base.authenticated.conversation.ConversationApi
-import com.wire.kalium.network.api.model.ConversationAccessDTO
-import com.wire.kalium.network.api.model.ConversationAccessRoleDTO
 import com.wire.kalium.network.api.model.GenericAPIErrorResponse
 import com.wire.kalium.network.api.model.FederationErrorResponse
 import com.wire.kalium.network.exceptions.FederationError
@@ -99,10 +95,17 @@ import kotlin.test.assertIs
 class ConversationGroupRepositoryTest {
 
     @Test
-    fun givenSelfUserBelongsToATeam_whenCallingCreateGroupConversation_thenConversationIsCreatedAtBackendAndPersisted() = runTest {
+    fun givenSelfUserBelongsToATeam_whenCallingCreateGroupConversation_thenConversationIsCreatedAtBackendAndPersisted() =
+        testCreateProteusGroupSucceeds(selfTeamId = TestUser.SELF.teamId)
+
+    @Test
+    fun givenSelfUserDoesNotBelongToATeam_whenCallingCreateGroupConversation_thenConversationIsCreatedAtBackendAndPersisted() =
+        testCreateProteusGroupSucceeds(selfTeamId = null)
+
+    private fun testCreateProteusGroupSucceeds(selfTeamId: TeamId?) = runTest {
         val (arrangement, conversationGroupRepository) = Arrangement()
             .withCreateNewConversationAPIResponses(arrayOf(NetworkResponse.Success(CONVERSATION_RESPONSE, emptyMap(), 201)))
-            .withSelfTeamId(Either.Right(TestUser.SELF.teamId))
+            .withSelfTeamId(Either.Right(selfTeamId))
             .withConversationById(MockConversation.ENTITY_GROUP.copy(protocolInfo = PROTEUS_PROTOCOL_INFO))
             .withSuccessfulNewConversationGroupStartedHandled()
             .withSuccessfulNewConversationMemberHandled()
@@ -126,93 +129,24 @@ class ConversationGroupRepositoryTest {
             verifySuspend(VerifyMode.exactly(1)) {
                 newConversationMembersRepository.persistMembersAdditionToTheConversation(any(), any(), any())
             }
-        }
-    }
 
-    @Test
-    fun givenSelfUserDoesNotBelongToATeam_whenCallingCreateGroupConversation_thenConversationIsCreatedAtBackendAndPersisted() = runTest {
-        val (arrangement, conversationGroupRepository) = Arrangement()
-            .withCreateNewConversationAPIResponses(arrayOf(NetworkResponse.Success(CONVERSATION_RESPONSE, emptyMap(), 201)))
-            .withSelfTeamId(Either.Right(null))
-            .withConversationById(MockConversation.ENTITY_GROUP.copy(protocolInfo = PROTEUS_PROTOCOL_INFO))
-            .withSuccessfulNewConversationGroupStartedHandled()
-            .withSuccessfulNewConversationMemberHandled()
-            .withSuccessfulLegalHoldHandleConversationMembersChanged()
-            .withConversationAppsAccessIfEnabled()
-            .arrange()
-
-        val result = conversationGroupRepository.createGroupConversation(
-            GROUP_NAME,
-            listOf(TestUser.USER_ID),
-            CreateConversationParam(protocol = CreateConversationParam.Protocol.PROTEUS)
-        )
-
-        result.shouldSucceed()
-
-        with(arrangement) {
             verifySuspend(VerifyMode.exactly(1)) {
-                conversationDAO.insertConversation(any())
+                legalHoldHandler.handleConversationMembersChanged(any())
             }
 
             verifySuspend(VerifyMode.exactly(1)) {
-                newConversationMembersRepository.persistMembersAdditionToTheConversation(any(), any(), any())
+                newGroupConversationSystemMessagesCreator.conversationAppsAccessIfEnabled(
+                    any(),
+                    any(),
+                    any(),
+                    any(),
+                    any<ConversationEntity.Type>()
+                )
             }
-        }
-    }
 
-    @Test
-    fun givenSuccess_whenCallingCreateGroupConversation_thenHandleLegalHoldConversationMembersChanged() = runTest {
-        val (arrangement, conversationGroupRepository) = Arrangement()
-            .withCreateNewConversationAPIResponses(arrayOf(NetworkResponse.Success(CONVERSATION_RESPONSE, emptyMap(), 201)))
-            .withSelfTeamId(Either.Right(TestUser.SELF.teamId))
-            .withConversationById(MockConversation.ENTITY_GROUP.copy(protocolInfo = PROTEUS_PROTOCOL_INFO))
-            .withSuccessfulNewConversationGroupStartedHandled()
-            .withSuccessfulNewConversationMemberHandled()
-            .withSuccessfulLegalHoldHandleConversationMembersChanged()
-            .withConversationAppsAccessIfEnabled()
-            .arrange()
-
-        val result = conversationGroupRepository.createGroupConversation(
-            GROUP_NAME,
-            listOf(TestUser.USER_ID),
-            CreateConversationParam(protocol = CreateConversationParam.Protocol.PROTEUS)
-        )
-
-        result.shouldSucceed()
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.legalHoldHandler.handleConversationMembersChanged(any())
-        }
-    }
-
-    @Test
-    fun givenSuccess_whenCallingCreateGroupConversation_AndsAppsEnabledPersistSystemMessage() = runTest {
-        val (arrangement, conversationGroupRepository) = Arrangement()
-            .withCreateNewConversationAPIResponses(arrayOf(NetworkResponse.Success(CONVERSATION_RESPONSE, emptyMap(), 201)))
-            .withSelfTeamId(Either.Right(TestUser.SELF.teamId))
-            .withConversationById(MockConversation.ENTITY_GROUP.copy(protocolInfo = PROTEUS_PROTOCOL_INFO))
-            .withSuccessfulNewConversationGroupStartedHandled()
-            .withSuccessfulNewConversationMemberHandled()
-            .withSuccessfulLegalHoldHandleConversationMembersChanged()
-            .withConversationAppsAccessIfEnabled()
-            .arrange()
-
-        val result = conversationGroupRepository.createGroupConversation(
-            GROUP_NAME,
-            listOf(TestUser.USER_ID),
-            CreateConversationParam(protocol = CreateConversationParam.Protocol.PROTEUS)
-        )
-
-        result.shouldSucceed()
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.newGroupConversationSystemMessagesCreator.conversationAppsAccessIfEnabled(
-                any(),
-                any(),
-                any(),
-                any(),
-                any<ConversationEntity.Type>()
-            )
+            verifySuspend(VerifyMode.exactly(1)) {
+                newGroupConversationSystemMessagesCreator.conversationCellStatus(any())
+            }
         }
     }
 
@@ -351,14 +285,6 @@ class ConversationGroupRepositoryTest {
 
     @Test
     fun givenCreatingAGroupConversation_whenThereIsAMissingLegalHoldConsentError_thenRetryIsExecutedWithValidUsersOnly() = runTest {
-        val validUsers = listOf(
-            TestUser.SELF.id to TestUser.SELF.teamId,
-            TestUser.OTHER.id.copy(value = "idWithConsentSameTeam") to TestUser.SELF.teamId,
-        )
-        val usersWithConsentFromOtherTeams = listOf(TestUser.OTHER.id.copy(value = "idWithConsentOtherTeam") to TestUser.OTHER.teamId)
-        val usersWithConsent = validUsers + usersWithConsentFromOtherTeams
-        val usersWithoutConsent = listOf(TestUser.OTHER_USER_ID.copy(value = "idWithoutConsent"))
-        val usersFailed = listOf(TestUser.OTHER_USER_ID.copy(value = "idFailed"))
         val (arrangement, conversationGroupRepository) = Arrangement()
             .withCreateNewConversationAPIResponses(
                 arrayOf(ERROR_MISSING_LEGALHOLD_CONSENT, NetworkResponse.Success(CONVERSATION_RESPONSE, emptyMap(), 201))
@@ -368,14 +294,14 @@ class ConversationGroupRepositoryTest {
             .withSuccessfulNewConversationGroupStartedHandled()
             .withSuccessfulNewConversationMemberHandled()
             .withInsertFailedToAddSystemMessageSuccess()
-            .withSuccessfulFetchUsersLegalHoldConsent(ListUsersLegalHoldConsent(usersWithConsent, usersWithoutConsent, usersFailed))
+            .withSuccessfulFetchUsersLegalHoldConsent(LEGAL_HOLD_CONSENT)
             .withSuccessfulLegalHoldHandleConversationMembersChanged()
             .withConversationAppsAccessIfEnabled()
             .arrange()
 
         val result = conversationGroupRepository.createGroupConversation(
             GROUP_NAME,
-            usersWithConsent.ids() + usersWithoutConsent + usersFailed,
+            LEGAL_HOLD_ALL_USERS,
             CreateConversationParam(protocol = CreateConversationParam.Protocol.PROTEUS)
         )
 
@@ -401,7 +327,7 @@ class ConversationGroupRepositoryTest {
             verifySuspend(VerifyMode.exactly(1)) {
                 newGroupConversationSystemMessagesCreator.conversationFailedToAddMembers(
                     any(),
-                    userIdList = usersWithConsentFromOtherTeams.ids() + usersWithoutConsent + usersFailed,
+                    userIdList = LEGAL_HOLD_INVALID_USERS,
                     MessageContent.MemberChange.FailedToAdd.Type.LegalHold
                 )
             }
@@ -410,25 +336,17 @@ class ConversationGroupRepositoryTest {
 
     @Test
     fun givenCreatingAGroupConversation_whenThereIsAMissingLegalHoldConsentError_thenRetryIsExecutedWithValidUsersOnlyOnce() = runTest {
-        val validUsers = listOf(
-            TestUser.SELF.id to TestUser.SELF.teamId,
-            TestUser.OTHER.id.copy(value = "idWithConsentSameTeam") to TestUser.SELF.teamId,
-        )
-        val usersWithConsentFromOtherTeams = listOf(TestUser.OTHER.id.copy(value = "idWithConsentOtherTeam") to TestUser.OTHER.teamId)
-        val usersWithConsent = validUsers + usersWithConsentFromOtherTeams
-        val usersWithoutConsent = listOf(TestUser.OTHER_USER_ID.copy(value = "idWithoutConsent"))
-        val usersFailed = listOf(TestUser.OTHER_USER_ID.copy(value = "idFailed"))
         val (arrangement, conversationGroupRepository) = Arrangement()
             .withCreateNewConversationAPIResponses(arrayOf(ERROR_MISSING_LEGALHOLD_CONSENT, ERROR_MISSING_LEGALHOLD_CONSENT))
             .withSelfTeamId(Either.Right(TestUser.SELF.teamId))
             .withSuccessfulNewConversationGroupStartedHandled()
             .withSuccessfulNewConversationMemberHandled()
-            .withSuccessfulFetchUsersLegalHoldConsent(ListUsersLegalHoldConsent(usersWithConsent, usersWithoutConsent, usersFailed))
+            .withSuccessfulFetchUsersLegalHoldConsent(LEGAL_HOLD_CONSENT)
             .arrange()
 
         val result = conversationGroupRepository.createGroupConversation(
             GROUP_NAME,
-            usersWithConsent.ids() + usersWithoutConsent + usersFailed,
+            LEGAL_HOLD_ALL_USERS,
             CreateConversationParam(protocol = CreateConversationParam.Protocol.PROTEUS)
         )
 
@@ -557,110 +475,71 @@ class ConversationGroupRepositoryTest {
 
     @Test
     fun givenMLSProtocolIsUsedAndSomeUsersHaveNoKeyPackages_whenCallingCreateGroupConversation_thenMissingKeyPackagesSystemMessageIsPersisted() =
-        runTest {
-            val conversationResponse = CONVERSATION_RESPONSE.copy(protocol = MLS)
-            val usersWithNoKeyPackages = setOf(TestUser.OTHER_USER_ID, TestUser.OTHER_USER_ID_2)
-            val successfullyAddedUsers = setOf(TestUser.USER_ID)
-            val allWantedMembers = successfullyAddedUsers + usersWithNoKeyPackages
-            val (arrangement, conversationGroupRepository) = Arrangement()
-                .withCreateNewConversationAPIResponses(arrayOf(NetworkResponse.Success(conversationResponse, emptyMap(), 201)))
-                .withSelfTeamId(Either.Right(TestUser.SELF.teamId))
-                .withMlsConversationEstablished(
-                    MLSAdditionResult(
-                        successfullyAddedUsers = setOf(TestUser.USER_ID),
-                        usersWithoutKeyPackages = usersWithNoKeyPackages,
-                        usersWithUnreachableBackend = emptySet()
-                    )
-                )
-                .withConversationById(MockConversation.ENTITY_GROUP.copy(protocolInfo = PROTEUS_PROTOCOL_INFO))
-                .withSuccessfulNewConversationGroupStartedHandled()
-                .withSuccessfulNewConversationMemberHandled()
-                .withSuccessfulLegalHoldHandleConversationMembersChanged()
-                .withInsertFailedToAddSystemMessageSuccess()
-                .withConversationAppsAccessIfEnabled()
-                .arrange()
-
-            val result = conversationGroupRepository.createGroupConversation(
-                GROUP_NAME,
-                allWantedMembers.toList(),
-                CreateConversationParam(protocol = CreateConversationParam.Protocol.MLS)
-            )
-
-            result.shouldSucceed()
-
-            with(arrangement) {
-                verifySuspend(VerifyMode.exactly(1)) {
-                    arrangement.newGroupConversationSystemMessagesCreator.conversationFailedToAddMembers(
-                        any(),
-                        matches { it.containsAll(usersWithNoKeyPackages) },
-                        MessageContent.MemberChange.FailedToAdd.Type.MissingKeyPackages
-                    )
-                }
-
-                verifySuspend(VerifyMode.exactly(0)) {
-                    arrangement.newGroupConversationSystemMessagesCreator.conversationFailedToAddMembers(
-                        any(),
-                        any(),
-                        MessageContent.MemberChange.FailedToAdd.Type.Federation
-                    )
-                }
-            }
-        }
+        testCreateMLSGroupWithFailedUsers(
+            additionResult = MLSAdditionResult(
+                successfullyAddedUsers = setOf(TestUser.USER_ID),
+                usersWithoutKeyPackages = setOf(TestUser.OTHER_USER_ID, TestUser.OTHER_USER_ID_2),
+                usersWithUnreachableBackend = emptySet()
+            ),
+            reportedType = MessageContent.MemberChange.FailedToAdd.Type.MissingKeyPackages,
+            notReportedType = MessageContent.MemberChange.FailedToAdd.Type.Federation
+        )
 
     @Test
     fun givenMLSProtocolIsUsedAndSomeUsersAreOnUnreachableBackend_whenCallingCreateGroupConversation_thenFederationSystemMessageIsPersisted() =
-        runTest {
-            val conversationResponse = CONVERSATION_RESPONSE.copy(protocol = MLS)
-            val usersOnUnreachableBackend = setOf(
-                TestUser.OTHER_USER_ID.copy(domain = "unreachable.com"),
-                TestUser.OTHER_USER_ID_2.copy(domain = "unreachable.com")
-            )
-            val successfullyAddedUsers = setOf(TestUser.USER_ID)
-            val allWantedMembers = successfullyAddedUsers + usersOnUnreachableBackend
-            val (arrangement, conversationGroupRepository) = Arrangement()
-                .withCreateNewConversationAPIResponses(arrayOf(NetworkResponse.Success(conversationResponse, emptyMap(), 201)))
-                .withSelfTeamId(Either.Right(TestUser.SELF.teamId))
-                .withMlsConversationEstablished(
-                    MLSAdditionResult(
-                        successfullyAddedUsers = setOf(TestUser.USER_ID),
-                        usersWithoutKeyPackages = emptySet(),
-                        usersWithUnreachableBackend = usersOnUnreachableBackend
-                    )
+        testCreateMLSGroupWithFailedUsers(
+            additionResult = MLSAdditionResult(
+                successfullyAddedUsers = setOf(TestUser.USER_ID),
+                usersWithoutKeyPackages = emptySet(),
+                usersWithUnreachableBackend = setOf(
+                    TestUser.OTHER_USER_ID.copy(domain = "unreachable.com"),
+                    TestUser.OTHER_USER_ID_2.copy(domain = "unreachable.com")
                 )
-                .withConversationById(MockConversation.ENTITY_GROUP.copy(protocolInfo = PROTEUS_PROTOCOL_INFO))
-                .withSuccessfulNewConversationGroupStartedHandled()
-                .withSuccessfulNewConversationMemberHandled()
-                .withSuccessfulLegalHoldHandleConversationMembersChanged()
-                .withInsertFailedToAddSystemMessageSuccess()
-                .withConversationAppsAccessIfEnabled()
-                .arrange()
+            ),
+            reportedType = MessageContent.MemberChange.FailedToAdd.Type.Federation,
+            notReportedType = MessageContent.MemberChange.FailedToAdd.Type.MissingKeyPackages
+        )
 
-            val result = conversationGroupRepository.createGroupConversation(
-                GROUP_NAME,
-                allWantedMembers.toList(),
-                CreateConversationParam(protocol = CreateConversationParam.Protocol.MLS)
+    private fun testCreateMLSGroupWithFailedUsers(
+        additionResult: MLSAdditionResult,
+        reportedType: MessageContent.MemberChange.FailedToAdd.Type,
+        notReportedType: MessageContent.MemberChange.FailedToAdd.Type
+    ) = runTest {
+        val failedUsers = additionResult.usersWithoutKeyPackages + additionResult.usersWithUnreachableBackend
+        val (arrangement, conversationGroupRepository) = Arrangement()
+            .withCreateNewConversationAPIResponses(
+                arrayOf(NetworkResponse.Success(CONVERSATION_RESPONSE.copy(protocol = MLS), emptyMap(), 201))
             )
+            .withSelfTeamId(Either.Right(TestUser.SELF.teamId))
+            .withMlsConversationEstablished(additionResult)
+            .withConversationById(MockConversation.ENTITY_GROUP.copy(protocolInfo = PROTEUS_PROTOCOL_INFO))
+            .withSuccessfulNewConversationGroupStartedHandled()
+            .withSuccessfulNewConversationMemberHandled()
+            .withSuccessfulLegalHoldHandleConversationMembersChanged()
+            .withInsertFailedToAddSystemMessageSuccess()
+            .withConversationAppsAccessIfEnabled()
+            .arrange()
 
-            result.shouldSucceed()
+        val result = conversationGroupRepository.createGroupConversation(
+            GROUP_NAME,
+            listOf(TestUser.USER_ID) + failedUsers,
+            CreateConversationParam(protocol = CreateConversationParam.Protocol.MLS)
+        )
 
-            with(arrangement) {
-                verifySuspend(VerifyMode.exactly(1)) {
-                    arrangement.newGroupConversationSystemMessagesCreator.conversationFailedToAddMembers(
-                        any(),
-                        matches { it.containsAll(usersOnUnreachableBackend) },
-                        MessageContent.MemberChange.FailedToAdd.Type.Federation
-                    )
-                }
+        result.shouldSucceed()
 
-                verifySuspend(VerifyMode.exactly(0)) {
-                    arrangement.newGroupConversationSystemMessagesCreator.conversationFailedToAddMembers(
-                        any(),
-                        any(),
-                        MessageContent.MemberChange.FailedToAdd.Type.MissingKeyPackages
-                    )
-                }
-            }
+        verifySuspend(VerifyMode.exactly(1)) {
+            arrangement.newGroupConversationSystemMessagesCreator.conversationFailedToAddMembers(
+                any(),
+                matches { it.containsAll(failedUsers) },
+                reportedType
+            )
         }
+
+        verifySuspend(VerifyMode.exactly(0)) {
+            arrangement.newGroupConversationSystemMessagesCreator.conversationFailedToAddMembers(any(), any(), notReportedType)
+        }
+    }
 
     @Test
     fun givenProteusConversation_whenAddingMembersToConversation_thenShouldSucceed() = runTest {
@@ -993,43 +872,21 @@ class ConversationGroupRepositoryTest {
     }
 
     @Test
-    fun givenJoiningConversationSuccessWithChanged_thenApiIsCalled() = runTest {
-        val code = "code"
-        val key = "key"
-        val uri: String? = null
-        val password: String? = null
-
-        val (arrangement, conversationGroupRepository) = Arrangement()
-            .withJoinConversationAPIResponse(
-                code,
-                key,
-                uri,
-                NetworkResponse.Success(ADD_MEMBER_TO_CONVERSATION_SUCCESSFUL_RESPONSE, emptyMap(), 200)
-            )
-            .arrange()
-
-        conversationGroupRepository.joinViaInviteCode(code, key, uri, password)
-            .shouldSucceed()
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.conversationApi.joinConversation(code, key, uri, password)
-        }
-    }
+    fun givenJoiningConversationSuccessWithChanged_thenApiIsCalled() =
+        testJoinViaInviteCode(NetworkResponse.Success(ADD_MEMBER_TO_CONVERSATION_SUCCESSFUL_RESPONSE, emptyMap(), 200))
 
     @Test
-    fun givenJoiningConversationSuccessWithUnchanged_thenApiIsCalled() = runTest {
+    fun givenJoiningConversationSuccessWithUnchanged_thenApiIsCalled() =
+        testJoinViaInviteCode(NetworkResponse.Success(ConversationMemberAddedResponse.Unchanged, emptyMap(), 204))
+
+    private fun testJoinViaInviteCode(response: NetworkResponse<ConversationMemberAddedResponse>) = runTest {
         val code = "code"
         val key = "key"
         val uri: String? = null
         val password: String? = null
 
         val (arrangement, conversationGroupRepository) = Arrangement()
-            .withJoinConversationAPIResponse(
-                code,
-                key,
-                uri,
-                NetworkResponse.Success(ConversationMemberAddedResponse.Unchanged, emptyMap(), 204)
-            )
+            .withJoinConversationAPIResponse(code, key, uri, response)
             .arrange()
 
         conversationGroupRepository.joinViaInviteCode(code, key, uri, password)
@@ -1061,17 +918,22 @@ class ConversationGroupRepositoryTest {
     }
 
     @Test
-    fun givenASuccessApiCall_whenTryingToGenerateANewGuestRoomLink_ThenCallUpdateGuestLinkInDB() = runTest {
-        val conversationId = ConversationId("value", "domain")
-        val link = "www.wire.com"
+    fun givenNoPassword_whenTryingToGenerateANewGuestRoomLink_thenLinkIsGeneratedAndNotStoredLocally() =
+        testGenerateGuestRoomLinkSucceeds(password = null)
 
+    @Test
+    fun givenPassword_whenTryingToGenerateANewGuestRoomLink_thenLinkIsGeneratedAndNotStoredLocally() =
+        testGenerateGuestRoomLinkSucceeds(password = "password")
+
+    private fun testGenerateGuestRoomLinkSucceeds(password: String?) = runTest {
+        val conversationId = ConversationId("value", "domain")
         val expected = EventContentDTO.Conversation.CodeUpdated(
             qualifiedConversation = conversationId.toApi(),
             data = ConversationInviteLinkResponse(
-                uri = link,
+                uri = "www.wire.com",
                 code = "code",
                 key = "key",
-                hasPassword = false
+                hasPassword = password != null
             ),
             qualifiedFrom = TestUser.USER_ID.toApi()
         )
@@ -1079,12 +941,12 @@ class ConversationGroupRepositoryTest {
             .withSuccessfulCallToGenerateGuestRoomLinkApi(expected)
             .arrange()
 
-        val result = conversationGroupRepository.generateGuestRoomLink(conversationId, null)
+        val result = conversationGroupRepository.generateGuestRoomLink(conversationId, password)
 
         result.shouldSucceed()
 
         verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.conversationApi.generateGuestRoomLink(any(), any())
+            arrangement.conversationApi.generateGuestRoomLink(any(), password)
         }
 
         verifySuspend(VerifyMode.exactly(0)) {
@@ -1105,40 +967,6 @@ class ConversationGroupRepositoryTest {
 
         verifySuspend(VerifyMode.exactly(1)) {
             arrangement.conversationApi.generateGuestRoomLink(any(), any())
-        }
-
-        verifySuspend(VerifyMode.exactly(0)) {
-            arrangement.conversationDAO.updateGuestRoomLink(any(), any(), any())
-        }
-    }
-
-    @Test
-    fun givenPassword_whenTryingToGenerateANewGuestRoomLink_ThenCallUpdateGuestLinkInDB() = runTest {
-        val conversationId = ConversationId("value", "domain")
-        val link = "www.wire.com"
-
-        val expected = EventContentDTO.Conversation.CodeUpdated(
-            qualifiedConversation = conversationId.toApi(),
-            data = ConversationInviteLinkResponse(
-                uri = link,
-                code = "code",
-                key = "key",
-                hasPassword = true
-            ),
-            qualifiedFrom = TestUser.USER_ID.toApi()
-        )
-
-        val expectedPassword = "password"
-        val (arrangement, conversationGroupRepository) = Arrangement()
-            .withSuccessfulCallToGenerateGuestRoomLinkApi(expected)
-            .arrange()
-
-        val result = conversationGroupRepository.generateGuestRoomLink(conversationId, expectedPassword)
-
-        result.shouldSucceed()
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.conversationApi.generateGuestRoomLink(any(), expectedPassword)
         }
 
         verifySuspend(VerifyMode.exactly(0)) {
@@ -1354,168 +1182,68 @@ class ConversationGroupRepositoryTest {
 
     @Test
     fun givenAConversationFailsWithUnreachableAndNoValidExtractedUsers_whenAddingMembers_thenRetryIsNotExecutedAndCreateSysMessage() =
-        runTest {
-            val failedDomain = "unstableDomain1.com"
-            val conversation = MockConversation.CONVERSATION.copy(id = ConversationId("valueConvo", "domainConvo"))
-            // given
-            val (arrangement, conversationGroupRepository) = Arrangement()
-                .withProtocolInfoById(PROTEUS_PROTOCOL_INFO)
-                .withFetchUsersIfUnknownByIdsSuccessful()
-                .withAddMemberAPIFailsFirstWithUnreachableThenSucceed(
-                    arrayOf(FEDERATION_ERROR_UNREACHABLE_DOMAINS, FEDERATION_ERROR_UNREACHABLE_DOMAINS)
-                )
-                .withInsertFailedToAddSystemMessageSuccess()
-                .arrange()
-
-            // when
-            val expectedInitialUsers = listOf(
-                MockConversation.USER_1.copy(domain = failedDomain) // only failed domain user so after extracting there are no valid ones
-            )
-            conversationGroupRepository.addMembers(expectedInitialUsers, MockConversation.ID).shouldFail()
-
-            // then
-            verifySuspend(VerifyMode.exactly(1)) {
-                arrangement.conversationApi.addMember(any(), any())
-            }
-
-            verifySuspend(VerifyMode.exactly(0)) {
-                arrangement.localEventRepository.emitLocalEvent(any())
-            }
-
-            verifySuspend(VerifyMode.exactly(1)) {
-                arrangement.newGroupConversationSystemMessagesCreator.conversationFailedToAddMembers(
-                    conversationId = conversation.id,
-                    userIdList = expectedInitialUsers,
-                    type = MessageContent.MemberChange.FailedToAdd.Type.Federation
-                )
-            }
-        }
+        testAddMembersFailsWithoutRetry(
+            error = FEDERATION_ERROR_UNREACHABLE_DOMAINS,
+            // only failed domain user so after extracting there are no valid ones
+            users = listOf(MockConversation.USER_1.copy(domain = "unstableDomain1.com"))
+        )
 
     @Test
     fun givenAConversationFailsWithUnreachableAndNotFromUsersInRequest_whenAddingMembers_thenRetryIsNotExecutedAndCreateSysMessage() =
-        runTest {
-            val conversation = MockConversation.CONVERSATION.copy(id = ConversationId("valueConvo", "domainConvo"))
-            // given
-            val (arrangement, conversationGroupRepository) = Arrangement()
-                .withProtocolInfoById(PROTEUS_PROTOCOL_INFO)
-                .withFetchUsersIfUnknownByIdsSuccessful()
-                .withAddMemberAPIFailsFirstWithUnreachableThenSucceed(
-                    arrayOf(FEDERATION_ERROR_UNREACHABLE_DOMAINS, FEDERATION_ERROR_UNREACHABLE_DOMAINS)
-                )
-                .withInsertFailedToAddSystemMessageSuccess()
-                .arrange()
-
-            // when
-            val expectedInitialUsersNotFromUnreachableInformed = listOf(MockConversation.USER_1)
-            conversationGroupRepository.addMembers(expectedInitialUsersNotFromUnreachableInformed, MockConversation.ID).shouldFail()
-
-            // then
-            verifySuspend(VerifyMode.exactly(1)) {
-                arrangement.conversationApi.addMember(any(), any())
-            }
-
-            verifySuspend(VerifyMode.exactly(0)) {
-                arrangement.localEventRepository.emitLocalEvent(any())
-            }
-
-            verifySuspend(VerifyMode.exactly(1)) {
-                arrangement.newGroupConversationSystemMessagesCreator.conversationFailedToAddMembers(
-                    conversationId = conversation.id,
-                    userIdList = expectedInitialUsersNotFromUnreachableInformed,
-                    type = MessageContent.MemberChange.FailedToAdd.Type.Federation
-                )
-            }
-        }
+        testAddMembersFailsWithoutRetry(error = FEDERATION_ERROR_UNREACHABLE_DOMAINS, users = listOf(MockConversation.USER_1))
 
     @Test
     fun givenAConversationFailsWithGeneralFederationError_whenAddingMembers_thenRetryIsNotExecutedAndCreateSysMessage() =
-        runTest {
-            // given
-            val (arrangement, conversationGroupRepository) = Arrangement()
-                .withProtocolInfoById(PROTEUS_PROTOCOL_INFO)
-                .withFetchUsersIfUnknownByIdsSuccessful()
-                .withAddMemberAPIFailsFirstWithUnreachableThenSucceed(arrayOf(FEDERATION_ERROR_GENERAL, FEDERATION_ERROR_GENERAL))
-                .withInsertFailedToAddSystemMessageSuccess()
-                .arrange()
+        testAddMembersFailsWithoutRetry(error = FEDERATION_ERROR_GENERAL, users = listOf(MockConversation.USER_1))
 
-            // when
-            val expectedInitialUsersNotFromUnreachableInformed = listOf(MockConversation.USER_1)
-            conversationGroupRepository.addMembers(expectedInitialUsersNotFromUnreachableInformed, MockConversation.ID).shouldFail()
-
-            // then
-            verifySuspend(VerifyMode.exactly(1)) {
-                arrangement.conversationApi.addMember(any(), any())
-            }
-
-            verifySuspend(VerifyMode.exactly(0)) {
-                arrangement.localEventRepository.emitLocalEvent(any())
-            }
-
-            verifySuspend(VerifyMode.exactly(1)) {
-                arrangement.newGroupConversationSystemMessagesCreator.conversationFailedToAddMembers(
-                    conversationId = any(),
-                    userIdList = matches {
-                        it.containsAll(expectedInitialUsersNotFromUnreachableInformed)
-                    },
-                    type = MessageContent.MemberChange.FailedToAdd.Type.Federation
-                )
-            }
-        }
-
-    @Test
-    fun givenNoPackagesAvailable_whenAddingMembers_thenRetryOnceWithValidUsersAndPersistSystemMessage() = runTest {
+    private fun testAddMembersFailsWithoutRetry(error: NetworkResponse.Error, users: List<UserId>) = runTest {
         // given
-        val expectedInitialUsers = listOf(MockConversation.USER_1, TestUser.OTHER_FEDERATED_USER_ID)
         val (arrangement, conversationGroupRepository) = Arrangement()
-            .withProtocolInfoById(MLS_PROTOCOL_INFO)
-            .withAddMemberAPISucceedChanged()
-            .withSuccessfulAddMemberToMLSGroup()
-            .withAddingMemberToMlsGroupResults(
-                KEY_PACKAGES_NOT_AVAILABLE_FAILURE,
-                Either.Right(MLSAdditionResult.Empty)
-            )
+            .withProtocolInfoById(PROTEUS_PROTOCOL_INFO)
+            .withFetchUsersIfUnknownByIdsSuccessful()
+            .withAddMemberAPIFailsFirstWithUnreachableThenSucceed(arrayOf(error, error))
             .withInsertFailedToAddSystemMessageSuccess()
             .arrange()
 
         // when
-        conversationGroupRepository.addMembers(expectedInitialUsers, MockConversation.ID).shouldSucceed()
+        conversationGroupRepository.addMembers(users, MockConversation.ID).shouldFail()
 
         // then
-        val expectedFullUserIdsForRequestCount = 2
-        val expectedValidUsersWithKeyPackagesCount = 1
         verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.mlsConversationRepository.addMemberToMLSGroup(
-                any(),
-                any(),
-                matches {
-                    it.size == expectedFullUserIdsForRequestCount
-                },
-                CipherSuite.fromTag(CIPHER_SUITE.cipherSuiteTag)
-            )
+            arrangement.conversationApi.addMember(any(), any())
         }
 
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.mlsConversationRepository.addMemberToMLSGroup(
-                any(),
-                any(),
-                matches {
-                    it.size == expectedValidUsersWithKeyPackagesCount && it.first() == MockConversation.USER_1
-                },
-                CipherSuite.fromTag(CIPHER_SUITE.cipherSuiteTag)
-            )
+        verifySuspend(VerifyMode.exactly(0)) {
+            arrangement.localEventRepository.emitLocalEvent(any())
         }
 
         verifySuspend(VerifyMode.exactly(1)) {
             arrangement.newGroupConversationSystemMessagesCreator.conversationFailedToAddMembers(
-                conversationId = any(),
-                userIdList = matches { it.size == 1 },
-                type = any()
+                conversationId = MockConversation.ID,
+                userIdList = users,
+                type = MessageContent.MemberChange.FailedToAdd.Type.Federation
             )
         }
     }
 
     @Test
-    fun givenSendCommitFederatedFailure_whenAddingMembers_thenRetryOnceWithValidUsersAndPersistSystemMessage() = runTest {
+    fun givenNoPackagesAvailable_whenAddingMembers_thenRetryOnceWithValidUsersAndPersistSystemMessage() =
+        testAddMLSMembersRetriesOnceWithValidUsers(
+            firstFailure = KEY_PACKAGES_NOT_AVAILABLE_FAILURE,
+            expectedType = MessageContent.MemberChange.FailedToAdd.Type.MissingKeyPackages
+        )
+
+    @Test
+    fun givenSendCommitFederatedFailure_whenAddingMembers_thenRetryOnceWithValidUsersAndPersistSystemMessage() =
+        testAddMLSMembersRetriesOnceWithValidUsers(
+            firstFailure = buildCommitBundleFederatedFailure("otherDomain"),
+            expectedType = MessageContent.MemberChange.FailedToAdd.Type.Federation
+        )
+
+    private fun testAddMLSMembersRetriesOnceWithValidUsers(
+        firstFailure: Either.Left<CoreFailure>,
+        expectedType: MessageContent.MemberChange.FailedToAdd.Type
+    ) = runTest {
         // given
         val expectedInitialUsers = listOf(MockConversation.USER_1, TestUser.OTHER_FEDERATED_USER_ID)
         val (arrangement, conversationGroupRepository) = Arrangement()
@@ -1523,7 +1251,7 @@ class ConversationGroupRepositoryTest {
             .withAddMemberAPISucceedChanged()
             .withSuccessfulAddMemberToMLSGroup()
             .withAddingMemberToMlsGroupResults(
-                buildCommitBundleFederatedFailure("otherDomain"),
+                firstFailure,
                 Either.Right(MLSAdditionResult.Empty)
             )
             .withInsertFailedToAddSystemMessageSuccess()
@@ -1561,7 +1289,7 @@ class ConversationGroupRepositoryTest {
             arrangement.newGroupConversationSystemMessagesCreator.conversationFailedToAddMembers(
                 conversationId = any(),
                 userIdList = matches { it.size == 1 },
-                type = any()
+                type = expectedType
             )
         }
     }
@@ -1664,34 +1392,25 @@ class ConversationGroupRepositoryTest {
     fun givenAConversationAndAPIFailsWithMissingLHConsent_whenAddingMembersToConversation_thenShouldRetryWithValidUsers() =
         runTest {
             // given
-            val validUsers = listOf(
-                TestUser.SELF.id to TestUser.SELF.teamId,
-                TestUser.OTHER.id.copy(value = "idWithConsentSameTeam") to TestUser.SELF.teamId,
-            )
-            val usersWithConsentFromOtherTeams = listOf(TestUser.OTHER.id.copy(value = "idWithConsentOtherTeam") to TestUser.OTHER.teamId)
-            val usersWithConsent = validUsers + usersWithConsentFromOtherTeams
-            val usersWithoutConsent = listOf(TestUser.OTHER_USER_ID.copy(value = "idWithoutConsent"))
-            val usersFailed = listOf(TestUser.OTHER_USER_ID.copy(value = "idFailed"))
-            val expectedInitialUsers = usersWithConsent.ids() + usersWithoutConsent + usersFailed
             val (arrangement, conversationGroupRepository) = Arrangement()
                 .withSelfTeamId(Either.Right(TestUser.SELF.teamId))
                 .withProtocolInfoById(PROTEUS_PROTOCOL_INFO)
                 .withFetchUsersIfUnknownByIdsSuccessful()
                 .withAddMemberAPIFailsFirstWithUnreachableThenSucceed(arrayOf(ERROR_MISSING_LEGALHOLD_CONSENT, API_SUCCESS_MEMBER_ADDED))
                 .withInsertFailedToAddSystemMessageSuccess()
-                .withSuccessfulFetchUsersLegalHoldConsent(ListUsersLegalHoldConsent(usersWithConsent, usersWithoutConsent, usersFailed))
+                .withSuccessfulFetchUsersLegalHoldConsent(LEGAL_HOLD_CONSENT)
                 .arrange()
             // when
-            conversationGroupRepository.addMembers(expectedInitialUsers, MockConversation.ID).shouldSucceed()
+            conversationGroupRepository.addMembers(LEGAL_HOLD_ALL_USERS, MockConversation.ID).shouldSucceed()
             // then
             verifySuspend(VerifyMode.exactly(1)) {
                 arrangement.conversationApi.addMember(
-                    addParticipantRequest = matches { it.users == expectedInitialUsers.map { it.toApi() } },
+                    addParticipantRequest = matches { it.users == LEGAL_HOLD_ALL_USERS.map { it.toApi() } },
                     conversationId = any()
                 )
             }
             verifySuspend(VerifyMode.exactly(1)) {
-                arrangement.conversationApi.addMember(matches { it.users == validUsers.ids().map { it.toApi() } }, any())
+                arrangement.conversationApi.addMember(matches { it.users == LEGAL_HOLD_VALID_USERS.map { it.toApi() } }, any())
             }
             verifySuspend(VerifyMode.exactly(1)) {
                 arrangement.localEventRepository.emitLocalEvent(any())
@@ -1699,7 +1418,7 @@ class ConversationGroupRepositoryTest {
             verifySuspend(VerifyMode.exactly(1)) {
                 arrangement.newGroupConversationSystemMessagesCreator.conversationFailedToAddMembers(
                     conversationId = any(),
-                    userIdList = usersWithConsentFromOtherTeams.ids() + usersWithoutConsent + usersFailed,
+                    userIdList = LEGAL_HOLD_INVALID_USERS,
                     type = any()
                 )
             }
@@ -1709,15 +1428,6 @@ class ConversationGroupRepositoryTest {
     fun givenAConversationAndAPIFailsWithMissingLHConsent_whenAddingMembersToConversation_thenRetryIsExecutedWithValidUsersOnlyOnce() =
         runTest {
             // given
-            val validUsers = listOf(
-                TestUser.SELF.id to TestUser.SELF.teamId,
-                TestUser.OTHER.id.copy(value = "idWithConsentSameTeam") to TestUser.SELF.teamId,
-            )
-            val usersWithConsentFromOtherTeams = listOf(TestUser.OTHER.id.copy(value = "idWithConsentOtherTeam") to TestUser.OTHER.teamId)
-            val usersWithConsent = validUsers + usersWithConsentFromOtherTeams
-            val usersWithoutConsent = listOf(TestUser.OTHER_USER_ID.copy(value = "idWithoutConsent"))
-            val usersFailed = listOf(TestUser.OTHER_USER_ID.copy(value = "idFailed"))
-            val expectedInitialUsers = usersWithConsent.ids() + usersWithoutConsent + usersFailed
             val (arrangement, conversationGroupRepository) = Arrangement()
                 .withSelfTeamId(Either.Right(TestUser.SELF.teamId))
                 .withProtocolInfoById(PROTEUS_PROTOCOL_INFO)
@@ -1726,10 +1436,10 @@ class ConversationGroupRepositoryTest {
                     arrayOf(ERROR_MISSING_LEGALHOLD_CONSENT, ERROR_MISSING_LEGALHOLD_CONSENT)
                 )
                 .withInsertFailedToAddSystemMessageSuccess()
-                .withSuccessfulFetchUsersLegalHoldConsent(ListUsersLegalHoldConsent(usersWithConsent, usersWithoutConsent, usersFailed))
+                .withSuccessfulFetchUsersLegalHoldConsent(LEGAL_HOLD_CONSENT)
                 .arrange()
             // when
-            conversationGroupRepository.addMembers(expectedInitialUsers, MockConversation.ID).shouldFail()
+            conversationGroupRepository.addMembers(LEGAL_HOLD_ALL_USERS, MockConversation.ID).shouldFail()
             // then
             verifySuspend(VerifyMode.exactly(2)) {
                 arrangement.conversationApi.addMember(any(), any())
@@ -1740,7 +1450,7 @@ class ConversationGroupRepositoryTest {
             verifySuspend(VerifyMode.exactly(1)) {
                 arrangement.newGroupConversationSystemMessagesCreator.conversationFailedToAddMembers(
                     conversationId = any(),
-                    userIdList = expectedInitialUsers,
+                    userIdList = LEGAL_HOLD_ALL_USERS,
                     type = any()
                 )
             }
@@ -1775,37 +1485,6 @@ class ConversationGroupRepositoryTest {
 
         verifySuspend(VerifyMode.exactly(1)) {
             arrangement.conversationDAO.updateGuestRoomLink(conversationId.toDao(), "uri", expected.value.hasPassword)
-        }
-    }
-
-    @Test
-    fun givenAValidConversation_whenCreating_thenConversationIsCreatedAndCellsFeatureSystemMessagePersisted() = runTest {
-        val (arrangement, conversationGroupRepository) = Arrangement()
-            .withCreateNewConversationAPIResponses(arrayOf(NetworkResponse.Success(CONVERSATION_RESPONSE, emptyMap(), 201)))
-            .withSelfTeamId(Either.Right(null))
-            .withConversationById(MockConversation.ENTITY_GROUP.copy(protocolInfo = PROTEUS_PROTOCOL_INFO))
-            .withSuccessfulNewConversationGroupStartedHandled()
-            .withSuccessfulNewConversationMemberHandled()
-            .withSuccessfulLegalHoldHandleConversationMembersChanged()
-            .withConversationAppsAccessIfEnabled()
-            .arrange()
-
-        val result = conversationGroupRepository.createGroupConversation(
-            GROUP_NAME,
-            listOf(TestUser.USER_ID),
-            CreateConversationParam(protocol = CreateConversationParam.Protocol.PROTEUS)
-        )
-
-        result.shouldSucceed()
-
-        with(arrangement) {
-            verifySuspend(VerifyMode.exactly(1)) {
-                conversationDAO.insertConversation(any())
-            }
-
-            verifySuspend(VerifyMode.exactly(1)) {
-                newGroupConversationSystemMessagesCreator.conversationCellStatus(any())
-            }
         }
     }
 
@@ -1854,9 +1533,6 @@ class ConversationGroupRepositoryTest {
             }.returns(Either.Left(failure))
         }
 
-        /**
-         * Mocks a sequence of [NetworkResponse]s for [ConversationApi.createNewConversation].
-         */
         suspend fun withCreateNewConversationAPIResponses(result: Array<NetworkResponse<ConversationResponse>>): Arrangement = apply {
             everySuspend { conversationApi.createNewConversation(any()) }
                 .sequentiallyReturns(result.asList())
@@ -1998,9 +1674,6 @@ class ConversationGroupRepositoryTest {
             }.returns(Either.Right(MLSAdditionResult.Empty))
         }
 
-        /**
-         * Mocks sequentially responses from [MLSConversationRepository] with [result].
-         */
         suspend fun withAddingMemberToMlsGroupResults(vararg results: Either<CoreFailure, MLSAdditionResult>) = apply {
             everySuspend {
                 mlsConversationRepository.addMemberToMLSGroup(any(), any(), any(), any())
@@ -2193,31 +1866,6 @@ class ConversationGroupRepositoryTest {
         const val GROUP_NAME = "Group Name"
 
         val USER_ID = TestUser.USER_ID
-        val CONVERSATION_RESPONSE = ConversationResponse(
-            "creator",
-            ConversationMembersResponse(
-                ConversationMemberDTO.Self(TestUser.SELF.id.toApi(), "wire_member"),
-                emptyList()
-            ),
-            GROUP_NAME,
-            MockConversation.NETWORK_ID,
-            null,
-            0UL,
-            ConversationResponse.Type.GROUP,
-            0,
-            null,
-            ConvProtocol.PROTEUS,
-            lastEventTime = "2022-03-30T15:36:00.000Z",
-            access = setOf(ConversationAccessDTO.INVITE, ConversationAccessDTO.CODE),
-            accessRole = setOf(
-                ConversationAccessRoleDTO.GUEST,
-                ConversationAccessRoleDTO.TEAM_MEMBER,
-                ConversationAccessRoleDTO.NON_TEAM_MEMBER
-            ),
-            mlsCipherSuiteTag = null,
-            receiptMode = ReceiptMode.DISABLED
-        )
-
         val FEDERATION_ERROR_UNREACHABLE_DOMAINS = NetworkResponse.Error(
             FederationError(
                 FederationErrorResponse.Unreachable(
@@ -2263,6 +1911,16 @@ class ConversationGroupRepositoryTest {
         private fun buildCommitBundleFederatedFailure(vararg domains: String = arrayOf("otherDomain")) = Either.Left(
             NetworkFailure.FederatedBackendFailure.FailedDomains(domains.toList())
         )
+
+        val LEGAL_HOLD_VALID_USERS = listOf(TestUser.SELF.id, TestUser.OTHER.id.copy(value = "idWithConsentSameTeam"))
+        val LEGAL_HOLD_CONSENT = ListUsersLegalHoldConsent(
+            usersWithConsent = LEGAL_HOLD_VALID_USERS.map { it to TestUser.SELF.teamId } +
+                    (TestUser.OTHER.id.copy(value = "idWithConsentOtherTeam") to TestUser.OTHER.teamId),
+            usersWithoutConsent = listOf(TestUser.OTHER_USER_ID.copy(value = "idWithoutConsent")),
+            usersFailed = listOf(TestUser.OTHER_USER_ID.copy(value = "idFailed"))
+        )
+        val LEGAL_HOLD_ALL_USERS = with(LEGAL_HOLD_CONSENT) { usersWithConsent.ids() + usersWithoutConsent + usersFailed }
+        val LEGAL_HOLD_INVALID_USERS = LEGAL_HOLD_ALL_USERS - LEGAL_HOLD_VALID_USERS.toSet()
 
         val KEY_PACKAGES_NOT_AVAILABLE_FAILURE = Either.Left(CoreFailure.MissingKeyPackages(setOf(TestUser.OTHER_FEDERATED_USER_ID)))
     }

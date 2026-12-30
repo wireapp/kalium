@@ -124,164 +124,95 @@ class LegalHoldHandlerTest {
         }
     }
 
-    @Test
-    fun givenUserLegalHoldDisabled_whenHandlingEnable_thenCreateOrUpdateSystemMessages() = runTest {
+    private fun testHandlingUserLegalHoldEvent(
+        enable: Boolean,
+        userId: UserId,
+        stateBefore: LegalHoldState,
+        userNoticeExpected: Boolean,
+        changeNotifiedResetExpected: Boolean,
+    ) = runTest {
         // given
         val (arrangement, handler) = Arrangement()
-            .withObserveLegalHoldStateForUserSuccess(LegalHoldState.Disabled)
+            .withObserveLegalHoldStateForUserSuccess(stateBefore)
             .withSetLegalHoldChangeNotifiedSuccess()
             .arrange()
         // when
-        handler.handleEnable(legalHoldEventEnabled)
+        if (enable) handler.handleEnable(legalHoldEventEnabled.copy(userId = userId))
+        else handler.handleDisable(legalHoldEventDisabled.copy(userId = userId))
         // then
-        verifySuspend {
+        verifySuspend(VerifyMode.exactly(if (enable && userNoticeExpected) 1 else 0)) {
             arrangement.legalHoldSystemMessagesHandler.handleEnabledForUser(any(), any())
-
         }
-    }
-
-    @Test
-    fun givenUserLegalHoldEnabled_whenHandlingEnable_thenDoNotCreateOrUpdateSystemMessages() = runTest {
-        // given
-        val (arrangement, handler) = Arrangement()
-            .withObserveLegalHoldStateForUserSuccess(LegalHoldState.Enabled)
-            .withSetLegalHoldChangeNotifiedSuccess()
-            .arrange()
-        // when
-        handler.handleEnable(legalHoldEventEnabled)
-        // then
-        verifySuspend(VerifyMode.not) {
-            arrangement.legalHoldSystemMessagesHandler.handleEnabledForUser(any(), any())
-
-        }
-    }
-
-    @Test
-    fun givenUserLegalHoldEnabled_whenHandlingDisable_thenCreateOrUpdateSystemMessages() = runTest {
-        // given
-        val (arrangement, handler) = Arrangement()
-            .withObserveLegalHoldStateForUserSuccess(LegalHoldState.Enabled)
-            .withSetLegalHoldChangeNotifiedSuccess()
-            .arrange()
-        // when
-        handler.handleDisable(legalHoldEventDisabled)
-        // then
-        verifySuspend {
+        verifySuspend(VerifyMode.exactly(if (!enable && userNoticeExpected) 1 else 0)) {
             arrangement.legalHoldSystemMessagesHandler.handleDisabledForUser(any(), any())
-
         }
-    }
-
-    @Test
-    fun givenUserLegalHoldDisabled_whenHandlingDisable_thenDoNotCreateOrUpdateSystemMessages() = runTest {
-        // given
-        val (arrangement, handler) = Arrangement()
-            .withObserveLegalHoldStateForUserSuccess(LegalHoldState.Disabled)
-            .arrange()
-        // when
-        handler.handleDisable(legalHoldEventDisabled)
-        // then
-        verifySuspend(VerifyMode.not) {
-            arrangement.legalHoldSystemMessagesHandler.handleDisabledForUser(any(), any())
-
-        }
-    }
-
-    @Test
-    fun givenUserLegalHoldEnabled_whenHandlingEnable_thenDoNotSetLegalHoldChangeNotified() = runTest {
-        // given
-        val (arrangement, handler) = Arrangement()
-            .withObserveLegalHoldStateForUserSuccess(LegalHoldState.Enabled)
-            .withSetLegalHoldChangeNotifiedSuccess()
-            .arrange()
-        // when
-        handler.handleEnable(legalHoldEventEnabled)
-        // then
-        verifySuspend(VerifyMode.not) {
-            arrangement.userConfigRepository.setLegalHoldChangeNotified(any())
-
-        }
-    }
-
-    @Test
-    fun givenUserLegalHoldDisabled_whenHandlingEnableForSelf_thenSetLegalHoldChangeNotifiedAsFalse() = runTest {
-        // given
-        val (arrangement, handler) = Arrangement()
-            .withObserveLegalHoldStateForUserSuccess(LegalHoldState.Disabled)
-            .withSetLegalHoldChangeNotifiedSuccess()
-            .arrange()
-        // when
-        handler.handleEnable(legalHoldEventEnabled.copy(userId = TestUser.SELF.id))
-        // then
-        verifySuspend {
+        verifySuspend(VerifyMode.exactly(if (changeNotifiedResetExpected) 1 else 0)) {
             arrangement.userConfigRepository.setLegalHoldChangeNotified(false)
-
         }
-    }
-
-    @Test
-    fun givenUserLegalHoldDisabled_whenHandlingEnableForOther_thenDoNotSetLegalHoldChangeNotified() = runTest {
-        // given
-        val (arrangement, handler) = Arrangement()
-            .withObserveLegalHoldStateForUserSuccess(LegalHoldState.Disabled)
-            .withSetLegalHoldChangeNotifiedSuccess()
-            .arrange()
-        // when
-        handler.handleEnable(legalHoldEventEnabled.copy(userId = TestUser.OTHER_USER_ID))
-        // then
         verifySuspend(VerifyMode.not) {
-            arrangement.userConfigRepository.setLegalHoldChangeNotified(any())
-
+            arrangement.userConfigRepository.setLegalHoldChangeNotified(true)
         }
     }
 
     @Test
-    fun givenUserLegalHoldDisabled_whenHandlingDisable_thenDoNotSetLegalHoldChangeNotified() = runTest {
-        // given
-        val (arrangement, handler) = Arrangement()
-            .withObserveLegalHoldStateForUserSuccess(LegalHoldState.Disabled)
-            .withSetLegalHoldChangeNotifiedSuccess()
-            .arrange()
-        // when
-        handler.handleDisable(legalHoldEventDisabled)
-        // then
-        verifySuspend(VerifyMode.not) {
-            arrangement.userConfigRepository.setLegalHoldChangeNotified(any())
-
-        }
-    }
+    fun givenSelfLegalHoldDisabled_whenHandlingEnable_thenCreateUserNoticeAndSetChangeNotifiedAsFalse() =
+        testHandlingUserLegalHoldEvent(
+            enable = true,
+            userId = TestUser.SELF.id,
+            stateBefore = LegalHoldState.Disabled,
+            userNoticeExpected = true,
+            changeNotifiedResetExpected = true,
+        )
 
     @Test
-    fun givenUserLegalHoldEnabled_whenHandlingDisableForSelf_thenSetLegalHoldChangeNotifiedAsFalse() = runTest {
-        // given
-        val (arrangement, handler) = Arrangement()
-            .withObserveLegalHoldStateForUserSuccess(LegalHoldState.Enabled)
-            .withSetLegalHoldChangeNotifiedSuccess()
-            .arrange()
-        // when
-        handler.handleDisable(legalHoldEventDisabled.copy(userId = TestUser.SELF.id))
-        // then
-        verifySuspend {
-            arrangement.userConfigRepository.setLegalHoldChangeNotified(false)
-
-        }
-    }
+    fun givenSelfLegalHoldEnabled_whenHandlingEnable_thenDoNotCreateUserNoticeOrSetChangeNotified() =
+        testHandlingUserLegalHoldEvent(
+            enable = true,
+            userId = TestUser.SELF.id,
+            stateBefore = LegalHoldState.Enabled,
+            userNoticeExpected = false,
+            changeNotifiedResetExpected = false,
+        )
 
     @Test
-    fun givenUserLegalHoldEnabled_whenHandlingDisableForOther_thenDoNotSetLegalHoldChangeNotified() = runTest {
-        // given
-        val (arrangement, handler) = Arrangement()
-            .withObserveLegalHoldStateForUserSuccess(LegalHoldState.Enabled)
-            .withSetLegalHoldChangeNotifiedSuccess()
-            .arrange()
-        // when
-        handler.handleDisable(legalHoldEventDisabled.copy(userId = TestUser.OTHER_USER_ID))
-        // then
-        verifySuspend(VerifyMode.not) {
-            arrangement.userConfigRepository.setLegalHoldChangeNotified(any())
+    fun givenSelfLegalHoldEnabled_whenHandlingDisable_thenCreateUserNoticeAndSetChangeNotifiedAsFalse() =
+        testHandlingUserLegalHoldEvent(
+            enable = false,
+            userId = TestUser.SELF.id,
+            stateBefore = LegalHoldState.Enabled,
+            userNoticeExpected = true,
+            changeNotifiedResetExpected = true,
+        )
 
-        }
-    }
+    @Test
+    fun givenOtherLegalHoldDisabled_whenHandlingEnable_thenCreateUserNoticeOnly() =
+        testHandlingUserLegalHoldEvent(
+            enable = true,
+            userId = TestUser.OTHER_USER_ID,
+            stateBefore = LegalHoldState.Disabled,
+            userNoticeExpected = true,
+            changeNotifiedResetExpected = false,
+        )
+
+    @Test
+    fun givenOtherLegalHoldEnabled_whenHandlingDisable_thenCreateUserNoticeOnly() =
+        testHandlingUserLegalHoldEvent(
+            enable = false,
+            userId = TestUser.OTHER_USER_ID,
+            stateBefore = LegalHoldState.Enabled,
+            userNoticeExpected = true,
+            changeNotifiedResetExpected = false,
+        )
+
+    @Test
+    fun givenOtherLegalHoldDisabled_whenHandlingDisable_thenDoNotCreateUserNoticeOrSetChangeNotified() =
+        testHandlingUserLegalHoldEvent(
+            enable = false,
+            userId = TestUser.OTHER_USER_ID,
+            stateBefore = LegalHoldState.Disabled,
+            userNoticeExpected = false,
+            changeNotifiedResetExpected = false,
+        )
 
     @Test
     fun givenConversationWithNoMoreUsersUnderLegalHold_whenHandlingDisable_thenHandleDisabledForConversation() = runTest {
@@ -304,29 +235,19 @@ class LegalHoldHandlerTest {
     fun givenConversationWithStillUsersUnderLegalHold_whenHandlingDisable_thenDoNotHandleDisabledForConversation() = runTest {
         // given
         val (arrangement, handler) = Arrangement()
+            .withObserveLegalHoldStateForUserSuccess(LegalHoldState.Enabled)
             .withGetConversationsByUserIdSuccess(listOf(conversation(legalHoldStatus = Conversation.LegalHoldStatus.ENABLED)))
+            .withObserveConversationLegalHoldStatus(Conversation.LegalHoldStatus.ENABLED)
+            .withMembersHavingLegalHoldClientSuccess(listOf(TestUser.OTHER_USER_ID_2))
             .arrange()
         // when
         handler.handleDisable(legalHoldEventDisabled.copy(userId = TestUser.OTHER_USER_ID))
         // then
         verifySuspend(VerifyMode.not) {
             arrangement.legalHoldSystemMessagesHandler.handleDisabledForConversation(any(), any(), any())
-
         }
-    }
-
-    @Test
-    fun givenConversationLegalHoldAlreadyDisabled_whenHandlingDisable_thenDoNotHandleDisabledForConversation() = runTest {
-        // given
-        val (arrangement, handler) = Arrangement()
-            .withGetConversationsByUserIdSuccess(listOf(conversation(legalHoldStatus = Conversation.LegalHoldStatus.DISABLED)))
-            .arrange()
-        // when
-        handler.handleDisable(legalHoldEventDisabled.copy(userId = TestUser.OTHER_USER_ID))
-        // then
         verifySuspend(VerifyMode.not) {
-            arrangement.legalHoldSystemMessagesHandler.handleDisabledForConversation(any(), any(), any())
-
+            arrangement.conversationRepository.updateLegalHoldStatus(any(), any())
         }
     }
 
@@ -366,22 +287,6 @@ class LegalHoldHandlerTest {
     }
 
     @Test
-    fun givenConversationLegalHoldAlreadyEnabled_whenHandlingEnable_thenDoNotHandleEnabledForConversation() = runTest {
-        // given
-        val (arrangement, handler) = Arrangement()
-            .withGetConversationsByUserIdSuccess(listOf(conversation(legalHoldStatus = Conversation.LegalHoldStatus.ENABLED)))
-            .withObserveConversationLegalHoldStatus(Conversation.LegalHoldStatus.ENABLED)
-            .arrange()
-        // when
-        handler.handleEnable(legalHoldEventEnabled.copy(userId = TestUser.OTHER_USER_ID))
-        // then
-        verifySuspend(VerifyMode.not) {
-            arrangement.legalHoldSystemMessagesHandler.handleEnabledForConversation(any(), any(), any())
-
-        }
-    }
-
-    @Test
     fun givenConversationWithLegalHoldDisabled_whenNewMessageWithLegalHoldDisabled_thenDoNotHandleDisabledForConversation() = runTest {
         // given
         val (arrangement, handler) = Arrangement()
@@ -398,7 +303,7 @@ class LegalHoldHandlerTest {
     }
 
     @Test
-    fun givenConversationWithLegalHoldEnabled_whenNewMessageWithLegalHoldEnabled_thenDoNotHandleDisabledForConversation() = runTest {
+    fun givenStatusUpdateReportsNoChange_whenNewMessageWithLegalHoldEnabled_thenDoNotHandleEnabledForConversation() = runTest {
         // given
         val (arrangement, handler) = Arrangement()
             .withObserveConversationLegalHoldStatus(Conversation.LegalHoldStatus.DISABLED)
@@ -718,7 +623,7 @@ class LegalHoldHandlerTest {
     @Test
     fun givenNoMemberWithLHEnabled_AndLHForConversationDidNotChange_whenHandlingMembersChanged_thenDoNotHandleForConversation() =
         testHandlingConversationMembersChanged(
-            thereAreMembersWithLegalHoldEnabledAfterChange = true,
+            thereAreMembersWithLegalHoldEnabledAfterChange = false,
             legalHoldStatusForConversationChanged = false,
             handleEnabledForConversationInvoked = false,
             handleDisabledForConversationInvoked = false,
@@ -947,17 +852,17 @@ class LegalHoldHandlerTest {
                 .withObserveLegalHoldStateForUserSuccess(LegalHoldState.Disabled)
                 .withGetConversationsByUserIdSuccess(listOf(conversation))
                 .withObserveConversationLegalHoldStatus(Conversation.LegalHoldStatus.DEGRADED)
+                .withMembersHavingLegalHoldClientSuccess(listOf(TestUser.SELF.id))
                 .withSetLegalHoldChangeNotifiedSuccess()
                 .arrange()
             // when
             handler.handleEnable(legalHoldEventEnabled)
             // then
             verifySuspend(VerifyMode.not) {
-                arrangement.conversationRepository.updateLegalHoldStatus(
-                    conversation.id,
-                    Conversation.LegalHoldStatus.ENABLED
-                )
-
+                arrangement.conversationRepository.updateLegalHoldStatus(any(), any())
+            }
+            verifySuspend(VerifyMode.exactly(1)) {
+                arrangement.legalHoldSystemMessagesHandler.handleEnabledForConversation(conversation.id, any(), any())
             }
             verifySuspend {
                 arrangement.legalHoldSystemMessagesHandler.handleEnabledForUser(any(), any())

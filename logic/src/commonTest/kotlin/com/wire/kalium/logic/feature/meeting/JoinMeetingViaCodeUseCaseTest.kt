@@ -21,11 +21,8 @@ package com.wire.kalium.logic.feature.meeting
 import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.common.error.NetworkFailure
 import com.wire.kalium.common.functional.Either
-import com.wire.kalium.logic.data.id.ConversationId
-import com.wire.kalium.logic.data.id.MeetingId
 import com.wire.kalium.logic.data.meeting.Meeting
 import com.wire.kalium.logic.data.meeting.MeetingRepository
-import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.util.arrangement.provider.CryptoTransactionProviderArrangementImpl
 import com.wire.kalium.network.api.model.GenericAPIErrorResponse
 import com.wire.kalium.network.exceptions.KaliumException
@@ -36,22 +33,21 @@ import dev.mokkery.verifySuspend
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.time.Instant
 
 class JoinMeetingViaCodeUseCaseTest {
     @Test
     fun givenServerErrors_whenJoining_thenReturnSpecificFailures() = runTest {
         val cases = listOf(
-            Triple(403, "invalid-meeting-password", JoinMeetingViaCodeUseCase.Result.InvalidPassword),
-            Triple(404, "meeting-not-found", JoinMeetingViaCodeUseCase.Result.MeetingNotFound),
-            Triple(403, "id-feature-error", JoinMeetingViaCodeUseCase.Result.LinkUnavailable),
-            Triple(403, "access-denied", JoinMeetingViaCodeUseCase.Result.Failure),
-            Triple(400, "invalid-meeting-password", JoinMeetingViaCodeUseCase.Result.Failure),
+            GenericAPIErrorResponse(403, "error", "invalid-meeting-password") to JoinMeetingViaCodeUseCase.Result.InvalidPassword,
+            GenericAPIErrorResponse(404, "error", "meeting-not-found") to JoinMeetingViaCodeUseCase.Result.MeetingNotFound,
+            GenericAPIErrorResponse(403, "error", "id-feature-error") to JoinMeetingViaCodeUseCase.Result.LinkUnavailable,
+            GenericAPIErrorResponse(403, "error", "access-denied") to JoinMeetingViaCodeUseCase.Result.Failure,
+            GenericAPIErrorResponse(400, "error", "invalid-meeting-password") to JoinMeetingViaCodeUseCase.Result.Failure,
+            GenericAPIErrorResponse(400, "Error parsing query parameter password failed: Invalid password", "bad-request") to
+                    JoinMeetingViaCodeUseCase.Result.InvalidPassword,
         )
-        for ((code, label, expected) in cases) {
-            val failure = NetworkFailure.ServerMiscommunication(
-                kaliumException = KaliumException.InvalidRequestError(GenericAPIErrorResponse(code, "error", label))
-            )
+        for ((errorResponse, expected) in cases) {
+            val failure = NetworkFailure.ServerMiscommunication(KaliumException.InvalidRequestError(errorResponse))
             val transactions = CryptoTransactionProviderArrangementImpl()
             val repository: MeetingRepository = mock()
             val result: Either<CoreFailure, Meeting> = Either.Left(failure)
@@ -59,7 +55,7 @@ class JoinMeetingViaCodeUseCaseTest {
             everySuspend { repository.joinViaCode("domain", "key", "code", "password", transactions.transactionContext) } returns result
             val useCase = JoinMeetingViaCodeUseCaseImpl(repository, transactions.cryptoTransactionProvider)
 
-            assertEquals(expected, useCase("domain", "key", "code", "password"))
+            assertEquals(expected, useCase("domain", "key", "code", "password"), "$errorResponse")
         }
     }
 
@@ -68,17 +64,7 @@ class JoinMeetingViaCodeUseCaseTest {
         for (password in listOf(null, "p a&ss?")) {
             val transactions = CryptoTransactionProviderArrangementImpl()
             val repository: MeetingRepository = mock()
-            val meeting = Meeting(
-                meetingId = MeetingId("meeting", "domain"),
-                conversationId = ConversationId("conversation", "domain"),
-                creatorId = UserId("creator", "domain"),
-                title = "Meeting",
-                startTime = Instant.parse("2026-11-20T13:30:00Z"),
-                endTime = Instant.parse("2026-11-20T14:30:00Z"),
-                recurrence = null,
-                tzid = "Europe/Warsaw",
-            )
-            val result: Either<CoreFailure, Meeting> = Either.Right(meeting)
+            val result: Either<CoreFailure, Meeting> = Either.Right(TestMeeting.MEETING)
             transactions.withTransactionReturning(result)
             everySuspend { repository.joinViaCode("domain", "key", "code", password, transactions.transactionContext) } returns result
             val useCase = JoinMeetingViaCodeUseCaseImpl(repository, transactions.cryptoTransactionProvider)
@@ -86,28 +72,5 @@ class JoinMeetingViaCodeUseCaseTest {
             assertEquals(JoinMeetingViaCodeUseCase.Result.Success, useCase("domain", "key", "code", password))
             verifySuspend { repository.joinViaCode("domain", "key", "code", password, transactions.transactionContext) }
         }
-    }
-
-    @Test
-    fun givenPasswordQueryParsingError_whenJoining_thenReturnInvalidPassword() = runTest {
-        val transactions = CryptoTransactionProviderArrangementImpl()
-        val repository: MeetingRepository = mock()
-        val failure = NetworkFailure.ServerMiscommunication(
-            kaliumException = KaliumException.InvalidRequestError(
-                errorResponse = GenericAPIErrorResponse(
-                    code = 400,
-                    message = "Error parsing query parameter password failed: Invalid password",
-                    label = "bad-request",
-                )
-            )
-        )
-        val result: Either<CoreFailure, Meeting> = Either.Left(failure)
-        transactions.withTransactionReturning(result)
-        everySuspend {
-            repository.joinViaCode("domain", "key", "code", "password", transactions.transactionContext)
-        } returns result
-        val useCase = JoinMeetingViaCodeUseCaseImpl(repository, transactions.cryptoTransactionProvider)
-
-        assertEquals(JoinMeetingViaCodeUseCase.Result.InvalidPassword, useCase("domain", "key", "code", "password"))
     }
 }

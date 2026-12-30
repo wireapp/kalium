@@ -18,15 +18,14 @@
 
 package com.wire.kalium.logic.sync.receiver.conversation.message
 
-import co.touchlab.kermit.LogWriter
 import co.touchlab.kermit.Severity
 import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.common.error.StorageFailure
 import com.wire.kalium.common.functional.Either
-import com.wire.kalium.logger.KaliumLogLevel
 import com.wire.kalium.logger.KaliumLogger
 import com.wire.kalium.logic.configuration.FileSharingStatus
 import com.wire.kalium.logic.configuration.UserConfigRepository
+import com.wire.kalium.logic.data.MockConversation
 import com.wire.kalium.logic.data.call.InCallReactionsRepository
 import com.wire.kalium.logic.data.conversation.Conversation
 import com.wire.kalium.logic.data.history.HistoryClient
@@ -46,6 +45,7 @@ import com.wire.kalium.logic.data.user.UserRepository
 import com.wire.kalium.logic.framework.TestEvent
 import com.wire.kalium.logic.framework.TestMessage
 import com.wire.kalium.logic.framework.TestUser
+import com.wire.kalium.logic.sync.RecordingLogWriter
 import com.wire.kalium.logic.sync.receiver.asset.AssetMessageHandler
 import com.wire.kalium.logic.sync.receiver.handler.ButtonActionConfirmationHandler
 import com.wire.kalium.logic.sync.receiver.handler.ButtonActionHandler
@@ -60,6 +60,7 @@ import com.wire.kalium.logic.sync.receiver.handler.MessageMultipartEditHandler
 import com.wire.kalium.logic.sync.receiver.handler.MessageTextEditHandler
 import com.wire.kalium.logic.sync.receiver.handler.PollVoteHandler
 import com.wire.kalium.logic.sync.receiver.handler.ReceiptMessageHandler
+import com.wire.kalium.logic.sync.recordingLogger
 import com.wire.kalium.logic.util.MessageContentEncoder
 import com.wire.kalium.logic.util.arrangement.provider.CryptoTransactionProviderArrangement
 import com.wire.kalium.logic.util.arrangement.provider.CryptoTransactionProviderArrangementImpl
@@ -86,7 +87,6 @@ class ApplicationMessageHandlerTest {
 
     @Test
     fun givenValidNewImageMessageEvent_whenHandling_shouldCallTheAssetMessageHandler() = runTest {
-        val messageId = "messageId"
         val validImageContent = MessageContent.Asset(
             AssetContent(
                 1000, "some-image.jpg", "image/jpg", AssetContent.AssetMetadata.Image(200, 200),
@@ -95,29 +95,13 @@ class ApplicationMessageHandlerTest {
                 )
             )
         )
-        val protoContent = ProtoContent.Readable(
-            messageId,
-            validImageContent,
-            false,
-            Conversation.LegalHoldStatus.DISABLED
-        )
         val coreFailure = StorageFailure.DataNotFound
         val (arrangement, messageHandler) = Arrangement()
-            .withPersistingMessageReturning(Either.Right(Unit))
             .withFileSharingEnabled()
             .withErrorGetMessageById(coreFailure)
             .arrange()
 
-        val encodedEncryptedContent = Base64.encode("Hello".encodeToByteArray())
-        val messageEvent = TestEvent.newMessageEvent(encodedEncryptedContent)
-        messageHandler.handleContent(
-            arrangement.transactionContext,
-            messageEvent.conversationId,
-            messageEvent.messageInstant,
-            messageEvent.senderUserId,
-            messageEvent.senderClientId,
-            protoContent
-        )
+        dispatch(arrangement, messageHandler, validImageContent)
 
         verifySuspend(VerifyMode.exactly(1)) {
             arrangement.assetMessageHandler.handle(
@@ -130,31 +114,13 @@ class ApplicationMessageHandlerTest {
 
     @Test
     fun givenButtonActionMessage_whenHandling_thenCorrectHandlerIsInvoked() = runTest {
-        val messageId = "messageId"
-        val validImageContent = MessageContent.ButtonAction(
-            referencedMessageId = messageId,
+        val content = MessageContent.ButtonAction(
+            referencedMessageId = "messageId",
             buttonId = "buttonId"
         )
-        val protoContent = ProtoContent.Readable(
-            messageId,
-            validImageContent,
-            false,
-            Conversation.LegalHoldStatus.DISABLED
-        )
-        val (arrangement, messageHandler) = Arrangement()
-            .withPersistingMessageReturning(Either.Right(Unit))
-            .arrange()
+        val (arrangement, messageHandler) = Arrangement().arrange()
 
-        val encodedEncryptedContent = Base64.encode("Hello".encodeToByteArray())
-        val messageEvent = TestEvent.newMessageEvent(encodedEncryptedContent)
-        messageHandler.handleContent(
-            arrangement.transactionContext,
-            messageEvent.conversationId,
-            messageEvent.messageInstant,
-            messageEvent.senderUserId,
-            messageEvent.senderClientId,
-            protoContent
-        )
+        dispatch(arrangement, messageHandler, content)
 
         verifySuspend(VerifyMode.exactly(1)) {
             arrangement.buttonActionHandler.handle(any(), any(), any(), any())
@@ -163,31 +129,13 @@ class ApplicationMessageHandlerTest {
 
     @Test
     fun givenPollVoteMessage_whenHandling_thenCorrectHandlerIsInvoked() = runTest {
-        val messageId = "messageId"
         val pollVoteContent = MessageContent.PollVote(
-            referencedMessageId = messageId,
+            referencedMessageId = "messageId",
             selectedOptionIds = listOf("optionId")
         )
-        val protoContent = ProtoContent.Readable(
-            messageId,
-            pollVoteContent,
-            false,
-            Conversation.LegalHoldStatus.DISABLED
-        )
-        val (arrangement, messageHandler) = Arrangement()
-            .withPersistingMessageReturning(Either.Right(Unit))
-            .arrange()
+        val (arrangement, messageHandler) = Arrangement().arrange()
 
-        val encodedEncryptedContent = Base64.encode("Hello".encodeToByteArray())
-        val messageEvent = TestEvent.newMessageEvent(encodedEncryptedContent)
-        messageHandler.handleContent(
-            arrangement.transactionContext,
-            messageEvent.conversationId,
-            messageEvent.messageInstant,
-            messageEvent.senderUserId,
-            messageEvent.senderClientId,
-            protoContent
-        )
+        dispatch(arrangement, messageHandler, pollVoteContent)
 
         verifySuspend(VerifyMode.exactly(1)) {
             arrangement.pollVoteHandler.handle(any(), pollVoteContent)
@@ -196,36 +144,19 @@ class ApplicationMessageHandlerTest {
 
     @Test
     fun givenMessageCompositeEdited_whenHandling_thenCorrectHandlerIsInvoked() = runTest {
-        val messageId = "messageId"
         val validCompositeEditedContent = MessageContent.CompositeEdited(
-            editMessageId = messageId,
+            editMessageId = "messageId",
             newTextContent = MessageContent.Text(
                 value = "Edited text",
                 mentions = emptyList()
             ),
             newButtonList = emptyList()
         )
-        val protoContent = ProtoContent.Readable(
-            messageId,
-            validCompositeEditedContent,
-            false,
-            Conversation.LegalHoldStatus.DISABLED
-        )
         val (arrangement, messageHandler) = Arrangement()
-            .withPersistingMessageReturning(Either.Right(Unit))
             .withMessageCompositeEditHandler()
             .arrange()
 
-        val encodedEncryptedContent = Base64.encode("Hello".encodeToByteArray())
-        val messageEvent = TestEvent.newMessageEvent(encodedEncryptedContent)
-        messageHandler.handleContent(
-            arrangement.transactionContext,
-            messageEvent.conversationId,
-            messageEvent.messageInstant,
-            messageEvent.senderUserId,
-            messageEvent.senderClientId,
-            protoContent
-        )
+        dispatch(arrangement, messageHandler, validCompositeEditedContent)
 
         verifySuspend(VerifyMode.exactly(1)) {
             arrangement.messageCompositeEditHandler.handle(any(), any())
@@ -234,32 +165,15 @@ class ApplicationMessageHandlerTest {
 
     @Test
     fun givenMessageMultipartEdited_whenHandling_thenCorrectHandlerIsInvoked() = runTest {
-        val messageId = "messageId"
         val validMultipartEditedContent = MessageContent.MultipartEdited(
-            editMessageId = messageId,
+            editMessageId = "messageId",
             newTextContent = "Edited text",
         )
-        val protoContent = ProtoContent.Readable(
-            messageId,
-            validMultipartEditedContent,
-            false,
-            Conversation.LegalHoldStatus.DISABLED
-        )
         val (arrangement, messageHandler) = Arrangement()
-            .withPersistingMessageReturning(Either.Right(Unit))
             .withMessageMultipartEditHandler()
             .arrange()
 
-        val encodedEncryptedContent = Base64.encode("Hello".encodeToByteArray())
-        val messageEvent = TestEvent.newMessageEvent(encodedEncryptedContent)
-        messageHandler.handleContent(
-            arrangement.transactionContext,
-            messageEvent.conversationId,
-            messageEvent.messageInstant,
-            messageEvent.senderUserId,
-            messageEvent.senderClientId,
-            protoContent
-        )
+        dispatch(arrangement, messageHandler, validMultipartEditedContent)
 
         verifySuspend(VerifyMode.exactly(1)) {
             arrangement.messageMultipartEditHandler.handle(any(), any())
@@ -268,32 +182,15 @@ class ApplicationMessageHandlerTest {
 
     @Test
     fun givenButtonActionConfirmationMessage_whenHandling_thenCorrectHandlerIsInvoked() = runTest {
-        val messageId = "messageId"
-        val validImageContent = MessageContent.ButtonActionConfirmation(
-            referencedMessageId = messageId,
+        val content = MessageContent.ButtonActionConfirmation(
+            referencedMessageId = "messageId",
             buttonId = "buttonId"
         )
-        val protoContent = ProtoContent.Readable(
-            messageId,
-            validImageContent,
-            false,
-            Conversation.LegalHoldStatus.DISABLED
-        )
         val (arrangement, messageHandler) = Arrangement()
-            .withPersistingMessageReturning(Either.Right(Unit))
             .withButtonActionConfirmation(Either.Right(Unit))
             .arrange()
 
-        val encodedEncryptedContent = Base64.encode("Hello".encodeToByteArray())
-        val messageEvent = TestEvent.newMessageEvent(encodedEncryptedContent)
-        messageHandler.handleContent(
-            arrangement.transactionContext,
-            messageEvent.conversationId,
-            messageEvent.messageInstant,
-            messageEvent.senderUserId,
-            messageEvent.senderClientId,
-            protoContent
-        )
+        dispatch(arrangement, messageHandler, content)
 
         verifySuspend(VerifyMode.exactly(1)) {
             arrangement.buttonActionConfirmationHandler.handle(any(), any(), any())
@@ -302,38 +199,16 @@ class ApplicationMessageHandlerTest {
 
     @Test
     fun givenDataTransferEventReceived_whenHandling_thenCorrectHandlerIsInvoked() = runTest {
-        // given
-        val messageId = "messageId"
         val dataTransferContent = MessageContent.DataTransfer(
             trackingIdentifier = MessageContent.DataTransfer.TrackingIdentifier(
                 identifier = "abcd-1234-efgh-5678"
             )
         )
-        val protoContent = ProtoContent.Readable(
-            messageId,
-            dataTransferContent,
-            false,
-            Conversation.LegalHoldStatus.DISABLED
-        )
 
-        val (arrangement, messageHandler) = Arrangement()
-            .withPersistingMessageReturning(Either.Right(Unit))
-            .arrange()
+        val (arrangement, messageHandler) = Arrangement().arrange()
 
-        val encodedEncryptedContent = Base64.encode("Hello".encodeToByteArray())
-        val messageEvent = TestEvent.newMessageEvent(encodedEncryptedContent)
+        dispatch(arrangement, messageHandler, dataTransferContent)
 
-        // when
-        messageHandler.handleContent(
-            arrangement.transactionContext,
-            messageEvent.conversationId,
-            messageEvent.messageInstant,
-            messageEvent.senderUserId,
-            messageEvent.senderClientId,
-            protoContent
-        )
-
-        // then
         verifySuspend(VerifyMode.exactly(1)) {
             arrangement.dataTransferEventHandler.handle(any(), any())
         }
@@ -341,35 +216,14 @@ class ApplicationMessageHandlerTest {
 
     @Test
     fun givenInCallReactionReceived_whenHandling_thenCorrectHandlerIsInvoked() = runTest {
-        // given
-        val messageId = "messageId"
         val inCallReactionContent = MessageContent.InCallEmoji(
             emojis = mapOf("1" to 1)
         )
-        val protoContent = ProtoContent.Readable(
-            messageId,
-            inCallReactionContent,
-            false,
-            Conversation.LegalHoldStatus.DISABLED
-        )
 
-        val (arrangement, messageHandler) = Arrangement()
-            .arrange()
+        val (arrangement, messageHandler) = Arrangement().arrange()
 
-        val encodedEncryptedContent = Base64.encode("Hello".encodeToByteArray())
-        val messageEvent = TestEvent.newMessageEvent(encodedEncryptedContent)
+        val messageEvent = dispatch(arrangement, messageHandler, inCallReactionContent)
 
-        // when
-        messageHandler.handleContent(
-            arrangement.transactionContext,
-            messageEvent.conversationId,
-            messageEvent.messageInstant,
-            messageEvent.senderUserId,
-            messageEvent.senderClientId,
-            protoContent
-        )
-
-        // then
         verifySuspend(VerifyMode.exactly(1)) {
             arrangement.inCallReactionsRepository.addInCallReaction(messageEvent.conversationId, messageEvent.senderUserId, setOf("1"))
         }
@@ -377,31 +231,11 @@ class ApplicationMessageHandlerTest {
 
     @Test
     fun givenCallingMessageReceived_whenHandling_thenCorrectHandlerIsInvoked() = runTest {
-        // given
-        val messageId = "messageId"
-        val encodedEncryptedContent = Base64.encode("Hello".encodeToByteArray())
-        val messageEvent = TestEvent.newMessageEvent(encodedEncryptedContent)
-        val callingContent = MessageContent.Calling(value = "json content", conversationId = messageEvent.conversationId)
-        val protoContent = ProtoContent.Readable(
-            messageUid = messageId,
-            messageContent = callingContent,
-            expectsReadConfirmation = false,
-            legalHoldStatus = Conversation.LegalHoldStatus.DISABLED
-        )
-        val (arrangement, messageHandler) = Arrangement()
-            .arrange()
+        val callingContent = MessageContent.Calling(value = "json content", conversationId = MockConversation.ID)
+        val (arrangement, messageHandler) = Arrangement().arrange()
 
-        // when
-        messageHandler.handleContent(
-            arrangement.transactionContext,
-            messageEvent.conversationId,
-            messageEvent.messageInstant,
-            messageEvent.senderUserId,
-            messageEvent.senderClientId,
-            protoContent
-        )
+        dispatch(arrangement, messageHandler, callingContent)
 
-        // then
         verifySuspend(VerifyMode.exactly(1)) {
             arrangement.callingMessageHandler.handle(any(), callingContent)
         }
@@ -663,33 +497,24 @@ class ApplicationMessageHandlerTest {
     }
 
     @Test
-    fun givenQuotedMessageMissing_whenHandlingText_thenQuoteIsMarkedUnverified() = runTest {
-        val quote = MessageContent.QuoteReference("missing-message", byteArrayOf(1, 2, 3), isVerified = true)
-        val content = MessageContent.Text(value = "quoted text", quotedMessageReference = quote)
-        val (arrangement, handler) = Arrangement()
-            .withMessageById(Either.Left(StorageFailure.DataNotFound))
-            .withPersistingMessageReturning(Either.Right(Unit))
-            .arrange()
-
-        dispatch(arrangement, handler, content)
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.persistMessage.invoke(
-                matches {
-                    val text = (it.content as? MessageContent.Text)
-                    text?.quotedMessageReference?.isVerified == false
-                }
-            )
-        }
-    }
+    fun givenQuotedMessageMissing_whenHandlingText_thenQuoteIsMarkedUnverified() = testQuoteIsMarkedUnverified(
+        quote = MessageContent.QuoteReference("missing-message", byteArrayOf(1, 2, 3), isVerified = true),
+        storedMessage = Either.Left(StorageFailure.DataNotFound)
+    )
 
     @Test
-    fun givenQuotedMessageHashDoesNotMatch_whenHandlingText_thenQuoteIsMarkedUnverified() = runTest {
-        val original = TestMessage.TEXT_MESSAGE
-        val quote = MessageContent.QuoteReference(original.id, byteArrayOf(9, 8, 7), isVerified = true)
+    fun givenQuotedMessageHashDoesNotMatch_whenHandlingText_thenQuoteIsMarkedUnverified() = testQuoteIsMarkedUnverified(
+        quote = MessageContent.QuoteReference(TestMessage.TEXT_MESSAGE.id, byteArrayOf(9, 8, 7), isVerified = true),
+        storedMessage = Either.Right(TestMessage.TEXT_MESSAGE)
+    )
+
+    private fun testQuoteIsMarkedUnverified(
+        quote: MessageContent.QuoteReference,
+        storedMessage: Either<StorageFailure, Message>
+    ) = runTest {
         val content = MessageContent.Text(value = "quoted text", quotedMessageReference = quote)
         val (arrangement, handler) = Arrangement()
-            .withMessageById(Either.Right(original))
+            .withMessageById(storedMessage)
             .withPersistingMessageReturning(Either.Right(Unit))
             .arrange()
 
@@ -765,23 +590,9 @@ class ApplicationMessageHandlerTest {
         expectedMessageType: String,
     ) {
         val logWriter = RecordingLogWriter()
-        val (arrangement, messageHandler) = Arrangement(recordingLogger(logWriter)).arrange()
-        val messageEvent = TestEvent.newMessageEvent(Base64.encode("Hello".encodeToByteArray()))
-        val protoContent = ProtoContent.Readable(
-            messageUid = "messageId",
-            messageContent = content,
-            expectsReadConfirmation = false,
-            legalHoldStatus = Conversation.LegalHoldStatus.DISABLED,
-        )
+        val (arrangement, messageHandler) = Arrangement(recordingLogger(logWriter, tag = "ApplicationMessageHandlerTest")).arrange()
 
-        messageHandler.handleContent(
-            arrangement.transactionContext,
-            messageEvent.conversationId,
-            messageEvent.messageInstant,
-            messageEvent.senderUserId,
-            messageEvent.senderClientId,
-            protoContent,
-        )
+        dispatch(arrangement, messageHandler, content)
 
         val logEntry = logWriter.entries.single()
         assertEquals(Severity.Warn, logEntry.severity)
@@ -956,19 +767,6 @@ class ApplicationMessageHandlerTest {
         fun arrange() = this to applicationMessageHandler
     }
 
-    private class RecordingLogWriter : LogWriter() {
-        val entries = mutableListOf<LogEntry>()
-
-        override fun log(severity: Severity, message: String, tag: String, throwable: Throwable?) {
-            entries += LogEntry(severity, message)
-        }
-    }
-
-    private data class LogEntry(
-        val severity: Severity,
-        val message: String,
-    )
-
     private companion object {
         const val HISTORY_CLIENT_SECRET_MARKER = "history-client-secret"
 
@@ -976,14 +774,6 @@ class ApplicationMessageHandlerTest {
             id = "history-client-id",
             creationTime = kotlin.time.Instant.DISTANT_PAST,
             secret = HistoryClient.Secret(HISTORY_CLIENT_SECRET_MARKER.encodeToByteArray()),
-        )
-
-        fun recordingLogger(logWriter: LogWriter) = KaliumLogger(
-            config = KaliumLogger.Config(
-                initialLevel = KaliumLogLevel.DEBUG,
-                initialLogWriterList = listOf(logWriter),
-            ),
-            tag = "ApplicationMessageHandlerTest",
         )
     }
 }

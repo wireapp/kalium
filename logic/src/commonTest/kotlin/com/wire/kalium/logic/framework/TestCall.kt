@@ -150,18 +150,7 @@ object TestCall {
         )
 
     fun groupIncomingCall(convId: ConversationId) =
-        Call(
-            convId,
-            CallStatus.INCOMING,
-            false,
-            false,
-            false,
-            UserId("client1", "domain"),
-            "ONE_ON_ONE Name ${convId.value}",
-            Conversation.Type.Group.Regular,
-            null,
-            null
-        )
+        oneOnOneIncomingCall(convId).copy(conversationType = Conversation.Type.Group.Regular)
 
     val CALL_QUALITY_DATA = CallQualityData(
         quality = CallQualityData.Quality.POOR,

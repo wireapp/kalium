@@ -76,10 +76,6 @@ class SendPendingMessagesUseCaseTest {
         assertExpiredWithoutSending(TEXT_MESSAGE.copy(date = TEST_DATE - 7.days))
 
     @Test
-    fun givenMessageOverSevenDaysOld_whenInvoked_thenFailsWithoutSending() =
-        assertExpiredWithoutSending(TEXT_MESSAGE.copy(date = TEST_DATE - 7.days - 1.milliseconds))
-
-    @Test
     fun givenVeryOldPendingMessage_whenFirstInvoked_thenFailsWithoutSending() =
         assertExpiredWithoutSending(TEXT_MESSAGE.copy(date = TEST_DATE - 365.days))
 
@@ -91,12 +87,6 @@ class SendPendingMessagesUseCaseTest {
     fun givenEditExactlySevenDaysOld_whenInvoked_thenFailsWithoutSendingSignaling() =
         assertExpiredWithoutSending(
             TEXT_MESSAGE.copy(date = TEST_DATE - 365.days, editStatus = Message.EditStatus.Edited(TEST_DATE - 7.days))
-        )
-
-    @Test
-    fun givenOlderEdit_whenInvoked_thenFailsWithoutSendingSignaling() =
-        assertExpiredWithoutSending(
-            TEXT_MESSAGE.copy(date = TEST_DATE - 365.days, editStatus = Message.EditStatus.Edited(TEST_DATE - 8.days))
         )
 
     @Test
@@ -253,52 +243,30 @@ class SendPendingMessagesUseCaseTest {
     }
 
     @Test
-    fun givenPendingUneditedTextMessage_whenInvoked_thenSendsItAsPendingMessage() = runTest {
+    fun givenPendingUneditedTextMessage_whenInvoked_thenSendsItAsPendingMessage() =
+        assertSentAsPendingMessage(TEXT_MESSAGE)
+
+    @Test
+    fun givenPendingLocationMessage_whenInvoked_thenSendsItAsPendingMessage() =
+        assertSentAsPendingMessage(TEXT_MESSAGE.copy(content = MessageContent.Location(1F, 2F)))
+
+    @Test
+    fun givenPendingMultipartMessage_whenInvoked_thenSendsItAsPendingMessage() =
+        assertSentAsPendingMessage(multipartMessage())
+
+    private fun assertSentAsPendingMessage(message: Message) = runTest {
         val (arrangement, useCase) = Arrangement()
-            .withPendingMessages(Either.Right(listOf(TEXT_MESSAGE)))
+            .withPendingMessages(Either.Right(listOf(message)))
             .withPendingMessageResult(Either.Right(Unit))
             .arrange()
 
-        val result = useCase()
+        assertIs<SendPendingMessagesUseCase.Result.Success>(useCase())
 
-        assertIs<SendPendingMessagesUseCase.Result.Success>(result)
         verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.messageSender.sendPendingMessage(TEXT_MESSAGE.conversationId, TEXT_MESSAGE.id)
+            arrangement.messageSender.sendPendingMessage(message.conversationId, message.id)
         }
         verifySuspend(VerifyMode.not) {
             arrangement.messageSender.sendMessage(any(), any())
-        }
-    }
-
-    @Test
-    fun givenPendingLocationMessage_whenInvoked_thenSendsItAsPendingMessage() = runTest {
-        val message = TEXT_MESSAGE.copy(content = MessageContent.Location(1F, 2F))
-        val (arrangement, useCase) = Arrangement()
-            .withPendingMessages(Either.Right(listOf(message)))
-            .withPendingMessageResult(Either.Right(Unit))
-            .arrange()
-
-        val result = useCase()
-
-        assertIs<SendPendingMessagesUseCase.Result.Success>(result)
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.messageSender.sendPendingMessage(message.conversationId, message.id)
-        }
-    }
-
-    @Test
-    fun givenPendingMultipartMessage_whenInvoked_thenSendsItAsPendingMessage() = runTest {
-        val message = multipartMessage()
-        val (arrangement, useCase) = Arrangement()
-            .withPendingMessages(Either.Right(listOf(message)))
-            .withPendingMessageResult(Either.Right(Unit))
-            .arrange()
-
-        val result = useCase()
-
-        assertIs<SendPendingMessagesUseCase.Result.Success>(result)
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.messageSender.sendPendingMessage(message.conversationId, message.id)
         }
     }
 

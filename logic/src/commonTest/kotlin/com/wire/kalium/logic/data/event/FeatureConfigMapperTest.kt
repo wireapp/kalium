@@ -40,12 +40,24 @@ import kotlin.test.assertEquals
 class FeatureConfigMapperTest {
 
     @Test
-    fun givenApiModelResponse_whenMappingToModel_thenASingleFieldsShouldBeMappedCorrectly() {
+    fun givenApiModelResponse_whenMappingToModel_thenEachFeatureShouldBeMappedCorrectly() {
         val (arrangement, mapper) = Arrangement().arrange()
 
         val model = mapper.fromDTO(arrangement.featureConfigResponse)
 
-        assertEquals(Status.ENABLED, model.fileSharingModel.status)
+        assertEquals(Status.ENABLED, model.mlsModel.status, "MLS")
+        assertEquals(Status.ENABLED, model.mlsMigrationModel?.status, "MLS migration")
+        assertEquals(Instant.DISTANT_FUTURE, model.mlsMigrationModel?.startTime, "MLS migration start")
+        assertEquals(Instant.DISTANT_FUTURE, model.mlsMigrationModel?.endTime, "MLS migration end")
+        assertEquals(Status.ENABLED, model.classifiedDomainsModel.status, "classified domains")
+        assertEquals(listOf("wire.com"), model.classifiedDomainsModel.config.domains, "classified domains list")
+        assertEquals(Status.ENABLED, model.appLockModel.status, "app lock")
+        assertEquals(Status.ENABLED, model.selfDeletingMessagesModel.status, "self-deleting messages")
+        assertEquals(0L, model.selfDeletingMessagesModel.config.enforcedTimeoutSeconds, "self-deleting messages timeout")
+        assertEquals(Status.ENABLED, model.fileSharingModel.status, "file sharing")
+        assertEquals(Status.ENABLED, model.guestRoomLinkModel.status, "guest room link")
+        assertEquals(Status.ENABLED, model.conferenceCallingModel.status, "conference calling")
+        assertEquals(Status.ENABLED, model.meetingsConfigModel?.status, "meetings")
     }
 
     @Test
@@ -55,91 +67,6 @@ class FeatureConfigMapperTest {
         val model = mapper.fromDTO(FeatureFlagStatusDTO.DISABLED)
 
         assertEquals(Status.DISABLED, model)
-    }
-
-    @Test
-    fun givenApiModelResponse_whenMappingMLSStatusToModel_thenShouldBeMappedCorrectly() {
-        val (arrangement, mapper) = Arrangement().arrange()
-
-        val model = mapper.fromDTO(arrangement.featureConfigResponse.mls)
-
-        assertEquals(Status.ENABLED, model.status)
-    }
-
-    @Test
-    fun givenApiModelResponse_whenMappingMLSMigrationStatusToModel_thenShouldBeMappedCorrectly() {
-        val (arrangement, mapper) = Arrangement().arrange()
-
-        val model = arrangement.featureConfigResponse.mlsMigration?.let { mapper.fromDTO(it) }
-
-        assertEquals(Status.ENABLED, model?.status)
-        assertEquals(Instant.DISTANT_FUTURE, model?.startTime)
-        assertEquals(Instant.DISTANT_FUTURE, model?.endTime)
-    }
-
-    @Test
-    fun givenApiModelResponse_whenMappingClassifiedDomainsToModel_thenShouldBeMappedCorrectly() {
-        val (arrangement, mapper) = Arrangement().arrange()
-
-        val model = mapper.fromDTO(arrangement.featureConfigResponse.classifiedDomains)
-
-        assertEquals(Status.ENABLED, model.status)
-        assertEquals(listOf("wire.com"), model.config.domains)
-    }
-
-    @Test
-    fun givenApiModelResponse_whenMappingAppLockToModel_thenShouldBeMappedCorrectly() {
-        val (arrangement, mapper) = Arrangement().arrange()
-
-        val model = mapper.fromDTO(arrangement.featureConfigResponse.appLock)
-
-        assertEquals(Status.ENABLED, model.status)
-    }
-
-    @Test
-    fun givenApiModelResponse_whenMappingSelfDeletingMessagesToModel_thenShouldBeMappedCorrectly() {
-        val (arrangement, mapper) = Arrangement().arrange()
-
-        val model = mapper.fromDTO(arrangement.featureConfigResponse.selfDeletingMessages)
-
-        assertEquals(Status.ENABLED, model.status)
-        assertEquals(0, model.config.enforcedTimeoutSeconds)
-    }
-
-    @Test
-    fun givenApiModelResponse_whenMappingFileSharingToModel_thenShouldBeMappedCorrectly() {
-        val (arrangement, mapper) = Arrangement().arrange()
-
-        val model = mapper.fromDTO(arrangement.featureConfigResponse.fileSharing)
-
-        assertEquals(Status.ENABLED, model.status)
-    }
-
-    @Test
-    fun givenApiModelResponse_whenMappingGuestRoomLinkToModel_thenShouldBeMappedCorrectly() {
-        val (arrangement, mapper) = Arrangement().arrange()
-
-        val model = mapper.fromDTO(arrangement.featureConfigResponse.conversationGuestLinks)
-
-        assertEquals(Status.ENABLED, model.status)
-    }
-
-    @Test
-    fun givenApiModelResponse_whenMappingConferenceCallingToModel_thenShouldBeMappedCorrectly() {
-        val (arrangement, mapper) = Arrangement().arrange()
-
-        val model = mapper.fromDTO(arrangement.featureConfigResponse.conferenceCalling)
-
-        assertEquals(Status.ENABLED, model.status)
-    }
-
-    @Test
-    fun givenApiModelResponse_whenMappingMeetingsToModel_thenShouldBeMappedCorrectly() {
-        val (arrangement, mapper) = Arrangement().arrange()
-
-        val model = mapper.fromDTO(arrangement.featureConfigResponse.meetings!!)
-
-        assertEquals(Status.ENABLED, model.status)
     }
 
     @Test

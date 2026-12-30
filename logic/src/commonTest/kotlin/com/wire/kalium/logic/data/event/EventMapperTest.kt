@@ -85,72 +85,37 @@ class EventMapperTest {
     }
 
     @Test
-    fun givenTargetedMLSMessageDTO_whenMapping_thenNewMLSMessageWithoutSubconversationIsReturned() {
+    fun givenTargetedAndTransientMLSMessageDTOs_whenMapping_thenNewMLSMessageWithoutSubconversationIsReturned() {
         val mapper = MapperProvider.eventMapper(TestUser.SELF.id)
+        val conversationId = NetworkQualifiedID("conversation-id", "domain")
         val timestamp = Instant.parse("2026-03-31T13:05:08.280Z")
-        val dto = EventContentDTO.Conversation.NewMLSTargetedMessageDTO(
-            qualifiedConversation = NetworkQualifiedID("conversation-id", "domain"),
-            qualifiedFrom = TestUser.NETWORK_ID,
-            time = timestamp,
-            message = "payload"
-        )
 
-        val event = assertIs<Event.Conversation.NewMLSMessage>(mapper.fromEventContentDTO("event-id", dto))
-
-        assertEquals("event-id", event.id)
-        assertEquals(ModelQualifiedID("conversation-id", "domain"), event.conversationId)
-        assertEquals(null, event.subconversationId)
-        assertEquals(ModelQualifiedID(TestUser.NETWORK_ID.value, TestUser.NETWORK_ID.domain), event.senderUserId)
-        assertEquals(timestamp, event.messageInstant)
-        assertEquals("payload", event.content)
-        assertEquals(true, event.targeted)
-        assertEquals(false, event.transient)
-    }
-
-    @Test
-    fun givenTransientMLSMessageDTO_whenMapping_thenTransientNewMLSMessageWithoutSubconversationIsReturned() {
-        val mapper = MapperProvider.eventMapper(TestUser.SELF.id)
-        val timestamp = Instant.parse("2026-03-31T13:05:08.280Z")
-        val dto = EventContentDTO.Conversation.NewMLSTransientMessageDTO(
-            qualifiedConversation = NetworkQualifiedID("conversation-id", "domain"),
-            qualifiedFrom = TestUser.NETWORK_ID,
-            time = timestamp,
-            message = "payload"
-        )
-
-        val event = assertIs<Event.Conversation.NewMLSMessage>(mapper.fromEventContentDTO("event-id", dto))
-
-        assertEquals("event-id", event.id)
-        assertEquals(ModelQualifiedID("conversation-id", "domain"), event.conversationId)
-        assertEquals(null, event.subconversationId)
-        assertEquals(ModelQualifiedID(TestUser.NETWORK_ID.value, TestUser.NETWORK_ID.domain), event.senderUserId)
-        assertEquals(timestamp, event.messageInstant)
-        assertEquals("payload", event.content)
-        assertEquals(false, event.targeted)
-        assertEquals(true, event.transient)
-    }
-
-    @Test
-    fun givenTransientTargetedMLSMessageDTO_whenMapping_thenTransientTargetedNewMLSMessageIsReturned() {
-        val mapper = MapperProvider.eventMapper(TestUser.SELF.id)
-        val timestamp = Instant.parse("2026-03-31T13:05:08.280Z")
-        val dto = EventContentDTO.Conversation.NewMLSTransientTargetedMessageDTO(
-            qualifiedConversation = NetworkQualifiedID("conversation-id", "domain"),
-            qualifiedFrom = TestUser.NETWORK_ID,
-            time = timestamp,
-            message = "payload"
-        )
-
-        val event = assertIs<Event.Conversation.NewMLSMessage>(mapper.fromEventContentDTO("event-id", dto))
-
-        assertEquals("event-id", event.id)
-        assertEquals(ModelQualifiedID("conversation-id", "domain"), event.conversationId)
-        assertEquals(null, event.subconversationId)
-        assertEquals(ModelQualifiedID(TestUser.NETWORK_ID.value, TestUser.NETWORK_ID.domain), event.senderUserId)
-        assertEquals(timestamp, event.messageInstant)
-        assertEquals("payload", event.content)
-        assertEquals(true, event.targeted)
-        assertEquals(true, event.transient)
+        listOf(
+            Triple(
+                EventContentDTO.Conversation.NewMLSTargetedMessageDTO(conversationId, TestUser.NETWORK_ID, timestamp, "payload"),
+                true, false
+            ),
+            Triple(
+                EventContentDTO.Conversation.NewMLSTransientMessageDTO(conversationId, TestUser.NETWORK_ID, timestamp, "payload"),
+                false, true
+            ),
+            Triple(
+                EventContentDTO.Conversation.NewMLSTransientTargetedMessageDTO(conversationId, TestUser.NETWORK_ID, timestamp, "payload"),
+                true, true
+            ),
+        ).forEach { (dto, targeted, transient) ->
+            val expected = Event.Conversation.NewMLSMessage(
+                id = "event-id",
+                conversationId = ModelQualifiedID("conversation-id", "domain"),
+                subconversationId = null,
+                senderUserId = ModelQualifiedID(TestUser.NETWORK_ID.value, TestUser.NETWORK_ID.domain),
+                messageInstant = timestamp,
+                content = "payload",
+                targeted = targeted,
+                transient = transient
+            )
+            assertEquals(expected, mapper.fromEventContentDTO("event-id", dto), "targeted: $targeted, transient: $transient")
+        }
     }
 
     @Test
@@ -203,43 +168,10 @@ class EventMapperTest {
     }
 
     @Test
-    fun givenMeetingDeleteDTO_whenMapping_thenMeetingDeleteEventIsReturned() {
-        val eventId = "event-id"
-        val meetingId = NetworkQualifiedID("meeting-id", "domain")
-        val timestamp = Instant.parse("2026-07-24T12:00:00.000Z")
-        val mapper = MapperProvider.eventMapper(TestUser.SELF.id)
-        val dto = EventContentDTO.Meeting.MeetingDeleteDTO(
-            qualifiedMeetingId = meetingId,
-            time = timestamp
-        )
-
-        val result = mapper.fromEventContentDTO(eventId, dto)
-
-        val event = assertIs<Event.Meeting.Delete>(result)
-        assertEquals(eventId, event.id)
-        assertEquals(ModelQualifiedID(meetingId.value, meetingId.domain), event.meetingId)
-        assertEquals(timestamp, event.dateTime)
-    }
-
-    @Test
     fun givenMemberRoleUpdateDTO_whenMapping_thenTimestampIsMappedToInstant() {
         val timestamp = Instant.parse("2026-07-24T12:00:00.000Z")
         val mapper = MapperProvider.eventMapper(TestUser.SELF.id)
-        val dto = EventContentDTO.Conversation.MemberUpdateDTO(
-            qualifiedConversation = NetworkQualifiedID("conversation-id", "domain"),
-            qualifiedFrom = TestUser.NETWORK_ID,
-            time = timestamp.toString(),
-            from = TestUser.NETWORK_ID.value,
-            roleChange = ConversationRoleChange(
-                user = TestUser.NETWORK_ID.value,
-                qualifiedUserId = TestUser.NETWORK_ID,
-                role = "wire_admin",
-                mutedRef = null,
-                mutedStatus = null,
-                isArchiving = null,
-                archivedRef = null
-            )
-        )
+        val dto = memberUpdate(timestamp, role = "wire_admin")
 
         val result = mapper.fromEventContentDTO("event-id", dto)
 
@@ -252,21 +184,7 @@ class EventMapperTest {
         val eventTimestamp = Instant.parse("2026-07-24T12:00:00.000Z")
         val mutedReference = Instant.parse("2026-07-24T12:01:00.000Z")
         val mapper = MapperProvider.eventMapper(TestUser.SELF.id)
-        val dto = EventContentDTO.Conversation.MemberUpdateDTO(
-            qualifiedConversation = NetworkQualifiedID("conversation-id", "domain"),
-            qualifiedFrom = TestUser.NETWORK_ID,
-            time = eventTimestamp.toString(),
-            from = TestUser.NETWORK_ID.value,
-            roleChange = ConversationRoleChange(
-                user = TestUser.NETWORK_ID.value,
-                qualifiedUserId = TestUser.NETWORK_ID,
-                role = null,
-                mutedRef = mutedReference.toString(),
-                mutedStatus = 3,
-                isArchiving = null,
-                archivedRef = null
-            )
-        )
+        val dto = memberUpdate(eventTimestamp, mutedRef = mutedReference.toString(), mutedStatus = 3)
 
         val result = mapper.fromEventContentDTO("event-id", dto)
 
@@ -278,21 +196,7 @@ class EventMapperTest {
     fun givenArchivedStatusUpdateWithoutReference_whenMapping_thenEventTimestampIsUsed() {
         val eventTimestamp = Instant.parse("2026-07-24T12:00:00.000Z")
         val mapper = MapperProvider.eventMapper(TestUser.SELF.id)
-        val dto = EventContentDTO.Conversation.MemberUpdateDTO(
-            qualifiedConversation = NetworkQualifiedID("conversation-id", "domain"),
-            qualifiedFrom = TestUser.NETWORK_ID,
-            time = eventTimestamp.toString(),
-            from = TestUser.NETWORK_ID.value,
-            roleChange = ConversationRoleChange(
-                user = TestUser.NETWORK_ID.value,
-                qualifiedUserId = TestUser.NETWORK_ID,
-                role = null,
-                mutedRef = null,
-                mutedStatus = null,
-                isArchiving = true,
-                archivedRef = null
-            )
-        )
+        val dto = memberUpdate(eventTimestamp, isArchiving = true)
 
         val result = mapper.fromEventContentDTO("event-id", dto)
 
@@ -350,43 +254,48 @@ class EventMapperTest {
     }
 
     @Test
-    fun givenMeetingInviteWithOptionalSender_whenMapping_thenPreserveSender() {
-        listOf(null, NetworkQualifiedID("inviter", "example.com")).forEach { sender ->
-            val dto = EventContentDTO.Meeting.MeetingMemberAddDTO(
-                qualifiedMeetingId = NetworkQualifiedID("meeting", "example.com"),
-                time = Instant.parse("2026-09-23T12:00:00Z"),
-                qualifiedFrom = sender,
-            )
-            val event = assertIs<Event.Meeting.MemberAdd>(MapperProvider.eventMapper(TestUser.SELF.id).fromEventContentDTO("invite", dto))
-            assertEquals(sender?.let { ModelQualifiedID(it.value, it.domain) }, event.senderUserId)
-        }
-    }
-
-    @Test
-    fun givenAllMeetingEventsWithOptionalSender_whenMapping_thenPreserveSenderAndIdentity() {
+    fun givenAllMeetingEventsWithOptionalSender_whenMapping_thenPreserveSenderIdentityAndTime() {
         val mapper = MapperProvider.eventMapper(TestUser.SELF.id)
         val id = NetworkQualifiedID("meeting", "example.com")
         listOf(null, NetworkQualifiedID("sender", "example.com")).forEach { sender ->
-            val events = listOf(
-                EventContentDTO.Meeting.MeetingCreateDTO(id, EVENT_TIME, sender),
-                EventContentDTO.Meeting.MeetingUpdateDTO(id, EVENT_TIME, sender),
-                EventContentDTO.Meeting.MeetingDeleteDTO(id, EVENT_TIME, sender),
-                EventContentDTO.Meeting.MeetingMemberAddDTO(id, EVENT_TIME, sender),
-            )
-            events.forEach { dto ->
-                val event = mapper.fromEventContentDTO("event", dto)
-                val actual = when (event) {
-                    is Event.Meeting.Create -> event.senderUserId
-                    is Event.Meeting.Update -> event.senderUserId
-                    is Event.Meeting.Delete -> event.senderUserId
-                    is Event.Meeting.MemberAdd -> event.senderUserId
-                    else -> error("Unexpected event")
-                }
-                assertEquals("event", event.id)
-                assertEquals(sender?.let { ModelQualifiedID(it.value, it.domain) }, actual)
+            val meetingId = ModelQualifiedID("meeting", "example.com")
+            val senderId = sender?.let { ModelQualifiedID(it.value, it.domain) }
+            listOf(
+                EventContentDTO.Meeting.MeetingCreateDTO(id, EVENT_TIME, sender) to
+                    Event.Meeting.Create("event", meetingId, EVENT_TIME, senderId),
+                EventContentDTO.Meeting.MeetingUpdateDTO(id, EVENT_TIME, sender) to
+                    Event.Meeting.Update("event", meetingId, EVENT_TIME, senderId),
+                EventContentDTO.Meeting.MeetingDeleteDTO(id, EVENT_TIME, sender) to
+                    Event.Meeting.Delete("event", meetingId, EVENT_TIME, senderId),
+                EventContentDTO.Meeting.MeetingMemberAddDTO(id, EVENT_TIME, sender) to
+                    Event.Meeting.MemberAdd("event", meetingId, EVENT_TIME, senderId),
+            ).forEach { (dto, expected) ->
+                assertEquals(expected, mapper.fromEventContentDTO("event", dto))
             }
         }
     }
+
+    private fun memberUpdate(
+        time: Instant,
+        role: String? = null,
+        mutedRef: String? = null,
+        mutedStatus: Int? = null,
+        isArchiving: Boolean? = null,
+    ) = EventContentDTO.Conversation.MemberUpdateDTO(
+        qualifiedConversation = NetworkQualifiedID("conversation-id", "domain"),
+        qualifiedFrom = TestUser.NETWORK_ID,
+        time = time.toString(),
+        from = TestUser.NETWORK_ID.value,
+        roleChange = ConversationRoleChange(
+            user = TestUser.NETWORK_ID.value,
+            qualifiedUserId = TestUser.NETWORK_ID,
+            role = role,
+            mutedRef = mutedRef,
+            mutedStatus = mutedStatus,
+            isArchiving = isArchiving,
+            archivedRef = null
+        )
+    )
 
     private companion object {
         const val TIMESTAMP = "2026-07-30T10:00:00.000Z"

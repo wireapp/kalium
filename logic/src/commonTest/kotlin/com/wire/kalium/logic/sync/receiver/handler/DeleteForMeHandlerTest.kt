@@ -18,16 +18,17 @@
 package com.wire.kalium.logic.sync.receiver.handler
 
 import com.wire.kalium.logic.data.id.toDao
+import com.wire.kalium.logic.data.message.IsMessageSentInSelfConversationUseCase
 import com.wire.kalium.persistence.dao.message.MessageDAO
 import dev.mokkery.MockMode
+import dev.mokkery.answering.returns
+import dev.mokkery.everySuspend
 import dev.mokkery.mock
 import com.wire.kalium.logic.data.conversation.ClientId
 import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.message.Message
 import com.wire.kalium.logic.data.message.MessageContent
 import com.wire.kalium.logic.data.user.UserId
-import com.wire.kalium.logic.util.arrangement.usecase.IsMessageSentInSelfConversationUseCaseArrangement
-import com.wire.kalium.logic.util.arrangement.usecase.IsMessageSentInSelfConversationUseCaseArrangementImpl
 import dev.mokkery.matcher.any
 import dev.mokkery.verify.VerifyMode
 import dev.mokkery.verifySuspend
@@ -65,9 +66,14 @@ class DeleteForMeHandlerTest {
 
     private class Arrangement(
         private val block: suspend Arrangement.() -> Unit,
-    ) : IsMessageSentInSelfConversationUseCaseArrangement by IsMessageSentInSelfConversationUseCaseArrangementImpl() {
+    ) {
 
         val messageDAO = mock<MessageDAO>(MockMode.autoUnit)
+        val isMessageSentInSelfConversationUseCase = mock<IsMessageSentInSelfConversationUseCase>(MockMode.autoUnit)
+
+        suspend fun withMessageSentInSelfConversationReturning(result: Boolean) {
+            everySuspend { isMessageSentInSelfConversationUseCase(any()) } returns result
+        }
 
         suspend fun arrange() = run {
             block()

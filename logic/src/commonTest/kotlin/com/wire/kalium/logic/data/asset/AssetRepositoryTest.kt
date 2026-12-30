@@ -39,7 +39,9 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.withContext
+import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.functional.map
+import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.common.error.EncryptionFailure
 import com.wire.kalium.common.error.NetworkFailure
 import com.wire.kalium.common.error.StorageFailure
@@ -819,9 +821,19 @@ internal class AssetRepositoryTest {
 
     @Test
     fun givenValidParams_whenPersistingAsset_thenShouldSucceedWithAPathResponse() = runTest {
+        persistAssetAndVerifyInsert { withSuccessfulInsert() }.shouldSucceed {
+            assertEquals(fakeKaliumFileSystem.providePersistentAssetPath("some_key"), it)
+        }
+    }
+
+    @Test
+    fun givenAnError_whenPersistingAsset_thenShouldReturnFailure() = runTest {
+        persistAssetAndVerifyInsert { withErrorInsertResponse() }.shouldFail()
+    }
+
+    private suspend fun persistAssetAndVerifyInsert(withInsertResponse: Arrangement.() -> Unit): Either<CoreFailure, Path> {
         // Given
-        val dataNamePath = "temp-data-path"
-        val fullDataPath = fakeKaliumFileSystem.tempFilePath(dataNamePath)
+        val fullDataPath = fakeKaliumFileSystem.tempFilePath("temp-data-path")
         val dummyData = "some-dummy-data".encodeToByteArray()
         val dataSize = dummyData.size.toLong()
         val assetId = "some_key"
@@ -830,7 +842,7 @@ internal class AssetRepositoryTest {
 
         val (arrangement, assetRepository) = Arrangement(fakeKaliumFileSystem)
             .withRawStoredData(dummyData, fullDataPath)
-            .withSuccessfulInsert()
+            .apply(withInsertResponse)
             .arrange()
 
         // When
@@ -843,10 +855,6 @@ internal class AssetRepositoryTest {
         )
 
         // Then
-        actual.shouldSucceed {
-            assertIs<Path>(it)
-            assertEquals(expectedAssetPath, it)
-        }
         verifySuspend {
             arrangement.assetDAO.insertAsset(
                 matches {
@@ -854,6 +862,7 @@ internal class AssetRepositoryTest {
                 }
             )
         }
+        return actual
     }
 
     @Test
@@ -875,42 +884,6 @@ internal class AssetRepositoryTest {
         assertTrue(fakeKaliumFileSystem.exists(source))
         repository.fetchDecodedAsset(localId.value).shouldSucceed { assertEquals(source, it) }
         assertContentEquals(bytes, fakeKaliumFileSystem.source(source).buffer().use { it.readByteArray() })
-    }
-
-    @Test
-    fun givenAnError_whenPersistingAsset_thenShouldReturnFailure() = runTest {
-        // Given
-        val dataNamePath = "temp-data-path"
-        val fullDataPath = fakeKaliumFileSystem.tempFilePath(dataNamePath)
-        val dummyData = "some-dummy-data".encodeToByteArray()
-        val dataSize = dummyData.size.toLong()
-        val assetId = "some_key"
-        val assetDomain = "some_domain"
-        val expectedAssetPath = fakeKaliumFileSystem.providePersistentAssetPath(assetId)
-
-        val (arrangement, assetRepository) = Arrangement(fakeKaliumFileSystem)
-            .withRawStoredData(dummyData, fullDataPath)
-            .withErrorInsertResponse()
-            .arrange()
-
-        // When
-        val actual = assetRepository.persistAsset(
-            assetId = assetId,
-            assetDomain = assetDomain,
-            assetDataSize = dataSize,
-            decodedDataPath = fullDataPath,
-            extension = null
-        )
-
-        // Then
-        actual.shouldFail()
-        verifySuspend {
-            arrangement.assetDAO.insertAsset(
-                matches {
-                    it.dataPath == expectedAssetPath.toString() && it.key == assetId && it.domain == assetDomain && it.dataSize == dataSize
-                }
-            )
-        }
     }
 
     @Test
@@ -943,206 +916,68 @@ internal class AssetRepositoryTest {
 
     @Test
     fun givenAuditLogEnabled_whenUploadingPublicAsset_thenMetadataShouldBeIncluded() = runTest {
-        // Given
-        val dataNamePath = "temp-data-path"
-        val fullDataPath = fakeKaliumFileSystem.tempFilePath(dataNamePath)
-        val dummyData = "some-dummy-data".encodeToByteArray()
-        val expectedAssetResponse = AssetResponse("some_key", "some_domain", "some_expiration_val", "some_token")
-        // this conv id is hardcoded for public assets
-        val testConversationId = ConversationId("00000000-0000-0000-0000-000000000000", selfUserId.domain)
-        val testFilename = "test-filename"
-        val testFiletype = "image/jpg"
-
-        val (arrangement, assetRepository) = Arrangement(fakeKaliumFileSystem, selfUserId)
-            .withRawStoredData(dummyData, fullDataPath)
-            .withSuccessfulUpload(expectedAssetResponse)
-            .withAssetAuditLogEnabled(true)
-            .arrange()
-
-        // When
-        assetRepository.uploadAndPersistPublicAsset(
-            assetDataPath = fullDataPath,
-            mimeType = testFiletype,
-            assetDataSize = dummyData.size.toLong(),
-            filename = testFilename,
-            filetype = testFiletype
-        )
-
-        // Then
-        verifySuspend {
-            arrangement.assetApi.uploadAsset(
-                matches {
-                    it.conversationId == testConversationId &&
-                    it.filename == testFilename &&
-                    it.filetype == testFiletype
-                },
-                any(),
-                any()
-            )
+        verifyAuditMetadata(
+            auditLogEnabled = true,
+            // this conv id is hardcoded for public assets
+            expectedConversationId = ConversationId("00000000-0000-0000-0000-000000000000", selfUserId.domain)
+        ) { dataPath, dataSize ->
+            uploadAndPersistPublicAsset(AUDIT_FILETYPE, dataPath, dataSize, filename = AUDIT_FILENAME, filetype = AUDIT_FILETYPE)
         }
     }
 
     @Test
     fun givenAuditLogEnabledAndConversationId_whenUploadingPublicAsset_thenExplicitConversationIdShouldBeIncluded() = runTest {
-        // Given
-        val dataNamePath = "temp-data-path"
-        val fullDataPath = fakeKaliumFileSystem.tempFilePath(dataNamePath)
-        val dummyData = "some-dummy-data".encodeToByteArray()
-        val expectedAssetResponse = AssetResponse("some_key", "some_domain", "some_expiration_val", "some_token")
-        val testConversationId = ConversationId("conv-id", "conv-domain")
-        val testFilename = "test-filename"
-        val testFiletype = "image/jpg"
-
-        val (arrangement, assetRepository) = Arrangement(fakeKaliumFileSystem, selfUserId)
-            .withRawStoredData(dummyData, fullDataPath)
-            .withSuccessfulUpload(expectedAssetResponse)
-            .withAssetAuditLogEnabled(true)
-            .arrange()
-
-        // When
-        assetRepository.uploadAndPersistPublicAsset(
-            assetDataPath = fullDataPath,
-            mimeType = testFiletype,
-            assetDataSize = dummyData.size.toLong(),
-            conversationId = testConversationId,
-            filename = testFilename,
-            filetype = testFiletype
-        )
-
-        // Then
-        verifySuspend {
-            arrangement.assetApi.uploadAsset(
-                matches {
-                    it.conversationId == testConversationId &&
-                    it.filename == testFilename &&
-                    it.filetype == testFiletype
-                },
-                any(),
-                any()
-            )
+        verifyAuditMetadata(auditLogEnabled = true, expectedConversationId = AUDIT_CONVERSATION_ID) { dataPath, dataSize ->
+            uploadAndPersistPublicAsset(AUDIT_FILETYPE, dataPath, dataSize, AUDIT_CONVERSATION_ID, AUDIT_FILENAME, AUDIT_FILETYPE)
         }
     }
 
     @Test
     fun givenAuditLogDisabled_whenUploadingPublicAsset_thenMetadataShouldNotBeIncluded() = runTest {
-        // Given
-        val dataNamePath = "temp-data-path"
-        val fullDataPath = fakeKaliumFileSystem.tempFilePath(dataNamePath)
-        val dummyData = "some-dummy-data".encodeToByteArray()
-        val expectedAssetResponse = AssetResponse("some_key", "some_domain", "some_expiration_val", "some_token")
-        val testConversationId = ConversationId("conv-id", "conv-domain")
-        val testFilename = "test-filename"
-        val testFiletype = "image/jpg"
-
-        val (arrangement, assetRepository) = Arrangement(fakeKaliumFileSystem)
-            .withRawStoredData(dummyData, fullDataPath)
-            .withSuccessfulUpload(expectedAssetResponse)
-            .withAssetAuditLogEnabled(false)
-            .arrange()
-
-        // When
-        assetRepository.uploadAndPersistPublicAsset(
-            assetDataPath = fullDataPath,
-            mimeType = testFiletype,
-            assetDataSize = dummyData.size.toLong(),
-            conversationId = testConversationId,
-            filename = testFilename,
-            filetype = testFiletype
-        )
-
-        // Then
-        verifySuspend {
-            arrangement.assetApi.uploadAsset(
-                matches {
-                    it.conversationId == null &&
-                    it.filename == null &&
-                    it.filetype == null
-                },
-                any(),
-                any()
-            )
+        verifyAuditMetadata(auditLogEnabled = false, expectedConversationId = null) { dataPath, dataSize ->
+            uploadAndPersistPublicAsset(AUDIT_FILETYPE, dataPath, dataSize, AUDIT_CONVERSATION_ID, AUDIT_FILENAME, AUDIT_FILETYPE)
         }
     }
 
     @Test
     fun givenAuditLogEnabled_whenUploadingPrivateAsset_thenMetadataShouldBeIncluded() = runTest {
-        // Given
-        val dataNamePath = "dummy-data-path"
-        val fullDataPath = fakeKaliumFileSystem.tempFilePath(dataNamePath)
-        val dummyData = "some-dummy-data".encodeToByteArray()
-        val randomAES256Key = generateRandomAES256Key()
-        val expectedAssetResponse = AssetResponse("some_key", "some_domain", "some_expiration_val", "some_token")
-        val testConversationId = ConversationId("conv-id", "conv-domain")
-        val testFilename = "test-filename"
-        val testFiletype = "image/jpg"
-
-        val (arrangement, assetRepository) = Arrangement(fakeKaliumFileSystem)
-            .withRawStoredData(dummyData, fullDataPath)
-            .withSuccessfulUpload(expectedAssetResponse)
-            .withAssetAuditLogEnabled(true)
-            .arrange()
-
-        // When
-        assetRepository.uploadAndPersistPrivateAsset(
-            assetDataPath = fullDataPath,
-            mimeType = testFiletype,
-            otrKey = randomAES256Key,
-            extension = null,
-            conversationId = testConversationId,
-            filename = testFilename,
-            filetype = testFiletype
-        )
-
-        // Then
-        verifySuspend {
-            arrangement.assetApi.uploadAsset(
-                matches {
-                    it.conversationId == testConversationId &&
-                            it.filename == testFilename &&
-                            it.filetype == testFiletype
-                },
-                any(),
-                any()
+        verifyAuditMetadata(auditLogEnabled = true, expectedConversationId = AUDIT_CONVERSATION_ID) { dataPath, _ ->
+            uploadAndPersistPrivateAsset(
+                AUDIT_FILETYPE, dataPath, generateRandomAES256Key(), null, AUDIT_CONVERSATION_ID, AUDIT_FILENAME, AUDIT_FILETYPE
             )
         }
     }
 
     @Test
     fun givenAuditLogDisabled_whenUploadingPrivateAsset_thenMetadataShouldNotBeIncluded() = runTest {
-        // Given
-        val dataNamePath = "dummy-data-path"
-        val fullDataPath = fakeKaliumFileSystem.tempFilePath(dataNamePath)
-        val dummyData = "some-dummy-data".encodeToByteArray()
-        val randomAES256Key = generateRandomAES256Key()
-        val expectedAssetResponse = AssetResponse("some_key", "some_domain", "some_expiration_val", "some_token")
-        val testConversationId = ConversationId("conv-id", "conv-domain")
-        val testFilename = "test-filename"
-        val testFiletype = "image/jpg"
+        verifyAuditMetadata(auditLogEnabled = false, expectedConversationId = null) { dataPath, _ ->
+            uploadAndPersistPrivateAsset(
+                AUDIT_FILETYPE, dataPath, generateRandomAES256Key(), null, AUDIT_CONVERSATION_ID, AUDIT_FILENAME, AUDIT_FILETYPE
+            )
+        }
+    }
 
-        val (arrangement, assetRepository) = Arrangement(fakeKaliumFileSystem)
-            .withRawStoredData(dummyData, fullDataPath)
-            .withSuccessfulUpload(expectedAssetResponse)
-            .withAssetAuditLogEnabled(false)
+    private suspend fun verifyAuditMetadata(
+        auditLogEnabled: Boolean,
+        expectedConversationId: ConversationId?,
+        upload: suspend AssetRepository.(dataPath: Path, dataSize: Long) -> Unit,
+    ) {
+        val dataPath = fakeKaliumFileSystem.tempFilePath("temp-data-path")
+        val data = "some-dummy-data".encodeToByteArray()
+        val (arrangement, assetRepository) = Arrangement(fakeKaliumFileSystem, selfUserId)
+            .withRawStoredData(data, dataPath)
+            .withSuccessfulUpload(AssetResponse("some_key", "some_domain", "some_expiration_val", "some_token"))
+            .withAssetAuditLogEnabled(auditLogEnabled)
             .arrange()
 
-        // When
-        assetRepository.uploadAndPersistPrivateAsset(
-            assetDataPath = fullDataPath,
-            mimeType = testFiletype,
-            otrKey = randomAES256Key,
-            extension = null,
-            conversationId = testConversationId,
-            filename = testFilename,
-            filetype = testFiletype
-        )
+        assetRepository.upload(dataPath, data.size.toLong())
 
-        // Then
         verifySuspend {
             arrangement.assetApi.uploadAsset(
                 matches {
-                    it.conversationId == null &&
-                    it.filename == null &&
-                    it.filetype == null
+                    it.conversationId == expectedConversationId &&
+                            it.filename == AUDIT_FILENAME.takeIf { auditLogEnabled } &&
+                            it.filetype == AUDIT_FILETYPE.takeIf { auditLogEnabled }
                 },
                 any(),
                 any()
@@ -1293,5 +1128,11 @@ internal class AssetRepositoryTest {
         encryptFileWithAES256(source(rawDataPath), assetEncryptionKey, sink(encryptedDataPath))
 
         encryptedDataPath
+    }
+
+    private companion object {
+        val AUDIT_CONVERSATION_ID = ConversationId("conv-id", "conv-domain")
+        const val AUDIT_FILENAME = "test-filename"
+        const val AUDIT_FILETYPE = "image/jpg"
     }
 }

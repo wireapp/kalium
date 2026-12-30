@@ -37,60 +37,34 @@ class AvsSyncStateReporterTest {
 
     @Test
     fun givenGatheringEventsSyncState_whenStartingReporting_thenInvokeReportProcessNotificationsWithTrue() =
-        runTest {
-            val (_, avsSyncStateReporter) = Arrangement()
-                .withGatheringEventsIncrementalSyncState()
-                .arrange()
-
-            avsSyncStateReporter.execute()
-
-            verifySuspend(VerifyMode.exactly(1)) {
-                avsSyncStateReporter.callManager.value.reportProcessNotifications(true)
-                avsSyncStateReporter.callManager.value.reportCallHistorySyncState(false)
-            }
-        }
+        testReporting(IncrementalSyncStatus.FetchingPendingEvents, processNotifications = true, callHistorySynced = false)
 
     @Test
     fun givenLiveSyncState_whenStartingReporting_thenInvokeReportProcessNotificationsWithFalse() =
-        runTest {
-            val (_, avsSyncStateReporter) = Arrangement()
-                .withLiveIncrementalSyncState()
-                .arrange()
-
-            avsSyncStateReporter.execute()
-
-            verifySuspend(VerifyMode.exactly(1)) {
-                avsSyncStateReporter.callManager.value.reportProcessNotifications(false)
-                avsSyncStateReporter.callManager.value.reportCallHistorySyncState(true)
-            }
-        }
+        testReporting(IncrementalSyncStatus.Live, processNotifications = false, callHistorySynced = true)
 
     @Test
     fun givenPendingIncrementalSyncState_whenStartingReporting_thenInvokeReportProcessNotificationsWithFalse() =
-        runTest {
-            val (_, avsSyncStateReporter) = Arrangement()
-                .withPendingIncrementalSyncState()
-                .arrange()
-
-            avsSyncStateReporter.execute()
-
-            verifySuspend(VerifyMode.exactly(1)) {
-                avsSyncStateReporter.callManager.value.reportProcessNotifications(false)
-                avsSyncStateReporter.callManager.value.reportCallHistorySyncState(false)
-            }
-        }
+        testReporting(IncrementalSyncStatus.Pending, processNotifications = false, callHistorySynced = false)
 
     @Test
-    fun givenFailedIncrementalSyncState_whenStartingReporting_thenInvokeReportProcessNotificationsWithFalse() = runTest {
-        val (_, avsSyncStateReporter) = Arrangement()
-            .withFailedIncrementalSyncState()
+    fun givenFailedIncrementalSyncState_whenStartingReporting_thenInvokeReportProcessNotificationsWithFalse() =
+        testReporting(
+            IncrementalSyncStatus.Failed(CoreFailure.SyncEventOrClientNotFound, Duration.ZERO),
+            processNotifications = false,
+            callHistorySynced = false
+        )
+
+    private fun testReporting(status: IncrementalSyncStatus, processNotifications: Boolean, callHistorySynced: Boolean) = runTest {
+        val (arrangement, avsSyncStateReporter) = Arrangement()
+            .withIncrementalSyncStatus(status)
             .arrange()
 
         avsSyncStateReporter.execute()
 
         verifySuspend(VerifyMode.exactly(1)) {
-            avsSyncStateReporter.callManager.value.reportProcessNotifications(false)
-                avsSyncStateReporter.callManager.value.reportCallHistorySyncState(false)
+            arrangement.callManager.reportProcessNotifications(processNotifications)
+            arrangement.callManager.reportCallHistorySyncState(callHistorySynced)
         }
     }
 
@@ -105,28 +79,8 @@ class AvsSyncStateReporterTest {
             kaliumLogger = kaliumLogger
         )
 
-        fun withGatheringEventsIncrementalSyncState() = apply {
-            every {
-                incrementalSyncRepository.incrementalSyncState
-            } returns (flowOf(IncrementalSyncStatus.FetchingPendingEvents))
-        }
-
-        fun withLiveIncrementalSyncState() = apply {
-            every {
-                incrementalSyncRepository.incrementalSyncState
-            } returns (flowOf(IncrementalSyncStatus.Live))
-        }
-
-        fun withPendingIncrementalSyncState() = apply {
-            every {
-                incrementalSyncRepository.incrementalSyncState
-            } returns (flowOf(IncrementalSyncStatus.Pending))
-        }
-
-        fun withFailedIncrementalSyncState() = apply {
-            every {
-                incrementalSyncRepository.incrementalSyncState
-            } returns (flowOf(IncrementalSyncStatus.Failed(CoreFailure.SyncEventOrClientNotFound, Duration.ZERO)))
+        fun withIncrementalSyncStatus(status: IncrementalSyncStatus) = apply {
+            every { incrementalSyncRepository.incrementalSyncState } returns flowOf(status)
         }
     }
 }

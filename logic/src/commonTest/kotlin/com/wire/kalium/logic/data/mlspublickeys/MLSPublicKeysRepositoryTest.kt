@@ -99,24 +99,26 @@ class MLSPublicKeysRepositoryTest {
     }
 
     @Test
-    fun givenNoKeysStored_whenGettingKeyForCipherSuite_thenFetchAndReturnKey() = runTest {
-        // given
-        val cipherSuite = CipherSuite.MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519
-        val keySignature = MLSPublicKeyType.ED25519
-        val key = Base64.encode("some-key".encodeToByteArray())
-        val response = NetworkResponse.Success(MLSPublicKeysDTO(mapOf(keySignature.value to key)), mapOf(), 200)
-        val (arrangement, repository) = Arrangement(initialPublicKeys = null)
-            .withGetMLSPublicKeysApiReturning(response)
-            .withMapperFromCipherSuiteReturning(keySignature)
-            .arrange()
-        // when
-        val result = repository.getKeyForCipherSuite(cipherSuite)
-        // then
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.mlsPublicKeyApi.getMLSPublicKeys()
-        }
-        assertIs<Either.Right<ByteArray>>(result).let {
-            assertContentEquals(Base64.decode(key), it.value)
+    fun givenNoStoredKeyForGivenCipherSuite_whenGettingKeyForCipherSuite_thenFetchAndReturnKey() = runTest {
+        listOf(null, MLSPublicKeys(mapOf())).forEach { initialPublicKeys ->
+            // given
+            val cipherSuite = CipherSuite.MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519
+            val keySignature = MLSPublicKeyType.ED25519
+            val key = Base64.encode("some-key".encodeToByteArray())
+            val response = NetworkResponse.Success(MLSPublicKeysDTO(mapOf(keySignature.value to key)), mapOf(), 200)
+            val (arrangement, repository) = Arrangement(initialPublicKeys = initialPublicKeys)
+                .withGetMLSPublicKeysApiReturning(response)
+                .withMapperFromCipherSuiteReturning(keySignature)
+                .arrange()
+            // when
+            val result = repository.getKeyForCipherSuite(cipherSuite)
+            // then
+            assertIs<Either.Right<ByteArray>>(result, "initial keys: $initialPublicKeys").let {
+                assertContentEquals(Base64.decode(key), it.value, "initial keys: $initialPublicKeys")
+            }
+            verifySuspend(VerifyMode.exactly(1)) {
+                arrangement.mlsPublicKeyApi.getMLSPublicKeys()
+            }
         }
     }
 
@@ -135,30 +137,6 @@ class MLSPublicKeysRepositoryTest {
         val result = repository.getKeyForCipherSuite(cipherSuite)
         // then
         verifySuspend(VerifyMode.exactly(0)) {
-            arrangement.mlsPublicKeyApi.getMLSPublicKeys()
-        }
-        assertIs<Either.Right<ByteArray>>(result).let {
-            assertContentEquals(Base64.decode(key), it.value)
-        }
-    }
-
-    @Test
-    fun givenKeysAlreadyStoredWithoutKeyForGivenCipherSuite_whenGettingKeyForCipherSuite_thenFetchKeysAgainAndReturnKey() = runTest {
-        // given
-        val cipherSuite = CipherSuite.MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519
-        val keySignature = MLSPublicKeyType.ED25519
-        val key = Base64.encode("some-key".encodeToByteArray())
-        val mlsPublicKeysWithoutKey = MLSPublicKeys(mapOf())
-        val mlsPublicKeysWithKey = MLSPublicKeys(mapOf(keySignature.value to key))
-        val response = NetworkResponse.Success(MLSPublicKeysDTO(mlsPublicKeysWithKey.removal), mapOf(), 200)
-        val (arrangement, repository) = Arrangement(initialPublicKeys = mlsPublicKeysWithoutKey)
-            .withGetMLSPublicKeysApiReturning(response)
-            .withMapperFromCipherSuiteReturning(keySignature)
-            .arrange()
-        // when
-        val result = repository.getKeyForCipherSuite(cipherSuite)
-        // then
-        verifySuspend(VerifyMode.exactly(1)) {
             arrangement.mlsPublicKeyApi.getMLSPublicKeys()
         }
         assertIs<Either.Right<ByteArray>>(result).let {

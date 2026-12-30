@@ -41,7 +41,6 @@ import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.feature.message.PendingProposalScheduler
 import com.wire.kalium.logic.framework.TestEvent
 import com.wire.kalium.common.functional.Either
-import com.wire.kalium.common.functional.getOrNull
 import com.wire.kalium.logic.util.arrangement.provider.CryptoTransactionProviderArrangement
 import com.wire.kalium.logic.util.arrangement.provider.CryptoTransactionProviderArrangementMokkeryImpl
 import com.wire.kalium.logic.util.shouldFail
@@ -82,55 +81,21 @@ internal class MLSMessageUnpackerTest {
     }
 
     @Test
-    fun givenConversationWithMixedProtocol_whenUnpacking_thenSucceed() = runTest {
-        val eventTimestamp = DateTimeUtil.currentInstant()
-        val commitDelay: Long = 10
+    fun givenProposalInMixedOrMLSConversation_whenUnpacking_thenReturnHandshakeAndScheduleProposalTimer() = runTest {
+        listOf(MockConversation.MIXED_PROTOCOL_INFO, MockConversation.MLS_PROTOCOL_INFO).forEach { protocolInfo ->
+            val eventTimestamp = DateTimeUtil.currentInstant()
+            val commitDelay: Long = 10
+            val (arrangement, mlsUnpacker) = Arrangement()
+                .withGetConversationProtocolInfoSuccessful(protocolInfo)
+                .withDecryptMessageReturning(Either.Right(listOf(decryptedProposal(commitDelay))))
+                .arrange()
 
-        val (arrangement, mlsUnpacker) = Arrangement()
-            .withGetConversationProtocolInfoSuccessful(MockConversation.MIXED_PROTOCOL_INFO)
-            .withDecryptMessageReturning(Either.Right(listOf(decryptedProposal(commitDelay))))
-            .arrange()
+            val result = mlsUnpacker.unpackMlsMessage(arrangement.mlsContext, TestEvent.newMLSMessageEvent(eventTimestamp))
 
-        val messageEvent = TestEvent.newMLSMessageEvent(eventTimestamp)
-        val result = mlsUnpacker.unpackMlsMessage(arrangement.mlsContext, messageEvent)
-        result.shouldSucceed()
-
-        assertEquals(listOf(MessageUnpackResult.HandshakeMessage), result.getOrNull())
-    }
-
-    @Test
-    fun givenConversationWithMLSProtocol_whenUnpacking_thenSucceed() = runTest {
-        val eventTimestamp = DateTimeUtil.currentInstant()
-        val commitDelay: Long = 10
-
-        val (arrangement, mlsUnpacker) = Arrangement()
-            .withGetConversationProtocolInfoSuccessful(MockConversation.MLS_PROTOCOL_INFO)
-            .withDecryptMessageReturning(Either.Right(listOf(decryptedProposal(commitDelay))))
-            .arrange()
-
-        val messageEvent = TestEvent.newMLSMessageEvent(eventTimestamp)
-        val result = mlsUnpacker.unpackMlsMessage(arrangement.mlsContext, messageEvent)
-        result.shouldSucceed()
-
-        assertEquals(listOf(MessageUnpackResult.HandshakeMessage), result.getOrNull())
-    }
-
-    @Test
-    fun givenNewMLSMessageEventWithProposal_whenUnpacking_thenScheduleProposalTimer() = runTest {
-        val eventTimestamp = DateTimeUtil.currentInstant()
-        val commitDelay: Long = 10
-
-        val (arrangement, mlsUnpacker) = Arrangement()
-            .withGetConversationProtocolInfoSuccessful(MockConversation.MLS_CONVERSATION.protocol)
-            .withDecryptMessageReturning(Either.Right(listOf(decryptedProposal(commitDelay))))
-            .withScheduleCommitSucceeding()
-            .arrange()
-
-        val messageEvent = TestEvent.newMLSMessageEvent(eventTimestamp)
-        mlsUnpacker.unpackMlsMessage(arrangement.mlsContext, messageEvent)
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.pendingProposalScheduler.scheduleCommit(MockConversation.GROUP_ID, eventTimestamp.plus(commitDelay.seconds))
+            assertEquals(Either.Right(listOf(MessageUnpackResult.HandshakeMessage)), result, "$protocolInfo")
+            verifySuspend(VerifyMode.exactly(1)) {
+                arrangement.pendingProposalScheduler.scheduleCommit(MockConversation.GROUP_ID, eventTimestamp.plus(commitDelay.seconds))
+            }
         }
     }
 
@@ -347,12 +312,6 @@ internal class MLSMessageUnpackerTest {
             everySuspend {
                 mlsConversationRepository.decryptMessage(any(), any(), any())
             }.returns(result)
-        }
-
-        suspend fun withScheduleCommitSucceeding() = apply {
-            everySuspend {
-                pendingProposalScheduler.scheduleCommit(any(), any())
-            }.returns(Unit)
         }
 
         suspend fun withGetConversationProtocolInfoSuccessful(protocolInfo: Conversation.ProtocolInfo) = apply {

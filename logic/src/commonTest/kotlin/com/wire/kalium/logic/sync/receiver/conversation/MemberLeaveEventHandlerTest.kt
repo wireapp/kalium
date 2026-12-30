@@ -30,7 +30,6 @@ import com.wire.kalium.logic.data.event.Event
 import com.wire.kalium.logic.data.event.MemberLeaveReason
 import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.id.GroupID
-import com.wire.kalium.logic.data.id.MeetingId
 import com.wire.kalium.logic.data.id.SelfTeamIdProvider
 import com.wire.kalium.logic.data.id.TeamId
 import com.wire.kalium.logic.data.id.toDao
@@ -47,6 +46,7 @@ import com.wire.kalium.logic.data.user.User
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.data.user.UserRepository
 import com.wire.kalium.logic.feature.call.usecase.UpdateConversationClientsForCurrentCallUseCase
+import com.wire.kalium.logic.feature.meeting.TestMeeting
 import com.wire.kalium.logic.framework.TestUser
 import com.wire.kalium.logic.sync.receiver.handler.legalhold.LegalHoldHandler
 import com.wire.kalium.logic.util.shouldSucceed
@@ -115,7 +115,7 @@ internal class MemberLeaveEventHandlerTest {
                 arrangement.memberDAO.deleteMembersByQualifiedID(event.removedList.map { it.toDao() }, event.conversationId.toDao())
             }
             verifySuspend(VerifyMode.exactly(1)) { arrangement.persistMessageUseCase.invoke(any()) }
-            verifySuspend(VerifyMode.exactly(1)) { arrangement.legalHoldHandler.handleConversationMembersChanged(any()) }
+            verifySuspend(VerifyMode.exactly(1)) { arrangement.legalHoldHandler.handleConversationMembersChanged(event.conversationId) }
             if (selfUserId in event.removedList) {
                 verifySuspend(VerifyMode.exactly(1)) { arrangement.mlsConversationRepository.leaveGroup(any(), MLS_GROUP_ID) }
             }
@@ -315,78 +315,21 @@ internal class MemberLeaveEventHandlerTest {
     }
 
     @Test
-    fun givenMemberLeaveEvent_whenHandlingIt_thenShouldUpdateConversationLegalHoldIfNeeded() = runTest {
-        // given
-        val event = memberLeaveEvent(reason = MemberLeaveReason.Left)
-        val (arrangement, memberLeaveEventHandler) = Arrangement()
-            .arrange {
-                withFetchUsersIfUnknownByIdsReturning(Either.Right(Unit))
-                withPersistingMessage(Either.Right(Unit))
-                withDeleteMembersByQualifiedID(
-                    result = event.removedList.size.toLong(),
-                )
-                withGetConversationProtocolInfo(Either.Right(Conversation.ProtocolInfo.Proteus))
-            }
-        // when
-        memberLeaveEventHandler.handle(arrangement.transactionContext, event)
-        // then
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.legalHoldHandler.handleConversationMembersChanged(event.conversationId)
-        }
-    }
+    fun givenSelfUserLeftMLSConversation_whenHandlingMemberLeave_thenLeaveGroupCalled() = assertMLSGroupIsLeft(
+        memberLeaveEvent(reason = MemberLeaveReason.Left).copy(removedList = listOf(selfUserId), removedBy = selfUserId)
+    )
 
     @Test
-    fun givenSelfUserLeftMLSConversation_whenHandlingMemberLeave_thenLeaveGroupCalled() = runTest {
-        val event = memberLeaveEvent(reason = MemberLeaveReason.Left).copy(removedList = listOf(selfUserId), removedBy = selfUserId)
-
-        val (arrangement, memberLeaveEventHandler) = Arrangement()
-            .arrange {
-                withDeleteMembersByQualifiedID(
-                    result = event.removedList.size.toLong(),
-                )
-                withFetchUsersIfUnknownByIdsReturning(Either.Right(Unit))
-                withTeamId(Either.Right(null))
-                withPersistingMessage(Either.Right(Unit))
-                withGetConversationProtocolInfo(Either.Right(MLS_DOMAIN_PROTOCOL_INFO))
-                withSuccessfulLeaveGroup(MLS_GROUP_ID)
-            }
-
-        memberLeaveEventHandler.handle(arrangement.transactionContext, event)
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.mlsConversationRepository.leaveGroup(any(), MLS_GROUP_ID)
-        }
-    }
+    fun givenSelfUserRemovedFromMLSConversation_whenHandlingMemberLeave_thenLeaveGroupCalled() = assertMLSGroupIsLeft(
+        memberLeaveEvent(reason = MemberLeaveReason.Removed).copy(removedList = listOf(selfUserId))
+    )
 
     @Test
-    fun givenSelfUserRemovedFromMLSConversation_whenHandlingMemberLeave_thenLeaveGroupCalled() = runTest {
-        val event = memberLeaveEvent(reason = MemberLeaveReason.Removed).copy(removedList = listOf(selfUserId))
+    fun givenSelfUserRemovedWithOtherUsersFromMLSConversation_whenHandlingMemberLeave_thenLeaveGroupCalled() = assertMLSGroupIsLeft(
+        memberLeaveEvent(reason = MemberLeaveReason.Removed).copy(removedList = listOf(selfUserId, userId))
+    )
 
-        val (arrangement, memberLeaveEventHandler) = Arrangement()
-            .arrange {
-                withDeleteMembersByQualifiedID(
-                    result = event.removedList.size.toLong(),
-                )
-                withFetchUsersIfUnknownByIdsReturning(Either.Right(Unit))
-                withTeamId(Either.Right(null))
-                withPersistingMessage(Either.Right(Unit))
-                withGetConversationProtocolInfo(Either.Right(MLS_DOMAIN_PROTOCOL_INFO))
-                withSuccessfulLeaveGroup(MLS_GROUP_ID)
-            }
-
-        memberLeaveEventHandler.handle(arrangement.transactionContext, event)
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.mlsConversationRepository.leaveGroup(any(), MLS_GROUP_ID)
-        }
-    }
-
-    @Test
-    fun givenSelfUserRemovedWithOtherUsersFromMLSConversation_whenHandlingMemberLeave_thenLeaveGroupCalled() = runTest {
-        val event = memberLeaveEvent(reason = MemberLeaveReason.Removed).copy(
-            removedList = listOf(selfUserId, userId)
-        )
-
+    private fun assertMLSGroupIsLeft(event: Event.Conversation.MemberLeave) = runTest {
         val (arrangement, memberLeaveEventHandler) = Arrangement()
             .arrange {
                 withDeleteMembersByQualifiedID(
@@ -648,16 +591,7 @@ internal class MemberLeaveEventHandlerTest {
         private val qualifiedConversationIdEntity = QualifiedIDEntity("conversationId", "domain")
 
         val conversationId = ConversationId("conversationId", "domain")
-        private val meeting = Meeting(
-            meetingId = MeetingId("meetingId", "domain"),
-            conversationId = conversationId,
-            creatorId = TestUser.OTHER_USER_ID,
-            title = "Planning",
-            startTime = Instant.parse("2026-10-01T09:00:00Z"),
-            endTime = Instant.parse("2026-10-01T10:00:00Z"),
-            tzid = "UTC",
-            recurrence = null,
-        )
+        private val meeting = TestMeeting.MEETING.copy(conversationId = conversationId, creatorId = TestUser.OTHER_USER_ID)
 
         val MLS_GROUP_ID = GroupID("group2")
         val MLS_DOMAIN_PROTOCOL_INFO = Conversation.ProtocolInfo.MLS(
