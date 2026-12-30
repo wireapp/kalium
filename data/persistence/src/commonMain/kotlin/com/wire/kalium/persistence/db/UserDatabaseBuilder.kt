@@ -571,7 +571,7 @@ internal expect fun createEmptyDatabaseFile(
     userId: UserIDEntity,
 ): String?
 
-expect suspend fun SqlDriver.migrate(sqlSchema: SqlSchema<QueryResult.AsyncValue<Unit>>): Boolean
+expect suspend fun SqlDriver.migrate(sqlSchema: SqlSchema<QueryResult.AsyncValue<Unit>>)
 
 /**
  * @return true if the database have fk violations, false otherwise

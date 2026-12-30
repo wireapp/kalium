@@ -18,6 +18,7 @@
 
 package com.wire.kalium.persistence.daokaliumdb
 
+import app.cash.sqldelight.Query
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
@@ -220,16 +221,7 @@ internal class ServerConfigurationDAOImpl internal constructor(
     }
 
     override suspend fun configByLinks(links: ServerConfigEntity.Links): ServerConfigEntity? = withContext(queriesContext) {
-        with(links) {
-            queries.getByLinks(
-                apiBaseUrl = api,
-                webSocketBaseUrl = webSocket,
-                title = title,
-                api_proxy_host = apiProxy?.host,
-                api_proxy_port = apiProxy?.port,
-                mapper = mapper::fromServerConfiguration
-            )
-        }.awaitAsOneOrNull()
+        getByLinks(links).awaitAsOneOrNull()
     }
 
     override suspend fun updateServerMetaData(id: String, federation: Boolean, commonApiVersion: Int) {
@@ -285,17 +277,17 @@ internal class ServerConfigurationDAOImpl internal constructor(
     }
 
     override fun getServerConfigByLinksFlow(links: ServerConfigEntity.Links): Flow<ServerConfigEntity?> =
-        with(links) {
-            queries.getByLinks(
-                apiBaseUrl = api,
-                webSocketBaseUrl = webSocket,
-                title = title,
-                api_proxy_host = apiProxy?.host,
-                api_proxy_port = apiProxy?.port,
-                mapper = mapper::fromServerConfiguration
-            )
-        }
+        getByLinks(links)
             .asFlow()
             .mapToOneOrNull()
             .flowOn(queriesContext)
+
+    private fun getByLinks(links: ServerConfigEntity.Links): Query<ServerConfigEntity> = queries.getByLinks(
+        apiBaseUrl = links.api,
+        webSocketBaseUrl = links.webSocket,
+        title = links.title,
+        api_proxy_host = links.apiProxy?.host,
+        api_proxy_port = links.apiProxy?.port,
+        mapper = mapper::fromServerConfiguration
+    )
 }

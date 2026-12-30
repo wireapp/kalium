@@ -52,8 +52,7 @@ internal class LegacyDatabaseImporterImpl internal constructor(
     override suspend fun importFromFile(filePath: String, fromOtherClient: Boolean) {
 
         userDatabaseDriverByPath(platformDatabaseData, filePath, null, false).also {
-            val isMigrated = it.migrate(UserDatabase.Schema)
-            if (!isMigrated) throw IllegalStateException("Database is not migrated")
+            it.migrate(UserDatabase.Schema)
             if (it.checkFKViolations()) throw IllegalStateException("Database has FK violations")
             it.close()
         }

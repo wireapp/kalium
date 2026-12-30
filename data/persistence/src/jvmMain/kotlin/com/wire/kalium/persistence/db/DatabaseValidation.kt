@@ -22,7 +22,7 @@ import app.cash.sqldelight.db.QueryResult
 import app.cash.sqldelight.db.SqlDriver
 import app.cash.sqldelight.db.SqlSchema
 
-actual suspend fun SqlDriver.migrate(sqlSchema: SqlSchema<QueryResult.AsyncValue<Unit>>): Boolean = migrateSchema(sqlSchema)
+actual suspend fun SqlDriver.migrate(sqlSchema: SqlSchema<QueryResult.AsyncValue<Unit>>) = migrateSchema(sqlSchema)
 
 actual suspend fun SqlDriver.checkFKViolations(): Boolean =
     executeQuery(null, "PRAGMA foreign_key_check;", {

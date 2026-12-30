@@ -24,10 +24,8 @@ import app.cash.sqldelight.async.coroutines.awaitMigrate
 import app.cash.sqldelight.db.QueryResult
 import app.cash.sqldelight.db.SqlDriver
 import app.cash.sqldelight.db.SqlSchema
-import kotlin.coroutines.cancellation.CancellationException
 
-@Suppress("TooGenericExceptionCaught")
-internal suspend fun SqlDriver.migrateSchema(sqlSchema: SqlSchema<QueryResult.AsyncValue<Unit>>): Boolean = try {
+internal suspend fun SqlDriver.migrateSchema(sqlSchema: SqlSchema<QueryResult.AsyncValue<Unit>>) {
     // Pin the writer connection for temporary tables and atomically commit the schema version.
     object : SuspendingTransacterImpl(this) {}.transaction {
         val oldVersion = executeQuery(null, "PRAGMA user_version", { cursor ->
@@ -40,9 +38,4 @@ internal suspend fun SqlDriver.migrateSchema(sqlSchema: SqlSchema<QueryResult.As
             execute(null, "PRAGMA user_version = ${sqlSchema.version}", 0).await()
         }
     }
-    true
-} catch (exception: CancellationException) {
-    throw exception
-} catch (_: Exception) {
-    false
 }

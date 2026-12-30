@@ -80,8 +80,9 @@ internal class MessageDAOImpl internal constructor(
     private val assetStatusQueries: MessageAssetTransferStatusQueries,
     private val buttonContentQueries: ButtonContentQueries,
     private val pollContentQueries: PollContentQueries,
-) : MessageDAO,
-    MessageInsertExtension by MessageInsertExtensionImpl(
+) : MessageDAO {
+
+    private val insertExtension = MessageInsertExtensionImpl(
         queries,
         cellFilesQueries,
         attachmentsQueries,
@@ -90,7 +91,8 @@ internal class MessageDAOImpl internal constructor(
         buttonContentQueries,
         pollContentQueries,
         selfUserId
-    ) {
+    )
+
     private val mapper = MessageMapper
     private val unreadEventMapper = UnreadEventMapper
 
@@ -170,7 +172,7 @@ internal class MessageDAOImpl internal constructor(
         queries.transaction {
             if (!queries.messageExists(message.id, message.conversationId).awaitAsOne()) {
                 insertReceivedMessageInTransaction(message, updateConversationOrder)
-            } else if (updateAssetMessageIfValid(message)) {
+            } else if (insertExtension.updateAssetMessageIfValid(message)) {
                 // Apply the follow-up once; the asset lookup and update already ran in this transaction.
                 updateReceivedMessageConversationDates(message, updateConversationOrder)
             }
@@ -260,7 +262,7 @@ internal class MessageDAOImpl internal constructor(
             sender_client_id = null,
             visibility = message.visibility,
             status = message.status,
-            content_type = contentTypeOf(message.content),
+            content_type = insertExtension.contentTypeOf(message.content),
             expects_read_confirmation = false
         )
     }
@@ -271,10 +273,10 @@ internal class MessageDAOImpl internal constructor(
     private suspend fun insertInDB(message: MessageEntity, withUnreadEvents: Boolean = true, checkAssetUpdate: Boolean = true) {
         // do not add withContext
         if (!updateIdIfAlreadyExists(message)) {
-            if (checkAssetUpdate && updateAssetMessageIfValid(message)) {
+            if (checkAssetUpdate && insertExtension.updateAssetMessageIfValid(message)) {
                 return
             } else {
-                insertMessageOrIgnore(message, withUnreadEvents)
+                insertExtension.insertMessageOrIgnore(message, withUnreadEvents)
             }
         }
     }
@@ -304,7 +306,7 @@ internal class MessageDAOImpl internal constructor(
                 message.conversationId,
                 message.senderUserId,
                 message.date,
-                contentTypeOf(messageContent)
+                insertExtension.contentTypeOf(messageContent)
             )
                 .awaitAsList()
                 .firstOrNull {

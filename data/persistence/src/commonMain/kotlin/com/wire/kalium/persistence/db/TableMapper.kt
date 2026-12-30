@@ -61,8 +61,6 @@ import com.wire.kalium.persistence.UnreadEvent
 import com.wire.kalium.persistence.User
 import com.wire.kalium.persistence.adapter.BotServiceAdapter
 import com.wire.kalium.persistence.adapter.ContentTypeAdapter
-import com.wire.kalium.persistence.adapter.ConversationAccessListAdapter
-import com.wire.kalium.persistence.adapter.ConversationAccessRoleListAdapter
 import com.wire.kalium.persistence.adapter.ConversationTypeAdapter
 import com.wire.kalium.persistence.adapter.InstantTypeAdapter
 import com.wire.kalium.persistence.adapter.MLSPublicKeysAdapter
@@ -74,6 +72,7 @@ import com.wire.kalium.persistence.adapter.QualifiedIDListAdapter
 import com.wire.kalium.persistence.adapter.StringListAdapter
 import com.wire.kalium.persistence.adapter.StringListJsonAdapter
 import com.wire.kalium.persistence.adapter.SupportedProtocolSetAdapter
+import com.wire.kalium.persistence.adapter.enumListAdapter
 import com.wire.kalium.persistence.content.ButtonContent
 import com.wire.kalium.persistence.content.PollContent
 import com.wire.kalium.persistence.content.PollVoteContent
@@ -110,8 +109,8 @@ internal object TableMapper {
         mls_group_stateAdapter = EnumColumnAdapter(),
         protocolAdapter = EnumColumnAdapter(),
         muted_statusAdapter = EnumColumnAdapter(),
-        access_listAdapter = ConversationAccessListAdapter(),
-        access_role_listAdapter = ConversationAccessRoleListAdapter(),
+        access_listAdapter = enumListAdapter(),
+        access_role_listAdapter = enumListAdapter(),
         mls_cipher_suiteAdapter = EnumColumnAdapter(),
         receipt_modeAdapter = EnumColumnAdapter(),
         last_read_dateAdapter = InstantTypeAdapter,
