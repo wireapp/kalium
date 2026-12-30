@@ -63,6 +63,7 @@ class RegisterMLSClientUseCaseTest {
                 .withGettingE2EISettingsReturns(Either.Right(E2EI_TEAM_SETTINGS.copy(isRequired = e2eiIsRequired)))
                 .withGetPublicKey(Arrangement.MLS_PUBLIC_KEY, Arrangement.MLS_CIPHER_SUITE)
                 .withRegisterMLSClient(Either.Right(Unit))
+                .withSetShouldJoinPendingMLSConversations(Either.Right(Unit))
                 .withKeyPackageLimits(Arrangement.REFILL_AMOUNT)
                 .withUploadKeyPackagesSuccessful()
                 .withMLSTransaction<List<ByteArray>>()
@@ -133,6 +134,7 @@ class RegisterMLSClientUseCaseTest {
                 .withGettingE2EISettingsReturns(Either.Right(E2EI_TEAM_SETTINGS.copy(isRequired = e2eiIsRequired)))
                 .withGetPublicKey(Arrangement.MLS_PUBLIC_KEY, Arrangement.MLS_CIPHER_SUITE)
                 .withRegisterMLSClient(Either.Right(Unit))
+                .withSetShouldJoinPendingMLSConversations(Either.Right(Unit))
                 .withKeyPackageLimits(Arrangement.REFILL_AMOUNT)
                 .withUploadKeyPackagesSuccessful()
                 .withMLSTransaction<List<ByteArray>>()
@@ -169,6 +171,7 @@ class RegisterMLSClientUseCaseTest {
             .withGettingE2EISettingsReturns(Either.Right(E2EI_TEAM_SETTINGS.copy(isRequired = false)))
             .withGetPublicKey(Arrangement.MLS_PUBLIC_KEY, Arrangement.MLS_CIPHER_SUITE)
             .withRegisterMLSClient(Either.Right(Unit))
+            .withSetShouldJoinPendingMLSConversations(Either.Right(Unit))
             .withKeyPackageLimits(Arrangement.REFILL_AMOUNT)
             .withUploadKeyPackagesSuccessful()
             .arrange()
@@ -199,6 +202,7 @@ class RegisterMLSClientUseCaseTest {
             .withGettingE2EISettingsReturns(Either.Right(E2EI_TEAM_SETTINGS.copy(isRequired = false)))
             .withGetPublicKey(Arrangement.MLS_PUBLIC_KEY, Arrangement.MLS_CIPHER_SUITE)
             .withRegisterMLSClient(Either.Right(Unit))
+            .withSetShouldJoinPendingMLSConversations(Either.Right(Unit))
             .withKeyPackageLimits(Arrangement.REFILL_AMOUNT)
             .withUploadKeyPackagesSuccessful()
             .withUploadKeyPackagesFailing(failure)
@@ -206,6 +210,73 @@ class RegisterMLSClientUseCaseTest {
             .arrange()
 
         registerMLSClient(TestClient.CLIENT_ID).shouldFail()
+    }
+
+    @Test
+    fun givenMLSClientIsRegistered_whenInvoked_thenPendingConversationsAreFlaggedBeforeUploadingKeyPackages() = runTest {
+        var flaggedBeforeUpload = false
+        var flagged = false
+        val (arrangement, registerMLSClient) = Arrangement()
+            .withGetMLSClientSuccessful()
+            .withGettingE2EISettingsReturns(Either.Right(E2EI_TEAM_SETTINGS.copy(isRequired = false)))
+            .withGetPublicKey(Arrangement.MLS_PUBLIC_KEY, Arrangement.MLS_CIPHER_SUITE)
+            .withRegisterMLSClient(Either.Right(Unit))
+            .withKeyPackageLimits(Arrangement.REFILL_AMOUNT)
+            .withUploadKeyPackagesSuccessful()
+            .withMLSTransaction<List<ByteArray>>()
+            .arrange()
+        coEvery {
+            arrangement.userConfigRepository.setShouldJoinPendingMLSConversations(any())
+        }.invokes { _ ->
+            flagged = true
+            Either.Right(Unit)
+        }
+        coEvery {
+            arrangement.keyPackageRepository.uploadKeyPackages(eq(TestClient.CLIENT_ID), any())
+        }.invokes { _ ->
+            flaggedBeforeUpload = flagged
+            Either.Right(Unit)
+        }
+
+        registerMLSClient(TestClient.CLIENT_ID).shouldSucceed()
+
+        coVerify {
+            arrangement.userConfigRepository.setShouldJoinPendingMLSConversations(eq(true))
+        }.wasInvoked(exactly = once)
+        assertTrue(flaggedBeforeUpload)
+    }
+
+    @Test
+    fun givenMLSClientRegistrationFails_whenInvoked_thenPendingConversationsAreNotFlagged() = runTest {
+        val (arrangement, registerMLSClient) = Arrangement()
+            .withGetMLSClientSuccessful()
+            .withGettingE2EISettingsReturns(Either.Right(E2EI_TEAM_SETTINGS.copy(isRequired = false)))
+            .withGetPublicKey(Arrangement.MLS_PUBLIC_KEY, Arrangement.MLS_CIPHER_SUITE)
+            .withRegisterMLSClient(Either.Left(CoreFailure.Unknown(null)))
+            .arrange()
+
+        registerMLSClient(TestClient.CLIENT_ID).shouldFail()
+
+        coVerify {
+            arrangement.userConfigRepository.setShouldJoinPendingMLSConversations(any())
+        }.wasNotInvoked()
+    }
+
+    @Test
+    fun givenFlaggingPendingConversationsFails_whenInvoked_thenKeyPackagesAreNotUploaded() = runTest {
+        val (arrangement, registerMLSClient) = Arrangement()
+            .withGetMLSClientSuccessful()
+            .withGettingE2EISettingsReturns(Either.Right(E2EI_TEAM_SETTINGS.copy(isRequired = false)))
+            .withGetPublicKey(Arrangement.MLS_PUBLIC_KEY, Arrangement.MLS_CIPHER_SUITE)
+            .withRegisterMLSClient(Either.Right(Unit))
+            .withSetShouldJoinPendingMLSConversations(Either.Left(StorageFailure.DataNotFound))
+            .arrange()
+
+        registerMLSClient(TestClient.CLIENT_ID).shouldFail { assertIs<StorageFailure.DataNotFound>(it) }
+
+        coVerify {
+            arrangement.keyPackageRepository.uploadKeyPackages(any(), any())
+        }.wasNotInvoked()
     }
 
     private class Arrangement {
@@ -232,6 +303,15 @@ class RegisterMLSClientUseCaseTest {
         suspend fun withRegisterMLSClient(result: Either<CoreFailure, Unit>) = apply {
             coEvery {
                 clientRepository.registerMLSClient(any(), any(), any())
+            }.returns(result)
+            coEvery {
+                userConfigRepository.setShouldJoinPendingMLSConversations(any())
+            }.returns(Either.Right(Unit))
+        }
+
+        suspend fun withSetShouldJoinPendingMLSConversations(result: Either<StorageFailure, Unit>) = apply {
+            coEvery {
+                userConfigRepository.setShouldJoinPendingMLSConversations(any())
             }.returns(result)
         }
 

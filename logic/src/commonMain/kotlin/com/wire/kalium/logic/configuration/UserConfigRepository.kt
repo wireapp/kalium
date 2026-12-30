@@ -169,6 +169,13 @@ internal interface UserConfigRepository {
     suspend fun getWireCellsConfig(): Either<StorageFailure, WireCellsConfig?>
     suspend fun isMLSFaultyKeysRepairExecuted(): Boolean
     suspend fun setMLSFaultyKeysRepairExecuted(repaired: Boolean): Either<StorageFailure, Unit>
+
+    /**
+     * Set when this client may have been left out of MLS groups (no key packages available, or no MLS client yet),
+     * so pending MLS conversations must be joined by external commit once sync is live.
+     */
+    suspend fun setShouldJoinPendingMLSConversations(shouldJoin: Boolean): Either<StorageFailure, Unit>
+    suspend fun observeShouldJoinPendingMLSConversations(): Flow<Boolean>
 }
 
 @Suppress("TooManyFunctions")
@@ -636,4 +643,10 @@ internal class UserConfigDataSource internal constructor(
     override suspend fun setMLSFaultyKeysRepairExecuted(repaired: Boolean): Either<StorageFailure, Unit> = wrapStorageRequest {
         userConfigDAO.setMlsFaultyKeysRepairExecuted(repaired)
     }
+
+    override suspend fun setShouldJoinPendingMLSConversations(shouldJoin: Boolean): Either<StorageFailure, Unit> =
+        wrapStorageRequest { userConfigDAO.setShouldJoinPendingMLSConversations(shouldJoin) }
+
+    override suspend fun observeShouldJoinPendingMLSConversations(): Flow<Boolean> =
+        userConfigDAO.observeShouldJoinPendingMLSConversations()
 }

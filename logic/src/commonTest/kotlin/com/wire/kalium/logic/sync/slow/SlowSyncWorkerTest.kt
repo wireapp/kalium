@@ -535,7 +535,7 @@ class SlowSyncWorkerTest {
         }.wasInvoked(exactly = if (steps.contains(SlowSyncStep.CONTACTS)) once else 0.times)
 
         coVerify {
-            arrangement.joinMLSConversations.invoke(any(), any())
+            arrangement.joinMLSConversations.invoke(any(), any(), any())
         }.wasInvoked(exactly = if (steps.contains(SlowSyncStep.JOINING_MLS_CONVERSATIONS)) once else 0.times)
 
         coVerify {
@@ -682,13 +682,13 @@ class SlowSyncWorkerTest {
 
         suspend fun withJoinMLSConversationsFailure(keepRetryingOnFailure: Boolean = true) = apply {
             coEvery {
-                joinMLSConversations.invoke(eq(keepRetryingOnFailure), any())
+                joinMLSConversations.invoke(eq(keepRetryingOnFailure), any(), any())
             }.returns(failure)
         }
 
         suspend fun withJoinMLSConversationsSuccess(keepRetryingOnFailure: Boolean = true) = apply {
             coEvery {
-                joinMLSConversations.invoke(eq(keepRetryingOnFailure), any())
+                joinMLSConversations.invoke(eq(keepRetryingOnFailure), any(), any())
             }.returns(success)
         }
 
