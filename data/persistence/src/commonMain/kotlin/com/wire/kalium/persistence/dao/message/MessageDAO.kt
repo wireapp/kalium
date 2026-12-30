@@ -69,13 +69,7 @@ interface MessageDAO {
     ): InsertMessageResult
 
     /**
-     * Inserts the messages, or ignores messages if there already exists a message with the same [MessageEntity.id] and
-     * [MessageEntity.conversationId].
-     * There is only one exception where a second message with the same id will not be ignored, and it is when the first message is an asset
-     * preview message. In this case, the second message containing the valid encryption keys will be updating and completing the encryption
-     * keys and the visibility of the first one.
-     *
-     * @see insertOrIgnoreMessage
+     * Same rules as [insertOrIgnoreMessage], for a list.
      */
     suspend fun insertOrIgnoreMessages(messages: List<MessageEntity>, withUnreadEvents: Boolean = true, checkAssetUpdate: Boolean = true)
 
@@ -200,12 +194,7 @@ interface MessageDAO {
     ): Int
 
     /**
-     * Search messages in a conversation by text content.
-     * @param conversationId The conversation to search in
-     * @param searchQuery The text to search for (case-insensitive, partial match)
-     * @param limit Maximum number of results to return
-     * @param offset Offset for pagination
-     * @return List of messages matching the search query, ordered by date descending
+     * Case-insensitive partial match in one conversation, newest first.
      */
     suspend fun searchMessagesByText(
         conversationId: QualifiedIDEntity,
@@ -215,11 +204,7 @@ interface MessageDAO {
     ): List<MessageEntity>
 
     /**
-     * Search messages across all conversations by text content.
-     * @param searchQuery The text to search for (case-insensitive, partial match)
-     * @param limit Maximum number of results to return
-     * @param offset Offset for pagination
-     * @return List of messages matching the search query, ordered by date descending
+     * Case-insensitive partial match in all conversations, newest first.
      */
     suspend fun searchMessagesByTextGlobally(
         searchQuery: String,

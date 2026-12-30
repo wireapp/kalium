@@ -21,34 +21,25 @@
 package com.wire.kalium.persistence.daokaliumdb
 
 import com.wire.kalium.persistence.GlobalDBBaseTest
+import com.wire.kalium.persistence.dao.UserIDEntity
 import com.wire.kalium.persistence.db.GlobalDatabaseBuilder
 import com.wire.kalium.persistence.model.ServerConfigEntity
 import com.wire.kalium.persistence.utils.stubs.newServerConfig
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.test.StandardTestDispatcher
-import kotlinx.coroutines.test.TestDispatcher
-import kotlinx.coroutines.test.advanceUntilIdle
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
-import kotlinx.coroutines.withContext
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
-import kotlin.test.Ignore
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFails
-import kotlin.test.assertNotEquals
-import kotlin.test.assertNotNull
 
 class ServerConfigurationDAOTest : GlobalDBBaseTest() {
 
     private val config1 = newServerConfig(id = 1)
     private val config2 = newServerConfig(id = 2)
     private val config3 = newServerConfig(id = 3)
+    private val userId = UserIDEntity("user", "wire.com")
 
     lateinit var globalDatabaseBuilder: GlobalDatabaseBuilder
 
@@ -72,62 +63,23 @@ class ServerConfigurationDAOTest : GlobalDBBaseTest() {
     }
 
     @Test
-    fun givenAlreadyStoredServerConfig_whenInsertingNewOneWithTheSameApiBaseUrl_thenNothingChanges() = runTest {
-        val newLinks = config1.links.copy(api = "new_base_url.com")
-        val duplicatedConfig = config1.copy(links = newLinks)
+    fun givenAlreadyStoredServerConfig_whenInsertingAnotherOneWithTheSameId_thenNothingChanges() = runTest {
         insertConfig(config1)
         assertFails {
-            insertConfig(duplicatedConfig)
+            insertConfig(config2.copy(id = config1.id))
         }
-        val actual = globalDatabaseBuilder.serverConfigurationDAO.configById(config1.id)
 
-        assertEquals(config1, actual)
-        assertNotEquals(duplicatedConfig, actual)
+        assertEquals(listOf(config1), globalDatabaseBuilder.serverConfigurationDAO.allConfig())
     }
 
     @Test
-    fun givenAlreadyStoredServerConfig_whenInsertingNewOneWithTheSameTitle_thenNothingChanges() = runTest {
-        val newLinks = config1.links.copy(title = "title")
-        val duplicatedConfig = config1.copy(links = newLinks)
+    fun givenAlreadyStoredServerConfig_whenInsertingTheSameLinksAndDomainWithAnotherId_thenNothingChanges() = runTest {
         insertConfig(config1)
         assertFails {
-            insertConfig(duplicatedConfig)
+            insertConfig(config1.copy(id = config2.id))
         }
 
-        val actual = globalDatabaseBuilder.serverConfigurationDAO.configById(config1.id)
-
-        assertEquals(config1, actual)
-        assertNotEquals(duplicatedConfig, actual)
-    }
-
-    @Test
-    fun givenAlreadyStoredServerConfig_whenInsertingNewOneWithTheSameWSUrl_thenNothingChanges() = runTest {
-        val newLinks = config1.links.copy(website = "ws_de.berlin.com")
-        val duplicatedConfig = config1.copy(links = newLinks)
-        insertConfig(config1)
-        assertFails {
-            insertConfig(duplicatedConfig)
-        }
-
-        val actual = globalDatabaseBuilder.serverConfigurationDAO.configById(config1.id)
-
-        assertEquals(config1, actual)
-        assertNotEquals(duplicatedConfig, actual)
-    }
-
-    @Test
-    fun givenAlreadyStoredServerConfig_whenInsertingNewOneWithTheSameDomain_thenNothingChanges() = runTest {
-        val newMetaData = config1.metaData.copy(domain = "new_domain")
-        val duplicatedConfig = config1.copy(metaData = newMetaData)
-        insertConfig(config1)
-        assertFails {
-            insertConfig(duplicatedConfig)
-        }
-
-        val actual = globalDatabaseBuilder.serverConfigurationDAO.configById(config1.id)
-
-        assertEquals(config1, actual)
-        assertNotEquals(duplicatedConfig, actual)
+        assertEquals(listOf(config1), globalDatabaseBuilder.serverConfigurationDAO.allConfig())
     }
 
     @Test
@@ -200,6 +152,37 @@ class ServerConfigurationDAOTest : GlobalDBBaseTest() {
         globalDatabaseBuilder.serverConfigurationDAO.setFederationToTrue(config1.id)
         val actual = globalDatabaseBuilder.serverConfigurationDAO.configById(config1.id)
         assertEquals(expected, actual)
+    }
+
+    @Test
+    fun givenUserWithConfiguredServer_whenReadingNativePush_thenDefaultValueIsTrue() = runTest {
+        insertConfig(config1)
+        insertAccount(userId, config1.id)
+
+        val result = globalDatabaseBuilder.serverConfigurationDAO.isNativePushSupportedByServer(userId)
+
+        assertEquals(true, result)
+    }
+
+    @Test
+    fun givenUserWithConfiguredServer_whenUpdatingNativePush_thenStoredValueChanges() = runTest {
+        insertConfig(config1)
+        insertAccount(userId, config1.id)
+
+        globalDatabaseBuilder.serverConfigurationDAO.setNativePushSupportedByServer(userId, false)
+        val result = globalDatabaseBuilder.serverConfigurationDAO.isNativePushSupportedByServer(userId)
+
+        assertEquals(false, result)
+    }
+
+    private suspend fun insertAccount(userId: UserIDEntity, serverConfigId: String) {
+        globalDatabaseBuilder.accountsDAO.insertOrReplace(
+            userIDEntity = userId,
+            ssoIdEntity = null,
+            managedByEntity = null,
+            serverConfigId = serverConfigId,
+            isPersistentWebSocketEnabled = false
+        )
     }
 
     private suspend fun insertConfig(serverConfigEntity: ServerConfigEntity) {

@@ -56,9 +56,7 @@ interface MemberDAO {
     suspend fun deleteMemberByQualifiedID(userID: QualifiedIDEntity, conversationID: QualifiedIDEntity)
 
     /**
-     * Deletes a list of user ids from the Conversation.
-     * return a list of the users that where actually deleted
-     * if the list is empty then no user was deleted
+     * Returns how many members were deleted.
      */
     suspend fun deleteMembersByQualifiedID(userIDList: List<QualifiedIDEntity>, conversationID: QualifiedIDEntity): Long
     suspend fun observeConversationMembers(qualifiedID: QualifiedIDEntity): Flow<List<MemberEntity>>

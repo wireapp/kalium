@@ -130,10 +130,6 @@ value class WriteDispatcher(val value: CoroutineDispatcher)
 
 /**
  * Creates a [UserDatabaseBuilder] for the given [userId] and [passphrase]
- * @param platformDatabaseData Platform-specific data used to create the database
- * @param userId The user id of the database
- * @param passphrase The passphrase used to encrypt the database
- * @param dispatcher The dispatcher used to perform database operations
  * @param enableWAL Whether to enable WAL mode for the database https://www.sqlite.org/wal.html
  **/
 @Suppress("LongParameterList")
@@ -521,9 +517,6 @@ class UserDatabaseBuilder internal constructor(
      */
     fun dbFileLocation(): String? = getDatabaseAbsoluteFileLocation(platformDatabaseData, userId)
 
-    /**
-     * drops DB connection and delete the DB file
-     */
     fun nuke(): Boolean {
         val lock = wipeLock
         return when {
@@ -578,7 +571,7 @@ internal expect fun createEmptyDatabaseFile(
     userId: UserIDEntity,
 ): String?
 
-expect suspend fun SqlDriver.migrate(sqlSchema: SqlSchema<QueryResult.AsyncValue<Unit>>): Boolean
+expect suspend fun SqlDriver.migrate(sqlSchema: SqlSchema<QueryResult.AsyncValue<Unit>>)
 
 /**
  * @return true if the database have fk violations, false otherwise

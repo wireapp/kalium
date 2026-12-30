@@ -127,17 +127,13 @@ class UserConfigStorageTest {
     @Test
     fun givenGuestRoomLinkStatusIsSetToFalse_whenGettingItsValue_thenItShouldBeFalse() = runTest {
         userConfigStorage.persistGuestRoomLinkFeatureFlag(status = false, isStatusChanged = false)
-        userConfigStorage.isGuestRoomLinkEnabled()?.status?.let {
-            assertFalse { it }
-        }
+        assertEquals(false, userConfigStorage.isGuestRoomLinkEnabled()?.status)
     }
 
     @Test
     fun givenGuestRoomLinkStatusIsSetToTrue_whenGettingItsValue_thenItShouldBeTrue() = runTest {
         userConfigStorage.persistGuestRoomLinkFeatureFlag(status = true, isStatusChanged = false)
-        userConfigStorage.isGuestRoomLinkEnabled()?.status?.let {
-            assertTrue { it }
-        }
+        assertEquals(true, userConfigStorage.isGuestRoomLinkEnabled()?.status)
     }
 
     @Test

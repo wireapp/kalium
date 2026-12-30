@@ -90,16 +90,9 @@ class MetadataDAOImpl internal constructor(
         }
     }
 
-    override fun <T> observeSerializable(key: String, kSerializer: KSerializer<T>): Flow<T?> {
-        return metadataQueries.selectValueByKey(key)
-            .asFlow()
-            .map { it.awaitAsOneOrNull() }
-            .map { jsonString ->
-                jsonString?.let {
-                    JsonSerializer().decodeFromString(kSerializer, it)
-                }
-            }
+    override fun <T> observeSerializable(key: String, kSerializer: KSerializer<T>): Flow<T?> =
+        valueByKeyFlow(key)
+            .map { jsonString -> jsonString?.let { JsonSerializer().decodeFromString(kSerializer, it) } }
             .distinctUntilChanged()
             .flowOn(readDispatcher.value)
-    }
 }

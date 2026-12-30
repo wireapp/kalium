@@ -18,289 +18,115 @@
 
 package com.wire.kalium.persistence.dao
 
-import dev.mokkery.MockMode
-import dev.mokkery.answering.returns
-import app.cash.turbine.test
+import com.wire.kalium.persistence.BaseDatabaseTest
 import com.wire.kalium.persistence.config.AppLockConfigEntity
 import com.wire.kalium.persistence.config.ClassifiedDomainsEntity
 import com.wire.kalium.persistence.config.IsFileSharingEnabledEntity
 import com.wire.kalium.persistence.config.IsGuestRoomLinkEnabledEntity
-import dev.mokkery.matcher.any
-import dev.mokkery.everySuspend
-import dev.mokkery.every
-import dev.mokkery.mock
+import com.wire.kalium.persistence.db.UserDatabaseBuilder
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlin.test.assertTrue
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 
-internal class UserPrefsDAOTest {
+internal class UserPrefsDAOTest : BaseDatabaseTest() {
 
-    @Test
-    fun givenAFileSharingStatusValue_whenCAllPersistItSaveAnd_thenCanRestoreTheValueLocally() = runTest {
-        val expected1 = IsFileSharingEnabledEntity(true, null)
-        val expected2 = IsFileSharingEnabledEntity(false, null)
-        val (_, userConfigStorage) = Arrangement()
-            .withSerializablePutSucceeding()
-            .withSerializableGetSucceeding("file_sharing", expected1)
-            .arrange()
-        userConfigStorage.persistFileSharingStatus(true, null)
-        assertEquals(expected1, userConfigStorage.isFileSharingEnabled())
+    private lateinit var db: UserDatabaseBuilder
+    private val selfUserId = UserIDEntity("selfValue", "selfDomain")
 
-        Arrangement()
-            .withSerializablePutSucceeding()
-            .withSerializableGetSucceeding("file_sharing", expected2)
-            .arrange()
-            .let { (_, storage) ->
-                storage.persistFileSharingStatus(false, null)
-                assertEquals(expected2, storage.isFileSharingEnabled())
-            }
+    @BeforeTest
+    fun setUp() {
+        deleteDatabase(selfUserId)
+        db = createDatabase(selfUserId, encryptedDBSecret, true)
     }
 
     @Test
-    fun givenAClassifiedDomainsStatusValue_whenCAllPersistItSaveAndThenCanRestoreTheValueLocally() = runTest {
-        val expected = ClassifiedDomainsEntity(true, listOf("bella.com", "anta.wire"))
-        val (_, userConfigStorage) = Arrangement()
-            .withSerializablePutSucceeding()
-            .withSerializableObserveSucceeding("enable_classified_domains", expected)
-            .arrange()
-        userConfigStorage.persistClassifiedDomainsStatus(true, listOf("bella.com", "anta.wire"))
-        assertEquals(
-            expected,
-            userConfigStorage.isClassifiedDomainsEnabledFlow().first()
-        )
-    }
+    fun givenBooleanSettings_whenPersistingThem_thenTheyCanBeReadAndAreStoredUnderTheirKeys() = runTest(dispatcher) {
+        val prefs = db.userPrefsDAO
+        for (enabled in listOf(false, true)) {
+            prefs.persistConferenceCalling(enabled)
+            prefs.persistReadReceipts(enabled)
+            prefs.persistLinkPreviews(enabled)
+            prefs.persistSecondFactorPasswordChallengeStatus(enabled)
+            prefs.persistScreenshotCensoring(enabled)
 
-    @Test
-    fun givenAClassifiedDomainsStatusNotExists_whenCAllPersistItSaveAndThenCanRestoreTheValueLocally() = runTest {
-        val (_, userConfigStorage) = Arrangement()
-            .withSerializableObserveReturningNull("enable_classified_domains")
-            .arrange()
-
-        userConfigStorage.isClassifiedDomainsEnabledFlow().test {
-            val item = awaitItem()
-            assertEquals(null, item)
-            awaitComplete()
+            assertEquals(enabled, prefs.isConferenceCallingEnabled(), "conference calling")
+            assertEquals(enabled, prefs.areReadReceiptsEnabled().first(), "read receipts")
+            assertEquals(enabled, prefs.isLinkPreviewsEnabled().first(), "link previews")
+            assertEquals(enabled, prefs.isSecondFactorPasswordChallengeRequired(), "second factor password challenge")
+            assertEquals(enabled, prefs.isScreenshotCensoringEnabledFlow().first(), "screenshot censoring")
+            listOf(
+                "enable_conference_calling",
+                "enable_read_receipts",
+                "enable_link_previews",
+                "require_second_factor_password_challenge",
+                "enable_screenshot_censoring"
+            ).forEach { key -> assertEquals(enabled.toString(), db.metadataDAO.valueByKey(key), key) }
         }
     }
 
     @Test
-    fun givenAConferenceCallingStatusValue_whenPersistingIt_saveAndThenRestoreTheValueLocally() = runTest {
-        val (_, userConfigStorage) = Arrangement()
-            .withMetadataInserted()
-            .withMetadataRetrieved("enable_conference_calling", "true")
-            .arrange()
-        userConfigStorage.persistConferenceCalling(true)
-        assertEquals(
-            true,
-            userConfigStorage.isConferenceCallingEnabled()
-        )
-    }
+    fun givenSerializedSettings_whenPersistingThem_thenTheyCanBeReadAndAreStoredUnderTheirKeys() = runTest(dispatcher) {
+        val prefs = db.userPrefsDAO
+        for (status in listOf(true, false)) {
+            prefs.persistFileSharingStatus(status, null)
+            assertEquals(IsFileSharingEnabledEntity(status, null), prefs.isFileSharingEnabled())
 
-    @Test
-    fun givenAReadReceiptsSetValue_whenPersistingIt_saveAndThenRestoreTheValueLocally() = runTest {
-        val (_, userConfigStorage) = Arrangement()
-            .withMetadataInserted()
-            .withValueByKeyFlowSucceeding("enable_read_receipts", "true")
-            .arrange()
-        userConfigStorage.persistReadReceipts(true)
-        assertTrue(userConfigStorage.areReadReceiptsEnabled().first())
-    }
+            prefs.persistGuestRoomLinkFeatureFlag(status, isStatusChanged = false)
+            assertEquals(IsGuestRoomLinkEnabledEntity(status, false), prefs.isGuestRoomLinkEnabled())
+        }
 
-    @Test
-    fun givenLinkPreviewsConfigIsSetToTrue_whenGettingItsValue_thenItShouldBeTrue() = runTest {
-        val (_, userConfigStorage) = Arrangement()
-            .withMetadataInserted()
-            .withValueByKeyFlowSucceeding("enable_link_previews", "true")
-            .arrange()
-        userConfigStorage.persistLinkPreviews(true)
-        assertTrue(userConfigStorage.isLinkPreviewsEnabled().first())
-    }
+        val classifiedDomains = ClassifiedDomainsEntity(true, listOf("bella.com", "anta.wire"))
+        prefs.persistClassifiedDomainsStatus(classifiedDomains.status, classifiedDomains.trustedDomains)
+        assertEquals(classifiedDomains, prefs.isClassifiedDomainsEnabledFlow().first())
 
-    @Test
-    fun givenLinkPreviewsConfigIsNotSet_whenGettingItsValue_thenItShouldBeFalseByDefault() = runTest {
-        val (_, userConfigStorage) = Arrangement()
-            .withValueByKeyFlowSucceeding("enable_link_previews", null)
-            .arrange()
-        assertFalse(userConfigStorage.isLinkPreviewsEnabled().first())
-    }
+        val appLock = AppLockConfigEntity(enforceAppLock = true, inactivityTimeoutSecs = 60, isStatusChanged = false)
+        prefs.persistAppLockStatus(appLock.enforceAppLock, appLock.inactivityTimeoutSecs, appLock.isStatusChanged)
+        assertEquals(appLock, prefs.appLockStatus())
 
-    @Test
-    fun whenMarkingFileSharingAsNotified_thenIsChangedIsSetToFalse() = runTest {
-        val statusWithChanged = IsFileSharingEnabledEntity(true, true)
-        val statusWithoutChanged = IsFileSharingEnabledEntity(true, false)
-        val (_, userConfigStorage) = Arrangement()
-            .withSerializablePutSucceeding()
-            .withSerializableGetSucceeding("file_sharing", statusWithChanged)
-            .arrange()
-        userConfigStorage.persistFileSharingStatus(true, true)
-
-        Arrangement()
-            .withSerializablePutSucceeding()
-            .withSerializableGetSucceeding("file_sharing", statusWithoutChanged)
-            .arrange()
-            .let { (_, storage) ->
-                storage.setFileSharingAsNotified()
-                assertEquals(statusWithoutChanged, storage.isFileSharingEnabled())
-            }
-    }
-
-    @Test
-    fun givenPasswordChallengeRequirementIsNotSet_whenGettingItsValue_thenItShouldBeFalseByDefault() = runTest {
-        val (_, userConfigStorage) = Arrangement()
-            .withNoMetadataRetrieved("require_second_factor_password_challenge")
-            .arrange()
-        assertFalse {
-            userConfigStorage.isSecondFactorPasswordChallengeRequired()
+        listOf("file_sharing", "guest_room_link", "enable_classified_domains", "app_lock").forEach { key ->
+            assertNotNull(db.metadataDAO.valueByKey(key), key)
         }
     }
 
     @Test
-    fun givenPasswordChallengeRequirementIsSetToFalse_whenGettingItsValue_thenItShouldBeFalse() = runTest {
-        val (_, userConfigStorage) = Arrangement()
-            .withMetadataInserted()
-            .withMetadataRetrieved("require_second_factor_password_challenge", "false")
-            .arrange()
-        userConfigStorage.persistSecondFactorPasswordChallengeStatus(false)
-        assertFalse {
-            userConfigStorage.isSecondFactorPasswordChallengeRequired()
-        }
+    fun givenDefaultProtocolIsSetToMls_whenGettingItsValue_thenItShouldBeMls() = runTest(dispatcher) {
+        db.userPrefsDAO.persistDefaultProtocol(SupportedProtocolEntity.MLS)
+
+        assertEquals(SupportedProtocolEntity.MLS, db.userPrefsDAO.defaultProtocol())
+        assertEquals("MLS", db.metadataDAO.valueByKey("default_protocol"))
     }
 
     @Test
-    fun givenPasswordChallengeRequirementIsSetToTrue_whenGettingItsValue_thenItShouldBeTrue() = runTest {
-        val (_, userConfigStorage) = Arrangement()
-            .withMetadataInserted()
-            .withMetadataRetrieved("require_second_factor_password_challenge", "true")
-            .arrange()
-        userConfigStorage.persistSecondFactorPasswordChallengeStatus(true)
-        assertTrue {
-            userConfigStorage.isSecondFactorPasswordChallengeRequired()
-        }
+    fun whenMarkingFileSharingAsNotified_thenIsChangedIsSetToFalse() = runTest(dispatcher) {
+        db.userPrefsDAO.persistFileSharingStatus(true, true)
+
+        db.userPrefsDAO.setFileSharingAsNotified()
+
+        assertEquals(IsFileSharingEnabledEntity(true, false), db.userPrefsDAO.isFileSharingEnabled())
     }
 
     @Test
-    fun givenGuestRoomLinkStatusIsSetToFalse_whenGettingItsValue_thenItShouldBeFalse() = runTest {
-        val expected = IsGuestRoomLinkEnabledEntity(false, false)
-        val (_, userConfigStorage) = Arrangement()
-            .withSerializablePutSucceeding()
-            .withSerializableGetSucceeding("guest_room_link", expected)
-            .arrange()
-        userConfigStorage.persistGuestRoomLinkFeatureFlag(status = false, isStatusChanged = false)
-        userConfigStorage.isGuestRoomLinkEnabled()?.status?.let {
-            assertFalse { it }
-        }
+    fun givenClassifiedDomainsStatusIsNotSet_whenGettingItsValue_thenItShouldBeNull() = runTest(dispatcher) {
+        assertNull(db.userPrefsDAO.isClassifiedDomainsEnabledFlow().first())
     }
 
     @Test
-    fun givenGuestRoomLinkStatusIsSetToTrue_whenGettingItsValue_thenItShouldBeTrue() = runTest {
-        val expected = IsGuestRoomLinkEnabledEntity(true, false)
-        val (_, userConfigStorage) = Arrangement()
-            .withSerializablePutSucceeding()
-            .withSerializableGetSucceeding("guest_room_link", expected)
-            .arrange()
-        userConfigStorage.persistGuestRoomLinkFeatureFlag(status = true, isStatusChanged = false)
-        userConfigStorage.isGuestRoomLinkEnabled()?.status?.let {
-            assertTrue { it }
-        }
+    fun givenLinkPreviewsConfigIsNotSet_whenGettingItsValue_thenItShouldBeFalseByDefault() = runTest(dispatcher) {
+        assertFalse(db.userPrefsDAO.isLinkPreviewsEnabled().first())
     }
 
     @Test
-    fun givenScreenshotCensoringConfigIsSetToFalse_whenGettingItsValue_thenItShouldBeFalse() = runTest {
-        val (_, userConfigStorage) = Arrangement()
-            .withMetadataInserted()
-            .withValueByKeyFlowSucceeding("enable_screenshot_censoring", "false")
-            .arrange()
-        userConfigStorage.persistScreenshotCensoring(enabled = false)
-        assertEquals(false, userConfigStorage.isScreenshotCensoringEnabledFlow().first())
+    fun givenPasswordChallengeRequirementIsNotSet_whenGettingItsValue_thenItShouldBeFalseByDefault() = runTest(dispatcher) {
+        assertFalse(db.userPrefsDAO.isSecondFactorPasswordChallengeRequired())
     }
 
     @Test
-    fun givenScreenshotCensoringConfigIsSetToTrue_whenGettingItsValue_thenItShouldBeTrue() = runTest {
-        val (_, userConfigStorage) = Arrangement()
-            .withMetadataInserted()
-            .withValueByKeyFlowSucceeding("enable_screenshot_censoring", "true")
-            .arrange()
-        userConfigStorage.persistScreenshotCensoring(enabled = true)
-        assertEquals(true, userConfigStorage.isScreenshotCensoringEnabledFlow().first())
-    }
-
-    @Test
-    fun givenAppLockConfig_whenStoring_thenItCanBeRead() = runTest {
-        val expected = AppLockConfigEntity(
-            enforceAppLock = true,
-            inactivityTimeoutSecs = 60,
-            isStatusChanged = false
-        )
-        val (_, userConfigStorage) = Arrangement()
-            .withSerializablePutSucceeding()
-            .withSerializableGetSucceeding("app_lock", expected)
-            .arrange()
-        userConfigStorage.persistAppLockStatus(
-            expected.enforceAppLock,
-            expected.inactivityTimeoutSecs,
-            expected.isStatusChanged
-        )
-        assertEquals(expected, userConfigStorage.appLockStatus())
-    }
-
-    @Test
-    fun givenDefaultProtocolIsNotSet_whenGettingItsValue_thenItShouldBeProteus() = runTest {
-        val (_, userConfigStorage) = Arrangement()
-            .withNoMetadataRetrieved("default_protocol")
-            .arrange()
-        assertEquals(SupportedProtocolEntity.PROTEUS, userConfigStorage.defaultProtocol())
-    }
-
-    @Test
-    fun givenDefaultProtocolIsSetToMls_whenGettingItsValue_thenItShouldBeMls() = runTest {
-        val (_, userConfigStorage) = Arrangement()
-            .withMetadataInserted()
-            .withMetadataRetrieved("default_protocol", "MLS")
-            .arrange()
-        userConfigStorage.persistDefaultProtocol(SupportedProtocolEntity.MLS)
-        assertEquals(SupportedProtocolEntity.MLS, userConfigStorage.defaultProtocol())
-    }
-
-    private class Arrangement {
-        val metadataDAO = mock<MetadataDAO>(mode = MockMode.autoUnit)
-
-        fun withMetadataInserted() = apply {
-            everySuspend { metadataDAO.insertValue(any(), any()) } returns Unit
-        }
-
-        fun withMetadataRetrieved(key: String, value: String?) = apply {
-            everySuspend { metadataDAO.valueByKey(key) } returns value
-        }
-
-        fun withNoMetadataRetrieved(key: String) = apply {
-            everySuspend { metadataDAO.valueByKey(key) } returns null
-        }
-
-        fun withSerializablePutSucceeding() = apply {
-            everySuspend { metadataDAO.putSerializable(any<String>(), any<Any>(), any()) } returns Unit
-        }
-
-        fun withSerializableGetSucceeding(key: String, value: Any?) = apply {
-            everySuspend { metadataDAO.getSerializable(key, any<kotlinx.serialization.KSerializer<*>>()) } returns value
-        }
-
-        fun withSerializableObserveSucceeding(key: String, value: Any?) = apply {
-            every { metadataDAO.observeSerializable(key, any<kotlinx.serialization.KSerializer<*>>()) } returns flowOf(value)
-        }
-
-        fun withSerializableObserveReturningNull(key: String) = apply {
-            every { metadataDAO.observeSerializable(key, any<kotlinx.serialization.KSerializer<*>>()) } returns flowOf(null)
-        }
-
-        fun withValueByKeyFlowSucceeding(key: String, value: String?) = apply {
-            everySuspend { metadataDAO.valueByKeyFlow(key) } returns flowOf(value)
-        }
-
-        fun arrange() = this to UserPrefsDAO(metadataDAO)
-
+    fun givenDefaultProtocolIsNotSet_whenGettingItsValue_thenItShouldBeProteus() = runTest(dispatcher) {
+        assertEquals(SupportedProtocolEntity.PROTEUS, db.userPrefsDAO.defaultProtocol())
     }
 }

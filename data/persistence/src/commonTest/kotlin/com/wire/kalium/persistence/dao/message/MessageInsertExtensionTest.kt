@@ -38,7 +38,7 @@ class MessageInsertExtensionTest : BaseDatabaseTest() {
     private lateinit var conversationDAO: ConversationDAO
     private lateinit var userDAO: UserDAO
 
-    private lateinit var messageExtensions: MessageInsertExtension
+    private lateinit var messageExtensions: MessageInsertExtensionImpl
 
     private val conversationEntity1 = newConversationEntity("Test1")
     private val userEntity1 = newUserEntity("userEntity1")

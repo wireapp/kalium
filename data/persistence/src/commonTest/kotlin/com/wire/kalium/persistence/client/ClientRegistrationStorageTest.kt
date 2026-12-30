@@ -44,30 +44,29 @@ class ClientRegistrationStorageTest : BaseDatabaseTest() {
     }
 
     @Test
-    fun givenNoClientIdWasSaved_whenGettingTheCurrentClientId_thenResultShouldBeNull() = runTest(dispatcher) {
+    fun givenNoClientIdWasSaved_whenGettingTheCurrentAndRetainedClientId_thenBothShouldBeNull() = runTest(dispatcher) {
         assertNull(clientRegistrationStorage.getRegisteredClientId())
+        assertNull(clientRegistrationStorage.getRetainedClientId())
     }
 
     @Test
-    fun givenAnClientIdWasSaved_whenGettingTheCurrentClientId_thenTheSavedIdShouldBeReturned() = runTest(dispatcher) {
+    fun givenAnClientIdWasSaved_whenGettingTheCurrentAndRetainedClientId_thenBothShouldBeTheSavedId() = runTest(dispatcher) {
         val testId = "😎ClientId"
         clientRegistrationStorage.setRegisteredClientId(testId)
 
-        val result = clientRegistrationStorage.getRegisteredClientId()
-
-        assertEquals(testId, result)
+        assertEquals(testId, clientRegistrationStorage.getRegisteredClientId())
+        assertEquals(testId, clientRegistrationStorage.getRetainedClientId())
     }
 
     @Test
-    fun givenTheLastIdWasUpdatedMultipleTimes_whenGettingTheCurrentClientId_thenTheLatestIdShouldBeReturned() = runTest(dispatcher) {
+    fun givenTheLastIdWasUpdatedMultipleTimes_whenGettingTheCurrentAndRetainedId_thenBothShouldBeTheLatestId() = runTest(dispatcher) {
         val latestId = "sold"
         clientRegistrationStorage.setRegisteredClientId("give it once")
         clientRegistrationStorage.setRegisteredClientId("give it twice")
         clientRegistrationStorage.setRegisteredClientId(latestId)
 
-        val result = clientRegistrationStorage.getRegisteredClientId()
-
-        assertEquals(latestId, result)
+        assertEquals(latestId, clientRegistrationStorage.getRegisteredClientId())
+        assertEquals(latestId, clientRegistrationStorage.getRetainedClientId())
     }
 
     @Test
@@ -78,33 +77,6 @@ class ClientRegistrationStorageTest : BaseDatabaseTest() {
         val result = clientRegistrationStorage.getRegisteredClientId()
 
         assertNull(result)
-    }
-
-    @Test
-    fun givenNoClientIdWasSaved_whenGettingTheRetainedClientId_thenResultShouldBeNull() = runTest(dispatcher) {
-        assertNull(clientRegistrationStorage.getRetainedClientId())
-    }
-
-    @Test
-    fun givenAnClientIdWasSaved_whenGettingTheRetainedClientId_thenTheSavedIdShouldBeReturned() = runTest(dispatcher) {
-        val testId = "😎ClientId"
-        clientRegistrationStorage.setRegisteredClientId(testId)
-
-        val result = clientRegistrationStorage.getRetainedClientId()
-
-        assertEquals(testId, result)
-    }
-
-    @Test
-    fun givenTheLastIdWasUpdatedMultipleTimes_whenGettingTheRetainedClientId_thenTheLatestIdShouldBeReturned() = runTest(dispatcher) {
-        val latestId = "sold"
-        clientRegistrationStorage.setRegisteredClientId("give it once")
-        clientRegistrationStorage.setRegisteredClientId("give it twice")
-        clientRegistrationStorage.setRegisteredClientId(latestId)
-
-        val result = clientRegistrationStorage.getRetainedClientId()
-
-        assertEquals(latestId, result)
     }
 
     @Test

@@ -19,7 +19,6 @@
 package com.wire.kalium.persistence.dao
 
 import com.wire.kalium.persistence.BaseDatabaseTest
-import com.wire.kalium.persistence.dao.client.Client
 import com.wire.kalium.persistence.dao.client.ClientDAO
 import com.wire.kalium.persistence.dao.client.InsertClientParam
 import com.wire.kalium.persistence.utils.stubs.newUserEntity
@@ -66,33 +65,18 @@ class UserClientDAOIntegrationTest : BaseDatabaseTest() {
     private companion object {
         val userId = QualifiedIDEntity("test", "domain")
         val user = newUserEntity(qualifiedID = userId)
-        val client = Client(
+        val insertClientParam = InsertClientParam(
             userId = user.id,
             id = "id1",
             deviceType = null,
-            isValid = true,
-            isProteusVerified = false,
+            clientType = null,
+            label = null,
             registrationDate = null,
             lastActive = null,
-            label = null,
-            clientType = null,
             model = null,
             mlsPublicKeys = null,
             isMLSCapable = false,
             isAsyncNotificationsCapable = false
-        )
-        val insertClientParam = InsertClientParam(
-            client.userId,
-            client.id,
-            client.deviceType,
-            client.clientType,
-            client.label,
-            client.registrationDate,
-            client.lastActive,
-            client.model,
-            client.mlsPublicKeys,
-            client.isMLSCapable,
-            client.isAsyncNotificationsCapable
         )
     }
 }

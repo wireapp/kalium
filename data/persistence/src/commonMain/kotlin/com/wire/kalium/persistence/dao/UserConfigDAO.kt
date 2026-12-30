@@ -121,17 +121,7 @@ internal class UserConfigDAOImpl internal constructor(
     }
 
     override suspend fun markTeamSettingsSelfDeletingMessagesStatusAsNotified() {
-        metadataDAO.getSerializable(
-            SELF_DELETING_MESSAGES_KEY,
-            TeamSettingsSelfDeletionStatusEntity.serializer()
-        )
-            ?.copy(isStatusChanged = false)?.let { newValue ->
-                metadataDAO.putSerializable(
-                    SELF_DELETING_MESSAGES_KEY,
-                    newValue,
-                    TeamSettingsSelfDeletionStatusEntity.serializer()
-                )
-            }
+        getTeamSettingsSelfDeletionStatus()?.let { setTeamSettingsSelfDeletionStatus(it.copy(isStatusChanged = false)) }
     }
 
     override fun observeTeamSettingsSelfDeletingStatus(): Flow<TeamSettingsSelfDeletionStatusEntity?> =

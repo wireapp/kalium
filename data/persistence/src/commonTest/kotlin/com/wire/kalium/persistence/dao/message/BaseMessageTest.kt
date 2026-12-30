@@ -47,20 +47,6 @@ open class BaseMessageTest : BaseDatabaseTest() {
         receiptDAO = db.receiptDAO
     }
 
-    /**
-     * Inserts data needed for general Message tests:
-     * ## Users:
-     * - [SELF_USER]
-     * - [OTHER_USER]
-     * - [OTHER_USER_2]
-     *
-     * ## Conversations:
-     * - [TEST_CONVERSATION_1]
-     * - [TEST_CONVERSATION_2]
-     *
-     * ## Messages:
-     * - **NO MESSAGES**
-     */
     protected open suspend fun insertInitialData() {
         userDAO.upsertUsers(listOf(SELF_USER, OTHER_USER, OTHER_USER_2))
         conversationDAO.insertConversations(listOf(TEST_CONVERSATION_1, TEST_CONVERSATION_2))

@@ -24,9 +24,9 @@ import com.wire.kalium.persistence.dao.QualifiedIDEntity
 import com.wire.kalium.persistence.dao.UserDAO
 import com.wire.kalium.persistence.dao.UserIDEntity
 import com.wire.kalium.persistence.dao.conversation.ConversationDAO
-import com.wire.kalium.persistence.dao.conversation.ConversationEntity
 import com.wire.kalium.persistence.dao.member.MemberDAO
 import com.wire.kalium.persistence.dao.member.MemberEntity
+import com.wire.kalium.persistence.utils.stubs.newConversationEntity
 import com.wire.kalium.persistence.utils.stubs.newUserEntity
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -139,27 +139,6 @@ class ClientDAOTest : BaseDatabaseTest() {
     }
 
     @Test
-    fun givenClientWithDeviceIsStored_whenInsertingTheSameClientWithNullType_thenTypeIsNotOverwritten() = runTest {
-        val insertClientWithType = insertedClient1.copy(user.id, "id1", deviceType = DeviceTypeEntity.Tablet)
-        val clientWithType = insertClientWithType.toClient()
-
-        val insertClientWithNullType = insertClientWithType.copy(deviceType = null)
-
-        userDAO.upsertUser(user)
-        clientDAO.insertClients(listOf(insertClientWithType))
-        clientDAO.getClientsOfUserByQualifiedIDFlow(userId).first().also { resultList ->
-            assertEquals(listOf(clientWithType), resultList)
-        }
-
-        clientDAO.insertClients(listOf(insertClientWithNullType))
-
-        // device type should not be overwritten
-        clientDAO.getClientsOfUserByQualifiedIDFlow(userId).first().also { resultList ->
-            assertEquals(listOf(clientWithType), resultList)
-        }
-    }
-
-    @Test
     fun givenClientIsInsertedAndRemoveRedundant_whenFetchingClientsByUserId_thenTheRelevantClientsAreReturned() = runTest {
         userDAO.upsertUser(user)
         clientDAO.insertClientsAndRemoveRedundant(listOf(insertedClient1, insertedClient2))
@@ -202,7 +181,6 @@ class ClientDAOTest : BaseDatabaseTest() {
 
     @Test
     fun givenIsMLSCapableIsFalse_whenUpdatingAClient_thenItShouldUpdatedToTrue() = runTest {
-        val user = user
         userDAO.upsertUser(user)
         clientDAO.insertClient(
             insertedClient.copy(
@@ -219,7 +197,6 @@ class ClientDAOTest : BaseDatabaseTest() {
 
     @Test
     fun givenIsMLSCapableIsTrue_whenUpdatingAClient_thenItShouldRemainTrue() = runTest {
-        val user = user
         userDAO.upsertUser(user)
         clientDAO.insertClient(
             insertedClient.copy(
@@ -236,7 +213,6 @@ class ClientDAOTest : BaseDatabaseTest() {
 
     @Test
     fun whenInsertingANewClient_thenIsMustBeMarkedAsValid() = runTest {
-        val user = user
         userDAO.upsertUser(user)
         clientDAO.insertClient(insertedClient)
         assertTrue { clientDAO.getClientsOfUserByQualifiedID(userId).first().isValid }
@@ -244,7 +220,6 @@ class ClientDAOTest : BaseDatabaseTest() {
 
     @Test
     fun givenValidClient_whenMarkingAsInvalid_thenClientInfoIsUpdated() = runTest {
-        val user = user
         userDAO.upsertUser(user)
         clientDAO.insertClient(insertedClient)
         clientDAO.tryMarkInvalid(listOf(insertedClient.userId to listOf(insertedClient.id)))
@@ -253,7 +228,6 @@ class ClientDAOTest : BaseDatabaseTest() {
 
     @Test
     fun whenClientIsInsertedTwice_thenIvValidMustNotBeChanged() = runTest {
-        val user = user
         userDAO.upsertUser(user)
         clientDAO.insertClient(insertedClient)
         clientDAO.tryMarkInvalid(listOf(insertedClient.userId to listOf(insertedClient.id)))
@@ -263,7 +237,6 @@ class ClientDAOTest : BaseDatabaseTest() {
 
     @Test
     fun givenInvalidUserClient_whenSelectingConversationRecipients_thenOnlyValidClientAreReturned() = runTest {
-        val user = user
         val expected: Map<QualifiedIDEntity, List<Client>> = mapOf(user.id to listOf(client1, client2))
         userDAO.upsertUser(user)
         clientDAO.insertClient(insertedClient)
@@ -278,7 +251,6 @@ class ClientDAOTest : BaseDatabaseTest() {
 
     @Test
     fun givenInvalidUserClient_whenMarkingAsValid_thenConversationRecipientsIncludeItAgain() = runTest {
-        val user = user
         val expected: Map<QualifiedIDEntity, List<Client>> = mapOf(user.id to listOf(client, client1))
         userDAO.upsertUser(user)
         clientDAO.insertClient(insertedClient)
@@ -295,7 +267,6 @@ class ClientDAOTest : BaseDatabaseTest() {
 
     @Test
     fun givenNewClientAdded_thenItIsMarkedAsNotVerified() = runTest {
-        val user = user
         userDAO.upsertUser(user)
         clientDAO.insertClient(insertedClient)
         assertFalse { clientDAO.getClientsOfUserByQualifiedID(userId).first().isProteusVerified }
@@ -303,7 +274,6 @@ class ClientDAOTest : BaseDatabaseTest() {
 
     @Test
     fun givenClient_whenUpdatingVerificationStatus_thenItIsUpdated() = runTest {
-        val user = user
         userDAO.upsertUser(user)
         clientDAO.insertClient(insertedClient)
         clientDAO.updateClientProteusVerificationStatus(user.id, insertedClient.id, true)
@@ -315,7 +285,6 @@ class ClientDAOTest : BaseDatabaseTest() {
 
     @Test
     fun givenUserId_whenAClientIsAdded_thenNewListIsEmitted() = runTest {
-        val user = user
         userDAO.upsertUser(user)
 
         clientDAO.observeClientsByUserId(user.id).test {
@@ -332,7 +301,6 @@ class ClientDAOTest : BaseDatabaseTest() {
 
     @Test
     fun givenVerifiedClient_whenInsertingTheSameIdAgain_thenVerificationStatusIsNotChanges() = runTest {
-        val user = user
         userDAO.upsertUser(user)
 
         clientDAO.insertClient(insertedClient)
@@ -347,7 +315,6 @@ class ClientDAOTest : BaseDatabaseTest() {
 
     @Test
     fun givenUserIsPartOfConversation_whenGettingRecipient_thenOnlyValidUserClientsAreReturned() = runTest {
-        val user = user
         userDAO.upsertUser(user)
         userDAO.upsertUser(user.copy(id = selfUserId))
         conversationDAO.insertConversation(conversationEntity1)
@@ -366,7 +333,6 @@ class ClientDAOTest : BaseDatabaseTest() {
 
     @Test
     fun givenUserIsNotPartOfConversation_whenGettingRecipient_thenTheyAreNotIncludedInTheResult() = runTest {
-        val user = user
         userDAO.upsertUser(user)
         clientDAO.insertClient(insertedClient)
         conversationDAO.insertConversation(conversationEntity1)
@@ -374,21 +340,7 @@ class ClientDAOTest : BaseDatabaseTest() {
 
         val user2 = newUserEntity(QualifiedIDEntity("test2", "domain"))
         userDAO.upsertUser(user2)
-        val insertedClient2 = InsertClientParam(
-            userId = user2.id,
-            id = "id01",
-            deviceType = null,
-            clientType = null,
-            label = null,
-            model = null,
-            registrationDate = null,
-            lastActive = null,
-            mlsPublicKeys = null,
-            isMLSCapable = false,
-            isAsyncNotificationsCapable = false
-        )
-        clientDAO.insertClient(insertedClient2)
-
+        clientDAO.insertClient(insertedClient.copy(userId = user2.id, id = "id01"))
 
         clientDAO.recipientsIfTheyArePartOfConversation(conversationEntity1.id, setOf(user.id, user2.id)).also {
             assertEquals(1, it.size)
@@ -401,7 +353,6 @@ class ClientDAOTest : BaseDatabaseTest() {
     fun givenYUserHaveNoClientsAfterDeletingClients_whenCallingRemoveClientsAndReturnUsersWithNoClients_thenUserIsReturned() = runTest {
         val userWithAllClientsDeleted = user
         val clientsWithAllClientsDeleted = listOf(insertedClient1, insertedClient2)
-
 
         val userWithClients = newUserEntity(QualifiedIDEntity("test2", "domain"))
         val clientsWithClients = listOf(
@@ -423,25 +374,8 @@ class ClientDAOTest : BaseDatabaseTest() {
         }
     }
 
-
     @Test
     fun givenClientWithNonNullValuesIsStored_whenInsertingTheSameClientWithNullValues_thenValuesAreNotOverwrittenWithNulls() = runTest {
-        val insertClientWithNonNullValues = insertedClient1.copy(
-            deviceType = DeviceTypeEntity.Tablet,
-            clientType = ClientTypeEntity.Permanent,
-            label = "label",
-            registrationDate = Instant.parse("2022-03-30T15:36:00.000Z"),
-            lastActive = Instant.parse("2022-03-30T15:36:00.000Z"),
-            model = "model",
-        )
-        val insertClientWithNullValues = insertedClient1.copy(
-            deviceType = null,
-            clientType = null,
-            label = null,
-            registrationDate = null,
-            lastActive = null,
-            model = null,
-        )
         val clientWithNonNullValues = insertClientWithNonNullValues.toClient()
 
         userDAO.upsertUser(user)
@@ -460,22 +394,6 @@ class ClientDAOTest : BaseDatabaseTest() {
 
     @Test
     fun givenClientWithNullValuesIsStored_whenInsertingTheSameClientWithNonNullValues_thenNullValuesAreOverwritten() = runTest {
-        val insertClientWithNonNullValues = insertedClient1.copy(
-            deviceType = DeviceTypeEntity.Tablet,
-            clientType = ClientTypeEntity.Permanent,
-            label = "label",
-            registrationDate = Instant.parse("2022-03-30T15:36:00.000Z"),
-            lastActive = Instant.parse("2022-03-30T15:36:00.000Z"),
-            model = "model",
-        )
-        val insertClientWithNullValues = insertedClient1.copy(
-            deviceType = null,
-            clientType = null,
-            label = null,
-            registrationDate = null,
-            lastActive = null,
-            model = null,
-        )
         val clientWithNonNullValues = insertClientWithNonNullValues.toClient()
         val clientWithNullValues = insertClientWithNullValues.toClient()
 
@@ -495,7 +413,6 @@ class ClientDAOTest : BaseDatabaseTest() {
 
     @Test
     fun givenClientIsNotMlsCapable_whenCallingIsMlsCapable_thenReturnFalse() = runTest {
-        val user = user
         val client: InsertClientParam = insertedClient.copy(isMLSCapable = false)
         userDAO.upsertUser(user)
         clientDAO.insertClient(client)
@@ -504,7 +421,6 @@ class ClientDAOTest : BaseDatabaseTest() {
 
     @Test
     fun givenClientIsMlsCapable_whenCallingIsMlsCapable_thenReturnTrue() = runTest {
-        val user = user
         val client: InsertClientParam = insertedClient.copy(isMLSCapable = true)
         userDAO.upsertUser(user)
         clientDAO.insertClient(client)
@@ -513,7 +429,6 @@ class ClientDAOTest : BaseDatabaseTest() {
 
     @Test
     fun givenNotFound_whenCallingIsMlsCapableForUser_thenReturnNull() = runTest {
-        val user = user
         userDAO.upsertUser(user)
         assertNull(clientDAO.isMLSCapable(userId, clientId = client.id))
     }
@@ -542,32 +457,23 @@ class ClientDAOTest : BaseDatabaseTest() {
         val insertedClient2 = insertedClient.copy(user.id, "id2", deviceType = null)
         val client2 = insertedClient2.toClient()
 
-        const val teamId = "teamId"
-        val conversationEntity1 = ConversationEntity(
-            QualifiedIDEntity("1", "wire.com"),
-            "conversation1",
-            ConversationEntity.Type.ONE_ON_ONE,
-            teamId,
-            ConversationEntity.ProtocolInfo.Proteus,
-            creatorId = "someValue",
-            lastNotificationDate = null,
-            lastModifiedDate = Instant.parse("2022-03-30T15:36:00.000Z"),
-            lastReadDate = Instant.parse("2000-01-01T12:00:00.000Z"),
-            mutedStatus = ConversationEntity.MutedStatus.ALL_ALLOWED,
-            access = listOf(ConversationEntity.Access.LINK, ConversationEntity.Access.INVITE),
-            accessRole = listOf(ConversationEntity.AccessRole.NON_TEAM_MEMBER, ConversationEntity.AccessRole.TEAM_MEMBER),
-            receiptMode = ConversationEntity.ReceiptMode.DISABLED,
-            messageTimer = null,
-            userMessageTimer = null,
-            archived = false,
-            archivedInstant = null,
-            mlsVerificationStatus = ConversationEntity.VerificationStatus.NOT_VERIFIED,
-            proteusVerificationStatus = ConversationEntity.VerificationStatus.NOT_VERIFIED,
-            legalHoldStatus = ConversationEntity.LegalHoldStatus.DISABLED,
-            channelAccess = ConversationEntity.ChannelAccess.PRIVATE,
-            channelAddPermission = ConversationEntity.ChannelAddPermission.EVERYONE,
-            wireCell = null,
-            historySharingRetentionSeconds = 0,
+        val conversationEntity1 = newConversationEntity("1")
+
+        val insertClientWithNonNullValues = insertedClient1.copy(
+            deviceType = DeviceTypeEntity.Tablet,
+            clientType = ClientTypeEntity.Permanent,
+            label = "label",
+            registrationDate = Instant.parse("2022-03-30T15:36:00.000Z"),
+            lastActive = Instant.parse("2022-03-30T15:36:00.000Z"),
+            model = "model",
+        )
+        val insertClientWithNullValues = insertedClient1.copy(
+            deviceType = null,
+            clientType = null,
+            label = null,
+            registrationDate = null,
+            lastActive = null,
+            model = null,
         )
     }
 }

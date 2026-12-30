@@ -175,27 +175,10 @@ class ForeignKeyMigrationRegressionTest {
                 assertEquals(emptyList(), driver.foreignKeyViolations())
             }
 
+            val tables = setOf("Client", "Conversation", "Member", "Message", "Reaction", "Receipt", "UnreadEvent", "User")
             assertEquals(
-                setOf(
-                    "Client",
-                    "Conversation",
-                    "Member",
-                    "Message",
-                    "Reaction",
-                    "Receipt",
-                    "UnreadEvent",
-                    "User",
-                ).associateWith { 0L },
-                setOf(
-                    "Client",
-                    "Conversation",
-                    "Member",
-                    "Message",
-                    "Reaction",
-                    "Receipt",
-                    "UnreadEvent",
-                    "User",
-                ).associateWith { driver.rowCount(it) }
+                tables.associateWith { 0L },
+                tables.associateWith { driver.rowCount(it) }
             )
             assertEquals(emptyList(), driver.foreignKeyViolations())
         } finally {
@@ -328,33 +311,7 @@ class ForeignKeyMigrationRegressionTest {
     private fun JdbcSqliteDriver.insertMalformedQualifiedIdFixture() {
         execute(null, "INSERT INTO SelfUser(id) VALUES ('self@example.com')", 0)
         execute(null, "INSERT INTO User(qualified_id) VALUES ('user@')", 0)
-        execute(
-            null,
-            """
-                INSERT INTO Conversation(
-                    qualified_id,
-                    type,
-                    mls_group_state,
-                    protocol,
-                    creator_id,
-                    last_modified_date,
-                    access_list,
-                    access_role_list,
-                    mls_cipher_suite
-                ) VALUES (
-                    'conversation@',
-                    'GROUP',
-                    'PENDING_JOIN',
-                    'PROTEUS',
-                    'creator',
-                    0,
-                    '[]',
-                    '[]',
-                    'MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519'
-                )
-            """.trimIndent(),
-            0
-        )
+        insertConversation(id = "conversation@", lastModifiedDate = "0")
         execute(
             null,
             """
@@ -467,33 +424,7 @@ class ForeignKeyMigrationRegressionTest {
 
     private fun JdbcSqliteDriver.insertMigration24Fixture() {
         execute(null, "INSERT INTO User(qualified_id) VALUES ('user@example.com')", 0)
-        execute(
-            null,
-            """
-                INSERT INTO Conversation(
-                    qualified_id,
-                    type,
-                    mls_group_state,
-                    protocol,
-                    creator_id,
-                    last_modified_date,
-                    access_list,
-                    access_role_list,
-                    mls_cipher_suite
-                ) VALUES (
-                    'conversation@example.com',
-                    'GROUP',
-                    'PENDING_JOIN',
-                    'PROTEUS',
-                    'creator',
-                    '2024-01-01T00:00:00.000Z',
-                    '[]',
-                    '[]',
-                    'MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519'
-                )
-            """.trimIndent(),
-            0
-        )
+        insertConversation(id = "conversation@example.com", lastModifiedDate = "'2024-01-01T00:00:00.000Z'")
         execute(
             null,
             """
@@ -701,6 +632,36 @@ class ForeignKeyMigrationRegressionTest {
             0
         )
         return result
+    }
+
+    private fun JdbcSqliteDriver.insertConversation(id: String, lastModifiedDate: String) {
+        execute(
+            null,
+            """
+                INSERT INTO Conversation(
+                    qualified_id,
+                    type,
+                    mls_group_state,
+                    protocol,
+                    creator_id,
+                    last_modified_date,
+                    access_list,
+                    access_role_list,
+                    mls_cipher_suite
+                ) VALUES (
+                    '$id',
+                    'GROUP',
+                    'PENDING_JOIN',
+                    'PROTEUS',
+                    'creator',
+                    $lastModifiedDate,
+                    '[]',
+                    '[]',
+                    'MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519'
+                )
+            """.trimIndent(),
+            0
+        )
     }
 
     private fun JdbcSqliteDriver.rowCount(table: String): Long =

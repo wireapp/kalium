@@ -47,6 +47,41 @@ class UserDatabaseDataGenerator(
     companion object {
         val DEFAULT_DATE = Instant.parse("2000-01-01T12:00:00.000Z")
         val DEFAULT_RECEIPT_MODE = ConversationEntity.ReceiptMode.DISABLED
+
+        fun conversationEntity(
+            id: ConversationIDEntity,
+            namePrefix: String,
+            index: Int,
+            type: ConversationEntity.Type = ConversationEntity.Type.GROUP,
+            lastReadDate: Instant = DEFAULT_DATE
+        ) = ConversationEntity(
+            id = id,
+            name = "${namePrefix}Name$index",
+            type = type,
+            teamId = null,
+            protocolInfo = ConversationEntity.ProtocolInfo.Proteus,
+            mutedStatus = ConversationEntity.MutedStatus.entries[index % ConversationEntity.MutedStatus.entries.size],
+            mutedTime = 0,
+            removedBy = null,
+            creatorId = "${namePrefix}CreatorId$index",
+            lastNotificationDate = DEFAULT_DATE,
+            lastModifiedDate = DEFAULT_DATE,
+            lastReadDate = lastReadDate,
+            access = listOf(ConversationEntity.Access.entries[index % ConversationEntity.Access.entries.size]),
+            accessRole = listOf(ConversationEntity.AccessRole.entries[index % ConversationEntity.AccessRole.entries.size]),
+            receiptMode = DEFAULT_RECEIPT_MODE,
+            messageTimer = null,
+            userMessageTimer = null,
+            archived = false,
+            archivedInstant = null,
+            mlsVerificationStatus = ConversationEntity.VerificationStatus.NOT_VERIFIED,
+            proteusVerificationStatus = ConversationEntity.VerificationStatus.NOT_VERIFIED,
+            legalHoldStatus = ConversationEntity.LegalHoldStatus.DISABLED,
+            channelAccess = ConversationEntity.ChannelAccess.PRIVATE,
+            channelAddPermission = ConversationEntity.ChannelAddPermission.EVERYONE,
+            wireCell = null,
+            historySharingRetentionSeconds = 0
+        )
     }
 
     private var generatedUsersCount = 0
@@ -55,7 +90,6 @@ class UserDatabaseDataGenerator(
     private var generatedCallsCount = 0
     private var generatedAssetsCount = 0
 
-    @Suppress("StringTemplate")
     private suspend fun generateAndInsertRegularMessages(
         amount: Int,
         conversationIDEntity: ConversationIDEntity,
@@ -98,7 +132,6 @@ class UserDatabaseDataGenerator(
         return messages
     }
 
-    @Suppress("StringTemplate")
     private fun generateUser(): UserEntity {
         val userPrefix = "${databasePrefix}User${generatedUsersCount}"
 
@@ -127,7 +160,6 @@ class UserDatabaseDataGenerator(
         )
     }
 
-    @Suppress("StringTemplate")
     suspend fun generateAndInsertConversations(
         conversationAmount: Int,
         messagePerConversation: Int,
@@ -148,34 +180,7 @@ class UserDatabaseDataGenerator(
                 else conversationType
 
             userDatabaseBuilder.conversationDAO.insertConversation(
-                ConversationEntity(
-                    id = conversationId,
-                    name = "${conversationPrefix}Name$index",
-                    type = sanitizedConversationType,
-                    teamId = null,
-                    protocolInfo = ConversationEntity.ProtocolInfo.Proteus,
-                    mutedStatus = ConversationEntity.MutedStatus.values()[index % ConversationEntity.MutedStatus.values().size],
-                    mutedTime = 0,
-                    removedBy = null,
-                    creatorId = "${conversationPrefix}CreatorId$index",
-                    lastNotificationDate = DEFAULT_DATE,
-                    lastModifiedDate = DEFAULT_DATE,
-                    lastReadDate = DEFAULT_DATE,
-                    access = listOf(ConversationEntity.Access.entries[index % ConversationEntity.Access.entries.size]),
-                    accessRole = listOf(ConversationEntity.AccessRole.entries[index % ConversationEntity.AccessRole.entries.size]),
-                    receiptMode = DEFAULT_RECEIPT_MODE,
-                    messageTimer = null,
-                    userMessageTimer = null,
-                    archived = false,
-                    archivedInstant = null,
-                    mlsVerificationStatus = ConversationEntity.VerificationStatus.NOT_VERIFIED,
-                    proteusVerificationStatus = ConversationEntity.VerificationStatus.NOT_VERIFIED,
-                    legalHoldStatus = ConversationEntity.LegalHoldStatus.DISABLED,
-                    channelAccess = ConversationEntity.ChannelAccess.PRIVATE,
-                    channelAddPermission = ConversationEntity.ChannelAddPermission.EVERYONE,
-                    wireCell = null,
-                    historySharingRetentionSeconds = 0
-                )
+                conversationEntity(conversationId, conversationPrefix, index, sanitizedConversationType)
             )
 
             generatedConversationsCount += 1
@@ -195,39 +200,17 @@ class UserDatabaseDataGenerator(
     ): ConversationEntity {
         val randomID = Random.nextBytes(16).decodeToString()
         val type = if (index % 2 == 0) ConversationEntity.Type.ONE_ON_ONE else ConversationEntity.Type.GROUP
-        val conversation = ConversationEntity(
+        val conversation = conversationEntity(
             id = conversationId ?: ConversationIDEntity(randomID, "some-domain-$index"),
-            name = "name-$index",
+            namePrefix = "",
+            index = index,
             type = type,
-            teamId = null,
-            protocolInfo = ConversationEntity.ProtocolInfo.Proteus,
-            mutedStatus = ConversationEntity.MutedStatus.ALL_ALLOWED,
-            mutedTime = 0,
-            removedBy = null,
-            creatorId = "creatorId$index",
-            lastNotificationDate = DEFAULT_DATE,
-            lastModifiedDate = DEFAULT_DATE,
-            lastReadDate = lastReadDate,
-            access = listOf(ConversationEntity.Access.entries[index % ConversationEntity.Access.entries.size]),
-            accessRole = listOf(ConversationEntity.AccessRole.entries[index % ConversationEntity.AccessRole.entries.size]),
-            receiptMode = ConversationEntity.ReceiptMode.DISABLED,
-            messageTimer = null,
-            userMessageTimer = null,
-            archived = false,
-            archivedInstant = null,
-            mlsVerificationStatus = ConversationEntity.VerificationStatus.NOT_VERIFIED,
-            proteusVerificationStatus = ConversationEntity.VerificationStatus.NOT_VERIFIED,
-            legalHoldStatus = ConversationEntity.LegalHoldStatus.DISABLED,
-            channelAccess = ConversationEntity.ChannelAccess.PRIVATE,
-            channelAddPermission = ConversationEntity.ChannelAddPermission.EVERYONE,
-            wireCell = null,
-            historySharingRetentionSeconds = 0,
+            lastReadDate = lastReadDate
         )
         userDatabaseBuilder.conversationDAO.insertConversation(conversation)
         return conversation
     }
 
-    @Suppress("StringTemplate")
     private suspend fun generateAndInsertCall(conversationId: QualifiedIDEntity): CallEntity {
         val callPrefix = "${databasePrefix}Call${generatedCallsCount}"
 
@@ -258,7 +241,6 @@ class UserDatabaseDataGenerator(
         return callEntity
     }
 
-    @Suppress("StringTemplate")
     suspend fun generateAndInsertConversationsWithCall(conversationAmount: Int): List<Pair<ConversationEntity, CallEntity>> {
         val groupConversationPrefix = "${databasePrefix}CallConversation${generatedConversationsCount}"
 
@@ -270,34 +252,7 @@ class UserDatabaseDataGenerator(
                 "${groupConversationPrefix}Domain$index"
             )
 
-            val conversationEntity = ConversationEntity(
-                id = conversationId,
-                name = "${groupConversationPrefix}Name$index",
-                type = ConversationEntity.Type.GROUP,
-                teamId = null,
-                protocolInfo = ConversationEntity.ProtocolInfo.Proteus,
-                mutedStatus = ConversationEntity.MutedStatus.entries[index % ConversationEntity.MutedStatus.entries.size],
-                mutedTime = 0,
-                removedBy = null,
-                creatorId = "${groupConversationPrefix}CreatorId$index",
-                lastNotificationDate = DEFAULT_DATE,
-                lastModifiedDate = DEFAULT_DATE,
-                lastReadDate = DEFAULT_DATE,
-                access = listOf(ConversationEntity.Access.entries[index % ConversationEntity.Access.entries.size]),
-                accessRole = listOf(ConversationEntity.AccessRole.entries[index % ConversationEntity.AccessRole.entries.size]),
-                receiptMode = DEFAULT_RECEIPT_MODE,
-                messageTimer = null,
-                userMessageTimer = null,
-                archived = false,
-                archivedInstant = null,
-                mlsVerificationStatus = ConversationEntity.VerificationStatus.NOT_VERIFIED,
-                proteusVerificationStatus = ConversationEntity.VerificationStatus.NOT_VERIFIED,
-                legalHoldStatus = ConversationEntity.LegalHoldStatus.DISABLED,
-                channelAccess = ConversationEntity.ChannelAccess.PRIVATE,
-                channelAddPermission = ConversationEntity.ChannelAddPermission.EVERYONE,
-                wireCell = null,
-                historySharingRetentionSeconds = 0,
-            )
+            val conversationEntity = conversationEntity(conversationId, groupConversationPrefix, index)
 
             userDatabaseBuilder.conversationDAO.insertConversation(conversationEntity)
 
@@ -311,59 +266,6 @@ class UserDatabaseDataGenerator(
         return conversationWithAssociatedCall
     }
 
-    @Suppress("StringTemplate")
-    suspend fun generateAndInsertGroupConversations(
-        conversationAmount: Int,
-        membersPerGroup: Int
-    ): List<ConversationEntity> {
-        val groupConversationPrefix = "${databasePrefix}GroupConversation${generatedConversationsCount}"
-
-        for (index in generatedConversationsCount + 1..conversationAmount) {
-            val conversationId = QualifiedIDEntity(
-                "${groupConversationPrefix}Value$index",
-                "${groupConversationPrefix}Domain$index"
-            )
-
-            userDatabaseBuilder.conversationDAO.insertConversation(
-                ConversationEntity(
-                    id = conversationId,
-                    name = "${groupConversationPrefix}Name$index",
-                    type = ConversationEntity.Type.GROUP,
-                    teamId = null,
-                    protocolInfo = ConversationEntity.ProtocolInfo.Proteus,
-                    mutedStatus = ConversationEntity.MutedStatus.entries[index % ConversationEntity.MutedStatus.entries.size],
-                    mutedTime = 0,
-                    removedBy = null,
-                    creatorId = "${groupConversationPrefix}CreatorId$index",
-                    lastNotificationDate = DEFAULT_DATE,
-                    lastModifiedDate = DEFAULT_DATE,
-                    lastReadDate = DEFAULT_DATE,
-                    access = listOf(ConversationEntity.Access.entries[index % ConversationEntity.Access.entries.size]),
-                    accessRole = listOf(ConversationEntity.AccessRole.entries[index % ConversationEntity.AccessRole.entries.size]),
-                    receiptMode = DEFAULT_RECEIPT_MODE,
-                    messageTimer = null,
-                    userMessageTimer = null,
-                    archived = false,
-                    archivedInstant = null,
-                    mlsVerificationStatus = ConversationEntity.VerificationStatus.NOT_VERIFIED,
-                    proteusVerificationStatus = ConversationEntity.VerificationStatus.NOT_VERIFIED,
-                    legalHoldStatus = ConversationEntity.LegalHoldStatus.DISABLED,
-                    channelAccess = ConversationEntity.ChannelAccess.PRIVATE,
-                    channelAddPermission = ConversationEntity.ChannelAddPermission.EVERYONE,
-                    wireCell = null,
-                    historySharingRetentionSeconds = 0,
-                )
-            )
-
-            generateAndInsertConversationMembers(conversationId, membersPerGroup)
-
-            generatedConversationsCount += 1
-        }
-
-        return userDatabaseBuilder.conversationDAO.getAllConversations().first()
-    }
-
-    @Suppress("StringTemplate")
     suspend fun generateAndInsertGroupConversations(
         conversationAmount: Int,
         membersGenerate: (ConversationIDEntity) -> List<MemberEntity>
@@ -377,34 +279,7 @@ class UserDatabaseDataGenerator(
             )
 
             userDatabaseBuilder.conversationDAO.insertConversation(
-                ConversationEntity(
-                    id = conversationId,
-                    name = "${groupConversationPrefix}Name$index",
-                    type = ConversationEntity.Type.GROUP,
-                    teamId = null,
-                    protocolInfo = ConversationEntity.ProtocolInfo.Proteus,
-                    mutedStatus = ConversationEntity.MutedStatus.entries[index % ConversationEntity.MutedStatus.entries.size],
-                    mutedTime = 0,
-                    removedBy = null,
-                    creatorId = "${groupConversationPrefix}CreatorId$index",
-                    lastNotificationDate = DEFAULT_DATE,
-                    lastModifiedDate = DEFAULT_DATE,
-                    lastReadDate = DEFAULT_DATE,
-                    access = listOf(ConversationEntity.Access.entries[index % ConversationEntity.Access.entries.size]),
-                    accessRole = listOf(ConversationEntity.AccessRole.entries[index % ConversationEntity.AccessRole.entries.size]),
-                    receiptMode = DEFAULT_RECEIPT_MODE,
-                    messageTimer = null,
-                    userMessageTimer = null,
-                    archived = false,
-                    archivedInstant = null,
-                    mlsVerificationStatus = ConversationEntity.VerificationStatus.NOT_VERIFIED,
-                    proteusVerificationStatus = ConversationEntity.VerificationStatus.NOT_VERIFIED,
-                    legalHoldStatus = ConversationEntity.LegalHoldStatus.DISABLED,
-                    channelAccess = ConversationEntity.ChannelAccess.PRIVATE,
-                    channelAddPermission = ConversationEntity.ChannelAddPermission.EVERYONE,
-                    wireCell = null,
-                    historySharingRetentionSeconds = 0,
-                )
+                conversationEntity(conversationId, groupConversationPrefix, index)
             )
 
             val members = membersGenerate(conversationId)
@@ -417,13 +292,6 @@ class UserDatabaseDataGenerator(
         }
 
         return userDatabaseBuilder.conversationDAO.getAllConversations().first()
-    }
-
-    private suspend fun generateAndInsertConversationMembers(conversationId: QualifiedIDEntity, membersPerGroup: Int) {
-        for (index in generatedUsersCount + 1..membersPerGroup) {
-            val userEntity = generateUser()
-            userDatabaseBuilder.memberDAO.insertMember(MemberEntity(userEntity.id, MemberEntity.Role.Member), conversationId)
-        }
     }
 
     fun generateMembers(amount: Int): List<MemberEntity> {
@@ -448,7 +316,6 @@ class UserDatabaseDataGenerator(
         return userDatabaseBuilder.userDAO.getAllUsersDetails().first()
     }
 
-    @Suppress("StringTemplate")
     suspend fun generateAndInsertAssets(amount: Int): MutableList<AssetEntity> {
         val assetPrefix = "${databasePrefix}Asset${generatedAssetsCount}"
 

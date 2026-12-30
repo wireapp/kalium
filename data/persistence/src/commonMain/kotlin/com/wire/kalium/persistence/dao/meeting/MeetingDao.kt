@@ -262,7 +262,7 @@ internal class MeetingDaoImpl(
         }
 }
 
-private suspend fun MeetingsQueries.upsertMeeting(meeting: MeetingEntity) {
+internal suspend fun MeetingsQueries.upsertMeeting(meeting: MeetingEntity) {
     upsertMeeting(
         meeting_id = meeting.meetingId,
         conversation_id = meeting.conversationId,
@@ -290,7 +290,6 @@ internal suspend fun MeetingsQueries.insertGeneratedOccurrences(
     // Cached rows can cover different date ranges. Recompute the requested range and retain existing IDs.
     val occurrences = MeetingOccurrencesGenerator.generate(
         meetings = meetings,
-        lastGeneratedStarts = emptyMap(),
         limit = limit,
     )
     occurrences.forEach { occurrence ->

@@ -23,6 +23,15 @@ import com.wire.kalium.persistence.dao.conversation.ConversationEntity
 import com.wire.kalium.persistence.dao.member.MemberDAO
 import com.wire.kalium.persistence.dao.member.MemberEntity
 import com.wire.kalium.persistence.utils.stubs.TestStubs
+import com.wire.kalium.persistence.utils.stubs.TestStubs.conversationEntity1
+import com.wire.kalium.persistence.utils.stubs.TestStubs.conversationEntity2
+import com.wire.kalium.persistence.utils.stubs.TestStubs.conversationEntity5
+import com.wire.kalium.persistence.utils.stubs.TestStubs.member1
+import com.wire.kalium.persistence.utils.stubs.TestStubs.member2
+import com.wire.kalium.persistence.utils.stubs.TestStubs.member3
+import com.wire.kalium.persistence.utils.stubs.TestStubs.user1
+import com.wire.kalium.persistence.utils.stubs.TestStubs.user2
+import com.wire.kalium.persistence.utils.stubs.TestStubs.user3
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlin.test.BeforeTest
@@ -52,8 +61,6 @@ class MemberDAOTest : BaseDatabaseTest() {
 
     @Test
     fun givenExistingConversation_ThenMemberCanBeInserted() = runTest {
-        val conversationEntity1 = TestStubs.conversationEntity1
-        val member1 = TestStubs.member1
         conversationDAO.insertConversation(conversationEntity1)
         memberDAO.insertMember(member1, conversationEntity1.id)
 
@@ -62,8 +69,6 @@ class MemberDAOTest : BaseDatabaseTest() {
 
     @Test
     fun givenExistingMember_whenGettingMemberRole_thenReturnsRole() = runTest {
-        val conversationEntity1 = TestStubs.conversationEntity1
-        val member1 = TestStubs.member1
         conversationDAO.insertConversation(conversationEntity1)
         memberDAO.insertMember(member1, conversationEntity1.id)
 
@@ -74,8 +79,6 @@ class MemberDAOTest : BaseDatabaseTest() {
 
     @Test
     fun givenMissingMember_whenGettingMemberRole_thenReturnsNull() = runTest {
-        val conversationEntity1 = TestStubs.conversationEntity1
-        val member1 = TestStubs.member1
         conversationDAO.insertConversation(conversationEntity1)
 
         val result = memberDAO.getMemberRole(member1.user, conversationEntity1.id)
@@ -85,8 +88,6 @@ class MemberDAOTest : BaseDatabaseTest() {
 
     @Test
     fun givenConversationMembersFlowPreviouslyObservedEmptyList_whenMemberInserted_thenGetConversationMembersShouldReadFreshMembers() = runTest(dispatcher) {
-        val conversationEntity1 = TestStubs.conversationEntity1
-        val member1 = TestStubs.member1
         conversationDAO.insertConversation(conversationEntity1)
         assertEquals(emptyList(), memberDAO.observeConversationMembers(conversationEntity1.id).first())
 
@@ -97,11 +98,7 @@ class MemberDAOTest : BaseDatabaseTest() {
 
     @Test
     fun givenExistingConversation_ThenMemberCanBeDeleted() = runTest {
-        val conversationEntity1 = TestStubs.conversationEntity1
-        val member1 = TestStubs.member1
-
         conversationDAO.insertConversation(conversationEntity1)
-
 
         memberDAO.insertMember(member1, conversationEntity1.id)
         memberDAO.deleteMemberByQualifiedID(conversationEntity1.id, member1.user)
@@ -111,8 +108,6 @@ class MemberDAOTest : BaseDatabaseTest() {
 
     @Test
     fun givenExistingConversation_ThenMemberCanBeUpdated() = runTest {
-        val conversationEntity1 = TestStubs.conversationEntity1
-        val member1 = TestStubs.member1
         val newRole = MemberEntity.Role.Member
 
         val expected = listOf(member1.copy(role = newRole))
@@ -125,7 +120,6 @@ class MemberDAOTest : BaseDatabaseTest() {
 
     @Test
     fun givenExistingConversation_whenCheckingMemberAdminRole_thenReturnsRoleSnapshot() = runTest(dispatcher) {
-        val conversationEntity1 = TestStubs.conversationEntity1
         val adminMember = TestStubs.member1.copy(role = MemberEntity.Role.Admin)
         val regularMember = TestStubs.member2.copy(role = MemberEntity.Role.Member)
         conversationDAO.insertConversation(conversationEntity1)
@@ -150,7 +144,6 @@ class MemberDAOTest : BaseDatabaseTest() {
 
     @Test
     fun givenExistingConversation_whenGettingMemberCounts_thenReturnsAggregateSnapshot() = runTest(dispatcher) {
-        val conversationEntity1 = TestStubs.conversationEntity1
         val guestUser = TestStubs.user1.copy(userType = UserTypeEntity.GUEST, team = null)
         val guestProUser = TestStubs.user2.copy(userType = UserTypeEntity.GUEST, team = TestStubs.teamId)
         val serviceUser = TestStubs.user3.copy(userType = UserTypeEntity.SERVICE)
@@ -175,10 +168,6 @@ class MemberDAOTest : BaseDatabaseTest() {
 
     @Test
     fun givenExistingConversation_ThenAllMembersCanBeRetrieved() = runTest {
-        val conversationEntity1 = TestStubs.conversationEntity1
-        val member1 = TestStubs.member1
-        val member2 = TestStubs.member2
-
         conversationDAO.insertConversation(conversationEntity1)
 
         memberDAO.insertMembersWithQualifiedId(listOf(member1, member2), conversationEntity1.id)
@@ -188,10 +177,6 @@ class MemberDAOTest : BaseDatabaseTest() {
 
     @Test
     fun givenExistingMixedConversation_whenAddingMembersByGroupId_ThenAllMembersCanBeRetrieved() = runTest {
-        val conversationEntity5 = TestStubs.conversationEntity5
-        val member1 = TestStubs.member1
-        val member2 = TestStubs.member2
-
         conversationDAO.insertConversation(conversationEntity5)
 
         memberDAO.insertMembers(
@@ -204,10 +189,6 @@ class MemberDAOTest : BaseDatabaseTest() {
 
     @Test
     fun givenExistingMLSConversation_whenAddingMembersByGroupId_ThenAllMembersCanBeRetrieved() = runTest {
-        val conversationEntity2 = TestStubs.conversationEntity2
-        val member1 = TestStubs.member1
-        val member2 = TestStubs.member2
-
         conversationDAO.insertConversation(conversationEntity2)
 
         memberDAO.insertMembers(
@@ -220,9 +201,6 @@ class MemberDAOTest : BaseDatabaseTest() {
 
     @Test
     fun givenExistingConversation_ThenInsertedOrUpdatedMembersAreRetrieved() = runTest(dispatcher) {
-        val conversationEntity1 = TestStubs.conversationEntity1
-        val member1 = TestStubs.member1
-
         userDAO.upsertUser(TestStubs.user1)
         conversationDAO.insertConversation(conversationEntity1)
         memberDAO.updateOrInsertOneOnOneMember(
@@ -235,9 +213,6 @@ class MemberDAOTest : BaseDatabaseTest() {
 
     @Test
     fun givenNonExistingConversation_ThenInsertedOrUpdatedMembersShouldNotBeTriggered() = runTest {
-        val conversationEntity1 = TestStubs.conversationEntity1
-        val member1 = TestStubs.member1
-
         memberDAO.updateOrInsertOneOnOneMember(
             member = member1,
             conversationID = conversationEntity1.id
@@ -250,10 +225,6 @@ class MemberDAOTest : BaseDatabaseTest() {
 
     @Test
     fun givenConversation_whenInsertingMembers_thenMembersShouldNotBeDuplicated() = runTest {
-        val member1 = TestStubs.member1
-        val member2 = TestStubs.member2
-        val conversationEntity1 = TestStubs.conversationEntity1
-
         val expected = listOf(member1, member2)
 
         conversationDAO.insertConversation(conversationEntity1)
@@ -272,11 +243,6 @@ class MemberDAOTest : BaseDatabaseTest() {
 
     @Test
     fun givenMultipleConversation_whenInsertingMembers_thenMembersAreInserted() = runTest {
-        val member1 = TestStubs.member1
-        val member2 = TestStubs.member2
-        val conversationEntity1 = TestStubs.conversationEntity1
-        val conversationEntity2 = TestStubs.conversationEntity2
-
         val expected = listOf(member1, member2)
 
         conversationDAO.insertConversation(conversationEntity1)
@@ -296,7 +262,6 @@ class MemberDAOTest : BaseDatabaseTest() {
             assertEquals(expected, actual)
         }
     }
-
 
     @Test
     fun givenMember_whenUpdatingMemberRole_thenItsUpdated() = runTest {
@@ -319,14 +284,6 @@ class MemberDAOTest : BaseDatabaseTest() {
 
     @Test
     fun givenAGroupWithSeveralMembers_whenInvokingIsUserMember_itReturnsACorrectValue() = runTest {
-        val conversationEntity1 = TestStubs.conversationEntity1
-        val user1 = TestStubs.user1
-        val user2 = TestStubs.user2
-        val user3 = TestStubs.user3
-
-        val member1 = TestStubs.member1
-        val member2 = TestStubs.member2
-        val member3 = TestStubs.member3
         // given
         conversationDAO.insertConversation(conversationEntity1)
         userDAO.upsertUser(user1)
@@ -344,18 +301,8 @@ class MemberDAOTest : BaseDatabaseTest() {
         assertEquals(true, isMember)
     }
 
-
     @Test
     fun givenAGroupWithSeveralMembers_whenRemovingOneAndInvokingIsUserMember_itReturnsAFalseValue() = runTest {
-        val conversationEntity1 = TestStubs.conversationEntity1
-        val user1 = TestStubs.user1
-        val user2 = TestStubs.user2
-        val user3 = TestStubs.user3
-
-        val member1 = TestStubs.member1
-        val member2 = TestStubs.member2
-        val member3 = TestStubs.member3
-
         // given
         conversationDAO.insertConversation(conversationEntity1)
         userDAO.upsertUser(user1)
@@ -376,13 +323,6 @@ class MemberDAOTest : BaseDatabaseTest() {
     @Test
     fun givenLocalConversations_whenGettingConversationsWithoutMetadata_thenShouldReturnsOnlyConversationsWithIncompleteMetadataTrue() =
         runTest {
-            val conversationEntity1 = TestStubs.conversationEntity1
-            val conversationEntity2 = TestStubs.conversationEntity2
-            val user1 = TestStubs.user1
-            val user2 = TestStubs.user2
-            val member1 = TestStubs.member1
-            val member2 = TestStubs.member2
-
             conversationDAO.insertConversation(conversationEntity1)
             conversationDAO.insertConversation(conversationEntity2.copy(hasIncompleteMetadata = true))
 
@@ -400,9 +340,6 @@ class MemberDAOTest : BaseDatabaseTest() {
 
     @Test
     fun givenConversation_whenPersistingMembersWithoutMetadata_ThenUsersShouldBeMarkedWithIncompleteMetadataTrue() = runTest(dispatcher) {
-        val conversationEntity1 = TestStubs.conversationEntity1
-        val user1 = TestStubs.user1
-
         // given
         conversationDAO.insertConversation(conversationEntity1)
 
@@ -468,8 +405,6 @@ class MemberDAOTest : BaseDatabaseTest() {
             val firstDomain = groupConversationEntity.id.domain
             val secondDomain = "other.com"
 
-            val user1 = TestStubs.user1
-            val user2 = TestStubs.user2
             val user3 = TestStubs.user3.copy(id = QualifiedIDEntity("3", secondDomain))
 
             userDAO.upsertUser(user1)

@@ -36,16 +36,6 @@ import kotlin.time.Instant
 internal fun MessageEntityContent.Asset.hasValidRemoteData() =
     assetId.isNotEmpty() && assetOtrKey.isNotEmpty() && assetSha256Key.isNotEmpty()
 
-/**
- * Explaining that this is mainly used to share a bit of logic between MessageDAO and MigrationDAO
- */
-internal interface MessageInsertExtension {
-    /** Updates an existing asset from the same sender, returning whether a valid follow-up was applied. */
-    suspend fun updateAssetMessageIfValid(message: MessageEntity): Boolean
-    fun contentTypeOf(content: MessageEntityContent): MessageEntity.ContentType
-    suspend fun insertMessageOrIgnore(message: MessageEntity, withUnreadEvents: Boolean = true)
-}
-
 @Suppress("LongParameterList")
 internal class MessageInsertExtensionImpl(
     private val messagesQueries: MessagesQueries,
@@ -56,10 +46,11 @@ internal class MessageInsertExtensionImpl(
     private val buttonContentQueries: ButtonContentQueries,
     private val pollContentQueries: PollContentQueries,
     private val selfUserIDEntity: UserIDEntity
-) : MessageInsertExtension {
+) {
 
+    /** Updates an existing asset from the same sender, returning whether a valid follow-up was applied. */
     @Suppress("ReturnCount", "CyclomaticComplexMethod")
-    override suspend fun updateAssetMessageIfValid(message: MessageEntity): Boolean {
+    suspend fun updateAssetMessageIfValid(message: MessageEntity): Boolean {
         if (message !is MessageEntity.Regular) return false
         val content = message.content as? MessageEntityContent.Asset ?: return false
         if (!content.hasValidRemoteData() && content.assetPreview == null) return false
@@ -123,7 +114,7 @@ internal class MessageInsertExtensionImpl(
         )
     }
 
-    override suspend fun insertMessageOrIgnore(message: MessageEntity, withUnreadEvents: Boolean) {
+    suspend fun insertMessageOrIgnore(message: MessageEntity, withUnreadEvents: Boolean = true) {
         // The caller owns one write transaction. Ignore only an existing identity; every other
         // base/content/unread failure must roll back that transaction and reach its caller.
         if (!insertBaseMessage(message)) return
@@ -267,31 +258,11 @@ internal class MessageInsertExtensionImpl(
                 caller_id = message.senderUserId
             )
 
-            is MessageEntityContent.Knock -> {
-                /** NO-OP. No need to insert any content for Knock messages */
-            }
-
             is MessageEntityContent.ConversationRenamed -> messagesQueries.insertSystemConversationRenamed(
                 message_id = message.id,
                 conversation_id = message.conversationId,
                 conversation_name = content.conversationName
             )
-
-            is MessageEntityContent.TeamMemberRemoved -> {
-                /* no-op */
-            }
-
-            is MessageEntityContent.CryptoSessionReset -> {
-                /* no-op */
-            }
-
-            is MessageEntityContent.HistoryLost -> {
-                /* no-op */
-            }
-
-            is MessageEntityContent.HistoryLostProtocolChanged -> {
-                /* no-op */
-            }
 
             is MessageEntityContent.ConversationReceiptModeChanged -> messagesQueries.insertSystemConversationReceiptModeChanged(
                 message_id = message.id,
@@ -313,27 +284,6 @@ internal class MessageInsertExtensionImpl(
 
             is MessageEntityContent.Composite -> insertCompositeMessage(content, message)
             is MessageEntityContent.Poll -> insertPollMessage(content, message)
-            is MessageEntityContent.ConversationCreated,
-            is MessageEntityContent.MLSWrongEpochWarning -> {
-                /* no-op */
-            }
-
-            is MessageEntityContent.ConversationDegradedMLS -> {
-                /* no-op */
-            }
-
-            is MessageEntityContent.ConversationVerifiedMLS -> {
-                /* no-op */
-            }
-
-            is MessageEntityContent.ConversationDegradedProteus -> {
-                /* no-op */
-            }
-
-            is MessageEntityContent.ConversationVerifiedProteus -> {
-                /* no-op */
-            }
-
             is MessageEntityContent.Federation -> {
                 messagesQueries.insertSystemFederationTerminated(
                     message_id = message.id,
@@ -348,10 +298,6 @@ internal class MessageInsertExtensionImpl(
                 conversation_id = message.conversationId,
                 protocol = content.protocol.name
             )
-
-            is MessageEntityContent.ConversationProtocolChangedDuringACall -> {
-                // No content table needed - message exists only in Message table
-            }
 
             is MessageEntityContent.Location -> messagesQueries.insertLocationMessageContent(
                 message_id = message.id,
@@ -439,28 +385,29 @@ internal class MessageInsertExtensionImpl(
                 }
             }
 
-            is MessageEntityContent.NewConversationWithCellMessage -> {
-                /* no-op */
-            }
-
-            is MessageEntityContent.NewConversationWithCellSelfDeleteDisabledMessage -> {
-                /* no-op */
-            }
-
-            is MessageEntityContent.CellEditorAccessMessage -> {
-                /* no-op */
-            }
-
-            is MessageEntityContent.CellViewerAccessMessage -> {
-                /* no-op */
-            }
-
             is MessageEntityContent.ConversationAppsAccessChanged -> messagesQueries.insertSystemConversationAppsEnabledChanged(
                 message_id = message.id,
                 conversation_id = message.conversationId,
                 is_apps_enabled = content.isEnabled
             )
 
+            // These messages exist only in the Message table.
+            is MessageEntityContent.Knock,
+            is MessageEntityContent.TeamMemberRemoved,
+            is MessageEntityContent.CryptoSessionReset,
+            is MessageEntityContent.HistoryLost,
+            is MessageEntityContent.HistoryLostProtocolChanged,
+            is MessageEntityContent.ConversationCreated,
+            is MessageEntityContent.MLSWrongEpochWarning,
+            is MessageEntityContent.ConversationDegradedMLS,
+            is MessageEntityContent.ConversationVerifiedMLS,
+            is MessageEntityContent.ConversationDegradedProteus,
+            is MessageEntityContent.ConversationVerifiedProteus,
+            is MessageEntityContent.ConversationProtocolChangedDuringACall,
+            is MessageEntityContent.NewConversationWithCellMessage,
+            is MessageEntityContent.NewConversationWithCellSelfDeleteDisabledMessage,
+            is MessageEntityContent.CellEditorAccessMessage,
+            is MessageEntityContent.CellViewerAccessMessage -> Unit
         }
     }
 
@@ -627,7 +574,7 @@ internal class MessageInsertExtensionImpl(
     }
 
     @Suppress("ComplexMethod")
-    override fun contentTypeOf(content: MessageEntityContent): MessageEntity.ContentType = when (content) {
+    fun contentTypeOf(content: MessageEntityContent): MessageEntity.ContentType = when (content) {
         is MessageEntityContent.Text -> MessageEntity.ContentType.TEXT
         is MessageEntityContent.Asset -> MessageEntity.ContentType.ASSET
         is MessageEntityContent.Knock -> MessageEntity.ContentType.KNOCK

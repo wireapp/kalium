@@ -22,7 +22,7 @@ import com.wire.kalium.persistence.BaseDatabaseTest
 import com.wire.kalium.persistence.dao.ConversationIDEntity
 import com.wire.kalium.persistence.dao.UserIDEntity
 import com.wire.kalium.persistence.dao.message.MessageEntityContent
-import com.wire.kalium.persistence.dao.message.attachment.MessageAttachmentEntity
+import com.wire.kalium.persistence.dao.message.attachment.newMessageAttachmentEntity
 import com.wire.kalium.persistence.db.UserDatabaseBuilder
 import com.wire.kalium.persistence.utils.stubs.newConversationEntity
 import com.wire.kalium.persistence.utils.stubs.newRegularMessageEntity
@@ -245,23 +245,11 @@ class CellFileDaoTest : BaseDatabaseTest() {
                 content = MessageEntityContent.Multipart(
                     messageBody = "multipart",
                     attachments = listOf(
-                        MessageAttachmentEntity(
-                            assetId = assetId,
-                            cellAsset = true,
+                        newMessageAttachmentEntity(assetId).copy(
                             mimeType = "application/pdf",
                             assetPath = assetPath,
-                            assetSize = 128,
-                            localPath = "/tmp/$assetId",
-                            previewUrl = null,
                             assetWidth = null,
                             assetHeight = null,
-                            assetDuration = null,
-                            assetTransferStatus = "SAVED_INTERNALLY",
-                            contentUrl = null,
-                            contentHash = null,
-                            assetIndex = 0,
-                            contentExpiresAt = null,
-                            isEditSupported = false,
                         )
                     ),
                 )

@@ -38,7 +38,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-// There is some issue with restoring backup on JVM, investigation in progress
 @OptIn(ExperimentalCoroutinesApi::class)
 class LegacyDatabaseImporterTest : BaseDatabaseTest() {
 
@@ -193,10 +192,9 @@ class LegacyDatabaseImporterTest : BaseDatabaseTest() {
     fun givenBackupHasGroupConversationWithMembersAndUserNone_whenRestoringBackup_thenThoseConversationAreRestoredButMembersNot() =
         runTest {
             // given
-            val membersPerGroup = 10
             val backupConversations = backupDatabaseDataGenerator.generateAndInsertGroupConversations(
                 conversationAmount = 100,
-                membersPerGroup = membersPerGroup
+                membersGenerate = { backupDatabaseDataGenerator.generateMembers(10) }
             )
 
             // when
@@ -208,7 +206,7 @@ class LegacyDatabaseImporterTest : BaseDatabaseTest() {
                 assertEquals(emptyList(), restoredMembers) // We don't restore members from backups. They are synchronized from the backend
             }
 
-            val restoredConversations = backupDatabaseBuilder.conversationDAO.getAllConversations().first()
+            val restoredConversations = userDatabaseBuilder.conversationDAO.getAllConversations().first()
             assertEquals(backupConversations, restoredConversations)
         }
 
@@ -443,7 +441,6 @@ class LegacyDatabaseImporterTest : BaseDatabaseTest() {
 
         for (index in 1..amount) {
             val overLappingId = ConversationIDEntity("overlappingValue$index", "overlappingDomain$index")
-            val overLappingName = "overLappingName$index"
 
             val conversationType = knownConversationTypes[index % knownConversationTypes.size]
 
@@ -452,33 +449,11 @@ class LegacyDatabaseImporterTest : BaseDatabaseTest() {
                     knownConversationTypes[(index + 1) % knownConversationTypes.size]
                 else conversationType
 
-            val overlappingConversation = ConversationEntity(
+            val overlappingConversation = UserDatabaseDataGenerator.conversationEntity(
                 id = overLappingId,
-                name = overLappingName,
-                type = sanitizedConversationType,
-                teamId = null,
-                protocolInfo = ConversationEntity.ProtocolInfo.Proteus,
-                mutedStatus = ConversationEntity.MutedStatus.values()[index % ConversationEntity.MutedStatus.values().size],
-                mutedTime = 0,
-                removedBy = null,
-                creatorId = "CreatorId$index",
-                lastNotificationDate = UserDatabaseDataGenerator.DEFAULT_DATE,
-                lastModifiedDate = UserDatabaseDataGenerator.DEFAULT_DATE,
-                lastReadDate = UserDatabaseDataGenerator.DEFAULT_DATE,
-                access = listOf(ConversationEntity.Access.values()[index % ConversationEntity.Access.values().size]),
-                accessRole = listOf(ConversationEntity.AccessRole.values()[index % ConversationEntity.AccessRole.values().size]),
-                receiptMode = ConversationEntity.ReceiptMode.DISABLED,
-                messageTimer = null,
-                userMessageTimer = null,
-                archived = false,
-                archivedInstant = null,
-                mlsVerificationStatus = ConversationEntity.VerificationStatus.NOT_VERIFIED,
-                proteusVerificationStatus = ConversationEntity.VerificationStatus.NOT_VERIFIED,
-                legalHoldStatus = ConversationEntity.LegalHoldStatus.DISABLED,
-                channelAccess = ConversationEntity.ChannelAccess.PRIVATE,
-                channelAddPermission = ConversationEntity.ChannelAddPermission.EVERYONE,
-                wireCell = null,
-                historySharingRetentionSeconds = 0
+                namePrefix = "overLapping",
+                index = index,
+                type = sanitizedConversationType
             )
 
             conversationAdded.add(overlappingConversation)
