@@ -215,6 +215,6 @@ interface Calling : Library {
     )
 
     companion object {
-        val INSTANCE: Calling by lazy { Native.load("avs", Calling::class.java)!! }
+        val INSTANCE: Calling by lazy { Native.load("avs", Calling::class.java, avsLibraryOptions())!! }
     }
 }
