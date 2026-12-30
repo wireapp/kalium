@@ -568,6 +568,17 @@ class SyncFeatureConfigsUseCaseTest {
     }
 
     @Test
+    fun givenAppsSettingCannotBeSaved_whenSyncing_thenFailureIsPropagated() = runTest {
+        val failure = IllegalStateException("Apps settings cannot be saved")
+        val (arrangement, sync) = arrangement()
+            .withRemoteFeatureConfigsSucceeding(FeatureConfigTest.newModel(appsModel = ConfigsStatusModel(Status.ENABLED)))
+            .arrange()
+        everySuspend { arrangement.userConfigDAO.setAppsEnabled(any()) } throws failure
+
+        assertEquals(Either.Left(StorageFailure.Generic(failure)), sync())
+    }
+
+    @Test
     fun givenAppsFeatureNotPresent_whenSyncing_thenHandlerIsNotCalled() = runTest {
         val arrangement = syncWith(FeatureConfigTest.newModel(appsModel = null))
 

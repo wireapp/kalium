@@ -24,20 +24,20 @@ import kotlin.test.assertEquals
 class AssetMimeTypeTest {
 
     @Test
-    fun givenQuickTimeMovie_whenCheckingAttachmentType_thenReturnsVideo() {
-        assertEquals(AttachmentType.VIDEO, AttachmentType.fromMimeTypeString("video/quicktime"))
+    fun givenSupportedVideoMimeTypes_whenCheckingAttachmentType_thenReturnsVideo() {
+        for (mimeType in listOf("video/mp4", "video/webm", "video/3gpp", "video/mkv", "video/quicktime")) {
+            assertEquals(AttachmentType.VIDEO, AttachmentType.fromMimeTypeString(mimeType), mimeType)
+        }
     }
 
     @Test
-    fun givenXM4AAudioMessage_whenVerifyingIfMimeTypeIsAudio_thenReturnAttachmentTypeAudio() = runTest {
-        // given
-        val audioMimeType = "audio/x-m4a"
-
-        // when
-        val result = AttachmentType.fromMimeTypeString(audioMimeType)
-
-        // then
-        assertEquals(result, AttachmentType.AUDIO)
+    fun givenSupportedAudioMimeTypes_whenCheckingAttachmentType_thenReturnsAudio() {
+        val mimeTypes = listOf(
+            "audio/mp3", "audio/mp4", "audio/mpeg", "audio/ogg", "audio/wav", "audio/x-wav", "audio/x-pn-wav", "audio/x-m4a"
+        )
+        for (mimeType in mimeTypes) {
+            assertEquals(AttachmentType.AUDIO, AttachmentType.fromMimeTypeString(mimeType), mimeType)
+        }
     }
 
     @Test
