@@ -18,9 +18,8 @@
 
 package com.wire.kalium.persistence.dao.message
 
-import com.wire.kalium.persistence.dao.QualifiedIDEntity
 import com.wire.kalium.persistence.dao.UserAvailabilityStatusEntity
-import com.wire.kalium.persistence.dao.conversation.ConversationEntity
+import com.wire.kalium.persistence.dao.conversation.ConversationEntity.MutedStatus
 import com.wire.kalium.persistence.utils.stubs.newRegularMessageEntity
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.flow.first
@@ -115,10 +114,9 @@ class MessageNotificationsTest : BaseMessageTest() {
         insertInitialData()
         messageDAO.insertOrIgnoreMessage(message)
 
-        messageDAO.getNotificationMessage().let {
-            assertEquals(1, it.size)
-            conversationDAO.updateConversationModifiedDate(TEST_CONVERSATION_1.id, date)
-        }
+        conversationDAO.updateConversationModifiedDate(TEST_CONVERSATION_1.id, date)
+
+        assertEquals(1, messageDAO.getNotificationMessage().size)
     }
 
     @Test
@@ -127,7 +125,7 @@ class MessageNotificationsTest : BaseMessageTest() {
         insertInitialData()
         conversationDAO.updateConversationMutedStatus(
             TEST_CONVERSATION_1.id,
-            ConversationEntity.MutedStatus.ALL_MUTED,
+            MutedStatus.ALL_MUTED,
             Instant.fromEpochMilliseconds(0L)
         )
 
@@ -179,183 +177,48 @@ class MessageNotificationsTest : BaseMessageTest() {
     }
 
     @Test
-    fun givenNewMessageInserted_whenConvInAllMutedState_thenNeedsToBeNotifyIsFalse() = runTest {
-        val conversationMutedStatus = ConversationEntity.MutedStatus.ALL_MUTED
-        val userStatus = UserAvailabilityStatusEntity.BUSY // Doesn't matter in this case
-        val messageNeedsToBeNotified = false
-        val message = OTHER_MESSAGE
-        doTheTest(conversationMutedStatus, userStatus, messageNeedsToBeNotified, message)
-    }
-
-    @Test
-    fun givenSelfMessageInserted_whenConvInAllMutedState_thenNeedsToBeNotifyIsFalse() = runTest {
-        val conversationMutedStatus = ConversationEntity.MutedStatus.ALL_MUTED
-        val userStatus = UserAvailabilityStatusEntity.BUSY // Doesn't matter in this case
-        val messageNeedsToBeNotified = false
-        val message = SELF_MESSAGE
-        doTheTest(conversationMutedStatus, userStatus, messageNeedsToBeNotified, message)
-    }
-
-    @Test
-    fun givenSelfMessageInserted_whenConvInAllAllowedState_AndUserInBusyMode_thenNeedsToBeNotifyIsFalse() = runTest {
-        val conversationMutedStatus = ConversationEntity.MutedStatus.ALL_ALLOWED
-        val userStatus = UserAvailabilityStatusEntity.BUSY
-        val messageNeedsToBeNotified = false
-        val message = SELF_MESSAGE
-        doTheTest(conversationMutedStatus, userStatus, messageNeedsToBeNotified, message)
-    }
-
-    @Test
-    fun givenOtherMentionsOthersMessageInserted_whenConvInAllAllowedState_AndUserInBusyMode_thenNeedsToBeNotifyIsFalse() =
-        runTest {
-            val conversationMutedStatus = ConversationEntity.MutedStatus.ALL_ALLOWED
-            val userStatus = UserAvailabilityStatusEntity.BUSY
-            val messageNeedsToBeNotified = false
-            val message = OTHER_MENTIONING_OTHERS
-            doTheTest(conversationMutedStatus, userStatus, messageNeedsToBeNotified, message)
-        }
-
-    @Test
-    fun givenOtherMentioningSelfMessageInserted_whenConvInAllAllowedState_AndUserInBusyMode_thenNeedsToBeNotifyIsTrue() =
-        runTest {
-            val conversationMutedStatus = ConversationEntity.MutedStatus.ALL_ALLOWED
-            val userStatus = UserAvailabilityStatusEntity.BUSY
-            val messageNeedsToBeNotified = true
-            val message = OTHER_MENTIONING_SELF
-            doTheTest(conversationMutedStatus, userStatus, messageNeedsToBeNotified, message)
-        }
-
-    @Test
-    fun givenOtherQuotingOthersMessageInserted_whenConvInAllAllowedState_AndUserInBusyMode_thenNeedsToBeNotifyIsFalse() =
-        runTest {
-            val conversationMutedStatus = ConversationEntity.MutedStatus.ALL_ALLOWED
-            val userStatus = UserAvailabilityStatusEntity.BUSY
-            val messageNeedsToBeNotified = false
-            val message = OTHER_QUOTING_OTHERS
-            doTheTest(conversationMutedStatus, userStatus, messageNeedsToBeNotified, message)
-        }
-
-    @Test
-    fun givenOtherQuotingSelfMessageInserted_whenConvInAllAllowedState_AndUserInBusyMode_thenNeedsToBeNotifyIsTrue() =
-        runTest {
-            val conversationMutedStatus = ConversationEntity.MutedStatus.ALL_ALLOWED
-            val userStatus = UserAvailabilityStatusEntity.BUSY
-            val messageNeedsToBeNotified = true
-            val message = OTHER_QUOTING_SELF
-            doTheTest(conversationMutedStatus, userStatus, messageNeedsToBeNotified, message, SELF_MESSAGE)
-        }
-
-    @Test
-    fun givenNewMessageInserted_whenConvInAllAllowedState_AndUserInAwayMode_thenNeedsToBeNotifyIsFalse() = runTest {
-        val conversationMutedStatus = ConversationEntity.MutedStatus.ALL_ALLOWED
-        val userStatus = UserAvailabilityStatusEntity.AWAY
-        val messageNeedsToBeNotified = false
-        val message = OTHER_MESSAGE
-        doTheTest(conversationMutedStatus, userStatus, messageNeedsToBeNotified, message)
-    }
-
-    @Test
-    fun givenSelfMessageInserted_whenConvInAllAllowedState_AndUserInNoneMode_thenNeedsToBeNotifyIsFalse() = runTest {
-        val conversationMutedStatus = ConversationEntity.MutedStatus.ALL_ALLOWED
-        val userStatus = UserAvailabilityStatusEntity.NONE
-        val messageNeedsToBeNotified = false
-        val message = SELF_MESSAGE
-        doTheTest(conversationMutedStatus, userStatus, messageNeedsToBeNotified, message)
-    }
-
-    @Test
-    fun givenNewMessageInserted_whenConvInAllAllowedState_AndUserInNoneMode_thenNeedsToBeNotifyIsTrue() = runTest {
-        val conversationMutedStatus = ConversationEntity.MutedStatus.ALL_ALLOWED
-        val userStatus = UserAvailabilityStatusEntity.NONE
-        val messageNeedsToBeNotified = true
-
+    fun givenMessages_whenMutedStatusOrUserAvailabilityChanges_thenOnlyAllowedMessagesNeedToBeNotified() = runTest {
         insertInitialData()
-        setConversationMutedStatus(OTHER_MESSAGE.conversationId, conversationMutedStatus)
-        setUserAvailability(userStatus)
-        messageDAO.insertOrIgnoreMessage(OTHER_MESSAGE)
-        val result = messageDAO.needsToBeNotified(OTHER_MESSAGE.id, OTHER_MESSAGE.conversationId)
-        assertEquals(messageNeedsToBeNotified, result)
-    }
+        // Whether a reply quotes the self user is stored on insert, so SELF_MESSAGE goes first
+        listOf(
+            SELF_MESSAGE,
+            OTHER_QUOTING_SELF,
+            OTHER_QUOTING_OTHERS,
+            OTHER_MENTIONING_SELF,
+            OTHER_MENTIONING_OTHERS,
+            OTHER_MESSAGE
+        ).forEach { messageDAO.insertOrIgnoreMessage(it) }
 
-    @Test
-    fun givenSelfMessageInserted_whenConvInAllAllowedState_AndUserInAvailableMode_thenNeedsToBeNotifyIsFalse() = runTest {
-        val conversationMutedStatus = ConversationEntity.MutedStatus.ALL_ALLOWED
-        val userStatus = UserAvailabilityStatusEntity.AVAILABLE
-        val messageNeedsToBeNotified = false
+        listOf(
+            MuteCase(MutedStatus.ALL_MUTED, UserAvailabilityStatusEntity.BUSY, OTHER_MESSAGE, false),
+            MuteCase(MutedStatus.ALL_MUTED, UserAvailabilityStatusEntity.BUSY, SELF_MESSAGE, false),
+            MuteCase(MutedStatus.ALL_ALLOWED, UserAvailabilityStatusEntity.BUSY, SELF_MESSAGE, false),
+            MuteCase(MutedStatus.ALL_ALLOWED, UserAvailabilityStatusEntity.BUSY, OTHER_MENTIONING_OTHERS, false),
+            MuteCase(MutedStatus.ALL_ALLOWED, UserAvailabilityStatusEntity.BUSY, OTHER_MENTIONING_SELF, true),
+            MuteCase(MutedStatus.ALL_ALLOWED, UserAvailabilityStatusEntity.BUSY, OTHER_QUOTING_OTHERS, false),
+            MuteCase(MutedStatus.ALL_ALLOWED, UserAvailabilityStatusEntity.BUSY, OTHER_QUOTING_SELF, true),
+            MuteCase(MutedStatus.ALL_ALLOWED, UserAvailabilityStatusEntity.AWAY, OTHER_MESSAGE, false),
+            MuteCase(MutedStatus.ALL_ALLOWED, UserAvailabilityStatusEntity.NONE, SELF_MESSAGE, false),
+            MuteCase(MutedStatus.ALL_ALLOWED, UserAvailabilityStatusEntity.NONE, OTHER_MESSAGE, true),
+            MuteCase(MutedStatus.ALL_ALLOWED, UserAvailabilityStatusEntity.AVAILABLE, SELF_MESSAGE, false),
+            MuteCase(MutedStatus.ALL_ALLOWED, UserAvailabilityStatusEntity.AVAILABLE, OTHER_MESSAGE, true),
+            MuteCase(MutedStatus.ONLY_MENTIONS_AND_REPLIES_ALLOWED, UserAvailabilityStatusEntity.AWAY, OTHER_MESSAGE, false),
+            // Not AWAY from here on: that status blocks every notification before mentions and replies are checked.
+            MuteCase(MutedStatus.ONLY_MENTIONS_AND_REPLIES_ALLOWED, UserAvailabilityStatusEntity.AVAILABLE, SELF_MESSAGE, false),
+            MuteCase(MutedStatus.ONLY_MENTIONS_AND_REPLIES_ALLOWED, UserAvailabilityStatusEntity.AVAILABLE, OTHER_MENTIONING_OTHERS, false),
+            MuteCase(MutedStatus.ONLY_MENTIONS_AND_REPLIES_ALLOWED, UserAvailabilityStatusEntity.AVAILABLE, OTHER_MENTIONING_SELF, true),
+            MuteCase(MutedStatus.ONLY_MENTIONS_AND_REPLIES_ALLOWED, UserAvailabilityStatusEntity.BUSY, OTHER_QUOTING_OTHERS, false),
+            MuteCase(MutedStatus.ONLY_MENTIONS_AND_REPLIES_ALLOWED, UserAvailabilityStatusEntity.BUSY, OTHER_QUOTING_SELF, true),
+        ).forEach { (mutedStatus, availability, message, expected) ->
+            conversationDAO.updateConversationMutedStatus(message.conversationId, mutedStatus, Clock.System.now())
+            userDAO.updateUserAvailabilityStatus(SELF_USER_ID, availability)
 
-        insertInitialData()
-        setConversationMutedStatus(SELF_MESSAGE.conversationId, conversationMutedStatus)
-        setUserAvailability(userStatus)
-        messageDAO.insertOrIgnoreMessage(SELF_MESSAGE)
-        val result = messageDAO.needsToBeNotified(SELF_MESSAGE.id, SELF_MESSAGE.conversationId)
-        assertEquals(messageNeedsToBeNotified, result)
-    }
-
-    @Test
-    fun givenNewMessageInserted_whenConvInAllAllowedState_AndUserInAvailableMode_thenNeedsToBeNotifyIsTrue() = runTest {
-        val conversationMutedStatus = ConversationEntity.MutedStatus.ALL_ALLOWED
-        val userStatus = UserAvailabilityStatusEntity.AVAILABLE
-        val messageNeedsToBeNotified = true
-        val message = OTHER_MESSAGE
-        doTheTest(conversationMutedStatus, userStatus, messageNeedsToBeNotified, message)
-    }
-
-    @Test
-    fun givenNewMessageInserted_whenConvInOnlyMentionsAndRepliesState_AndUserInAwayMode_thenNeedsToBeNotifyIsFalse() =
-        runTest {
-            val conversationMutedStatus = ConversationEntity.MutedStatus.ONLY_MENTIONS_AND_REPLIES_ALLOWED
-            val userStatus = UserAvailabilityStatusEntity.AWAY
-            val messageNeedsToBeNotified = false
-            val message = OTHER_MESSAGE
-            doTheTest(conversationMutedStatus, userStatus, messageNeedsToBeNotified, message)
+            assertEquals(
+                expected,
+                messageDAO.needsToBeNotified(message.id, message.conversationId),
+                "${message.id} with $mutedStatus and $availability"
+            )
         }
-
-    @Test
-    fun givenSelfMessageInserted_whenConvInOnlyMentionsAndRepliesState_thenNeedsToBeNotifyIsFalse() = runTest {
-        val conversationMutedStatus = ConversationEntity.MutedStatus.ONLY_MENTIONS_AND_REPLIES_ALLOWED
-        val userStatus = UserAvailabilityStatusEntity.AVAILABLE // must be other than away!
-        val messageNeedsToBeNotified = false
-        val message = SELF_MESSAGE
-        doTheTest(conversationMutedStatus, userStatus, messageNeedsToBeNotified, message)
-    }
-
-    @Test
-    fun givenOtherMentioningOthersMessageInserted_whenConvInOnlyMentionsAndRepliesState_thenNeedsToBeNotifyIsFalse() =
-        runTest {
-            val conversationMutedStatus = ConversationEntity.MutedStatus.ONLY_MENTIONS_AND_REPLIES_ALLOWED
-            val userStatus = UserAvailabilityStatusEntity.AVAILABLE // must be other than away!
-            val messageNeedsToBeNotified = false
-            val message = OTHER_MENTIONING_OTHERS
-            doTheTest(conversationMutedStatus, userStatus, messageNeedsToBeNotified, message)
-        }
-
-    @Test
-    fun givenOtherMentioningSelfMessageInserted_whenConvInOnlyMentionsAndRepliesState_thenNeedsToBeNotifyIsTrue() =
-        runTest {
-            val conversationMutedStatus = ConversationEntity.MutedStatus.ONLY_MENTIONS_AND_REPLIES_ALLOWED
-            val userStatus = UserAvailabilityStatusEntity.AVAILABLE // must be other than away!
-            val messageNeedsToBeNotified = true
-            val message = OTHER_MENTIONING_SELF
-            doTheTest(conversationMutedStatus, userStatus, messageNeedsToBeNotified, message)
-        }
-
-    @Test
-    fun givenOtherQuotingOthersMessageInserted_whenConvInOnlyMentionsAndRepliesState_thenNeedsToBeNotifyIsFalse() =
-        runTest {
-            val conversationMutedStatus = ConversationEntity.MutedStatus.ONLY_MENTIONS_AND_REPLIES_ALLOWED
-            val userStatus = UserAvailabilityStatusEntity.BUSY
-            val messageNeedsToBeNotified = false
-            val message = OTHER_QUOTING_OTHERS
-            doTheTest(conversationMutedStatus, userStatus, messageNeedsToBeNotified, message)
-        }
-
-    @Test
-    fun givenOtherQuotingSelfMessageInserted_whenConvInOnlyMentionsAndRepliesState_thenNeedsToBeNotifyIsTrue() = runTest {
-        val conversationMutedStatus = ConversationEntity.MutedStatus.ONLY_MENTIONS_AND_REPLIES_ALLOWED
-        val userStatus = UserAvailabilityStatusEntity.BUSY
-        val messageNeedsToBeNotified = true
-        val message = OTHER_QUOTING_SELF
-        doTheTest(conversationMutedStatus, userStatus, messageNeedsToBeNotified, message, SELF_MESSAGE)
     }
 
     @Test
@@ -400,36 +263,12 @@ class MessageNotificationsTest : BaseMessageTest() {
         }
     }
 
-    private suspend fun doTheTest(
-        mutedStatus: ConversationEntity.MutedStatus,
-        status: UserAvailabilityStatusEntity,
-        expectedResult: Boolean,
-        message: MessageEntity,
-        message2: MessageEntity? = null
-    ) {
-        insertInitialData()
-        setConversationMutedStatus(message.conversationId, mutedStatus)
-        setUserAvailability(status)
-        message2?.let {
-            messageDAO.insertOrIgnoreMessage(it)
-        }
-        messageDAO.insertOrIgnoreMessage(message)
-
-        val result = messageDAO.needsToBeNotified(message.id, message.conversationId)
-        assertEquals(expectedResult, result)
-    }
-
-    private suspend fun setUserAvailability(status: UserAvailabilityStatusEntity) {
-        userDAO.updateUserAvailabilityStatus(SELF_USER_ID, status)
-    }
-
-    private suspend fun setConversationMutedStatus(conversationId: QualifiedIDEntity, mutedStatus: ConversationEntity.MutedStatus) {
-        conversationDAO.updateConversationMutedStatus(conversationId, mutedStatus, Clock.System.now())
-    }
-
-    override suspend fun insertInitialData() {
-        super.insertInitialData()
-    }
+    private data class MuteCase(
+        val mutedStatus: MutedStatus,
+        val availability: UserAvailabilityStatusEntity,
+        val message: MessageEntity,
+        val needsToBeNotified: Boolean
+    )
 
     private companion object {
         val ORIGINAL_MESSAGE_SENDER = OTHER_USER

@@ -33,10 +33,7 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNotNull
-import kotlin.test.assertNull
 
-@Suppress("LargeClass")
 class MessageDraftDAOTest : BaseDatabaseTest() {
 
     private lateinit var messageDraftDAO: MessageDraftDAO
@@ -79,109 +76,24 @@ class MessageDraftDAOTest : BaseDatabaseTest() {
     }
 
     @Test
-    fun givenAlreadyExistingMessageDraft_whenUpsertingTextChange_thenItShouldBeProperlyUpdatedInDb() = runTest {
-        // Given
+    fun givenAlreadyExistingMessageDraft_whenUpsertingAChange_thenItShouldBeProperlyUpdatedInDb() = runTest {
         insertInitialData()
-        messageDraftDAO.upsertMessageDraft(MESSAGE_DRAFT.copy(text = "@John I need"))
+        listOf(
+            MESSAGE_DRAFT.copy(text = "@John I need") to MESSAGE_DRAFT,
+            MESSAGE_DRAFT to MESSAGE_DRAFT.copy(quotedMessageId = "newQuotedMessageId"),
+            MESSAGE_DRAFT to MESSAGE_DRAFT.copy(quotedMessageId = null),
+            MESSAGE_DRAFT.copy(quotedMessageId = null) to MESSAGE_DRAFT,
+            MESSAGE_DRAFT to MESSAGE_DRAFT.copy(editMessageId = "newEditMessageId"),
+            MESSAGE_DRAFT to MESSAGE_DRAFT.copy(editMessageId = null),
+            MESSAGE_DRAFT to MESSAGE_DRAFT.copy(selectedMentionList = emptyList()),
+        ).forEach { (before, after) ->
+            messageDraftDAO.removeMessageDraft(conversationEntity1.id)
+            messageDraftDAO.upsertMessageDraft(before)
 
-        // When
-        messageDraftDAO.upsertMessageDraft(MESSAGE_DRAFT)
+            messageDraftDAO.upsertMessageDraft(after)
 
-        // Then
-        val result = messageDraftDAO.getMessageDraft(conversationEntity1.id)
-        assertEquals(MESSAGE_DRAFT, result)
-    }
-
-    @Test
-    fun givenAlreadyExistingMessageDraft_whenUpsertingDifferentQuotedMessageId_thenItShouldBeProperlyUpdatedInDb() = runTest {
-        // given
-        val newQuotedMessageId = "newQuotedMessageId"
-        insertInitialData()
-        messageDraftDAO.upsertMessageDraft(MESSAGE_DRAFT)
-
-        // when
-        messageDraftDAO.upsertMessageDraft(MESSAGE_DRAFT.copy(quotedMessageId = newQuotedMessageId))
-
-        // then
-        val result = messageDraftDAO.getMessageDraft(conversationEntity1.id)
-        assertNotNull(result)
-        assertEquals(newQuotedMessageId, result.quotedMessageId)
-    }
-
-    @Test
-    fun givenAlreadyExistingMessageDraft_whenUpsertingNullQuotedMessageId_thenItShouldBeProperlyUpdatedInDb() = runTest {
-        // given
-        insertInitialData()
-        messageDraftDAO.upsertMessageDraft(MESSAGE_DRAFT)
-
-        // when
-        messageDraftDAO.upsertMessageDraft(MESSAGE_DRAFT.copy(quotedMessageId = null))
-
-        // then
-        val result = messageDraftDAO.getMessageDraft(conversationEntity1.id)
-        assertNotNull(result)
-        assertNull(result.quotedMessageId)
-    }
-
-    @Test
-    fun givenAlreadyExistingMessageDraftWithoutQuotedMessageId_whenUpsertingQuotedMessageId_thenItShouldBeProperlyUpdatedInDb() = runTest{
-        // given
-        insertInitialData()
-        messageDraftDAO.upsertMessageDraft(MESSAGE_DRAFT.copy(quotedMessageId = null))
-
-        // when
-        messageDraftDAO.upsertMessageDraft(MESSAGE_DRAFT)
-
-        // then
-        val result = messageDraftDAO.getMessageDraft(conversationEntity1.id)
-        assertNotNull(result)
-        assertEquals(MESSAGE_DRAFT.quotedMessageId, result.quotedMessageId)
-    }
-
-    @Test
-    fun givenAlreadyExistingMessageDraft_whenUpsertingDifferentEditMessageId_thenItShouldBeProperlyUpdatedInDb() = runTest {
-        // given
-        val newEditMessageId = "newEditMessageId"
-        insertInitialData()
-        messageDraftDAO.upsertMessageDraft(MESSAGE_DRAFT)
-
-        // when
-        messageDraftDAO.upsertMessageDraft(MESSAGE_DRAFT.copy(editMessageId = newEditMessageId))
-
-        // then
-        val result = messageDraftDAO.getMessageDraft(conversationEntity1.id)
-        assertNotNull(result)
-        assertEquals(newEditMessageId, result.editMessageId)
-    }
-
-    @Test
-    fun givenAlreadyExistingMessageDraft_whenUpsertingNullEditMessageId_thenItShouldBeProperlyUpdatedInDb() = runTest {
-        // given
-        insertInitialData()
-        messageDraftDAO.upsertMessageDraft(MESSAGE_DRAFT)
-
-        // when
-        messageDraftDAO.upsertMessageDraft(MESSAGE_DRAFT.copy(editMessageId = null))
-
-        // then
-        val result = messageDraftDAO.getMessageDraft(conversationEntity1.id)
-        assertNotNull(result)
-        assertNull(result.editMessageId)
-    }
-
-    @Test
-    fun givenAlreadyExistingMessageDraft_whenUpsertingEmptyMentionList_thenItShouldBeProperlyUpdatedInDb() = runTest {
-        // given
-        insertInitialData()
-        messageDraftDAO.upsertMessageDraft(MESSAGE_DRAFT)
-
-        // when
-        messageDraftDAO.upsertMessageDraft(MESSAGE_DRAFT.copy(selectedMentionList = emptyList()))
-
-        // then
-        val result = messageDraftDAO.getMessageDraft(conversationEntity1.id)
-        assertNotNull(result)
-        assertEquals(emptyList(), result.selectedMentionList)
+            assertEquals(after, messageDraftDAO.getMessageDraft(conversationEntity1.id), "Updating $before")
+        }
     }
 
     @Test

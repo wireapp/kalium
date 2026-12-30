@@ -56,32 +56,10 @@ class MessageTextEditTest : BaseMessageTest() {
     }
 
     @Test
-    fun givenTextWasInsertedAndReacted_whenUpdatingMessageBody_thenContentShouldHaveNewMessageBody() = runTest {
+    fun givenTextWasInsertedWithReactionsAndReceipts_whenUpdatingMessageBody_thenContentShouldHaveNewMessageBody() = runTest {
         insertInitialData()
         reactionDAO.insertReaction(ORIGINAL_MESSAGE_ID, CONVERSATION_ID, SELF_USER_ID, Instant.UNIX_FIRST_DATE, "💁‍♂️")
         reactionDAO.insertReaction(ORIGINAL_MESSAGE_ID, CONVERSATION_ID, OTHER_USER_2.id, Instant.UNIX_FIRST_DATE, "🤌️")
-
-        val newMessageBody = "newBody"
-
-        messageDAO.updateTextMessageContent(
-            editInstant = Instant.DISTANT_FUTURE,
-            conversationId = CONVERSATION_ID,
-            currentMessageId = ORIGINAL_MESSAGE_ID,
-            newTextContent = ORIGINAL_CONTENT.copy(messageBody = newMessageBody),
-            newMessageId = NEW_MESSAGE_ID
-        )
-
-        val result = messageDAO.getMessageById(NEW_MESSAGE_ID, CONVERSATION_ID)!!
-
-        val content = result.content
-        assertIs<MessageEntityContent.Text>(content)
-
-        assertEquals(newMessageBody, content.messageBody)
-    }
-
-    @Test
-    fun givenTextWasInsertedAndWithReceipts_whenUpdatingMessageBody_thenContentShouldHaveNewMessageBody() = runTest {
-        insertInitialData()
         receiptDAO.insertReceipts(OTHER_USER.id, CONVERSATION_ID, Clock.System.now(), ReceiptTypeEntity.READ, listOf(ORIGINAL_MESSAGE_ID))
 
         val newMessageBody = "newBody"
@@ -129,6 +107,8 @@ class MessageTextEditTest : BaseMessageTest() {
     @Test
     fun givenTextWasInsertedAndReacted_whenUpdatingContent_thenShouldClearReactions() = runTest {
         insertInitialData()
+        reactionDAO.insertReaction(ORIGINAL_MESSAGE_ID, CONVERSATION_ID, SELF_USER_ID, Instant.UNIX_FIRST_DATE, "💁‍♂️")
+        reactionDAO.insertReaction(ORIGINAL_MESSAGE_ID, CONVERSATION_ID, OTHER_USER_2.id, Instant.UNIX_FIRST_DATE, "🤌️")
 
         messageDAO.updateTextMessageContent(
             editInstant = Instant.DISTANT_FUTURE,
@@ -262,40 +242,7 @@ class MessageTextEditTest : BaseMessageTest() {
             .map { it[CONVERSATION_ID]!!.map { event -> event.type } }
             .first()
 
-        assertContains(unreadEvents, UnreadEventTypeEntity.MESSAGE)
-    }
-
-    @Test
-    fun givenTextWasInsertedAndIsNotRead_whenUpdatingContentWithSelfMention_thenUnreadEventShouldNotChange() = runTest {
-        // Given
-        val initMentions = listOf(
-            MessageEntity.Mention(0, 1, SELF_USER_ID),
-            MessageEntity.Mention(2, 3, OTHER_USER.id)
-        )
-
-        insertInitialDataWithMentions(
-            mentions = initMentions
-        )
-
-        // When
-        val mentions = listOf(MessageEntity.Mention(0, 1, OTHER_USER.id))
-        messageDAO.updateTextMessageContent(
-            editInstant = Instant.DISTANT_FUTURE,
-            conversationId = CONVERSATION_ID,
-            currentMessageId = ORIGINAL_MESSAGE_ID,
-            newTextContent = ORIGINAL_CONTENT.copy(
-                messageBody = "Howdy",
-                mentions = mentions
-            ),
-            newMessageId = NEW_MESSAGE_ID
-        )
-
-        // Then
-        val unreadEvents = messageDAO.observeUnreadEvents()
-            .first()[CONVERSATION_ID]
-
-        assertNotNull(unreadEvents)
-        assertEquals(1, unreadEvents.size)
+        assertEquals(listOf(UnreadEventTypeEntity.MESSAGE), unreadEvents)
     }
 
     private suspend fun insertInitialDataWithMentions(

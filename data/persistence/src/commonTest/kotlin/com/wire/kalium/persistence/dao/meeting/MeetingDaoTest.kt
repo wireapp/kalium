@@ -57,11 +57,19 @@ class MeetingDaoTest : BaseDatabaseTest() {
     @BeforeTest
     fun setUp() {
         deleteDatabase(SELF_USER_ID)
+        openDatabase()
+    }
+
+    private fun openDatabase() {
         databaseBuilder = createDatabase(SELF_USER_ID, encryptedDBSecret, enableWAL = true)
         meetingDao = databaseBuilder.meetingDao
         meetingsQueries = databaseBuilder.database.meetingsQueries
     }
 
+    private fun reopenDatabase() {
+        databaseBuilder.close()
+        openDatabase()
+    }
 
     @Test
     fun givenQualifiedConversations_whenSnapshottingThenDeleting_thenKeepOtherDomainsAndDeleteOccurrences() = runTest(dispatcher) {
@@ -96,10 +104,7 @@ class MeetingDaoTest : BaseDatabaseTest() {
 
         val edited = meeting.copy(invitedEmails = listOf("second@example.com"))
         meetingDao.upsertMeetings(listOf(edited), GenerationLimit.Window(edited.startTime, edited.endTime))
-        databaseBuilder.close()
-        databaseBuilder = createDatabase(SELF_USER_ID, encryptedDBSecret, enableWAL = true)
-        meetingDao = databaseBuilder.meetingDao
-        meetingsQueries = databaseBuilder.database.meetingsQueries
+        reopenDatabase()
         assertEquals(edited.invitedEmails, meetingDao.getMeeting(meeting.meetingId)?.invitedEmails)
 
         meetingDao.upsertMeetings(
@@ -127,10 +132,7 @@ class MeetingDaoTest : BaseDatabaseTest() {
         meetingDao.upsertMeetings(listOf(edited), window)
         val starts = listOf("2026-10-24T08:00:00Z", "2026-10-25T08:00:00Z", "2026-10-26T08:00:00Z").map(Instant::parse)
         assertContentEquals(starts, occurrencesFor(meeting).map { it.occurrence_start })
-        databaseBuilder.close()
-        databaseBuilder = createDatabase(SELF_USER_ID, encryptedDBSecret, enableWAL = true)
-        meetingDao = databaseBuilder.meetingDao
-        meetingsQueries = databaseBuilder.database.meetingsQueries
+        reopenDatabase()
         assertEquals(edited.copy(updatedAt = edited.createdAt), meetingDao.getMeeting(meeting.meetingId))
         assertContentEquals(starts, occurrencesFor(meeting).map { it.occurrence_start })
     }
@@ -168,10 +170,7 @@ class MeetingDaoTest : BaseDatabaseTest() {
             regenerated.map { it.occurrence_start },
         )
         assertEquals(series.copy(updatedAt = series.createdAt), meetingDao.getMeeting(series.meetingId))
-        databaseBuilder.close()
-        databaseBuilder = createDatabase(SELF_USER_ID, encryptedDBSecret, enableWAL = true)
-        meetingDao = databaseBuilder.meetingDao
-        meetingsQueries = databaseBuilder.database.meetingsQueries
+        reopenDatabase()
         assertEquals(regenerated, occurrencesFor(series))
         assertEquals(oneTimeOccurrences, occurrencesFor(oneTime))
     }
@@ -198,9 +197,7 @@ class MeetingDaoTest : BaseDatabaseTest() {
         val pagingSource = meetingDao.getPaginatedMeetingOccurrenceDetails(
             PagingConfig(pageSize = 3, prefetchDistance = 1), startingOffset = 0, from = Instant.parse("2026-10-24T08:30:00Z"),
         ).pagingSource
-        val first = assertIs<PagingSource.LoadResult.Page<Int, MeetingOccurrenceDetailsEntity>>(
-            pagingSource.load(PagingSource.LoadParams.Refresh(key = null, loadSize = 3, placeholdersEnabled = false)),
-        )
+        val first = pagingSource.loadFirstPage(3)
         assertContentEquals(
             listOf("2026-10-25T09:00:00Z", "2026-10-26T09:00:00Z", "2026-10-27T09:00:00Z").map(Instant::parse),
             first.data.map { it.occurrence.occurrenceStart },
@@ -329,8 +326,13 @@ class MeetingDaoTest : BaseDatabaseTest() {
 
     private suspend fun firstLocalPage(from: Instant): PagingSource.LoadResult.Page<Int, MeetingOccurrenceDetailsEntity> {
         val source = meetingDao.getPaginatedMeetingOccurrenceDetails(PagingConfig(pageSize = 3, prefetchDistance = 1), 0, from).pagingSource
-        return assertIs(source.load(PagingSource.LoadParams.Refresh(key = null, loadSize = 3, placeholdersEnabled = false)))
+        return source.loadFirstPage(3)
     }
+
+    private suspend fun PagingSource<Int, MeetingOccurrenceDetailsEntity>.loadFirstPage(
+        size: Int
+    ): PagingSource.LoadResult.Page<Int, MeetingOccurrenceDetailsEntity> =
+        assertIs(load(PagingSource.LoadParams.Refresh(key = null, loadSize = size, placeholdersEnabled = false)))
 
     @Test
     fun givenMeetingPasswordProtection_whenUpserted_thenPreservesTrueAndFalse() = runTest(dispatcher) {
@@ -423,9 +425,7 @@ class MeetingDaoTest : BaseDatabaseTest() {
         )
         insertMeetingDependencies(meeting)
         val source = meetingDao.getPaginatedMeetingOccurrenceDetails(PagingConfig(3), 0, now).pagingSource
-        val emptyPage = assertIs<PagingSource.LoadResult.Page<Int, MeetingOccurrenceDetailsEntity>>(
-            source.load(PagingSource.LoadParams.Refresh(null, 3, false))
-        )
+        val emptyPage = source.loadFirstPage(3)
         assertTrue(emptyPage.data.isEmpty())
         assertEquals(null, emptyPage.nextKey)
         assertTrue(!source.invalid)
@@ -917,9 +917,7 @@ class MeetingDaoTest : BaseDatabaseTest() {
         val source = meetingDao.getPaginatedMeetingOccurrenceDetails(
             PagingConfig(pageSize = 10), 0, meeting.startTime
         ).pagingSource
-        val page = assertIs<PagingSource.LoadResult.Page<Int, MeetingOccurrenceDetailsEntity>>(
-            source.load(PagingSource.LoadParams.Refresh(null, 10, false))
-        )
+        val page = source.loadFirstPage(10)
         val expected = MeetingParticipantEntity(meeting.conversationId, CREATOR_ID, "Alex", 3, null)
         val self = MeetingParticipantEntity(meeting.conversationId, SELF_USER_ID, "usertest", 1, null)
         assertEquals(listOf(expected, self), page.data.single().participants)
@@ -941,9 +939,7 @@ class MeetingDaoTest : BaseDatabaseTest() {
             val source = meetingDao.getPaginatedMeetingOccurrenceDetails(
                 PagingConfig(pageSize = 10), 0, meeting.startTime
             ).pagingSource
-            val page = assertIs<PagingSource.LoadResult.Page<Int, MeetingOccurrenceDetailsEntity>>(
-                source.load(PagingSource.LoadParams.Refresh(null, 10, false))
-            )
+            val page = source.loadFirstPage(10)
             val participants = page.data.single().participants
             assertEquals(setOf(CREATOR_ID, SELF_USER_ID), participants.map { it.userId }.toSet(), type.toString())
             assertTrue(participants.all { it.previewAssetId == null })
@@ -976,9 +972,7 @@ class MeetingDaoTest : BaseDatabaseTest() {
             MeetingParticipantEntity(meeting.conversationId, unnamedId, "", 7, null)
         )
         val source = meetingDao.getPaginatedMeetingOccurrenceDetails(PagingConfig(10), 0, meeting.startTime).pagingSource
-        val page = assertIs<PagingSource.LoadResult.Page<Int, MeetingOccurrenceDetailsEntity>>(
-            source.load(PagingSource.LoadParams.Refresh(null, 10, false))
-        )
+        val page = source.loadFirstPage(10)
         assertEquals(expected, page.data.single().participants)
         meetingDao.getMeetingOccurrenceDetailsFlow(occurrencesFor(meeting).single().occurrence_id).test {
             assertEquals(expected, awaitItem()?.participants)
@@ -989,9 +983,7 @@ class MeetingDaoTest : BaseDatabaseTest() {
             assertEquals(expected.drop(1), current?.participants)
             assertTrue(source.invalid)
             val refreshed = meetingDao.getPaginatedMeetingOccurrenceDetails(PagingConfig(10), 0, meeting.startTime).pagingSource
-            val refreshedPage = assertIs<PagingSource.LoadResult.Page<Int, MeetingOccurrenceDetailsEntity>>(
-                refreshed.load(PagingSource.LoadParams.Refresh(null, 10, false))
-            )
+            val refreshedPage = refreshed.loadFirstPage(10)
             assertEquals(current?.participants, refreshedPage.data.single().participants)
             refreshed.invalidate()
             databaseBuilder.memberDAO.deleteMemberByQualifiedID(unnamedId, meeting.conversationId)
@@ -1016,9 +1008,7 @@ class MeetingDaoTest : BaseDatabaseTest() {
         insertAvatarMeeting(second, ConversationEntity.Type.CHANNEL)
         databaseBuilder.memberDAO.deleteMemberByQualifiedID(CREATOR_ID, second.conversationId)
         val source = meetingDao.getPaginatedMeetingOccurrenceDetails(PagingConfig(1, prefetchDistance = 0), 0, first.startTime).pagingSource
-        val firstPage = assertIs<PagingSource.LoadResult.Page<Int, MeetingOccurrenceDetailsEntity>>(
-            source.load(PagingSource.LoadParams.Refresh(null, 1, false))
-        )
+        val firstPage = source.loadFirstPage(1)
         assertEquals(first.meetingId, firstPage.data.single().meeting.meetingId)
         assertEquals(listOf(CREATOR_ID, SELF_USER_ID), firstPage.data.single().participants.map { it.userId })
         val secondPage = assertIs<PagingSource.LoadResult.Page<Int, MeetingOccurrenceDetailsEntity>>(
@@ -1142,26 +1132,7 @@ class MeetingDaoTest : BaseDatabaseTest() {
         databaseBuilder.conversationDAO.insertConversation(newConversationEntity(meeting.conversationId))
     }
 
-    private suspend fun insertMeetingWithoutOccurrences(meeting: MeetingEntity) {
-        meetingsQueries.upsertMeeting(
-            meeting_id = meeting.meetingId,
-            conversation_id = meeting.conversationId,
-            creator_id = meeting.creatorId,
-            creation_date = meeting.createdAt,
-            last_edit_date = meeting.updatedAt,
-            title = meeting.title,
-            start_date = meeting.startTime,
-            end_date = meeting.endTime,
-            tzid = meeting.tzid,
-            recurrence_frequency = meeting.recurrence?.frequency,
-            recurrence_interval = meeting.recurrence?.interval,
-            recurrence_end_date = meeting.recurrence?.until,
-            type = meeting.type,
-            link = meeting.link,
-            has_password = meeting.hasPassword,
-            invited_emails = meeting.invitedEmails,
-        )
-    }
+    private suspend fun insertMeetingWithoutOccurrences(meeting: MeetingEntity) = meetingsQueries.upsertMeeting(meeting = meeting)
 
     private suspend fun isMeetingStored(meeting: MeetingEntity): Boolean =
         meetingsQueries.selectMeetingByIds(listOf(meeting.meetingId)).awaitAsList().isNotEmpty()

@@ -29,7 +29,6 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
@@ -51,46 +50,15 @@ class UserConfigDAOTest : BaseDatabaseTest() {
     }
 
     @Test
-    fun givenValidEnabledTeamSettingsSelfDeletingStatus_whenGettingItsValue_thenItShouldBeRetrievedCorrectly() = runTest {
-        val teamSettingsSelfDeletionStatusEntity = TeamSettingsSelfDeletionStatusEntity(
-            selfDeletionTimerEntity = SelfDeletionTimerEntity.Enabled,
-            isStatusChanged = false
-        )
-        userConfigDAO.setTeamSettingsSelfDeletionStatus(teamSettingsSelfDeletionStatusEntity)
-        userConfigDAO.getTeamSettingsSelfDeletionStatus().let {
-            assertIs<SelfDeletionTimerEntity.Enabled>(it?.selfDeletionTimerEntity)
-            assertEquals(teamSettingsSelfDeletionStatusEntity.selfDeletionTimerEntity, it?.selfDeletionTimerEntity)
-            assertFalse(it?.isStatusChanged!!)
-        }
-    }
-
-    @Test
-    fun givenValidEnforcedTeamSettingsSelfDeletingStatus_whenGettingItsValue_thenItShouldBeRetrievedCorrectly() = runTest {
-        val enforcedTimeout = 1000.seconds
-        val teamSettingsSelfDeletionStatusEntity = TeamSettingsSelfDeletionStatusEntity(
-            selfDeletionTimerEntity = SelfDeletionTimerEntity.Enforced(enforcedTimeout),
-            isStatusChanged = false
-        )
-        userConfigDAO.setTeamSettingsSelfDeletionStatus(teamSettingsSelfDeletionStatusEntity)
-        userConfigDAO.getTeamSettingsSelfDeletionStatus().let {
-            assertTrue(it?.selfDeletionTimerEntity is SelfDeletionTimerEntity.Enforced)
-            val retrievedDuration = it.selfDeletionTimerEntity.enforcedDuration
-            assertEquals(enforcedTimeout, retrievedDuration)
-            assertFalse(it.isStatusChanged!!)
-        }
-    }
-
-    @Test
-    fun givenValidDisabledTeamSettingsSelfDeletingStatus_whenObservingItsValue_thenItShouldBeRetrievedCorrectly() = runTest {
-        val teamSettingsSelfDeletionStatusEntity = TeamSettingsSelfDeletionStatusEntity(
-            selfDeletionTimerEntity = SelfDeletionTimerEntity.Disabled,
-            isStatusChanged = false
-        )
-        userConfigDAO.setTeamSettingsSelfDeletionStatus(teamSettingsSelfDeletionStatusEntity)
-
-        userConfigDAO.getTeamSettingsSelfDeletionStatus().also {
-            assertIs<SelfDeletionTimerEntity.Disabled>(it?.selfDeletionTimerEntity)
-            assertFalse(it?.isStatusChanged!!)
+    fun givenValidTeamSettingsSelfDeletingStatus_whenGettingItsValue_thenItShouldBeRetrievedCorrectly() = runTest {
+        listOf(
+            SelfDeletionTimerEntity.Enabled,
+            SelfDeletionTimerEntity.Enforced(1000.seconds),
+            SelfDeletionTimerEntity.Disabled,
+        ).forEach { timer ->
+            val status = TeamSettingsSelfDeletionStatusEntity(selfDeletionTimerEntity = timer, isStatusChanged = false)
+            userConfigDAO.setTeamSettingsSelfDeletionStatus(status)
+            assertEquals(status, userConfigDAO.getTeamSettingsSelfDeletionStatus())
         }
     }
 

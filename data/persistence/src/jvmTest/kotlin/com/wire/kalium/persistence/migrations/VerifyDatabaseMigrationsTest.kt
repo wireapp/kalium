@@ -18,7 +18,9 @@
 package com.wire.kalium.persistence.migrations
 
 import app.cash.sqldelight.SuspendingTransacterImpl
+import app.cash.sqldelight.async.coroutines.awaitCreate
 import app.cash.sqldelight.async.coroutines.awaitMigrate
+import app.cash.sqldelight.db.SqlSchema
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import com.wire.kalium.persistence.GlobalDatabase
 import com.wire.kalium.persistence.UserDatabase
@@ -35,58 +37,54 @@ class VerifyDatabaseMigrationsTest {
 
     @Test
     fun verifyUserDatabaseMigrations() = runTest {
-        // given
-        // clean up and prepare base schema for derivation
-        File("build/user-schema-dumps").deleteRecursively()
-        File("src/commonMain/db_user/schemas/2.db")
-            .copyTo(File(DatabaseSchemaSource.UserDatabaseDefaults.derivedSchemaDbPath), overwrite = true)
-
-        val (_, dumper) = Arrangement(DatabaseSchemaSource.UserDatabaseDefaults)
-            .withFreshDatabaseSchemaFromDefinitions()
-            .withDerivedUserDatabaseFromMigrations()
-            .arrange()
-
-        val (freshDbDumper, derivedDbDumper) = dumper
-        val freshDBSqlDump = freshDbDumper.dumpToJson()
-        val derivedDBSqlDump = derivedDbDumper.dumpToJson()
-
-        // when
-        val result = differenceOf(original = freshDBSqlDump.allComponents, updated = derivedDBSqlDump.allComponents)
-
-        // then
-        assertValidUserSchemaDump(freshDBSqlDump)
-        assertValidUserSchemaDump(derivedDBSqlDump)
-        assertEquals(
-            expected = true,
-            actual = result.operations.isEmpty(),
-            message = "Database schema migration is not up to date." +
-                    "Differences found:\n${result.operations.joinToString("\n")}"
-        )
+        verifyMigrations(name = "user", snapshotVersion = 2, UserDatabase.Schema, ::assertValidUserSchemaDump)
     }
 
     @Test
     fun verifyGlobalDatabaseMigrations() = runTest {
+        // Version 5 is the oldest checked-in global schema snapshot.
+        verifyMigrations(name = "global", snapshotVersion = 5, GlobalDatabase.Schema, ::assertValidGlobalSchemaDump)
+    }
+
+    private suspend fun verifyMigrations(
+        name: String,
+        snapshotVersion: Long,
+        schema: SqlSchema<*>,
+        assertValidSchemaDump: (SchemaDump) -> Unit
+    ) {
         // given
-        // clean up and prepare base schema for derivation
-        File("build/global-schema-dumps").deleteRecursively()
-        File("src/commonMain/db_global/schemas/5.db")
-            .copyTo(File(DatabaseSchemaSource.GlobalDatabaseDefaults.derivedSchemaDbPath), overwrite = true)
+        val outputDirectory = File("build/$name-schema-dumps")
+        outputDirectory.deleteRecursively()
+        outputDirectory.mkdirs()
 
-        val (_, dumper) = Arrangement(DatabaseSchemaSource.GlobalDatabaseDefaults)
-            .withFreshDatabaseSchemaFromDefinitions()
-            .withDerivedUserDatabaseFromMigrations()
-            .arrange()
+        val freshDbFile = outputDirectory.resolve("fresh-schema.db")
+        val freshDbDriver = foreignKeyEnforcingDriver(freshDbFile)
+        schema.awaitCreate(freshDbDriver)
+        freshDbDriver.close()
 
-        val (freshDbDumper, derivedDbDumper) = dumper
-        val freshDBSqlDump = freshDbDumper.dumpToJson()
-        val derivedDBSqlDump = derivedDbDumper.dumpToJson()
+        val derivedDbFile = outputDirectory.resolve("derived-schema.db")
+        File("src/commonMain/db_$name/schemas/$snapshotVersion.db").copyTo(derivedDbFile)
+        val derivedDbDriver = foreignKeyEnforcingDriver(derivedDbFile)
+        object : SuspendingTransacterImpl(derivedDbDriver) {}.transaction {
+            schema.awaitMigrate(derivedDbDriver, snapshotVersion, schema.version)
+        }
+        derivedDbDriver.close()
+
+        val freshDBSqlDump = SqliteSchemaDumper(
+            dbPath = freshDbFile.path,
+            outputPath = outputDirectory.resolve("database-schema-from-definitions.json").path
+        ).dumpToJson()
+        val derivedDBSqlDump = SqliteSchemaDumper(
+            dbPath = derivedDbFile.path,
+            outputPath = outputDirectory.resolve("database-schema-from-migrations.json").path
+        ).dumpToJson()
 
         // when
         val result = differenceOf(original = freshDBSqlDump.allComponents, updated = derivedDBSqlDump.allComponents)
 
         // then
-        assertValidGlobalSchemaDump(freshDBSqlDump)
-        assertValidGlobalSchemaDump(derivedDBSqlDump)
+        assertValidSchemaDump(freshDBSqlDump)
+        assertValidSchemaDump(derivedDBSqlDump)
         assertEquals(
             expected = true,
             actual = result.operations.isEmpty(),
@@ -114,87 +112,8 @@ class VerifyDatabaseMigrationsTest {
         assertEquals(true, schemaDump.triggers.isNotEmpty(), "Invalid schema dump: triggers are empty")
     }
 
-    private class Arrangement(private val databaseSchemaSource: DatabaseSchemaSource) {
-
-        suspend fun withFreshDatabaseSchemaFromDefinitions() = apply {
-            val dbFile = File(databaseSchemaSource.freshSchemaDbPath)
-            dbFile.parentFile.mkdirs()
-            val driver = foreignKeyEnforcingDriver(dbFile)
-
-            when (databaseSchemaSource) {
-                is DatabaseSchemaSource.UserDatabaseDefaults -> UserDatabase.Companion.Schema.create(driver).await()
-                is DatabaseSchemaSource.GlobalDatabaseDefaults -> GlobalDatabase.Companion.Schema.create(driver).await()
-            }
-            driver.close()
-            println("Fresh-schema DB created at: ${dbFile.absolutePath}")
-        }
-
-        suspend fun withDerivedUserDatabaseFromMigrations() = apply {
-            val dbFile = File(databaseSchemaSource.derivedSchemaDbPath)
-            dbFile.parentFile.mkdirs()
-            val driver = foreignKeyEnforcingDriver(dbFile)
-
-            when (databaseSchemaSource) {
-                is DatabaseSchemaSource.UserDatabaseDefaults ->
-                    object : SuspendingTransacterImpl(driver) {}.transaction {
-                        UserDatabase.Companion.Schema.awaitMigrate(
-                            driver,
-                            2,
-                            UserDatabase.Companion.Schema.version
-                        )
-                    }
-
-                is DatabaseSchemaSource.GlobalDatabaseDefaults ->
-                    object : SuspendingTransacterImpl(driver) {}.transaction {
-                        GlobalDatabase.Companion.Schema.awaitMigrate(
-                            driver,
-                            5, // Version 5 is the oldest checked-in global schema snapshot.
-                            GlobalDatabase.Companion.Schema.version
-                        )
-                    }
-            }
-            driver.close()
-            println("Derived-from-migrations DB created at: ${dbFile.absolutePath}")
-        }
-
-        fun arrange() = this to Pair(
-            SqliteSchemaDumper(
-                dbPath = databaseSchemaSource.freshSchemaDbPath,
-                outputPath = databaseSchemaSource.ddlFreshDumpJsonPath
-            ),
-            SqliteSchemaDumper(
-                dbPath = databaseSchemaSource.derivedSchemaDbPath,
-                outputPath = databaseSchemaSource.ddlDerivedDumpJsonPath
-            )
-        )
-
-        private fun foreignKeyEnforcingDriver(dbFile: File): JdbcSqliteDriver {
-            val config = SQLiteConfig().apply { enforceForeignKeys(true) }
-            return JdbcSqliteDriver(
-                "jdbc:sqlite:${dbFile.absolutePath}",
-                config.toProperties()
-            )
-        }
-    }
-
-    sealed class DatabaseSchemaSource(
-        open val freshSchemaDbPath: String,
-        open val derivedSchemaDbPath: String,
-        open val ddlFreshDumpJsonPath: String,
-        open val ddlDerivedDumpJsonPath: String
-    ) {
-        object UserDatabaseDefaults : DatabaseSchemaSource(
-            freshSchemaDbPath = "build/user-schema-dumps/fresh-schema.db",
-            derivedSchemaDbPath = "build/user-schema-dumps/derived-schema.db",
-            ddlFreshDumpJsonPath = "build/user-schema-dumps/database-schema-from-definitions.json",
-            ddlDerivedDumpJsonPath = "build/user-schema-dumps/database-schema-from-migrations.json"
-        )
-
-        object GlobalDatabaseDefaults : DatabaseSchemaSource(
-            freshSchemaDbPath = "build/global-schema-dumps/fresh-schema.db",
-            derivedSchemaDbPath = "build/global-schema-dumps/derived-schema.db",
-            ddlFreshDumpJsonPath = "build/global-schema-dumps/database-schema-from-definitions.json",
-            ddlDerivedDumpJsonPath = "build/global-schema-dumps/database-schema-from-migrations.json"
-        )
+    private fun foreignKeyEnforcingDriver(dbFile: File): JdbcSqliteDriver {
+        val config = SQLiteConfig().apply { enforceForeignKeys(true) }
+        return JdbcSqliteDriver("jdbc:sqlite:${dbFile.absolutePath}", config.toProperties())
     }
 }

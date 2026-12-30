@@ -89,30 +89,11 @@ class MessageAttachmentsDaoTest : BaseDatabaseTest() {
                 senderUserId = senderId,
                 content = MessageEntityContent.Multipart(
                     messageBody = "multipart",
-                    attachments = assetIds.mapIndexed { index, assetId -> attachment(assetId, index) }
+                    attachments = assetIds.mapIndexed { index, assetId -> newMessageAttachmentEntity(assetId, index) }
                 )
             )
         )
     }
-
-    private fun attachment(assetId: String, index: Int) = MessageAttachmentEntity(
-        assetId = assetId,
-        cellAsset = true,
-        mimeType = "image/png",
-        assetPath = null,
-        assetSize = 128,
-        localPath = "/tmp/$assetId",
-        previewUrl = null,
-        assetWidth = 64,
-        assetHeight = 64,
-        assetDuration = null,
-        assetTransferStatus = "SAVED_INTERNALLY",
-        contentUrl = null,
-        contentHash = null,
-        assetIndex = index,
-        contentExpiresAt = null,
-        isEditSupported = false,
-    )
 
     private companion object {
         val CONVERSATION_ID = ConversationIDEntity("conversation", "domain")

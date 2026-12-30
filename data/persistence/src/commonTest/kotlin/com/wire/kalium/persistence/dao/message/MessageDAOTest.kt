@@ -28,7 +28,7 @@ import com.wire.kalium.persistence.dao.asset.AssetEntity
 import com.wire.kalium.persistence.dao.asset.AssetTransferStatusEntity
 import com.wire.kalium.persistence.dao.conversation.ConversationDAO
 import com.wire.kalium.persistence.dao.conversation.ConversationEntity
-import com.wire.kalium.persistence.dao.message.attachment.MessageAttachmentEntity
+import com.wire.kalium.persistence.dao.message.attachment.newMessageAttachmentEntity
 import com.wire.kalium.persistence.dao.reaction.ReactionDAO
 import com.wire.kalium.persistence.dao.receipt.ReceiptDAO
 import com.wire.kalium.persistence.dao.receipt.ReceiptTypeEntity
@@ -264,18 +264,9 @@ class MessageDAOTest : BaseDatabaseTest() {
                     content = MessageEntityContent.Multipart(
                         messageBody = "multipart",
                         attachments = assetIds.mapIndexed { index, assetId ->
-                            MessageAttachmentEntity(
-                                assetId = assetId,
-                                cellAsset = true,
-                                mimeType = "image/png",
-                                assetPath = null,
-                                assetSize = 128,
-                                assetWidth = 64,
-                                assetHeight = 64,
-                                assetDuration = null,
-                                assetTransferStatus = "NOT_DOWNLOADED",
-                                assetIndex = index,
-                                isEditSupported = false
+                            newMessageAttachmentEntity(assetId, index).copy(
+                                localPath = null,
+                                assetTransferStatus = "NOT_DOWNLOADED"
                             )
                         }
                     )
@@ -664,51 +655,39 @@ class MessageDAOTest : BaseDatabaseTest() {
     }
 
     @Test
-    fun givenUnreadMessageAssetContentType_WhenGettingUnreadMessageCount_ThenCounterShouldContainAssetContentType() = runTest {
-        // given
-        val conversationId = QualifiedIDEntity("1", "someDomain")
-        val messageId = "assetMessage"
-        conversationDAO.insertConversation(
-            newConversationEntity(
-                id = conversationId,
-                lastReadDate = Instant.parse("2000-01-01T12:00:00.000Z"),
-            )
-        )
-
+    fun givenUnreadMessage_WhenGettingUnreadEvents_ThenEventTypeShouldMatchTheMessageContent() = runTest {
         userDAO.upsertUser(userEntity1)
+        val date = Instant.parse("2000-01-01T13:00:00.000Z")
+        val assetConversationId = QualifiedIDEntity("asset", "someDomain")
+        val missedCallConversationId = QualifiedIDEntity("missedCall", "someDomain")
+        val textConversationId = QualifiedIDEntity("text", "someDomain")
+        val videoContent = imageContent().copy(assetMimeType = "MP4", assetDurationMs = 10, assetNormalizedLoudness = byteArrayOf(1))
 
-        messageDAO.insertOrIgnoreMessages(
-            listOf(
-                newRegularMessageEntity(
-                    id = messageId,
-                    date = Instant.parse("2000-01-01T13:00:00.000Z"),
-                    conversationId = conversationId,
-                    senderUserId = userEntity1.id,
-                    content = MessageEntityContent.Asset(
-                        1000,
-                        assetName = "test name",
-                        assetMimeType = "MP4",
-                        assetOtrKey = byteArrayOf(1),
-                        assetSha256Key = byteArrayOf(1),
-                        assetId = "assetId",
-                        assetToken = "",
-                        assetDomain = "domain",
-                        assetEncryptionAlgorithm = "",
-                        assetWidth = 111,
-                        assetHeight = 111,
-                        assetDurationMs = 10,
-                        assetNormalizedLoudness = byteArrayOf(1),
-                    )
-                )
+        listOf<Pair<MessageEntity, UnreadEventTypeEntity>>(
+            assetMessage("assetMessage", assetConversationId, videoContent) to UnreadEventTypeEntity.MESSAGE,
+            newSystemMessageEntity(
+                id = "missedCall",
+                date = date,
+                conversationId = missedCallConversationId,
+                senderUserId = userEntity1.id,
+                content = MessageEntityContent.MissedCall
+            ) to UnreadEventTypeEntity.MISSED_CALL,
+            newRegularMessageEntity(
+                id = "textMessage",
+                date = date,
+                conversationId = textConversationId,
+                senderUserId = userEntity1.id,
+                content = MessageEntityContent.Text("text")
+            ) to UnreadEventTypeEntity.MESSAGE
+        ).forEach { (message, expectedType) ->
+            conversationDAO.insertConversation(
+                newConversationEntity(id = message.conversationId, lastReadDate = Instant.parse("2000-01-01T12:00:00.000Z"))
             )
-        )
+            messageDAO.insertOrIgnoreMessages(listOf(message))
 
-        // when
-        val messageTypes = messageDAO.observeUnreadEvents()
-            .map { it[conversationId]!!.map { event -> event.type } }
-            .first()
-        // then
-        assertContains(messageTypes, UnreadEventTypeEntity.MESSAGE)
+            val eventTypes = messageDAO.observeUnreadEvents().first().getValue(message.conversationId).map { it.type }
+            assertContains(eventTypes, expectedType, message.id)
+        }
     }
 
     @Test
@@ -728,86 +707,17 @@ class MessageDAOTest : BaseDatabaseTest() {
         messageDAO.insertOrIgnoreMessages(
             listOf(
                 // only valid asset
-                newRegularMessageEntity(
-                    id = messageId,
-                    date = Instant.parse("2000-01-01T13:00:00.000Z"),
-                    conversationId = conversationId,
-                    senderUserId = userEntity1.id,
-                    content = MessageEntityContent.Asset(
-                        1000,
-                        assetName = "test name",
-                        assetMimeType = mimeType,
-                        assetOtrKey = byteArrayOf(1),
-                        assetSha256Key = byteArrayOf(1),
-                        assetId = assetId,
-                        assetToken = "",
-                        assetDomain = domain,
-                        assetEncryptionAlgorithm = "",
-                        assetWidth = 111,
-                        assetHeight = 111,
-                    )
-                ),
+                assetMessage(messageId, conversationId),
                 // asset with different mime type
-                newRegularMessageEntity(
-                    id = messageId + "1",
-                    date = Instant.parse("2000-01-01T13:00:00.000Z"),
-                    conversationId = conversationId,
-                    senderUserId = userEntity1.id,
-                    content = MessageEntityContent.Asset(
-                        1000,
-                        assetName = "test name",
-                        assetMimeType = "image/jpeg",
-                        assetOtrKey = byteArrayOf(1),
-                        assetSha256Key = byteArrayOf(1),
-                        assetId = assetId,
-                        assetToken = "",
-                        assetDomain = domain,
-                        assetEncryptionAlgorithm = "",
-                        assetWidth = 111,
-                        assetHeight = 111,
-                    )
-                ),
+                assetMessage(messageId + "1", conversationId, imageContent().copy(assetMimeType = "image/jpeg")),
                 // ephemeral message asset
-                newRegularMessageEntity(
-                    id = messageId + "2",
-                    date = Instant.parse("2000-01-01T13:00:00.000Z"),
-                    conversationId = conversationId,
-                    senderUserId = userEntity1.id,
-                    expireAfterMs = 2000,
-                    content = MessageEntityContent.Asset(
-                        1000,
-                        assetName = "test name",
-                        assetMimeType = "image/png",
-                        assetOtrKey = byteArrayOf(1),
-                        assetSha256Key = byteArrayOf(1),
-                        assetId = assetId,
-                        assetToken = "",
-                        assetDomain = domain,
-                        assetEncryptionAlgorithm = "",
-                        assetWidth = 111,
-                        assetHeight = 111,
-                    )
-                ),
+                assetMessage(messageId + "2", conversationId, expireAfterMs = 2000),
                 // asset with null or 0 width/height
-                newRegularMessageEntity(
-                    id = messageId + "3",
-                    date = Instant.parse("2000-01-01T13:00:00.000Z"),
-                    conversationId = conversationId,
-                    senderUserId = userEntity1.id,
-                    expireAfterMs = 2000,
-                    content = MessageEntityContent.Asset(
-                        1000,
-                        assetName = "test name",
-                        assetMimeType = "image/png",
-                        assetOtrKey = byteArrayOf(1),
-                        assetSha256Key = byteArrayOf(1),
-                        assetId = assetId,
-                        assetToken = "",
-                        assetDomain = domain,
-                        assetEncryptionAlgorithm = "",
-                        assetWidth = null,
-                        assetHeight = 0,
-                    )
+                assetMessage(
+                    messageId + "3",
+                    conversationId,
+                    imageContent().copy(assetWidth = null, assetHeight = 0),
+                    expireAfterMs = 2000
                 ),
             )
         )
@@ -828,40 +738,6 @@ class MessageDAOTest : BaseDatabaseTest() {
         // then
         assertEquals(1, assetMessages.size)
         assertEquals(assetId, assetMessages.first().assetId)
-    }
-
-    @Test
-    fun givenUnreadMessageMissedCallContentType_WhenGettingUnreadMessageCount_ThenCounterShouldContainMissedCallContentType() = runTest {
-        // given
-        val conversationId = QualifiedIDEntity("1", "someDomain")
-        val messageId = "missedCall"
-        conversationDAO.insertConversation(
-            newConversationEntity(
-                id = conversationId,
-                lastReadDate = Instant.parse("2000-01-01T12:00:00.000Z"),
-            )
-        )
-
-        userDAO.upsertUser(userEntity1)
-
-        messageDAO.insertOrIgnoreMessages(
-            listOf(
-                newSystemMessageEntity(
-                    id = messageId,
-                    date = Instant.parse("2000-01-01T13:00:00.000Z"),
-                    conversationId = conversationId,
-                    senderUserId = userEntity1.id,
-                    content = MessageEntityContent.MissedCall
-                )
-            )
-        )
-
-        // when
-        val messageTypes = messageDAO.observeUnreadEvents()
-            .map { it[conversationId]!!.map { event -> event.type } }
-            .first()
-        // then
-        assertContains(messageTypes, UnreadEventTypeEntity.MISSED_CALL)
     }
 
     @Test
@@ -949,40 +825,6 @@ class MessageDAOTest : BaseDatabaseTest() {
             .first()
         // then
         assertEquals(unreadMessagesCount, messageTypes.size)
-    }
-
-    @Test
-    fun givenUnreadMessageTextContentType_WhenGettingUnreadMessageCount_ThenCounterShouldContainTextContentType() = runTest {
-        // given
-        val conversationId = QualifiedIDEntity("1", "someDomain")
-        val messageId = "textMessage"
-        conversationDAO.insertConversation(
-            newConversationEntity(
-                id = conversationId,
-                lastReadDate = Instant.parse("2000-01-01T12:00:00.000Z"),
-            )
-        )
-
-        userDAO.upsertUser(userEntity1)
-
-        messageDAO.insertOrIgnoreMessages(
-            listOf(
-                newRegularMessageEntity(
-                    id = messageId,
-                    date = Instant.parse("2000-01-01T13:00:00.000Z"),
-                    conversationId = conversationId,
-                    senderUserId = userEntity1.id,
-                    content = MessageEntityContent.Text("text")
-                )
-            )
-        )
-
-        // when
-        val messageTypes = messageDAO.observeUnreadEvents()
-            .map { it[conversationId]!!.map { event -> event.type } }
-            .first()
-        // then
-        assertContains(messageTypes, UnreadEventTypeEntity.MESSAGE)
     }
 
     @Test
@@ -1264,180 +1106,85 @@ class MessageDAOTest : BaseDatabaseTest() {
 
     @Test
     fun givenAPreviewGenericAssetMessageInDB_WhenReceivingAValidUpdateAssetMessage_ThenTheKeysAndVisibilityShouldBeCorrect() = runTest {
-        // given
-        val conversationId = QualifiedIDEntity("1", "someDomain")
-        val messageId = "assetMessageId"
-        val senderClientId = "someClient"
-        val dummyOtrKey = byteArrayOf(1, 2, 3, 4, 5)
-        val dummySha256Key = byteArrayOf(10, 9, 8, 7, 6)
-        val previewAssetMessage = newRegularMessageEntity(
-            id = messageId,
-            date = Instant.parse("2000-01-01T13:00:00.000Z"),
-            conversationId = conversationId,
-            senderUserId = userEntity1.id,
-            senderClientId = senderClientId,
-            visibility = MessageEntity.Visibility.HIDDEN,
-            content = MessageEntityContent.Asset(
-                assetSizeInBytes = 1000,
-                assetName = "some-asset.zip",
-                assetMimeType = "application/zip",
-                assetOtrKey = byteArrayOf(),
-                assetSha256Key = byteArrayOf(),
-                assetId = "some-asset-id",
-                assetEncryptionAlgorithm = "AES/GCM"
-            )
-        )
-        val finalAssetMessage = newRegularMessageEntity(
-            id = messageId,
-            date = Instant.parse("2000-01-01T13:00:05.000Z"),
-            conversationId = conversationId,
-            senderUserId = userEntity1.id,
-            senderClientId = senderClientId,
-            visibility = MessageEntity.Visibility.VISIBLE,
-            content = MessageEntityContent.Asset(
-                assetSizeInBytes = 0,
-                assetMimeType = "*/*",
-                assetOtrKey = dummyOtrKey,
-                assetSha256Key = dummySha256Key,
-                assetId = "some-asset-id",
-                assetEncryptionAlgorithm = "AES/GCM"
-            )
-        )
-        conversationDAO.insertConversation(
-            newConversationEntity(
-                id = conversationId,
-                lastReadDate = Instant.parse("2000-01-01T12:00:00.000Z")
-            )
-        )
-        userDAO.upsertUser(userEntity1)
-        messageDAO.insertOrIgnoreMessages(listOf(previewAssetMessage))
+        val otrKey = byteArrayOf(1, 2, 3, 4, 5)
+        val sha256Key = byteArrayOf(10, 9, 8, 7, 6)
 
-        // when
-        messageDAO.insertOrIgnoreMessages(listOf(finalAssetMessage))
+        val updatedMessage = insertPreviewThenFinalAssetMessage(otrKey, sha256Key)
 
-        // then
-        val updatedMessage = messageDAO.getMessageById(messageId, conversationId)
-        assertTrue((updatedMessage?.content as MessageEntityContent.Asset).assetOtrKey.contentEquals(dummyOtrKey))
-        assertTrue((updatedMessage.content as MessageEntityContent.Asset).assetSha256Key.contentEquals(dummySha256Key))
-        assertTrue((updatedMessage.visibility == MessageEntity.Visibility.VISIBLE))
+        val content = assertIs<MessageEntityContent.Asset>(updatedMessage?.content)
+        assertContentEquals(otrKey, content.assetOtrKey)
+        assertContentEquals(sha256Key, content.assetSha256Key)
+        assertEquals(MessageEntity.Visibility.VISIBLE, updatedMessage?.visibility)
     }
 
     @Test
     fun givenAPreviewGenericAssetMessageInDB_WhenReceivingAnAssetUpdateWithWrongKey_ThenTheMessageVisibilityShouldBeHidden() = runTest {
-        // given
-        val conversationId = QualifiedIDEntity("1", "someDomain")
-        val messageId = "assetMessageId"
-        val senderClientId = "someClient"
-        val invalidOtrKey = byteArrayOf()
-        val dummySha256Key = byteArrayOf(10, 9, 8, 7, 6)
-        val previewAssetMessage = newRegularMessageEntity(
-            id = messageId,
-            date = Instant.parse("2000-01-01T13:00:00.000Z"),
-            conversationId = conversationId,
-            senderUserId = userEntity1.id,
-            senderClientId = senderClientId,
-            visibility = MessageEntity.Visibility.HIDDEN,
-            content = MessageEntityContent.Asset(
-                assetSizeInBytes = 1000,
-                assetName = "some-asset.zip",
-                assetMimeType = "application/zip",
-                assetOtrKey = byteArrayOf(),
-                assetSha256Key = byteArrayOf(),
-                assetId = "some-asset-id",
-                assetEncryptionAlgorithm = "AES/GCM"
-            )
-        )
-        val finalAssetMessage = newRegularMessageEntity(
-            id = messageId,
-            date = Instant.parse("2000-01-01T13:00:05.000Z"),
-            conversationId = conversationId,
-            senderUserId = userEntity1.id,
-            senderClientId = senderClientId,
-            visibility = MessageEntity.Visibility.VISIBLE,
-            content = MessageEntityContent.Asset(
-                assetSizeInBytes = 0,
-                assetMimeType = "*/*",
-                assetOtrKey = invalidOtrKey,
-                assetSha256Key = dummySha256Key,
-                assetId = "some-asset-id",
-                assetEncryptionAlgorithm = "AES/GCM"
-            )
-        )
-        conversationDAO.insertConversation(
-            newConversationEntity(
-                id = conversationId,
-                lastReadDate = Instant.parse("2000-01-01T12:00:00.000Z")
-            )
-        )
-        userDAO.upsertUser(userEntity1)
-        messageDAO.insertOrIgnoreMessages(listOf(previewAssetMessage))
+        val updatedMessage = insertPreviewThenFinalAssetMessage(otrKey = byteArrayOf())
 
-        // when
-        messageDAO.insertOrIgnoreMessages(listOf(finalAssetMessage))
-
-        // then
-        val updatedMessage = messageDAO.getMessageById(messageId, conversationId)
-        assertTrue((updatedMessage?.visibility == MessageEntity.Visibility.HIDDEN))
+        assertEquals(MessageEntity.Visibility.HIDDEN, updatedMessage?.visibility)
     }
 
     @Test
     fun givenAPreviewGenericAssetMessageInDB_WhenReceivingAnAssetUpdateFromDifferentSender_ThenTheMessageVisibilityShouldBeHidden() =
         runTest {
-            // given
-            val conversationId = QualifiedIDEntity("1", "someDomain")
-            val messageId = "assetMessageId"
-            val senderClientId = "someClient"
-            val dummyOtrKey = byteArrayOf(1, 2, 3)
-            val dummySha256Key = byteArrayOf(10, 9, 8, 7, 6)
-            val previewAssetMessage = newRegularMessageEntity(
-                id = messageId,
-                date = Instant.parse("2000-01-01T13:00:00.000Z"),
-                conversationId = conversationId,
-                senderUserId = userEntity1.id,
-                senderClientId = senderClientId,
-                visibility = MessageEntity.Visibility.HIDDEN,
-                content = MessageEntityContent.Asset(
-                    assetSizeInBytes = 1000,
-                    assetName = "some-asset.zip",
-                    assetMimeType = "application/zip",
-                    assetOtrKey = byteArrayOf(),
-                    assetSha256Key = byteArrayOf(),
-                    assetId = "some-asset-id",
-                    assetEncryptionAlgorithm = "AES/GCM"
-                )
+            val updatedMessage = insertPreviewThenFinalAssetMessage(
+                otrKey = byteArrayOf(1, 2, 3),
+                finalSenderUserId = userEntity2.id,
+                finalSenderClientId = "impostorSenderClientId"
             )
-            val finalAssetMessage = newRegularMessageEntity(
-                id = messageId,
-                date = Instant.parse("2000-01-01T13:00:05.000Z"),
-                conversationId = conversationId,
-                senderUserId = userEntity2.id,
-                senderClientId = "impostorSenderClientId",
-                visibility = MessageEntity.Visibility.VISIBLE,
-                content = MessageEntityContent.Asset(
-                    assetSizeInBytes = 0,
-                    assetMimeType = "*/*",
-                    assetOtrKey = dummyOtrKey,
-                    assetSha256Key = dummySha256Key,
-                    assetId = "some-asset-id",
-                    assetEncryptionAlgorithm = "AES/GCM"
-                )
-            )
-            conversationDAO.insertConversation(
-                newConversationEntity(
-                    id = conversationId,
-                    lastReadDate = Instant.parse("2000-01-01T12:00:00.000Z")
-                )
-            )
-            userDAO.upsertUser(userEntity1)
-            messageDAO.insertOrIgnoreMessages(listOf(previewAssetMessage))
 
-            // when
-            messageDAO.insertOrIgnoreMessages(listOf(finalAssetMessage))
-
-            // then
-            val updatedMessage = messageDAO.getMessageById(messageId, conversationId)
-            assertTrue((updatedMessage?.visibility == MessageEntity.Visibility.HIDDEN))
+            assertEquals(MessageEntity.Visibility.HIDDEN, updatedMessage?.visibility)
         }
+
+    private suspend fun insertPreviewThenFinalAssetMessage(
+        otrKey: ByteArray,
+        sha256Key: ByteArray = byteArrayOf(10, 9, 8, 7, 6),
+        finalSenderUserId: UserIDEntity = userEntity1.id,
+        finalSenderClientId: String = "someClient"
+    ): MessageEntity? {
+        val conversationId = QualifiedIDEntity("1", "someDomain")
+        val previewAssetMessage = newRegularMessageEntity(
+            id = "assetMessageId",
+            date = Instant.parse("2000-01-01T13:00:00.000Z"),
+            conversationId = conversationId,
+            senderUserId = userEntity1.id,
+            senderClientId = "someClient",
+            visibility = MessageEntity.Visibility.HIDDEN,
+            content = MessageEntityContent.Asset(
+                assetSizeInBytes = 1000,
+                assetName = "some-asset.zip",
+                assetMimeType = "application/zip",
+                assetOtrKey = byteArrayOf(),
+                assetSha256Key = byteArrayOf(),
+                assetId = "some-asset-id",
+                assetEncryptionAlgorithm = "AES/GCM"
+            )
+        )
+        val finalAssetMessage = previewAssetMessage.copy(
+            date = Instant.parse("2000-01-01T13:00:05.000Z"),
+            senderUserId = finalSenderUserId,
+            senderClientId = finalSenderClientId,
+            visibility = MessageEntity.Visibility.VISIBLE,
+            content = MessageEntityContent.Asset(
+                assetSizeInBytes = 0,
+                assetMimeType = "*/*",
+                assetOtrKey = otrKey,
+                assetSha256Key = sha256Key,
+                assetId = "some-asset-id",
+                assetEncryptionAlgorithm = "AES/GCM"
+            )
+        )
+        conversationDAO.insertConversation(
+            newConversationEntity(
+                id = conversationId,
+                lastReadDate = Instant.parse("2000-01-01T12:00:00.000Z")
+            )
+        )
+        userDAO.upsertUser(userEntity1)
+        messageDAO.insertOrIgnoreMessages(listOf(previewAssetMessage))
+        messageDAO.insertOrIgnoreMessages(listOf(finalAssetMessage))
+        return messageDAO.getMessageById(previewAssetMessage.id, conversationId)
+    }
 
     @Suppress("LongMethod")
     @Test
@@ -1981,90 +1728,23 @@ class MessageDAOTest : BaseDatabaseTest() {
 
     @Test
     fun givenExistingMessagesAtSource_whenMovingMessages_thenMessagesAreAccessibleAtDestination() = runTest {
-        // given
-        val source = conversationEntity1
-        val destination = conversationEntity2
-        userDAO.upsertUsers(listOf(userEntity1, userEntity2))
-        conversationDAO.insertConversation(source)
-        conversationDAO.insertConversation(destination)
-
-        val allMessages = listOf(
-            newRegularMessageEntity(
-                id = "1",
-                senderUserId = userEntity1.id,
-                conversationId = source.id,
-                content = MessageEntityContent.Text(messageBody = "Message 1")
-            ),
-            newRegularMessageEntity(
-                id = "2",
-                senderUserId = userEntity1.id,
-                conversationId = source.id,
-                content = MessageEntityContent.Text(messageBody = "Message 2")
-            )
-        )
-        messageDAO.insertOrIgnoreMessages(allMessages)
-
-        // when
-        messageDAO.moveMessages(source.id, destination.id)
-
-        // then
-        val retrievedMessages = messageDAO.getMessagesByConversationAndVisibility(
-            destination.id,
-            10,
-            0,
-            listOf(MessageEntity.Visibility.VISIBLE)
-        ).first()
-
-        assertEquals(
-            allMessages.map { it.content }.toSet(),
-            retrievedMessages.map { it.content }.toSet()
-        )
+        verifyMessagesAreAccessibleAtDestinationAfterMoving(conversationEntity1, conversationEntity1)
     }
 
     @Test
     fun givenExistingMessagesAtSourceAndDestination_whenMovingMessages_thenMessagesAreAccessibleAtDestination() = runTest {
-        // given
-        val source = conversationEntity1
-        val destination = conversationEntity2
-        userDAO.upsertUsers(listOf(userEntity1, userEntity2))
-        conversationDAO.insertConversation(source)
-        conversationDAO.insertConversation(destination)
-
-        val allMessages = listOf(
-            newRegularMessageEntity(
-                id = "1",
-                senderUserId = userEntity1.id,
-                conversationId = source.id,
-                content = MessageEntityContent.Text(messageBody = "Message 1")
-            ),
-            newRegularMessageEntity(
-                id = "2",
-                senderUserId = userEntity1.id,
-                conversationId = destination.id,
-                content = MessageEntityContent.Text(messageBody = "Message 2")
-            )
-        )
-        messageDAO.insertOrIgnoreMessages(allMessages)
-
-        // when
-        messageDAO.moveMessages(source.id, destination.id)
-
-        // then
-        val retrievedMessages = messageDAO.getMessagesByConversationAndVisibility(
-            destination.id,
-            10,
-            0,
-            listOf(MessageEntity.Visibility.VISIBLE)
-        ).first()
-
-        assertEquals(
-            allMessages.map { it.content }.toSet(),
-            retrievedMessages.map { it.content }.toSet()
-        )
+        verifyMessagesAreAccessibleAtDestinationAfterMoving(conversationEntity1, conversationEntity2)
     }
 
     @Test
     fun givenNoExistingMessagesAtSource_whenMovingMessages_thenExistingMessagesAreAccessibleAtDestination() = runTest {
+        verifyMessagesAreAccessibleAtDestinationAfterMoving(conversationEntity2, conversationEntity2)
+    }
+
+    private suspend fun verifyMessagesAreAccessibleAtDestinationAfterMoving(
+        firstMessageConversation: ConversationEntity,
+        secondMessageConversation: ConversationEntity
+    ) {
         // given
         val source = conversationEntity1
         val destination = conversationEntity2
@@ -2076,13 +1756,13 @@ class MessageDAOTest : BaseDatabaseTest() {
             newRegularMessageEntity(
                 id = "1",
                 senderUserId = userEntity1.id,
-                conversationId = destination.id,
+                conversationId = firstMessageConversation.id,
                 content = MessageEntityContent.Text(messageBody = "Message 1")
             ),
             newRegularMessageEntity(
                 id = "2",
                 senderUserId = userEntity1.id,
-                conversationId = destination.id,
+                conversationId = secondMessageConversation.id,
                 content = MessageEntityContent.Text(messageBody = "Message 2")
             )
         )
@@ -2334,7 +2014,7 @@ class MessageDAOTest : BaseDatabaseTest() {
     }
 
     @Test
-    fun givenMessagesAreInserted_whenGettingAlreadyEndedEphemeraMessages_thenOnlyRelevantMessagesAreReturned() = runTest {
+    fun givenMessagesAreInserted_whenGettingEndedAndPendingEphemeralMessages_thenOnlyRelevantMessagesAreReturned() = runTest {
         insertInitialData()
         val alreadyEndedEphemeralMessage = newRegularMessageEntity(
             "1",
@@ -2370,10 +2050,10 @@ class MessageDAOTest : BaseDatabaseTest() {
             selfDeletionEndDate = null,
             expireAfterMs = 1.seconds.inWholeSeconds
         )
-        val expectedMessages = listOf(pendingEphemeralMessage)
-        val allMessages = expectedMessages + listOf(alreadyEndedEphemeralMessage, nonEphemeralMessage, notYetStartedEphemeralMessage)
 
-        messageDAO.insertOrIgnoreMessages(allMessages)
+        messageDAO.insertOrIgnoreMessages(
+            listOf(pendingEphemeralMessage, alreadyEndedEphemeralMessage, nonEphemeralMessage, notYetStartedEphemeralMessage)
+        )
 
         messageDAO.updateSelfDeletionEndDate(
             conversationId = conversationEntity1.id,
@@ -2381,114 +2061,17 @@ class MessageDAOTest : BaseDatabaseTest() {
             selfDeletionEndDate = Instant.DISTANT_PAST.plus(1.seconds)
         )
 
-        val result = messageDAO.getAllAlreadyEndedEphemeralMessages()
-
-        assertEquals(result.size, 1)
-        assertEquals(result.first().id, alreadyEndedEphemeralMessage.id)
-    }
-
-    @Test
-    fun givenMessagesAreInserted_whenGettingPendingEphemeraMessages_thenOnlyRelevantMessagesAreReturned() = runTest {
-        insertInitialData()
-        val alreadyEndedEphemeralMessage = newRegularMessageEntity(
-            "1",
-            conversationId = conversationEntity1.id,
-            senderUserId = userEntity1.id,
-            status = MessageEntity.Status.SENT,
-            senderName = userEntity1.name!!,
-            selfDeletionEndDate = Instant.DISTANT_PAST,
-            expireAfterMs = 1.seconds.inWholeSeconds
-        )
-        val pendingEphemeralMessage = newRegularMessageEntity(
-            "2",
-            conversationId = conversationEntity1.id,
-            senderUserId = userEntity1.id,
-            status = MessageEntity.Status.SENT,
-            senderName = userEntity1.name,
-            selfDeletionEndDate = Instant.DISTANT_FUTURE,
-            expireAfterMs = 1.seconds.inWholeSeconds
-        )
-        val nonEphemeralMessage = newRegularMessageEntity(
-            "3",
-            conversationId = conversationEntity1.id,
-            senderUserId = userEntity1.id,
-            status = MessageEntity.Status.SENT,
-            senderName = userEntity1.name,
-        )
-        val expectedMessages = listOf(pendingEphemeralMessage)
-        val allMessages = expectedMessages + listOf(alreadyEndedEphemeralMessage, nonEphemeralMessage)
-
-        messageDAO.insertOrIgnoreMessages(allMessages)
-
-        messageDAO.updateSelfDeletionEndDate(
-            conversationId = conversationEntity1.id,
-            messageId = "1",
-            selfDeletionEndDate = Instant.DISTANT_PAST.plus(1.seconds)
-        )
-
-        val result = messageDAO.getAllPendingEphemeralMessages()
-
-        assertEquals(result.size, 1)
-        assertEquals(result.first().id, pendingEphemeralMessage.id)
+        assertEquals(listOf(alreadyEndedEphemeralMessage.id), messageDAO.getAllAlreadyEndedEphemeralMessages().map { it.id })
+        assertEquals(listOf(pendingEphemeralMessage.id), messageDAO.getAllPendingEphemeralMessages().map { it.id })
     }
 
     @Test
     fun givenAssetTransferStatusInProgress_whenResettingAssetTransferStatus_thenTransferStatusesAreRemoved() = runTest {
         // given
-        val source = conversationEntity1
-        val destination = conversationEntity2
-        userDAO.upsertUsers(listOf(userEntity1, userEntity2))
-        conversationDAO.insertConversation(source)
-        conversationDAO.insertConversation(destination)
-        val messageId = "messageid"
-        val message2Id = "messageid2"
-        val messages = listOf(
-            newRegularMessageEntity(
-                id = messageId,
-                date = Instant.parse("2000-01-01T13:00:00.000Z"),
-                conversationId = conversationEntity1.id,
-                senderUserId = userEntity1.id,
-                expireAfterMs = 2000,
-                content = MessageEntityContent.Asset(
-                    1000,
-                    assetName = "test name",
-                    assetMimeType = "image/png",
-                    assetOtrKey = byteArrayOf(1),
-                    assetSha256Key = byteArrayOf(1),
-                    assetId = "assetId",
-                    assetToken = "",
-                    assetDomain = "",
-                    assetEncryptionAlgorithm = "",
-                    assetWidth = 20,
-                    assetHeight = 20,
-                )
-            ),
-            newRegularMessageEntity(
-                id = message2Id,
-                date = Instant.parse("2000-01-01T13:00:00.000Z"),
-                conversationId = conversationEntity1.id,
-                senderUserId = userEntity1.id,
-                expireAfterMs = 2000,
-                content = MessageEntityContent.Asset(
-                    1000,
-                    assetName = "test name2",
-                    assetMimeType = "image/png",
-                    assetOtrKey = byteArrayOf(1),
-                    assetSha256Key = byteArrayOf(1),
-                    assetId = "assetId2",
-                    assetToken = "",
-                    assetDomain = "",
-                    assetEncryptionAlgorithm = "",
-                    assetWidth = 20,
-                    assetHeight = 20,
-                )
-            )
-        )
+        val (message1, message2) = insertTwoAssetMessages()
 
-        messageDAO.insertOrIgnoreMessages(messages)
-
-        messageDAO.updateAssetTransferStatus(AssetTransferStatusEntity.DOWNLOAD_IN_PROGRESS, messageId, conversationEntity1.id)
-        messageDAO.updateAssetTransferStatus(AssetTransferStatusEntity.UPLOAD_IN_PROGRESS, message2Id, conversationEntity1.id)
+        messageDAO.updateAssetTransferStatus(AssetTransferStatusEntity.DOWNLOAD_IN_PROGRESS, message1.id, conversationEntity1.id)
+        messageDAO.updateAssetTransferStatus(AssetTransferStatusEntity.UPLOAD_IN_PROGRESS, message2.id, conversationEntity1.id)
 
         // when
         messageDAO.resetAssetTransferStatus()
@@ -2502,66 +2085,16 @@ class MessageDAOTest : BaseDatabaseTest() {
     @Test
     fun givenEmptyAssetTransferStatus_whenUpdatingMessageAssetTransferStatus_thenSourceIsProperlyPropagated() = runTest {
         // given
-        val source = conversationEntity1
-        val destination = conversationEntity2
-        userDAO.upsertUsers(listOf(userEntity1, userEntity2))
-        conversationDAO.insertConversation(source)
-        conversationDAO.insertConversation(destination)
-        val messageId = "messageid"
-        val message2Id = "messageid2"
-        val messages = listOf(
-            newRegularMessageEntity(
-                id = messageId,
-                date = Instant.parse("2000-01-01T13:00:00.000Z"),
-                conversationId = conversationEntity1.id,
-                senderUserId = userEntity1.id,
-                expireAfterMs = 2000,
-                content = MessageEntityContent.Asset(
-                    1000,
-                    assetName = "test name",
-                    assetMimeType = "image/png",
-                    assetOtrKey = byteArrayOf(1),
-                    assetSha256Key = byteArrayOf(1),
-                    assetId = "assetId",
-                    assetToken = "",
-                    assetDomain = "",
-                    assetEncryptionAlgorithm = "",
-                    assetWidth = 20,
-                    assetHeight = 20,
-                )
-            ),
-            newRegularMessageEntity(
-                id = message2Id,
-                date = Instant.parse("2000-01-01T13:00:00.000Z"),
-                conversationId = conversationEntity1.id,
-                senderUserId = userEntity1.id,
-                expireAfterMs = 2000,
-                content = MessageEntityContent.Asset(
-                    1000,
-                    assetName = "test name2",
-                    assetMimeType = "image/png",
-                    assetOtrKey = byteArrayOf(1),
-                    assetSha256Key = byteArrayOf(1),
-                    assetId = "assetId2",
-                    assetToken = "",
-                    assetDomain = "",
-                    assetEncryptionAlgorithm = "",
-                    assetWidth = 20,
-                    assetHeight = 20,
-                )
-            )
-        )
-
-        messageDAO.insertOrIgnoreMessages(messages)
+        val (message1, message2) = insertTwoAssetMessages()
 
         // when
-        messageDAO.updateAssetTransferStatus(AssetTransferStatusEntity.DOWNLOAD_IN_PROGRESS, messageId, conversationEntity1.id)
-        messageDAO.updateAssetTransferStatus(AssetTransferStatusEntity.UPLOAD_IN_PROGRESS, message2Id, conversationEntity1.id)
+        messageDAO.updateAssetTransferStatus(AssetTransferStatusEntity.DOWNLOAD_IN_PROGRESS, message1.id, conversationEntity1.id)
+        messageDAO.updateAssetTransferStatus(AssetTransferStatusEntity.UPLOAD_IN_PROGRESS, message2.id, conversationEntity1.id)
 
         // then
         val assetStatuses = messageDAO.observeAssetStatuses(conversationEntity1.id).first()
 
-        assertEquals(messages.size, assetStatuses.size)
+        assertEquals(2, assetStatuses.size)
     }
 
     @Test
@@ -2798,6 +2331,50 @@ class MessageDAOTest : BaseDatabaseTest() {
         )
         conversationDAO.insertConversation(conversationEntity2)
         conversationDAO.insertConversation(conversationEntity3)
+    }
+
+    private fun imageContent() = MessageEntityContent.Asset(
+        assetSizeInBytes = 1000,
+        assetName = "test name",
+        assetMimeType = "image/png",
+        assetOtrKey = byteArrayOf(1),
+        assetSha256Key = byteArrayOf(1),
+        assetId = "assetId",
+        assetToken = "",
+        assetDomain = "domain",
+        assetEncryptionAlgorithm = "",
+        assetWidth = 111,
+        assetHeight = 111,
+    )
+
+    private fun assetMessage(
+        id: String,
+        conversationId: QualifiedIDEntity,
+        content: MessageEntityContent.Asset = imageContent(),
+        expireAfterMs: Long? = null
+    ) = newRegularMessageEntity(
+        id = id,
+        date = Instant.parse("2000-01-01T13:00:00.000Z"),
+        conversationId = conversationId,
+        senderUserId = userEntity1.id,
+        content = content,
+        expireAfterMs = expireAfterMs
+    )
+
+    private suspend fun insertTwoAssetMessages(): List<MessageEntity> {
+        insertInitialData()
+        val content = imageContent().copy(assetDomain = "", assetWidth = 20, assetHeight = 20)
+        val messages = listOf(
+            assetMessage("messageid", conversationEntity1.id, content, expireAfterMs = 2000),
+            assetMessage(
+                "messageid2",
+                conversationEntity1.id,
+                content.copy(assetName = "test name2", assetId = "assetId2"),
+                expireAfterMs = 2000
+            )
+        )
+        messageDAO.insertOrIgnoreMessages(messages)
+        return messages
     }
 
     private fun createMessage(id: String, conversationId: QualifiedIDEntity, date: Instant) = newRegularMessageEntity(

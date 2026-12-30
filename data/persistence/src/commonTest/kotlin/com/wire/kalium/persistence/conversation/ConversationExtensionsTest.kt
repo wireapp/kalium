@@ -58,6 +58,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -109,39 +110,15 @@ class ConversationExtensionsTest : BaseDatabaseTest() {
     }
 
     @Test
-    fun givenInsertedConversations_whenGettingFirstPage_thenItShouldContainTheCorrectCountBeforeAndAfter() = runTest(dispatcher) {
+    fun givenInsertedConversations_whenGettingFirstPage_thenItShouldContainTheCorrectItemsCountsAndNextKey() = runTest(dispatcher) {
         populateData()
         val result = getPager().pagingSource.refresh()
         assertIs<PagingSource.LoadResult.Page<Int, ConversationDetailsWithEventsEntity>>(result)
         // Assuming the first page was fetched, itemsAfter should be the remaining ones
         assertEquals(CONVERSATION_COUNT - PAGE_SIZE, result.itemsAfter)
         assertEquals(0, result.itemsBefore) // No items before the first page
-    }
-
-    @Test
-    fun givenInsertedConversations_whenGettingFirstSearchedPage_thenItShouldContainTheCorrectCountBeforeAndAfter() = runTest(dispatcher) {
-        populateData()
-        val searchQuery = "conversation 1"
-        val result = getPager(searchQuery = searchQuery).pagingSource.refresh()
-        assertIs<PagingSource.LoadResult.Page<Int, ConversationDetailsWithEventsEntity>>(result)
-        // Assuming the first page was fetched containing only 11 results ("conversation 1" and "conversation 10" to "conversation 19")
-        assertEquals(0, result.itemsAfter) // Since the page has fewer elements than PAGE_SIZE, there should be no items after this page
-        assertEquals(0, result.itemsBefore) // No items before the first page
-    }
-
-    @Test
-    fun givenInsertedConversations_whenGettingFirstPage_thenTheNextKeyShouldBeTheFirstItemOfTheNextPage() = runTest(dispatcher) {
-        populateData()
-        val result = getPager().pagingSource.refresh()
-        assertIs<PagingSource.LoadResult.Page<Int, ConversationDetailsWithEventsEntity>>(result)
         assertEquals(PAGE_SIZE, result.nextKey) // First page fetched, second page starts at the end of the first one
-    }
-
-    @Test
-    fun givenInsertedConversations_whenGettingFirstPage_thenItShouldContainTheFirstPageOfItems() = runTest(dispatcher) {
-        populateData()
-        val result = getPager().pagingSource.refresh()
-        assertIs<PagingSource.LoadResult.Page<Long, ConversationDetailsWithEventsEntity>>(result)
+        assertEquals(PAGE_SIZE, result.data.size)
         result.data.forEachIndexed { index, conversation ->
             assertEquals("$CONVERSATION_ID_PREFIX$index", conversation.conversationViewEntity.id.value)
             assertEquals(false, conversation.conversationViewEntity.archived)
@@ -149,40 +126,33 @@ class ConversationExtensionsTest : BaseDatabaseTest() {
     }
 
     @Test
+    fun givenInsertedConversations_whenGettingFirstSearchedPage_thenItShouldContainTheCorrectItemsAndCounts() = runTest(dispatcher) {
+        populateData()
+        val searchQuery = "conversation 1"
+        val result = getPager(searchQuery = searchQuery).pagingSource.refresh()
+        assertIs<PagingSource.LoadResult.Page<Int, ConversationDetailsWithEventsEntity>>(result)
+        // Assuming the first page was fetched containing only 11 results ("conversation 1" and "conversation 10" to "conversation 19")
+        assertEquals(11, result.data.size)
+        assertEquals(0, result.itemsAfter) // Since the page has fewer elements than PAGE_SIZE, there should be no items after this page
+        assertEquals(0, result.itemsBefore) // No items before the first page
+        result.data.forEach { conversation ->
+            assertEquals(true, conversation.conversationViewEntity.name?.contains(searchQuery) ?: false)
+        }
+    }
+
+    @Test
     fun givenChannelOngoingCallIdsChange_whenCollectingPagingData_thenReloadUsesLatestIds() = runTest(dispatcher) {
         populateData(count = 2, type = ConversationEntity.Type.CHANNEL)
-        val ongoingCallConversationIds = MutableStateFlow(emptyList<ConversationIDEntity>())
-        val pager = conversationExtensions.getPagerForConversationDetailsWithEventsSearch(
-            pagingConfig = PagingConfig(PAGE_SIZE),
-            queryConfig = ConversationExtensions.QueryConfig(
-                newActivitiesOnTop = true,
-                ongoingCallConversationIds = ongoingCallConversationIds.value,
-                ongoingCallConversationIdsFlow = ongoingCallConversationIds,
-            ),
-        )
-        val refreshEvents = Channel<Unit>(Channel.UNLIMITED)
-        val presenter = object : PagingDataPresenter<ConversationDetailsWithEventsEntity>(dispatcher) {
-            override suspend fun presentPagingDataEvent(event: PagingDataEvent<ConversationDetailsWithEventsEntity>) {
-                if (event is PagingDataEvent.Refresh) refreshEvents.send(Unit)
-            }
-        }
-        val collectionJob = launch {
-            pager.pagingDataFlow.collectLatest(presenter::collectFrom)
-        }
-
-        refreshEvents.receive()
-        assertEquals("${CONVERSATION_ID_PREFIX}0", presenter.snapshot().items.first().conversationViewEntity.id.value)
-
-        ongoingCallConversationIds.value = listOf(ConversationIDEntity("${CONVERSATION_ID_PREFIX}1", "domain"))
-
-        refreshEvents.receive()
-        assertEquals("${CONVERSATION_ID_PREFIX}1", presenter.snapshot().items.first().conversationViewEntity.id.value)
-        collectionJob.cancel()
+        assertOngoingCallChangeMovesSecondConversationToTop()
     }
 
     @Test
     fun givenOneOnOneOngoingCallIdsChange_whenCollectingPagingData_thenReloadMovesCallToTop() = runTest(dispatcher) {
         populateOneOnOneData(count = 2)
+        assertOngoingCallChangeMovesSecondConversationToTop()
+    }
+
+    private suspend fun TestScope.assertOngoingCallChangeMovesSecondConversationToTop() {
         val ongoingCallConversationIds = MutableStateFlow(emptyList<ConversationIDEntity>())
         val pager = conversationExtensions.getPagerForConversationDetailsWithEventsSearch(
             pagingConfig = PagingConfig(PAGE_SIZE),
@@ -249,6 +219,7 @@ class ConversationExtensionsTest : BaseDatabaseTest() {
         populateData(archived = true, count = CONVERSATION_COUNT, conversationIdPrefix = ARCHIVED_CONVERSATION_ID_PREFIX)
         val result = getPager(fromArchive = true).pagingSource.refresh()
         assertIs<PagingSource.LoadResult.Page<Long, ConversationDetailsWithEventsEntity>>(result)
+        assertEquals(PAGE_SIZE, result.data.size)
         result.data.forEachIndexed { index, conversation ->
             assertEquals("$ARCHIVED_CONVERSATION_ID_PREFIX$index", conversation.conversationViewEntity.id.value)
             assertEquals(true, conversation.conversationViewEntity.archived)
@@ -256,24 +227,8 @@ class ConversationExtensionsTest : BaseDatabaseTest() {
     }
 
     @Test
-    fun givenInsertedConversations_whenGettingFirstSearchedPage_thenShouldContainTheCorrectItems() = runTest(dispatcher) {
-        populateData()
-        val searchQuery = "conversation 1"
-        val result = getPager(searchQuery = searchQuery).pagingSource.refresh()
-        assertIs<PagingSource.LoadResult.Page<Int, ConversationDetailsWithEventsEntity>>(result)
-        // Assuming the first page was fetched containing only 11 results ["conversation 1" and "conversation 10" to "conversation 19"]
-        assertEquals(11, result.data.size)
-        result.data.forEachIndexed { index, conversation ->
-            assertEquals(true, conversation.conversationViewEntity.name?.contains(searchQuery) ?: false)
-        }
-    }
-
-    @Test
     fun givenFilterByGroup_whenReturningResults_thenIncludeOnlyGroups() = runTest(dispatcher) {
-        populateData(archived = false, count = 10, conversationIdPrefix = "group_", type = ConversationEntity.Type.GROUP)
-        populateData(archived = false, count = 9, conversationIdPrefix = "channel_", type = ConversationEntity.Type.CHANNEL)
-        populateData(archived = false, count = 8, conversationIdPrefix = "meeting_", type = ConversationEntity.Type.MEETING)
-        populateData(archived = false, count = 7, conversationIdPrefix = "unknown_", type = ConversationEntity.Type.Unknown("future"))
+        populateAllTypes()
         getPager(searchQuery = "", filter = ConversationFilterEntity.GROUPS).pagingSource.refresh().also { result ->
             assertIs<PagingSource.LoadResult.Page<Long, ConversationDetailsWithEventsEntity>>(result)
             assertEquals(10, result.data.size)
@@ -285,10 +240,7 @@ class ConversationExtensionsTest : BaseDatabaseTest() {
 
     @Test
     fun givenFilterByChannels_whenReturningResults_thenIncludeOnlyChannels() = runTest(dispatcher) {
-        populateData(archived = false, count = 10, conversationIdPrefix = "group_", type = ConversationEntity.Type.GROUP)
-        populateData(archived = false, count = 9, conversationIdPrefix = "channel_", type = ConversationEntity.Type.CHANNEL)
-        populateData(archived = false, count = 8, conversationIdPrefix = "meeting_", type = ConversationEntity.Type.MEETING)
-        populateData(archived = false, count = 7, conversationIdPrefix = "unknown_", type = ConversationEntity.Type.Unknown("future"))
+        populateAllTypes()
         getPager(searchQuery = "", filter = ConversationFilterEntity.CHANNELS).pagingSource.refresh().also { result ->
             assertIs<PagingSource.LoadResult.Page<Long, ConversationDetailsWithEventsEntity>>(result)
             assertEquals(9, result.data.size)
@@ -300,10 +252,7 @@ class ConversationExtensionsTest : BaseDatabaseTest() {
 
     @Test
     fun givenFilterAll_whenReturningResults_thenIncludeOnlyGroupsAndChannels_excludeMeetingsAndUnknown() = runTest(dispatcher) {
-        populateData(archived = false, count = 10, conversationIdPrefix = "group_", type = ConversationEntity.Type.GROUP)
-        populateData(archived = false, count = 9, conversationIdPrefix = "channel_", type = ConversationEntity.Type.CHANNEL)
-        populateData(archived = false, count = 8, conversationIdPrefix = "meeting_", type = ConversationEntity.Type.MEETING)
-        populateData(archived = false, count = 7, conversationIdPrefix = "unknown_", type = ConversationEntity.Type.Unknown("future"))
+        populateAllTypes()
         getPager(searchQuery = "", filter = ConversationFilterEntity.ALL).pagingSource.refresh().also { result ->
             assertIs<PagingSource.LoadResult.Page<Long, ConversationDetailsWithEventsEntity>>(result)
             assertEquals(19, result.data.size)
@@ -317,11 +266,7 @@ class ConversationExtensionsTest : BaseDatabaseTest() {
 
     @Test
     fun givenSearchQuery_whenReturningResults_thenIncludeOnlyGroupsAndChannels_excludeMeetingsAndUnknown() = runTest(dispatcher) {
-        populateData(archived = false, count = 10, conversationIdPrefix = "group_", type = ConversationEntity.Type.GROUP)
-        populateData(archived = false, count = 9, conversationIdPrefix = "channel_", type = ConversationEntity.Type.CHANNEL)
-        populateData(archived = false, count = 8, conversationIdPrefix = "meeting_", type = ConversationEntity.Type.MEETING)
-        populateData(archived = false, count = 7, conversationIdPrefix = "unknown_", type = ConversationEntity.Type.Unknown("future"))
-
+        populateAllTypes()
         getPager(searchQuery = "_0").pagingSource.refresh().also { result ->
             assertIs<PagingSource.LoadResult.Page<Int, ConversationDetailsWithEventsEntity>>(result)
             assertEquals(2, result.data.size) // "group_0" and "channel_0" should match the search query
@@ -335,29 +280,17 @@ class ConversationExtensionsTest : BaseDatabaseTest() {
 
     @Test
     fun givenConversationListPageLoaded_whenMessageIsInserted_thenPagingSourceShouldBeInvalidated() = runTest(dispatcher) {
-        populateData(count = 1)
-        val pagingSource = getPager().pagingSource
-
-        pagingSource.refresh().also { result ->
-            assertIs<PagingSource.LoadResult.Page<Int, ConversationDetailsWithEventsEntity>>(result)
-        }
-        assertFalse { pagingSource.invalid }
-
-        messageDAO.insertOrIgnoreMessage(
-            newRegularMessageEntity(
-                id = "message_1",
-                conversationId = ConversationIDEntity("${CONVERSATION_ID_PREFIX}0", "domain"),
-                senderUserId = UserIDEntity("user", "domain")
-            )
-        )
-
-        assertTrue { pagingSource.invalid }
+        assertInsertedMessageInvalidatesLoadedPage(searchQuery = "")
     }
 
     @Test
     fun givenSearchedConversationListPageLoaded_whenMessageIsInserted_thenPagingSourceShouldBeInvalidated() = runTest(dispatcher) {
+        assertInsertedMessageInvalidatesLoadedPage(searchQuery = "conversation 0")
+    }
+
+    private suspend fun assertInsertedMessageInvalidatesLoadedPage(searchQuery: String) {
         populateData(count = 1)
-        val pagingSource = getPager(searchQuery = "conversation 0").pagingSource
+        val pagingSource = getPager(searchQuery = searchQuery).pagingSource
 
         pagingSource.refresh().also { result ->
             assertIs<PagingSource.LoadResult.Page<Int, ConversationDetailsWithEventsEntity>>(result)
@@ -750,6 +683,13 @@ class ConversationExtensionsTest : BaseDatabaseTest() {
             )
             conversationDAO.insertConversation(conversation)
         }
+    }
+
+    private suspend fun populateAllTypes() {
+        populateData(archived = false, count = 10, conversationIdPrefix = "group_", type = ConversationEntity.Type.GROUP)
+        populateData(archived = false, count = 9, conversationIdPrefix = "channel_", type = ConversationEntity.Type.CHANNEL)
+        populateData(archived = false, count = 8, conversationIdPrefix = "meeting_", type = ConversationEntity.Type.MEETING)
+        populateData(archived = false, count = 7, conversationIdPrefix = "unknown_", type = ConversationEntity.Type.Unknown("future"))
     }
 
     private suspend fun populateOneOnOneData(count: Int) {

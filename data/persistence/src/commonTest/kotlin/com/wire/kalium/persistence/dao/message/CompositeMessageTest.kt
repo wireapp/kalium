@@ -56,22 +56,7 @@ class CompositeMessageTest : BaseDatabaseTest() {
 
     @Test
     fun givenSuccess_whenInsertingCompositeMessage_thenMessageCanBeRetrieved() = runTest {
-        val conversation = conversationEntity1
-        conversationDAO.insertConversation(conversation)
-        userDAO.upsertUser(userEntity1)
-
-        val compositeMessage = newRegularMessageEntity().copy(
-            senderUserId = userEntity1.id,
-            conversationId = conversation.id,
-            content = MessageEntityContent.Composite(
-                MessageEntityContent.Text("text"),
-                listOf(
-                    ButtonEntity("text", "id", false)
-                )
-            )
-        )
-
-        messageDAO.insertOrIgnoreMessages(listOf(compositeMessage))
+        val compositeMessage = insertCompositeMessage(listOf(ButtonEntity("text", "id", false)))
 
         messageDAO.getMessageById(compositeMessage.id, compositeMessage.conversationId).also {
             assertNotNull(it)
@@ -85,24 +70,7 @@ class CompositeMessageTest : BaseDatabaseTest() {
 
     @Test
     fun givenCompositeMessage_whenMarkingButtonAsSelected_thenOnlyOneItIsMarked() = runTest {
-        val conversation = conversationEntity1
-        conversationDAO.insertConversation(conversation)
-        userDAO.upsertUser(userEntity1)
-
-        val compositeMessage = newRegularMessageEntity().copy(
-            senderUserId = userEntity1.id,
-            conversationId = conversation.id,
-            content = MessageEntityContent.Composite(
-                MessageEntityContent.Text("text"),
-                listOf(
-                    ButtonEntity("text1", "id1", false),
-                    ButtonEntity("tex2", "id2", false),
-                    ButtonEntity("tex3", "id3", false),
-                    ButtonEntity("tex4", "id4", false)
-                )
-            )
-        )
-        messageDAO.insertOrIgnoreMessages(listOf(compositeMessage))
+        val compositeMessage = insertCompositeMessage(fourButtons)
 
         compositeMessageDAO.markAsSelected(compositeMessage.id, compositeMessage.conversationId, "id2")
 
@@ -122,35 +90,35 @@ class CompositeMessageTest : BaseDatabaseTest() {
 
     @Test
     fun givenCompositeMessageWithSelection_whenResetSelection_thenSelectionIsFalse() = runTest {
-        val conversation = conversationEntity1
-        conversationDAO.insertConversation(conversation)
-        userDAO.upsertUser(userEntity1)
-
-        val compositeMessage = newRegularMessageEntity().copy(
-            senderUserId = userEntity1.id,
-            conversationId = conversation.id,
-            content = MessageEntityContent.Composite(
-                MessageEntityContent.Text("text"),
-                listOf(
-                    ButtonEntity("text1", "id1", false),
-                    ButtonEntity("tex2", "id2", false),
-                    ButtonEntity("tex3", "id3", false),
-                    ButtonEntity("tex4", "id4", false)
-                )
-            )
-        )
-        messageDAO.insertOrIgnoreMessages(listOf(compositeMessage))
+        val compositeMessage = insertCompositeMessage(fourButtons)
 
         compositeMessageDAO.markAsSelected(compositeMessage.id, compositeMessage.conversationId, "id2")
-        messageDAO.getMessageById(compositeMessage.id, compositeMessage.conversationId).also {
-            assertEquals(4, (it?.content as MessageEntityContent.Composite).buttonList.size)
-            assertTrue { (it.content as MessageEntityContent.Composite).buttonList[1].isSelected }
-        }
-
         compositeMessageDAO.resetSelection(compositeMessage.id, compositeMessage.conversationId)
         messageDAO.getMessageById(compositeMessage.id, compositeMessage.conversationId).also {
             assertEquals(4, (it?.content as MessageEntityContent.Composite).buttonList.size)
             assertFalse { (it.content as MessageEntityContent.Composite).buttonList[1].isSelected }
         }
+    }
+
+    private suspend fun insertCompositeMessage(buttons: List<ButtonEntity>): MessageEntity {
+        conversationDAO.insertConversation(conversationEntity1)
+        userDAO.upsertUser(userEntity1)
+
+        val compositeMessage = newRegularMessageEntity().copy(
+            senderUserId = userEntity1.id,
+            conversationId = conversationEntity1.id,
+            content = MessageEntityContent.Composite(MessageEntityContent.Text("text"), buttons)
+        )
+        messageDAO.insertOrIgnoreMessages(listOf(compositeMessage))
+        return compositeMessage
+    }
+
+    private companion object {
+        val fourButtons = listOf(
+            ButtonEntity("text1", "id1", false),
+            ButtonEntity("tex2", "id2", false),
+            ButtonEntity("tex3", "id3", false),
+            ButtonEntity("tex4", "id4", false)
+        )
     }
 }
