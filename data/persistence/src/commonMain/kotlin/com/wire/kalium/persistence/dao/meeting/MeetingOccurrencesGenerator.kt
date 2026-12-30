@@ -17,7 +17,6 @@
  */
 package com.wire.kalium.persistence.dao.meeting
 
-import com.wire.kalium.persistence.dao.QualifiedIDEntity
 import com.wire.kalium.util.TzidUtil
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
@@ -26,13 +25,12 @@ object MeetingOccurrencesGenerator {
 
     fun generate(
         meetings: List<MeetingEntity>,
-        lastGeneratedStarts: Map<QualifiedIDEntity, Instant>,
         limit: GenerationLimit,
     ): List<MeetingOccurrenceEntity> {
         if (meetings.isEmpty()) return emptyList()
         val maxDateLimit = (limit as? GenerationLimit.Window)?.until
         val totalCountToGenerate = (limit as? GenerationLimit.Count)?.totalCount
-        val statesList = meetings.initialGeneratorStates(lastGeneratedStarts, limit)
+        val statesList = meetings.initialGeneratorStates(limit)
         return generateOccurrences(statesList, maxDateLimit, totalCountToGenerate)
     }
 
@@ -51,22 +49,15 @@ object MeetingOccurrencesGenerator {
         return allOccurrences
     }
 
-    private fun List<MeetingEntity>.initialGeneratorStates(
-        lastGeneratedStarts: Map<QualifiedIDEntity, Instant>,
-        limit: GenerationLimit,
-    ): MutableList<MeetingGeneratorState> =
-        this.mapNotNull { meeting ->
-            meeting.toGeneratorState(lastGeneratedStarts[meeting.meetingId], limit)
-        }.toMutableList()
+    private fun List<MeetingEntity>.initialGeneratorStates(limit: GenerationLimit): MutableList<MeetingGeneratorState> =
+        mapNotNull { it.toGeneratorState(limit) }.toMutableList()
 
-    private fun MeetingEntity.toGeneratorState(lastStart: Instant?, limit: GenerationLimit): MeetingGeneratorState? {
+    private fun MeetingEntity.toGeneratorState(limit: GenerationLimit): MeetingGeneratorState? {
         // Keep unsupported series stored until the platform's timezone data can generate them.
         if (recurrence != null && !TzidUtil.isTimeZoneSupported(tzid)) return null
 
         val interval = recurrence?.interval?.toInt() ?: 1
-        val firstCandidateStart = firstCandidateStart(lastStart, interval)?.let {
-            advanceIntoRange(candidateStart = it, limit = limit, interval = interval)
-        }
+        val firstCandidateStart = advanceIntoRange(candidateStart = startTime, limit = limit, interval = interval)
         return if (firstCandidateStart == null || isBeyondSeriesEnd(firstCandidateStart)) {
             null
         } else {
@@ -116,15 +107,6 @@ object MeetingOccurrencesGenerator {
 
     private fun MeetingEntity.RecurrenceEntity.isBeforeSeriesEnd(candidateStart: Instant): Boolean =
         until == null || candidateStart <= until
-
-    private fun MeetingEntity.firstCandidateStart(lastStart: Instant?, interval: Int): Instant? {
-        val recurrence = this.recurrence
-        return when {
-            lastStart != null && recurrence != null -> lastStart.plusPeriod(recurrence.frequency, interval, tzid)
-            lastStart != null -> null
-            else -> startTime
-        }
-    }
 
     private fun MeetingEntity.advanceIntoRange(candidateStart: Instant, limit: GenerationLimit, interval: Int): Instant? {
         val duration = endTime - startTime

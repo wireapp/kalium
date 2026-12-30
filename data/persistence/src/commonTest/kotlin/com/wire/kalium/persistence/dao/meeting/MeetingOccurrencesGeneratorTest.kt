@@ -17,7 +17,6 @@
  */
 package com.wire.kalium.persistence.dao.meeting
 
-import com.wire.kalium.persistence.dao.QualifiedIDEntity
 import kotlinx.datetime.plus
 import kotlin.time.Instant
 import kotlin.test.Test
@@ -29,29 +28,20 @@ import kotlin.time.Duration.Companion.hours
 class MeetingOccurrencesGeneratorTest {
 
     @Test
-    fun countFromDateKeepsCadenceAcrossDstAndCanResume() {
+    fun countFromDateKeepsCadenceAcrossDst() {
         val daily = MeetingEntity.RecurrenceEntity.Frequency.DAILY
         val weekly = MeetingEntity.RecurrenceEntity.Frequency.WEEKLY
         val cases = listOf(
-            Triple(MeetingEntity.RecurrenceEntity(daily, 1, null), "2026-10-20T08:00:00Z",
-                listOf("2026-10-25T09:00:00Z", "2026-10-26T09:00:00Z")),
-            Triple(MeetingEntity.RecurrenceEntity(weekly, 1, null), "2026-10-22T08:00:00Z",
-                listOf("2026-10-29T09:00:00Z", "2026-11-05T09:00:00Z")),
-            Triple(MeetingEntity.RecurrenceEntity(weekly, 2, null), "2026-10-22T08:00:00Z",
-                listOf("2026-11-05T09:00:00Z", "2026-11-19T09:00:00Z")),
-            Triple(MeetingEntity.RecurrenceEntity(weekly, 4, null), "2026-10-08T08:00:00Z",
-                listOf("2026-11-05T09:00:00Z", "2026-12-03T09:00:00Z")),
+            MeetingEntity.RecurrenceEntity(daily, 1, null) to listOf("2026-10-25T09:00:00Z", "2026-10-26T09:00:00Z"),
+            MeetingEntity.RecurrenceEntity(weekly, 1, null) to listOf("2026-10-29T09:00:00Z", "2026-11-05T09:00:00Z"),
+            MeetingEntity.RecurrenceEntity(weekly, 2, null) to listOf("2026-11-05T09:00:00Z", "2026-11-19T09:00:00Z"),
+            MeetingEntity.RecurrenceEntity(weekly, 4, null) to listOf("2026-11-05T09:00:00Z", "2026-12-03T09:00:00Z"),
         )
         val limit = MeetingOccurrencesGenerator.GenerationLimit.Count(2, from = Instant.parse("2026-10-24T08:30:00Z"))
-        for ((recurrence, lastStart, starts) in cases) {
+        for ((recurrence, starts) in cases) {
             val meeting = newMeeting(startTime = Instant.parse("2026-01-01T09:00:00Z"), tzid = "Europe/Berlin", recurrence = recurrence)
             val expected = starts.map(Instant::parse)
             assertContentEquals(expected, generateOccurrences(limit, meeting = meeting).map { it.occurrenceStart })
-            assertContentEquals(
-                expected,
-                generateOccurrences(limit, meeting = meeting, lastGeneratedStarts = mapOf(meeting.meetingId to Instant.parse(lastStart)))
-                    .map { it.occurrenceStart },
-            )
             val includingOngoing = if (recurrence.frequency == daily) {
                 listOf("2026-10-24T08:00:00Z", "2026-10-25T09:00:00Z").map(Instant::parse)
             } else expected
@@ -126,19 +116,6 @@ class MeetingOccurrencesGeneratorTest {
     }
 
     @Test
-    fun givenLastGeneratedStart_whenGeneratingOccurrences_thenStartsAfterLastGeneratedOccurrence() {
-        val occurrences = generateOccurrences(
-            limit = MeetingOccurrencesGenerator.GenerationLimit.Count(totalCount = 2),
-            lastGeneratedStarts = mapOf(MEETING.meetingId to MEETING.startTime.plus(1.days))
-        )
-
-        assertContentEquals(
-            listOf(MEETING.startTime.plus(2.days), MEETING.startTime.plus(3.days)),
-            occurrences.map { it.occurrenceStart }
-        )
-    }
-
-    @Test
     fun givenMeetingTimezone_whenGeneratingOccurrencesAcrossDaylightSavingChange_thenKeepsTheSameLocalStartAndEndTimes() {
         val meeting = newMeeting(
             tzid = "Europe/Berlin",
@@ -183,22 +160,6 @@ class MeetingOccurrencesGeneratorTest {
     }
 
     @Test
-    fun givenRecurringMeetingWithUnsupportedTimezoneAndLastGeneratedStart_whenGeneratingOccurrences_thenReturnsNoOccurrences() {
-        val meeting = newMeeting(
-            tzid = "Unsupported/TZID",
-            recurrence = MeetingEntity.RecurrenceEntity(MeetingEntity.RecurrenceEntity.Frequency.DAILY, 1, null),
-        )
-
-        val occurrences = generateOccurrences(
-            limit = MeetingOccurrencesGenerator.GenerationLimit.Count(totalCount = 2),
-            lastGeneratedStarts = mapOf(meeting.meetingId to meeting.startTime),
-            meeting = meeting
-        )
-
-        assertEquals(0, occurrences.size)
-    }
-
-    @Test
     fun allSupportedIntervalsPreserveCreatorTimeAcrossAutumnDst() {
         val recurrences = listOf(
             MeetingEntity.RecurrenceEntity.Frequency.DAILY to 1L,
@@ -218,10 +179,6 @@ class MeetingOccurrencesGeneratorTest {
             val generated = generateOccurrences(MeetingOccurrencesGenerator.GenerationLimit.Count(2), meeting = meeting)
             assertContentEquals(listOf(meeting.startTime, expected), generated.map { it.occurrenceStart })
             assertEquals(1.hours, generated.last().occurrenceEnd - generated.last().occurrenceStart)
-            val resumed = generateOccurrences(
-                MeetingOccurrencesGenerator.GenerationLimit.Count(1), mapOf(meeting.meetingId to meeting.startTime), meeting
-            )
-            assertEquals(expected, resumed.single().occurrenceStart)
             val windowed = generateOccurrences(
                 MeetingOccurrencesGenerator.GenerationLimit.Window(meeting.endTime, expected), meeting = meeting
             )
@@ -234,9 +191,8 @@ class MeetingOccurrencesGeneratorTest {
 
     private fun generateOccurrences(
         limit: MeetingOccurrencesGenerator.GenerationLimit,
-        lastGeneratedStarts: Map<QualifiedIDEntity, Instant> = emptyMap(),
         meeting: MeetingEntity = MEETING,
-    ) = MeetingOccurrencesGenerator.generate(meetings = listOf(meeting), lastGeneratedStarts = lastGeneratedStarts, limit = limit)
+    ) = MeetingOccurrencesGenerator.generate(meetings = listOf(meeting), limit = limit)
 }
 
 private val MEETING = newMeeting(recurrence = MeetingEntity.RecurrenceEntity(MeetingEntity.RecurrenceEntity.Frequency.DAILY, 1, null))

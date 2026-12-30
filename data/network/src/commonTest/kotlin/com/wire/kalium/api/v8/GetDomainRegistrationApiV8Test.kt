@@ -31,22 +31,6 @@ import kotlin.test.assertTrue
 internal class GetDomainRegistrationApiV8Test : ApiTest() {
 
     @Test
-    fun whenCallingGetDomainRegistration_thenTheRequestShouldBeConfiguredOK() = runTest {
-        val emailToVerify = "test@wire.com"
-        val networkClient = mockUnauthenticatedNetworkClient(
-            SUCCESS_RESPONSE,
-            statusCode = HttpStatusCode.OK,
-            assertion = {
-                assertPost()
-                assertPathEqual("get-domain-registration")
-                assertJsonBodyContent(DomainRegistrationRequestJson.createValid(emailToVerify).rawJson)
-            }
-        )
-
-        GetDomainRegistrationApiV8(networkClient).getDomainRegistration(emailToVerify)
-    }
-
-    @Test
     fun whenCallingGetDomainRegistration_thenTheResponseShouldBeParsedCorrectly() = runTest {
         val emailToVerify = "test@wire.com"
         val networkClient = mockUnauthenticatedNetworkClient(

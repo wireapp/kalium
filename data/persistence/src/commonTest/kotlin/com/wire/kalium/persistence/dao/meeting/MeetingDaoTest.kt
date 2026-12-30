@@ -1127,7 +1127,6 @@ class MeetingDaoTest : BaseDatabaseTest() {
     }
 
     private suspend fun insertAvatarMeeting(meeting: MeetingEntity, type: ConversationEntity.Type) {
-        databaseBuilder.database.databasePropertiesQueries.insertSelfUserId(SELF_USER_ID)
         databaseBuilder.userDAO.upsertUser(newUserEntity(SELF_USER_ID))
         databaseBuilder.userDAO.upsertUser(newUserEntity(CREATOR_ID).copy(name = "Alex", accentId = 3))
         databaseBuilder.conversationDAO.insertConversation(newConversationEntity(meeting.conversationId).copy(type = type))
