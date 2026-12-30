@@ -38,7 +38,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-// There is some issue with restoring backup on JVM, investigation in progress
 @OptIn(ExperimentalCoroutinesApi::class)
 class LegacyDatabaseImporterTest : BaseDatabaseTest() {
 

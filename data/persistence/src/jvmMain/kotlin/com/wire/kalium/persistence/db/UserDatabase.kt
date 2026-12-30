@@ -114,10 +114,7 @@ internal actual fun createEmptyDatabaseFile(
  * Creates an in-memory user database,
  * or returns an existing one if it already exists.
  *
- * @param userId The ID of the user for whom the database is created.
- * @param dispatcher The coroutine dispatcher to be used for executing database operations.
  * @param rootPath The root path of the session. Each one has a database of its own for the same user.
- * @return The user database builder.
  */
 fun inMemoryDatabase(
     userId: UserIDEntity,
