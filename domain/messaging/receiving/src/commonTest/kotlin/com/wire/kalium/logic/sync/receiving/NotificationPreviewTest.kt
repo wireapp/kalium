@@ -22,6 +22,7 @@ class NotificationPreviewTest {
                         "message", "conversation", "wire.com", "secret", eligible, previewable, type = type,
                         messageKind = NotificationMessageKind.PICTURE,
                         conversationName = "private conversation", senderName = "private sender", isGroupConversation = true,
+                        senderId = "sender", senderDomain = "wire.com", senderAvatarPath = "/private/avatar",
                     )
                     val result = original.notificationPreview(requested, preference)
                     // As on Android, hidden message content leaves connection requests and conversation deletions intact.
@@ -34,6 +35,9 @@ class NotificationPreviewTest {
                         assertNull(result.text)
                         assertNull(result.messageKind)
                         assertNull(result.senderName)
+                        assertNull(result.senderId)
+                        assertNull(result.senderDomain)
+                        assertNull(result.senderAvatarPath)
                         assertNull(result.conversationName)
                         assertFalse(result.isGroupConversation)
                         assertFalse(result.mayPreview)

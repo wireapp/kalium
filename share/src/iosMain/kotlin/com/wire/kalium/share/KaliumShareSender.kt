@@ -214,6 +214,11 @@ public data class KaliumShareAlert(
     public val isGroupConversation: Boolean,
     /** Labels a picture, file, ping, location or missed call as the notification extension does. */
     public val messageKind: NotificationMessageKind? = null,
+    public val senderId: String? = null,
+    public val senderDomain: String? = null,
+    public val senderAvatarPath: String? = null,
+    public val otherRecipientCount: Int = 0,
+    public val isPrivateChannel: Boolean? = null,
 )
 
 /**
@@ -530,6 +535,11 @@ public class KaliumShareSender(
             text = message.text?.takeIf { canPreview },
             conversationName = message.conversationName?.takeIf { canPreview },
             senderName = message.senderName?.takeIf { canPreview },
+            senderId = message.senderId?.takeIf { canPreview },
+            senderDomain = message.senderDomain?.takeIf { canPreview },
+            senderAvatarPath = message.senderAvatarPath?.takeIf { canPreview },
+            otherRecipientCount = if (canPreview) message.otherRecipientCount else 0,
+            isPrivateChannel = message.isPrivateChannel?.takeIf { canPreview },
             isGroupConversation = canPreview && message.isGroupConversation,
             messageKind = message.messageKind?.takeIf { canPreview },
         )

@@ -148,7 +148,8 @@ class KaliumNSEPresentationTest {
             val expected = KaliumNSECall(
                 KaliumNSECallType.valueOf(type.name), "conversation", "example.com", "sender", "example.com", "client",
                 123, true, true, 7, name, "call", shouldNotify, shouldNotify,
-                "Group".takeIf { shouldNotify }, "Sender".takeIf { shouldNotify }, shouldNotify,
+                "Group".takeIf { shouldNotify }, "Sender".takeIf { shouldNotify },
+                isGroupConversation = shouldNotify,
             )
             for (showContent in listOf(false, true)) for (preference in preferences) {
                 val result = receiver.success(received, showContent, preference)
