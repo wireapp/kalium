@@ -48,6 +48,25 @@ WHERE is_processed = 0
 ORDER BY id ASC
 LIMIT ?;
 
+-- Keep the same bounded window until the consumer acknowledges events. Only fetch payloads for
+-- the part after the last emission. SQLite can reuse a deleted row id, so use the event id here.
+selectNewUnprocessedEvents:
+WITH pending AS (
+    SELECT MAX(id) AS last_id FROM (
+        SELECT id FROM Events WHERE is_processed = 0 ORDER BY id LIMIT :pageSize
+    )
+)
+SELECT * FROM Events
+WHERE is_processed = 0 AND id <= (SELECT last_id FROM pending)
+AND id > COALESCE((
+    SELECT id FROM Events
+    WHERE event_id = :lastEventId AND is_processed = 0 AND id <= (SELECT last_id FROM pending)
+), 0)
+ORDER BY id;
+
+hasUnprocessedEvents:
+SELECT EXISTS(SELECT 1 FROM Events WHERE is_processed = 0);
+
 deleteUnprocessedLiveEventsByIds:
 DELETE FROM Events
 WHERE is_processed = 0 AND is_live = 1 AND event_id IN ?;

@@ -72,9 +72,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.consumeAsFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
@@ -353,57 +351,6 @@ class EventRepositoryTest {
     }
 
     @Test
-    fun givenLastEmittedIdExistsInBatch_whenObservingEvents_thenShouldFilterCorrectly() = runTest {
-        val eventA = EventResponse(id = "a", payload = listOf(MEMBER_JOIN_EVENT)).toEventEntity(id = 0)
-        val eventB = EventResponse(id = "b", payload = listOf(MEMBER_JOIN_EVENT)).toEventEntity(id = 1)
-        val eventC = EventResponse(id = "c", payload = listOf(MEMBER_JOIN_EVENT)).toEventEntity(id = 2)
-
-        val unprocessedEventsChannel = Channel<List<EventEntity>>(capacity = Channel.UNLIMITED)
-
-        val entities = listOf(eventA, eventB, eventC)
-
-        val (arrangement, repository) = Arrangement()
-            .withUnprocessedEvents(unprocessedEventsChannel.consumeAsFlow())
-            .arrange()
-
-        repository.observeEvents().test {
-            unprocessedEventsChannel.send(listOf(eventA)) // set last emitted id to "a"
-            awaitItem() // ignore emitted "a" event as it's just to set the initial conditions for this test
-
-            unprocessedEventsChannel.send(entities) // send batch that contains "a", so "a" should be filtered and only "b" and "c" emitted
-            val secondEmitted = awaitItem()
-            assertEquals(listOf("b", "c"), secondEmitted.map { it.event.id })
-            cancelAndIgnoreRemainingEvents()
-        }
-    }
-
-    @Test
-    fun givenLastEmittedIdNotInBatch_whenObservingEvents_thenShouldNotFilterAnything() = runTest {
-        val eventA = EventResponse(id = "a", payload = listOf(MEMBER_JOIN_EVENT)).toEventEntity(id = 0)
-        val eventX = EventResponse(id = "x", payload = listOf(MEMBER_JOIN_EVENT)).toEventEntity(id = 1)
-        val eventY = EventResponse(id = "y", payload = listOf(MEMBER_JOIN_EVENT)).toEventEntity(id = 2)
-        val eventZ = EventResponse(id = "z", payload = listOf(MEMBER_JOIN_EVENT)).toEventEntity(id = 3)
-
-        val unprocessedEventsChannel = Channel<List<EventEntity>>(capacity = Channel.UNLIMITED)
-
-        val entities = listOf(eventX, eventY, eventZ)
-
-        val (arrangement, repository) = Arrangement()
-            .withUnprocessedEvents(unprocessedEventsChannel.consumeAsFlow())
-            .arrange()
-
-        repository.observeEvents().test {
-            unprocessedEventsChannel.send(listOf(eventA)) // set last emitted id to "a"
-            awaitItem() // ignore emitted "a" event as it's just to set the initial conditions for this test
-
-            unprocessedEventsChannel.send(entities) // send batch that doesn't contain "a", so no filtering and all should be emitted
-            val emitted = awaitItem()
-            assertEquals(listOf("x", "y", "z"), emitted.map { it.event.id })
-            cancelAndIgnoreRemainingEvents()
-        }
-    }
-
-    @Test
     fun givenLiveEventForSyncMarker_whenReceived_thenShouldAcknowledgeWithACK() = runTest {
         val eventId = "event-id"
         val deliveryTag = 987654UL
@@ -526,63 +473,6 @@ class EventRepositoryTest {
         assertEquals(400, actual.errorResponse.code)
         assertEquals("generic test error", actual.errorResponse.message)
         assertEquals("generic-test-error", actual.errorResponse.label)
-    }
-
-    @Test
-    fun givenEventsPreviouslyEmitted_whenEmittingSameEventsAgain_thenTheyAreFilteredCorrectly() = runTest {
-        val eventA = EventResponse(id = "a", payload = listOf(MEMBER_JOIN_EVENT)).toEventEntity(0)
-        val eventB = EventResponse(id = "b", payload = listOf(MEMBER_JOIN_EVENT)).toEventEntity(1)
-        val eventC = EventResponse(id = "c", payload = listOf(MEMBER_JOIN_EVENT)).toEventEntity(2)
-
-        val initialEntities = listOf(eventA, eventB, eventC)
-        val repeatEntities = listOf(eventA, eventB, eventC).map { it.copy(id = it.id + 10) }
-
-        val channel = Channel<List<EventEntity>>(Channel.UNLIMITED)
-
-        val (_, repository) = Arrangement()
-            .withUnprocessedEvents(channel.consumeAsFlow())
-            .arrange()
-
-        repository.observeEvents().test {
-            channel.send(initialEntities) // send initial batch of events
-            val first = awaitItem()
-            assertEquals(listOf("a", "b", "c"), first.map { it.event.id }) // all events emitted at first
-
-            channel.send(repeatEntities) // repeat sending batch with the same events
-            expectNoEvents() // no new events should be emitted, even empty list, since the whole batch is the same
-
-            cancelAndIgnoreRemainingEvents()
-        }
-    }
-
-    @Test
-    fun givenLastEmittedEventIsSecond_whenReceivingThreeEvents_thenShouldEmitOnlyLast() = runTest {
-        val eventA = EventResponse(id = "a", payload = listOf(MEMBER_JOIN_EVENT)).toEventEntity(0)
-        val eventB = EventResponse(id = "b", payload = listOf(MEMBER_JOIN_EVENT)).toEventEntity(1)
-        val eventC = EventResponse(id = "c", payload = listOf(MEMBER_JOIN_EVENT)).toEventEntity(2)
-
-        val allEntities = listOf(eventA, eventB, eventC)
-
-        val channel = Channel<List<EventEntity>>(Channel.UNLIMITED)
-
-        val (arrangement, repository) = Arrangement()
-            .withUnprocessedEvents(channel.consumeAsFlow())
-            .arrange()
-
-        repository.observeEvents().test {
-            val abEvents = allEntities.take(2)
-
-            channel.send(abEvents) // send first two events
-            val first = awaitItem()
-            assertEquals(listOf("a", "b"), first.map { it.event.id }) // "a" and "b" emitted, last emitted event is now "b"
-
-            channel.send(allEntities) // send all three events, "a" and "b" is sent again and "c" for the first time
-            val second = awaitItem()
-
-            assertEquals(listOf("c"), second.map { it.event.id }) // only "c" should be emitted, duplicated "a" and "b" should be filtered
-
-            cancelAndIgnoreRemainingEvents()
-        }
     }
 
     @Test
@@ -785,7 +675,7 @@ class EventRepositoryTest {
 
         suspend fun withUnprocessedEvents(events: Flow<List<EventEntity>>) = apply {
             everySuspend {
-                eventDAO.observeUnprocessedEvents(any())
+                eventDAO.observeNewUnprocessedEvents(any())
             }.returns(events)
         }
 
@@ -821,18 +711,4 @@ class EventRepositoryTest {
             return this to eventRepository
         }
     }
-
-    private fun EventResponse.toEventEntity(
-        id: Long,
-        isProcessed: Boolean = false,
-        isLive: Boolean = true,
-        transient: Boolean = false
-    ): EventEntity = EventEntity(
-        id = id,
-        eventId = this.id,
-        isProcessed = isProcessed,
-        payload = KtxSerializer.json.encodeToString(this.payload),
-        isLive = isLive,
-        transient = transient
-    )
 }

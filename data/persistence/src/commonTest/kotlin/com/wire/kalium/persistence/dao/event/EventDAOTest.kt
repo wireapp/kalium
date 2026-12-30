@@ -17,6 +17,7 @@
  */
 package com.wire.kalium.persistence.dao.event
 
+import app.cash.turbine.test
 import com.wire.kalium.persistence.BaseDatabaseTest
 import com.wire.kalium.persistence.dao.UserIDEntity
 import kotlinx.coroutines.flow.first
@@ -205,4 +206,100 @@ class EventDAOTest : BaseDatabaseTest() {
         }
     }
 
+    @Test
+    fun appendingToBacklogEmitsOnlyNewPayloadsUntilAllEventsAreProcessed() = runTest {
+        dao.insertEvents(listOf(event("a"), event("b")))
+        dao.observeNewUnprocessedEvents().test {
+            assertEquals(listOf("a", "b"), awaitItem().map { it.eventId })
+            dao.insertEvents(listOf(event("c")))
+            assertEquals(listOf("c"), awaitItem().map { it.eventId })
+            dao.markEventAsProcessed("a")
+            dao.insertEvents(listOf(event("d")))
+            assertEquals(listOf("d"), awaitItem().map { it.eventId })
+            dao.markEventsAsProcessed(listOf("b", "c", "d"))
+            assertTrue(awaitItem().isEmpty())
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun partialAcknowledgementOnlyFreesOneSlotInThePendingWindow() = runTest {
+        dao.insertEvents(listOf(event("a"), event("b"), event("c"), event("d")))
+        dao.observeNewUnprocessedEvents(limit = 2).test {
+            assertEquals(listOf("a", "b"), awaitItem().map { it.eventId })
+            dao.markEventAsProcessed("a")
+            assertEquals(listOf("c"), awaitItem().map { it.eventId })
+            dao.markEventsAsProcessed(listOf("b", "c"))
+            assertEquals(listOf("d"), awaitItem().map { it.eventId })
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun deletingTheCursorDoesNotHideAReplacementWithTheSameRowId() = runTest {
+        dao.insertEvents(listOf(event("old")))
+        dao.observeNewUnprocessedEvents().test {
+            val old = awaitItem().single()
+            dao.deleteUnprocessedLiveEventsByIds(listOf("old"))
+            assertTrue(awaitItem().isEmpty())
+            dao.insertEvents(listOf(event("new")))
+            val replacement = awaitItem().single()
+            assertEquals(old.id, replacement.id)
+            assertEquals("new", replacement.eventId)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun collectingTheSameFlowAgainReplaysOnlyUnacknowledgedEvents() = runTest {
+        dao.insertEvents(listOf(event("a"), event("b")))
+        val events = dao.observeNewUnprocessedEvents()
+        assertEquals(listOf("a", "b"), events.first().map { it.eventId })
+        dao.markEventAsProcessed("a")
+        assertEquals(listOf("b"), events.first().map { it.eventId })
+    }
+
+    @Test
+    fun replacingLiveRowsWithTheSameFetchedEventsDoesNotReplayThem() = runTest {
+        val live = listOf(event("a"), event("b"))
+        dao.insertEvents(live)
+        dao.observeNewUnprocessedEvents().test {
+            assertEquals(listOf("a", "b"), awaitItem().map { it.eventId })
+            dao.storeFetchedPage(live.map { it.copy(isLive = false) })
+            dao.insertEvents(listOf(event("c")))
+            assertEquals(listOf("c"), awaitItem().map { it.eventId })
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun deletingProcessedHistoryDoesNotSkipTheNextPendingEvent() = runTest {
+        dao.insertEvents(listOf(event("a"), event("b"), event("c")))
+        dao.observeNewUnprocessedEvents(limit = 1).test {
+            assertEquals("a", awaitItem().single().eventId)
+            dao.markEventAsProcessed("a")
+            dao.deleteAllProcessedEvents()
+            assertEquals("b", awaitItem().single().eventId)
+            dao.markEventAsProcessed("b")
+            assertEquals("c", awaitItem().single().eventId)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun concurrentCollectorsTrackTheirOwnPendingWindows() = runTest {
+        val events = dao.observeNewUnprocessedEvents()
+        dao.insertEvents(listOf(event("first")))
+        events.test {
+            assertEquals("first", awaitItem().single().eventId)
+            dao.insertEvents(listOf(event("next")))
+            assertEquals("next", awaitItem().single().eventId)
+            assertEquals(listOf("first", "next"), events.first().map { it.eventId })
+            dao.insertEvents(listOf(event("last")))
+            assertEquals("last", awaitItem().single().eventId)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    private fun event(id: String) = NewEventEntity(eventId = id, payload = "{}", isLive = true, transient = false)
 }
