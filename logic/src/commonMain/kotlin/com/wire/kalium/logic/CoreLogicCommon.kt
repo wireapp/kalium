@@ -18,7 +18,9 @@
 package com.wire.kalium.logic
 
 import com.wire.kalium.common.logger.CoreLogger
+import com.wire.kalium.logger.DelicateLogMaskingApi
 import com.wire.kalium.logger.KaliumLogger
+import com.wire.kalium.logger.LogMasking
 import com.wire.kalium.logic.configuration.server.ServerConfig
 import com.wire.kalium.logic.data.auth.login.ProxyCredentials
 import com.wire.kalium.logic.data.id.IdMapper
@@ -58,6 +60,12 @@ public abstract class CoreLogicCommon internal constructor(
 ) {
     init {
         configurePersistenceDebug(kaliumConfigs.isDebug)
+        configureLogMasking(kaliumConfigs.isLogMaskingRelaxed)
+    }
+
+    @OptIn(DelicateLogMaskingApi::class)
+    private fun configureLogMasking(isRelaxed: Boolean) {
+        LogMasking.isRelaxed = isRelaxed
     }
 
     /**

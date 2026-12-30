@@ -85,4 +85,6 @@ public data class KaliumConfigs(
     val httpTrafficObserver: HttpTrafficObserver? = null,
     // App identity for Wire backends; null sends no Wire-Client headers.
     val wireClientInfo: WireClientInfo? = null,
+    // When true, logs show IDs and local paths in full. Credentials stay masked either way.
+    val isLogMaskingRelaxed: Boolean = false,
 )

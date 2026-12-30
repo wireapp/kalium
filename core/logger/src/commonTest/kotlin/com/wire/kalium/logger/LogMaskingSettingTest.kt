@@ -30,12 +30,12 @@ class LogMaskingSettingTest {
 
     @AfterTest
     fun restoreSetting() {
-        LogMasking.showIdsAndLocalPaths = false
+        LogMasking.isRelaxed = false
     }
 
     @Test
     fun givenFullSetting_whenLogging_thenMessageTagAndExceptionAreUnchanged() {
-        LogMasking.showIdsAndLocalPaths = true
+        LogMasking.isRelaxed = true
         val error = RuntimeException("cannot read /data/user/0/com.wire/$UUID")
 
         logger.e("user $UUID at /tmp/a.txt", error, tag = "sync[$UUID|client]")
@@ -48,9 +48,9 @@ class LogMaskingSettingTest {
 
     @Test
     fun givenSettingChangedTwice_whenLogging_thenTheLastValueAppliesToTheNextLine() {
-        LogMasking.showIdsAndLocalPaths = true
+        LogMasking.isRelaxed = true
         logger.i(UUID)
-        LogMasking.showIdsAndLocalPaths = false
+        LogMasking.isRelaxed = false
         logger.i(UUID)
 
         assertEquals(listOf(UUID, "9a1d6c0***"), writer.lines.map { it.message })
@@ -63,7 +63,7 @@ class LogMaskingSettingTest {
         assertEquals("***", "5f2b9e7".toLogId())
         assertEquals("", "".toLogId())
 
-        LogMasking.showIdsAndLocalPaths = true
+        LogMasking.isRelaxed = true
 
         assertEquals(UUID, UUID.toLogId())
         assertEquals("abc", "abc".toLogId())

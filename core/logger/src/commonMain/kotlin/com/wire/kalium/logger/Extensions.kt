@@ -38,7 +38,7 @@ fun String.obfuscateId(): String {
 
 /** This ID as a log shows it: in full, or as its first [ID_HINT_LENGTH] characters and `***`. See [LogMasking]. */
 fun String.toLogId(): String = when {
-    LogMasking.showIdsAndLocalPaths || isEmpty() -> this
+    LogMasking.isRelaxed || isEmpty() -> this
     length <= ID_HINT_LENGTH -> "***"
     else -> take(ID_HINT_LENGTH) + "***"
 }

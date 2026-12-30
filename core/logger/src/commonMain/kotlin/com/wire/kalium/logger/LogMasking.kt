@@ -22,18 +22,18 @@ import co.touchlab.kermit.LogWriter
 import co.touchlab.kermit.Severity
 import kotlin.concurrent.Volatile
 
-/** Marks a call that can put full IDs and local paths in the logs. Opt in only where an app applies the setting of its build. */
+/** Marks a call that can put full IDs and local paths in the logs. Apps set `KaliumConfigs.isLogMaskingRelaxed` instead. */
 @RequiresOptIn(message = "This can put full IDs and local paths in the logs of every account.")
 @Retention(AnnotationRetention.BINARY)
 @Target(AnnotationTarget.PROPERTY_SETTER)
 annotation class DelicateLogMaskingApi
 
-/** The log setting of the build, shared by every [KaliumLogger]. An app sets it before it opens a session. */
+/** The log setting of the build, shared by every [KaliumLogger]. `CoreLogic` sets it from `KaliumConfigs`. */
 object LogMasking {
     /** False: UUIDs are hints and local paths are masked. True: both are logged in full. Credentials are masked either way. */
     @Volatile
     @set:DelicateLogMaskingApi
-    var showIdsAndLocalPaths: Boolean = false
+    var isRelaxed: Boolean = false
 }
 
 /** Applies [LogMasking] to the message, the tag and the exception text of a line, then passes it to [writers]. */
@@ -46,7 +46,7 @@ internal class MaskingLogWriter(private val writers: List<LogWriter>) : LogWrite
         var safeMessage = message
         var safeTag = tag
         var safeThrowable = throwable
-        if (!LogMasking.showIdsAndLocalPaths) {
+        if (!LogMasking.isRelaxed) {
             // A call trace holds only random IDs, and the tool that reads it needs them in full.
             if (!message.startsWith(CALL_TRACE_PREFIX)) safeMessage = maskIdsAndLocalPaths(message)
             safeTag = maskIdsAndLocalPaths(tag)
