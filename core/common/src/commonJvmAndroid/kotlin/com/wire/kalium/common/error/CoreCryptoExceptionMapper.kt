@@ -42,6 +42,8 @@ actual fun commonizeMLSException(exception: Exception): CommonizedMLSException {
                     MLSFailure.ConversationNotFound
                 } else if (otherError.startsWith(INVALID_GROUP_ID)) {
                     MLSFailure.InvalidGroupId
+                } else if (otherError.startsWith(COMMIT_REMOVES_SELF)) {
+                    MLSFailure.CommitRemovesSelf
                 } else {
                     MLSFailure.Other(mlsError.msg)
                 }
@@ -70,3 +72,4 @@ private fun mapMessageRejected(mlsError: MlsException.MessageRejected): MLSFailu
 private const val COMMIT_FOR_MISSING_PROPOSAL = "Incoming message is a commit for which we have not yet received all the proposals"
 private const val CONVERSATION_NOT_FOUND = "Couldn't find conversation"
 private const val INVALID_GROUP_ID = "Message group ID differs from the group's group ID"
+private const val COMMIT_REMOVES_SELF = "The Commit tried to remove self from the group"

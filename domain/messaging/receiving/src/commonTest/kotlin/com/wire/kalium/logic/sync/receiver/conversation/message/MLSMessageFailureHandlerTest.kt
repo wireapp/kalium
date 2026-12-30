@@ -101,6 +101,7 @@ class MLSMessageFailureHandlerTest {
             failures = listOf(
                 MLSFailure.ConversationAlreadyExists,
                 MLSFailure.ConversationDoesNotSupportMLS,
+                MLSFailure.CommitRemovesSelf,
                 MLSFailure.FederatedBackendConflict(emptyList()),
                 MLSFailure.Generic(IllegalStateException("generic MLS failure")),
                 MLSFailure.Other("other MLS failure"),

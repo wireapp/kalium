@@ -78,6 +78,7 @@ object MLSMessageFailureHandler {
 
             MLSFailure.ConversationAlreadyExists,
             MLSFailure.ConversationDoesNotSupportMLS,
+            MLSFailure.CommitRemovesSelf,
             is MLSFailure.Generic,
             is MLSFailure.Other,
             is E2EIFailure,

@@ -87,4 +87,13 @@ class CoreCryptoMessageRejectedMapperTest {
             assertEquals(MLSFailure.TransportUnavailable, result.failure)
         }
     }
+
+    @Test
+    fun givenCommitThatWouldRemoveSelf_whenCommonizing_thenMapsToCommitRemovesSelf() {
+        val result = commonizeMLSException(
+            CoreCryptoException.Mls(MlsException.Other("The Commit tried to remove self from the group. This is not possible."))
+        )
+
+        assertEquals(MLSFailure.CommitRemovesSelf, result.failure)
+    }
 }
