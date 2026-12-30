@@ -26,6 +26,7 @@ import com.wire.kalium.network.api.model.ConversationId
 import com.wire.kalium.network.api.model.UserId
 import com.wire.kalium.network.api.v10.authenticated.ConversationApiV10
 import com.wire.kalium.network.exceptions.AdminlessConversationError
+import com.wire.kalium.network.utils.ErrorResponseInterceptor
 import com.wire.kalium.network.utils.NetworkResponse
 import com.wire.kalium.network.utils.mapSuccess
 import com.wire.kalium.network.utils.wrapRequest
@@ -36,25 +37,25 @@ internal open class ConversationApiV16 internal constructor(
     authenticatedNetworkClient: AuthenticatedNetworkClient
 ) : ConversationApiV10(authenticatedNetworkClient) {
 
+    protected val adminlessConversationErrorInterceptor: ErrorResponseInterceptor<Nothing> =
+        ErrorResponseInterceptor { responseData ->
+            val error = runCatching {
+                responseData.parseBody<AdminlessConversationErrorResponse>()
+            }.getOrNull()
+
+            if (responseData.status == HttpStatusCode.Forbidden && error?.label == AdminlessConversationErrorResponse.LABEL) {
+                NetworkResponse.Error(AdminlessConversationError(error))
+            } else {
+                null
+            }
+        }
+
     override suspend fun removeMember(
         userId: UserId,
         conversationId: ConversationId
     ): NetworkResponse<ConversationMemberRemovedResponse> =
-        wrapRequest(
-            customErrorInterceptor = { responseData ->
-                val error = runCatching {
-                    responseData.parseBody<AdminlessConversationErrorResponse>()
-                }.getOrNull()
-
-                if (
-                    responseData.status == HttpStatusCode.Forbidden &&
-                    error?.label == AdminlessConversationErrorResponse.LABEL
-                ) {
-                    NetworkResponse.Error(AdminlessConversationError(error))
-                } else {
-                    null
-                }
-            },
+        wrapRequest<ConversationMemberRemovedResponse>(
+            customErrorInterceptor = adminlessConversationErrorInterceptor,
             successHandler = { response ->
                 when (response.status) {
                     HttpStatusCode.OK -> wrapRequest<EventContentDTO.Conversation.MemberLeaveDTO> { response }

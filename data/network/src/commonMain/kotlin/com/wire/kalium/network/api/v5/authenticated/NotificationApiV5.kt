@@ -19,6 +19,7 @@
 package com.wire.kalium.network.api.v5.authenticated
 
 import com.wire.kalium.logger.KaliumLogger.Companion.ApplicationFlow.EVENT_RECEIVER
+import com.wire.kalium.logger.obfuscateId
 import com.wire.kalium.network.AuthenticatedNetworkClient
 import com.wire.kalium.network.AuthenticatedWebSocketClient
 import com.wire.kalium.network.api.authenticated.notification.ConsumableNotificationResponse
@@ -32,7 +33,6 @@ import com.wire.kalium.network.api.unbound.configuration.ServerConfigDTO
 import com.wire.kalium.network.kaliumLogger
 import com.wire.kalium.network.tools.KtxSerializer
 import com.wire.kalium.network.utils.NetworkResponse
-import com.wire.kalium.network.utils.deleteSensitiveItemsFromJson
 import com.wire.kalium.network.utils.mapSuccess
 import com.wire.kalium.network.utils.setWSSUrl
 import com.wire.kalium.network.utils.wrapRequest
@@ -152,8 +152,8 @@ internal open class NotificationApiV5 internal constructor(
                         // assuming here the byteArray is an ASCII/UTF-8 character set
                         val jsonString = frame.data.decodeToString()
 
-                        logger.v("Binary frame content: '${deleteSensitiveItemsFromJson(jsonString)}'")
                         val event = KtxSerializer.json.decodeFromString<EventResponseToStore>(jsonString)
+                        logger.v("Binary frame content: event=${event.id.obfuscateId()}, transient=${event.transient}")
                         emit(WebSocketEvent.BinaryPayloadReceived(event))
                     }
 

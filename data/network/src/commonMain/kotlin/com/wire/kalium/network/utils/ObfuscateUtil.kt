@@ -205,30 +205,6 @@ private fun String.isIdShaped(): Boolean =
 private fun String.idHint(mask: String): String =
     if (length <= ID_HINT_LENGTH) mask else take(ID_HINT_LENGTH).encodeURLParameter() + MASKED_VALUE
 
-fun deleteSensitiveItemsFromJson(text: String): String {
-    var logMessage = ""
-    try {
-        val obj = (Json.decodeFromString(text) as JsonElement)
-        obj.jsonObject.entries.toMutableSet().map { entry ->
-            if (notSensitiveJsonArray.contains(entry.key.lowercase())) {
-                if (entry.value.jsonArray.isNotEmpty()) {
-                    entry.value.jsonArray[0].jsonObject.entries.toMutableSet().map { inner ->
-                        if (notSensitiveJsonKeys.contains(inner.key.lowercase())) {
-                            logMessage += " ${inner.key} : ${inner.value}"
-                        }
-                    }
-                }
-            }
-        }
-        return logMessage
-
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: Exception) {
-        return "error while logging "
-    }
-}
-
 val sensitiveLogKeys by lazy {
     listOf(
         "password",
@@ -281,5 +257,3 @@ val sensitiveJsonKeys: List<String> get() = sensitiveLogKeys
 private val sensitiveJsonObjects by lazy {
     listOf("qualified_id", "qualified_ids", "qualified_users", "content", "payload")
 }
-private val notSensitiveJsonKeys by lazy { listOf("type", "time") }
-private val notSensitiveJsonArray by lazy { listOf("payload") }

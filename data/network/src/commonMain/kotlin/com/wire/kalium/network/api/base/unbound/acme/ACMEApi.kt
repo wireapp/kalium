@@ -68,24 +68,14 @@ class ACMEApiImpl internal constructor(
     private val httpClient get() = unboundNetworkClient.httpClient
 
     override suspend fun getTrustAnchors(discoveryUrl: String): NetworkResponse<ByteArray> {
-        val protocolWithAuthority = Url(discoveryUrl).protocolWithAuthority
-
-        if (discoveryUrl.isBlank() || protocolWithAuthority.isBlank()) {
-            return NetworkResponse.Error(
-                KaliumException.GenericError(
-                    IllegalArgumentException(
-                        "getTrustAnchors: Url cannot be empty or protocolWithAuthority cannot be empty" +
-                                ", is urlBlank = ${discoveryUrl.isBlank()}" +
-                                ", is protocolWithAuthorityBlank = ${protocolWithAuthority.isBlank()}"
-                    )
-                )
-            )
+        if (discoveryUrl.isBlank()) {
+            return NetworkResponse.Error(KaliumException.GenericError(IllegalArgumentException("getTrustAnchors: Url cannot be empty")))
         }
 
+        val protocolWithAuthority = Url(discoveryUrl).protocolWithAuthority
         return wrapRequest {
             httpClient.get("$protocolWithAuthority/$PATH_ACME_ROOTS_PEM")
         }
-
     }
 
     override suspend fun getACMEDirectories(discoveryUrl: String): NetworkResponse<AcmeDirectoriesResponse> {
@@ -239,19 +229,15 @@ class ACMEApiImpl internal constructor(
     }
 
     override suspend fun getACMEFederationCertificateChain(discoveryUrl: String): NetworkResponse<List<String>> {
-        val protocolWithAuthority = Url(discoveryUrl).protocolWithAuthority
-        if (discoveryUrl.isBlank() || protocolWithAuthority.isBlank()) {
+        if (discoveryUrl.isBlank()) {
             return NetworkResponse.Error(
                 KaliumException.GenericError(
-                    IllegalArgumentException(
-                        "getACMEFederation: Url cannot be empty, " +
-                                "is urlBlank = ${discoveryUrl.isBlank()}, " +
-                                "is protocolWithAuthorityBlank = ${protocolWithAuthority.isBlank()}"
-                    )
+                    IllegalArgumentException("getACMEFederation: Url cannot be empty")
                 )
             )
         }
 
+        val protocolWithAuthority = Url(discoveryUrl).protocolWithAuthority
         return wrapRequest<FederationCertificateChainResponse> {
             httpClient.get("$protocolWithAuthority/$PATH_ACME_FEDERATION")
         }.mapSuccess { it.certificates }
