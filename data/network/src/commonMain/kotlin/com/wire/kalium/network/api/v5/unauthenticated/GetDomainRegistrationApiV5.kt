@@ -22,7 +22,6 @@ import com.wire.kalium.network.api.base.unauthenticated.domainregistration.GetDo
 import com.wire.kalium.network.api.base.unauthenticated.domainregistration.GetDomainRegistrationApi.Companion.MIN_API_VERSION
 import com.wire.kalium.network.api.unauthenticated.domainLookup.DomainLookupResponse
 import com.wire.kalium.network.api.unauthenticated.domainregistration.DomainRegistrationDTO
-import com.wire.kalium.network.exceptions.APINotSupported
 import com.wire.kalium.network.utils.NetworkResponse
 
 internal open class GetDomainRegistrationApiV5 internal constructor(
@@ -31,20 +30,10 @@ internal open class GetDomainRegistrationApiV5 internal constructor(
 
     internal val httpClient get() = unauthenticatedNetworkClient.httpClient
 
-    override suspend fun getDomainRegistration(email: String): NetworkResponse<DomainRegistrationDTO> {
-        return NetworkResponse.Error(
-            APINotSupported(
-                errorBody = "${this::class.simpleName}: ${::getDomainRegistration.name} api is only available on API V${MIN_API_VERSION}"
-            )
-        )
-    }
+    override suspend fun getDomainRegistration(email: String): NetworkResponse<DomainRegistrationDTO> =
+        getApiNotSupportedError(::getDomainRegistration.name, MIN_API_VERSION)
 
-    override suspend fun customBackendConfig(backendUrl: String): NetworkResponse<DomainLookupResponse> {
-        return NetworkResponse.Error(
-            APINotSupported(
-                errorBody = "${this::class.simpleName}: ${::customBackendConfig.name} api is only available on API V${MIN_API_VERSION}"
-            )
-        )
-    }
+    override suspend fun customBackendConfig(backendUrl: String): NetworkResponse<DomainLookupResponse> =
+        getApiNotSupportedError(::customBackendConfig.name, MIN_API_VERSION)
 
 }

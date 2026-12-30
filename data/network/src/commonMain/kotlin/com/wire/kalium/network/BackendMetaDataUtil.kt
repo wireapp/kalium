@@ -25,8 +25,6 @@ import com.wire.kalium.network.api.unbound.versioning.VersionInfoDTO
 @Suppress("MagicNumber")
 val SupportedApiVersions: Set<Int> = setOf(5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19)
 
-// They are not truly constants as set is not a primitive type, yet are treated as one in this context
-@Suppress("MagicNumber")
 val DevelopmentApiVersions: Set<Int> = emptySet()
 
 interface BackendMetaDataUtil {
@@ -84,15 +82,12 @@ object BackendMetaDataUtilImpl : BackendMetaDataUtil {
         serverVersion: List<Int>,
         appVersion: Set<Int>
     ): ApiVersionDTO.Invalid {
-        return serverVersion.maxOrNull()?.let { maxBEVersion ->
-            appVersion.maxOrNull()?.let { maxAppVersion ->
-                if (maxBEVersion > maxAppVersion) ApiVersionDTO.Invalid.New
-                else ApiVersionDTO.Invalid.Unknown
-            }
-        } ?: run {
+        val maxServerVersion = serverVersion.maxOrNull()
+        val maxAppVersion = appVersion.maxOrNull()
+        if (maxServerVersion == null || maxAppVersion == null) {
             kaliumLogger.w("empty app/server config list")
-            kaliumLogger.w("remove me")
-            ApiVersionDTO.Invalid.Unknown
+            return ApiVersionDTO.Invalid.Unknown
         }
+        return if (maxServerVersion > maxAppVersion) ApiVersionDTO.Invalid.New else ApiVersionDTO.Invalid.Unknown
     }
 }
