@@ -21,6 +21,7 @@ package com.wire.kalium.benchmarks.timeline
 
 import androidx.paging.PagingConfig
 import androidx.paging.PagingSource
+import com.wire.kalium.benchmarks.fixtures.BenchmarkEntities
 import com.wire.kalium.logic.data.id.QualifiedID
 import com.wire.kalium.logic.data.message.timeline.MessageTimeline
 import com.wire.kalium.logic.data.message.timeline.MessageTimelinePage
@@ -28,13 +29,8 @@ import com.wire.kalium.logic.data.message.timeline.MessageTimelinePolicy
 import com.wire.kalium.logic.data.message.timeline.MessageTimelineRequest
 import com.wire.kalium.logic.data.message.timeline.MessageTimelineResult
 import com.wire.kalium.logic.feature.message.OpenMessageTimelineUseCase
-import com.wire.kalium.persistence.dao.ConnectionEntity
 import com.wire.kalium.persistence.dao.QualifiedIDEntity
-import com.wire.kalium.persistence.dao.SupportedProtocolEntity
-import com.wire.kalium.persistence.dao.UserAvailabilityStatusEntity
-import com.wire.kalium.persistence.dao.UserEntity
 import com.wire.kalium.persistence.dao.UserIDEntity
-import com.wire.kalium.persistence.dao.UserTypeEntity
 import com.wire.kalium.persistence.dao.conversation.ConversationEntity
 import com.wire.kalium.persistence.dao.message.MessageEntity
 import com.wire.kalium.persistence.dao.message.MessageEntityContent
@@ -242,25 +238,15 @@ class MessageTimelineScenario(
         )
     }
 
-    private fun user(id: UserIDEntity) = UserEntity(
-        id = id, name = id.value, handle = id.value, email = "${id.value}@benchmark.invalid", phone = null,
-        accentId = 1, team = null, connectionStatus = ConnectionEntity.State.ACCEPTED,
-        previewAssetId = null, completeAssetId = null, availabilityStatus = UserAvailabilityStatusEntity.NONE,
-        userType = UserTypeEntity.STANDARD, botService = null, deleted = false, expiresAt = null, defederated = false,
-        supportedProtocols = setOf(SupportedProtocolEntity.PROTEUS), activeOneOnOneConversationId = null,
+    private fun user(id: UserIDEntity) = BenchmarkEntities.userOne.copy(
+        id = id, name = id.value, handle = id.value, email = "${id.value}@benchmark.invalid", phone = null, team = null,
     )
 
-    private fun conversation() = ConversationEntity(
-        id = conversationId, name = "Timeline benchmark", type = ConversationEntity.Type.GROUP, teamId = null,
-        protocolInfo = ConversationEntity.ProtocolInfo.Proteus, creatorId = self.value,
-        lastNotificationDate = null, lastModifiedDate = date(messageCount - 1), lastReadDate = date(0),
+    private fun conversation() = BenchmarkEntities.conversation.copy(
+        id = conversationId, name = "Timeline benchmark", teamId = null, creatorId = self.value,
+        lastModifiedDate = date(messageCount - 1), lastReadDate = date(0),
         access = listOf(ConversationEntity.Access.INVITE), accessRole = listOf(ConversationEntity.AccessRole.NON_TEAM_MEMBER),
-        receiptMode = ConversationEntity.ReceiptMode.ENABLED, messageTimer = null, userMessageTimer = null,
-        archived = false, archivedInstant = null,
-        mlsVerificationStatus = ConversationEntity.VerificationStatus.NOT_VERIFIED,
-        proteusVerificationStatus = ConversationEntity.VerificationStatus.NOT_VERIFIED,
-        legalHoldStatus = ConversationEntity.LegalHoldStatus.DISABLED, channelAccess = null, channelAddPermission = null,
-        wireCell = null, historySharingRetentionSeconds = 0,
+        receiptMode = ConversationEntity.ReceiptMode.ENABLED,
     )
 
     companion object {

@@ -36,33 +36,19 @@ object MigrationUserToTeamResponseJson {
         }
     )
 
-    val failedUserInTeam = ValidJsonProvider(
-        serializableData = GenericAPIErrorResponse(
+    val failedUserInTeam = ErrorResponseJson.valid(
+        GenericAPIErrorResponse(
             code = 403,
             label = "user-already-in-a-team",
             message = "Switching teams is not allowed"
-        ),
-        jsonProvider = { serializable ->
-            buildJsonObject {
-                put("code", serializable.code)
-                put("label", serializable.label)
-                put("message", serializable.message)
-            }.toString()
-        }
+        )
     )
 
-    val failedUserNotFound = ValidJsonProvider(
-        serializableData = GenericAPIErrorResponse(
+    val failedUserNotFound = ErrorResponseJson.valid(
+        GenericAPIErrorResponse(
             code = 404,
             label = "not-found",
             message = "User not found"
-        ),
-        jsonProvider = { serializable ->
-            buildJsonObject {
-                put("code", serializable.code)
-                put("label", serializable.label)
-                put("message", serializable.message)
-            }.toString()
-        }
+        )
     )
 }

@@ -18,44 +18,18 @@
 
 package com.wire.kalium.mocks.responses
 
-import com.wire.kalium.network.api.authenticated.client.ClientCapabilityDTO
 import com.wire.kalium.network.api.authenticated.client.ClientDTO
-import com.wire.kalium.network.api.authenticated.client.ClientTypeDTO
-import com.wire.kalium.network.api.authenticated.client.DeviceTypeDTO
 
 object ListOfClientsResponseJson {
-    private val jsonProvider = { serializable: ClientDTO ->
-        """
-        |[{
-        |   "id": "${serializable.clientId}",
-        |   "type": "${serializable.type}",
-        |   "time": "${serializable.registrationTime}",
-        |   "last_active": "${serializable.lastActive}",
-        |   "class": "${serializable.deviceType}",
-        |   "label": "${serializable.label}",
-        |   "cookie": "${serializable.cookie}",
-        |   "model": "${serializable.model}",
-        |   "capabilities": {
-        |     "capabilities": [
-        |        "${serializable.capabilities[0]}"
-        |     ]
-        |  }
-        |}]
-        """.trimMargin()
+    private val jsonProvider = { client: ClientDTO ->
+        val capabilitiesJson = """{"capabilities": ["${client.capabilities[0]}"]}"""
+        "[${ClientResponseJson.clientJson(client, capabilitiesJson)}]"
     }
 
     val valid = ValidJsonProvider(
-        ClientDTO(
-            clientId = "defkrr8e7grgsoufhg8",
-            type = ClientTypeDTO.Permanent,
-            deviceType = DeviceTypeDTO.Phone,
+        ClientResponseJson.valid.serializableData.copy(
             registrationTime = "2023-05-12T10:52:02.671Z",
-            lastActive = "2023-05-12T10:52:02.671Z",
-            label = "label",
-            cookie = "sldkfmdeklmwldwlek23kl44mntiuepfojfndkjd",
-            capabilities = listOf(ClientCapabilityDTO.LegalHoldImplicitConsent),
-            model = "model",
-            mlsPublicKeys = null
+            lastActive = "2023-05-12T10:52:02.671Z"
         ),
         jsonProvider
     )

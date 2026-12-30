@@ -19,6 +19,7 @@ package com.wire.kalium.api.v13
 
 import com.wire.kalium.api.ApiTest
 import com.wire.kalium.mocks.responses.ErrorResponseJson
+import com.wire.kalium.network.api.authenticated.message.SendMLSMessageResponse
 import com.wire.kalium.network.api.base.authenticated.message.MLSMessageApi
 import com.wire.kalium.network.api.model.FederationErrorResponse
 import com.wire.kalium.network.api.model.MLSErrorResponse
@@ -39,93 +40,52 @@ import kotlin.test.assertIs
 internal class MLSMessageApiV13Test : ApiTest() {
 
     @Test
-    fun givenCommitBundleFailsWithNonFederatingBackends_whenSending_thenPreservesConflictDomains() = runTest {
+    fun givenNonFederatingBackends_whenSending_thenPreservesConflictDomains() = runTest {
         val expected = FederationErrorResponse.Conflict(listOf("backend-a.example", "backend-b.example"))
-        val networkClient = mockAuthenticatedNetworkClient(
-            responseBody = ErrorResponseJson.validFederationConflictingBackends(expected).rawJson,
-            statusCode = HttpStatusCode.Conflict,
-            assertion = {
-                assertPost()
-                assertContentType(ContentType.Message.Mls)
-                assertPathEqual(PATH_COMMIT_BUNDLES)
-            },
-        )
+        SEND_CALLS.forEach { call ->
+            val error = sendWithConflict(call, ErrorResponseJson.validFederationConflictingBackends(expected).rawJson)
 
-        val result = MLSMessageApiV5(networkClient).sendCommitBundle(COMMIT_BUNDLE)
-
-        val error = assertIs<NetworkResponse.Error>(result)
-        val federationError = assertIs<FederationError>(error.kException)
-        assertEquals(expected, federationError.errorResponse)
+            val federationError = assertIs<FederationError>(error.kException, call.path)
+            assertEquals(expected, federationError.errorResponse, call.path)
+        }
     }
 
     @Test
-    fun givenCommitBundleFailsWithGroupOutOfSync_whenSending_thenPreservesMlsError() = runTest {
+    fun givenGroupOutOfSync_whenSending_thenPreservesMlsError() = runTest {
         val expected = MLSErrorResponse.GroupOutOfSync(
             missingUsers = listOf(UserId("user-id", "backend.example")),
             message = "Group is out of sync",
         )
+        SEND_CALLS.forEach { call ->
+            val error = sendWithConflict(call, KtxSerializer.json.encodeToString(MLSErrorResponse.serializer(), expected))
+
+            val mlsError = assertIs<MLSError>(error.kException, call.path)
+            assertEquals(expected, mlsError.errorBody, call.path)
+        }
+    }
+
+    private suspend fun sendWithConflict(call: SendCall, responseBody: String): NetworkResponse.Error {
         val networkClient = mockAuthenticatedNetworkClient(
-            responseBody = KtxSerializer.json.encodeToString(MLSErrorResponse.serializer(), expected),
+            responseBody = responseBody,
             statusCode = HttpStatusCode.Conflict,
             assertion = {
                 assertPost()
                 assertContentType(ContentType.Message.Mls)
-                assertPathEqual(PATH_COMMIT_BUNDLES)
+                assertPathEqual(call.path)
             },
         )
-
-        val result = MLSMessageApiV5(networkClient).sendCommitBundle(COMMIT_BUNDLE)
-
-        val error = assertIs<NetworkResponse.Error>(result)
-        val mlsError = assertIs<MLSError>(error.kException)
-        assertEquals(expected, mlsError.errorBody)
+        return assertIs<NetworkResponse.Error>(call.send(MLSMessageApiV5(networkClient)), call.path)
     }
 
-    @Test
-    fun givenMessageFailsWithNonFederatingBackends_whenSending_thenPreservesConflictDomains() = runTest {
-        val expected = FederationErrorResponse.Conflict(listOf("backend-a.example", "backend-b.example"))
-        val networkClient = mockAuthenticatedNetworkClient(
-            responseBody = ErrorResponseJson.validFederationConflictingBackends(expected).rawJson,
-            statusCode = HttpStatusCode.Conflict,
-            assertion = {
-                assertPost()
-                assertContentType(ContentType.Message.Mls)
-                assertPathEqual("mls/messages")
-            },
-        )
-
-        val result = MLSMessageApiV5(networkClient).sendMessage("Message".encodeToByteArray())
-
-        val error = assertIs<NetworkResponse.Error>(result)
-        val federationError = assertIs<FederationError>(error.kException)
-        assertEquals(expected, federationError.errorResponse)
-    }
-
-    @Test
-    fun givenMessageFailsWithGroupOutOfSync_whenSending_thenPreservesMlsError() = runTest {
-        val expected = MLSErrorResponse.GroupOutOfSync(
-            missingUsers = listOf(UserId("user-id", "backend.example")),
-            message = "Group is out of sync",
-        )
-        val networkClient = mockAuthenticatedNetworkClient(
-            responseBody = KtxSerializer.json.encodeToString(MLSErrorResponse.serializer(), expected),
-            statusCode = HttpStatusCode.Conflict,
-            assertion = {
-                assertPost()
-                assertContentType(ContentType.Message.Mls)
-                assertPathEqual("mls/messages")
-            },
-        )
-
-        val result = MLSMessageApiV5(networkClient).sendMessage("Message".encodeToByteArray())
-
-        val error = assertIs<NetworkResponse.Error>(result)
-        val mlsError = assertIs<MLSError>(error.kException)
-        assertEquals(expected, mlsError.errorBody)
-    }
+    private class SendCall(
+        val path: String,
+        val send: suspend (MLSMessageApi) -> NetworkResponse<SendMLSMessageResponse>,
+    )
 
     private companion object {
-        const val PATH_COMMIT_BUNDLES = "mls/commit-bundles"
-        val COMMIT_BUNDLE = MLSMessageApi.CommitBundle("CommitBundle".encodeToByteArray())
+        val SEND_CALLS = listOf(
+            SendCall("mls/commit-bundles") { it.sendCommitBundle(MLSMessageApi.CommitBundle("CommitBundle".encodeToByteArray())) },
+            SendCall("mls/messages") { it.sendMessage("Message".encodeToByteArray()) },
+        )
     }
 }

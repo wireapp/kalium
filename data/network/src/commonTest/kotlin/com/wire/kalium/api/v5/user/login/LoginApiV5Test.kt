@@ -20,11 +20,11 @@ package com.wire.kalium.api.v5.user.login
 
 import com.wire.kalium.api.ApiTest
 import com.wire.kalium.mocks.extensions.toJsonString
+import com.wire.kalium.mocks.mocks.user.UserMocks
 import com.wire.kalium.mocks.responses.ErrorResponseJson
 import com.wire.kalium.mocks.responses.LoginWithEmailRequestJson
 import com.wire.kalium.network.api.model.AccessTokenDTO
 import com.wire.kalium.network.api.model.QualifiedID
-import com.wire.kalium.network.api.model.SelfUserDTO
 import com.wire.kalium.network.api.model.SessionDTO
 import com.wire.kalium.network.api.base.unauthenticated.login.LoginApi
 import com.wire.kalium.network.api.v5.unauthenticated.LoginApiV5
@@ -138,24 +138,7 @@ internal class LoginApiV5Test : ApiTest() {
             expiresIn = 900,
             tokenType = "Bearer"
         )
-        val userDTO = SelfUserDTO(
-            id = userID,
-            name = "user_name_123",
-            accentId = 2,
-            assets = listOf(),
-            deleted = null,
-            email = null,
-            handle = null,
-            service = null,
-            teamId = null,
-            expiresAt = "",
-            nonQualifiedId = "",
-            locale = "",
-            managedByDTO = null,
-            phone = null,
-            ssoID = null,
-            supportedProtocols = null
-        )
+        val userDTO = UserMocks.selfUser.copy(id = userID, name = "user_name_123")
         val VALID_ACCESS_TOKEN_RESPONSE = accessTokenDto
         val VALID_SELF_RESPONSE = userDTO
 

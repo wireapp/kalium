@@ -64,31 +64,11 @@ internal class VerificationCodeApiV5Test : ApiTest() {
     }
 
     @Test
-    fun givenASendCodeRequest_whenExecutingIt_thenThePathShouldBeCorrect() = runTest {
-        val client = mockUnauthenticatedNetworkClient("", HttpStatusCode.OK, {
-            assertPathEqual("/verification-code/send")
-        })
-
-        val api = VerificationCodeApiV5(client)
-
-        api.sendVerificationCode("testEmail", VerificationCodeApi.ActionToBeVerified.LOGIN_OR_CLIENT_REGISTRATION)
-    }
-
-    @Test
-    fun givenASendCodeRequest_whenExecutingIt_thenTheHttpMethodShouldBePost() = runTest {
-        val client = mockUnauthenticatedNetworkClient("", HttpStatusCode.OK, {
-            assertPost()
-        })
-
-        val api = VerificationCodeApiV5(client)
-
-        api.sendVerificationCode("testEmail", VerificationCodeApi.ActionToBeVerified.LOGIN_OR_CLIENT_REGISTRATION)
-    }
-
-    @Test
-    fun givenASendCodeRequest_whenExecutingIt_thenTheBodyShouldBeSerializedCorrectly() = runTest {
+    fun givenASendCodeRequestSucceeds_whenExecutingIt_thenRequestIsConfiguredAndSuccessIsPropagated() = runTest {
         val testEmail = "user@example.org"
         val client = mockUnauthenticatedNetworkClient("", HttpStatusCode.OK, {
+            assertPost()
+            assertPathEqual("/verification-code/send")
             assertJsonBodyContent(
                 """
                 |{
@@ -101,19 +81,7 @@ internal class VerificationCodeApiV5Test : ApiTest() {
 
         val api = VerificationCodeApiV5(client)
 
-        api.sendVerificationCode(testEmail, VerificationCodeApi.ActionToBeVerified.LOGIN_OR_CLIENT_REGISTRATION)
-    }
-
-    @Test
-    fun givenASendCodeRequestSucceeds_whenExecutingIt_thenTheSuccessShouldBePropagated() = runTest {
-        val client = mockUnauthenticatedNetworkClient("", HttpStatusCode.OK)
-
-        val api = VerificationCodeApiV5(client)
-
-        val result = api.sendVerificationCode(
-            email = "user_example",
-            action = VerificationCodeApi.ActionToBeVerified.LOGIN_OR_CLIENT_REGISTRATION
-        )
+        val result = api.sendVerificationCode(testEmail, VerificationCodeApi.ActionToBeVerified.LOGIN_OR_CLIENT_REGISTRATION)
         assertTrue(result.isSuccessful())
     }
 

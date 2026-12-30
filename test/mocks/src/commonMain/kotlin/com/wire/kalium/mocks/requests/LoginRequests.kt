@@ -17,10 +17,10 @@
  */
 package com.wire.kalium.mocks.requests
 
+import com.wire.kalium.mocks.mocks.user.UserMocks
 import com.wire.kalium.mocks.responses.CommonResponses
 import com.wire.kalium.mocks.responses.ListUsersResponseJson
 import com.wire.kalium.mocks.responses.ServerConfigDTOJson
-import com.wire.kalium.network.api.model.SelfUserDTO
 import com.wire.kalium.network.tools.KtxSerializer
 import com.wire.kalium.network.utils.TestRequestHandler
 import io.ktor.http.HttpMethod
@@ -33,23 +33,12 @@ object LoginRequests {
     private const val PATH_API_VERSION = "${CommonResponses.BASE_PATH}api-version"
 
     private val listUsersResponseJson = ListUsersResponseJson.v0
-    private val selfUserDTO = SelfUserDTO(
+    private val selfUserDTO = UserMocks.selfUser.copy(
         id = CommonResponses.userID,
         name = "user_name_123",
-        accentId = 2,
-        assets = listOf(),
-        deleted = null,
         email = "test@testio.test",
         handle = "mrtestio",
-        service = null,
-        teamId = null,
-        expiresAt = "2222-03-25T14:17:27.364Z",
-        nonQualifiedId = "",
-        locale = "",
-        managedByDTO = null,
-        phone = null,
-        ssoID = null,
-        supportedProtocols = null
+        expiresAt = "2222-03-25T14:17:27.364Z"
     )
     private val VALID_SELF_RESPONSE = KtxSerializer.json.encodeToString(selfUserDTO)
 

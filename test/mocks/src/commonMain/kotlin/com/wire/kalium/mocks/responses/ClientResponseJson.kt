@@ -26,78 +26,47 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
 object ClientResponseJson {
-    private val jsonProvider = { serializable: ClientDTO ->
-        """
-        |{
-        |   "id": "${serializable.clientId}",
-        |   "type": "${serializable.type}",
-        |   "time": "${serializable.registrationTime}",
-        |   "last_active": "${serializable.lastActive}",
-        |   "class": "${serializable.deviceType}",
-        |   "label": "${serializable.label}",
-        |   "cookie": "${serializable.cookie}",
-        |   "model": "${serializable.model}",
-        |   "capabilities": [
-        |        ${Json.encodeToString(serializable.capabilities[0])}
-        |   ],
-        |  "mls_public_keys": ${serializable.mlsPublicKeys}
-        |}
-        """.trimMargin()
+    private val jsonProvider = { client: ClientDTO ->
+        clientJson(client, "[${Json.encodeToString(client.capabilities[0])}]")
     }
 
     // This is backwards compatible with the old format till v5 API get deprecated
-    private val jsonProviderCapabilitiesObject = { serializable: ClientDTO ->
-        """
-        |{
-        |   "id": "${serializable.clientId}",
-        |   "type": "${serializable.type}",
-        |   "time": "${serializable.registrationTime}",
-        |   "last_active": "${serializable.lastActive}",
-        |   "class": "${serializable.deviceType}",
-        |   "label": "${serializable.label}",
-        |   "cookie": "${serializable.cookie}",
-        |   "model": "${serializable.model}",
-        |   "capabilities": {
-        |     "capabilities": [
-        |        ${Json.encodeToString(serializable.capabilities[0])}
-        |     ]
-        |  },
-        |  "mls_public_keys": ${serializable.mlsPublicKeys}
-        |}
-        """.trimMargin()
+    private val jsonProviderCapabilitiesObject = { client: ClientDTO ->
+        clientJson(client, """{"capabilities": [${Json.encodeToString(client.capabilities[0])}]}""")
     }
 
-    val validCapabilitiesObject = ValidJsonProvider(
-        ClientDTO(
-            clientId = "defkrr8e7grgsoufhg8",
-            type = ClientTypeDTO.Permanent,
-            deviceType = DeviceTypeDTO.Phone,
-            registrationTime = "2021-05-12T10:52:02.671Z",
-            lastActive = "2021-05-12T10:52:02.671Z",
-            label = "label",
-            cookie = "sldkfmdeklmwldwlek23kl44mntiuepfojfndkjd",
-            capabilities = listOf(ClientCapabilityDTO.LegalHoldImplicitConsent),
-            model = "model",
-            mlsPublicKeys = null
-        ),
-        jsonProviderCapabilitiesObject
+    private val clientDTO = ClientDTO(
+        clientId = "defkrr8e7grgsoufhg8",
+        type = ClientTypeDTO.Permanent,
+        deviceType = DeviceTypeDTO.Phone,
+        registrationTime = "2021-05-12T10:52:02.671Z",
+        lastActive = "2021-05-12T10:52:02.671Z",
+        label = "label",
+        cookie = "sldkfmdeklmwldwlek23kl44mntiuepfojfndkjd",
+        capabilities = listOf(ClientCapabilityDTO.LegalHoldImplicitConsent),
+        model = "model",
+        mlsPublicKeys = null
     )
 
-    val valid = ValidJsonProvider(
-        ClientDTO(
-            clientId = "defkrr8e7grgsoufhg8",
-            type = ClientTypeDTO.Permanent,
-            deviceType = DeviceTypeDTO.Phone,
-            registrationTime = "2021-05-12T10:52:02.671Z",
-            lastActive = "2021-05-12T10:52:02.671Z",
-            label = "label",
-            cookie = "sldkfmdeklmwldwlek23kl44mntiuepfojfndkjd",
-            capabilities = listOf(ClientCapabilityDTO.LegalHoldImplicitConsent),
-            model = "model",
-            mlsPublicKeys = null
-        ),
-        jsonProvider
-    )
+    val validCapabilitiesObject = ValidJsonProvider(clientDTO, jsonProviderCapabilitiesObject)
+
+    val valid = ValidJsonProvider(clientDTO, jsonProvider)
 
     fun createValid(client: ClientDTO) = ValidJsonProvider(client, jsonProvider)
+
+    internal fun clientJson(client: ClientDTO, capabilitiesJson: String) =
+        """
+        |{
+        |   "id": "${client.clientId}",
+        |   "type": "${client.type}",
+        |   "time": "${client.registrationTime}",
+        |   "last_active": "${client.lastActive}",
+        |   "class": "${client.deviceType}",
+        |   "label": "${client.label}",
+        |   "cookie": "${client.cookie}",
+        |   "model": "${client.model}",
+        |   "capabilities": $capabilitiesJson,
+        |   "mls_public_keys": ${client.mlsPublicKeys}
+        |}
+        """.trimMargin()
 }

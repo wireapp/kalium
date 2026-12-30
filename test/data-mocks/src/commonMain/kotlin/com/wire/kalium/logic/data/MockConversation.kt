@@ -75,28 +75,9 @@ object MockConversation {
     fun self(
         protocolInfo: ProtocolInfo = ProtocolInfo.Proteus,
         teamId: TeamId = TeamId("teamId")
-    ) = Conversation(
-        id = ID.copy(value = "SELF ID"),
+    ) = oneOnOne(protocolInfo = protocolInfo, id = ID.copy(value = "SELF ID"), teamId = teamId).copy(
         name = "SELF Name",
         type = Conversation.Type.Self,
-        teamId = teamId,
-        protocol = protocolInfo,
-        mutedStatus = MutedConversationStatus.AllAllowed,
-        removedBy = null,
-        lastNotificationDate = null,
-        lastModifiedDate = null,
-        lastReadDate = Instant.parse("2022-03-30T15:36:00.000Z"),
-        access = listOf(Conversation.Access.CODE, Conversation.Access.INVITE),
-        accessRole = listOf(Conversation.AccessRole.NON_TEAM_MEMBER, Conversation.AccessRole.GUEST),
-        creatorId = null,
-        receiptMode = Conversation.ReceiptMode.DISABLED,
-        messageTimer = null,
-        userMessageTimer = null,
-        archived = false,
-        archivedDateTime = null,
-        mlsVerificationStatus = Conversation.VerificationStatus.NOT_VERIFIED,
-        proteusVerificationStatus = Conversation.VerificationStatus.NOT_VERIFIED,
-        legalHoldStatus = Conversation.LegalHoldStatus.DISABLED
     )
 
     fun group(
@@ -287,55 +268,11 @@ object MockConversation {
 
     val ENTITY_GROUP = entity().copy(type = ConversationEntity.Type.GROUP)
 
-    val VIEW_ENTITY = ConversationViewEntity(
-        id = ENTITY_ID,
+    val VIEW_ENTITY = groupViewEntity().copy(
         name = "convo name",
         type = ConversationEntity.Type.SELF,
-        previewAssetId = null,
-        mutedStatus = ConversationEntity.MutedStatus.ALL_ALLOWED,
-        teamId = "teamId",
-        lastModifiedDate = Instant.parse("2022-03-30T15:36:00.000Z"),
-        lastReadDate = Instant.parse("2022-03-30T15:36:00.000Z"),
-        userAvailabilityStatus = null,
-        userType = null,
-        botService = null,
-        userDeleted = false,
-        connectionStatus = null,
-        otherUserId = null,
-        lastNotificationDate = null,
-        protocolInfo = ConversationEntity.ProtocolInfo.Proteus,
-        creatorId = "someValue",
         accessList = listOf(ConversationEntity.Access.LINK, ConversationEntity.Access.INVITE),
         accessRoleList = listOf(ConversationEntity.AccessRole.NON_TEAM_MEMBER, ConversationEntity.AccessRole.TEAM_MEMBER),
-        protocol = ConversationEntity.Protocol.MLS,
-        mlsCipherSuite = ConversationEntity.CipherSuite.MLS_128_DHKEMP256_AES128GCM_SHA256_P256,
-        mlsEpoch = 0L,
-        mlsGroupId = null,
-        mlsLastKeyingMaterialUpdateDate = Instant.UNIX_FIRST_DATE,
-        mlsGroupState = ConversationEntity.GroupState.ESTABLISHED,
-        mlsProposalTimer = null,
-        mutedTime = 0L,
-        removedBy = null,
-        selfRole = MemberEntity.Role.Member,
-        receiptMode = ConversationEntity.ReceiptMode.DISABLED,
-        messageTimer = null,
-        userMessageTimer = null,
-        userDefederated = null,
-        archived = false,
-        archivedDateTime = null,
-        mlsVerificationStatus = ConversationEntity.VerificationStatus.NOT_VERIFIED,
-        proteusVerificationStatus = ConversationEntity.VerificationStatus.NOT_VERIFIED,
-        userSupportedProtocols = null,
-        userActiveOneOnOneConversationId = null,
-        legalHoldStatus = ConversationEntity.LegalHoldStatus.DISABLED,
-        accentId = null,
-        isFavorite = false,
-        folderId = null,
-        folderName = null,
-        channelAccess = null,
-        channelAddPermission = null,
-        wireCell = null,
-        historySharingRetentionSeconds = 0,
     )
 
     val VIEW_ONE_ON_ONE = VIEW_ENTITY.copy(

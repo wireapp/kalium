@@ -18,137 +18,106 @@
 
 package com.wire.kalium.api.common
 
-import com.wire.kalium.network.BackendMetaDataUtil
 import com.wire.kalium.network.BackendMetaDataUtilImpl
+import com.wire.kalium.network.DevelopmentApiVersions
+import com.wire.kalium.network.SupportedApiVersions
 import com.wire.kalium.network.api.unbound.configuration.ApiVersionDTO
 import com.wire.kalium.network.api.unbound.configuration.ServerConfigDTO
 import com.wire.kalium.network.api.unbound.versioning.VersionInfoDTO
-import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class BackendMetaDataUtilTest {
-    private lateinit var serverConfigUtil: BackendMetaDataUtil
-
-    @BeforeTest
-    fun setup() {
-        serverConfigUtil = BackendMetaDataUtilImpl
-    }
 
     @Test
-    fun givenDevelopmentApiDisabled_whenCalculateApiVersion_thenTheHighestCommonVersionDoesNotIncludeServerDevelopmentVersion() {
-        val appVersion = setOf(1, 2, 3, 4, 5)
-        val developmentVersion = emptySet<Int>()
-        val serverVersion = VersionInfoDTO(listOf(5), "domain.com", false, listOf(0, 1, 2, 3, 4))
-        val expected = ServerConfigDTO.MetaData(
-            serverVersion.federation,
-            ApiVersionDTO.Valid(4),
-            serverVersion.domain
+    fun givenDevelopmentApiDisabled_whenCalculateApiVersion_thenTheHighestCommonVersionDoesNotIncludeServerDevelopmentVersion() =
+        assertCalculatedVersion(
+            expected = ApiVersionDTO.Valid(4),
+            server = versionInfo(supported = listOf(0, 1, 2, 3, 4), development = listOf(5)),
+            app = setOf(1, 2, 3, 4, 5),
+            appDevelopment = emptySet(),
+            developmentApiEnabled = false,
         )
-
-        val actual = serverConfigUtil.calculateApiVersion(serverVersion, appVersion, developmentVersion, false)
-        assertEquals(expected, actual)
-    }
 
     @Test
-    fun givenDevelopmentApiDisabled_whenCalculateApiVersion_thenTheHighestCommonVersionDoesNotIncludeAppDevelopmentVersion() {
-        val appVersion = setOf(1, 2, 3, 4)
-        val developmentVersion = setOf(5)
-        val serverVersion = VersionInfoDTO(listOf(6), "domain.com", false, listOf(0, 1, 2, 3, 4, 5))
-        val expected = ServerConfigDTO.MetaData(
-            serverVersion.federation,
-            ApiVersionDTO.Valid(4),
-            serverVersion.domain
+    fun givenDevelopmentApiDisabled_whenCalculateApiVersion_thenTheHighestCommonVersionDoesNotIncludeAppDevelopmentVersion() =
+        assertCalculatedVersion(
+            expected = ApiVersionDTO.Valid(4),
+            server = versionInfo(supported = listOf(0, 1, 2, 3, 4, 5), development = listOf(6)),
+            app = setOf(1, 2, 3, 4),
+            appDevelopment = setOf(5),
+            developmentApiEnabled = false,
         )
-
-        val actual = serverConfigUtil.calculateApiVersion(serverVersion, appVersion, developmentVersion, false)
-        assertEquals(expected, actual)
-    }
 
     @Test
-    fun givenDevelopmentApiEnabled_whenCalculateApiVersion_thenTheHighestCommonVersionIncludesAppDevelopmentVersion() {
-        val appVersion = setOf(1, 2, 3, 4)
-        val developmentVersion = setOf(5)
-        val serverVersion = VersionInfoDTO(listOf(5), "domain.com", false, listOf(0, 1, 2, 3, 4))
-        val expected = ServerConfigDTO.MetaData(
-            serverVersion.federation,
-            ApiVersionDTO.Valid(5),
-            serverVersion.domain
+    fun givenDevelopmentApiEnabled_whenCalculateApiVersion_thenTheHighestCommonVersionIncludesAppDevelopmentVersion() =
+        assertCalculatedVersion(
+            expected = ApiVersionDTO.Valid(5),
+            server = versionInfo(supported = listOf(0, 1, 2, 3, 4), development = listOf(5)),
+            app = setOf(1, 2, 3, 4),
+            appDevelopment = setOf(5),
+            developmentApiEnabled = true,
         )
-
-        val actual = serverConfigUtil.calculateApiVersion(serverVersion, appVersion, developmentVersion, true)
-        assertEquals(expected, actual)
-    }
 
     @Test
-    fun givenServerDevelopmentVersionIsNull_whenCalculateApiVersion_thenTheHighestCommonVersionDoesNotIncludeAppDevelopmentVersion() {
-        val appVersion = setOf(1, 2, 3, 4)
-        val developmentVersion = setOf(5)
-        val serverVersion = VersionInfoDTO(null, "domain.com", false, listOf(0, 1, 2, 3, 4))
-        val expected = ServerConfigDTO.MetaData(
-            serverVersion.federation,
-            ApiVersionDTO.Valid(4),
-            serverVersion.domain
+    fun givenServerDevelopmentVersionIsNull_whenCalculateApiVersion_thenTheHighestCommonVersionDoesNotIncludeAppDevelopmentVersion() =
+        assertCalculatedVersion(
+            expected = ApiVersionDTO.Valid(4),
+            server = versionInfo(supported = listOf(0, 1, 2, 3, 4), development = null),
+            app = setOf(1, 2, 3, 4),
+            appDevelopment = setOf(5),
+            developmentApiEnabled = true,
         )
-
-        val actual = serverConfigUtil.calculateApiVersion(serverVersion, appVersion, developmentVersion, true)
-        assertEquals(expected, actual)
-    }
 
     @Test
-    fun givenServerSupportedVersionIsOutOfRange_whenCalculateApiVersion_thenTheUnknownServerIsReturned() {
-        val serverVersion = VersionInfoDTO(null, "domain.com", false, listOf(0, 1, 2, 3, 4))
-        val expected = ServerConfigDTO.MetaData(
-            serverVersion.federation,
-            ApiVersionDTO.Invalid.Unknown,
-            serverVersion.domain
+    fun givenServerSupportedVersionIsOutOfRange_whenCalculateApiVersion_thenTheUnknownServerIsReturned() =
+        assertCalculatedVersion(
+            expected = ApiVersionDTO.Invalid.Unknown,
+            server = versionInfo(supported = listOf(0, 1, 2, 3, 4), development = null),
+            developmentApiEnabled = false,
         )
-
-        val actual = serverConfigUtil.calculateApiVersion(serverVersion, developmentApiEnabled = false)
-        assertEquals(expected, actual)
-    }
 
     @Test
-    fun givenAppSupportedVersionIsOutOfRange_whenCalculateApiVersion_thenTheUnknownServerIsReturned() {
-        val appVersion = setOf(0)
-        val developmentVersion = emptySet<Int>()
-        val serverVersion = VersionInfoDTO(listOf(4), "domain.com", false, listOf(1, 2, 3))
-        val expected = ServerConfigDTO.MetaData(
-            serverVersion.federation,
-            ApiVersionDTO.Invalid.New,
-            serverVersion.domain
+    fun givenAppSupportedVersionIsOutOfRange_whenCalculateApiVersion_thenTheUnknownServerIsReturned() =
+        assertCalculatedVersion(
+            expected = ApiVersionDTO.Invalid.New,
+            server = versionInfo(supported = listOf(1, 2, 3), development = listOf(4)),
+            app = setOf(0),
+            appDevelopment = emptySet(),
+            developmentApiEnabled = false,
         )
-        val actual = serverConfigUtil.calculateApiVersion(serverVersion, appVersion, developmentVersion, false)
-        assertEquals(expected, actual)
-    }
 
     @Test
-    fun givenAnEmptyServerSupportedVersionList_whenCalculateApiVersion_thenTheUnknownServerIsReturned() {
-        val appVersion = setOf(0)
-        val developmentVersion = emptySet<Int>()
-        val serverVersion = VersionInfoDTO(null, "domain.com", false, emptyList<Int>())
-        val expected = ServerConfigDTO.MetaData(
-            serverVersion.federation,
-            ApiVersionDTO.Invalid.Unknown,
-            serverVersion.domain
+    fun givenAnEmptyServerSupportedVersionList_whenCalculateApiVersion_thenTheUnknownServerIsReturned() =
+        assertCalculatedVersion(
+            expected = ApiVersionDTO.Invalid.Unknown,
+            server = versionInfo(supported = emptyList(), development = null),
+            app = setOf(0),
+            appDevelopment = emptySet(),
+            developmentApiEnabled = false,
         )
-
-        val actual = serverConfigUtil.calculateApiVersion(serverVersion, appVersion, developmentVersion, false)
-        assertEquals(expected, actual)
-    }
 
     @Test
-    fun givenAnEmptyAppSupportedVersionList_whenCalculateApiVersion_thenTheUnknownServerIsReturned() {
-        val appVersion = emptySet<Int>()
-        val developmentVersion = emptySet<Int>()
-        val serverVersion = VersionInfoDTO(null, "domain.com", false, listOf(1, 2, 3))
-        val expected = ServerConfigDTO.MetaData(
-            serverVersion.federation,
-            ApiVersionDTO.Invalid.Unknown,
-            serverVersion.domain
+    fun givenAnEmptyAppSupportedVersionList_whenCalculateApiVersion_thenTheUnknownServerIsReturned() =
+        assertCalculatedVersion(
+            expected = ApiVersionDTO.Invalid.Unknown,
+            server = versionInfo(supported = listOf(1, 2, 3), development = null),
+            app = emptySet(),
+            appDevelopment = emptySet(),
+            developmentApiEnabled = false,
         )
 
-        val actual = serverConfigUtil.calculateApiVersion(serverVersion, appVersion, developmentVersion, false)
-        assertEquals(expected, actual)
-    }
+    private fun versionInfo(supported: List<Int>, development: List<Int>?) =
+        VersionInfoDTO(development, "domain.com", false, supported)
+
+    private fun assertCalculatedVersion(
+        expected: ApiVersionDTO,
+        server: VersionInfoDTO,
+        app: Set<Int> = SupportedApiVersions,
+        appDevelopment: Set<Int> = DevelopmentApiVersions,
+        developmentApiEnabled: Boolean,
+    ) = assertEquals(
+        ServerConfigDTO.MetaData(server.federation, expected, server.domain),
+        BackendMetaDataUtilImpl.calculateApiVersion(server, app, appDevelopment, developmentApiEnabled)
+    )
 }

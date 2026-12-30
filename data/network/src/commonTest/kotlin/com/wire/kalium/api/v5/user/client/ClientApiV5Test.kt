@@ -40,45 +40,24 @@ import kotlin.test.assertTrue
 @ExperimentalCoroutinesApi
 internal class ClientApiV5Test : ApiTest() {
     @Test
-    fun givenAValidRegisterClientRequest_whenCallingTheRegisterClientEndpoint_theRequestShouldBeConfiguredCorrectly() =
+    fun givenAValidRegisterClientRequest_whenCallingTheRegisterClientEndpoint_thenNewAndOldResponseFormatsAreParsed() =
         runTest {
-            val networkClient = mockAuthenticatedNetworkClient(
-                VALID_REGISTER_CLIENT_RESPONSE.rawJson,
-                statusCode = HttpStatusCode.Created,
-                assertion = {
-                    assertPost()
-                    assertJson()
-                    assertNoQueryParams()
-                    assertPathEqual(PATH_CLIENTS)
-                }
-            )
-            val clientApi: ClientApi = ClientApiV5(networkClient)
-            val response = clientApi.registerClient(REGISTER_CLIENT_REQUEST.serializableData)
-            assertTrue(response.isSuccessful())
-            assertEquals(VALID_REGISTER_CLIENT_RESPONSE.serializableData, response.value)
-        }
-
-    @Test
-    fun givenAValidRegisterClientRequest_whenCallingTheRegisterClientEndpointWithOldFormat_theRequestShouldBeConfiguredCorrectly() =
-        runTest {
-
-            val rowJson = VALID_REGISTER_CLIENT_OLD_RESPONSE.rawJson
-            val data = VALID_REGISTER_CLIENT_OLD_RESPONSE.serializableData
-
-            val networkClient = mockAuthenticatedNetworkClient(
-                rowJson,
-                statusCode = HttpStatusCode.Created,
-                assertion = {
-                    assertPost()
-                    assertJson()
-                    assertNoQueryParams()
-                    assertPathEqual(PATH_CLIENTS)
-                }
-            )
-            val clientApi: ClientApi = ClientApiV5(networkClient)
-            val response = clientApi.registerClient(REGISTER_CLIENT_REQUEST.serializableData)
-            assertTrue(response.isSuccessful())
-            assertEquals(data, response.value)
+            listOf(VALID_REGISTER_CLIENT_RESPONSE, VALID_REGISTER_CLIENT_OLD_RESPONSE).forEach { expected ->
+                val networkClient = mockAuthenticatedNetworkClient(
+                    expected.rawJson,
+                    statusCode = HttpStatusCode.Created,
+                    assertion = {
+                        assertPost()
+                        assertJson()
+                        assertNoQueryParams()
+                        assertPathEqual(PATH_CLIENTS)
+                    }
+                )
+                val clientApi: ClientApi = ClientApiV5(networkClient)
+                val response = clientApi.registerClient(REGISTER_CLIENT_REQUEST.serializableData)
+                assertTrue(response.isSuccessful(), expected.rawJson)
+                assertEquals(expected.serializableData, response.value, expected.rawJson)
+            }
         }
 
     @Test
@@ -173,7 +152,6 @@ internal class ClientApiV5Test : ApiTest() {
     }
 
     private companion object {
-        const val PATH_USERS = "users"
         const val VALID_CLIENT_ID = "39s3ds2020sda"
         const val PATH_CLIENTS = "/clients"
         val REGISTER_CLIENT_REQUEST = RegisterClientRequestJson.valid

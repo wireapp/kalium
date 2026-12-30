@@ -28,46 +28,25 @@ class ClientCapabilityDTOSerializerTest {
 
     private val json = Json { ignoreUnknownKeys = true }
 
+    private val jsonStringByCapability = mapOf(
+        ClientCapabilityDTO.LegalHoldImplicitConsent to "\"legalhold-implicit-consent\"",
+        ClientCapabilityDTO.ConsumableNotifications to "\"consumable-notifications\"",
+        ClientCapabilityDTO.Unknown("custom-capability") to "\"custom-capability\"",
+        ClientCapabilityDTO.Unknown("unknown-capability") to "\"unknown-capability\"",
+    )
+
     @Test
-    fun serialize_legal_hold_implicit_consent() {
-        val capability = ClientCapabilityDTO.LegalHoldImplicitConsent
-        val result = json.encodeToString(ClientCapabilityDTO.serializer(), capability)
-        assertEquals("\"legalhold-implicit-consent\"", result)
+    fun givenCapability_whenSerializing_thenReturnsItsJsonString() {
+        jsonStringByCapability.forEach { (capability, jsonString) ->
+            assertEquals(jsonString, json.encodeToString(ClientCapabilityDTO.serializer(), capability))
+        }
     }
 
     @Test
-    fun serialize_consumable_notifications() {
-        val capability = ClientCapabilityDTO.ConsumableNotifications
-        val result = json.encodeToString(ClientCapabilityDTO.serializer(), capability)
-        assertEquals("\"consumable-notifications\"", result)
-    }
-
-    @Test
-    fun serialize_unknown_capability() {
-        val capability = ClientCapabilityDTO.Unknown("custom-capability")
-        val result = json.encodeToString(ClientCapabilityDTO.serializer(), capability)
-        assertEquals("\"custom-capability\"", result)
-    }
-
-    @Test
-    fun deserialize_legal_hold_implicit_consent() {
-        val jsonString = "\"legalhold-implicit-consent\""
-        val result = json.decodeFromString(ClientCapabilityDTO.serializer(), jsonString)
-        assertEquals(ClientCapabilityDTO.LegalHoldImplicitConsent, result)
-    }
-
-    @Test
-    fun deserialize_consumable_notifications() {
-        val jsonString = "\"consumable-notifications\""
-        val result = json.decodeFromString(ClientCapabilityDTO.serializer(), jsonString)
-        assertEquals(ClientCapabilityDTO.ConsumableNotifications, result)
-    }
-
-    @Test
-    fun deserialize_unknown_capability() {
-        val jsonString = "\"unknown-capability\""
-        val result = json.decodeFromString(ClientCapabilityDTO.serializer(), jsonString)
-        assertEquals(ClientCapabilityDTO.Unknown("unknown-capability"), result)
+    fun givenJsonString_whenDeserializing_thenReturnsTheCapability() {
+        jsonStringByCapability.forEach { (capability, jsonString) ->
+            assertEquals(capability, json.decodeFromString(ClientCapabilityDTO.serializer(), jsonString))
+        }
     }
 
     @Test

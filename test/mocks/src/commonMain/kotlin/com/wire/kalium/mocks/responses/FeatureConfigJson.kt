@@ -18,35 +18,8 @@
 
 package com.wire.kalium.mocks.responses
 
-import com.wire.kalium.network.api.authenticated.featureConfigs.AllowedGlobalOperationsConfigDTO
-import com.wire.kalium.network.api.authenticated.featureConfigs.AppLockConfigDTO
-import com.wire.kalium.network.api.authenticated.featureConfigs.ClassifiedDomainsConfigDTO
-import com.wire.kalium.network.api.authenticated.featureConfigs.ConferenceCallingConfigDTO
-import com.wire.kalium.network.api.authenticated.featureConfigs.E2EIConfigDTO
-import com.wire.kalium.network.api.authenticated.featureConfigs.FeatureConfigData
-import com.wire.kalium.network.api.authenticated.featureConfigs.FeatureConfigData.AppLock
-import com.wire.kalium.network.api.authenticated.featureConfigs.FeatureConfigData.ClassifiedDomains
-import com.wire.kalium.network.api.authenticated.featureConfigs.FeatureConfigData.ConferenceCalling
-import com.wire.kalium.network.api.authenticated.featureConfigs.FeatureConfigData.ConversationGuestLinks
-import com.wire.kalium.network.api.authenticated.featureConfigs.FeatureConfigData.DigitalSignatures
-import com.wire.kalium.network.api.authenticated.featureConfigs.FeatureConfigData.FileSharing
-import com.wire.kalium.network.api.authenticated.featureConfigs.FeatureConfigData.Legalhold
-import com.wire.kalium.network.api.authenticated.featureConfigs.FeatureConfigData.MLS
-import com.wire.kalium.network.api.authenticated.featureConfigs.FeatureConfigData.SSO
-import com.wire.kalium.network.api.authenticated.featureConfigs.FeatureConfigData.SearchVisibility
-import com.wire.kalium.network.api.authenticated.featureConfigs.FeatureConfigData.SecondFactorPasswordChallenge
-import com.wire.kalium.network.api.authenticated.featureConfigs.FeatureConfigData.SelfDeletingMessages
-import com.wire.kalium.network.api.authenticated.featureConfigs.FeatureConfigData.ValidateSAMLEmails
-import com.wire.kalium.network.api.authenticated.featureConfigs.FeatureConfigResponse
-import com.wire.kalium.network.api.authenticated.featureConfigs.FeatureFlagStatusDTO
-import com.wire.kalium.network.api.authenticated.featureConfigs.MLSConfigDTO
-import com.wire.kalium.network.api.authenticated.featureConfigs.MLSMigrationConfigDTO
-import com.wire.kalium.network.api.authenticated.featureConfigs.SelfDeletingMessagesConfigDTO
-import com.wire.kalium.network.api.model.SupportedProtocolDTO
-import kotlin.time.Instant
-
 object FeatureConfigJson {
-    private val featureConfigResponseSerializer = { _: FeatureConfigResponse ->
+    val featureConfigResponseSerializerResponse = AnyResponseProvider(data = "") {
         """
             |{
             | "appLock": {
@@ -125,50 +98,4 @@ object FeatureConfigJson {
             |}
         """.trimMargin()
     }
-
-    val featureConfigResponseSerializerResponse = ValidJsonProvider(
-        FeatureConfigResponse(
-            AppLock(
-                AppLockConfigDTO(true, 0),
-                FeatureFlagStatusDTO.ENABLED
-            ),
-            ClassifiedDomains(ClassifiedDomainsConfigDTO(listOf()), FeatureFlagStatusDTO.ENABLED),
-            ConferenceCalling(FeatureFlagStatusDTO.ENABLED, ConferenceCallingConfigDTO(false)),
-            ConversationGuestLinks(FeatureFlagStatusDTO.ENABLED),
-            DigitalSignatures(FeatureFlagStatusDTO.ENABLED),
-            FileSharing(FeatureFlagStatusDTO.ENABLED),
-            Legalhold(FeatureFlagStatusDTO.ENABLED),
-            SearchVisibility(FeatureFlagStatusDTO.ENABLED),
-            SelfDeletingMessages(SelfDeletingMessagesConfigDTO(0), FeatureFlagStatusDTO.ENABLED),
-            SecondFactorPasswordChallenge(FeatureFlagStatusDTO.ENABLED),
-            SSO(FeatureFlagStatusDTO.ENABLED),
-            ValidateSAMLEmails(FeatureFlagStatusDTO.ENABLED),
-            MLS(
-                MLSConfigDTO(SupportedProtocolDTO.PROTEUS, listOf(SupportedProtocolDTO.PROTEUS), listOf(1), 1),
-                FeatureFlagStatusDTO.ENABLED
-            ),
-            FeatureConfigData.E2EI(E2EIConfigDTO("url", null, false, 0L), FeatureFlagStatusDTO.ENABLED),
-            FeatureConfigData.MLSMigration(
-                MLSMigrationConfigDTO(Instant.DISTANT_FUTURE, Instant.DISTANT_FUTURE),
-                FeatureFlagStatusDTO.ENABLED
-            ),
-            FeatureConfigData.Channels(null, FeatureFlagStatusDTO.DISABLED),
-            FeatureConfigData.AllowedGlobalOperations(
-                AllowedGlobalOperationsConfigDTO(),
-                FeatureFlagStatusDTO.DISABLED
-            ),
-            FeatureConfigData.ConsumableNotifications(FeatureFlagStatusDTO.DISABLED),
-            FeatureConfigData.Cells(FeatureFlagStatusDTO.DISABLED),
-            FeatureConfigData.CellsInternal(
-                FeatureFlagStatusDTO.DISABLED,
-                FeatureConfigData.CellsInternalConfigDTO(null, null, null)
-            ),
-            FeatureConfigData.Apps(FeatureFlagStatusDTO.DISABLED),
-            FeatureConfigData.EnableUserProfileQRCode(FeatureFlagStatusDTO.DISABLED),
-            FeatureConfigData.AssetAuditLog(FeatureFlagStatusDTO.DISABLED),
-            FeatureConfigData.PreventAdminlessGroups(FeatureFlagStatusDTO.DISABLED),
-            FeatureConfigData.Meetings(FeatureFlagStatusDTO.ENABLED),
-        ),
-        featureConfigResponseSerializer
-    )
 }
