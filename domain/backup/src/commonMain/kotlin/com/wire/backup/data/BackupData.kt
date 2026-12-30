@@ -79,6 +79,8 @@ public data class BackupUser(
     val name: String,
     @SerialName("handle")
     val handle: String,
+    @SerialName("activeOneOnOneConversationId")
+    val activeOneOnOneConversationId: BackupQualifiedId? = null,
 )
 
 @JsExport

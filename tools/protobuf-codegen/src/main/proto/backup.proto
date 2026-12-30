@@ -41,6 +41,7 @@ message ExportUser {
     required ExportedQualifiedId id = 1;
     required string name = 2;
     required string handle = 3;
+    optional ExportedQualifiedId activeOneOnOneConversationId = 4;
 }
 
 message ExportedQualifiedId {

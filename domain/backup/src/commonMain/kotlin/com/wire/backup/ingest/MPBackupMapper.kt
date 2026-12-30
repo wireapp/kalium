@@ -54,7 +54,8 @@ internal class MPBackupMapper {
     fun mapUserToProtobuf(it: BackupUser) = ExportUser(
         id = it.id.toProtoModel(),
         name = it.name,
-        handle = it.handle
+        handle = it.handle,
+        activeOneOnOneConversationId = it.activeOneOnOneConversationId?.toProtoModel(),
     )
 
     @Suppress("LongMethod")
@@ -296,5 +297,5 @@ internal class MPBackupMapper {
         )
 
     private fun fromUserProtoToBackupModel(user: ExportUser) =
-        BackupUser(user.id.toModel(), user.name, user.handle)
+        BackupUser(user.id.toModel(), user.name, user.handle, user.activeOneOnOneConversationId?.toModel())
 }
