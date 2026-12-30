@@ -86,18 +86,18 @@ internal class MLSMessageSender(
         return session.encryptionTransaction("encryptMlsMessage", message) { transactionContext ->
             createOutgoingMLSMessage(transactionContext, protocolInfo.groupId, message, messageTarget, transient)
         }
-            .flatMap { sendMLSMessage ->
-                sendMLSMessage().fold({
-                    handleTargetedTransientMessagesNotSupported(it, resend)
-                        .flatMapLeft {
-                            handleMlsRejection(it, protocolInfo, message, messageTarget, transient, resend)
-                        }
-                }, { messageSent ->
-                    handleMlsRecipientsDeliveryFailure(message, messageSent).flatMap {
-                        Either.Right(messageSent.time)
+            .flatMap { sendMLSMessage -> sendMLSMessage() }
+            // The backend can also reject the commit of pending proposals that goes out before the message is encrypted.
+            .fold({
+                handleTargetedTransientMessagesNotSupported(it, resend)
+                    .flatMapLeft {
+                        handleMlsRejection(it, protocolInfo, message, messageTarget, transient, resend)
                     }
-                })
-            }
+            }, { messageSent ->
+                handleMlsRecipientsDeliveryFailure(message, messageSent).flatMap {
+                    Either.Right(messageSent.time)
+                }
+            })
             .onFailure {
                 if (it is StaleUntilLive || it === NotLive) return@onFailure
                 logger.logStructuredJson(
@@ -149,7 +149,7 @@ internal class MLSMessageSender(
         transient: Boolean,
         resend: suspend (MessageTarget, Boolean) -> Either<CoreFailure, Instant>
     ): Either<CoreFailure, Instant> =
-        when (val mlsRejectionCause = (failure.wrapNetworkMlsFailureIfApplicable() as? MLSFailure.MessageRejected)?.cause) {
+        when (val mlsRejectionCause = failure.mlsRejectionCause()) {
             is NetworkFailure.MlsMessageRejectedFailure.GroupOutOfSync -> {
                 session.transaction("handleGroupOutOfSync") { transactionContext ->
                     handleGroupOutOfSync(
@@ -174,10 +174,16 @@ internal class MLSMessageSender(
                 val stale = StaleUntilLive(failure)
                 session.transaction("verifyEpoch") { transactionContext ->
                     verifyEpoch(transactionContext, message.conversationId)
-                }.flatMap { Either.Left(stale) }
+                }.fold({ verifyFailure ->
+                    // Verifying can rejoin the group. When another member's commit wins against that, the send is still just stale.
+                    val lostToAnotherCommit = verifyFailure.mlsRejectionCause() is NetworkFailure.MlsMessageRejectedFailure.StaleMessage
+                    Either.Left(if (lostToAnotherCommit) stale else verifyFailure)
+                }, { Either.Left(stale) })
             }
             else -> Either.Left(failure)
         }
+
+    private fun CoreFailure.mlsRejectionCause() = (wrapNetworkMlsFailureIfApplicable() as? MLSFailure.MessageRejected)?.cause
 
     /**
      * Encrypts [message] for [messageTarget] and returns the request that sends it.
