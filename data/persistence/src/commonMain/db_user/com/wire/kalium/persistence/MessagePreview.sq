@@ -44,10 +44,13 @@ LEFT JOIN MessageTextContent AS TextContent
 LEFT JOIN PollContent
     ON Message.id = PollContent.message_id AND Message.conversation_id = PollContent.conversation_id
 WHERE Message.id IN (
-    SELECT LatestMessage.id
-    FROM Message AS LatestMessage
-    WHERE
-        LatestMessage.visibility IN ('VISIBLE', 'DELETED')
+    -- Finds the newest message of each conversation through idx_msg_conv_date_id_desc.
+    -- For equal dates the message stored first wins.
+    SELECT (
+        SELECT LatestMessage.id
+        FROM Message AS LatestMessage
+        WHERE LatestMessage.conversation_id = LatestConversation.qualified_id
+        AND LatestMessage.visibility IN ('VISIBLE', 'DELETED')
         AND LatestMessage.content_type IN (
             'TEXT',
             'ASSET',
@@ -64,6 +67,8 @@ WHERE Message.id IN (
             'LOCATION',
             'POLL'
         )
-    GROUP BY LatestMessage.conversation_id
-    HAVING LatestMessage.creation_date = MAX(LatestMessage.creation_date)
+        ORDER BY LatestMessage.creation_date DESC, LatestMessage.rowid
+        LIMIT 1
+    )
+    FROM Conversation AS LatestConversation
 );

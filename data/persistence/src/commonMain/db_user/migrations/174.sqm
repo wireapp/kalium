@@ -1,0 +1,21 @@
+-- Removes message indexes that are unused, or that another index can replace. Dropping them first lets the new ones reuse their pages,
+-- so the database file does not have to grow.
+DROP INDEX IF EXISTS message_content_type_index;
+DROP INDEX IF EXISTS message_visibility_index;
+DROP INDEX IF EXISTS message_sender_user_index;
+DROP INDEX IF EXISTS message_conversation_index;
+DROP INDEX IF EXISTS message_status_index;
+DROP INDEX IF EXISTS message_expire_time_index;
+DROP INDEX IF EXISTS message_self_deletion_end_date;
+DROP INDEX IF EXISTS idx_msg_conv_date_id_desc;
+DROP INDEX IF EXISTS idx_msg_conv_date_desc;
+DROP INDEX IF EXISTS idx_msg_conv_vis_date_desc;
+DROP INDEX IF EXISTS message_mentioned_user_id_and_message_index;
+DROP INDEX IF EXISTS message_missed_call_caller_index;
+DROP INDEX IF EXISTS reaction_msg_conv_emoji_sender;
+DROP INDEX IF EXISTS receipt_msg_type;
+
+CREATE INDEX message_self_deletion_end_date ON Message(self_deletion_end_date) WHERE self_deletion_end_date IS NOT NULL;
+CREATE INDEX idx_msg_conv_date_id_desc ON Message(conversation_id, creation_date DESC, id DESC, visibility);
+
+PRAGMA optimize;

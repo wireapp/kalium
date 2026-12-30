@@ -505,9 +505,8 @@ internal class MessageDAOImpl internal constructor(
     override suspend fun getAllPendingMessagesFromUser(userId: UserIDEntity): List<MessageEntity> =
         withContext(readDispatcher.value) {
             withMultipartAttachments(
-                queries.selectMessagesFromUserByStatus(
+                queries.selectPendingMessagesFromUser(
                     userId,
-                    MessageEntity.Status.PENDING,
                     mapper::toEntityMessageFromView
                 ).awaitAsList()
             )
