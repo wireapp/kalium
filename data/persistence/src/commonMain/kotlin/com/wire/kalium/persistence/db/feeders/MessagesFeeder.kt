@@ -81,7 +81,6 @@ class MessagesFeeder(
                 -- Up to 5 members of this conversation that have at least one valid client.
                 SELECT
                     m.user                                      AS user_id,
-                    COALESCE(u.name, '')                        AS display_name,
                     (
                         SELECT c.id
                         FROM Client c
@@ -122,7 +121,6 @@ class MessagesFeeder(
                 SELECT
                     cu.user_id,
                     cu.client_id,
-                    cu.display_name,
                     ROW_NUMBER() OVER (
                         ORDER BY cu.user_id, a.n, b.n, c.n, d.n
                     ) AS rn,
@@ -175,60 +173,8 @@ class MessagesFeeder(
 
         // 2. Insert matching MessageTextContent rows for the same "dbg_msg_<rn>" ids.
         //
-        //  - We reuse the same conv / conv_users / numsA..numsD / expanded pipeline,
-        //    so that rn matches the one used above for Message.
+        //  - The ids come from the Message rows inserted above, and carry the number used in the text.
         val insertTextSql = """
-            WITH conv AS (
-                SELECT qualified_id
-                FROM Conversation
-                WHERE qualified_id = ?
-                LIMIT 1
-            ),
-            conv_users AS (
-                SELECT
-                    m.user                                      AS user_id,
-                    COALESCE(u.name, '')                        AS display_name
-                FROM Member m
-                JOIN User u ON u.qualified_id = m.user
-                WHERE m.conversation = (SELECT qualified_id FROM conv)
-                  AND EXISTS (
-                      SELECT 1
-                      FROM Client c2
-                      WHERE c2.user_id = m.user
-                        AND c2.is_valid = 1
-                  )
-                GROUP BY m.user
-                ORDER BY m.user
-                LIMIT 5
-            ),
-            numsA AS (
-                SELECT 0 AS n UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4
-                UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9
-            ),
-            numsB AS (
-                SELECT 0 AS n UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4
-                UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9
-            ),
-            numsC AS (
-                SELECT 0 AS n UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4
-                UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9
-            ),
-            numsD AS (
-                SELECT 0 AS n UNION ALL SELECT 1
-            ),
-            expanded AS (
-                SELECT
-                    cu.user_id,
-                    cu.display_name,
-                    ROW_NUMBER() OVER (
-                        ORDER BY cu.user_id, a.n, b.n, c.n, d.n
-                    ) AS rn
-                FROM conv_users cu
-                CROSS JOIN numsA a
-                CROSS JOIN numsB b
-                CROSS JOIN numsC c
-                CROSS JOIN numsD d
-            )
             INSERT OR IGNORE INTO MessageTextContent(
                 message_id,
                 conversation_id,
@@ -238,13 +184,15 @@ class MessagesFeeder(
                 is_quoting_self
             )
             SELECT
-                'dbg_msg_' || rn                              AS message_id,
-                (SELECT qualified_id FROM conv)               AS conversation_id,
-                'Synthetic debug message #' || rn             AS text_body,
+                id                                            AS message_id,
+                conversation_id,
+                'Synthetic debug message #' || substr(id, length('dbg_msg_') + 1) AS text_body,
                 NULL                                          AS quoted_message_id,
                 NULL                                          AS is_quote_verified,
                 0                                             AS is_quoting_self
-            FROM expanded;
+            FROM Message
+            WHERE conversation_id = ?
+              AND id LIKE 'dbg_msg_%';
         """.trimIndent()
 
         localDatabase.sqlDriver.execute(

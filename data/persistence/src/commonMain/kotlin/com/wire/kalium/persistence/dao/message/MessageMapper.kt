@@ -37,6 +37,7 @@ import com.wire.kalium.persistence.dao.reaction.ReactionMapper
 import com.wire.kalium.persistence.kaliumLogger
 import com.wire.kalium.persistence.util.JsonSerializer
 import com.wire.kalium.persistence.util.isDebug
+import com.wire.kalium.persistence.util.requireField
 import kotlin.time.Instant
 import kotlinx.serialization.SerializationException
 
@@ -44,43 +45,6 @@ import kotlinx.serialization.SerializationException
 object MessageMapper {
 
     private val serializer = JsonSerializer()
-
-    @Suppress("ComplexMethod", "LongMethod")
-    private fun toMessagePreviewEntityContent(
-        contentType: MessageEntity.ContentType,
-        visibility: MessageEntity.Visibility,
-        senderName: String?,
-        isSelfMessage: Boolean,
-        memberChangeList: List<QualifiedIDEntity>?,
-        memberChangeType: MessageEntity.MemberChangeType?,
-        isMentioningSelfUser: Boolean,
-        isQuotingSelfUser: Boolean?,
-        isEphemeral: Boolean,
-        isGroupConversation: Boolean,
-        text: String?,
-        assetMimeType: String?,
-        selfUserId: QualifiedIDEntity?,
-        senderUserId: QualifiedIDEntity?
-    ): MessagePreviewEntityContent {
-        return if (isEphemeral) {
-            MessagePreviewEntityContent.Ephemeral(isGroupConversation)
-        } else {
-            mapContentType(
-                contentType,
-                visibility,
-                senderName,
-                isSelfMessage,
-                memberChangeList,
-                memberChangeType,
-                isMentioningSelfUser,
-                isQuotingSelfUser,
-                text,
-                assetMimeType,
-                selfUserId,
-                senderUserId
-            )
-        }
-    }
 
     // refactor this to not suppress it
     @Suppress("LongMethod", "ComplexMethod")
@@ -113,28 +77,8 @@ object MessageMapper {
                 question = text
             )
 
-            MessageEntity.ContentType.TEXT -> when {
-                isSelfMessage -> MessagePreviewEntityContent.Text(
-                    senderName = senderName,
-                    messageBody = text.requireField("text")
-                )
-
-                (isQuotingSelfUser ?: false) -> MessagePreviewEntityContent.QuotedSelf(
-                    senderName = senderName,
-                    // requireField here is safe since if a message have a quote, it must have a text
-                    messageBody = text.requireField("text")
-                )
-
-                (isMentioningSelfUser) -> MessagePreviewEntityContent.MentionedSelf(
-                    senderName = senderName,
-                    messageBody = text.requireField("text")
-                )
-
-                else -> MessagePreviewEntityContent.Text(
-                    senderName = senderName,
-                    messageBody = text.requireField("text")
-                )
-            }
+            MessageEntity.ContentType.TEXT ->
+                textPreview(senderName, text, isSelfMessage, isQuotingSelfUser, isMentioningSelfUser)
 
             MessageEntity.ContentType.ASSET -> MessagePreviewEntityContent.Asset(
                 senderName = senderName,
@@ -151,6 +95,8 @@ object MessageMapper {
             MessageEntity.ContentType.KNOCK -> MessagePreviewEntityContent.Knock(senderName = senderName)
             MessageEntity.ContentType.MEMBER_CHANGE -> {
                 val userIdList = memberChangeList.requireField("memberChangeList")
+                val containsSelf = userIdList.any { it.value == selfUserId?.value }
+                val otherUserIds = userIdList.filterNot { it == selfUserId }
                 when (memberChangeType.requireField("memberChangeType")) {
                     MessageEntity.MemberChangeType.ADDED -> {
                         if (userIdList.contains(senderUserId) && userIdList.size == 1) {
@@ -158,8 +104,8 @@ object MessageMapper {
                         } else {
                             MessagePreviewEntityContent.MembersAdded(
                                 senderName = senderName,
-                                isContainSelfUserId = userIdList.firstOrNull { it.value == selfUserId?.value }?.let { true } ?: false,
-                                otherUserIdList = userIdList.filterNot { it == selfUserId },
+                                isContainSelfUserId = containsSelf,
+                                otherUserIdList = otherUserIds,
                             )
                         }
                     }
@@ -170,8 +116,8 @@ object MessageMapper {
                         } else {
                             MessagePreviewEntityContent.ConversationMembersRemoved(
                                 senderName = senderName,
-                                isContainSelfUserId = userIdList.firstOrNull { it.value == selfUserId?.value }?.let { true } ?: false,
-                                otherUserIdList = userIdList.filterNot { it == selfUserId },
+                                isContainSelfUserId = containsSelf,
+                                otherUserIdList = otherUserIds,
                             )
                         }
                     }
@@ -182,26 +128,26 @@ object MessageMapper {
                     MessageEntity.MemberChangeType.FAILED_TO_ADD_MISSING_KEY_PACKAGES -> {
                         MessagePreviewEntityContent.MembersFailedToAdded(
                             senderName = senderName,
-                            isContainSelfUserId = userIdList.firstOrNull { it.value == selfUserId?.value }?.let { true } ?: false,
-                            otherUserIdList = userIdList.filterNot { it == selfUserId },
+                            isContainSelfUserId = containsSelf,
+                            otherUserIdList = otherUserIds,
                         )
                     }
 
                     MessageEntity.MemberChangeType.CREATION_ADDED -> MessagePreviewEntityContent.MembersCreationAdded(
                         senderName = senderName,
-                        isContainSelfUserId = userIdList.firstOrNull { it.value == selfUserId?.value }?.let { true } ?: false,
-                        otherUserIdList = userIdList.filterNot { it == selfUserId },
+                        isContainSelfUserId = containsSelf,
+                        otherUserIdList = otherUserIds,
                     )
 
                     MessageEntity.MemberChangeType.FEDERATION_REMOVED -> MessagePreviewEntityContent.FederatedMembersRemoved(
-                        isContainSelfUserId = userIdList.firstOrNull { it.value == selfUserId?.value }?.let { true } ?: false,
-                        otherUserIdList = userIdList.filterNot { it == selfUserId },
+                        isContainSelfUserId = containsSelf,
+                        otherUserIdList = otherUserIds,
                     )
 
                     MessageEntity.MemberChangeType.REMOVED_FROM_TEAM -> MessagePreviewEntityContent.TeamMembersRemoved(
                         senderName = senderName,
-                        isContainSelfUserId = userIdList.firstOrNull { it.value == selfUserId?.value }?.let { true } ?: false,
-                        otherUserIdList = userIdList.filterNot { it == selfUserId },
+                        isContainSelfUserId = containsSelf,
+                        otherUserIdList = otherUserIds,
                     )
 
                     MessageEntity.MemberChangeType.USER_PROMOTED_TO_ADMIN -> MessagePreviewEntityContent.Unknown
@@ -244,26 +190,7 @@ object MessageMapper {
                     type = AssetTypeEntity.GENERIC_ASSET
                 )
 
-                isSelfMessage -> MessagePreviewEntityContent.Text(
-                    senderName = senderName,
-                    messageBody = text.requireField("text")
-                )
-
-                (isQuotingSelfUser ?: false) -> MessagePreviewEntityContent.QuotedSelf(
-                    senderName = senderName,
-                    // requireField here is safe since if a message have a quote, it must have a text
-                    messageBody = text.requireField("text")
-                )
-
-                (isMentioningSelfUser) -> MessagePreviewEntityContent.MentionedSelf(
-                    senderName = senderName,
-                    messageBody = text.requireField("text")
-                )
-
-                else -> MessagePreviewEntityContent.Text(
-                    senderName = senderName,
-                    messageBody = text.requireField("text")
-                )
+                else -> textPreview(senderName, text, isSelfMessage, isQuotingSelfUser, isMentioningSelfUser)
             }
 
             MessageEntity.ContentType.CONVERSATION_WITH_CELL -> MessagePreviewEntityContent.Unknown
@@ -271,6 +198,23 @@ object MessageMapper {
             MessageEntity.ContentType.CELL_EDITOR_ACCESS -> MessagePreviewEntityContent.Unknown
             MessageEntity.ContentType.CELL_VIEWER_ACCESS -> MessagePreviewEntityContent.Unknown
             MessageEntity.ContentType.CONVERSATION_APPS_ENABLED_CHANGED -> MessagePreviewEntityContent.Unknown
+        }
+    }
+
+    private fun textPreview(
+        senderName: String?,
+        text: String?,
+        isSelfMessage: Boolean,
+        isQuotingSelfUser: Boolean?,
+        isMentioningSelfUser: Boolean,
+    ): MessagePreviewEntityContent {
+        // requireField here is safe since if a message have a quote, it must have a text
+        val messageBody = text.requireField("text")
+        return when {
+            isSelfMessage -> MessagePreviewEntityContent.Text(senderName, messageBody)
+            isQuotingSelfUser == true -> MessagePreviewEntityContent.QuotedSelf(senderName, messageBody)
+            isMentioningSelfUser -> MessagePreviewEntityContent.MentionedSelf(senderName, messageBody)
+            else -> MessagePreviewEntityContent.Text(senderName, messageBody)
         }
     }
 
@@ -300,22 +244,24 @@ object MessageMapper {
         mutedStatus: ConversationEntity.MutedStatus?,
         conversationType: ConversationEntity.Type?,
     ): MessagePreviewEntity {
-        val content = toMessagePreviewEntityContent(
-            contentType = contentType,
-            visibility = visibility,
-            senderName = senderName,
-            isSelfMessage = isSelfMessage,
-            memberChangeList = memberChangeList?.let { QualifiedIDListAdapter.decode(it) },
-            memberChangeType = memberChangeType?.let { MessageEntity.MemberChangeType.entries.first { entry -> entry.name == it } },
-            isMentioningSelfUser = isMentioningSelfUser,
-            isQuotingSelfUser = isQuotingSelfUser,
-            isEphemeral = isEphemeral,
-            isGroupConversation = conversationType?.isGroup == true,
-            text = text,
-            assetMimeType = assetMimeType,
-            selfUserId = selfUserId,
-            senderUserId = senderUserId
-        )
+        val content = if (isEphemeral) {
+            MessagePreviewEntityContent.Ephemeral(isGroupConversation = conversationType?.isGroup == true)
+        } else {
+            mapContentType(
+                contentType = contentType,
+                visibility = visibility,
+                senderName = senderName,
+                isSelfMessage = isSelfMessage,
+                memberChangeList = memberChangeList?.let { QualifiedIDListAdapter.decode(it) },
+                memberChangeType = memberChangeType?.let { MessageEntity.MemberChangeType.entries.first { entry -> entry.name == it } },
+                isMentioningSelfUser = isMentioningSelfUser,
+                isQuotingSelfUser = isQuotingSelfUser,
+                text = text,
+                assetMimeType = assetMimeType,
+                selfUserId = selfUserId,
+                senderUserId = senderUserId
+            )
+        }
 
         return MessagePreviewEntity(
             id = id,
@@ -365,77 +311,6 @@ object MessageMapper {
         legalHoldStatus = legalHoldStatus,
         legalHoldStatusChangeNotified = legalHoldStatusChangeNotified
     )
-
-    private fun createMessageEntity(
-        id: String,
-        conversationId: QualifiedIDEntity,
-        date: Instant,
-        senderUserId: QualifiedIDEntity,
-        senderClientId: String?,
-        status: MessageEntity.Status,
-        lastEdit: Instant?,
-        visibility: MessageEntity.Visibility,
-        content: MessageEntityContent,
-        reactionsJson: String?,
-        senderName: String?,
-        isSelfMessage: Boolean,
-        expectsReadConfirmation: Boolean,
-        expireAfterMillis: Long?,
-        selfDeletionEndDate: Instant?,
-        readCount: Long,
-        recipientsFailedWithNoClientsList: List<QualifiedIDEntity>?,
-        recipientsFailedDeliveryList: List<QualifiedIDEntity>?,
-        sender: UserDetailsEntity,
-        clientCreatedAtMillis: Long?
-    ): MessageEntity = when (content) {
-        is MessageEntityContent.Regular -> {
-            MessageEntity.Regular(
-                content = content,
-                id = id,
-                conversationId = conversationId,
-                date = date,
-                clientCreatedAtMillis = clientCreatedAtMillis,
-                senderUserId = senderUserId,
-                // Deleted system messages map to the same empty regular tombstone, without an original client ID.
-                senderClientId = if (visibility == MessageEntity.Visibility.DELETED) {
-                    senderClientId.orEmpty()
-                } else {
-                    senderClientId.requireField("senderClientId")
-                },
-                status = status,
-                editStatus = mapEditStatus(lastEdit),
-                expireAfterMs = expireAfterMillis,
-                selfDeletionEndDate = selfDeletionEndDate,
-                visibility = visibility,
-                reactions = ReactionMapper.reactionsFromJsonString(reactionsJson),
-                senderName = senderName,
-                isSelfMessage = isSelfMessage,
-                expectsReadConfirmation = expectsReadConfirmation,
-                readCount = readCount,
-                deliveryStatus = RecipientDeliveryFailureMapper.toEntity(
-                    recipientsFailedWithNoClientsList = recipientsFailedWithNoClientsList,
-                    recipientsFailedDeliveryList = recipientsFailedDeliveryList
-                ),
-                sender = sender
-            )
-        }
-
-        is MessageEntityContent.System -> MessageEntity.System(
-            content = content,
-            id = id,
-            conversationId = conversationId,
-            date = date,
-            senderUserId = senderUserId,
-            status = status,
-            visibility = visibility,
-            senderName = senderName,
-            isSelfMessage = isSelfMessage,
-            readCount = readCount,
-            expireAfterMs = expireAfterMillis,
-            selfDeletionEndDate = selfDeletionEndDate,
-            sender = sender
-        )
-    }
 
     private fun mapEditStatus(lastEdit: Instant?) =
         lastEdit?.let { MessageEntity.EditStatus.Edited(it) }
@@ -801,8 +676,27 @@ object MessageMapper {
         legalHoldType: String?,
         clientCreatedAtMillis: Long? = null,
     ): MessageEntity {
+        fun quotedMessage() = quotedMessageContentType?.let {
+            MessageEntityContent.Text.QuotedMessage(
+                id = quotedMessageId.requireField("quotedMessageId"),
+                senderId = quotedSenderId.requireField("quotedSenderId"),
+                isQuotingSelfUser = isQuotingSelfUser.requireField("isQuotingSelfUser"),
+                isVerified = isQuoteVerified ?: false,
+                senderName = quotedSenderName,
+                dateTime = quotedMessageDateTime.requireField("quotedMessageDateTime"),
+                editTimestamp = quotedMessageEditTimestamp,
+                visibility = quotedMessageVisibility.requireField("quotedMessageVisibility"),
+                contentType = quotedMessageContentType.requireField("quotedMessageContentType"),
+                textBody = quotedTextBody,
+                assetMimeType = quotedAssetMimeType,
+                assetName = quotedAssetName,
+                locationName = quotedLocationName,
+                accentId = quotedSenderAccentId
+            )
+        }
+
         // If message hsa been deleted, we don't care about the content. Also most of their internal content is null anyways
-        val content = if (visibility == MessageEntity.Visibility.DELETED) {
+        val content: MessageEntityContent = if (visibility == MessageEntity.Visibility.DELETED) {
             MessageEntityContent.Unknown()
         } else when (contentType) {
             MessageEntity.ContentType.TEXT -> MessageEntityContent.Text(
@@ -810,24 +704,7 @@ object MessageMapper {
                 linkPreview = messageLinkPreviewFromJsonString(linkPreviews),
                 mentions = messageMentionsFromJsonString(mentions),
                 quotedMessageId = quotedMessageId,
-                quotedMessage = quotedMessageContentType?.let {
-                    MessageEntityContent.Text.QuotedMessage(
-                        id = quotedMessageId.requireField("quotedMessageId"),
-                        senderId = quotedSenderId.requireField("quotedSenderId"),
-                        isQuotingSelfUser = isQuotingSelfUser.requireField("isQuotingSelfUser"),
-                        isVerified = isQuoteVerified ?: false,
-                        senderName = quotedSenderName,
-                        dateTime = quotedMessageDateTime.requireField("quotedMessageDateTime"),
-                        editTimestamp = quotedMessageEditTimestamp,
-                        visibility = quotedMessageVisibility.requireField("quotedMessageVisibility"),
-                        contentType = quotedMessageContentType.requireField("quotedMessageContentType"),
-                        textBody = quotedTextBody,
-                        assetMimeType = quotedAssetMimeType,
-                        assetName = quotedAssetName,
-                        locationName = quotedLocationName,
-                        accentId = quotedSenderAccentId
-                    )
-                },
+                quotedMessage = quotedMessage(),
             )
 
             MessageEntity.ContentType.ASSET -> MessageEntityContent.Asset(
@@ -895,24 +772,7 @@ object MessageMapper {
                         messageBody = text,
                         mentions = messageMentionsFromJsonString(mentions),
                         quotedMessageId = quotedMessageId,
-                        quotedMessage = quotedMessageContentType?.let {
-                            MessageEntityContent.Text.QuotedMessage(
-                                id = quotedMessageId.requireField("quotedMessageId"),
-                                senderId = quotedSenderId.requireField("quotedSenderId"),
-                                isQuotingSelfUser = isQuotingSelfUser.requireField("isQuotingSelfUser"),
-                                isVerified = isQuoteVerified ?: false,
-                                senderName = quotedSenderName,
-                                dateTime = quotedMessageDateTime.requireField("quotedMessageDateTime"),
-                                editTimestamp = quotedMessageEditTimestamp,
-                                visibility = quotedMessageVisibility.requireField("quotedMessageVisibility"),
-                                contentType = quotedMessageContentType.requireField("quotedMessageContentType"),
-                                textBody = quotedTextBody,
-                                assetMimeType = quotedAssetMimeType,
-                                assetName = quotedAssetName,
-                                accentId = quotedSenderAccentId,
-                                locationName = quotedLocationName
-                            )
-                        },
+                        quotedMessage = quotedMessage(),
                     )
                 }
                 MessageEntityContent.Composite(
@@ -993,24 +853,7 @@ object MessageMapper {
                 linkPreview = messageLinkPreviewFromJsonString(linkPreviews),
                 mentions = messageMentionsFromJsonString(mentions),
                 quotedMessageId = quotedMessageId,
-                quotedMessage = quotedMessageContentType?.let {
-                    MessageEntityContent.Text.QuotedMessage(
-                        id = quotedMessageId.requireField("quotedMessageId"),
-                        senderId = quotedSenderId.requireField("quotedSenderId"),
-                        isQuotingSelfUser = isQuotingSelfUser.requireField("isQuotingSelfUser"),
-                        isVerified = isQuoteVerified ?: false,
-                        senderName = quotedSenderName,
-                        dateTime = quotedMessageDateTime.requireField("quotedMessageDateTime"),
-                        editTimestamp = quotedMessageEditTimestamp,
-                        visibility = quotedMessageVisibility.requireField("quotedMessageVisibility"),
-                        contentType = quotedMessageContentType.requireField("quotedMessageContentType"),
-                        textBody = quotedTextBody,
-                        assetMimeType = quotedAssetMimeType,
-                        assetName = quotedAssetName,
-                        locationName = quotedLocationName,
-                        accentId = quotedSenderAccentId
-                    )
-                },
+                quotedMessage = quotedMessage(),
             )
 
             MessageEntity.ContentType.CONVERSATION_WITH_CELL -> MessageEntityContent.NewConversationWithCellMessage
@@ -1044,28 +887,55 @@ object MessageMapper {
             isUnderLegalHold = senderIsUnderLegalHold == 1L,
         )
 
-        return createMessageEntity(
-            id,
-            conversationId,
-            date,
-            senderUserId,
-            senderClientId,
-            status,
-            lastEditTimestamp,
-            visibility,
-            content,
-            reactionsJson,
-            senderName,
-            isSelfMessage,
-            expectsReadConfirmation,
-            expireAfterMillis,
-            selfDeletionEndDate,
-            readCount,
-            recipientsFailedWithNoClientsList,
-            recipientsFailedDeliveryList,
-            sender,
-            clientCreatedAtMillis
-        )
+        return when (content) {
+            is MessageEntityContent.Regular -> {
+                MessageEntity.Regular(
+                    content = content,
+                    id = id,
+                    conversationId = conversationId,
+                    date = date,
+                    clientCreatedAtMillis = clientCreatedAtMillis,
+                    senderUserId = senderUserId,
+                    // Deleted system messages map to the same empty regular tombstone, without an original client ID.
+                    senderClientId = if (visibility == MessageEntity.Visibility.DELETED) {
+                        senderClientId.orEmpty()
+                    } else {
+                        senderClientId.requireField("senderClientId")
+                    },
+                    status = status,
+                    editStatus = mapEditStatus(lastEditTimestamp),
+                    expireAfterMs = expireAfterMillis,
+                    selfDeletionEndDate = selfDeletionEndDate,
+                    visibility = visibility,
+                    reactions = ReactionMapper.reactionsFromJsonString(reactionsJson),
+                    senderName = senderName,
+                    isSelfMessage = isSelfMessage,
+                    expectsReadConfirmation = expectsReadConfirmation,
+                    readCount = readCount,
+                    deliveryStatus = RecipientDeliveryFailureMapper.toEntity(
+                        recipientsFailedWithNoClientsList = recipientsFailedWithNoClientsList,
+                        recipientsFailedDeliveryList = recipientsFailedDeliveryList
+                    ),
+                    sender = sender
+                )
+            }
+
+            is MessageEntityContent.System -> MessageEntity.System(
+                content = content,
+                id = id,
+                conversationId = conversationId,
+                date = date,
+                senderUserId = senderUserId,
+                status = status,
+                visibility = visibility,
+                senderName = senderName,
+                isSelfMessage = isSelfMessage,
+                readCount = readCount,
+                expireAfterMs = expireAfterMillis,
+                selfDeletionEndDate = selfDeletionEndDate,
+                sender = sender
+            )
+        }
     }
 
     fun fromAssetStatus(
@@ -1078,15 +948,6 @@ object MessageMapper {
             conversationId = conversationId,
             transferStatusEntity
         )
-    }
-
-    /**
-     * Used when unpacking a value from the database, and it is expected to not be null.
-     * For example, if there's a quoted message ID, it is 100% expected that there is a quoted message content type
-     * This is basically a verbose !! (🔫🔫 Bang Bang) that provides a more meaningful exception.
-     */
-    private inline fun <reified T> T?.requireField(fieldName: String): T = requireNotNull(this) {
-        "Field $fieldName null when unpacking message content"
     }
 
     private fun messageMentionsFromJsonString(messageMentions: String?): List<MessageEntity.Mention> = messageMentions?.let {

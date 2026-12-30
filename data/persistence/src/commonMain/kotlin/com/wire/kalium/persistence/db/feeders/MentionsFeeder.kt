@@ -58,37 +58,7 @@ class MentionsFeeder(
     suspend fun feed(conversationId: ConversationIDEntity) = withContext(dispatcher.io) {
         // 1) Overwrite message texts to include @DisplayName
         val updateTextBodiesSql = """
-            WITH base AS (
-                SELECT
-                    m.id              AS message_id,
-                    m.conversation_id AS conversation_id,
-                    m.rowid           AS r
-                FROM Message m
-                WHERE m.conversation_id = ?
-                  AND m.content_type = 'TEXT'
-                  AND m.visibility IN ('VISIBLE')
-                  AND m.sender_user_id IS NOT NULL
-            ),
-            target_msgs AS (
-                SELECT *
-                FROM base
-                WHERE (r % 5) = 0
-            ),
-            conv_users AS (
-                SELECT DISTINCT
-                    m.sender_user_id AS user_id
-                FROM Message m
-                WHERE m.conversation_id = ?
-                  AND m.sender_user_id IS NOT NULL
-            ),
-            conv_users_named AS (
-                SELECT
-                    u.qualified_id AS user_id,
-                    u.name         AS name
-                FROM conv_users cu
-                JOIN User u ON u.qualified_id = cu.user_id
-                WHERE u.name IS NOT NULL AND u.name <> ''
-            ),
+            WITH $SELECTED_MESSAGES_AND_USERS,
             pairs AS (
                 SELECT
                     tm.message_id,
@@ -98,7 +68,7 @@ class MentionsFeeder(
                         PARTITION BY tm.message_id
                         ORDER BY cun.user_id
                     ) AS idx
-                FROM target_msgs tm
+                FROM selected_msgs tm
                 JOIN conv_users_named cun
             ),
             msg_bodies AS (
@@ -131,43 +101,13 @@ class MentionsFeeder(
             parameters = 2
         ) {
             val id = conversationId.toString()
-            bindString(0, id) // base.conversation_id
+            bindString(0, id) // msgs.conversation_id
             bindString(1, id) // conv_users.conversation_id
         }
 
         // 2) Calculate the position of @DisplayName in text_body and insert it into MessageMention
         val insertMentionsSql = """
-            WITH msgs AS (
-                SELECT
-                    m.id              AS message_id,
-                    m.conversation_id AS conversation_id,
-                    m.rowid           AS r
-                FROM Message m
-                WHERE m.conversation_id = ?
-                  AND m.content_type = 'TEXT'
-                  AND m.visibility IN ('VISIBLE')
-                  AND m.sender_user_id IS NOT NULL
-            ),
-            selected_msgs AS (
-                SELECT *
-                FROM msgs
-                WHERE (r % 5) = 0
-            ),
-            conv_users AS (
-                SELECT DISTINCT
-                    m.sender_user_id AS user_id
-                FROM Message m
-                WHERE m.conversation_id = ?
-                  AND m.sender_user_id IS NOT NULL
-            ),
-            conv_users_named AS (
-                SELECT
-                    u.qualified_id AS user_id,
-                    u.name         AS name
-                FROM conv_users cu
-                JOIN User u ON u.qualified_id = cu.user_id
-                WHERE u.name IS NOT NULL AND u.name <> ''
-            ),
+            WITH $SELECTED_MESSAGES_AND_USERS,
             tokens AS (
                 SELECT
                     sm.message_id,
@@ -224,5 +164,42 @@ class MentionsFeeder(
             bindString(0, id) // msgs.conversation_id
             bindString(1, id) // conv_users.conversation_id
         }
+    }
+
+    private companion object {
+        /** Every fifth visible text message, and the named senders of the conversation. Takes the conversation id twice. */
+        const val SELECTED_MESSAGES_AND_USERS = """
+            msgs AS (
+                SELECT
+                    m.id              AS message_id,
+                    m.conversation_id AS conversation_id,
+                    m.rowid           AS r
+                FROM Message m
+                WHERE m.conversation_id = ?
+                  AND m.content_type = 'TEXT'
+                  AND m.visibility IN ('VISIBLE')
+                  AND m.sender_user_id IS NOT NULL
+            ),
+            selected_msgs AS (
+                SELECT *
+                FROM msgs
+                WHERE (r % 5) = 0
+            ),
+            conv_users AS (
+                SELECT DISTINCT
+                    m.sender_user_id AS user_id
+                FROM Message m
+                WHERE m.conversation_id = ?
+                  AND m.sender_user_id IS NOT NULL
+            ),
+            conv_users_named AS (
+                SELECT
+                    u.qualified_id AS user_id,
+                    u.name         AS name
+                FROM conv_users cu
+                JOIN User u ON u.qualified_id = cu.user_id
+                WHERE u.name IS NOT NULL AND u.name <> ''
+            )
+        """
     }
 }
