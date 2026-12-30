@@ -18,7 +18,6 @@
 
 package com.wire.kalium.persistence.dao.message
 
-import com.wire.kalium.persistence.MessageAssetTransferStatus
 import com.wire.kalium.persistence.dao.ConversationIDEntity
 import com.wire.kalium.persistence.dao.QualifiedIDEntity
 import com.wire.kalium.persistence.dao.UserIDEntity
@@ -256,7 +255,7 @@ interface MessageDAO {
         newCompositeContent: MessageEntityContent.Composite,
         newMessageId: String
     )
-    fun observeAssetStatuses(): Flow<List<MessageAssetTransferStatus>>
+    fun observeAssetStatuses(): Flow<List<AssetTransferStatusEntity>>
 
     suspend fun updateAudioMessageNormalizedLoudness(conversationId: QualifiedIDEntity, messageId: String, normalizedLoudness: ByteArray)
 }

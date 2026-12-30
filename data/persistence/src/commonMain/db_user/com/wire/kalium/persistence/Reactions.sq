@@ -1,55 +1,85 @@
 import com.wire.kalium.persistence.dao.QualifiedIDEntity;
 
 CREATE TABLE Reaction (
-    message_id TEXT NOT NULL,
-    conversation_id TEXT AS QualifiedIDEntity NOT NULL,
-    sender_id TEXT AS QualifiedIDEntity NOT NULL,
+    message_local_id INTEGER NOT NULL,
+    sender_local_id INTEGER NOT NULL,
     emoji TEXT NOT NULL,
     date TEXT NOT NULL,
-    FOREIGN KEY (message_id, conversation_id) REFERENCES Message(id, conversation_id) ON DELETE CASCADE ON UPDATE CASCADE,
-    FOREIGN KEY (sender_id) REFERENCES User(qualified_id) ON DELETE CASCADE,
-    PRIMARY KEY (message_id, conversation_id, sender_id, emoji)
-);
-CREATE INDEX reaction_msg_conv_emoji_sender ON Reaction(message_id, conversation_id, emoji, sender_id);
+    FOREIGN KEY (message_local_id) REFERENCES Message(local_id) ON DELETE CASCADE,
+    FOREIGN KEY (sender_local_id) REFERENCES User(local_id) ON DELETE CASCADE,
+    PRIMARY KEY (message_local_id, sender_local_id, emoji)
+) WITHOUT ROWID;
 
 doesMessageExist:
-SELECT 1 FROM Message WHERE id = :message_id AND conversation_id = :conversation_id;
+SELECT 1 FROM Message WHERE id = :message_id AND conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversation_id);
 
 deleteAllReactionsOnMessageFromUser:
 -- @NotifyCustomKey message_list_:conversation_id
 -- @NotifyCustomKey Reaction
-DELETE FROM Reaction WHERE message_id = ? AND conversation_id = ? AND sender_id = ?;
+DELETE FROM Reaction
+WHERE message_local_id = (
+    SELECT local_id FROM Message
+    WHERE id = :message_id AND conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversation_id)
+) AND sender_local_id = (SELECT local_id FROM User WHERE qualified_id = :sender_id);
 
 deleteReaction:
 -- @NotifyCustomKey message_list_:conversation_id
 -- @NotifyCustomKey Reaction
-DELETE FROM Reaction WHERE message_id = ? AND conversation_id = ? AND sender_id = ? AND emoji = ?;
+DELETE FROM Reaction
+WHERE message_local_id = (
+    SELECT local_id FROM Message
+    WHERE id = :message_id AND conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversation_id)
+) AND sender_local_id = (SELECT local_id FROM User WHERE qualified_id = :sender_id) AND emoji = :emoji;
 
 insertReaction:
 -- @NotifyCustomKey message_list_:conversation_id
 -- @NotifyCustomKey Reaction
-INSERT INTO Reaction(message_id, conversation_id, sender_id, emoji, date)
-VALUES(?, ?, ?, ?, ?);
+INSERT INTO Reaction(message_local_id, sender_local_id, emoji, date)
+VALUES(
+    IFNULL((
+        SELECT local_id FROM Message
+        WHERE id = :message_id AND conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversation_id)
+    ), -1),
+    IFNULL((SELECT local_id FROM User WHERE qualified_id = :sender_id), -1),
+    :emoji,
+    :date
+);
 
 insertReactionOrIgnore:
 -- @NotifyCustomKey message_list_:conversation_id
 -- @NotifyCustomKey Reaction
-INSERT OR IGNORE INTO Reaction(message_id, conversation_id, sender_id, emoji, date)
-VALUES(?, ?, ?, ?, ?);
+INSERT OR IGNORE INTO Reaction(message_local_id, sender_local_id, emoji, date)
+VALUES(
+    IFNULL((
+        SELECT local_id FROM Message
+        WHERE id = :message_id AND conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversation_id)
+    ), -1),
+    IFNULL((SELECT local_id FROM User WHERE qualified_id = :sender_id), -1),
+    :emoji,
+    :date
+);
 
 deleteAllReactionsForMessage:
 -- @NotifyCustomKey message_list_:conversation_id
 -- @NotifyCustomKey Reaction
-DELETE FROM Reaction WHERE message_id = ? AND conversation_id = ?;
+DELETE FROM Reaction
+WHERE message_local_id = (
+    SELECT local_id FROM Message
+    WHERE id = :message_id AND conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversation_id)
+);
 
 selectByMessageIdAndConversationIdAndSenderId:
-SELECT * FROM Reaction WHERE message_id = ? AND conversation_id = ? AND sender_id = ?;
+SELECT * FROM Reaction
+WHERE message_local_id = (
+    SELECT local_id FROM Message
+    WHERE id = :message_id AND conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversation_id)
+) AND sender_local_id = (SELECT local_id FROM User WHERE qualified_id = :sender_id);
 
 CREATE VIEW IF NOT EXISTS MessageDetailsReactions
 AS SELECT
 	Reaction.emoji,
-	Reaction.message_id AS messageId,
-	Reaction.conversation_id AS conversationId,
+	Message.id AS messageId,
+	Conversation.qualified_id AS conversationId,
 	User.qualified_id AS userId,
 	User.name,
 	User.handle,
@@ -61,7 +91,9 @@ AS SELECT
 	User.accent_id AS accentId
 FROM
 	Reaction
-INNER JOIN User ON User.qualified_id = Reaction.sender_id
+INNER JOIN Message ON Message.local_id = Reaction.message_local_id
+INNER JOIN Conversation ON Conversation.local_id = Message.conversation_local_id
+INNER JOIN User ON User.local_id = Reaction.sender_local_id
 ORDER BY Reaction.emoji;
 
 selectMessageReactionsByConversationIdAndMessageId:
@@ -72,15 +104,24 @@ WHERE
 	AND conversationId = ?;
 
 countReactionsForBackup:
-SELECT COUNT(DISTINCT message_id)
+SELECT COUNT(DISTINCT message_local_id)
 FROM Reaction;
 
 selectReactionsByMessagePaged:
+WITH page(local_id, id, conversation_local_id) AS (
+    SELECT Message.local_id, Message.id, Message.conversation_local_id
+    FROM Message
+    WHERE Message.local_id IN (SELECT message_local_id FROM Reaction)
+    ORDER BY Message.id, Message.conversation_local_id
+    LIMIT :limit OFFSET :offset
+)
 SELECT
-    message_id,
-    conversation_id,
-    GROUP_CONCAT(emoji || ':' || sender_id, '|') AS aggregated_reactions
-FROM Reaction
-GROUP BY message_id, conversation_id
-ORDER BY message_id
-LIMIT :limit OFFSET :offset;
+    page.id AS message_id,
+    Conversation.qualified_id AS conversation_id,
+    GROUP_CONCAT(Reaction.emoji || ':' || User.qualified_id, '|') AS aggregated_reactions
+FROM page
+JOIN Conversation ON Conversation.local_id = page.conversation_local_id
+JOIN Reaction ON Reaction.message_local_id = page.local_id
+JOIN User ON User.local_id = Reaction.sender_local_id
+GROUP BY page.id, page.conversation_local_id
+ORDER BY page.id;

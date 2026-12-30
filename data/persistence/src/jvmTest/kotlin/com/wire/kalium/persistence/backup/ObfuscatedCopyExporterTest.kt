@@ -75,31 +75,31 @@ class ObfuscatedCopyExporterTest : BaseDatabaseTest() {
             source.sqlDriver.execute(null, "VACUUM INTO ?", 1) { bindString(0, copy.absolutePath) }
             JdbcSqliteDriver("jdbc:sqlite:${copy.absolutePath}").use { exported ->
                 obfuscateAssetContent(exported)
-                val exportedKey = exported.blob("SELECT preview_asset_otr_key FROM MessageAssetContent WHERE message_id = 'preview'")!!
-                val exportedHash = exported.blob("SELECT preview_asset_sha256 FROM MessageAssetContent WHERE message_id = 'preview'")!!
+                val exportedKey = exported.blob("SELECT preview_asset_otr_key FROM MessageAssetContent JOIN Message ON local_id = message_local_id WHERE id = 'preview'")!!
+                val exportedHash = exported.blob("SELECT preview_asset_sha256 FROM MessageAssetContent JOIN Message ON local_id = message_local_id WHERE id = 'preview'")!!
                 assertEquals(32, exportedKey.size)
                 assertEquals(32, exportedHash.size)
                 assertFalse(preview.otrKey.contentEquals(exportedKey))
                 assertFalse(preview.sha256.contentEquals(exportedHash))
                 // Disabling hash verification still cannot reveal the original preview.
                 assertFailsWith<AEADBadTagException> { cipher(Cipher.DECRYPT_MODE, exportedKey, nonce).doFinal(encrypted) }
-                assertFalse(preview.id == exported.text("SELECT preview_asset_id FROM MessageAssetContent WHERE message_id = 'preview'"))
+                assertFalse(preview.id == exported.text("SELECT preview_asset_id FROM MessageAssetContent JOIN Message ON local_id = message_local_id WHERE id = 'preview'"))
                 assertFalse(preview.token == exported.text(
-                    "SELECT preview_asset_token FROM MessageAssetContent WHERE message_id = 'preview'"
+                    "SELECT preview_asset_token FROM MessageAssetContent JOIN Message ON local_id = message_local_id WHERE id = 'preview'"
                 ))
                 assertFalse(preview.domain == exported.text(
-                    "SELECT preview_asset_domain FROM MessageAssetContent WHERE message_id = 'preview'"
+                    "SELECT preview_asset_domain FROM MessageAssetContent JOIN Message ON local_id = message_local_id WHERE id = 'preview'"
                 ))
                 assertEquals("image/jpeg", exported.text(
-                    "SELECT preview_asset_mime_type FROM MessageAssetContent WHERE message_id = 'preview'"
+                    "SELECT preview_asset_mime_type FROM MessageAssetContent JOIN Message ON local_id = message_local_id WHERE id = 'preview'"
                 ))
                 listOf(
                     "preview_asset_id", "preview_asset_token", "preview_asset_domain", "preview_asset_otr_key", "preview_asset_sha256"
                 ).forEach {
-                    assertNull(exported.text("SELECT $it FROM MessageAssetContent WHERE message_id = 'without-preview'"))
+                    assertNull(exported.text("SELECT $it FROM MessageAssetContent JOIN Message ON local_id = message_local_id WHERE id = 'without-preview'"))
                 }
-                assertNull(exported.text("SELECT preview_asset_token FROM MessageAssetContent WHERE message_id = 'optional-null'"))
-                assertNull(exported.text("SELECT preview_asset_domain FROM MessageAssetContent WHERE message_id = 'optional-null'"))
+                assertNull(exported.text("SELECT preview_asset_token FROM MessageAssetContent JOIN Message ON local_id = message_local_id WHERE id = 'optional-null'"))
+                assertNull(exported.text("SELECT preview_asset_domain FROM MessageAssetContent JOIN Message ON local_id = message_local_id WHERE id = 'optional-null'"))
             }
             val sourceContent = source.messageDAO.getMessageById(message.id, message.conversationId)!!.content as MessageEntityContent.Asset
             val sourcePreview = sourceContent.assetPreview!!

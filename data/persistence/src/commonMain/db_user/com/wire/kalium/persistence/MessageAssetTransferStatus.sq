@@ -2,32 +2,48 @@ import com.wire.kalium.persistence.dao.QualifiedIDEntity;
 import com.wire.kalium.persistence.dao.asset.AssetTransferStatusEntity;
 
 CREATE TABLE MessageAssetTransferStatus (
-    message_id TEXT NOT NULL,
-    conversation_id TEXT AS QualifiedIDEntity NOT NULL,
+    message_local_id INTEGER NOT NULL PRIMARY KEY,
     transfer_status TEXT AS AssetTransferStatusEntity NOT NULL DEFAULT 'NOT_DOWNLOADED',
-    FOREIGN KEY (message_id, conversation_id) REFERENCES Message(id, conversation_id) ON DELETE CASCADE ON UPDATE CASCADE,
-    PRIMARY KEY (message_id, conversation_id)
+    FOREIGN KEY (message_local_id) REFERENCES Message(local_id) ON DELETE CASCADE
 );
 
 deleteAssetStatus:
-DELETE FROM MessageAssetTransferStatus WHERE message_id = ? AND conversation_id = ?;
+DELETE FROM MessageAssetTransferStatus
+WHERE message_local_id = (
+    SELECT local_id FROM Message
+    WHERE id = :message_id AND conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversation_id)
+);
 
 upsertMessageAssetStatus:
-INSERT INTO MessageAssetTransferStatus(message_id, conversation_id, transfer_status)
-VALUES( ?, ?, ?)
-ON CONFLICT(message_id, conversation_id) DO UPDATE SET
+INSERT INTO MessageAssetTransferStatus(message_local_id, transfer_status)
+VALUES(
+    IFNULL((
+        SELECT local_id FROM Message
+        WHERE id = :message_id AND conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversation_id)
+    ), -1),
+    :transfer_status
+)
+ON CONFLICT(message_local_id) DO UPDATE SET
 transfer_status = excluded.transfer_status;
 
 selectAllAssetTransferStatuses:
-SELECT * FROM MessageAssetTransferStatus;
+SELECT transfer_status FROM MessageAssetTransferStatus;
 
 selectConversationAssetStatus:
-SELECT * FROM MessageAssetTransferStatus
-WHERE conversation_id = :conversationId;
+SELECT
+    Message.id AS message_id,
+    Conversation.qualified_id AS conversation_id,
+    MessageAssetTransferStatus.transfer_status
+FROM MessageAssetTransferStatus
+JOIN Message ON Message.local_id = MessageAssetTransferStatus.message_local_id
+JOIN Conversation ON Conversation.local_id = Message.conversation_local_id
+WHERE Conversation.qualified_id = :conversationId;
 
 selectMessageAssetStatus:
-SELECT transfer_status FROM MessageAssetTransferStatus
-WHERE conversation_id = :conversationId AND message_id = :messageId;
+SELECT MessageAssetTransferStatus.transfer_status
+FROM MessageAssetTransferStatus
+JOIN Message ON Message.local_id = MessageAssetTransferStatus.message_local_id
+WHERE Message.conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversationId) AND Message.id = :messageId;
 
 resetAssetTransferStatus:
 DELETE FROM MessageAssetTransferStatus

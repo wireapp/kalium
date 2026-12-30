@@ -47,13 +47,13 @@ class UnreadEventsFeeder(
         val sql = """
             WITH msgs AS (
                 SELECT
-                    id,
-                    conversation_id,
+                    local_id,
+                    conversation_local_id,
                     creation_date,
-                    (rowid % 7) AS bucket
+                    (local_id % 7) AS bucket
                 FROM Message
-                WHERE conversation_id = ?
-                ORDER BY rowid
+                WHERE conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = ?)
+                ORDER BY local_id
             ),
             types AS (
                 SELECT 'MESSAGE' AS type
@@ -62,11 +62,11 @@ class UnreadEventsFeeder(
                 UNION ALL SELECT 'KNOCK'
                 UNION ALL SELECT 'MISSED_CALL'
             )
-            INSERT OR IGNORE INTO UnreadEvent (id, type, conversation_id, creation_date)
+            INSERT OR IGNORE INTO UnreadEvent (message_local_id, type, conversation_local_id, creation_date)
             SELECT
-                m.id,
+                m.local_id,
                 t.type,
-                m.conversation_id,
+                m.conversation_local_id,
                 m.creation_date
             FROM msgs m
             JOIN types t ON (m.bucket = (abs(random()) % 7));

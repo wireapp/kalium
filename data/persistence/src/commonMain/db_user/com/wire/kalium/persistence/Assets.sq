@@ -41,30 +41,42 @@ SELECT EXISTS(
 messageHasLocalFiles:
 SELECT EXISTS(
     SELECT 1 FROM MessageAssetContent m JOIN Asset a ON (a.key = m.asset_id OR (a.key = m.preview_asset_id AND a.domain = COALESCE(m.preview_asset_domain, '')))
-    WHERE m.conversation_id = :conversationId AND (:messageId IS NULL OR m.message_id = :messageId)
+    JOIN Message ON Message.local_id = m.message_local_id
+    WHERE Message.conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversationId) AND (:messageId IS NULL OR Message.id = :messageId)
     UNION ALL
-    SELECT 1 FROM MessageLinkPreview p LEFT JOIN Asset a ON a.key = p.image_asset_key
-    WHERE p.conversation_id = :conversationId AND (:messageId IS NULL OR p.message_id = :messageId)
+    SELECT 1 FROM MessageLinkPreview p JOIN Message ON Message.local_id = p.message_local_id LEFT JOIN Asset a ON a.key = p.image_asset_key
+    WHERE Message.conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversationId) AND (:messageId IS NULL OR Message.id = :messageId)
       AND (p.image_local_path IS NOT NULL OR a.data_path IS NOT NULL)
     UNION ALL
     SELECT 1 FROM MessageAttachments m JOIN CellFile c ON c.uuid = m.asset_id
-    WHERE m.conversation_id = :conversationId AND (:messageId IS NULL OR m.message_id = :messageId) AND c.localPath IS NOT NULL
+    JOIN Message ON Message.local_id = m.message_local_id
+    WHERE Message.conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversationId) AND (:messageId IS NULL OR Message.id = :messageId) AND c.localPath IS NOT NULL
     UNION ALL
     SELECT 1 FROM MessageAttachmentDraft WHERE :includeDrafts = 1 AND conversation_id = :conversationId
 );
 
 messageFilesToDelete:
 WITH file_references(conversation_id, message_id, path) AS (
-    SELECT m.conversation_id, m.message_id, a.data_path
+    SELECT Conversation.qualified_id, Message.id, a.data_path
     FROM MessageAssetContent m JOIN Asset a ON (a.key = m.asset_id OR (a.key = m.preview_asset_id AND a.domain = COALESCE(m.preview_asset_domain, '')))
+    LEFT JOIN Message ON Message.local_id = m.message_local_id
+    LEFT JOIN Conversation ON Conversation.local_id = Message.conversation_local_id
     UNION ALL
-    SELECT p.conversation_id, p.message_id, a.data_path
+    SELECT Conversation.qualified_id, Message.id, a.data_path
     FROM MessageLinkPreview p JOIN Asset a ON a.key = p.image_asset_key
+    LEFT JOIN Message ON Message.local_id = p.message_local_id
+    LEFT JOIN Conversation ON Conversation.local_id = Message.conversation_local_id
     UNION ALL
-    SELECT conversation_id, message_id, image_local_path FROM MessageLinkPreview WHERE image_local_path IS NOT NULL
+    SELECT Conversation.qualified_id, Message.id, p.image_local_path
+    FROM MessageLinkPreview p
+    LEFT JOIN Message ON Message.local_id = p.message_local_id
+    LEFT JOIN Conversation ON Conversation.local_id = Message.conversation_local_id
+    WHERE p.image_local_path IS NOT NULL
     UNION ALL
-    SELECT m.conversation_id, m.message_id, c.localPath
+    SELECT Conversation.qualified_id, Message.id, c.localPath
     FROM CellFile c LEFT JOIN MessageAttachments m ON m.asset_id = c.uuid
+    LEFT JOIN Message ON Message.local_id = m.message_local_id
+    LEFT JOIN Conversation ON Conversation.local_id = Message.conversation_local_id
     WHERE c.localPath IS NOT NULL
     UNION ALL
     SELECT NULL, NULL, localPath FROM CellFile WHERE isOffline = 1 AND localPath IS NOT NULL

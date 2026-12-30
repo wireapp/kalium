@@ -1,24 +1,25 @@
 CREATE VIEW IF NOT EXISTS MessageAssetView
 AS SELECT
     Message.id AS id,
-    Message.conversation_id AS conversationId,
+    Conversation.qualified_id AS conversationId,
     Message.content_type AS contentType,
     Message.creation_date AS date,
     Message.visibility AS visibility,
-    Message.sender_user_id AS senderUserId,
+    User.qualified_id AS senderUserId,
     (Message.expire_after_millis IS NOT NULL) AS isEphemeral,
     User.name AS senderName,
     SelfUser.id AS selfUserId,
-    (Message.sender_user_id == SelfUser.id) AS isSelfMessage,
+    (User.qualified_id == SelfUser.id) AS isSelfMessage,
     AssetMessage.asset_id AS assetId,
     AssetMessage.asset_mime_type AS assetMimeType,
     AssetMessage.asset_height AS assetHeight,
     AssetMessage.asset_width AS assetWidth,
     AssetContent.data_path AS dataPath
 FROM Message
+JOIN Conversation ON Conversation.local_id = Message.conversation_local_id
+JOIN User ON User.local_id = Message.sender_local_id
 LEFT JOIN SelfUser
-LEFT JOIN User ON Message.sender_user_id = User.qualified_id
-LEFT JOIN MessageAssetContent AS AssetMessage ON Message.id = AssetMessage.message_id AND Message.conversation_id = AssetMessage.conversation_id
+LEFT JOIN MessageAssetContent AS AssetMessage ON AssetMessage.message_local_id = Message.local_id
 LEFT JOIN Asset AS AssetContent ON AssetMessage.asset_id = AssetContent.key AND AssetMessage.asset_domain = AssetContent.domain;
 
 countImageAssetMessagesByConversationIdAndMimeTypes:
@@ -81,9 +82,9 @@ UNION
 -- Start from the indexed conversation, then look up each message's preview by its primary key.
 SELECT preview.preview_asset_id AS assetId
 FROM Message message
-JOIN MessageAssetContent preview ON preview.message_id = message.id AND preview.conversation_id = message.conversation_id
+JOIN MessageAssetContent preview ON preview.message_local_id = message.local_id
 JOIN Asset cache ON cache.key = preview.preview_asset_id AND cache.domain = COALESCE(preview.preview_asset_domain, '')
-WHERE message.conversation_id = :conversationId AND preview.preview_asset_id IS NOT NULL;
+WHERE message.conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversationId) AND preview.preview_asset_id IS NOT NULL;
 
 -- Separate media pager: keep the existing image-only and file-list contracts unchanged.
 countMediaMessagesByConversationId:

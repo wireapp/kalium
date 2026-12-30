@@ -18,14 +18,14 @@
 
 package com.wire.kalium.persistence.dao.message
 
-import com.wire.kalium.persistence.MessageMention
-import com.wire.kalium.persistence.MessageRecipientFailure
 import com.wire.kalium.persistence.TimelineAttachments
+import com.wire.kalium.persistence.TimelineButtons
+import com.wire.kalium.persistence.TimelineFailures
+import com.wire.kalium.persistence.TimelineMentions
 import com.wire.kalium.persistence.TimelinePreviews
 import com.wire.kalium.persistence.TimelineReactions
 import com.wire.kalium.persistence.TimelineRows
 import com.wire.kalium.persistence.TimelineUsers
-import com.wire.kalium.persistence.content.ButtonContent
 import com.wire.kalium.persistence.dao.ConversationIDEntity
 import com.wire.kalium.persistence.dao.UserIDEntity
 import kotlin.time.Instant
@@ -55,13 +55,13 @@ data class MessageTimelinePageEntity(
     val olderCursor: MessageTimelineCursorEntity?,
     val newerCursor: MessageTimelineCursorEntity?,
     val anchorMessageId: String?,
-    val mentions: Map<String, List<MessageMention>> = emptyMap(),
+    val mentions: Map<String, List<TimelineMentions>> = emptyMap(),
     val previews: Map<String, List<TimelinePreviews>> = emptyMap(),
-    val buttons: Map<String, List<ButtonContent>> = emptyMap(),
+    val buttons: Map<String, List<TimelineButtons>> = emptyMap(),
     val polls: Map<String, MessageEntityContent.Poll> = emptyMap(),
     val reactions: Map<String, List<TimelineReactions>> = emptyMap(),
     val readCounts: Map<String, Long> = emptyMap(),
-    val failures: Map<String, List<MessageRecipientFailure>> = emptyMap(),
+    val failures: Map<String, List<TimelineFailures>> = emptyMap(),
     val attachments: Map<String, List<TimelineAttachments>> = emptyMap(),
     val systemContents: Map<String, MessageEntityContent.System> = emptyMap(),
     val users: Map<UserIDEntity, TimelineUsers> = emptyMap(),

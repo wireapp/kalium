@@ -21,6 +21,7 @@ package com.wire.kalium.persistence.db.support
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.sqlite.db.SupportSQLiteOpenHelper
 import app.cash.sqldelight.db.QueryResult
+import app.cash.sqldelight.db.SqlDriver
 import app.cash.sqldelight.db.SqlSchema
 import app.cash.sqldelight.driver.android.AndroidSqliteDriver
 
@@ -28,6 +29,7 @@ internal class SqliteCallback(
     schema: SqlSchema<QueryResult.Value<Unit>>,
     private val enableWAL: Boolean,
     private val enforceForeignKeys: Boolean,
+    private val onOpened: (SqlDriver) -> Unit = {},
 ) : SupportSQLiteOpenHelper.Callback(schema.version.toInt()) {
     private val baseCallback = AndroidSqliteDriver.Callback(schema)
     override fun onCreate(db: SupportSQLiteDatabase) = baseCallback.onCreate(db)
@@ -38,6 +40,8 @@ internal class SqliteCallback(
             oldVersion,
             newVersion
         )
+
+    override fun onOpen(db: SupportSQLiteDatabase) = onOpened(AndroidSqliteDriver(db))
 
     override fun onConfigure(db: SupportSQLiteDatabase) {
         super.onConfigure(db)

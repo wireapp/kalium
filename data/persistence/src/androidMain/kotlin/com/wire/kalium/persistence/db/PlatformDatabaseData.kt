@@ -62,6 +62,7 @@ fun databaseDriver(
                 // SQLCipher's open-helper factory owns WAL configuration.
                 enableWAL = false,
                 enforceForeignKeys = enforceForeignKeys,
+                onOpened = driverConfiguration.onOpen,
             ),
         )
     } else {
@@ -69,7 +70,7 @@ fun databaseDriver(
             schema = schema,
             context = context,
             name = dbName,
-            callback = SqliteCallback(schema, enableWAL, enforceForeignKeys),
+            callback = SqliteCallback(schema, enableWAL, enforceForeignKeys, driverConfiguration.onOpen),
         )
     }
 }

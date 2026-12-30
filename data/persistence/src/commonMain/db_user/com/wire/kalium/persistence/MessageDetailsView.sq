@@ -1,10 +1,10 @@
 CREATE VIEW IF NOT EXISTS MessageDetailsView
 AS SELECT
 Message.id AS id,
-Message.conversation_id AS conversationId,
+Conversation.qualified_id AS conversationId,
 Message.content_type AS contentType,
 Message.creation_date AS date,
-Message.sender_user_id AS senderUserId,
+UserDetails.qualified_id AS senderUserId,
 Message.sender_client_id AS senderClientId,
 Message.status AS status,
 Message.last_edit_date AS lastEditTimestamp,
@@ -12,7 +12,7 @@ Message.visibility AS visibility,
 Message.expects_read_confirmation AS expectsReadConfirmation,
 Message.expire_after_millis AS expireAfterMillis,
 Message.self_deletion_end_date AS selfDeletionEndDate,
-IFNULL ((SELECT COUNT (*) FROM Receipt WHERE message_id = Message.id AND type = 'READ'), 0) AS readCount,
+IFNULL ((SELECT COUNT (*) FROM Receipt WHERE message_local_id = Message.local_id AND type = 'READ'), 0) AS readCount,
 UserDetails.name AS senderName,
 UserDetails.handle AS senderHandle,
 UserDetails.email AS senderEmail,
@@ -32,7 +32,7 @@ UserDetails.supported_protocols AS senderSupportedProtocols,
 UserDetails.active_one_on_one_conversation_id AS senderActiveOneOnOneConversationId,
 UserDetails.is_proteus_verified AS senderIsProteusVerified,
 UserDetails.is_under_legal_hold AS senderIsUnderLegalHold,
-(Message.sender_user_id == SelfUser.id) AS isSelfMessage,
+(UserDetails.qualified_id == SelfUser.id) AS isSelfMessage,
 TextContent.text_body AS text,
 TextContent.is_quoting_self AS isQuotingSelfUser,
 AssetContent.asset_size AS assetSize,
@@ -86,11 +86,9 @@ IFNULL(
         SELECT
             Reaction.emoji AS emoji,
             COUNT(*) AS count,
-            SUM(CASE WHEN Reaction.sender_id = s.id THEN 1 ELSE 0 END) AS isSelf
+            SUM(CASE WHEN Reaction.sender_local_id = (SELECT User.local_id FROM SelfUser JOIN User ON User.qualified_id = SelfUser.id) THEN 1 ELSE 0 END) AS isSelf
         FROM Reaction
-        CROSS JOIN SelfUser s
-        WHERE Reaction.message_id = Message.id
-            AND Reaction.conversation_id = Message.conversation_id
+        WHERE Reaction.message_local_id = Message.local_id
         GROUP BY Reaction.emoji
     )
     ),
@@ -104,8 +102,7 @@ IFNULL(
             ',"domain":"' || replace(substr(user_id, instr(user_id, '@')+1, length(user_id)), '@', '') || '"}'
         END || '}') || ']'
     FROM MessageMention
-    WHERE MessageMention.message_id = Message.id
-        AND MessageMention.conversation_id = Message.conversation_id
+    WHERE MessageMention.message_local_id = Message.local_id
     ),
     '[]'
 ) AS mentions,
@@ -127,14 +124,13 @@ IFNULL(
         "imageSha256":"' || IFNULL(image_sha256,'') || '",
         "imageEncryptionAlgorithm":"' || IFNULL(image_encryption_algorithm,'') || '"}') || ']'
     FROM MessageLinkPreview
-    WHERE MessageLinkPreview.message_id = Message.id
-        AND MessageLinkPreview.conversation_id = Message.conversation_id
+    WHERE MessageLinkPreview.message_local_id = Message.local_id
     ORDER BY MessageLinkPreview.url_offset ASC
     ),
     '[]'
 ) AS linkPreviews,
 TextContent.quoted_message_id AS quotedMessageId,
-QuotedMessage.sender_user_id AS quotedSenderId,
+QuotedSender.qualified_id AS quotedSenderId,
 TextContent.is_quote_verified AS isQuoteVerified,
 QuotedSender.name AS quotedSenderName,
 QuotedSender.accent_id AS quotedSenderAccentId,
@@ -160,8 +156,7 @@ IFNULL(
             GROUP_CONCAT('{"text":"' || text || '", "id":"' || id || '""is_selected":' || is_selected || '}')
         || ']'
     FROM ButtonContent
-    WHERE ButtonContent.message_id = Message.id
-        AND ButtonContent.conversation_id = Message.conversation_id
+    WHERE ButtonContent.message_local_id = Message.local_id
     ),
     '[]'
 ) AS buttonsJson,
@@ -177,8 +172,7 @@ IFNULL(
             )
         || ']'
     FROM PollVoteContent
-    WHERE PollVoteContent.poll_message_id = Message.id
-        AND PollVoteContent.conversation_id = Message.conversation_id
+    WHERE PollVoteContent.message_local_id = Message.local_id
     ),
     '[]'
 ) AS pollVotesJson,
@@ -191,30 +185,33 @@ ConversationLocationContent.name AS locationName,
 ConversationLocationContent.zoom AS locationZoom,
 CASE WHEN SystemContent.content_type = 'LEGAL_HOLD' THEN SystemContent.list_1 END AS legalHoldMemberList,
 CASE WHEN SystemContent.content_type = 'LEGAL_HOLD' THEN SystemContent.enum_1 END AS legalHoldType,
-Message.client_created_at_millis AS clientCreatedAtMillis
+Message.client_created_at_millis AS clientCreatedAtMillis,
+Message.local_id AS localId
 
 FROM Message
-JOIN UserDetails ON Message.sender_user_id = UserDetails.qualified_id
-LEFT JOIN MessageTextContent AS TextContent ON Message.id = TextContent.message_id AND Message.conversation_id = TextContent.conversation_id
-LEFT JOIN MessageAssetContent AS AssetContent ON Message.id = AssetContent.message_id AND Message.conversation_id = AssetContent.conversation_id
-LEFT JOIN MessageMissedCallContent AS MissedCallContent ON Message.id = MissedCallContent.message_id AND Message.conversation_id = MissedCallContent.conversation_id
+JOIN Conversation ON Conversation.local_id = Message.conversation_local_id
+JOIN User AS Sender ON Sender.local_id = Message.sender_local_id
+JOIN UserDetails ON UserDetails.qualified_id = Sender.qualified_id
+LEFT JOIN MessageTextContent AS TextContent ON TextContent.message_local_id = Message.local_id
+LEFT JOIN MessageAssetContent AS AssetContent ON AssetContent.message_local_id = Message.local_id
+LEFT JOIN MessageMissedCallContent AS MissedCallContent ON MissedCallContent.message_local_id = Message.local_id
 
-LEFT JOIN MessageSystemContent AS SystemContent ON Message.id = SystemContent.message_id AND Message.conversation_id = SystemContent.conversation_id
+LEFT JOIN MessageSystemContent AS SystemContent ON SystemContent.message_local_id = Message.local_id
 
-LEFT JOIN MessageUnknownContent AS UnknownContent ON Message.id = UnknownContent.message_id AND Message.conversation_id = UnknownContent.conversation_id
-LEFT JOIN MessageRestrictedAssetContent AS RestrictedAssetContent ON Message.id = RestrictedAssetContent.message_id AND RestrictedAssetContent.conversation_id = RestrictedAssetContent.conversation_id
-LEFT JOIN PollContent AS PollContent ON Message.id = PollContent.message_id AND Message.conversation_id = PollContent.conversation_id
-LEFT JOIN MessageRecipientFailure AS FailedRecipientsWithNoClients ON Message.id = FailedRecipientsWithNoClients.message_id AND Message.conversation_id = FailedRecipientsWithNoClients.conversation_id AND FailedRecipientsWithNoClients.recipient_failure_type = 'NO_CLIENTS_TO_DELIVER'
-LEFT JOIN MessageRecipientFailure AS FailedRecipientsDeliveryFailed ON Message.id = FailedRecipientsDeliveryFailed.message_id AND Message.conversation_id = FailedRecipientsDeliveryFailed.conversation_id AND FailedRecipientsDeliveryFailed.recipient_failure_type = 'MESSAGE_DELIVERY_FAILED'
+LEFT JOIN MessageUnknownContent AS UnknownContent ON UnknownContent.message_local_id = Message.local_id
+LEFT JOIN MessageRestrictedAssetContent AS RestrictedAssetContent ON RestrictedAssetContent.message_local_id = Message.local_id
+LEFT JOIN PollContent AS PollContent ON PollContent.message_local_id = Message.local_id
+LEFT JOIN MessageRecipientFailure AS FailedRecipientsWithNoClients ON FailedRecipientsWithNoClients.message_local_id = Message.local_id AND FailedRecipientsWithNoClients.recipient_failure_type = 'NO_CLIENTS_TO_DELIVER'
+LEFT JOIN MessageRecipientFailure AS FailedRecipientsDeliveryFailed ON FailedRecipientsDeliveryFailed.message_local_id = Message.local_id AND FailedRecipientsDeliveryFailed.recipient_failure_type = 'MESSAGE_DELIVERY_FAILED'
 
 -- joins for quoted messages
-LEFT JOIN Message AS QuotedMessage ON QuotedMessage.id = TextContent.quoted_message_id AND QuotedMessage.conversation_id = TextContent.conversation_id
-LEFT JOIN User AS QuotedSender ON QuotedMessage.sender_user_id = QuotedSender.qualified_id
-LEFT JOIN MessageTextContent AS QuotedTextContent ON QuotedTextContent.message_id = QuotedMessage.id AND QuotedTextContent.conversation_id = QuotedMessage.conversation_id
-LEFT JOIN MessageAssetContent AS QuotedAssetContent ON QuotedAssetContent.message_id = QuotedMessage.id AND QuotedAssetContent.conversation_id = QuotedMessage.conversation_id
-LEFT JOIN MessageConversationLocationContent AS QuotedLocationContent ON QuotedLocationContent.message_id = QuotedMessage.id AND QuotedLocationContent.conversation_id = QuotedMessage.conversation_id
-LEFT JOIN PollContent AS QuotedPollContent ON QuotedPollContent.message_id = QuotedMessage.id AND QuotedPollContent.conversation_id = QuotedMessage.conversation_id
+LEFT JOIN Message AS QuotedMessage ON QuotedMessage.id = TextContent.quoted_message_id AND QuotedMessage.conversation_local_id = Message.conversation_local_id
+LEFT JOIN User AS QuotedSender ON QuotedSender.local_id = QuotedMessage.sender_local_id
+LEFT JOIN MessageTextContent AS QuotedTextContent ON QuotedTextContent.message_local_id = QuotedMessage.local_id
+LEFT JOIN MessageAssetContent AS QuotedAssetContent ON QuotedAssetContent.message_local_id = QuotedMessage.local_id
+LEFT JOIN MessageConversationLocationContent AS QuotedLocationContent ON QuotedLocationContent.message_local_id = QuotedMessage.local_id
+LEFT JOIN PollContent AS QuotedPollContent ON QuotedPollContent.message_local_id = QuotedMessage.local_id
 -- end joins for quoted messages
-LEFT JOIN MessageConversationLocationContent AS ConversationLocationContent ON Message.id = ConversationLocationContent.message_id AND Message.conversation_id = ConversationLocationContent.conversation_id
+LEFT JOIN MessageConversationLocationContent AS ConversationLocationContent ON ConversationLocationContent.message_local_id = Message.local_id
 LEFT JOIN SelfUser;
 -- TODO: Remove IFNULL functions above if we can force SQLDelight to not unpack as notnull

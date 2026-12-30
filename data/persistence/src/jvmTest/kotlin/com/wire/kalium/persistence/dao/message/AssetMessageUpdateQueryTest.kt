@@ -23,12 +23,11 @@ import com.wire.kalium.persistence.BaseDatabaseTest
 import com.wire.kalium.persistence.utils.stubs.newUserEntity
 import java.io.File
 import kotlin.test.Test
-import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class AssetMessageUpdateQueryTest : BaseDatabaseTest() {
     @Test
-    fun continuationLookupUsesBothCompositePrimaryKeysWithoutScanning() {
+    fun continuationLookupFindsTheMessageByItsIdsWithoutScanning() {
         val self = newUserEntity("asset-query-self")
         val db = createDatabase(self.id, null, false)
         try {
@@ -44,11 +43,8 @@ class AssetMessageUpdateQueryTest : BaseDatabaseTest() {
                 bindString(0, "message")
                 bindString(1, "conversation@domain")
             }.value
-            assertEquals(2, plan.size, plan.toString())
-            assertTrue(plan.all { it.startsWith("SEARCH ") && it.contains("USING INDEX sqlite_autoindex_") }, plan.toString())
-            assertTrue(plan.all {
-                it.contains("message_id=? AND conversation_id=?") || it.contains("id=? AND conversation_id=?")
-            }, plan.toString())
+            assertTrue(plan.any { it.contains("sqlite_autoindex_Message_1 (id=? AND conversation_local_id=?)") }, plan.toString())
+            assertTrue(plan.none { it.startsWith("SCAN") }, plan.toString())
         } finally {
             db.sqlDriver.close()
             deleteDatabase(self.id)

@@ -6,19 +6,19 @@ getNotificationsMessages:
 -- isolated + using CROSS JOIN on the outer keeps UnreadEvent as the outer loop.
 WITH UnreadCandidates AS (
     SELECT
-        ue.id AS messageId,
-        ue.conversation_id AS messageConversationId,
+        ue.message_local_id AS messageLocalId,
+        ue.conversation_local_id AS conversationLocalId,
         ue.creation_date AS unreadCreationDate,
-        ROW_NUMBER() OVER (PARTITION BY ue.conversation_id ORDER BY ue.creation_date DESC) AS row_num
+        ROW_NUMBER() OVER (PARTITION BY ue.conversation_local_id ORDER BY ue.creation_date DESC) AS row_num
     FROM UnreadEvent ue
     WHERE ue.notification_suppressed = 0
 )
 SELECT
     m.id AS id,
-    m.conversation_id AS conversationId,
+    c.qualified_id AS conversationId,
     m.content_type AS contentType,
     m.creation_date AS date,
-    m.sender_user_id AS senderUserId,
+    u.qualified_id AS senderUserId,
     (m.expire_after_millis IS NOT NULL) AS isSelfDelete,
     u.name AS senderName,
     u.preview_asset_id AS senderPreviewAssetId,
@@ -32,17 +32,17 @@ SELECT
     c.legal_hold_status AS legalHoldStatus,
     IFNULL(lhs.legal_hold_status_change_notified, 1) == 1 AS legalHoldStatusChangeNotified
 FROM UnreadCandidates uc
-CROSS JOIN Message m ON m.id = uc.messageId AND m.conversation_id = uc.messageConversationId
-CROSS JOIN Conversation c ON c.qualified_id = uc.messageConversationId
-CROSS JOIN User u ON u.qualified_id = m.sender_user_id
+CROSS JOIN Message m ON m.local_id = uc.messageLocalId
+CROSS JOIN Conversation c ON c.local_id = uc.conversationLocalId
+CROSS JOIN User u ON u.local_id = m.sender_local_id
 LEFT JOIN ConversationLegalHoldStatusChangeNotified AS lhs
-    ON lhs.conversation_id = uc.messageConversationId
+    ON lhs.conversation_id = c.qualified_id
 LEFT JOIN MessageAssetContent ac
-    ON ac.message_id = uc.messageId AND ac.conversation_id = uc.messageConversationId
+    ON ac.message_local_id = uc.messageLocalId
 LEFT JOIN MessageTextContent tc
-    ON tc.message_id = uc.messageId AND tc.conversation_id = uc.messageConversationId
+    ON tc.message_local_id = uc.messageLocalId
 LEFT JOIN PollContent pc
-    ON pc.message_id = uc.messageId AND pc.conversation_id = uc.messageConversationId
+    ON pc.message_local_id = uc.messageLocalId
 WHERE
     uc.row_num <= 10 -- there is a bug in sqldelight where you can't use a parameter here
     AND c.muted_status != 'ALL_MUTED'
@@ -56,49 +56,49 @@ WHERE
             AND c.type IN ('GROUP', 'CHANNEL', 'MEETING')
             AND LENGTH(TRIM(tc.text_body)) > 0
             AND EXISTS (SELECT 1 FROM MessageMention
-                WHERE message_id = m.id AND conversation_id = m.conversation_id AND user_id IS NULL)
+                WHERE message_local_id = m.local_id AND user_id IS NULL)
         )
     )
-    AND NOT EXISTS (SELECT 1 FROM SelfUser WHERE id = m.sender_user_id)
+    AND NOT EXISTS (SELECT 1 FROM SelfUser WHERE id = u.qualified_id)
 ORDER BY m.creation_date DESC;
 
 CREATE TABLE MessageNotificationIdentity (
     notification_message_id TEXT NOT NULL,
-    conversation_id TEXT NOT NULL,
-    current_message_id TEXT NOT NULL,
-    PRIMARY KEY (notification_message_id, conversation_id),
-    FOREIGN KEY (current_message_id, conversation_id) REFERENCES Message(id, conversation_id)
-        ON UPDATE CASCADE ON DELETE CASCADE
+    -- Repeats the conversation of the message. A trigger on Message keeps it in sync.
+    conversation_local_id INTEGER NOT NULL,
+    message_local_id INTEGER NOT NULL,
+    PRIMARY KEY (notification_message_id, conversation_local_id),
+    FOREIGN KEY (message_local_id) REFERENCES Message(local_id) ON DELETE CASCADE
 );
 
 -- Keep FK checks bounded on every platform, including accounts with many historical alerts.
-CREATE INDEX message_notification_identity_current ON MessageNotificationIdentity(current_message_id, conversation_id);
+CREATE INDEX message_notification_identity_message ON MessageNotificationIdentity(message_local_id);
 
 -- Only Apple hosts register notification identities. Existing aliases must survive
--- stale snapshots and follow subsequent message edits through the composite FK.
+-- stale snapshots and follow subsequent message edits, which keep the local id of the message.
 rememberNotificationMessage:
-INSERT OR IGNORE INTO MessageNotificationIdentity(notification_message_id, conversation_id, current_message_id)
-SELECT id, conversation_id, id FROM Message
-WHERE id = :message_id AND conversation_id = :conversation_id;
+INSERT OR IGNORE INTO MessageNotificationIdentity(notification_message_id, conversation_local_id, message_local_id)
+SELECT id, conversation_local_id, local_id FROM Message
+WHERE id = :message_id AND conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversation_id);
 
 resolveNotificationMessage:
-SELECT n.current_message_id FROM MessageNotificationIdentity n
-JOIN Message m ON m.id = n.current_message_id AND m.conversation_id = n.conversation_id
-WHERE n.notification_message_id = :message_id AND m.conversation_id = :conversation_id;
+SELECT m.id AS current_message_id FROM MessageNotificationIdentity n
+JOIN Message m ON m.local_id = n.message_local_id
+WHERE n.notification_message_id = :message_id AND m.conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversation_id);
 
 -- Missing rows are not evidence of deletion: ephemeral expiry also removes rows.
 getNotificationRemovalCandidates:
-SELECT m.id, m.conversation_id
+SELECT m.id, c.qualified_id AS conversation_id
 FROM Message m
-JOIN Conversation c ON c.qualified_id = m.conversation_id
+JOIN Conversation c ON c.local_id = m.conversation_local_id
 WHERE m.id IN :message_ids
 AND ((m.visibility = 'DELETED' AND m.expire_after_millis IS NULL)
      OR m.creation_date <= c.last_read_date)
 UNION
-SELECT n.notification_message_id AS id, m.conversation_id
+SELECT n.notification_message_id AS id, c.qualified_id AS conversation_id
 FROM MessageNotificationIdentity n
-JOIN Message m ON m.id = n.current_message_id AND m.conversation_id = n.conversation_id
-JOIN Conversation c ON c.qualified_id = m.conversation_id
+JOIN Message m ON m.local_id = n.message_local_id
+JOIN Conversation c ON c.local_id = m.conversation_local_id
 WHERE n.notification_message_id IN :message_ids
 AND ((m.visibility = 'DELETED' AND m.expire_after_millis IS NULL)
      OR m.creation_date <= c.last_read_date);

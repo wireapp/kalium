@@ -50,10 +50,11 @@ actual fun userDatabaseBuilder(
             databaseDriver(
                 platformDatabaseData.storageData.storePath,
                 FileNameUtil.userDBName(userId),
-                UserDatabase.Schema.synchronous(),
+                UserDatabase.Schema.synchronous().withFastLargeMigrations(),
                 passphrase?.value
             ) {
                 isWALEnabled = enableWAL
+                onOpen = { it.compactAfterMigration() }
                 useGradleSafeSqliterLogging = platformDatabaseData.useGradleSafeSqliterLogging
             }
         }

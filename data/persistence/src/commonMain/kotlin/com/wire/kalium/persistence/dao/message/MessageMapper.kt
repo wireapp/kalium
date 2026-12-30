@@ -800,6 +800,7 @@ object MessageMapper {
         legalHoldMemberList: String?,
         legalHoldType: String?,
         clientCreatedAtMillis: Long? = null,
+        localId: Long? = null,
     ): MessageEntity {
         // If message hsa been deleted, we don't care about the content. Also most of their internal content is null anyways
         val content = if (visibility == MessageEntity.Visibility.DELETED) {

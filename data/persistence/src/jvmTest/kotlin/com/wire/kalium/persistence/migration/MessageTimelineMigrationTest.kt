@@ -113,7 +113,7 @@ class MessageTimelineMigrationTest {
                             """
                             EXPLAIN QUERY PLAN
                             SELECT id, creation_date FROM MessageTimelineKey
-                            WHERE conversation_id = '${conversation.id}' AND visibility IN ($visibilities)
+                            WHERE conversation_local_id = 1 AND visibility IN ($visibilities)
                               AND (creation_date, id) ${direction.first} (30, 'message-30')
                             ORDER BY creation_date ${direction.second}, id ${direction.second} LIMIT 21
                             """.trimIndent(), column = 3,

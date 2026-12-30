@@ -47,7 +47,7 @@ private class ConnectionMapper {
         shouldNotify = state.should_notify
     )
 
-    @Suppress("FunctionParameterNaming", "LongParameterList")
+    @Suppress("FunctionParameterNaming", "LongParameterList", "UnusedParameter")
     fun toModel(
         from_id: String,
         conversation_id: String,
@@ -57,6 +57,7 @@ private class ConnectionMapper {
         qualified_to: QualifiedIDEntity,
         status: ConnectionEntity.State,
         should_notify: Boolean?,
+        local_id: Long?,
         qualified_id: QualifiedIDEntity?,
         name: String?,
         handle: String?,

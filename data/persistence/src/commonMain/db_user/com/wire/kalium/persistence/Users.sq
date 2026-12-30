@@ -10,7 +10,9 @@ import kotlin.Boolean;
 import kotlin.collections.Set;
 
 CREATE TABLE User (
-    qualified_id TEXT AS QualifiedIDEntity NOT NULL PRIMARY KEY,
+    -- Only valid in this database file. Message tables point to it instead of repeating the qualified id.
+    local_id INTEGER NOT NULL PRIMARY KEY,
+    qualified_id TEXT AS QualifiedIDEntity NOT NULL UNIQUE,
     name TEXT,
     handle TEXT,
     email TEXT,
@@ -394,7 +396,7 @@ UPDATE User SET team = ? WHERE qualified_id = ?;
 
 selectNameByMessageId:
 SELECT name FROM User
-WHERE qualified_id = (SELECT Message.sender_user_id FROM Message WHERE Message.id = :messageId AND Message.conversation_id = :conversationId);
+WHERE local_id = (SELECT Message.sender_local_id FROM Message WHERE Message.id = :messageId AND Message.conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversationId));
 
 countContacts:
 SELECT COUNT() FROM User WHERE User.connection_status = 'ACCEPTED' AND User.qualified_id != :self_user_id;

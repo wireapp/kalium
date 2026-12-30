@@ -2,44 +2,59 @@ import com.wire.kalium.persistence.dao.QualifiedIDEntity;
 import kotlin.Boolean;
 
 CREATE TABLE ButtonContent (
-      message_id TEXT NOT NULL,
-      conversation_id TEXT AS QualifiedIDEntity NOT NULL,
+      message_local_id INTEGER NOT NULL,
 
       id TEXT NOT NULL,
       text TEXT NOT NULL,
       is_selected INTEGER AS Boolean NOT NULL DEFAULT(0),
 
-      FOREIGN KEY (conversation_id, message_id) REFERENCES Message(conversation_id, id) ON DELETE CASCADE ON UPDATE CASCADE,
-      PRIMARY KEY (conversation_id, message_id, id)
-);
+      FOREIGN KEY (message_local_id) REFERENCES Message(local_id) ON DELETE CASCADE,
+      PRIMARY KEY (message_local_id, id)
+); -- Keeps its rowid: buttons are shown in the order they were inserted.
 
 insertButton:
 -- @NotifyCustomKey message_list_:conversation_id
 -- @NotifyCustomKey ButtonContent
-INSERT INTO ButtonContent (message_id, conversation_id, id, text)
-VALUES (:message_id, :conversation_id, :id, :text);
+INSERT INTO ButtonContent (message_local_id, id, text)
+VALUES (
+    IFNULL((
+        SELECT local_id FROM Message
+        WHERE id = :message_id AND conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversation_id)
+    ), -1),
+    :id,
+    :text
+);
 
 markSelected {
 -- @NotifyCustomKey message_list_:conversation_id
 -- @NotifyCustomKey ButtonContent
     UPDATE ButtonContent
     SET is_selected = 0
-    WHERE conversation_id = :conversation_id AND
-     message_id = :message_id;
+    WHERE message_local_id = (
+        SELECT local_id FROM Message
+        WHERE id = :message_id AND conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversation_id)
+    );
 
     UPDATE ButtonContent
     SET is_selected = 1
-    WHERE conversation_id = :conversation_id AND
-      message_id = :message_id AND
-      id = :id;
+    WHERE message_local_id = (
+        SELECT local_id FROM Message
+        WHERE id = :message_id AND conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversation_id)
+    ) AND id = :id;
 }
 
 removeAllSelection:
 -- @NotifyCustomKey message_list_:conversation_id
 -- @NotifyCustomKey ButtonContent
-UPDATE ButtonContent SET is_selected = 0 WHERE conversation_id = :conversation_id AND message_id = :message_id;
+UPDATE ButtonContent SET is_selected = 0 WHERE message_local_id = (
+    SELECT local_id FROM Message
+    WHERE id = :message_id AND conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversation_id)
+);
 
 deleteAllButtons:
 -- @NotifyCustomKey message_list_:conversation_id
 -- @NotifyCustomKey ButtonContent
-DELETE FROM ButtonContent WHERE conversation_id = :conversation_id AND message_id = :message_id;
+DELETE FROM ButtonContent WHERE message_local_id = (
+    SELECT local_id FROM Message
+    WHERE id = :message_id AND conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversation_id)
+);

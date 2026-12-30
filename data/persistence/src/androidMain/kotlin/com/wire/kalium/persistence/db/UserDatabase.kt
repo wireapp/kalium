@@ -51,9 +51,11 @@ actual fun userDatabaseBuilder(
         context = platformDatabaseData.context,
         dbName = dbName,
         passphrase = passphrase?.value,
-        schema = UserDatabase.Schema.synchronous()
+        schema = UserDatabase.Schema.synchronous().withFastLargeMigrations()
     ) {
         isWALEnabled = enableWAL
+        // Android has no temporary directory that SQLite finds itself.
+        onOpen = { it.compactAfterMigration(platformDatabaseData.context.noBackupFilesDir.path) }
     }
 
     val invalidationController = DbInvalidationController(

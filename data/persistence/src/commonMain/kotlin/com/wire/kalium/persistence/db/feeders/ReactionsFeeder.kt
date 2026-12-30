@@ -40,21 +40,17 @@ class ReactionsFeeder(
 
         val sql = """
     WITH senders AS (
-        SELECT DISTINCT sender_user_id AS sender_id
+        SELECT DISTINCT sender_local_id
         FROM Message
-        WHERE conversation_id = ?
-          AND sender_user_id IS NOT NULL
+        WHERE conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = ?)
         LIMIT 5
     ),
     base AS (
         SELECT
-            id,
-            conversation_id,
-            creation_date,
-            rowid AS r
+            local_id,
+            creation_date
         FROM Message
-        WHERE conversation_id = ?
-          AND sender_user_id IS NOT NULL
+        WHERE conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = ?)
     ),
     emojis AS (
         SELECT '👍' AS emoji
@@ -64,17 +60,16 @@ class ReactionsFeeder(
         UNION ALL SELECT '🎉'
         UNION ALL SELECT '😮'
     )
-    INSERT OR IGNORE INTO Reaction (message_id, conversation_id, sender_id, emoji, date)
+    INSERT OR IGNORE INTO Reaction (message_local_id, sender_local_id, emoji, date)
     SELECT
-        b.id,
-        b.conversation_id,
-        s.sender_id,
+        b.local_id,
+        s.sender_local_id,
         e.emoji,
         STRFTIME('%Y-%m-%dT%H:%M:%fZ', b.creation_date / 1000, 'unixepoch') AS date
     FROM base AS b
     JOIN senders AS s
     JOIN emojis AS e
-    WHERE (b.r % 2) = 0;
+    WHERE (b.local_id % 2) = 0;
 """.trimIndent()
 
         localDatabase.sqlDriver.execute(

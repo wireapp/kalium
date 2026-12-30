@@ -59,6 +59,7 @@ actual fun userDatabaseBuilder(
     val rawDriver: SqlDriver = databaseDriver(uri = url, schema = schema) {
         isWALEnabled = enableWAL
         areForeignKeyConstraintsEnforced = true
+        onOpen = { it.compactAfterMigration() }
     }
 
     val invalidationController = DbInvalidationController(

@@ -24,49 +24,55 @@ SELECT
     END AS hasNewActivitiesToShow,
     -- draft message
     MessageDraft.text AS messageDraftText,
-    MessageDraft.edit_message_id AS messageDraftEditMessageId,
-    MessageDraft.quoted_message_id AS messageDraftQuotedMessageId,
+    DraftEditMessage.id AS messageDraftEditMessageId,
+    DraftQuotedMessage.id AS messageDraftQuotedMessageId,
     MessageDraft.mention_list AS messageDraftMentionList,
     -- last message
     Message.id AS lastMessageId,
     Message.content_type AS lastMessageContentType,
     Message.creation_date AS lastMessageDate,
     Message.visibility AS lastMessageVisibility,
-    Message.sender_user_id AS lastMessageSenderUserId,
+    User.qualified_id AS lastMessageSenderUserId,
     (Message.expire_after_millis IS NOT NULL) AS lastMessageIsEphemeral,
     User.name AS lastMessageSenderName,
     User.connection_status AS lastMessageSenderConnectionStatus,
     User.deleted AS lastMessageSenderIsDeleted,
-    (Message.sender_user_id IS NOT NULL AND Message.sender_user_id == ConversationDetails.selfUserId) AS lastMessageIsSelfMessage,
+    (User.qualified_id IS NOT NULL AND User.qualified_id == ConversationDetails.selfUserId) AS lastMessageIsSelfMessage,
     CASE WHEN SystemContent.content_type = 'MEMBER_CHANGE' THEN SystemContent.list_1 END AS lastMessageMemberChangeList,
     CASE WHEN SystemContent.content_type = 'MEMBER_CHANGE' THEN SystemContent.enum_1 END AS lastMessageMemberChangeType,
     CASE WHEN SystemContent.content_type = 'CONVERSATION_RENAMED' THEN SystemContent.text_1 END AS lastMessageUpdateConversationName,
     EXISTS (SELECT 1 FROM MessageMention
-        WHERE message_id = Message.id AND conversation_id = Message.conversation_id
+        WHERE message_local_id = Message.local_id
             AND (user_id = ConversationDetails.selfUserId
                 OR (user_id IS NULL AND ConversationDetails.type IN ('GROUP', 'CHANNEL', 'MEETING')))) AS lastMessageIsMentioningSelfUser,
     TextContent.is_quoting_self AS lastMessageIsQuotingSelfUser,
     COALESCE(TextContent.text_body, PollContent.question) AS lastMessageText,
     AssetContent.asset_mime_type AS lastMessageAssetMimeType
 FROM ConversationDetails
+JOIN Conversation
+    ON Conversation.qualified_id = ConversationDetails.qualifiedId
 LEFT JOIN UnreadEventCountsGrouped
-    ON UnreadEventCountsGrouped.conversationId = ConversationDetails.qualifiedId
+    ON UnreadEventCountsGrouped.conversationLocalId = Conversation.local_id
 LEFT JOIN MessageDraft
-    ON ConversationDetails.qualifiedId = MessageDraft.conversation_id AND ConversationDetails.archived = 0 -- only return message draft for non-archived conversations
+    ON MessageDraft.conversation_local_id = Conversation.local_id AND ConversationDetails.archived = 0 -- only return message draft for non-archived conversations
+LEFT JOIN Message AS DraftEditMessage
+    ON DraftEditMessage.local_id = MessageDraft.edit_message_local_id
+LEFT JOIN Message AS DraftQuotedMessage
+    ON DraftQuotedMessage.local_id = MessageDraft.quoted_message_local_id
 LEFT JOIN LastMessage
-    ON LastMessage.conversation_id = ConversationDetails.qualifiedId AND ConversationDetails.archived = 0 -- only return last message for non-archived conversations
+    ON LastMessage.conversation_local_id = Conversation.local_id AND ConversationDetails.archived = 0 -- only return last message for non-archived conversations
 LEFT JOIN Message
-    ON LastMessage.message_id = Message.id AND LastMessage.conversation_id = Message.conversation_id
+    ON Message.local_id = LastMessage.message_local_id
 LEFT JOIN User
-    ON Message.sender_user_id = User.qualified_id
+    ON User.local_id = Message.sender_local_id
 LEFT JOIN MessageSystemContent AS SystemContent
-    ON LastMessage.message_id = SystemContent.message_id AND LastMessage.conversation_id = SystemContent.conversation_id
+    ON SystemContent.message_local_id = LastMessage.message_local_id
 LEFT JOIN MessageAssetContent AS AssetContent
-    ON LastMessage.message_id = AssetContent.message_id AND LastMessage.conversation_id = AssetContent.conversation_id
+    ON AssetContent.message_local_id = LastMessage.message_local_id
 LEFT JOIN MessageTextContent AS TextContent
-    ON LastMessage.message_id = TextContent.message_id AND LastMessage.conversation_id = TextContent.conversation_id
+    ON TextContent.message_local_id = LastMessage.message_local_id
 LEFT JOIN PollContent
-    ON LastMessage.message_id = PollContent.message_id AND LastMessage.conversation_id = PollContent.conversation_id
+    ON PollContent.message_local_id = LastMessage.message_local_id
 WHERE
     ConversationDetails.type IS NOT 'SELF'
     AND (

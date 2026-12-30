@@ -1,3 +1,6 @@
 
 originalSenderId:
-SELECT sender_user_id FROM Message WHERE conversation_id = :conversationId AND id = :messageId;
+SELECT User.qualified_id AS sender_user_id
+FROM Message
+JOIN User ON User.local_id = Message.sender_local_id
+WHERE Message.conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversationId) AND Message.id = :messageId;

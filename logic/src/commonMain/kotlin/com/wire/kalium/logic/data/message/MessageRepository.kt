@@ -722,7 +722,7 @@ internal class MessageDataSource internal constructor(
 
     override fun observeAssetStatuses() = messageDAO.observeAssetStatuses()
         .wrapStorageRequest()
-        .mapRight { assetStatusEntities -> assetStatusEntities.map { it.transfer_status.toModel() } }
+        .mapRight { assetStatusEntities -> assetStatusEntities.map { it.toModel() } }
 
     override suspend fun getMessageAssetTransferStatus(
         messageId: String,

@@ -1,8 +1,19 @@
 -- Legacy Android backup only: used by LegacyDatabaseImporter (androidMain) to merge a legacy backup database
 -- attached as `backup_db`. It lives in commonMain only because SQLDelight generates all queries of a database there.
 
+-- Local ids differ between the backup and this database. Rows are matched by their text ids and get the local ids used here.
+
 importUserTable:
-INSERT OR IGNORE INTO User SELECT * FROM backup_db.User;
+INSERT OR IGNORE INTO User(
+    qualified_id, name, handle, email, phone, accent_id, team, connection_status, preview_asset_id,
+    complete_asset_id, user_availability_status, user_type, bot_service, deleted, incomplete_metadata,
+    expires_at, defederated, supported_protocols, active_one_on_one_conversation_id
+)
+SELECT
+    qualified_id, name, handle, email, phone, accent_id, team, connection_status, preview_asset_id,
+    complete_asset_id, user_availability_status, user_type, bot_service, deleted, incomplete_metadata,
+    expires_at, defederated, supported_protocols, active_one_on_one_conversation_id
+FROM backup_db.User;
 
 -- Parsing Ambiguity
 --When the INSERT statement to which the UPSERT is attached takes its values from a SELECT statement,
@@ -20,8 +31,24 @@ INSERT OR IGNORE INTO User SELECT * FROM backup_db.User;
 --https://www.sqlite.org/lang_UPSERT.html
 
 importConversationTable:
-INSERT OR IGNORE INTO Conversation
-SELECT * FROM backup_db.Conversation WHERE TRUE -- see above before thinking of removing this
+INSERT OR IGNORE INTO Conversation(
+    qualified_id, name, type, team_id, mls_group_id, mls_group_state, mls_epoch, mls_proposal_timer, protocol,
+    muted_status, muted_time, creator_id, last_modified_date, last_notified_date, last_read_date, access_list,
+    access_role_list, mls_last_keying_material_update_date, mls_cipher_suite, receipt_mode, guest_room_link,
+    message_timer, user_message_timer, incomplete_metadata, mls_degraded_notified,
+    is_guest_password_protected, archived, archived_date_time, verification_status,
+    proteus_verification_status, degraded_conversation_notified, legal_hold_status, channel_access,
+    channel_add_permission, wire_cell, deleted_locally, history_sharing_retention_seconds
+)
+SELECT
+    qualified_id, name, type, team_id, mls_group_id, mls_group_state, mls_epoch, mls_proposal_timer, protocol,
+    muted_status, muted_time, creator_id, last_modified_date, last_notified_date, last_read_date, access_list,
+    access_role_list, mls_last_keying_material_update_date, mls_cipher_suite, receipt_mode, guest_room_link,
+    message_timer, user_message_timer, incomplete_metadata, mls_degraded_notified,
+    is_guest_password_protected, archived, archived_date_time, verification_status,
+    proteus_verification_status, degraded_conversation_notified, legal_hold_status, channel_access,
+    channel_add_permission, wire_cell, deleted_locally, history_sharing_retention_seconds
+FROM backup_db.Conversation WHERE TRUE -- see above before thinking of removing this
 ON CONFLICT(qualified_id) DO UPDATE SET
         last_read_date =
     CASE WHEN last_read_date > excluded.last_read_date
@@ -39,7 +66,21 @@ ON CONFLICT(qualified_id) DO UPDATE SET
 importMessageTable:
 -- @NotifyCustomKey message_list
 -- @NotifyCustomKey Message
-INSERT OR IGNORE INTO Message SELECT * FROM backup_db.Message;
+INSERT OR IGNORE INTO Message(
+    id, content_type, conversation_local_id, creation_date, sender_local_id, sender_client_id, status,
+    last_edit_date, visibility, expects_read_confirmation, expire_after_millis, self_deletion_end_date,
+    client_created_at_millis
+)
+SELECT
+    BackupMessage.id, BackupMessage.content_type, Conversation.local_id, BackupMessage.creation_date,
+    User.local_id, BackupMessage.sender_client_id, BackupMessage.status, BackupMessage.last_edit_date,
+    BackupMessage.visibility, BackupMessage.expects_read_confirmation, BackupMessage.expire_after_millis,
+    BackupMessage.self_deletion_end_date, BackupMessage.client_created_at_millis
+FROM backup_db.Message AS BackupMessage
+JOIN backup_db.Conversation AS BackupConversation ON BackupConversation.local_id = BackupMessage.conversation_local_id
+JOIN Conversation ON Conversation.qualified_id = BackupConversation.qualified_id
+JOIN backup_db.User AS BackupUser ON BackupUser.local_id = BackupMessage.sender_local_id
+JOIN User ON User.qualified_id = BackupUser.qualified_id;
 
 -- this need to be called only if the client ID fron the backup and local match
 importCallsTable:
@@ -54,73 +95,199 @@ INSERT OR IGNORE INTO Call SELECT
     FROM backup_db.Call;
 
 importMessageAssetContentTable:
-INSERT OR IGNORE INTO MessageAssetContent SELECT
-    message_id,
-    conversation_id,
-    asset_size,
-    asset_name,
-    asset_mime_type,
-    asset_otr_key,
-    asset_sha256,
-    asset_id,
-    asset_token,
-    asset_domain,
-    asset_encryption_algorithm,
-    asset_width,
-    asset_height,
-    asset_duration_ms,
-    asset_normalized_loudness,
-    preview_asset_mime_type,
-    preview_asset_size,
-    preview_asset_width,
-    preview_asset_height,
-    preview_asset_id,
-    preview_asset_domain,
-    preview_asset_token,
-    preview_asset_otr_key,
-    preview_asset_sha256,
-    preview_asset_encryption_algorithm
-    FROM backup_db.MessageAssetContent;
+INSERT OR IGNORE INTO MessageAssetContent(
+    message_local_id, asset_size, asset_name, asset_mime_type, asset_otr_key, asset_sha256, asset_id,
+    asset_token, asset_domain, asset_encryption_algorithm, asset_width, asset_height, asset_duration_ms,
+    asset_normalized_loudness, preview_asset_mime_type, preview_asset_size, preview_asset_width,
+    preview_asset_height, preview_asset_id, preview_asset_domain, preview_asset_token, preview_asset_otr_key,
+    preview_asset_sha256, preview_asset_encryption_algorithm
+)
+SELECT
+    Message.local_id, BackupContent.asset_size, BackupContent.asset_name, BackupContent.asset_mime_type,
+    BackupContent.asset_otr_key, BackupContent.asset_sha256, BackupContent.asset_id,
+    BackupContent.asset_token, BackupContent.asset_domain, BackupContent.asset_encryption_algorithm,
+    BackupContent.asset_width, BackupContent.asset_height, BackupContent.asset_duration_ms,
+    BackupContent.asset_normalized_loudness, BackupContent.preview_asset_mime_type,
+    BackupContent.preview_asset_size, BackupContent.preview_asset_width, BackupContent.preview_asset_height,
+    BackupContent.preview_asset_id, BackupContent.preview_asset_domain, BackupContent.preview_asset_token,
+    BackupContent.preview_asset_otr_key, BackupContent.preview_asset_sha256,
+    BackupContent.preview_asset_encryption_algorithm
+FROM backup_db.MessageAssetContent AS BackupContent
+JOIN backup_db.Message AS BackupMessage ON BackupMessage.local_id = BackupContent.message_local_id
+JOIN backup_db.Conversation AS BackupConversation ON BackupConversation.local_id = BackupMessage.conversation_local_id
+JOIN Conversation ON Conversation.qualified_id = BackupConversation.qualified_id
+JOIN Message ON Message.id = BackupMessage.id AND Message.conversation_local_id = Conversation.local_id;
 
 importMessageRestrictedAssetContentTable:
-INSERT OR IGNORE INTO MessageRestrictedAssetContent SELECT * FROM backup_db.MessageRestrictedAssetContent;
+INSERT OR IGNORE INTO MessageRestrictedAssetContent(
+    message_local_id, asset_mime_type, asset_size, asset_name
+)
+SELECT
+    Message.local_id, BackupContent.asset_mime_type, BackupContent.asset_size, BackupContent.asset_name
+FROM backup_db.MessageRestrictedAssetContent AS BackupContent
+JOIN backup_db.Message AS BackupMessage ON BackupMessage.local_id = BackupContent.message_local_id
+JOIN backup_db.Conversation AS BackupConversation ON BackupConversation.local_id = BackupMessage.conversation_local_id
+JOIN Conversation ON Conversation.qualified_id = BackupConversation.qualified_id
+JOIN Message ON Message.id = BackupMessage.id AND Message.conversation_local_id = Conversation.local_id;
 
 -- Import only specific system message types (conversation renamed, failed decrypt, member change)
 -- These match the previous selective import behavior
 importMessageSystemContentTable:
-INSERT OR IGNORE INTO MessageSystemContent
-SELECT * FROM backup_db.MessageSystemContent
-WHERE content_type IN ('CONVERSATION_RENAMED', 'FAILED_DECRYPT', 'MEMBER_CHANGE');
+INSERT OR IGNORE INTO MessageSystemContent(
+    message_local_id, content_type, text_1, integer_1, boolean_1, list_1, enum_1, blob_1
+)
+SELECT
+    Message.local_id, BackupContent.content_type, BackupContent.text_1, BackupContent.integer_1,
+    BackupContent.boolean_1, BackupContent.list_1, BackupContent.enum_1, BackupContent.blob_1
+FROM backup_db.MessageSystemContent AS BackupContent
+JOIN backup_db.Message AS BackupMessage ON BackupMessage.local_id = BackupContent.message_local_id
+JOIN backup_db.Conversation AS BackupConversation ON BackupConversation.local_id = BackupMessage.conversation_local_id
+JOIN Conversation ON Conversation.qualified_id = BackupConversation.qualified_id
+JOIN Message ON Message.id = BackupMessage.id AND Message.conversation_local_id = Conversation.local_id
+WHERE BackupContent.content_type IN ('CONVERSATION_RENAMED', 'FAILED_DECRYPT', 'MEMBER_CHANGE');
 
 importMessageLinkPreviewTable:
-INSERT OR IGNORE INTO MessageLinkPreview SELECT * FROM backup_db.MessageLinkPreview;
+INSERT OR IGNORE INTO MessageLinkPreview(
+    message_local_id, url, url_offset, permanent_url, title, summary, image_local_path, image_width,
+    image_height, image_mime_type, image_asset_key, image_asset_token, image_asset_domain, image_otr_key,
+    image_sha256, image_encryption_algorithm
+)
+SELECT
+    Message.local_id, BackupContent.url, BackupContent.url_offset, BackupContent.permanent_url,
+    BackupContent.title, BackupContent.summary, BackupContent.image_local_path, BackupContent.image_width,
+    BackupContent.image_height, BackupContent.image_mime_type, BackupContent.image_asset_key,
+    BackupContent.image_asset_token, BackupContent.image_asset_domain, BackupContent.image_otr_key,
+    BackupContent.image_sha256, BackupContent.image_encryption_algorithm
+FROM backup_db.MessageLinkPreview AS BackupContent
+JOIN backup_db.Message AS BackupMessage ON BackupMessage.local_id = BackupContent.message_local_id
+JOIN backup_db.Conversation AS BackupConversation ON BackupConversation.local_id = BackupMessage.conversation_local_id
+JOIN Conversation ON Conversation.qualified_id = BackupConversation.qualified_id
+JOIN Message ON Message.id = BackupMessage.id AND Message.conversation_local_id = Conversation.local_id;
 
 importMessageMentionTable:
-INSERT OR IGNORE INTO MessageMention SELECT * FROM backup_db.MessageMention;
+INSERT OR IGNORE INTO MessageMention(
+    message_local_id, start, length, user_id
+)
+SELECT
+    Message.local_id, BackupContent.start, BackupContent.length, BackupContent.user_id
+FROM backup_db.MessageMention AS BackupContent
+JOIN backup_db.Message AS BackupMessage ON BackupMessage.local_id = BackupContent.message_local_id
+JOIN backup_db.Conversation AS BackupConversation ON BackupConversation.local_id = BackupMessage.conversation_local_id
+JOIN Conversation ON Conversation.qualified_id = BackupConversation.qualified_id
+JOIN Message ON Message.id = BackupMessage.id AND Message.conversation_local_id = Conversation.local_id;
 
 importMessageMissedCallContentTable:
-INSERT OR IGNORE INTO MessageMissedCallContent SELECT * FROM backup_db.MessageMissedCallContent;
+INSERT OR IGNORE INTO MessageMissedCallContent(
+    message_local_id, caller_id
+)
+SELECT
+    Message.local_id, BackupContent.caller_id
+FROM backup_db.MessageMissedCallContent AS BackupContent
+JOIN backup_db.Message AS BackupMessage ON BackupMessage.local_id = BackupContent.message_local_id
+JOIN backup_db.Conversation AS BackupConversation ON BackupConversation.local_id = BackupMessage.conversation_local_id
+JOIN Conversation ON Conversation.qualified_id = BackupConversation.qualified_id
+JOIN Message ON Message.id = BackupMessage.id AND Message.conversation_local_id = Conversation.local_id;
 
 importMessageTextContentTable:
-INSERT OR IGNORE INTO MessageTextContent SELECT * FROM backup_db.MessageTextContent;
+INSERT OR IGNORE INTO MessageTextContent(
+    message_local_id, text_body, quoted_message_id, is_quote_verified, is_quoting_self
+)
+SELECT
+    Message.local_id, BackupContent.text_body, BackupContent.quoted_message_id,
+    BackupContent.is_quote_verified, BackupContent.is_quoting_self
+FROM backup_db.MessageTextContent AS BackupContent
+JOIN backup_db.Message AS BackupMessage ON BackupMessage.local_id = BackupContent.message_local_id
+JOIN backup_db.Conversation AS BackupConversation ON BackupConversation.local_id = BackupMessage.conversation_local_id
+JOIN Conversation ON Conversation.qualified_id = BackupConversation.qualified_id
+JOIN Message ON Message.id = BackupMessage.id AND Message.conversation_local_id = Conversation.local_id;
 
 importMessageUnknownContentTable:
-INSERT OR IGNORE INTO MessageUnknownContent SELECT * FROM backup_db.MessageUnknownContent;
+INSERT OR IGNORE INTO MessageUnknownContent(
+    message_local_id, unknown_type_name, unknown_encoded_data
+)
+SELECT
+    Message.local_id, BackupContent.unknown_type_name, BackupContent.unknown_encoded_data
+FROM backup_db.MessageUnknownContent AS BackupContent
+JOIN backup_db.Message AS BackupMessage ON BackupMessage.local_id = BackupContent.message_local_id
+JOIN backup_db.Conversation AS BackupConversation ON BackupConversation.local_id = BackupMessage.conversation_local_id
+JOIN Conversation ON Conversation.qualified_id = BackupConversation.qualified_id
+JOIN Message ON Message.id = BackupMessage.id AND Message.conversation_local_id = Conversation.local_id;
 
 importReactionTable:
-INSERT OR IGNORE INTO Reaction SELECT * FROM backup_db.Reaction;
+INSERT OR IGNORE INTO Reaction(
+    message_local_id, sender_local_id, emoji, date
+)
+SELECT
+    Message.local_id, User.local_id, BackupContent.emoji, BackupContent.date
+FROM backup_db.Reaction AS BackupContent
+JOIN backup_db.Message AS BackupMessage ON BackupMessage.local_id = BackupContent.message_local_id
+JOIN backup_db.Conversation AS BackupConversation ON BackupConversation.local_id = BackupMessage.conversation_local_id
+JOIN Conversation ON Conversation.qualified_id = BackupConversation.qualified_id
+JOIN Message ON Message.id = BackupMessage.id AND Message.conversation_local_id = Conversation.local_id
+JOIN backup_db.User AS BackupUser ON BackupUser.local_id = BackupContent.sender_local_id
+JOIN User ON User.qualified_id = BackupUser.qualified_id;
 
 importReceiptTable:
-INSERT OR IGNORE INTO Receipt SELECT * FROM backup_db.Receipt;
+INSERT OR IGNORE INTO Receipt(
+    message_local_id, user_local_id, type, date
+)
+SELECT
+    Message.local_id, User.local_id, BackupContent.type, BackupContent.date
+FROM backup_db.Receipt AS BackupContent
+JOIN backup_db.Message AS BackupMessage ON BackupMessage.local_id = BackupContent.message_local_id
+JOIN backup_db.Conversation AS BackupConversation ON BackupConversation.local_id = BackupMessage.conversation_local_id
+JOIN Conversation ON Conversation.qualified_id = BackupConversation.qualified_id
+JOIN Message ON Message.id = BackupMessage.id AND Message.conversation_local_id = Conversation.local_id
+JOIN backup_db.User AS BackupUser ON BackupUser.local_id = BackupContent.user_local_id
+JOIN User ON User.qualified_id = BackupUser.qualified_id;
 
 importCompositeButtons:
-INSERT OR IGNORE INTO ButtonContent SELECT * FROM backup_db.ButtonContent;
+INSERT OR IGNORE INTO ButtonContent(
+    message_local_id, id, text, is_selected
+)
+SELECT
+    Message.local_id, BackupContent.id, BackupContent.text, BackupContent.is_selected
+FROM backup_db.ButtonContent AS BackupContent
+JOIN backup_db.Message AS BackupMessage ON BackupMessage.local_id = BackupContent.message_local_id
+JOIN backup_db.Conversation AS BackupConversation ON BackupConversation.local_id = BackupMessage.conversation_local_id
+JOIN Conversation ON Conversation.qualified_id = BackupConversation.qualified_id
+JOIN Message ON Message.id = BackupMessage.id AND Message.conversation_local_id = Conversation.local_id
+ORDER BY BackupContent.rowid;
 
 importPollContentTable:
-INSERT OR IGNORE INTO PollContent SELECT * FROM backup_db.PollContent;
+INSERT OR IGNORE INTO PollContent(
+    message_local_id, question, options_json, allow_multiple_answers
+)
+SELECT
+    Message.local_id, BackupContent.question, BackupContent.options_json,
+    BackupContent.allow_multiple_answers
+FROM backup_db.PollContent AS BackupContent
+JOIN backup_db.Message AS BackupMessage ON BackupMessage.local_id = BackupContent.message_local_id
+JOIN backup_db.Conversation AS BackupConversation ON BackupConversation.local_id = BackupMessage.conversation_local_id
+JOIN Conversation ON Conversation.qualified_id = BackupConversation.qualified_id
+JOIN Message ON Message.id = BackupMessage.id AND Message.conversation_local_id = Conversation.local_id;
 
 importPollVoteContentTable:
-INSERT OR IGNORE INTO PollVoteContent SELECT * FROM backup_db.PollVoteContent;
+INSERT OR IGNORE INTO PollVoteContent(
+    message_local_id, voter_user_id, selected_option_ids_json, creation_date
+)
+SELECT
+    Message.local_id, BackupContent.voter_user_id, BackupContent.selected_option_ids_json,
+    BackupContent.creation_date
+FROM backup_db.PollVoteContent AS BackupContent
+JOIN backup_db.Message AS BackupMessage ON BackupMessage.local_id = BackupContent.message_local_id
+JOIN backup_db.Conversation AS BackupConversation ON BackupConversation.local_id = BackupMessage.conversation_local_id
+JOIN Conversation ON Conversation.qualified_id = BackupConversation.qualified_id
+JOIN Message ON Message.id = BackupMessage.id AND Message.conversation_local_id = Conversation.local_id;
 
 importMessageLocationContentTable:
-INSERT OR IGNORE INTO MessageConversationLocationContent SELECT * FROM backup_db.MessageConversationLocationContent;
+INSERT OR IGNORE INTO MessageConversationLocationContent(
+    message_local_id, latitude, longitude, name, zoom
+)
+SELECT
+    Message.local_id, BackupContent.latitude, BackupContent.longitude, BackupContent.name, BackupContent.zoom
+FROM backup_db.MessageConversationLocationContent AS BackupContent
+JOIN backup_db.Message AS BackupMessage ON BackupMessage.local_id = BackupContent.message_local_id
+JOIN backup_db.Conversation AS BackupConversation ON BackupConversation.local_id = BackupMessage.conversation_local_id
+JOIN Conversation ON Conversation.qualified_id = BackupConversation.qualified_id
+JOIN Message ON Message.id = BackupMessage.id AND Message.conversation_local_id = Conversation.local_id;

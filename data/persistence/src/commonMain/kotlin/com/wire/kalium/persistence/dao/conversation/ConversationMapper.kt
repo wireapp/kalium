@@ -142,6 +142,7 @@ data object ConversationMapper {
 
     @Suppress("LongParameterList", "UnusedParameter")
     fun fromViewToModel(
+        localId: Long,
         qualifiedId: QualifiedIDEntity,
         name: String?,
         type: ConversationEntity.Type,
@@ -217,6 +218,7 @@ data object ConversationMapper {
 
     @Suppress("LongParameterList", "FunctionParameterNaming")
     fun toConversationWithOtherUserNameEntity(
+        local_id: Long,
         qualified_id: QualifiedIDEntity,
         name: String?,
         type: ConversationEntity.Type,
@@ -258,6 +260,7 @@ data object ConversationMapper {
         selfIsMemberInt: Long,
     ) = ConversationWithOtherUserNameEntity(
         conversation = fromViewToModel(
+            localId = local_id,
             qualifiedId = qualified_id,
             name = name,
             type = type,

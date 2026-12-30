@@ -3,40 +3,70 @@ import com.wire.kalium.persistence.dao.message.MessageEntity.Mention;
 import kotlin.collections.List;
 
 CREATE TABLE MessageDraft (
-      conversation_id TEXT AS QualifiedIDEntity NOT NULL,
+      conversation_local_id INTEGER NOT NULL PRIMARY KEY,
       text TEXT,
-      edit_message_id TEXT,
-      quoted_message_id TEXT,
+      edit_message_local_id INTEGER,
+      quoted_message_local_id INTEGER,
       mention_list TEXT AS List<Mention> NOT NULL,
 
-    FOREIGN KEY (conversation_id) REFERENCES Conversation(qualified_id) ON DELETE CASCADE ON UPDATE CASCADE,
-    FOREIGN KEY (edit_message_id, conversation_id) REFERENCES Message(id, conversation_id) ON DELETE CASCADE ON UPDATE CASCADE,
-    FOREIGN KEY (quoted_message_id, conversation_id) REFERENCES Message(id, conversation_id) ON DELETE CASCADE ON UPDATE CASCADE,
-    PRIMARY KEY (conversation_id)
+    FOREIGN KEY (conversation_local_id) REFERENCES Conversation(local_id) ON DELETE CASCADE,
+    FOREIGN KEY (edit_message_local_id) REFERENCES Message(local_id) ON DELETE CASCADE,
+    FOREIGN KEY (quoted_message_local_id) REFERENCES Message(local_id) ON DELETE CASCADE
 );
 
 deleteDraft:
-DELETE FROM MessageDraft WHERE conversation_id = ?;
+DELETE FROM MessageDraft WHERE conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversation_id);
 
 upsertDraft:
-INSERT INTO MessageDraft(conversation_id, text, edit_message_id, quoted_message_id, mention_list)
-VALUES( ?, ?, ?, ?, ?)
-ON CONFLICT(conversation_id) DO UPDATE SET
+INSERT INTO MessageDraft(conversation_local_id, text, edit_message_local_id, quoted_message_local_id, mention_list)
+VALUES(
+    IFNULL((SELECT local_id FROM Conversation WHERE qualified_id = :conversation_id), -1),
+    :text,
+    CASE WHEN :edit_message_id IS NOT NULL THEN IFNULL((
+        SELECT local_id FROM Message
+        WHERE id = :edit_message_id AND conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversation_id)
+    ), -1) END,
+    CASE WHEN :quoted_message_id IS NOT NULL THEN IFNULL((
+        SELECT local_id FROM Message
+        WHERE id = :quoted_message_id AND conversation_local_id = (SELECT local_id FROM Conversation WHERE qualified_id = :conversation_id)
+    ), -1) END,
+    :mention_list
+)
+ON CONFLICT(conversation_local_id) DO UPDATE SET
     text = excluded.text,
-    edit_message_id = excluded.edit_message_id,
-    quoted_message_id = excluded.quoted_message_id,
+    edit_message_local_id = excluded.edit_message_local_id,
+    quoted_message_local_id = excluded.quoted_message_local_id,
     mention_list = excluded.mention_list
 WHERE -- execute the update only if any of the fields changed
     MessageDraft.text != excluded.text
-    OR MessageDraft.edit_message_id IS NOT excluded.edit_message_id
-    OR MessageDraft.quoted_message_id IS NOT excluded.quoted_message_id
+    OR MessageDraft.edit_message_local_id IS NOT excluded.edit_message_local_id
+    OR MessageDraft.quoted_message_local_id IS NOT excluded.quoted_message_local_id
     OR MessageDraft.mention_list != excluded.mention_list;
 
 getDraft:
-SELECT * FROM MessageDraft WHERE conversation_id = ?;
+SELECT
+    Conversation.qualified_id AS conversation_id,
+    MessageDraft.text,
+    EditMessage.id AS edit_message_id,
+    QuotedMessage.id AS quoted_message_id,
+    MessageDraft.mention_list
+FROM MessageDraft
+JOIN Conversation ON Conversation.local_id = MessageDraft.conversation_local_id
+LEFT JOIN Message AS EditMessage ON EditMessage.local_id = MessageDraft.edit_message_local_id
+LEFT JOIN Message AS QuotedMessage ON QuotedMessage.local_id = MessageDraft.quoted_message_local_id
+WHERE Conversation.qualified_id = :conversation_id;
 
 getDrafts:
-SELECT * FROM MessageDraft;
+SELECT
+    Conversation.qualified_id AS conversation_id,
+    MessageDraft.text,
+    EditMessage.id AS edit_message_id,
+    QuotedMessage.id AS quoted_message_id,
+    MessageDraft.mention_list
+FROM MessageDraft
+JOIN Conversation ON Conversation.local_id = MessageDraft.conversation_local_id
+LEFT JOIN Message AS EditMessage ON EditMessage.local_id = MessageDraft.edit_message_local_id
+LEFT JOIN Message AS QuotedMessage ON QuotedMessage.local_id = MessageDraft.quoted_message_local_id;
 
 selectChanges:
 SELECT changes();

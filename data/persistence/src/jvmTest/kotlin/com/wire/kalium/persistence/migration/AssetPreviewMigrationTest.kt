@@ -45,7 +45,7 @@ class AssetPreviewMigrationTest {
                     assertEquals(listOf(UserDatabase.Schema.version.toString()), reopened.values("PRAGMA user_version"))
                     assertEquals(listOf("video-ready", "100000", "0102", "0304", null), reopened.row("""
                         SELECT asset_id, asset_size, hex(asset_otr_key), hex(asset_sha256), preview_asset_id
-                        FROM MessageAssetContent WHERE message_id = 'ready'
+                        FROM MessageAssetContent JOIN Message ON local_id = message_local_id WHERE id = 'ready'
                     """.trimIndent(), 5))
                     assertEquals(listOf(null), reopened.values("SELECT assetPreviewId FROM MessageDetailsView WHERE id = 'ready'"))
                     assertFalse(reopened.columns().contains("asset_preview"))
