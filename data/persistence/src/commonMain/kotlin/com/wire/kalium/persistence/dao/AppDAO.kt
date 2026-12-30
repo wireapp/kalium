@@ -20,14 +20,12 @@ package com.wire.kalium.persistence.dao
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import app.cash.sqldelight.coroutines.asFlow
 import app.cash.sqldelight.coroutines.mapToOneOrNull
-import com.wire.kalium.persistence.App
 import com.wire.kalium.persistence.AppsQueries
 import com.wire.kalium.persistence.db.ReadDispatcher
 import com.wire.kalium.persistence.db.WriteDispatcher
 import com.wire.kalium.persistence.util.mapToList
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 
 data class AppEntity(
@@ -58,17 +56,6 @@ private fun mapToAppEntity(
     previewAssetId = previewAssetId,
     completeAssetId = completeAssetId
 )
-
-private fun mapAppToAppEntity(app: App): AppEntity =
-    mapToAppEntity(
-        id = app.id,
-        name = app.name,
-        description = app.description,
-        category = app.category,
-        teamId = app.team_id,
-        previewAssetId = app.preview_asset_id,
-        completeAssetId = app.complete_asset_id
-    )
 
 interface AppDAO {
     suspend fun insert(appEntity: AppEntity)
@@ -145,16 +132,14 @@ internal class AppDAOImpl(
             .flowOn(readDispatcher.value)
 
     override fun observeAllApps(): Flow<List<AppEntity>> =
-        appsQueries.getAll()
+        appsQueries.getAll(::mapToAppEntity)
             .asFlow()
             .mapToList()
-            .map { it.map(::mapAppToAppEntity) }
             .flowOn(readDispatcher.value)
 
     override fun searchAppsByName(query: String): Flow<List<AppEntity>> =
-        appsQueries.searchByName(query)
+        appsQueries.searchByName(query, ::mapToAppEntity)
             .asFlow()
             .mapToList()
-            .map { it.map(::mapAppToAppEntity) }
             .flowOn(readDispatcher.value)
 }

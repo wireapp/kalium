@@ -17,7 +17,6 @@
  */
 package com.wire.kalium.persistence.db
 
-import app.cash.sqldelight.Query
 import app.cash.sqldelight.db.SqlDriver
 
 /**
@@ -33,17 +32,5 @@ class MutedSqlDriver(
 
     override fun notifyListeners(vararg queryKeys: String) {
         invalidationController.onNotify(queryKeys)
-    }
-
-    override fun addListener(vararg queryKeys: String, listener: Query.Listener) {
-        delegate.addListener(*queryKeys, listener = listener)
-    }
-
-    override fun removeListener(vararg queryKeys: String, listener: Query.Listener) {
-        delegate.removeListener(*queryKeys, listener = listener)
-    }
-
-    override fun close() {
-        delegate.close()
     }
 }

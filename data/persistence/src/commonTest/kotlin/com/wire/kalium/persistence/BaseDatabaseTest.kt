@@ -33,10 +33,6 @@ expect open class BaseDatabaseTest() {
         userId: UserIDEntity
     ): String
 
-    fun doesDatabaseExist(
-        userId: UserIDEntity
-    ): Boolean
-
     fun deleteDatabase(
         userId: UserIDEntity
     )

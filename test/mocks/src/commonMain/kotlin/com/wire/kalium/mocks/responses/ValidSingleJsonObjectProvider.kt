@@ -29,7 +29,6 @@ data class ValidJsonProvider<Serializable : Any>(
     private val jsonProvider: (Serializable) -> String
 ) : JsonProvider {
     override val rawJson: String = jsonProvider(serializableData)
-//         .replace("\\s".toRegex(), "")
 }
 
 data class AnyResponseProvider<T>(

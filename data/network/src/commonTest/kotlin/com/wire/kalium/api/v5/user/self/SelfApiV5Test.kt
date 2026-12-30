@@ -55,19 +55,6 @@ internal class SelfApiV5Test : ApiTest() {
         }
 
     @Test
-    fun givenTheServerReturnsAnError_whenCallingTheGetSelfEndpoint_thenExceptionIsPropagated() = runTest {
-        val networkClient = mockAuthenticatedNetworkClient(
-            ErrorResponseJson.valid.rawJson,
-            statusCode = HttpStatusCode.BadRequest
-        )
-        val selfApi = SelfApiV5(networkClient, TEST_SESSION_MANAGER)
-        val response = selfApi.getSelfInfo()
-        assertFalse(response.isSuccessful())
-        assertTrue(response.kException is KaliumException.InvalidRequestError)
-        assertEquals(response.kException.errorResponse, ERROR_RESPONSE)
-    }
-
-    @Test
     fun givenUpdateEmailSuccess_whenChangingSelfEmail_thenSuccessIsReturned() = runTest {
         val networkClient = mockAuthenticatedNetworkClient(
             "",

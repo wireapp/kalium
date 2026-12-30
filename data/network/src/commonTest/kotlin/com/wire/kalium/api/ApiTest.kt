@@ -20,7 +20,6 @@ package com.wire.kalium.api
 
 import com.wire.kalium.network.AuthenticatedNetworkClient
 import com.wire.kalium.network.AuthenticatedWebSocketClient
-import com.wire.kalium.network.NetworkStateObserver
 import com.wire.kalium.network.UnauthenticatedNetworkClient
 import com.wire.kalium.network.UnboundNetworkClient
 import com.wire.kalium.network.api.v5.authenticated.AccessTokenApiV5
@@ -81,13 +80,6 @@ internal abstract class ApiTest {
 
     val TEST_BEARER_AUTH_PROVIDER get() = BearerAuthProvider(refreshToken, loadToken, { true }, null)
 
-    /**
-     * creates an authenticated mock Ktor Http client
-     * @param responseBody the response body as Json string
-     * @param statusCode the response http status code
-     * @param assertion lambda function to apply assertions to the request
-     * @return mock Ktor http client
-     */
     protected fun mockAuthenticatedNetworkClient(
         responseBody: String,
         statusCode: HttpStatusCode,
@@ -156,13 +148,6 @@ internal abstract class ApiTest {
         )
     }
 
-    /**
-     * creates an unauthenticated mock Ktor Http client
-     * @param responseBody the response body as Json string
-     * @param statusCode the response http status code
-     * @param assertion lambda function to apply assertions to the request
-     * @return mock Ktor http client
-     */
     fun mockUnauthenticatedNetworkClient(
         responseBody: String,
         statusCode: HttpStatusCode,
@@ -233,13 +218,6 @@ internal abstract class ApiTest {
         ).unauthenticatedNetworkClient
     }
 
-    /**
-     * Creates a mock Ktor Http client
-     * @param responseBody the response body as a ByteArray
-     * @param statusCode the response http status code
-     * @param assertion lambda function to apply assertions to the request
-     * @return mock Ktor http client
-     */
     fun mockAuthenticatedNetworkClient(
         responseBody: ByteArray,
         statusCode: HttpStatusCode,
@@ -263,13 +241,6 @@ internal abstract class ApiTest {
         ).networkClient
     }
 
-    /**
-     * Creates a mock Ktor Http client
-     * @param responseBody the response body as a ByteArray
-     * @param statusCode the response http status code
-     * @param assertion lambda function to apply assertions to the request
-     * @return mock Ktor http client
-     */
     fun mockUnboundNetworkClient(
         responseBody: String,
         statusCode: HttpStatusCode,
@@ -310,28 +281,12 @@ internal abstract class ApiTest {
     }
 
     // query params assertions
-    /**
-     * assert the request url has query parameter value
-     * @param name name of the query parameter
-     */
     fun HttpRequestData.assertQueryExist(name: String) = assertFalse(this.url.parameters[name].isNullOrBlank())
 
-    /**
-     * assert the request url does not have query parameter value
-     * @param name name of the query parameter
-     */
     fun HttpRequestData.assertQueryDoesNotExist(name: String) = assertTrue(this.url.parameters[name].isNullOrBlank())
 
-    /**
-     * assert the request url has query parameter value
-     * @param name name of the query parameter
-     * @param hasValue the value of the parameter
-     */
     fun HttpRequestData.assertQueryParameter(name: String, hasValue: String) = assertEquals(this.url.parameters[name], hasValue)
 
-    /**
-     * assert the request url has no query params
-     */
     fun HttpRequestData.assertNoQueryParams() = assertTrue(this.url.parameters.names().isEmpty())
 
     // request headers assertions
@@ -346,9 +301,7 @@ internal abstract class ApiTest {
     fun HttpRequestData.assertGet() = this.assertMethodType(HttpMethod.Get)
     fun HttpRequestData.assertPut() = this.assertMethodType(HttpMethod.Put)
     fun HttpRequestData.assertDelete() = this.assertMethodType(HttpMethod.Delete)
-    fun HttpRequestData.assertPatch() = this.assertMethodType(HttpMethod.Patch)
     fun HttpRequestData.assertHead() = this.assertMethodType(HttpMethod.Head)
-    fun HttpRequestData.assertOptions() = this.assertMethodType(HttpMethod.Options)
     fun HttpRequestData.assertXProtobuf() = this.assertContentType(ContentType.Application.XProtoBuf)
 
     // content type

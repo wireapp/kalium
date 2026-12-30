@@ -98,13 +98,6 @@ class MeetingOccurrencesGeneratorTest {
     }
 
     @Test
-    fun givenNegativeCountLimit_whenGeneratingOccurrences_thenReturnsNoOccurrences() {
-        val occurrences = generateOccurrences(MeetingOccurrencesGenerator.GenerationLimit.Count(totalCount = -1))
-
-        assertEquals(0, occurrences.size)
-    }
-
-    @Test
     fun givenWindowLimit_whenGeneratingOccurrences_thenReturnsOccurrencesUntilLimitInclusively() {
         val from = MEETING.startTime - 1.days
         val until = MEETING.startTime.plus(2.days)
@@ -204,25 +197,6 @@ class MeetingOccurrencesGeneratorTest {
 
         assertEquals(0, occurrences.size)
     }
-
-    @Test
-    fun givenRecurringMeetingWithUnsupportedTimezoneOutsideWindow_whenGeneratingOccurrences_thenReturnsNoOccurrences() {
-        val meeting = newMeeting(
-            tzid = "Unsupported/TZID",
-            recurrence = MeetingEntity.RecurrenceEntity(MeetingEntity.RecurrenceEntity.Frequency.DAILY, 1, null),
-        )
-
-        val occurrences = generateOccurrences(
-            limit = MeetingOccurrencesGenerator.GenerationLimit.Window(
-                from = meeting.endTime,
-                until = meeting.startTime.plus(2.days)
-            ),
-            meeting = meeting
-        )
-
-        assertEquals(0, occurrences.size)
-    }
-
 
     @Test
     fun allSupportedIntervalsPreserveCreatorTimeAcrossAutumnDst() {

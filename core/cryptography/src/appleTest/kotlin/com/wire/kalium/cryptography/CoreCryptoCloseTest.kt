@@ -16,7 +16,6 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
 
-@file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
 
 package com.wire.kalium.cryptography
 

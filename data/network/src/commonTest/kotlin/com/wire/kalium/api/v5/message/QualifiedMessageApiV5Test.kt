@@ -19,7 +19,6 @@
 package com.wire.kalium.api.v5.message
 
 import com.wire.kalium.api.ApiTest
-import com.wire.kalium.api.tools.IgnoreIOS
 import com.wire.kalium.mocks.responses.QualifiedSendMessageRequestJson
 import com.wire.kalium.mocks.responses.QualifiedSendMessageResponseJson
 import com.wire.kalium.mocks.responses.ValidJsonProvider
@@ -39,7 +38,6 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
 
 @ExperimentalCoroutinesApi
-@IgnoreIOS
 internal class QualifiedMessageApiV5Test : ApiTest() {
 
     @Test

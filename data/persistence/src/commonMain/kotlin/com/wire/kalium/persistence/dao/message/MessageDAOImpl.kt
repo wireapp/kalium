@@ -320,9 +320,6 @@ internal class MessageDAOImpl internal constructor(
                         is MessageEntityContent.ConversationMessageTimerChanged ->
                             it.messageTimerChanged == messageContent.messageTimer
 
-                        is MessageEntityContent.ConversationAppsAccessChanged ->
-                            it.isConversationAppsEnabled == messageContent.isEnabled
-
                         else -> false
                     }
                 }?.let {

@@ -76,12 +76,14 @@ class MessageMapperTest {
         val messageEntity = Arrangement().toEntityFromView(
             text = "Test  text",
             status = MessageEntity.Status.READ,
-            readCount = 10
+            readCount = 10,
+            senderUserType = UserTypeEntity.EXTERNAL
         )
 
         // then
         assertEquals(messageEntity.status, MessageEntity.Status.READ)
         assertEquals(messageEntity.readCount, 10)
+        assertEquals(UserTypeEntity.EXTERNAL, messageEntity.sender?.userType)
     }
 
     @Test

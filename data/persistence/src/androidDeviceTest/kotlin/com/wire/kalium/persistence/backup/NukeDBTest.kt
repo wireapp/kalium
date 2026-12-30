@@ -17,21 +17,18 @@
  */
 package com.wire.kalium.persistence.backup
 
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
 import com.wire.kalium.persistence.BaseDatabaseTest
 import com.wire.kalium.persistence.dao.UserIDEntity
 import com.wire.kalium.persistence.db.UserDatabaseBuilder
 import com.wire.kalium.persistence.db.nuke
-import com.wire.kalium.persistence.utils.IgnoreJS
-import com.wire.kalium.persistence.utils.IgnoreIOS
-import com.wire.kalium.persistence.utils.IgnoreJvm
+import com.wire.kalium.persistence.util.FileNameUtil
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-@IgnoreIOS
-@IgnoreJvm
-@IgnoreJS
 class NukeDBTest : BaseDatabaseTest() {
     private lateinit var localDB: UserDatabaseBuilder
 
@@ -53,5 +50,10 @@ class NukeDBTest : BaseDatabaseTest() {
     @Test
     fun givenDBNotFound_whenNuke_thenReturnTrue() {
         assertTrue { nuke(selfUserId.copy(value = "some id"), platformDatabaseData = platformDBData(selfUserId)) }
+    }
+
+    private fun doesDatabaseExist(userId: UserIDEntity): Boolean {
+        val context: Context = ApplicationProvider.getApplicationContext()
+        return context.getDatabasePath(FileNameUtil.userDBName(userId)).exists()
     }
 }

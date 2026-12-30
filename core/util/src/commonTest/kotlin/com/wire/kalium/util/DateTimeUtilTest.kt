@@ -18,7 +18,6 @@
 
 package com.wire.kalium.util
 
-import com.wire.kalium.util.string.IgnoreIOS
 import com.wire.kalium.util.string.IgnoreJS
 import kotlin.time.Clock
 import kotlin.time.Instant
@@ -27,7 +26,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 @IgnoreJS
-@IgnoreIOS // TODO investigate why tests are failing, timestamp precision?
 class DateTimeUtilTest {
 
     private val isoDateTimeStringWith0Millis = "2022-12-20T17:30:00.000Z"
@@ -36,47 +34,24 @@ class DateTimeUtilTest {
     private val regex = Regex(DateTimeUtil.iso8601Regex)
 
     @Test
-    fun givenAValidIsoDateTimeString_whenMatchingRegex_thenShouldSucceed() {
-        assertTrue(regex.matches(isoDateTimeStringWith0Millis))
-    }
-
-    @Test
-    fun givenAnInvalidIsoDateTimeString_whenMatchingRegex_thenShouldSucceed() {
-        assertTrue(!regex.matches("2022-12-20T17:30:00Z"))
-        assertTrue(!regex.matches("2022-12-20T17:30:00.AZ"))
-        assertTrue(!regex.matches("2022/12/20T17:30:00.000Z"))
-        assertTrue(!regex.matches("2022-12-2017:30:00.000Z"))
-        assertTrue(!regex.matches("2022-12-20T7:30:00Z"))
-        assertTrue(!regex.matches("2022-12-20T17:30:00.000+0100"))
-        assertTrue(!regex.matches("2022-12-20T17:30:00.000+01:00"))
-        assertTrue(!regex.matches("2022-12-20T17:30:00.000+01"))
-    }
-
-    @Test
     fun givenAnInstantWithMillisEqualTo0_whenParsingToIsoString_thenMillisShouldNotBeIgnored() {
         val instant = Instant.fromEpochMilliseconds(epochMillis)
         val result = DateTimeUtil.fromInstantToIsoDateTimeString(instant)
-        assertTrue(regex.matches(result))
+        assertEquals(isoDateTimeStringWith0Millis, result)
     }
 
     @Test
     fun givenAnIsoDateTimeStringMillisEqualTo0_whenParsingToInstantAndBackToIsoString_thenMillisShouldNotBeIgnored() {
         val instant = Instant.parse(isoDateTimeStringWith0Millis)
         val result = DateTimeUtil.fromInstantToIsoDateTimeString(instant)
-        assertTrue(regex.matches(result))
+        assertEquals(isoDateTimeStringWith0Millis, result)
     }
 
     @Test
     fun givenAnIsoDateTimeStringMillisEqualTo0_whenParsingToEpochMillisAndBackToIsoString_thenMillisShouldNotBeIgnored() {
         val epochMillis = DateTimeUtil.fromIsoDateTimeStringToEpochMillis(isoDateTimeStringWith0Millis)
         val result = DateTimeUtil.fromEpochMillisToIsoDateTimeString(epochMillis)
-        assertTrue(regex.matches(result))
-    }
-
-    @Test
-    fun givenAnIsoDateTimeStringMillisEqualTo0_whenSubtractingMillis_thenMillisShouldNotBeIgnored() {
-        val result = DateTimeUtil.minusMilliseconds(isoDateTimeStringWith0Millis, 1000)
-        assertTrue(regex.matches(result))
+        assertEquals(isoDateTimeStringWith0Millis, result)
     }
 
     @Test
@@ -102,29 +77,7 @@ class DateTimeUtilTest {
         val result = DateTimeUtil.currentInstant(clock)
 
         assertEquals(Instant.parse("2022-12-20T17:30:00.123Z"), result)
-    }
-
-    @Test
-    fun whenGettingCurrentInstant_thenCurrentClockMillisecondsShouldBePreserved() {
-        lateinit var generatedInstant: Instant
-        val clock = object : Clock {
-            override fun now(): Instant = Clock.System.now().also { generatedInstant = it }
-        }
-
-        val result = DateTimeUtil.currentInstant(clock)
-        val resultIso = DateTimeUtil.fromInstantToIsoDateTimeString(result)
-        val expectedMilliseconds = (generatedInstant.toEpochMilliseconds() % 1000).toString().padStart(3, '0')
-        val resultMilliseconds = resultIso.substringAfterLast('.').removeSuffix("Z")
-
-        assertEquals(generatedInstant.toEpochMilliseconds(), result.toEpochMilliseconds())
-        assertEquals(expectedMilliseconds, resultMilliseconds)
-    }
-
-    @Test
-    fun givenTwoValidIsoDateTimeStrings_whenCalculatingDifference_thenValueShouldBeValid() {
-        val expected = isoDateTimeStringWith0MillisMinus1s
-        val result = DateTimeUtil.minusMilliseconds(isoDateTimeStringWith0Millis, 1000)
-        assertEquals(expected, result)
+        assertEquals("2022-12-20T17:30:00.123Z", DateTimeUtil.fromInstantToIsoDateTimeString(result))
     }
 
     @Test

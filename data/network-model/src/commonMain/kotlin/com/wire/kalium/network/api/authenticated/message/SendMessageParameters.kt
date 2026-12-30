@@ -42,15 +42,7 @@ sealed class Parameters : SendMessageParameters {
         val `data`: String? = null
     ) : Parameters()
 
-    /**
-     * Otr Message parameters
-     * @param sender sender client ID
-     * @param recipients Map of userid to clientIds and its preKey
-     * @param externalBlob extra data used for External messages, when the content is too big (optional)
-     * @param nativePush push notification
-     * @param priority message priority
-     * @param transient
-     */
+    /** @param externalBlob only for External messages, when the content is too big */
     data class QualifiedDefaultParameters(
         val sender: String,
         val recipients: QualifiedUserToClientToEncMsgMap,

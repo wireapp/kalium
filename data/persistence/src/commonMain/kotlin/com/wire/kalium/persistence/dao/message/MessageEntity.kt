@@ -154,14 +154,8 @@ sealed interface MessageEntity {
     }
 
     enum class MemberChangeType {
-        /**
-         * A member(s) was added to the conversation.
-         */
         ADDED,
 
-        /**
-         * A member(s) was removed from the conversation.
-         */
         REMOVED,
 
         /**
@@ -199,9 +193,6 @@ sealed interface MessageEntity {
          */
         FEDERATION_REMOVED,
 
-        /**
-         * A member(s) was removed from the team.
-         */
         REMOVED_FROM_TEAM,
 
         /**

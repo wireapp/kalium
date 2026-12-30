@@ -286,7 +286,7 @@ class BasicToX509CredentialUpgradeIntegrationTest {
         forEach(KeyPackageRef::close)
     }
 
-    private companion object {
+    internal companion object {
         const val KEY_PACKAGE_COUNT = 2
         const val BEGIN_CERTIFICATE = "-----BEGIN CERTIFICATE-----"
         const val CONVERSATION_ID = "JfflcPtUivbg+1U3Iyrzsh5D2ui/OGS5Rvf52ipH5KY="

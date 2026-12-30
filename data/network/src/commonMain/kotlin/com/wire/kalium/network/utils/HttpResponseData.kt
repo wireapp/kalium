@@ -21,9 +21,6 @@ import io.ktor.http.Headers
 import io.ktor.http.HttpStatusCode
 import io.ktor.util.toMap
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonObject
 
 internal data class HttpResponseData(
     val headers: Map<String, String?>,
@@ -42,16 +39,6 @@ internal data class HttpResponseData(
         body,
         json
     )
-
-    private val jsonBody: JsonElement? by lazy {
-        json.parseToJsonElement(body)
-    }
-
-    val jsonObject: JsonObject?
-        get() = jsonBody as? JsonObject
-
-    val jsonArray: JsonArray?
-        get() = jsonBody as? JsonArray
 
     internal inline fun <reified T> parseBody() = json.decodeFromString<T>(body)
 }

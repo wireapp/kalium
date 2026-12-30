@@ -40,15 +40,9 @@ import com.wire.kalium.network.tools.KtxSerializer
  */
 object CommonResponses {
 
-    /**
-     * URL Paths
-     */
     const val BASE_PATH = "https://test.api.com/"
     const val BASE_PATH_V8 = "${BASE_PATH}v8/"
 
-    /**
-     * DTO
-     */
     val userID = QualifiedID("someValue", "someDomain")
     private val accessTokenDTO = AccessTokenDTO(
         userId = userID.value,
@@ -58,9 +52,6 @@ object CommonResponses {
         tokenType = "Bearer"
     )
 
-    /**
-     * JSON Response
-     */
     const val REFRESH_TOKEN = "415a5306-a476-41bc-af36-94ab075fd881"
     val VALID_ACCESS_TOKEN_RESPONSE = KtxSerializer.json.encodeToString(accessTokenDTO)
 }
