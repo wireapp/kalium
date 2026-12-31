@@ -31,11 +31,13 @@ import com.wire.kalium.logic.data.conversation.FetchConversationUseCase
 import com.wire.kalium.logic.data.conversation.FetchMLSOneToOneConversationUseCase
 import com.wire.kalium.logic.data.conversation.JoinExistingMLSConversationUseCaseImpl
 import com.wire.kalium.logic.data.conversation.MLSConversationRepository
+import com.wire.kalium.logic.data.conversation.NewGroupConversationSystemMessagesCreator
 import com.wire.kalium.logic.data.conversation.resetMLSConversation.ResetMLSConversationResult
 import com.wire.kalium.logic.data.conversation.resetMLSConversation.ResetMLSConversationUseCase
 import com.wire.kalium.logic.data.conversation.mls.MLSAdditionResult
 import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.id.GroupID
+import com.wire.kalium.logic.data.message.MessageContent.MemberChange.FailedToAdd
 import com.wire.kalium.logic.data.mls.CipherSuite
 import com.wire.kalium.logic.data.mls.MLSPublicKeys
 import com.wire.kalium.logic.data.user.UserId
@@ -147,7 +149,7 @@ class JoinExistingMLSConversationUseCaseTest {
             arrangement.mlsConversationRepository.joinGroupByExternalCommit(any(), any(), any())
         }
         verifySuspend(VerifyMode.not) {
-            arrangement.mlsConversationRepository.establishMLSGroup(any(), any(), any(), any(), any())
+            arrangement.mlsConversationRepository.establishMLSGroup(any(), any(), any(), any(), any(), any())
         }
     }
 
@@ -174,7 +176,8 @@ class JoinExistingMLSConversationUseCaseTest {
                     groupID = Arrangement.GROUP_ID3,
                     members = members,
                     publicKeys = any(),
-                    allowSkippingUsersWithoutKeyPackages = false
+                    allowSkippingUsersWithoutKeyPackages = true,
+                    failOnRetryableClaimFailure = true
                 )
             }
         }
@@ -192,7 +195,7 @@ class JoinExistingMLSConversationUseCaseTest {
             joinExistingMLSConversationsUseCase(arrangement.transactionContext, remoteGroup.id).shouldSucceed()
 
             verifySuspend(VerifyMode.not) {
-                arrangement.mlsConversationRepository.establishMLSGroup(any(), any(), any(), any(), any())
+                arrangement.mlsConversationRepository.establishMLSGroup(any(), any(), any(), any(), any(), any())
             }
         }
 
@@ -211,7 +214,7 @@ class JoinExistingMLSConversationUseCaseTest {
             joinExistingMLSConversationsUseCase(arrangement.transactionContext, remoteOneOnOne.id).shouldSucceed()
 
             verifySuspend(VerifyMode.not) {
-                arrangement.mlsConversationRepository.establishMLSGroup(any(), any(), any(), any(), any())
+                arrangement.mlsConversationRepository.establishMLSGroup(any(), any(), any(), any(), any(), any())
             }
         }
 
@@ -243,7 +246,8 @@ class JoinExistingMLSConversationUseCaseTest {
                     groupID = Arrangement.GROUP_ID_ONE_ON_ONE,
                     members = members,
                     publicKeys = hostingBackendKeys,
-                    allowSkippingUsersWithoutKeyPackages = false
+                    allowSkippingUsersWithoutKeyPackages = false,
+                    failOnRetryableClaimFailure = true
                 )
             }
         }
@@ -295,7 +299,8 @@ class JoinExistingMLSConversationUseCaseTest {
                     groupID = Arrangement.GROUP_ID_ONE_ON_ONE,
                     members = members,
                     publicKeys = any(),
-                    allowSkippingUsersWithoutKeyPackages = false
+                    allowSkippingUsersWithoutKeyPackages = false,
+                    failOnRetryableClaimFailure = true
                 )
             }
         }
@@ -364,7 +369,41 @@ class JoinExistingMLSConversationUseCaseTest {
         }
 
         verifySuspend(VerifyMode.not) {
-            arrangement.mlsConversationRepository.establishMLSGroup(any(), any(), any(), any(), any())
+            arrangement.mlsConversationRepository.establishMLSGroup(any(), any(), any(), any(), any(), any())
+        }
+    }
+
+    @Test
+    fun givenGroupIsPendingAfterReset_whenEstablishedWithoutAMember_thenAddsSystemMessageForThatMember() = runTest {
+        val members = listOf(TestUser.USER_ID, TestUser.OTHER_USER_ID)
+        val conversation = Arrangement.MLS_PENDING_AFTER_RESET_GROUP_CONVERSATION
+        val (arrangement, joinExistingMLSConversationsUseCase) = Arrangement(testKaliumDispatcher)
+            .withIsMLSSupported(true)
+            .withHasRegisteredMLSClient(true)
+            .withGetConversationsByIdSuccessful(conversation)
+            .withFetchConversationSuccessful()
+            .withGetConversationMembersSuccessful(members)
+            .withEstablishMLSGroupSuccessful(MLSAdditionResult(emptySet(), setOf(TestUser.OTHER_USER_ID), emptySet()))
+            .arrange()
+
+        joinExistingMLSConversationsUseCase(arrangement.transactionContext, conversation.id).shouldSucceed()
+
+        verifySuspend(VerifyMode.exactly(1)) {
+            arrangement.mlsConversationRepository.establishMLSGroup(
+                mlsContext = any(),
+                groupID = Arrangement.GROUP_ID3,
+                members = members,
+                publicKeys = any(),
+                allowSkippingUsersWithoutKeyPackages = true,
+                failOnRetryableClaimFailure = true
+            )
+        }
+        verifySuspend(VerifyMode.exactly(1)) {
+            arrangement.systemMessagesCreator.conversationFailedToAddMembers(
+                conversation.id,
+                listOf(TestUser.OTHER_USER_ID),
+                FailedToAdd.Type.MissingKeyPackages
+            )
         }
     }
 
@@ -394,7 +433,7 @@ class JoinExistingMLSConversationUseCaseTest {
             arrangement.mlsConversationRepository.joinGroupByExternalCommit(any(), Arrangement.GROUP_ID3, any())
         }
         verifySuspend(VerifyMode.not) {
-            arrangement.mlsConversationRepository.establishMLSGroup(any(), any(), any(), any(), any())
+            arrangement.mlsConversationRepository.establishMLSGroup(any(), any(), any(), any(), any(), any())
         }
     }
 
@@ -464,6 +503,7 @@ class JoinExistingMLSConversationUseCaseTest {
         val fetchMLSOneToOneConversation = mock<FetchMLSOneToOneConversationUseCase>(mode = MockMode.autoUnit)
         val fetchConversation = mock<FetchConversationUseCase>(mode = MockMode.autoUnit)
         val resetMlsConversation = mock<ResetMLSConversationUseCase>(mode = MockMode.autoUnit)
+        val systemMessagesCreator = mock<NewGroupConversationSystemMessagesCreator>(mode = MockMode.autoUnit)
 
         val selfUserId = TestUser.USER_ID
 
@@ -477,9 +517,13 @@ class JoinExistingMLSConversationUseCaseTest {
             fetchConversation,
             resetMlsConversation,
             selfUserId,
+            systemMessagesCreator,
             dispatcher
         ).also {
             withTransactionReturning(Either.Right(Unit))
+            everySuspend {
+                systemMessagesCreator.conversationFailedToAddMembers(any(), any(), any())
+            } returns Either.Right(Unit)
             everySuspend {
                 resetMlsConversation.invoke(any())
             } returns ResetMLSConversationResult.Success
@@ -519,7 +563,7 @@ class JoinExistingMLSConversationUseCaseTest {
 
         suspend fun withEstablishMLSGroupSuccessful(additionResult: MLSAdditionResult) = apply {
             everySuspend {
-                mlsConversationRepository.establishMLSGroup(any(), any(), any(), any(), any())
+                mlsConversationRepository.establishMLSGroup(any(), any(), any(), any(), any(), any())
             } returns Either.Right(additionResult)
         }
 

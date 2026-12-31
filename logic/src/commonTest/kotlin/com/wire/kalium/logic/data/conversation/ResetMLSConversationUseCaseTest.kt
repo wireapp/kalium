@@ -26,6 +26,8 @@ import com.wire.kalium.common.functional.isRight
 import com.wire.kalium.common.functional.left
 import com.wire.kalium.common.functional.right
 import com.wire.kalium.logic.data.MockConversation
+import com.wire.kalium.logic.data.conversation.NewGroupConversationSystemMessagesCreator
+import com.wire.kalium.logic.data.message.MessageContent.MemberChange.FailedToAdd
 import dev.mokkery.MockMode
 import dev.mokkery.answering.returns
 import dev.mokkery.answering.throws
@@ -270,7 +272,7 @@ class ResetMLSConversationUseCaseTest {
         }
 
         verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.mlsConversationRepository.establishMLSGroup(any(), GroupID(updatedGroupId), any(), any(), any())
+            arrangement.mlsConversationRepository.establishMLSGroup(any(), GroupID(updatedGroupId), any(), any(), any(), any())
         }
     }
 
@@ -324,7 +326,7 @@ class ResetMLSConversationUseCaseTest {
         }
 
         verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.mlsConversationRepository.establishMLSGroup(any(), any(), any(), any(), any())
+            arrangement.mlsConversationRepository.establishMLSGroup(any(), any(), any(), any(), any(), any())
         }
     }
 
@@ -343,7 +345,26 @@ class ResetMLSConversationUseCaseTest {
         }
 
         verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.mlsConversationRepository.establishMLSGroup(any(), any(), any(), any(), any())
+            arrangement.mlsConversationRepository.establishMLSGroup(any(), any(), any(), any(), any(), any())
+        }
+    }
+
+    @Test
+    fun givenMemberWithoutKeyPackages_whenGroupIsEstablishedAfterReset_thenAddsSystemMessageForThatMember() = runTest {
+        val member = UserId("member", "domain")
+        val (arrangement, useCase) = Arrangement()
+            .withFeatureEnabled()
+            .withAdditionResult(MLSAdditionResult(emptySet(), setOf(member), emptySet()))
+            .arrange()
+
+        assertTrue(useCase(TEST_CONVERSATION_ID).toEither().isRight())
+
+        verifySuspend(VerifyMode.exactly(1)) {
+            arrangement.systemMessagesCreator.conversationFailedToAddMembers(
+                TEST_CONVERSATION_ID,
+                listOf(member),
+                FailedToAdd.Type.MissingKeyPackages
+            )
         }
     }
 
@@ -422,7 +443,7 @@ class ResetMLSConversationUseCaseTest {
             arrangement.endCallOnMLSReset(any())
         }
         verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.mlsConversationRepository.establishMLSGroup(any(), updatedGroupId, any(), any(), any())
+            arrangement.mlsConversationRepository.establishMLSGroup(any(), updatedGroupId, any(), any(), any(), any())
         }
     }
 
@@ -451,6 +472,7 @@ class ResetMLSConversationUseCaseTest {
         val mlsConversationRepository: MLSConversationRepository = mock(mode = MockMode.autoUnit)
         val fetchConversationUseCase: FetchConversationUseCase = mock(mode = MockMode.autoUnit)
         val endCallOnMLSReset: EndCallOnMLSResetUseCase = mock(mode = MockMode.autoUnit)
+        val systemMessagesCreator: NewGroupConversationSystemMessagesCreator = mock(mode = MockMode.autoUnit)
         var kaliumConfigs = KaliumConfigs(isMlsResetEnabled = true)
         private var remoteConversationResponses: List<ConversationResponse> = listOf(MockConversation.CONVERSATION_RESPONSE.copy(
             protocol = ConvProtocol.MLS,
@@ -461,7 +483,12 @@ class ResetMLSConversationUseCaseTest {
         private var conversations: List<Conversation> = listOf(MockConversation.MLS_CONVERSATION)
         private var fetchConversationResult: Either<CoreFailure, Unit> = Unit.right()
         private var localEpochFailure: MLSFailure? = null
+        private var additionResult = MLSAdditionResult(emptySet(), emptySet(), emptySet())
         private var remoteConversationFailure: NetworkFailure? = null
+
+        fun withAdditionResult(result: MLSAdditionResult) = apply {
+            additionResult = result
+        }
 
         fun withLocalEpochFailure(failure: MLSFailure) = apply {
             localEpochFailure = failure
@@ -589,8 +616,12 @@ class ResetMLSConversationUseCaseTest {
             } returns Unit.right()
 
             everySuspend {
-                mlsConversationRepository.establishMLSGroup(any(), any(), any(), any(), any())
-            } returns MLSAdditionResult(emptySet(), emptySet(), emptySet()).right()
+                mlsConversationRepository.establishMLSGroup(any(), any(), any(), any(), any(), any())
+            } returns additionResult.right()
+
+            everySuspend {
+                systemMessagesCreator.conversationFailedToAddMembers(any(), any(), any())
+            } returns Unit.right()
 
             everySuspend {
                 fetchConversationUseCase(any(), any(), reason = ConversationSyncReason.ConversationReset)
@@ -609,6 +640,7 @@ class ResetMLSConversationUseCaseTest {
                 fetchConversationUseCase = fetchConversationUseCase,
                 endCallOnMLSReset = endCallOnMLSReset,
                 kaliumConfigs = kaliumConfigs,
+                systemMessagesCreator = systemMessagesCreator,
             )
         }
     }

@@ -53,7 +53,9 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertTrue
 
 internal class KeyPackageRepositoryTest {
 
@@ -229,6 +231,7 @@ internal class KeyPackageRepositoryTest {
             assertEquals(listOf(Arrangement.CLAIMED_KEY_PACKAGES.keyPackages[0]), keyPackageResult.successfullyFetchedKeyPackages)
             assertEquals(setOf(userWithNoKP), keyPackageResult.usersWithoutKeyPackages)
             assertEquals(setOf(userFedFailed), keyPackageResult.usersWithUnreachableBackend)
+            assertFalse(keyPackageResult.hasRetryableFailure)
         }
     }
 
@@ -352,6 +355,7 @@ internal class KeyPackageRepositoryTest {
         assertEquals(2, sequentialResult.successfullyFetchedKeyPackages.size)
         assertEquals(setOf(noKeyPackages), sequentialResult.usersWithoutKeyPackages)
         assertEquals(setOf(federated, serverError), sequentialResult.usersWithUnreachableBackend)
+        assertTrue(sequentialResult.hasRetryableFailure)
     }
 
     class Arrangement {

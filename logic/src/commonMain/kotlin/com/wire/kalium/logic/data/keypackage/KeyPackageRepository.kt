@@ -38,6 +38,7 @@ import com.wire.kalium.network.api.authenticated.keypackage.ClaimedKeyPackageLis
 import com.wire.kalium.network.api.authenticated.keypackage.KeyPackageCountDTO
 import com.wire.kalium.network.api.authenticated.keypackage.KeyPackageDTO
 import com.wire.kalium.network.api.base.authenticated.keypackage.KeyPackageApi
+import com.wire.kalium.network.exceptions.isRetryableServerResponse
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -145,6 +146,7 @@ internal class KeyPackageDataSource(
             Either.Left(failure)
         } else {
             accumulatedClaims.usersWithUnreachableBackend.add(claim.userId)
+            if (failure.isRetryableClaimFailure()) accumulatedClaims.hasRetryableFailure = true
             Either.Right(accumulatedClaims)
         }
     }) { claimedKeyPackages ->
@@ -200,6 +202,9 @@ private fun UserKeyPackageClaim.hasFatalFailure(): Boolean =
 private fun NetworkFailure.isFatalClaimFailure(): Boolean =
     this is NetworkFailure.NoNetworkConnection || this is NetworkFailure.ProxyError
 
+private fun NetworkFailure.isRetryableClaimFailure(): Boolean =
+    this is NetworkFailure.ServerMiscommunication && kaliumException.isRetryableServerResponse()
+
 private data class UserKeyPackageClaim(
     val userId: UserId,
     val result: Either<NetworkFailure, ClaimedKeyPackageList>,
@@ -209,10 +214,12 @@ private class KeyPackageClaims {
     val successfullyFetchedKeyPackages = mutableListOf<KeyPackageDTO>()
     val usersWithoutKeyPackages = mutableSetOf<UserId>()
     val usersWithUnreachableBackend = mutableSetOf<UserId>()
+    var hasRetryableFailure = false
 
     fun toResult() = KeyPackageClaimResult(
         successfullyFetchedKeyPackages = successfullyFetchedKeyPackages.toList(),
         usersWithoutKeyPackages = usersWithoutKeyPackages.toSet(),
         usersWithUnreachableBackend = usersWithUnreachableBackend.toSet(),
+        hasRetryableFailure = hasRetryableFailure,
     )
 }

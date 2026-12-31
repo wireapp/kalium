@@ -34,6 +34,7 @@ import com.wire.kalium.common.functional.onSuccess
 import com.wire.kalium.cryptography.CryptoTransactionContext
 import com.wire.kalium.logic.data.client.CryptoTransactionProvider
 import com.wire.kalium.logic.data.client.wrapInMLSContext
+import com.wire.kalium.logic.data.conversation.mls.conversationFailedToAddMembers
 import com.wire.kalium.logic.data.event.EventMapper
 import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.id.GroupID
@@ -276,25 +277,10 @@ internal class ConversationGroupRepositoryImpl(
         lastUsersAttempt: LastUsersAttempt,
     ): Either<CoreFailure, Conversation> =
         Either.Right(Unit).flatMap {
-            if (additionResult.usersWithoutKeyPackages.isNotEmpty()) {
-                newGroupConversationSystemMessagesCreator.value.conversationFailedToAddMembers(
-                    conversationId = conversationEntity.id.toModel(),
-                    userIdList = additionResult.usersWithoutKeyPackages.toList(),
-                    type = FailedToAdd.Type.MissingKeyPackages
-                )
-            } else {
-                Either.Right(Unit)
-            }
-        }.flatMap {
-            if (additionResult.usersWithUnreachableBackend.isNotEmpty()) {
-                newGroupConversationSystemMessagesCreator.value.conversationFailedToAddMembers(
-                    conversationId = conversationEntity.id.toModel(),
-                    userIdList = additionResult.usersWithUnreachableBackend.toList(),
-                    type = FailedToAdd.Type.Federation
-                )
-            } else {
-                Either.Right(Unit)
-            }
+            newGroupConversationSystemMessagesCreator.value.conversationFailedToAddMembers(
+                conversationId = conversationEntity.id.toModel(),
+                additionResult = additionResult
+            )
         }.flatMap {
             when (lastUsersAttempt) {
                 is LastUsersAttempt.None -> Either.Right(Unit)
