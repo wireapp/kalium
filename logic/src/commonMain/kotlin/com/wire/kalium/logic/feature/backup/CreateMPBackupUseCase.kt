@@ -43,11 +43,13 @@ import com.wire.kalium.util.DateTimeUtil
 import com.wire.kalium.util.KaliumDispatcher
 import com.wire.kalium.util.KaliumDispatcherImpl
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.withContext
 import okio.FileSystem
+import okio.IOException
 import okio.Path
 import okio.Path.Companion.toPath
 import okio.SYSTEM
@@ -71,10 +73,28 @@ internal class CreateMPBackupUseCaseImpl(
     private val dispatchers: KaliumDispatcher = KaliumDispatcherImpl,
 ) : CreateMPBackupUseCase {
 
-    @Suppress("TooGenericExceptionCaught")
     override suspend fun invoke(
         password: String,
         onProgress: (Float) -> Unit
+    ): CreateBackupResult {
+        var backupWorkDir: Path? = null
+        var isCreated = false
+        try {
+            return createBackup(password, onProgress) { backupWorkDir = it }
+                .also { isCreated = it is CreateBackupResult.Success }
+        } finally {
+            // Outside createBackup, because cancellation can still discard its result after the backup file is written.
+            if (!isCreated) {
+                withContext(NonCancellable + dispatchers.io) { backupWorkDir?.let(::deleteBackupWorkDir) }
+            }
+        }
+    }
+
+    @Suppress("TooGenericExceptionCaught")
+    private suspend fun createBackup(
+        password: String,
+        onProgress: (Float) -> Unit,
+        onWorkDirChosen: (Path) -> Unit,
     ): CreateBackupResult = withContext(dispatchers.io) {
         try {
 
@@ -82,6 +102,7 @@ internal class CreateMPBackupUseCaseImpl(
             val selfUser = userRepository.getSelfUser().getOrNull() ?: error("Self user not found")
             val backupFileName = createBackupFileName(selfUser)
             val backupWorkDir = kaliumFileSystem.tempFilePath("$backupFileName$BACKUP_WORK_DIR_SUFFIX")
+            onWorkDirChosen(backupWorkDir)
             val mpBackupExporter = createBackupExporter(selfUser, backupFileName, backupWorkDir.toString())
             var pageIndex = 0
 
@@ -120,10 +141,7 @@ internal class CreateMPBackupUseCaseImpl(
                         backupFileName = backupFileName,
                     )
 
-                else -> {
-                    deleteBackupFiles(backupWorkDir)
-                    Failure(CoreFailure.Unknown(null))
-                }
+                else -> Failure(CoreFailure.Unknown(null))
             }
         } catch (e: CancellationException) {
             throw e
@@ -165,9 +183,12 @@ internal class CreateMPBackupUseCaseImpl(
             logger = { kaliumLogger.d(it) }
         )
 
-    private fun deleteBackupFiles(backupFilePath: Path) {
-        if (fileSystem.exists(backupFilePath))
-            fileSystem.delete(backupFilePath)
+    private fun deleteBackupWorkDir(backupWorkDir: Path) {
+        try {
+            fileSystem.deleteRecursively(backupWorkDir)
+        } catch (exception: IOException) {
+            kaliumLogger.w("Failed to delete backup work folder: ${exception.message}")
+        }
     }
 
     @Suppress("TooGenericExceptionCaught")

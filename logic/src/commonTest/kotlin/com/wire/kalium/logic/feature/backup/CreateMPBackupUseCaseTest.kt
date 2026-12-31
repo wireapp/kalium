@@ -53,6 +53,7 @@ import com.wire.kalium.logic.feature.backup.provider.MPBackupExporterProvider
 import com.wire.kalium.logic.framework.TestMessage.TEXT_MESSAGE
 import com.wire.kalium.logic.test_util.TestKaliumDispatcher
 import dev.mokkery.MockMode
+import dev.mokkery.answering.calls
 import dev.mokkery.answering.returns
 import dev.mokkery.answering.throws
 import dev.mokkery.verify.VerifyMode
@@ -63,8 +64,10 @@ import dev.mokkery.every
 import dev.mokkery.mock
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -72,6 +75,7 @@ import okio.FileSystem
 import okio.ForwardingFileSystem
 import okio.IOException
 import okio.Path
+import okio.Path.Companion.toPath
 import okio.fakefilesystem.FakeFileSystem
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -206,6 +210,28 @@ class CreateMPBackupUseCaseTest {
         everySuspend { arrangement.exporter.finalize(any()) } throws cancellation
 
         assertEquals(cancellation.message, assertFailsWith<CancellationException> { useCase("") {} }.message)
+    }
+
+    @Test
+    fun givenCancellationWhileExporting_whenCreatingBackup_thenWorkdirIsDeleted() = runTest {
+        val (arrangement, useCase) = Arrangement().withExporter().withMessages(listOf(TEXT_MESSAGE)).arrange()
+        lateinit var backupJob: Job
+        lateinit var workDir: Path
+        every { arrangement.exporterProvider.provideExporter(any(), any(), any(), any(), any()) } calls {
+            workDir = (it.args[1] as String).toPath()
+            arrangement.exporter
+        }
+        everySuspend { arrangement.exporter.finalize(any()) } calls {
+            arrangement.fakeFileSystem.createDirectories(workDir)
+            arrangement.fakeFileSystem.write(workDir / "backup.wbu") { writeUtf8("data") }
+            backupJob.cancel()
+            BackupExportResult.Success((workDir / "backup.wbu").toString())
+        }
+
+        backupJob = launch { useCase("") {} }
+        backupJob.join()
+
+        assertFalse(arrangement.fakeFileSystem.exists(workDir))
     }
 
     @Test
