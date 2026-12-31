@@ -1406,6 +1406,7 @@ public class UserSessionScope internal constructor(
             fetchConversationUseCase,
             resetMlsConversation,
             userId,
+            newGroupConversationSystemMessagesCreator,
         )
 
     private val registerMLSClientUseCase: RegisterMLSClientUseCase
@@ -3193,6 +3194,7 @@ public class UserSessionScope internal constructor(
             fetchConversationUseCase = fetchConversationUseCase,
             endCallOnMLSReset = endCallOnMLSReset,
             kaliumConfigs = kaliumConfigs,
+            systemMessagesCreator = newGroupConversationSystemMessagesCreator,
         )
 
     public val migrateConversationToMLS: MigrateConversationToMLSUseCase

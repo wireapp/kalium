@@ -200,6 +200,50 @@ class MLSConversationRepositoryTest {
     }
 
     @Test
+    fun givenClaimServerErrorAndFailOnRetryable_whenCallingEstablishMLSGroup_thenGroupIsNotEstablishedWithoutThatUser() = runTest {
+        val (arrangement, mlsConversationRepository) = Arrangement()
+            .withGetDefaultCipherSuite(CipherSuite.MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519)
+            .withCommitPendingProposalsSuccessful()
+            .withClaimKeyPackagesSuccessful(usersWithRetryableFailure = setOf(TestUser.OTHER_USER_ID))
+            .withKeyForCipherSuite()
+            .withAddMLSMemberSuccessful()
+            .arrange()
+
+        mlsConversationRepository.establishMLSGroup(
+            arrangement.mlsContext,
+            Arrangement.GROUP_ID,
+            listOf(MockConversation.USER_1, TestUser.OTHER_USER_ID),
+            allowSkippingUsersWithoutKeyPackages = true,
+            failOnRetryableClaimFailure = true
+        ).shouldFail { assertIs<NetworkFailure.FederatedBackendFailure.RetryableFailure>(it) }
+
+        verifySuspend(VerifyMode.not) {
+            arrangement.mlsContext.addMember(any(), any())
+        }
+        verifySuspend(VerifyMode.exactly(1)) {
+            arrangement.mlsContext.wipeConversation(Arrangement.RAW_GROUP_ID)
+        }
+    }
+
+    @Test
+    fun givenClaimServerErrorAndAllowPartialOnly_whenCallingEstablishMLSGroup_thenGroupIsEstablishedWithoutThatUser() = runTest {
+        val (arrangement, mlsConversationRepository) = Arrangement()
+            .withGetDefaultCipherSuite(CipherSuite.MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519)
+            .withCommitPendingProposalsSuccessful()
+            .withClaimKeyPackagesSuccessful(usersWithRetryableFailure = setOf(TestUser.OTHER_USER_ID))
+            .withKeyForCipherSuite()
+            .withAddMLSMemberSuccessful()
+            .arrange()
+
+        mlsConversationRepository.establishMLSGroup(
+            arrangement.mlsContext,
+            Arrangement.GROUP_ID,
+            listOf(MockConversation.USER_1, TestUser.OTHER_USER_ID),
+            allowSkippingUsersWithoutKeyPackages = true
+        ).shouldSucceed { assertEquals(setOf(TestUser.OTHER_USER_ID), it.usersWithUnreachableBackend) }
+    }
+
+    @Test
     fun givenPartialKeyClaimingResponsesAndAllowPartial_whenCallingEstablishMLSGroup_thenPartialGroupCreatedAndSuccessReturned() = runTest {
         val userMissingKeyPackage = TestUser.USER_ID.copy(value = "missingKP")
         val userWithKeyPackage = MockConversation.USER_1
@@ -1361,11 +1405,19 @@ class MLSConversationRepositoryTest {
 
         fun withClaimKeyPackagesSuccessful(
             keyPackages: List<KeyPackageDTO> = listOf(KEY_PACKAGE),
-            usersWithoutKeyPackages: Set<UserId> = setOf()
+            usersWithoutKeyPackages: Set<UserId> = setOf(),
+            usersWithRetryableFailure: Set<UserId> = setOf(),
         ) = apply {
             everySuspend {
                 keyPackageRepository.claimKeyPackages(any(), any())
-            } returns Either.Right(KeyPackageClaimResult(keyPackages, usersWithoutKeyPackages, emptySet()))
+            } returns Either.Right(
+                KeyPackageClaimResult(
+                    keyPackages,
+                    usersWithoutKeyPackages,
+                    usersWithRetryableFailure,
+                    hasRetryableFailure = usersWithRetryableFailure.isNotEmpty()
+                )
+            )
         }
 
         fun withKeyPackageLimits(refillAmount: Int) = apply {

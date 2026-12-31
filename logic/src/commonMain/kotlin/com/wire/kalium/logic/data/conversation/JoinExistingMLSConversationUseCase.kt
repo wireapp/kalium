@@ -37,6 +37,7 @@ import com.wire.kalium.cryptography.CryptoTransactionContext
 import com.wire.kalium.logger.KaliumLogLevel
 import com.wire.kalium.logic.data.client.ClientRepository
 import com.wire.kalium.logic.data.client.wrapInMLSContext
+import com.wire.kalium.logic.data.conversation.mls.conversationFailedToAddMembers
 import com.wire.kalium.logic.data.conversation.resetMLSConversation.ResetMLSConversationUseCase
 import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.id.toApi
@@ -76,6 +77,7 @@ internal class JoinExistingMLSConversationUseCaseImpl(
     private val fetchConversation: FetchConversationUseCase,
     private val resetMLSConversation: ResetMLSConversationUseCase,
     private val selfUserId: UserId,
+    private val systemMessagesCreator: NewGroupConversationSystemMessagesCreator,
     kaliumDispatcher: KaliumDispatcher = KaliumDispatcherImpl
 ) : JoinExistingMLSConversationUseCase {
     private val dispatcher = kaliumDispatcher.io
@@ -316,11 +318,17 @@ internal class JoinExistingMLSConversationUseCaseImpl(
                             protocol.groupId,
                             members,
                             publicKeys,
-                            allowSkippingUsersWithoutKeyPackages =
+                            // One member without key packages must not block the group for the others; it joins later by
+                            // external commit. A 1:1 waits for the other user instead, see isRetryableOnForeground.
+                            allowSkippingUsersWithoutKeyPackages = type is Conversation.Type.Group ||
                                 protocol.groupState == Conversation.ProtocolInfo.MLSCapable.GroupState.PENDING_CREATION,
+                            // Nothing makes a user skipped over a server error join later, so fail and retry instead.
+                            failOnRetryableClaimFailure =
+                                protocol.groupState != Conversation.ProtocolInfo.MLSCapable.GroupState.PENDING_CREATION,
                         )
                     }
-                }.onSuccess {
+                }.onSuccess { additionResult ->
+                    systemMessagesCreator.conversationFailedToAddMembers(conversation.id, additionResult)
                     logger.logStructuredJson(
                         level = KaliumLogLevel.INFO,
                         leadingMessage = "Establish Group",

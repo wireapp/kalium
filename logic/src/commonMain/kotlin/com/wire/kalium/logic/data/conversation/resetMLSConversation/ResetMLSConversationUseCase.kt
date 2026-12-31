@@ -42,6 +42,8 @@ import com.wire.kalium.logic.data.conversation.ConversationRepository
 import com.wire.kalium.logic.data.conversation.ConversationSyncReason
 import com.wire.kalium.logic.data.conversation.FetchConversationUseCase
 import com.wire.kalium.logic.data.conversation.MLSConversationRepository
+import com.wire.kalium.logic.data.conversation.NewGroupConversationSystemMessagesCreator
+import com.wire.kalium.logic.data.conversation.mls.conversationFailedToAddMembers
 import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.id.GroupID
 import com.wire.kalium.logic.data.id.toCrypto
@@ -86,6 +88,7 @@ internal class ResetMLSConversationUseCaseImpl(
     private val fetchConversationUseCase: FetchConversationUseCase,
     private val endCallOnMLSReset: EndCallOnMLSResetUseCase,
     private val kaliumConfigs: KaliumConfigs,
+    private val systemMessagesCreator: NewGroupConversationSystemMessagesCreator,
 ) : ResetMLSConversationUseCase {
 
     private val logger by lazy { kaliumLogger.withTextTag("ResetMLSConversationUseCase") }
@@ -162,7 +165,11 @@ internal class ResetMLSConversationUseCaseImpl(
                     // Left unestablished, the group would wait for any member to establish it. Members without key
                     // packages or on unreachable backends join later by external commit, like after creation.
                     allowSkippingUsersWithoutKeyPackages = true,
-                ).onFailure {
+                    // Nothing makes a user skipped over a server error join later, so leave the group pending and retry instead.
+                    failOnRetryableClaimFailure = true,
+                ).onSuccess { additionResult ->
+                    systemMessagesCreator.conversationFailedToAddMembers(conversationId, additionResult)
+                }.onFailure {
                     logger.e("Failed to establish ${updatedProtocolInfo.groupId.toLogString()} after reset: $it")
                 }
             }.map {}

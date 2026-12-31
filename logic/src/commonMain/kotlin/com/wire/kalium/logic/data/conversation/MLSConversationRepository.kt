@@ -131,6 +131,8 @@ internal interface MLSConversationRepository : MLSMemberAdder {
      * @param allowSkippingUsersWithoutKeyPackages Flag indicating whether to allow a partial member list in case of some users
      * not having key packages available. Default value is false. If false, will return [Either.Left] containing
      * [CoreFailure.MissingKeyPackages] for the missing users.
+     * @param failOnRetryableClaimFailure Flag indicating whether a claim that fails with a server error or rate limiting fails the
+     * operation even when [allowSkippingUsersWithoutKeyPackages] is true, so that it can be retried. Default value is false.
      * @return An instance of [Either] indicating the result of the operation. It can be either [Either.Right] if the
      *         group was successfully established, or [Either.Left] if an error occurred. If successful, returns [Unit].
      *         Possible types of [Either.Left] are defined in the sealed interface [CoreFailure].
@@ -140,7 +142,8 @@ internal interface MLSConversationRepository : MLSMemberAdder {
         groupID: GroupID,
         members: List<UserId>,
         publicKeys: MLSPublicKeys? = null,
-        allowSkippingUsersWithoutKeyPackages: Boolean = false
+        allowSkippingUsersWithoutKeyPackages: Boolean = false,
+        failOnRetryableClaimFailure: Boolean = false
     ): Either<CoreFailure, MLSAdditionResult>
 
     suspend fun establishMLSSubConversationGroup(
@@ -499,6 +502,7 @@ internal class MLSConversationDataSource(
         retryOnMissingUsers: Boolean,
         cipherSuite: CipherSuite,
         allowPartialMemberList: Boolean = false,
+        failOnRetryableClaimFailure: Boolean = false,
     ): Either<CoreFailure, MLSAdditionResult> = commitPendingProposals(mlsContext, groupID).flatMap {
         logger.d("adding ${userIdList.count()} users to MLS group ${groupID.toLogString()}")
         produceAndSendCommitWithRetryAndResult(
@@ -516,7 +520,8 @@ internal class MLSConversationDataSource(
                         )
                         Either.Left(CoreFailure.MissingKeyPackages(result.usersWithoutKeyPackages))
                     }
-                    result.usersWithUnreachableBackend.isNotEmpty() && !allowPartialMemberList -> {
+                    result.usersWithUnreachableBackend.isNotEmpty() &&
+                            (!allowPartialMemberList || failOnRetryableClaimFailure && result.hasRetryableFailure) -> {
                         val domains = result.usersWithUnreachableBackend.map { it.domain }.distinct()
                         logger.d(
                             "add members to MLS Group: failed " +
@@ -659,7 +664,8 @@ internal class MLSConversationDataSource(
         groupID: GroupID,
         members: List<UserId>,
         publicKeys: MLSPublicKeys?,
-        allowSkippingUsersWithoutKeyPackages: Boolean
+        allowSkippingUsersWithoutKeyPackages: Boolean,
+        failOnRetryableClaimFailure: Boolean
     ): Either<CoreFailure, MLSAdditionResult> {
         logger.d("Establishing MLS group ${groupID.toLogString()}")
         return mutex.withLock {
@@ -672,7 +678,8 @@ internal class MLSConversationDataSource(
                     groupID = groupID,
                     members = members,
                     externalSenders = externalSenders,
-                    allowPartialMemberList = allowSkippingUsersWithoutKeyPackages
+                    allowPartialMemberList = allowSkippingUsersWithoutKeyPackages,
+                    failOnRetryableClaimFailure = failOnRetryableClaimFailure
                 )
             }
         }
@@ -704,6 +711,7 @@ internal class MLSConversationDataSource(
         members: List<UserId>,
         externalSenders: ByteArray,
         allowPartialMemberList: Boolean = false,
+        failOnRetryableClaimFailure: Boolean = false,
     ): Either<CoreFailure, MLSAdditionResult> {
         logger.d("establish MLS group: ${groupID.toLogString()}")
         return wrapMLSRequest {
@@ -725,6 +733,7 @@ internal class MLSConversationDataSource(
                 retryOnStaleMessage = false,
                 retryOnMissingUsers = true,
                 allowPartialMemberList = allowPartialMemberList,
+                failOnRetryableClaimFailure = failOnRetryableClaimFailure,
                 cipherSuite = mlsContext.getDefaultCipherSuite().toModel()
             ).onFailure {
                 wrapMLSRequest {
