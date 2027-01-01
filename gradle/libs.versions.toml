@@ -35,7 +35,7 @@ jsJodaTimezone = "2.3.0"
 # renovate: datasource=maven depName=org.threeten:threetenbp
 threetenbp = "1.7.5"
 # renovate: datasource=npm depName=webpack
-webpack = "5.109.2"
+webpack = "5.114.1"
 # renovate: datasource=npm depName=copy-webpack-plugin
 copyWebpackPlugin = "14.0.0"
 sqlcipher-android = "4.13.0"
