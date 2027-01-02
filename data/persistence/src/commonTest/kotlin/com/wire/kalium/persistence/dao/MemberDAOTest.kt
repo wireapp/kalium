@@ -22,7 +22,6 @@ import com.wire.kalium.persistence.dao.conversation.ConversationDAO
 import com.wire.kalium.persistence.dao.conversation.ConversationEntity
 import com.wire.kalium.persistence.dao.member.MemberDAO
 import com.wire.kalium.persistence.dao.member.MemberEntity
-import com.wire.kalium.persistence.dao.message.MessageDAO
 import com.wire.kalium.persistence.utils.stubs.TestStubs
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -38,9 +37,7 @@ import kotlin.test.assertTrue
 class MemberDAOTest : BaseDatabaseTest() {
 
     private lateinit var conversationDAO: ConversationDAO
-    private lateinit var messageDAO: MessageDAO
     private lateinit var userDAO: UserDAO
-    private lateinit var teamDAO: TeamDAO
     private lateinit var memberDAO: MemberDAO
     private val selfUserId = UserIDEntity("selfValue", "selfDomain")
 
@@ -49,9 +46,7 @@ class MemberDAOTest : BaseDatabaseTest() {
         deleteDatabase(selfUserId)
         val db = createDatabase(selfUserId, encryptedDBSecret, enableWAL = true)
         conversationDAO = db.conversationDAO
-        messageDAO = db.messageDAO
         userDAO = db.userDAO
-        teamDAO = db.teamDAO
         memberDAO = db.memberDAO
     }
 

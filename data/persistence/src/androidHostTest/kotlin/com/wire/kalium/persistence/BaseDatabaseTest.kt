@@ -46,8 +46,6 @@ actual open class BaseDatabaseTest actual constructor() {
         TODO("Not yet implemented")
     }
 
-    actual fun doesDatabaseExist(userId: UserIDEntity): Boolean = TODO("Not yet implemented")
-
     actual val encryptedDBSecret: UserDBSecret
         get() = TODO("Not yet implemented")
 

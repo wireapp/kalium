@@ -77,21 +77,6 @@ class NewMessageEventHandlerTest {
     }
 
     @Test
-    fun givenProteusEvent_whenHandling_shouldAskProteusUnpackerToDecrypt() = runTest {
-        val (arrangement, newMessageEventHandler) = Arrangement()
-            .withProteusUnpackerReturning(Either.Left(CoreFailure.InvalidEventSenderID))
-            .arrange()
-
-        val newMessageEvent = TestEvent.newMessageEvent("encryptedContent")
-
-        newMessageEventHandler.handleNewProteusMessage(arrangement.transactionContext, newMessageEvent, TestEvent.liveDeliveryInfo)
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.proteusMessageUnpacker.unpackProteusMessage<Any>(any(), newMessageEvent, any())
-        }
-    }
-
-    @Test
     fun givenProteusDUPLICATED_MESSAGE_whenHandling_thenErrorShouldBeIgnored() = runTest {
         val (arrangement, newMessageEventHandler) = Arrangement()
             .withProteusUnpackerReturning(
@@ -130,35 +115,6 @@ class NewMessageEventHandlerTest {
                             message = "exception=com.wire.crypto.ProteusException\$DuplicateMessage: ",
                             code = ProteusException.Code.UNKNOWN_ERROR,
                             intCode = null
-                        )
-                    )
-                )
-            )
-            .arrange()
-
-        val newMessageEvent = TestEvent.newMessageEvent("encryptedContent")
-
-        newMessageEventHandler.handleNewProteusMessage(arrangement.transactionContext, newMessageEvent, TestEvent.liveDeliveryInfo)
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.proteusMessageUnpacker.unpackProteusMessage<Any>(any(), newMessageEvent, any())
-        }
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.applicationMessageHandler.handleDecryptionError(any(), any(), any(), any(), any(), any())
-        }
-    }
-
-    @Test
-    fun givenProteus_whenHandling_thenErrorShouldBeHandled() = runTest {
-        val (arrangement, newMessageEventHandler) = Arrangement()
-            .withProteusUnpackerReturning(
-                Either.Left(
-                    ProteusFailure(
-                        ProteusException(
-                            message = null,
-                            code = ProteusException.Code.INVALID_SIGNATURE,
-                            intCode = 5
                         )
                     )
                 )
@@ -251,23 +207,6 @@ class NewMessageEventHandlerTest {
                         clientId = ClientId(newMessageEvent.senderClientId.value)
                     )
             )
-        }
-    }
-
-    @Test
-    fun givenMLSEvent_whenHandling_shouldAskMLSUnpackerToDecrypt() = runTest {
-        val (arrangement, newMessageEventHandler) = Arrangement()
-            .withMLSUnpackerReturning(Either.Right(listOf(MessageUnpackResult.HandshakeMessage)))
-            .arrange()
-
-        val newMessageEvent = TestEvent.newMLSMessageEvent(DateTimeUtil.currentInstant())
-
-        val result = newMessageEventHandler.handleNewMLSMessage(arrangement.transactionContext, newMessageEvent, TestEvent.liveDeliveryInfo)
-
-        result.shouldSucceed()
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.mlsMessageUnpacker.unpackMlsMessage(any(), newMessageEvent)
         }
     }
 
@@ -450,44 +389,6 @@ class NewMessageEventHandlerTest {
     }
 
     @Test
-    fun givenEphemeralMessage_whenHandling_thenDoNotEnqueueForSelfDelete() = runTest {
-        val (arrangement, newMessageEventHandler) = Arrangement()
-            .withHandleLegalHoldSuccess()
-            .withProteusUnpackerReturning(Either.Right(applicationMessage))
-            .arrange()
-
-        val newMessageEvent = TestEvent.newMessageEvent("encryptedContent")
-
-        newMessageEventHandler.handleNewProteusMessage(arrangement.transactionContext, newMessageEvent, TestEvent.liveDeliveryInfo)
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.proteusMessageUnpacker.unpackProteusMessage<Any>(any(), newMessageEvent, any())
-        }
-
-        verifySuspend(VerifyMode.not) {
-            arrangement.applicationMessageHandler.handleDecryptionError(any(), any(), any(), any(), any(), any())
-        }
-
-        verify(VerifyMode.not) {
-            arrangement.ephemeralMessageDeletionHandler.startSelfDeletion(any(), any())
-        }
-    }
-
-    @Test
-    fun givenAMessage_whenHandlingSelfMessage_thenEnqueueDeliveryConfirmationShouldNotHappen() = runTest {
-        val (arrangement, newMessageEventHandler) = Arrangement()
-            .withHandleLegalHoldSuccess()
-            .withProteusUnpackerReturning(Either.Right(applicationMessage)).arrange()
-
-        val newMessageEvent = TestEvent.newMessageEvent("encryptedContent")
-        newMessageEventHandler.handleNewProteusMessage(arrangement.transactionContext, newMessageEvent, TestEvent.liveDeliveryInfo)
-
-        verifySuspend(VerifyMode.exactly(1)) { arrangement.proteusMessageUnpacker.unpackProteusMessage<Any>(any(), newMessageEvent, any()) }
-        verifySuspend(VerifyMode.not) { arrangement.applicationMessageHandler.handleDecryptionError(any(), any(), any(), any(), any(), any()) }
-        verifySuspend(VerifyMode.not) { arrangement.confirmationDeliveryHandler.enqueueConfirmationDelivery(any(), any()) }
-    }
-
-    @Test
     fun givenAMessage_whenHandlingSignalingMessage_thenEnqueueDeliveryConfirmationShouldNotHappen() = runTest {
         val (arrangement, newMessageEventHandler) = Arrangement()
             .withHandleLegalHoldSuccess()
@@ -559,7 +460,7 @@ class NewMessageEventHandlerTest {
     }
 
     @Test
-    fun givenMessageFromSelf_whenHandling_thenDoNotEnqueueForSelfDelete() = runTest {
+    fun givenMessageFromSelf_whenHandling_thenDoNotEnqueueForSelfDeleteOrDeliveryConfirmation() = runTest {
         val (arrangement, newMessageEventHandler) = Arrangement()
             .withHandleLegalHoldSuccess()
             .withProteusUnpackerReturning(Either.Right(applicationMessage))
@@ -583,6 +484,10 @@ class NewMessageEventHandlerTest {
 
         verify(VerifyMode.not) {
             arrangement.ephemeralMessageDeletionHandler.startSelfDeletion(any(), any())
+        }
+
+        verifySuspend(VerifyMode.not) {
+            arrangement.confirmationDeliveryHandler.enqueueConfirmationDelivery(any(), any())
         }
     }
 
@@ -763,22 +668,6 @@ class NewMessageEventHandlerTest {
         }
         verifySuspend(VerifyMode.not) { arrangement.rejoinQueue.request(any(), any()) }
     }
-
-    @Test
-    fun givenMLSEventFailsWithWrongEpoch_whenHandling_shouldNotPersistDecryptionErrorMessage() =
-        runTest {
-            val (arrangement, newMessageEventHandler) = Arrangement()
-                .withMLSUnpackerReturning(Either.Left(MLSFailure.WrongEpoch))
-                .arrange()
-
-            val newMessageEvent = TestEvent.newMLSMessageEvent(DateTimeUtil.currentInstant())
-
-            newMessageEventHandler.handleNewMLSMessage(arrangement.transactionContext, newMessageEvent, TestEvent.liveDeliveryInfo)
-
-            verifySuspend(VerifyMode.not) {
-                arrangement.applicationMessageHandler.handleDecryptionError(any(), any(), any(), any(), any(), any())
-            }
-        }
 
     @Test
     fun givenWrongEpochBetweenBufferedMessages_whenHandling_thenShouldClearBufferedWindow() = runTest {

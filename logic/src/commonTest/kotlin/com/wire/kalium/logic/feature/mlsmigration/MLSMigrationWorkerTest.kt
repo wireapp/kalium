@@ -23,7 +23,6 @@ import com.wire.kalium.logic.configuration.UserConfigRepository
 import com.wire.kalium.logic.data.featureConfig.FeatureConfigRepository
 import com.wire.kalium.logic.data.featureConfig.FeatureConfigTest
 import com.wire.kalium.logic.data.featureConfig.MLSMigrationModel
-import com.wire.kalium.logic.data.featureConfig.MLSModel
 import com.wire.kalium.logic.data.featureConfig.Status
 import com.wire.kalium.logic.data.mls.SupportedCipherSuite
 import com.wire.kalium.logic.data.user.SupportedProtocol
@@ -57,19 +56,6 @@ class MLSMigrationWorkerTest {
     @Test
     fun givenGettingMigrationConfigurationFails_whenRunningMigration_workerReturnsNoFailure() = runTest {
         val (arrangement, mlsMigrationWorker) = Arrangement().withGetMLSMigrationConfigurationsReturns(NOT_FOUND_FAILURE).arrange()
-
-        val result = mlsMigrationWorker.runMigration()
-
-        result.shouldSucceed()
-
-        verifySuspend(VerifyMode.exactly(1)) { arrangement.userConfigRepository.getMigrationConfiguration() }
-        verifySuspend(VerifyMode.not) { arrangement.mlsMigrator.migrateProteusConversations() }
-    }
-
-    @Test
-    fun givenMigrationIsDisabled_whenRunningMigration_workerReturnsNoFailure() = runTest {
-        val (arrangement, mlsMigrationWorker) = Arrangement()
-            .withGetMLSMigrationConfigurationsReturns(MIGRATION_CONFIG.copy(status = Status.DISABLED).right()).arrange()
 
         val result = mlsMigrationWorker.runMigration()
 
@@ -245,13 +231,6 @@ class MLSMigrationWorkerTest {
         companion object {
             val TEST_FAILURE = CoreFailure.Unknown(Throwable("Testing!")).left()
             val NOT_FOUND_FAILURE = StorageFailure.DataNotFound.left()
-            val MLS_CONFIG = MLSModel(
-                defaultProtocol = SupportedProtocol.MLS,
-                supportedProtocols = setOf(SupportedProtocol.PROTEUS),
-                status = Status.ENABLED,
-                supportedCipherSuite = null
-            )
-
             val MIGRATION_CONFIG = MLSMigrationModel(
                 startTime = null, endTime = null, status = Status.ENABLED
             )

@@ -236,22 +236,13 @@ interface UserDAO {
     /**
      * Perform a partial update of an existing user. Only non-null values will be updated otherwise
      * the existing value is kept.
-     *
-     * @return true if the user was updated
      */
     suspend fun updateUser(update: PartialUserEntity)
 
     suspend fun updateUser(users: List<PartialUserEntity>)
 
     /**
-     * This will update all columns (or insert a new record), except:
-     * - [ConnectionEntity.State]
-     * - [UserAvailabilityStatusEntity]
-     * - [UserEntity.activeOneOnOneConversationId]
-     * - [UserEntity.defederated] (this will be set to false)
-     *
-     * An upsert operation is a one that tries to update a record and if fails (not rows affected by change) inserts instead.
-     * In this case as the transaction can be executed many times, we need to take care for not deleting old data.
+     * Same as [upsertUsers] for one user.
      */
     suspend fun upsertUser(user: UserEntity)
 

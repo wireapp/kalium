@@ -31,67 +31,11 @@ import kotlin.test.assertTrue
 
 class MessageSystemContentTest : BaseMessageTest() {
 
-    // ============================================================
-    // MEMBER_CHANGE Tests (list_1 = member_change_list, enum_1 = member_change_type)
-    // ============================================================
-
-    @Test
-    fun givenMemberChangeMessage_whenInserted_thenCanBeRetrievedWithCorrectContent() = runTest {
-        // given
-        insertInitialData()
-        val memberList = listOf(OTHER_USER.id, OTHER_USER_2.id)
-        val message = newSystemMessageEntity(
-            id = "memberChange1",
-            conversationId = TEST_CONVERSATION_1.id,
-            senderUserId = SELF_USER.id,
-            content = MessageEntityContent.MemberChange(
-                memberList,
-                MessageEntity.MemberChangeType.ADDED
-            )
-        )
-
-        // when
-        messageDAO.insertOrIgnoreMessage(message)
-
-        // then
-        val result = messageDAO.getMessageById(message.id, message.conversationId)
-        val content = result!!.content
-        assertNotNull(result)
-        assertIs<MessageEntityContent.MemberChange>(content)
-        assertEquals(memberList, content.memberUserIdList)
-        assertEquals(MessageEntity.MemberChangeType.ADDED, content.memberChangeType)
-    }
-
-    @Test
-    fun givenMemberChangeMessage_whenRetrievedViaView_thenFieldsAreMappedCorrectly() = runTest {
-        // given
-        insertInitialData()
-        val memberList = listOf(OTHER_USER.id)
-        val message = newSystemMessageEntity(
-            id = "memberChange2",
-            conversationId = TEST_CONVERSATION_1.id,
-            senderUserId = OTHER_USER.id,
-            content = MessageEntityContent.MemberChange(
-                memberList,
-                MessageEntity.MemberChangeType.REMOVED
-            )
-        )
-
-        // when
-        messageDAO.insertOrIgnoreMessage(message)
-
-        // then - verify via view
-        val result = messageDAO.getMessageById(message.id, message.conversationId)
-        assertNotNull(result)
-        val content = result.content as MessageEntityContent.MemberChange
-        assertEquals(memberList, content.memberUserIdList)
-        assertEquals(MessageEntity.MemberChangeType.REMOVED, content.memberChangeType)
-    }
-
     @Test
     fun givenMultipleMemberChangeTypes_whenInserted_thenAllTypesArePreserved() = runTest {
         // given
         insertInitialData()
+        val memberList = listOf(OTHER_USER.id, OTHER_USER_2.id)
         val changeTypes = listOf(
             MessageEntity.MemberChangeType.ADDED,
             MessageEntity.MemberChangeType.REMOVED,
@@ -110,7 +54,7 @@ class MessageSystemContentTest : BaseMessageTest() {
                 conversationId = TEST_CONVERSATION_1.id,
                 senderUserId = SELF_USER.id,
                 content = MessageEntityContent.MemberChange(
-                    listOf(OTHER_USER.id),
+                    memberList,
                     type
                 )
             )
@@ -122,6 +66,7 @@ class MessageSystemContentTest : BaseMessageTest() {
             val result = messageDAO.getMessageById("memberChange_$index", TEST_CONVERSATION_1.id)
             assertNotNull(result)
             val content = result.content as MessageEntityContent.MemberChange
+            assertEquals(memberList, content.memberUserIdList)
             assertEquals(expectedType, content.memberChangeType)
         }
     }
@@ -149,10 +94,6 @@ class MessageSystemContentTest : BaseMessageTest() {
         val content = result.content as MessageEntityContent.MemberChange
         assertTrue(content.memberUserIdList.isEmpty())
     }
-
-    // ============================================================
-    // FAILED_DECRYPT Tests (blob_1 = data, boolean_1 = resolved, integer_1 = error_code)
-    // ============================================================
 
     @Test
     fun givenFailedDecryptMessage_whenInserted_thenCanBeRetrievedWithCorrectContent() = runTest {
@@ -246,10 +187,6 @@ class MessageSystemContentTest : BaseMessageTest() {
         assertNull(content.code)
     }
 
-    // ============================================================
-    // CONVERSATION_RENAMED Tests (text_1 = conversation_name)
-    // ============================================================
-
     @Test
     fun givenConversationRenamedMessage_whenInserted_thenCanBeRetrievedWithCorrectContent() = runTest {
         // given
@@ -272,32 +209,6 @@ class MessageSystemContentTest : BaseMessageTest() {
         assertIs<MessageEntityContent.ConversationRenamed>(content)
         assertEquals(newName, content.conversationName)
     }
-
-    @Test
-    fun givenConversationRenamedWithSpecialCharacters_whenInserted_thenSpecialCharsArePreserved() = runTest {
-        // given
-        insertInitialData()
-        val specialName = "Conv w/ 特殊字符 & émojis 🎉"
-        val message = newSystemMessageEntity(
-            id = "renamedSpecial",
-            conversationId = TEST_CONVERSATION_1.id,
-            senderUserId = SELF_USER.id,
-            content = MessageEntityContent.ConversationRenamed(specialName)
-        )
-
-        // when
-        messageDAO.insertOrIgnoreMessage(message)
-
-        // then
-        val result = messageDAO.getMessageById(message.id, message.conversationId)
-        assertNotNull(result)
-        val content = result.content as MessageEntityContent.ConversationRenamed
-        assertEquals(specialName, content.conversationName)
-    }
-
-    // ============================================================
-    // RECEIPT_MODE Tests (boolean_1 = receipt_mode)
-    // ============================================================
 
     @Test
     fun givenNewConversationReceiptModeMessage_whenInserted_thenCanBeRetrievedWithCorrectContent() = runTest {
@@ -343,10 +254,6 @@ class MessageSystemContentTest : BaseMessageTest() {
         assertEquals(false, content.receiptMode)
     }
 
-    // ============================================================
-    // CONVERSATION_TIMER_CHANGED Tests (integer_1 = message_timer)
-    // ============================================================
-
     @Test
     fun givenConversationTimerChangedMessage_whenInserted_thenCanBeRetrievedWithCorrectContent() = runTest {
         // given
@@ -391,41 +298,11 @@ class MessageSystemContentTest : BaseMessageTest() {
         assertNull(content.messageTimer)
     }
 
-    // ============================================================
-    // FEDERATION_TERMINATED Tests (list_1 = domains, enum_1 = federation_type)
-    // ============================================================
-
-    @Test
-    fun givenFederationTerminatedMessage_whenInserted_thenCanBeRetrievedWithCorrectContent() = runTest {
-        // given
-        insertInitialData()
-        val domains = listOf("domain1.com", "domain2.com")
-        val message = newSystemMessageEntity(
-            id = "federation1",
-            conversationId = TEST_CONVERSATION_1.id,
-            senderUserId = SELF_USER.id,
-            content = MessageEntityContent.Federation(
-                domains,
-                MessageEntity.FederationType.DELETE
-            )
-        )
-
-        // when
-        messageDAO.insertOrIgnoreMessage(message)
-
-        // then
-        val result = messageDAO.getMessageById(message.id, message.conversationId)
-        val content = result!!.content
-        assertNotNull(result)
-        assertIs<MessageEntityContent.Federation>(content)
-        assertEquals(domains, content.domainList)
-        assertEquals(MessageEntity.FederationType.DELETE, content.type)
-    }
-
     @Test
     fun givenMultipleFederationTypes_whenInserted_thenAllTypesArePreserved() = runTest {
         // given
         insertInitialData()
+        val domains = listOf("domain1.com", "domain2.com")
         val types = listOf(
             MessageEntity.FederationType.DELETE,
             MessageEntity.FederationType.CONNECTION_REMOVED
@@ -438,7 +315,7 @@ class MessageSystemContentTest : BaseMessageTest() {
                 conversationId = TEST_CONVERSATION_1.id,
                 senderUserId = SELF_USER.id,
                 content = MessageEntityContent.Federation(
-                    listOf("example.com"),
+                    domains,
                     type
                 )
             )
@@ -450,36 +327,9 @@ class MessageSystemContentTest : BaseMessageTest() {
             val result = messageDAO.getMessageById("federation_$index", TEST_CONVERSATION_1.id)
             assertNotNull(result)
             val content = result.content as MessageEntityContent.Federation
+            assertEquals(domains, content.domainList)
             assertEquals(expectedType, content.type)
         }
-    }
-
-    // ============================================================
-    // CONVERSATION_PROTOCOL_CHANGED Tests (enum_1 = protocol)
-    // ============================================================
-
-    @Test
-    fun givenConversationProtocolChangedMessage_whenInserted_thenCanBeRetrievedWithCorrectContent() = runTest {
-        // given
-        insertInitialData()
-        val message = newSystemMessageEntity(
-            id = "protocol1",
-            conversationId = TEST_CONVERSATION_1.id,
-            senderUserId = SELF_USER.id,
-            content = MessageEntityContent.ConversationProtocolChanged(
-                ConversationEntity.Protocol.MLS
-            )
-        )
-
-        // when
-        messageDAO.insertOrIgnoreMessage(message)
-
-        // then
-        val result = messageDAO.getMessageById(message.id, message.conversationId)
-        val content = result!!.content
-        assertNotNull(result)
-        assertIs<MessageEntityContent.ConversationProtocolChanged>(content)
-        assertEquals(ConversationEntity.Protocol.MLS, content.protocol)
     }
 
     @Test
@@ -510,37 +360,6 @@ class MessageSystemContentTest : BaseMessageTest() {
             val content = result.content as MessageEntityContent.ConversationProtocolChanged
             assertEquals(expectedProtocol, content.protocol)
         }
-    }
-
-    // ============================================================
-    // LEGAL_HOLD Tests (list_1 = members, enum_1 = legal_hold_type)
-    // ============================================================
-
-    @Test
-    fun givenLegalHoldMessage_whenInserted_thenCanBeRetrievedWithCorrectContent() = runTest {
-        // given
-        insertInitialData()
-        val memberList = listOf(OTHER_USER.id, OTHER_USER_2.id)
-        val message = newSystemMessageEntity(
-            id = "legalHold1",
-            conversationId = TEST_CONVERSATION_1.id,
-            senderUserId = SELF_USER.id,
-            content = MessageEntityContent.LegalHold(
-                memberList,
-                MessageEntity.LegalHoldType.ENABLED_FOR_MEMBERS
-            )
-        )
-
-        // when
-        messageDAO.insertOrIgnoreMessage(message)
-
-        // then
-        val result = messageDAO.getMessageById(message.id, message.conversationId)
-        val content = result!!.content
-        assertNotNull(result)
-        assertIs<MessageEntityContent.LegalHold>(content)
-        assertEquals(memberList, content.memberUserIdList)
-        assertEquals(MessageEntity.LegalHoldType.ENABLED_FOR_MEMBERS, content.type)
     }
 
     @Test
@@ -578,6 +397,7 @@ class MessageSystemContentTest : BaseMessageTest() {
     fun givenMultipleLegalHoldTypes_whenInserted_thenAllTypesArePreserved() = runTest {
         // given
         insertInitialData()
+        val memberList = listOf(OTHER_USER.id, OTHER_USER_2.id)
         val types = listOf(
             MessageEntity.LegalHoldType.ENABLED_FOR_MEMBERS,
             MessageEntity.LegalHoldType.DISABLED_FOR_MEMBERS,
@@ -592,7 +412,7 @@ class MessageSystemContentTest : BaseMessageTest() {
                 conversationId = TEST_CONVERSATION_1.id,
                 senderUserId = SELF_USER.id,
                 content = MessageEntityContent.LegalHold(
-                    listOf(OTHER_USER.id),
+                    memberList,
                     type
                 )
             )
@@ -604,13 +424,10 @@ class MessageSystemContentTest : BaseMessageTest() {
             val result = messageDAO.getMessageById("legalHold_$index", TEST_CONVERSATION_1.id)
             assertNotNull(result)
             val content = result.content as MessageEntityContent.LegalHold
+            assertEquals(memberList, content.memberUserIdList)
             assertEquals(expectedType, content.type)
         }
     }
-
-    // ============================================================
-    // CONVERSATION_APPS_ENABLED_CHANGED Tests (boolean_1 = is_apps_enabled)
-    // ============================================================
 
     @Test
     fun givenConversationAppsEnabledMessage_whenInserted_thenCanBeRetrievedWithCorrectContent() = runTest {
@@ -654,10 +471,6 @@ class MessageSystemContentTest : BaseMessageTest() {
         val content = result.content as MessageEntityContent.ConversationAppsAccessChanged
         assertEquals(false, content.isEnabled)
     }
-
-    // ============================================================
-    // CASCADE Deletion Tests
-    // ============================================================
 
     @Test
     fun givenSystemMessage_whenParentMessageIsDeleted_thenSystemContentIsAlsoDeleted() = runTest {
@@ -708,114 +521,6 @@ class MessageSystemContentTest : BaseMessageTest() {
         assertEquals(MessageEntity.Visibility.DELETED, result.visibility)
         // Content should be replaced with empty text content
         assertIs<MessageEntityContent.Text>(result.content)
-    }
-
-    // ============================================================
-    // Bulk Operations Tests
-    // ============================================================
-
-    @Test
-    fun givenMultipleSystemMessageTypes_whenInserted_thenAllCanBeRetrieved() = runTest {
-        // given
-        insertInitialData()
-        val messages = listOf(
-            newSystemMessageEntity(
-                id = "bulk1",
-                conversationId = TEST_CONVERSATION_1.id,
-                senderUserId = SELF_USER.id,
-                content = MessageEntityContent.MemberChange(
-                    listOf(OTHER_USER.id),
-                    MessageEntity.MemberChangeType.ADDED
-                )
-            ),
-            newSystemMessageEntity(
-                id = "bulk2",
-                conversationId = TEST_CONVERSATION_1.id,
-                senderUserId = SELF_USER.id,
-                content = MessageEntityContent.ConversationRenamed("Bulk Test")
-            ),
-            newSystemMessageEntity(
-                id = "bulk3",
-                conversationId = TEST_CONVERSATION_1.id,
-                senderUserId = SELF_USER.id,
-                content = MessageEntityContent.LegalHold(
-                    listOf(OTHER_USER.id),
-                    MessageEntity.LegalHoldType.ENABLED_FOR_MEMBERS
-                )
-            ),
-            newSystemMessageEntity(
-                id = "bulk4",
-                conversationId = TEST_CONVERSATION_1.id,
-                senderUserId = SELF_USER.id,
-                content = MessageEntityContent.ConversationProtocolChanged(
-                    ConversationEntity.Protocol.MLS
-                )
-            )
-        )
-
-        // when
-        messageDAO.insertOrIgnoreMessages(messages)
-
-        // then
-        messages.forEach { expectedMessage ->
-            val result = messageDAO.getMessageById(expectedMessage.id, expectedMessage.conversationId)
-            assertNotNull(result)
-            assertEquals(expectedMessage.content::class, result.content::class)
-        }
-    }
-
-    // ============================================================
-    // Edge Cases and Special Scenarios
-    // ============================================================
-
-    @Test
-    fun givenSystemMessageWithMaxLengthText_whenInserted_thenTextIsPreserved() = runTest {
-        // given
-        insertInitialData()
-        val longName = "A".repeat(5000) // Very long conversation name
-        val message = newSystemMessageEntity(
-            id = "longText",
-            conversationId = TEST_CONVERSATION_1.id,
-            senderUserId = SELF_USER.id,
-            content = MessageEntityContent.ConversationRenamed(longName)
-        )
-
-        // when
-        messageDAO.insertOrIgnoreMessage(message)
-
-        // then
-        val result = messageDAO.getMessageById(message.id, message.conversationId)
-        assertNotNull(result)
-        val content = result.content as MessageEntityContent.ConversationRenamed
-        assertEquals(longName, content.conversationName)
-    }
-
-    @Test
-    fun givenSystemMessageWithLargeBlobData_whenInserted_thenBlobIsPreserved() = runTest {
-        // given
-        insertInitialData()
-        val largeBlob = ByteArray(10000) { it.toByte() } // 10KB blob
-        val message = newRegularMessageEntity(
-            id = "largeBlob",
-            conversationId = TEST_CONVERSATION_1.id,
-            senderUserId = OTHER_USER.id,
-            content = MessageEntityContent.FailedDecryption(
-                encodedData = largeBlob,
-                code = 500,
-                isDecryptionResolved = false,
-                senderUserId = OTHER_USER.id,
-                senderClientId = "client",
-            )
-        )
-
-        // when
-        messageDAO.insertOrIgnoreMessage(message)
-
-        // then
-        val result = messageDAO.getMessageById(message.id, message.conversationId)
-        assertNotNull(result)
-        val content = result.content as MessageEntityContent.FailedDecryption
-        assertEquals(largeBlob.size, content.encodedData?.size)
     }
 
     @Test

@@ -44,11 +44,5 @@ interface AssetApi {
         encryptedDataSize: Long
     ): NetworkResponse<AssetResponse>
 
-    /**
-     * Deletes an asset.
-     * @param assetId the asset identifier
-     * @param assetDomain the asset domain
-     * @param assetToken the asset token, can be null in case of public assets
-     */
     suspend fun deleteAsset(assetId: String, assetDomain: String?, assetToken: String?): NetworkResponse<Unit>
 }

@@ -46,7 +46,6 @@ import dev.mokkery.verifySuspend
 import io.ktor.http.Url
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
-import kotlin.properties.Delegates
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -169,7 +168,6 @@ class CustomServerConfigRepositoryTest {
             .withGetServerConfigByLinksFlow()
             .arrange()
         val expected = SERVER_CONFIG.links
-        val serverConfigUrl = SERVER_CONFIG_URL
 
         val actual = repository.observeServerConfigByLinks(expected)
 
@@ -188,18 +186,18 @@ class CustomServerConfigRepositoryTest {
         val serverConfigApi = mock<ServerConfigApi>()
         val versionApi = mock<VersionApi>()
 
-        var developmentApiEnabled by Delegates.notNull<Boolean>()
-
         val serverConfigurationDAO = mock<ServerConfigurationDAO>(mode = MockMode.autoUnit)
-
-        init {
-            developmentApiEnabled = false
-        }
 
         val backendMetaDataUtil = mock<BackendMetaDataUtil>()
 
         private var customServerConfigRepository: CustomServerConfigRepository =
-            CustomServerConfigDataSource(versionApi, serverConfigApi, developmentApiEnabled, serverConfigurationDAO, backendMetaDataUtil)
+            CustomServerConfigDataSource(
+                versionApi,
+                serverConfigApi,
+                developmentApiEnabled = false,
+                serverConfigurationDAO,
+                backendMetaDataUtil
+            )
 
         suspend fun withConfigForNewRequest(serverConfigEntity: ServerConfigEntity): Arrangement {
             everySuspend {

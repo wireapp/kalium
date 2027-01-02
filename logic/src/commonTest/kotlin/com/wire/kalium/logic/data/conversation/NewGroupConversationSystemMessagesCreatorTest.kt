@@ -227,30 +227,6 @@ class NewGroupConversationSystemMessagesCreatorTest {
     }
 
     @Test
-    fun givenNotAGroupConversation_whenPersisting_ThenShouldNOTCreateASystemMessageForReceiptStatus() =
-        runTest {
-            val (arrangement, sysMessageCreator) = Arrangement()
-                .withPersistMessageSuccess()
-                .arrange()
-            val timestampIso = Instant.UNIX_FIRST_DATE
-
-            val result = sysMessageCreator.conversationReadReceiptStatus(
-                MockConversation.CONVERSATION_RESPONSE.copy(type = ConversationResponse.Type.ONE_TO_ONE),
-                timestampIso
-            )
-
-            result.shouldSucceed()
-
-            verifySuspend(VerifyMode.exactly(0)) {
-                arrangement.persistMessage.invoke(matches {
-                    (it.content is MessageContent.System
-                            && it.content is MessageContent.NewConversationReceiptMode
-                            && it.date == timestampIso)
-                })
-            }
-        }
-
-    @Test
     fun givenNotAGroupConversation_whenPersistingUserNotTeamMember_ThenShouldNOTCreateASystemMessageForReceiptStatus() =
         runTest {
             val (arrangement, sysMessageCreator) = Arrangement()

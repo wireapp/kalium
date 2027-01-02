@@ -156,7 +156,6 @@ class ConversationEventReceiverTest {
         val memberJoinEvent = TestEvent.memberJoin()
 
         val (arrangement, featureConfigEventReceiver) = Arrangement()
-            .withMemberJoinSucceeded()
             .arrange()
 
         val result = featureConfigEventReceiver.onEvent(
@@ -177,7 +176,6 @@ class ConversationEventReceiverTest {
         val memberLeaveEvent = TestEvent.memberLeave()
 
         val (arrangement, featureConfigEventReceiver) = Arrangement()
-            .withMemberLeaveSucceeded()
             .arrange()
 
         val result = featureConfigEventReceiver.onEvent(
@@ -217,7 +215,6 @@ class ConversationEventReceiverTest {
         val mlsWelcomeEvent = TestEvent.newMLSWelcomeEvent()
 
         val (arrangement, featureConfigEventReceiver) = Arrangement()
-            .withMLSWelcomeEventSucceeded()
             .arrange()
 
         val result = featureConfigEventReceiver.onEvent(
@@ -619,18 +616,6 @@ class ConversationEventReceiverTest {
             everySuspend { mlsResetConversationEventHandler.handle(any(), any()) } returns Unit
         }
 
-        suspend fun withMemberLeaveSucceeded() = apply {
-            everySuspend {
-                memberLeaveEventHandler.handle(any(), any())
-            } returns Either.Right(Unit)
-        }
-
-        suspend fun withMemberJoinSucceeded() = apply {
-            everySuspend {
-                memberJoinEventHandler.handle(any(), any())
-            } returns Either.Right(Unit)
-        }
-
         suspend fun withConversationMessageTimerFailed() = apply {
             everySuspend {
                 conversationMessageTimerEventHandler.handle(any(), false)
@@ -647,12 +632,6 @@ class ConversationEventReceiverTest {
             everySuspend {
                 accessUpdateEventHandler.handle(any())
             } returns result
-        }
-
-        suspend fun withMLSWelcomeEventSucceeded() = apply {
-            everySuspend {
-                mlsWelcomeEventHandler.handle(any(), any())
-            } returns Either.Right(Unit)
         }
 
         suspend fun withHandleCodeUpdatedEvent(result: Either<StorageFailure, Unit>) = apply {

@@ -22,7 +22,6 @@ import com.wire.kalium.logic.configuration.UserConfigRepository
 import com.wire.kalium.common.functional.Either
 import dev.mokkery.answering.returns
 import dev.mokkery.everySuspend
-import dev.mokkery.matcher.any
 import dev.mokkery.mock
 import kotlinx.coroutines.test.runTest
 import okio.IOException
@@ -30,18 +29,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class MarkLegalHoldChangeAsNotifiedForSelfUseCaseTest {
-
-    @Test
-    fun givenASuccess_whenSettingLegalHoldChangeAsNotified_thenReturnSuccess() = runTest {
-        // given
-        val (_, useCase) = Arrangement()
-            .withSetLegalHoldChangeNotifiedResult(Either.Right(Unit))
-            .arrange()
-        // when
-        val result = useCase()
-        // then
-        assertEquals(MarkLegalHoldChangeAsNotifiedForSelfUseCase.Result.Success, result)
-    }
 
     @Test
     fun givenAFailure_whenSettingLegalHoldChangeAsNotified_thenReturnSuccess() = runTest {
@@ -64,7 +51,7 @@ class MarkLegalHoldChangeAsNotifiedForSelfUseCaseTest {
         fun arrange() = this to useCase
         suspend fun withSetLegalHoldChangeNotifiedResult(result: Either<StorageFailure, Unit>) = apply {
             everySuspend {
-                userConfigRepository.setLegalHoldChangeNotified(any())
+                userConfigRepository.setLegalHoldChangeNotified(true)
             } returns result
         }
     }

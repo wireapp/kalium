@@ -93,10 +93,8 @@ object RawJsonStringSerializer : KSerializer<String> {
         PrimitiveSerialDescriptor("RawJsonString", PrimitiveKind.STRING)
 
     override fun deserialize(decoder: Decoder): String {
-        // Expect a JsonDecoder so we can grab the raw element
         require(decoder is JsonDecoder)
         val element: JsonElement = decoder.decodeJsonElement()
-        // Return the raw JSON text of that element
         return element.toString()
     }
 

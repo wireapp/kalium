@@ -18,7 +18,6 @@
 package com.wire.kalium.logic.data.asset
 
 import com.wire.kalium.logic.data.message.AssetContent
-import com.wire.kalium.logic.data.message.EncryptionAlgorithmMapper
 import com.wire.kalium.logic.data.message.RegularMessageMapper
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.data.message.MessageContent
@@ -26,38 +25,14 @@ import com.wire.kalium.logic.data.message.MessageEncryptionAlgorithm
 import com.wire.kalium.protobuf.messages.Asset
 import com.wire.kalium.protobuf.messages.LegalHoldStatus
 import pbandk.ByteArr
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.test.StandardTestDispatcher
-import kotlinx.coroutines.test.TestDispatcher
-import kotlinx.coroutines.test.resetMain
-import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
-import kotlin.test.AfterTest
-import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
-@OptIn(ExperimentalCoroutinesApi::class)
 class AssetMapperTest {
 
-    private lateinit var testDispatcher: TestDispatcher
-
-    @BeforeTest
-    fun setup() {
-        testDispatcher = StandardTestDispatcher()
-        Dispatchers.setMain(testDispatcher)
-    }
-
-    @AfterTest
-    fun breakDown() {
-        Dispatchers.resetMain()
-    }
-
     @Test
-    fun givenAudioAssetContent_whenMappingToProtoAssetMessage_thenReturnCorrectProtoAudioMetadata() = runTest {
+    fun givenAudioAssetContent_whenMappingToProtoAssetMessage_thenReturnCorrectProtoAudioMetadata() {
         // given
         val audioMetadata = AssetContent.AssetMetadata.Audio(
             durationMs = 4444,
@@ -79,8 +54,7 @@ class AssetMapperTest {
                 )
             )
         )
-        val (_, mapper) = Arrangement()
-            .arrange()
+        val mapper = AssetMapperImpl()
 
         // when
         val result = mapper.fromAssetContentToProtoAssetMessage(
@@ -225,13 +199,5 @@ class AssetMapperTest {
         assertNull(mapper.fromProtoAssetMessageToAssetContent(wire.copy(preview = wirePreview.copy(
             remote = wireRemote.copy(sha256 = ByteArr(byteArrayOf())),
         ))).preview)
-    }
-
-    private class Arrangement {
-        val mapper = AssetMapperImpl(
-            encryptionAlgorithmMapper = EncryptionAlgorithmMapper()
-        )
-
-        fun arrange() = this to mapper
     }
 }

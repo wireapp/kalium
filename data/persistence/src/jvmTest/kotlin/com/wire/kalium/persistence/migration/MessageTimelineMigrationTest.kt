@@ -80,7 +80,6 @@ class MessageTimelineMigrationTest {
                 }
                 if (upgrade) {
                     // Use the old schema to seed history before the current DAO starts reading it.
-                    builder.database.databasePropertiesQueries.insertSelfUserId(self.id)
                     seedLegacyMessages(driver, messages)
                     UserDatabase.Schema.awaitMigrate(driver, 147, UserDatabase.Schema.version)
                     val sent = assertIs<MessageEntity.Regular>(builder.messageDAO.getMessageById("message-58", conversation.id))

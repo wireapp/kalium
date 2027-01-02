@@ -32,7 +32,6 @@ import dev.mokkery.matcher.any
 import dev.mokkery.mock
 import dev.mokkery.verify.VerifyMode
 import dev.mokkery.verifySuspend
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
@@ -42,7 +41,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.time.Duration.Companion.days
 
-@OptIn(ExperimentalCoroutinesApi::class)
 class GetAnalyticsContactsDataUseCaseTest {
 
     @BeforeTest
@@ -54,7 +52,6 @@ class GetAnalyticsContactsDataUseCaseTest {
     fun givenNoTeamId_whenInvoke_thenOnlyContactsReturned() = coroutineScope.runTest {
         val currentTime = Instant.parse("2021-01-01T00:00:00Z")
         val lastUpdateDate = currentTime.minus(1.days)
-        val contactsCachedCount = 3
         val expected = AnalyticsContactsData(
             teamId = null,
             teamSize = null,
@@ -63,7 +60,6 @@ class GetAnalyticsContactsDataUseCaseTest {
             isTeamMember = false
         )
         val (arrangement, useCase) = Arrangement().arrange {
-            withContactsAmountCached(contactsCachedCount.right())
             withLastContactsDateUpdateDate(lastUpdateDate.right())
             withSelfTeamId(null)
             withContactsAmountCached(expected.contactsSize!!.right())
@@ -128,7 +124,6 @@ class GetAnalyticsContactsDataUseCaseTest {
 
         assertEquals(expected, result)
         verifySuspend(VerifyMode.not) { arrangement.analyticsRepository.countContactsAmount() }
-        verifySuspend(VerifyMode.not) { arrangement.analyticsRepository.countContactsAmount() }
         verifySuspend(VerifyMode.exactly(1)) { arrangement.analyticsRepository.getTeamMembersAmountCached() }
         verifySuspend(VerifyMode.not) { arrangement.analyticsRepository.countTeamMembersAmount(any()) }
     }
@@ -185,7 +180,6 @@ class GetAnalyticsContactsDataUseCaseTest {
         val result = useCase(currentTime)
 
         assertEquals(expected, result)
-        verifySuspend(VerifyMode.not) { arrangement.analyticsRepository.countContactsAmount() }
         verifySuspend(VerifyMode.not) { arrangement.analyticsRepository.countContactsAmount() }
         verifySuspend(VerifyMode.exactly(1)) { arrangement.analyticsRepository.getTeamMembersAmountCached() }
         verifySuspend(VerifyMode.not) { arrangement.analyticsRepository.countTeamMembersAmount(any()) }

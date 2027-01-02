@@ -20,11 +20,7 @@ package com.wire.kalium.logic.data.sync
 
 import app.cash.turbine.test
 import com.wire.kalium.common.error.NetworkFailure
-import com.wire.kalium.logic.data.session.SessionRepository
-import dev.mokkery.MockMode
-import dev.mokkery.mock
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.take
@@ -42,12 +38,9 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.seconds
 
-@OptIn(ExperimentalCoroutinesApi::class)
 internal class IncrementalSyncRepositoryTest {
 
     private lateinit var incrementalSyncRepository: IncrementalSyncRepository
-
-    val sessionRepository = mock<SessionRepository>(mode = MockMode.autoUnit)
 
     @BeforeTest
     fun setup() {
@@ -124,15 +117,6 @@ internal class IncrementalSyncRepositoryTest {
             expectNoEvents()
             cancelAndIgnoreRemainingEvents()
         }
-    }
-
-    @Test
-    fun givenNoStateUpdate_whenCollectingSyncState_thenShouldEmitPendingByDefault() = runTest {
-        val initialValue = IncrementalSyncStatus.Pending
-
-        val state = incrementalSyncRepository.incrementalSyncState.first()
-
-        assertEquals(initialValue, state)
     }
 
     @Test

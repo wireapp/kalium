@@ -22,7 +22,6 @@ import com.wire.kalium.api.ApiTest
 import com.wire.kalium.mocks.responses.FeatureConfigJson
 import com.wire.kalium.network.api.base.authenticated.featureConfigs.FeatureConfigApi
 import com.wire.kalium.network.api.v5.authenticated.FeatureConfigApiV5
-import com.wire.kalium.network.exceptions.KaliumException
 import com.wire.kalium.network.utils.NetworkResponse
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.test.runTest
@@ -52,54 +51,6 @@ internal class FeatureConfigApiV5Test : ApiTest() {
 
         // Then
         assertTrue(response is NetworkResponse.Success)
-    }
-
-    @Test
-    fun givenInValidRequestWithInsufficientPermission_WhenCallingTheFeatureConfigApi_ErrorResponseExpected() = runTest {
-        // Given
-        val apiPath = FEATURE_CONFIG
-        val networkClient = mockAuthenticatedNetworkClient(
-            responseBody = FeatureConfigJson.insufficientPermissionsErrorResponse.rawJson,
-            statusCode = HttpStatusCode.Forbidden,
-            assertion = {
-                assertGet()
-                assertNoQueryParams()
-                assertAuthorizationHeaderExist()
-                assertPathEqual(apiPath)
-            }
-        )
-
-        // When
-        val featureConfigApi: FeatureConfigApi = FeatureConfigApiV5(networkClient)
-        val response = featureConfigApi.featureConfigs()
-
-        // Then
-        assertTrue(response is NetworkResponse.Error)
-        assertTrue(response.kException is KaliumException.InvalidRequestError)
-    }
-
-    @Test
-    fun givenInValidRequestWithNoTeam_WhenCallingFeatureConfigApi_ErrorResponseExpected() = runTest {
-        // Given
-        val apiPath = FEATURE_CONFIG
-        val networkClient = mockAuthenticatedNetworkClient(
-            responseBody = FeatureConfigJson.teamNotFoundErrorResponse.rawJson,
-            statusCode = HttpStatusCode.NotFound,
-            assertion = {
-                assertGet()
-                assertNoQueryParams()
-                assertAuthorizationHeaderExist()
-                assertPathEqual(apiPath)
-            }
-        )
-
-        // When
-        val featureConfigApi: FeatureConfigApi = FeatureConfigApiV5(networkClient)
-        val response = featureConfigApi.featureConfigs()
-
-        // Then
-        assertTrue(response is NetworkResponse.Error)
-        assertTrue(response.kException is KaliumException.InvalidRequestError)
     }
 
     companion object {

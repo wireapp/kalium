@@ -24,7 +24,6 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 
 class ObfuscateUtilTest {
     @Test
@@ -44,11 +43,6 @@ class ObfuscateUtilTest {
         val result = obfuscatePath(Url("https://alice:secret@nginz-https.anta.wire.link:8443/v5/self?size=5#section"))
 
         assertEquals("nginz-https.anta.wire.link/v5/self?size=5", result)
-        assertFalse(result.contains("https:"))
-        assertFalse(result.contains("8443"))
-        assertFalse(result.contains("alice"))
-        assertFalse(result.contains("secret"))
-        assertFalse(result.contains("section"))
     }
 
     @Test

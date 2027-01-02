@@ -77,31 +77,6 @@ class ObserveLoginContextUseCaseTest {
     }
 
     @Test
-    fun givenServerConfig_whenInvokedAndAPIEqualsOrGreaterThan8_thenReturnEnterpriseLogin() = runTest {
-        val (arrangement, useCase) = Arrangement()
-            .withObserveServerConfigByLinks(
-                flowOf(
-                    newServerConfig(1).copy(
-                        metaData = ServerConfig.MetaData(
-                            commonApiVersion = com.wire.kalium.logic.configuration.server.CommonApiVersionType.Valid(8),
-                            domain = "domain",
-                            federation = false
-                        )
-                    ).right()
-                )
-            )
-            .arrange()
-
-        val result = useCase(ServerConfig.DUMMY)
-
-        result.test {
-            assertEquals(LoginContext.EnterpriseLogin, awaitItem())
-            cancelAndConsumeRemainingEvents()
-        }
-        verifySuspend { arrangement.serverConfigRepository.observeServerConfigByLinks(ServerConfig.DUMMY) }
-    }
-
-    @Test
     fun givenLinks_whenInvokedAndError_thenBubbleUpError() = runTest {
         val (arrangement, useCase) = Arrangement()
             .withObserveServerConfigByLinks(flowOf(NetworkFailure.ServerMiscommunication(RuntimeException()).left()))

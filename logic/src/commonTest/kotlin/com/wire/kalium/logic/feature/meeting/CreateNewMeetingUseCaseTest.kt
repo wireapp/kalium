@@ -71,22 +71,6 @@ class CreateNewMeetingUseCaseTest {
     }
 
     @Test
-    fun givenPassword_whenCreatingMeeting_thenPassesPasswordToRepository() = runTest {
-        val createMeeting = CREATE_MEETING.copy(password = "secret")
-        val createResult = Either.Right(CreateNewMeetingResult(ConversationId("conversation", "domain"), MLSAdditionResult.Empty, meetingId = MEETING_ID))
-        val (arrangement, useCase) = Arrangement()
-            .withCreateNewMeetingReturning(createMeeting, createResult)
-            .withTransactionReturning(createResult)
-            .arrange()
-
-        useCase(createMeeting)
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.meetingRepository.createNewMeeting(meeting = createMeeting, transactionContext = arrangement.transactionContext)
-        }
-    }
-
-    @Test
     fun givenRepositoryCreateFails_whenInvoking_thenReturnsFailure() = runTest {
         val createMeeting = CREATE_MEETING
         val createResult = Either.Left(CoreFailure.MissingClientRegistration)

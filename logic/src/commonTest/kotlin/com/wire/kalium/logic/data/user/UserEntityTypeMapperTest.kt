@@ -26,7 +26,6 @@ import com.wire.kalium.logic.data.user.type.UserTypeInfo
 import com.wire.kalium.persistence.dao.UserTypeEntity
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertIs
 
 class UserEntityTypeMapperTest {
 

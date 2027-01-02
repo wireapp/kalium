@@ -17,7 +17,6 @@
  */
 package com.wire.kalium.logic.sync.receiver.handler.legalhold
 
-import com.wire.kalium.logic.configuration.UserConfigRepository
 import com.wire.kalium.logic.data.MockConversation
 import com.wire.kalium.logic.data.conversation.Conversation
 import com.wire.kalium.logic.data.conversation.ConversationRepository
@@ -38,7 +37,6 @@ import dev.mokkery.mock
 import dev.mokkery.verify.VerifyMode
 import dev.mokkery.verifySuspend
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -73,7 +71,6 @@ class LegalHoldSystemMessagesHandlerTest {
     }
 
 
-    @OptIn(ExperimentalCoroutinesApi::class)
     @BeforeTest
     fun setup() {
         Dispatchers.setMain(StandardTestDispatcher())
@@ -195,7 +192,6 @@ class LegalHoldSystemMessagesHandlerTest {
     private class Arrangement {
 
         val persistMessage = mock<PersistMessageUseCase>()
-        val userConfigRepository = mock<UserConfigRepository>()
         val conversationRepository = mock<ConversationRepository>()
         val messageRepository = mock<MessageRepository>()
 
@@ -205,7 +201,6 @@ class LegalHoldSystemMessagesHandlerTest {
                 withGetLastMessagesForConversationIdsSuccess(mapOf())
                 withUpdateLegalHoldMessageMembersSuccess()
                 withPersistMessageSuccess()
-                withDeleteLegalHoldRequestSuccess()
             }
         }
 
@@ -237,12 +232,6 @@ class LegalHoldSystemMessagesHandlerTest {
         suspend fun withPersistMessageSuccess() = apply {
             everySuspend {
                 persistMessage.invoke(any())
-            } returns Either.Right(Unit)
-        }
-
-        suspend fun withDeleteLegalHoldRequestSuccess() = apply {
-            everySuspend {
-                userConfigRepository.deleteLegalHoldRequest()
             } returns Either.Right(Unit)
         }
     }

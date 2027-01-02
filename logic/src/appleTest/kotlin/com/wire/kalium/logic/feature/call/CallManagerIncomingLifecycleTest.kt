@@ -1,5 +1,4 @@
 /* Wire, Copyright (C) 2026 Wire Swiss GmbH, SPDX-License-Identifier: GPL-3.0-or-later */
-@file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
 package com.wire.kalium.logic.feature.call
 
 import com.wire.kalium.calling.*

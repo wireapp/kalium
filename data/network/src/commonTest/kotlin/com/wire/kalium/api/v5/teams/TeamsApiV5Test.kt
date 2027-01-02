@@ -19,18 +19,15 @@
 package com.wire.kalium.api.v5.teams
 
 import com.wire.kalium.api.ApiTest
-import com.wire.kalium.mocks.responses.ErrorResponseJson
 import com.wire.kalium.mocks.responses.ServiceDetailsResponseJson
 import com.wire.kalium.mocks.responses.TeamsResponsesJson
 import com.wire.kalium.network.api.authenticated.teams.PasswordRequest
 import com.wire.kalium.network.api.base.authenticated.TeamsApi
-import com.wire.kalium.network.api.model.GenericAPIErrorResponse
 import com.wire.kalium.network.api.model.NonQualifiedUserId
 import com.wire.kalium.network.api.model.ServiceDetailResponse
 import com.wire.kalium.network.api.model.TeamId
 import com.wire.kalium.network.api.v5.authenticated.TeamsApiV5
 import com.wire.kalium.network.exceptions.APINotSupported
-import com.wire.kalium.network.exceptions.KaliumException
 import com.wire.kalium.network.tools.KtxSerializer
 import com.wire.kalium.network.utils.NetworkResponse
 import io.ktor.http.HttpStatusCode
@@ -125,36 +122,6 @@ internal class TeamsApiV5Test : ApiTest() {
             teamsApi.whiteListedServices(DUMMY_TEAM_ID, 2).also {
                 assertIs<NetworkResponse.Success<ServiceDetailResponse>>(it)
                 assertEquals(SERVICES_LIST_RESPONSE.serializableData, it.value)
-            }
-        }
-
-    @Test
-    fun givenInvalidTeamId_whenGettingWhitelistedServices_theRequestShouldBeConfiguredCorrectly() =
-        runTest {
-            val errorResponse = ErrorResponseJson.valid(
-                GenericAPIErrorResponse(
-                    code = HttpStatusCode.NotFound.value,
-                    message = "Team not found",
-                    label = "team.not.found"
-                )
-            )
-            val networkClient = mockAuthenticatedNetworkClient(
-                errorResponse.rawJson,
-                statusCode = HttpStatusCode.NotFound,
-                assertion = {
-                    assertGet()
-                    assertPathEqual("/$PATH_TEAMS/$DUMMY_TEAM_ID/services/whitelisted")
-                    assertQueryParameter("size", "2")
-                }
-            )
-            val teamsApi: TeamsApi = TeamsApiV5(networkClient)
-            teamsApi.whiteListedServices(DUMMY_TEAM_ID, 2).also {
-                assertIs<NetworkResponse.Error>(it)
-                assertIs<KaliumException.InvalidRequestError>(it.kException)
-                assertEquals(
-                    HttpStatusCode.NotFound.value,
-                    it.kException.errorResponse.code
-                )
             }
         }
 

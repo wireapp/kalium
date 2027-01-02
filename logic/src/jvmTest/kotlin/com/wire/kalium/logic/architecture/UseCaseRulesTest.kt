@@ -20,7 +20,6 @@ package com.wire.kalium.logic.architecture
 import com.lemonappdev.konsist.api.Konsist
 import com.lemonappdev.konsist.api.ext.list.withNameEndingWith
 import com.lemonappdev.konsist.api.verify.assertTrue
-import org.junit.Ignore
 import kotlin.test.Test
 
 class UseCaseRulesTest {
@@ -37,30 +36,6 @@ class UseCaseRulesTest {
                 }
 
                 hasSingleInvokeOperatorMethod && it.countFunctions { item -> item.hasPublicOrDefaultModifier } == 1
-            }
-    }
-
-    @Ignore("Ignored for now, needs fine tune and violations fixed which are quite many currently for this scope")
-    @Test
-    fun everyUseCaseClassHasTests() {
-        Konsist
-            .scopeFromProduction()
-            .classes()
-            .withNameEndingWith(suffixes = listOf("UseCaseImpl", "UseCase"))
-            .assertTrue { clazz ->
-                // For UseCaseImpl classes, test should be named UseCaseTest (without Impl)
-                // For standalone UseCase classes, test should be named UseCaseTest
-                val expectedTestName = if (clazz.name.endsWith("Impl")) {
-                    clazz.name.removeSuffix("Impl") + "Test"
-                } else {
-                    "${clazz.name}Test"
-                }
-
-                // Check if a test file exists with the expected test class name
-                Konsist
-                    .scopeFromTest()
-                    .classes()
-                    .any { testClass -> testClass.name == expectedTestName }
             }
     }
 

@@ -18,13 +18,11 @@
 
 package com.wire.kalium.logic.feature.backup
 
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-@OptIn(ExperimentalCoroutinesApi::class)
 class BackupConstantsTest {
     @Test
     fun givenTimeStampWithColons_whenCreatingFileNameForBackup_thenShouldReplaceColons() = runTest() {

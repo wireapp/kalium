@@ -50,19 +50,4 @@ class WrapMLSRequestTest {
             assertEquals(exception, it.rootCause)
         }
     }
-
-    // Disabled until core-crypto multiplatform has been updated
-//     @Test
-//     fun givenWrongEpochExceptionIsThrown_whenWrappingMLSRequest_thenShouldMapToWrongEpochFailure() {
-//         val exception = CryptoException.WrongEpoch("SomeMessage")
-//
-//         val result = wrapMLSRequest {
-//             throw exception
-//         }
-//
-//         result.shouldFail {
-//             assertIs<MLSFailure.WrongEpoch>(it)
-//         }
-//     }
-
 }

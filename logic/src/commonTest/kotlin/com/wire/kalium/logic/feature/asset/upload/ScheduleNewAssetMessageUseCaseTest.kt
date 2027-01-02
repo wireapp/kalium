@@ -67,7 +67,6 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flowOf
@@ -83,7 +82,6 @@ import kotlin.test.assertIs
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
-@OptIn(ExperimentalCoroutinesApi::class)
 class ScheduleNewAssetMessageUseCaseTest {
 
     @Test
@@ -119,32 +117,6 @@ class ScheduleNewAssetMessageUseCaseTest {
             // Then
             assertTrue(result is ScheduleNewAssetMessageResult.Success)
         }
-
-//     @Test
-//     fun givenAValidSendAssetMessageRequest_whenMessageIsDeleted_thenAssetIsSavedWithFailedStatus() =
-//         runTest(testDispatcher.default) {
-//             val (arrangement, sendAssetUseCase) = Arrangement(this)
-//                 .withAssetMessagePersistSuccess()
-//                 .withUploadFailure()
-//                 .withObserveFileSharingStatusResult(FileSharingStatus.Value.EnabledAll)
-//                 .withMessageDeleted()
-//                 .arrange()
-//
-//             val result = sendAssetUseCase.invoke(assetUploadParams)
-//
-//             advanceUntilIdle()
-//
-//             // Then
-//             assertTrue(result is ScheduleNewAssetMessageResult.Success)
-//
-//             verifySuspend(VerifyMode.exactly(1)) {
-//                 arrangement.updateTransferStatus(
-//                     transferStatus = AssetTransferStatus.FAILED_UPLOAD,
-//                     conversationId = conversationId,
-//                     messageId = any(),
-//                 )
-//             }
-//         }
 
     @Test
     fun givenFileSendingRestrictedByTeam_whenSending_thenReturnDisabledByTeam() = runTest {

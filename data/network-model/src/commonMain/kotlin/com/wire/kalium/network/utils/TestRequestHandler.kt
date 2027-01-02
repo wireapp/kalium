@@ -23,13 +23,6 @@ import io.ktor.client.request.HttpRequestData
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 
-/**
- * Creates a mock Ktor Http client
- * @param responseBody the response body as a ByteArray
- * @param statusCode the response http status code
- * @param assertion lambda function to apply assertions to the request
- * @return mock Ktor http client
- */
 class TestRequestHandler(
     val path: String,
     val responseBody: String,

@@ -56,9 +56,7 @@ interface MemberDAO {
     suspend fun deleteMemberByQualifiedID(userID: QualifiedIDEntity, conversationID: QualifiedIDEntity)
 
     /**
-     * Deletes a list of user ids from the Conversation.
-     * return a list of the users that where actually deleted
-     * if the list is empty then no user was deleted
+     * Returns how many members were deleted.
      */
     suspend fun deleteMembersByQualifiedID(userIDList: List<QualifiedIDEntity>, conversationID: QualifiedIDEntity): Long
     suspend fun observeConversationMembers(qualifiedID: QualifiedIDEntity): Flow<List<MemberEntity>>
@@ -93,7 +91,6 @@ internal class MemberDAOImpl internal constructor(
     private val conversationsQueries: ConversationsQueries,
     private val readDispatcher: ReadDispatcher,
     private val writeDispatcher: WriteDispatcher,
-    private val memberMapper: MemberMapper = MemberMapper()
 ) : MemberDAO {
 
     override suspend fun insertMember(member: MemberEntity, conversationID: QualifiedIDEntity) = withContext(writeDispatcher.value) {
@@ -169,7 +166,7 @@ internal class MemberDAOImpl internal constructor(
         memberQueries.selectAllMembersByConversation(qualifiedID)
             .asFlow()
             .mapToList()
-            .map { it.map(memberMapper::toModel) }
+            .map { members -> members.map { MemberEntity(it.user, it.role) } }
             .flowOn(readDispatcher.value)
 
     override suspend fun isMemberAdmin(conversationId: QualifiedIDEntity, userId: QualifiedIDEntity): Boolean =

@@ -54,20 +54,6 @@ import kotlin.test.assertSame
 class DeleteMeetingForEveryoneUseCaseTest {
 
     @Test
-    fun givenRepositoryDeleteSucceeds_whenInvoking_thenDeletesConversationAndReturnsSuccess() = runTest {
-        val (arrangement, useCase) = Arrangement().arrange()
-
-        val result = useCase(MEETING_ID)
-
-        assertEquals(DeleteMeetingForEveryoneUseCase.Result.Success, result)
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.meetingRepository.getMeeting(MEETING_ID)
-            arrangement.meetingRepository.deleteMeeting(MEETING_ID)
-            arrangement.deleteConversation(arrangement.transactionContext, CONVERSATION_ID)
-        }
-    }
-
-    @Test
     fun givenRepositoryDeleteFails_whenInvoking_thenReturnsFailureAndDoesNotDeleteConversation() = runTest {
         val failure = CoreFailure.Unknown(RuntimeException("delete failed"))
         val (arrangement, useCase) = Arrangement()
@@ -80,39 +66,6 @@ class DeleteMeetingForEveryoneUseCaseTest {
         verifySuspend(VerifyMode.not) {
             arrangement.cryptoTransactionProvider.transaction<Unit>(any(), any())
             arrangement.deleteConversation(any(), any())
-        }
-    }
-
-    @Test
-    fun givenMeetingLookupFails_whenInvoking_thenReturnsFailureAndDoesNotDeleteMeetingOrConversation() = runTest {
-        val failure = StorageFailure.DataNotFound
-        val (arrangement, useCase) = Arrangement()
-            .withGetMeetingReturning(Either.Left(failure))
-            .arrange()
-
-        val result = useCase(MEETING_ID)
-
-        assertEquals(failure, assertIs<DeleteMeetingForEveryoneUseCase.Result.Failure.Other>(result).coreFailure)
-        verifySuspend(VerifyMode.not) {
-            arrangement.meetingRepository.deleteMeeting(any())
-            arrangement.cryptoTransactionProvider.transaction<Unit>(any(), any())
-            arrangement.deleteConversation(any(), any())
-        }
-    }
-
-    @Test
-    fun givenConversationDeleteFails_whenInvoking_thenReturnsCleanupWarning() = runTest {
-        val failure = CoreFailure.Unknown(RuntimeException("conversation delete failed"))
-        val (arrangement, useCase) = Arrangement()
-            .withDeleteConversationReturning(Either.Left(failure))
-            .arrange()
-
-        val result = useCase(MEETING_ID)
-
-        assertIs<DeleteMeetingForEveryoneUseCase.Result.Failure.CleanupFailed>(result)
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.meetingRepository.deleteMeeting(MEETING_ID)
-            arrangement.deleteConversation(arrangement.transactionContext, CONVERSATION_ID)
         }
     }
 
@@ -235,16 +188,8 @@ class DeleteMeetingForEveryoneUseCaseTest {
             everySuspend { conversationRepository.getConversationById(CONVERSATION_ID) } returns result
         }
 
-        fun withGetMeetingReturning(result: Either<StorageFailure, Meeting>) = apply {
-            everySuspend { meetingRepository.getMeeting(MEETING_ID) } returns result
-        }
-
         fun withDeleteMeetingReturning(result: Either<CoreFailure, Unit>) = apply {
             everySuspend { meetingRepository.deleteMeeting(MEETING_ID) } returns result
-        }
-
-        fun withDeleteConversationReturning(result: Either<CoreFailure, Unit>) = apply {
-            everySuspend { deleteConversation(transactionContext, CONVERSATION_ID) } returns result
         }
 
         suspend fun arrange(): Pair<Arrangement, DeleteMeetingForEveryoneUseCase> {

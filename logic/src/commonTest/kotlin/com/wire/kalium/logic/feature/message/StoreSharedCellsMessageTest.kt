@@ -49,12 +49,10 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.runCurrent
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-@OptIn(ExperimentalCoroutinesApi::class)
 class StoreSharedCellsMessageTest {
     @Test
     fun storesOnlySuppliedFilesWithStableIdentityAndLeavesTheComposerUntouched() = verifyStoredShare(false)

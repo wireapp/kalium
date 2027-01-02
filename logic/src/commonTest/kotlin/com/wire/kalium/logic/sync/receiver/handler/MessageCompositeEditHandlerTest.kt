@@ -89,12 +89,6 @@ class MessageCompositeEditHandlerTest {
         val messageRepository = mock<MessageRepository>()
 
         suspend fun arrange() = block().run {
-            everySuspend {
-                messageRepository.updateTextMessage(any(), any(), any(), any())
-            } returns Either.Right(Unit)
-            everySuspend {
-                messageRepository.updateMessageStatus(any(), any(), any())
-            } returns Either.Right(Unit)
             this@Arrangement to MessageCompositeEditHandlerImpl(
                 messageRepository = messageRepository,
             )

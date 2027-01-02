@@ -36,8 +36,6 @@ import com.wire.kalium.logic.data.message.MessageRepository
 import com.wire.kalium.logic.data.sync.SlowSyncRepository
 import com.wire.kalium.logic.data.sync.SlowSyncStatus
 import com.wire.kalium.logic.data.user.AssetId
-import com.wire.kalium.logic.data.user.SelfUser
-import com.wire.kalium.logic.data.user.UserRepository
 import com.wire.kalium.logic.framework.TestMessage
 import com.wire.kalium.logic.framework.TestTeam
 import com.wire.kalium.logic.framework.TestUser
@@ -63,7 +61,6 @@ import kotlin.test.assertTrue
 import kotlin.test.assertFalse
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.time.Duration.Companion.seconds
@@ -282,7 +279,6 @@ class DeleteMessageUseCaseTest {
 
         val (arrangement, deleteMessageUseCase) = Arrangement(testKaliumDispatcher)
             .withSendMessageSucceed()
-            .withSelfUser(TestUser.SELF)
             .withCurrentClientId(SELF_CLIENT_ID)
             .withSelfConversationIds(listOf(SELF_CONVERSATION_ID))
             .withCompletedSlowSync()
@@ -310,7 +306,6 @@ class DeleteMessageUseCaseTest {
         val deleteForEveryone = true
         val (arrangement, deleteMessageUseCase) = Arrangement(testKaliumDispatcher)
             .withSendMessageSucceed()
-            .withSelfUser(TestUser.SELF)
             .withCurrentClientId(SELF_CLIENT_ID)
             .withSelfConversationIds(listOf(SELF_CONVERSATION_ID))
             .withCompletedSlowSync()
@@ -337,7 +332,6 @@ class DeleteMessageUseCaseTest {
         val deleteForEveryone = false
         val (arrangement, deleteMessageUseCase) = Arrangement(testKaliumDispatcher)
             .withSendMessageSucceed()
-            .withSelfUser(TestUser.SELF)
             .withCurrentClientId(SELF_CLIENT_ID)
             .withSelfConversationIds(listOf(SELF_CONVERSATION_ID))
             .withCompletedSlowSync()
@@ -371,7 +365,6 @@ class DeleteMessageUseCaseTest {
     fun givenOriginalAndPreviewShareKeyWithDifferentDomains_whenDeleting_thenDeleteBothRemoteAssets() = runTest {
         val (arrangement, deleteMessageUseCase) = Arrangement(testKaliumDispatcher)
             .withSendMessageSucceed()
-            .withSelfUser(TestUser.SELF)
             .withCurrentClientId(SELF_CLIENT_ID)
             .withSelfConversationIds(listOf(SELF_CONVERSATION_ID))
             .withCompletedSlowSync()
@@ -427,7 +420,6 @@ class DeleteMessageUseCaseTest {
         )
         val (arrangement, deleteMessageUseCase) = Arrangement(testKaliumDispatcher)
             .withSendMessageSucceed()
-            .withSelfUser(TestUser.SELF)
             .withCurrentClientId(SELF_CLIENT_ID)
             .withSelfConversationIds(listOf(SELF_CONVERSATION_ID))
             .withCompletedSlowSync()
@@ -450,11 +442,10 @@ class DeleteMessageUseCaseTest {
 
         val (arrangement, deleteMessageUseCase) = Arrangement(testKaliumDispatcher)
             .withSendMessageSucceed()
-            .withSelfUser(TestUser.SELF)
             .withCurrentClientId(SELF_CLIENT_ID)
             .withSelfConversationIds(listOf(SELF_CONVERSATION_ID))
             .withCompletedSlowSync()
-            .withMessageRepositoryDeletionSucceed()
+            .withMessageRepositoryDeleteMessageSucceed()
             .withTextMessage(
                 Message.Status.Sent,
                 expirationData = Message.ExpirationData(
@@ -483,7 +474,6 @@ class DeleteMessageUseCaseTest {
 
         val currentClientIdProvider: CurrentClientIdProvider = mock<CurrentClientIdProvider>(mode = MockMode.autoUnit)
         val messageRepository: MessageRepository = mock<MessageRepository>(mode = MockMode.autoUnit)
-        val userRepository: UserRepository = mock<UserRepository>(mode = MockMode.autoUnit)
         val slowSyncRepository = mock<SlowSyncRepository>(mode = MockMode.autoUnit)
         val messageSender: MessageSender = mock<MessageSender>(mode = MockMode.autoUnit)
         val assetRepository: AssetRepository = mock<AssetRepository>(mode = MockMode.autoUnit)
@@ -510,12 +500,6 @@ class DeleteMessageUseCaseTest {
             } returns Either.Right(Unit)
         }
 
-        suspend fun withSelfUser(selfUser: SelfUser) = apply {
-            everySuspend {
-                userRepository.observeSelfUser()
-            } returns flowOf(selfUser)
-        }
-
         suspend fun withCurrentClientId(clientId: ClientId) = apply {
             everySuspend {
                 currentClientIdProvider.invoke()
@@ -531,12 +515,6 @@ class DeleteMessageUseCaseTest {
         suspend fun withMessageRepositoryMarkMessageAsDeletedSucceed() = apply {
             everySuspend {
                 messageRepository.markMessageAsDeleted(any(), any())
-            } returns Either.Right(Unit)
-        }
-
-        suspend fun withMessageRepositoryDeletionSucceed() = apply {
-            everySuspend {
-                messageRepository.deleteMessage(any(), any())
             } returns Either.Right(Unit)
         }
 

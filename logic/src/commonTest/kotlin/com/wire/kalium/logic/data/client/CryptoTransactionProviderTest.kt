@@ -26,7 +26,6 @@ import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.functional.left
 import com.wire.kalium.common.functional.right
 import com.wire.kalium.cryptography.MLSClient
-import com.wire.kalium.cryptography.MlsCoreCryptoContext
 import com.wire.kalium.cryptography.ProteusClient
 import com.wire.kalium.cryptography.ProteusCoreCryptoContext
 import com.wire.kalium.cryptography.exceptions.ProteusException
@@ -83,7 +82,6 @@ class CryptoTransactionProviderCrashTest {
     fun givenMainTransactionWhenProteusClientThrows_thenReturnsMissingClientFailure() = runTest {
         val (_, provider) = Arrangement()
             .withProteusTransactionThrowing(IllegalStateException("CoreCrypto object has already been destroyed"))
-            .withMlsTransactionSucceeds()
             .arrange()
 
         val result = provider.transaction<Unit>("test") {
@@ -106,7 +104,6 @@ class CryptoTransactionProviderCrashTest {
         )
         val (_, provider) = Arrangement()
             .withProteusTransactionThrowing(wrappedException)
-            .withMlsTransactionSucceeds()
             .arrange()
 
         val result = provider.transaction<Unit>("test") {
@@ -167,7 +164,6 @@ class CryptoTransactionProviderCrashTest {
         val mlsClient: MLSClient = mock(mode = MockMode.autoUnit)
 
         val proteusContext: ProteusCoreCryptoContext = mock(mode = MockMode.autoUnit)
-        val mlsContext: MlsCoreCryptoContext = mock(mode = MockMode.autoUnit)
 
         val proteusProvider: ProteusClientProvider = mock(mode = MockMode.autoUnit)
         val mlsProvider: MLSClientProvider = mock(mode = MockMode.autoUnit)
@@ -185,15 +181,6 @@ class CryptoTransactionProviderCrashTest {
             everySuspend {
                 proteusClient.transaction<String>(any(), any())
             } throws e
-        }
-
-        fun withMlsTransactionSucceeds() = apply {
-            everySuspend {
-                mlsClient.transaction(any(), any<suspend (MlsCoreCryptoContext) -> Either<CoreFailure, String>>())
-            } calls { invocation ->
-                val block = invocation.args[1] as suspend (MlsCoreCryptoContext) -> Either<CoreFailure, String>
-                block(mlsContext)
-            }
         }
 
         fun withMlsTransactionThrowing(e: Throwable) = apply {

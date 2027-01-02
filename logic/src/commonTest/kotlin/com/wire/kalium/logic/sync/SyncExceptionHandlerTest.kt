@@ -19,7 +19,6 @@
 package com.wire.kalium.logic.sync
 
 import com.wire.kalium.common.error.CoreFailure
-import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.test.runTest
 import okio.IOException
 import kotlin.coroutines.cancellation.CancellationException

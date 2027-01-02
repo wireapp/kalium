@@ -74,7 +74,6 @@ import com.wire.kalium.logic.util.arrangement.provider.CryptoTransactionProvider
 import com.wire.kalium.logic.util.shouldSucceed
 import com.wire.kalium.persistence.TestUserDatabase
 import com.wire.kalium.persistence.config.inMemoryUserConfigStorage
-import com.wire.kalium.persistence.dao.SupportedProtocolEntity
 import com.wire.kalium.persistence.dao.UserConfigDAO
 import com.wire.kalium.util.DateTimeUtil
 import dev.mokkery.MockMode
@@ -115,7 +114,6 @@ class SyncFeatureConfigsUseCaseTest {
                     supportedProtocols = setOf(SupportedProtocol.PROTEUS, SupportedProtocol.MLS)
                 ))
             )
-            .withGetSupportedProtocolsReturning(null)
             .arrange()
         everySuspend {
             arrangement.cryptoTransactionProvider.transaction<Unit>(any(), any())
@@ -136,7 +134,6 @@ class SyncFeatureConfigsUseCaseTest {
                     supportedProtocols = setOf(SupportedProtocol.PROTEUS, SupportedProtocol.MLS)
                 ))
             )
-            .withGetSupportedProtocolsReturning(null)
             .arrange()
         everySuspend {
             arrangement.cryptoTransactionProvider.transaction<Unit>(any(), any())
@@ -243,8 +240,6 @@ class SyncFeatureConfigsUseCaseTest {
                     )
                 )
             )
-            .withGetTeamSettingsSelfDeletionStatusSuccessful()
-            .withGetSupportedProtocolsReturning(null)
             .arrange()
 
         syncFeatureConfigsUseCase()
@@ -264,8 +259,6 @@ class SyncFeatureConfigsUseCaseTest {
                     )
                 )
             )
-            .withGetSupportedProtocolsReturning(null)
-            .withGetTeamSettingsSelfDeletionStatusSuccessful()
             .arrange()
 
         syncFeatureConfigsUseCase()
@@ -281,8 +274,6 @@ class SyncFeatureConfigsUseCaseTest {
             .withRemoteFeatureConfigsSucceeding(
                 FeatureConfigTest.newModel(conferenceCallingModel = ConferenceCallingModel(Status.ENABLED, false))
             )
-            .withGetTeamSettingsSelfDeletionStatusSuccessful()
-            .withGetSupportedProtocolsReturning(null)
             .arrange()
 
         syncFeatureConfigsUseCase()
@@ -298,8 +289,6 @@ class SyncFeatureConfigsUseCaseTest {
             .withRemoteFeatureConfigsSucceeding(
                 FeatureConfigTest.newModel(conferenceCallingModel = ConferenceCallingModel(Status.DISABLED, false))
             )
-            .withGetTeamSettingsSelfDeletionStatusSuccessful()
-            .withGetSupportedProtocolsReturning(null)
             .arrange()
 
         syncFeatureConfigsUseCase()
@@ -315,8 +304,6 @@ class SyncFeatureConfigsUseCaseTest {
             .withRemoteFeatureConfigsSucceeding(
                 FeatureConfigTest.newModel(fileSharingModel = ConfigsStatusModel(Status.ENABLED))
             )
-            .withGetTeamSettingsSelfDeletionStatusSuccessful()
-            .withGetSupportedProtocolsReturning(null)
             .arrange()
 
         syncFeatureConfigsUseCase()
@@ -336,8 +323,6 @@ class SyncFeatureConfigsUseCaseTest {
                 status = true,
                 isStatusChanged = false
             )
-            .withGetTeamSettingsSelfDeletionStatusSuccessful()
-            .withGetSupportedProtocolsReturning(null)
             .arrange()
 
         syncFeatureConfigsUseCase()
@@ -353,8 +338,6 @@ class SyncFeatureConfigsUseCaseTest {
             .withRemoteFeatureConfigsSucceeding(
                 FeatureConfigTest.newModel(fileSharingModel = ConfigsStatusModel(Status.DISABLED))
             )
-            .withGetTeamSettingsSelfDeletionStatusSuccessful()
-            .withGetSupportedProtocolsReturning(null)
             .arrange()
 
         syncFeatureConfigsUseCase()
@@ -374,8 +357,6 @@ class SyncFeatureConfigsUseCaseTest {
                 status = false,
                 isStatusChanged = false
             )
-            .withGetTeamSettingsSelfDeletionStatusSuccessful()
-            .withGetSupportedProtocolsReturning(null)
             .arrange()
 
         syncFeatureConfigsUseCase()
@@ -395,8 +376,6 @@ class SyncFeatureConfigsUseCaseTest {
                 status = false,
                 isStatusChanged = false
             )
-            .withGetTeamSettingsSelfDeletionStatusSuccessful()
-            .withGetSupportedProtocolsReturning(null)
             .arrange()
 
         syncFeatureConfigsUseCase()
@@ -420,8 +399,6 @@ class SyncFeatureConfigsUseCaseTest {
                 status = true,
                 isStatusChanged = false
             )
-            .withGetTeamSettingsSelfDeletionStatusSuccessful()
-            .withGetSupportedProtocolsReturning(null)
             .arrange()
 
         syncFeatureConfigsUseCase()
@@ -444,8 +421,6 @@ class SyncFeatureConfigsUseCaseTest {
                     isStatusChanged = false
                 )
             )
-            .withGetTeamSettingsSelfDeletionStatusSuccessful()
-            .withGetSupportedProtocolsReturning(null)
             .arrange()
 
         syncFeatureConfigsUseCase()
@@ -467,8 +442,6 @@ class SyncFeatureConfigsUseCaseTest {
                     isStatusChanged = false
                 )
             )
-            .withGetTeamSettingsSelfDeletionStatusSuccessful()
-            .withGetSupportedProtocolsReturning(null)
             .arrange()
 
         syncFeatureConfigsUseCase()
@@ -490,8 +463,6 @@ class SyncFeatureConfigsUseCaseTest {
                     isStatusChanged = false
                 )
             )
-            .withGetTeamSettingsSelfDeletionStatusSuccessful()
-            .withGetSupportedProtocolsReturning(null)
             .arrange()
 
         syncFeatureConfigsUseCase()
@@ -514,8 +485,6 @@ class SyncFeatureConfigsUseCaseTest {
                     isStatusChanged = false
                 )
             )
-            .withGetTeamSettingsSelfDeletionStatusSuccessful()
-            .withGetSupportedProtocolsReturning(null)
             .arrange()
 
         syncFeatureConfigsUseCase()
@@ -565,8 +534,6 @@ class SyncFeatureConfigsUseCaseTest {
                 isStatusChanged = false
             )
             .withBuildConfigFileSharing(BuildFileRestrictionState.NoRestriction)
-            .withGetTeamSettingsSelfDeletionStatusSuccessful()
-            .withGetSupportedProtocolsReturning(null)
             .arrange()
 
         syncFeatureConfigsUseCase()
@@ -587,8 +554,6 @@ class SyncFeatureConfigsUseCaseTest {
                 isStatusChanged = false
             )
             .withBuildConfigFileSharing(BuildFileRestrictionState.AllowSome(listOf("png", "jpg")))
-            .withGetTeamSettingsSelfDeletionStatusSuccessful()
-            .withGetSupportedProtocolsReturning(null)
             .arrange()
 
         syncFeatureConfigsUseCase()
@@ -605,8 +570,6 @@ class SyncFeatureConfigsUseCaseTest {
                 FeatureConfigTest.newModel(fileSharingModel = ConfigsStatusModel(Status.DISABLED))
             )
             .withBuildConfigFileSharing(BuildFileRestrictionState.AllowSome(listOf("png", "jpg")))
-            .withGetTeamSettingsSelfDeletionStatusSuccessful()
-            .withGetSupportedProtocolsReturning(null)
             .arrange()
 
         syncFeatureConfigsUseCase()
@@ -623,8 +586,6 @@ class SyncFeatureConfigsUseCaseTest {
                 FeatureConfigTest.newModel(fileSharingModel = ConfigsStatusModel(Status.DISABLED))
             )
             .withBuildConfigFileSharing(BuildFileRestrictionState.NoRestriction)
-            .withGetTeamSettingsSelfDeletionStatusSuccessful()
-            .withGetSupportedProtocolsReturning(null)
             .arrange()
 
         syncFeatureConfigsUseCase()
@@ -638,8 +599,6 @@ class SyncFeatureConfigsUseCaseTest {
     fun givenTeamSettingsSelfDeletionIsDisabledInKaliumConfigs_whenSyncing_thenItDisablesIt() = runTest {
         val (arrangement, getTeamSettingsSelfDeletionStatusUseCase) = arrangement()
             .withKaliumConfigs { it.copy(selfDeletingMessages = false) }
-            .withSetTeamSettingsSelfDeletionStatusSuccessful()
-            .withGetSupportedProtocolsReturning(null)
             .arrange()
 
         getTeamSettingsSelfDeletionStatusUseCase.invoke()
@@ -663,9 +622,6 @@ class SyncFeatureConfigsUseCaseTest {
             .withRemoteFeatureConfigsReturning(
                 Either.Right(FeatureConfigTest.newModel(selfDeletingMessagesModel = expectedSelfDeletingMessagesModel))
             )
-            .withSetTeamSettingsSelfDeletionStatusSuccessful()
-            .withGetTeamSettingsSelfDeletionStatusSuccessful()
-            .withGetSupportedProtocolsReturning(null)
             .arrange()
 
         getTeamSettingsSelfDeletionStatusUseCase.invoke()
@@ -689,9 +645,6 @@ class SyncFeatureConfigsUseCaseTest {
             .withRemoteFeatureConfigsReturning(
                 Either.Right(FeatureConfigTest.newModel(selfDeletingMessagesModel = expectedSelfDeletingMessagesModel))
             )
-            .withSetTeamSettingsSelfDeletionStatusSuccessful()
-            .withGetTeamSettingsSelfDeletionStatusSuccessful()
-            .withGetSupportedProtocolsReturning(null)
             .arrange()
 
         getTeamSettingsSelfDeletionStatusUseCase.invoke()
@@ -716,9 +669,6 @@ class SyncFeatureConfigsUseCaseTest {
             .withRemoteFeatureConfigsReturning(
                 Either.Right(FeatureConfigTest.newModel(selfDeletingMessagesModel = expectedSelfDeletingMessagesModel))
             )
-            .withSetTeamSettingsSelfDeletionStatusSuccessful()
-            .withGetTeamSettingsSelfDeletionStatusSuccessful()
-            .withGetSupportedProtocolsReturning(null)
             .arrange()
 
         getTeamSettingsSelfDeletionStatusUseCase.invoke()
@@ -744,8 +694,6 @@ class SyncFeatureConfigsUseCaseTest {
             .withRemoteFeatureConfigsSucceeding(
                 FeatureConfigTest.newModel(e2EIModel = e2EIModel)
             )
-            .withGetTeamSettingsSelfDeletionStatusSuccessful()
-            .withGetSupportedProtocolsReturning(null)
             .arrange()
 
         syncFeatureConfigsUseCase()
@@ -766,8 +714,6 @@ class SyncFeatureConfigsUseCaseTest {
             .withRemoteFeatureConfigsSucceeding(
                 FeatureConfigTest.newModel()
             )
-            .withGetTeamSettingsSelfDeletionStatusSuccessful()
-            .withGetSupportedProtocolsReturning(null)
             .arrange()
 
         syncFeatureConfigsUseCase()
@@ -783,8 +729,6 @@ class SyncFeatureConfigsUseCaseTest {
             .withRemoteFeatureConfigsSucceeding(
                 FeatureConfigTest.newModel(channelFeatureConfiguration = ChannelFeatureConfiguration.Disabled)
             )
-            .withGetTeamSettingsSelfDeletionStatusSuccessful()
-            .withGetSupportedProtocolsReturning(null)
             .arrange()
 
         syncFeatureConfigsUseCase()
@@ -804,8 +748,6 @@ class SyncFeatureConfigsUseCaseTest {
             .withRemoteFeatureConfigsSucceeding(
                 FeatureConfigTest.newModel(channelFeatureConfiguration = expectedConfiguration)
             )
-            .withGetTeamSettingsSelfDeletionStatusSuccessful()
-            .withGetSupportedProtocolsReturning(null)
             .arrange()
 
         syncFeatureConfigsUseCase()
@@ -823,7 +765,6 @@ class SyncFeatureConfigsUseCaseTest {
             .withRemoteFeatureConfigsSucceeding(
                 FeatureConfigTest.newModel(asyncNotificationsModel = expectedModel)
             )
-            .withGetSupportedProtocolsReturning(null)
             .arrange()
 
         syncFeatureConfigsUseCase()
@@ -840,7 +781,6 @@ class SyncFeatureConfigsUseCaseTest {
             .withRemoteFeatureConfigsSucceeding(
                 FeatureConfigTest.newModel(asyncNotificationsModel = expectedModel)
             )
-            .withGetSupportedProtocolsReturning(null)
             .arrange()
 
         syncFeatureConfigsUseCase()
@@ -856,7 +796,6 @@ class SyncFeatureConfigsUseCaseTest {
             .withRemoteFeatureConfigsSucceeding(
                 FeatureConfigTest.newModel(asyncNotificationsModel = null)
             )
-            .withGetSupportedProtocolsReturning(null)
             .arrange()
 
         syncFeatureConfigsUseCase()
@@ -877,7 +816,6 @@ class SyncFeatureConfigsUseCaseTest {
                     )
                 )
             )
-            .withGetSupportedProtocolsReturning(null)
             .arrange()
 
         syncFeatureConfigsUseCase()
@@ -898,7 +836,6 @@ class SyncFeatureConfigsUseCaseTest {
                     )
                 )
             )
-            .withGetSupportedProtocolsReturning(null)
             .arrange()
 
         syncFeatureConfigsUseCase()
@@ -914,7 +851,6 @@ class SyncFeatureConfigsUseCaseTest {
             .withRemoteFeatureConfigsSucceeding(
                 FeatureConfigTest.newModel(allowedGlobalOperationsModel = null)
             )
-            .withGetSupportedProtocolsReturning(null)
             .arrange()
 
         syncFeatureConfigsUseCase()
@@ -930,7 +866,6 @@ class SyncFeatureConfigsUseCaseTest {
             .withRemoteFeatureConfigsSucceeding(
                 FeatureConfigTest.newModel(appsModel = ConfigsStatusModel(Status.ENABLED))
             )
-            .withGetSupportedProtocolsReturning(null)
             .arrange()
 
         syncFeatureConfigsUseCase()
@@ -946,7 +881,6 @@ class SyncFeatureConfigsUseCaseTest {
             .withRemoteFeatureConfigsSucceeding(
                 FeatureConfigTest.newModel(appsModel = ConfigsStatusModel(Status.DISABLED))
             )
-            .withGetSupportedProtocolsReturning(null)
             .arrange()
 
         syncFeatureConfigsUseCase()
@@ -962,7 +896,6 @@ class SyncFeatureConfigsUseCaseTest {
             .withRemoteFeatureConfigsSucceeding(
                 FeatureConfigTest.newModel(appsModel = null)
             )
-            .withGetSupportedProtocolsReturning(null)
             .arrange()
 
         syncFeatureConfigsUseCase()
@@ -976,7 +909,6 @@ class SyncFeatureConfigsUseCaseTest {
     fun givenMeetingsFeatureIsEnabled_whenSyncing_thenSetMeetingsEnabled() = runTest {
         val (arrangement, syncFeatureConfigsUseCase) = arrangement()
             .withRemoteFeatureConfigsSucceeding(FeatureConfigTest.newModel(meetingsConfigModel = MeetingsConfigModel(Status.ENABLED)))
-            .withGetSupportedProtocolsReturning(null)
             .arrange()
 
         syncFeatureConfigsUseCase()
@@ -990,7 +922,6 @@ class SyncFeatureConfigsUseCaseTest {
     fun givenMeetingsFeatureWasDisabledAndIsEnabled_whenSyncing_thenClearLastSlowSyncCompletionInstant() = runTest {
         val (arrangement, syncFeatureConfigsUseCase) = arrangement()
             .withRemoteFeatureConfigsSucceeding(FeatureConfigTest.newModel(meetingsConfigModel = MeetingsConfigModel(Status.ENABLED)))
-            .withGetSupportedProtocolsReturning(null)
             .withMeetingsEnabledReturning(false)
             .arrange()
 
@@ -1005,7 +936,6 @@ class SyncFeatureConfigsUseCaseTest {
     fun givenMeetingsFeatureIsDisabled_whenSyncing_thenSetMeetingsDisabled() = runTest {
         val (arrangement, syncFeatureConfigsUseCase) = arrangement()
             .withRemoteFeatureConfigsSucceeding(FeatureConfigTest.newModel(meetingsConfigModel = MeetingsConfigModel(Status.DISABLED)))
-            .withGetSupportedProtocolsReturning(null)
             .arrange()
 
         syncFeatureConfigsUseCase()
@@ -1019,7 +949,6 @@ class SyncFeatureConfigsUseCaseTest {
     fun givenMeetingsFeatureNotPresent_whenSyncing_thenSetMeetingsDisabled() = runTest {
         val (arrangement, syncFeatureConfigsUseCase) = arrangement()
             .withRemoteFeatureConfigsSucceeding(FeatureConfigTest.newModel(meetingsConfigModel = null))
-            .withGetSupportedProtocolsReturning(null)
             .arrange()
 
         syncFeatureConfigsUseCase()
@@ -1036,7 +965,6 @@ class SyncFeatureConfigsUseCaseTest {
                 .withRemoteFeatureConfigsSucceeding(
                     FeatureConfigTest.newModel().copy(meetingsPremiumConfigModel = status?.let { MeetingsConfigModel(it) })
                 )
-                .withGetSupportedProtocolsReturning(null)
                 .arrange()
             useCase()
             verifySuspend(VerifyMode.exactly(1)) {
@@ -1078,8 +1006,8 @@ class SyncFeatureConfigsUseCaseTest {
                     )
                 )
                 withMeetingsEnabledReturning(false)
-                withGetSupportedProtocolsReturning(null)
-                withGetTeamSettingsSelfDeletionStatusSuccessful()
+                everySuspend { userConfigDAO.getSupportedProtocols() } returns null
+                everySuspend { userConfigDAO.getTeamSettingsSelfDeletionStatus() } returns null
             }
         }
 
@@ -1118,24 +1046,6 @@ class SyncFeatureConfigsUseCaseTest {
                 guestRoomLinkStatus.isGuestRoomLinkEnabled ?: false,
                 guestRoomLinkStatus.isStatusChanged
             )
-        }
-
-        suspend fun withGetTeamSettingsSelfDeletionStatusSuccessful() = apply {
-            everySuspend {
-                userConfigDAO.getTeamSettingsSelfDeletionStatus()
-            } returns null
-        }
-
-        suspend fun withSetTeamSettingsSelfDeletionStatusSuccessful() = apply {
-            everySuspend {
-                userConfigDAO.setTeamSettingsSelfDeletionStatus(any())
-            } returns Unit
-        }
-
-        suspend fun withGetSupportedProtocolsReturning(result: Set<SupportedProtocolEntity>?) = apply {
-            everySuspend {
-                userConfigDAO.getSupportedProtocols()
-            } returns result
         }
 
         suspend fun withMeetingsEnabledReturning(enabled: Boolean) = apply {

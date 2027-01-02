@@ -59,22 +59,6 @@ data class FullAccountEntity(
 
 @Suppress("FunctionParameterNaming", "LongParameterList")
 internal object AccountMapper {
-    fun fromAccount(
-        user_id: UserIDEntity,
-        logout_reason: LogoutReason?,
-    ): AccountInfoEntity = AccountInfoEntity(
-        userIDEntity = user_id,
-        logoutReason = logout_reason,
-    )
-
-    fun fromPersistentWebSocketStatus(
-        user_id: UserIDEntity,
-        isPersistentWebSocketEnabled: Boolean,
-    ): PersistentWebSocketStatusEntity = PersistentWebSocketStatusEntity(
-        userIDEntity = user_id,
-        isPersistentWebSocketEnabled = isPersistentWebSocketEnabled
-    )
-
     fun fromFullAccountInfo(
         id: QualifiedIDEntity,
         scim_external_id: String?,
@@ -86,11 +70,11 @@ internal object AccountMapper {
         managedBy: ManagedByEntity?,
         sso_identity_provider_id: String?,
     ): FullAccountEntity = FullAccountEntity(
-        info = fromAccount(id, logout_reason),
+        info = AccountInfoEntity(id, logout_reason),
         serverConfigId = server_config_id,
         ssoId = toSsoIdEntity(scim_external_id, subject, tenant),
         ssoIdentityProviderId = sso_identity_provider_id,
-        persistentWebSocketStatusEntity = fromPersistentWebSocketStatus(id, isPersistentWebSocketEnabled),
+        persistentWebSocketStatusEntity = PersistentWebSocketStatusEntity(id, isPersistentWebSocketEnabled),
         managedBy = managedBy,
     )
 
@@ -234,27 +218,27 @@ internal class AccountsDAOImpl internal constructor(
     }
 
     override fun observeAccount(userIDEntity: UserIDEntity): Flow<AccountInfoEntity?> =
-        queries.accountInfo(userIDEntity, mapper = mapper::fromAccount)
+        queries.accountInfo(userIDEntity, mapper = ::AccountInfoEntity)
             .asFlow()
             .mapToOneOrNull()
             .flowOn(queriesContext)
 
     override suspend fun allAccountList(): List<AccountInfoEntity> = withContext(queriesContext) {
-        queries.allAccounts(mapper = mapper::fromAccount).awaitAsList()
+        queries.allAccounts(mapper = ::AccountInfoEntity).awaitAsList()
     }
 
     override suspend fun allValidAccountList(): List<AccountInfoEntity> = withContext(queriesContext) {
-        queries.allValidAccounts(mapper = mapper::fromAccount).awaitAsList()
+        queries.allValidAccounts(mapper = ::AccountInfoEntity).awaitAsList()
     }
 
     override fun observerValidAccountList(): Flow<List<AccountInfoEntity>> =
-        queries.allValidAccounts(mapper = mapper::fromAccount)
+        queries.allValidAccounts(mapper = ::AccountInfoEntity)
             .asFlow()
             .mapToList()
             .flowOn(queriesContext)
 
     override fun observeAllAccountList(): Flow<List<AccountInfoEntity>> =
-        queries.allAccounts(mapper = mapper::fromAccount)
+        queries.allAccounts(mapper = ::AccountInfoEntity)
             .asFlow()
             .mapToList()
             .flowOn(queriesContext)
@@ -273,11 +257,11 @@ internal class AccountsDAOImpl internal constructor(
     }
 
     override suspend fun currentAccount(): AccountInfoEntity? = withContext(queriesContext) {
-        currentAccountQueries.currentAccountInfo(mapper = mapper::fromAccount).awaitAsOneOrNull()
+        currentAccountQueries.currentAccountInfo(mapper = ::AccountInfoEntity).awaitAsOneOrNull()
     }
 
     override fun observerCurrentAccount(): Flow<AccountInfoEntity?> =
-        currentAccountQueries.currentAccountInfo(mapper = mapper::fromAccount)
+        currentAccountQueries.currentAccountInfo(mapper = ::AccountInfoEntity)
             .asFlow()
             .mapToOneOrNull()
             .flowOn(queriesContext)
@@ -331,7 +315,7 @@ internal class AccountsDAOImpl internal constructor(
     }
 
     override fun getAllValidAccountPersistentWebSocketStatus(): Flow<List<PersistentWebSocketStatusEntity>> =
-        queries.allValidAccountsPersistentWebSocketStatus(mapper = mapper::fromPersistentWebSocketStatus)
+        queries.allValidAccountsPersistentWebSocketStatus(mapper = ::PersistentWebSocketStatusEntity)
             .asFlow()
             .mapToList()
             .flowOn(queriesContext)
@@ -345,7 +329,7 @@ internal class AccountsDAOImpl internal constructor(
     }
 
     override suspend fun accountInfo(userIDEntity: UserIDEntity): AccountInfoEntity? = withContext(queriesContext) {
-        queries.accountInfo(userIDEntity, mapper = mapper::fromAccount).awaitAsOneOrNull()
+        queries.accountInfo(userIDEntity, mapper = ::AccountInfoEntity).awaitAsOneOrNull()
     }
 
     override suspend fun fullAccountInfo(userIDEntity: UserIDEntity): FullAccountEntity? = withContext(queriesContext) {

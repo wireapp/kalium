@@ -18,13 +18,9 @@
 
 package com.wire.kalium.logic.framework
 
-import com.wire.kalium.logic.data.asset.UploadedAssetId
-
 object TestAsset {
 
     fun mockedLongAssetData(): ByteArray =
         ("some VERY long long long long long long long long long long long long long long long long long long long long long long" +
                 " long long long long long long long long long long long long long long long long long asset").encodeToByteArray()
-
-    val dummyUploadedAssetId = UploadedAssetId("some-asset-id", "some-domain", "some-asset-token")
 }

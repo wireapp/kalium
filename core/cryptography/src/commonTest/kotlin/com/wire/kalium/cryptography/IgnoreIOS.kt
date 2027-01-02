@@ -19,4 +19,6 @@
 package com.wire.kalium.cryptography
 
 @Target(AnnotationTarget.CLASS, AnnotationTarget.FUNCTION)
+@OptIn(ExperimentalMultiplatform::class)
+@OptionalExpectation
 expect annotation class IgnoreIOS()

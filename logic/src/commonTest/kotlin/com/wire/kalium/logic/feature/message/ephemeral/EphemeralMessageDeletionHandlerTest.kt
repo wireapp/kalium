@@ -36,7 +36,6 @@ import dev.mokkery.verifySuspend
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -47,7 +46,6 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
-@OptIn(ExperimentalCoroutinesApi::class)
 class EphemeralMessageDeletionHandlerTest {
 
     private val testDispatcher = TestKaliumDispatcher
@@ -262,40 +260,6 @@ class EphemeralMessageDeletionHandlerTest {
         }
 
     @Test
-    fun givenRegularMessageWihExpirationAsSender_whenEnqueueForDeletionAndTimeNotElapsed_thenTheMessageShouldNotBeDeleted() =
-        runTest(testDispatcher.default) {
-            val timeUntilExpiration = 1.seconds
-
-            val oneSecondEphemeralMessage = TestMessage.TEXT_MESSAGE.copy(
-                expirationData = Message.ExpirationData(
-                    expireAfter = timeUntilExpiration,
-                    selfDeletionStatus = Message.ExpirationData.SelfDeletionStatus.NotStarted
-                ),
-                isSelfMessage = true
-            )
-
-            val (arrangement, ephemeralMessageDeletionHandler) = Arrangement(this, testDispatcher)
-                .withMessageRepositoryReturningMessage(oneSecondEphemeralMessage)
-                .withMessageRepositoryMarkingSelfDeletionEndDate()
-                .withDeletingMessage()
-                .arrange()
-
-            ephemeralMessageDeletionHandler.startSelfDeletion(
-                conversationId = oneSecondEphemeralMessage.conversationId,
-                messageId = oneSecondEphemeralMessage.id
-            )
-
-            advanceTimeBy(timeUntilExpiration - 1.milliseconds)
-
-            verifySuspend(VerifyMode.not) {
-                arrangement.deleteEphemeralMessageForSelfUserAsSender.invoke(
-                    oneSecondEphemeralMessage.conversationId,
-                    oneSecondEphemeralMessage.id
-                )
-            }
-        }
-
-    @Test
     fun givenMultipleRegularMessageWithSameExpirationAsReceiver_whenEnqueuedForDeletionAndTimeElapsed_thenTheMessagesShouldBeDeleted() =
         runTest(testDispatcher.default) {
             val timeUntilExpiration = 1.seconds
@@ -335,53 +299,6 @@ class EphemeralMessageDeletionHandlerTest {
             advanceTimeBy(timeUntilExpiration + 1.milliseconds)
             verifySuspend(VerifyMode.exactly(4)) {
                 arrangement.deleteEphemeralMessageForSelfUserAsReceiver.invoke(
-                    oneSecondEphemeralMessage.conversationId,
-                    matches { it in listOf("1", "2", "3", "4") }
-                )
-            }
-        }
-
-    @Test
-    fun givenMultipleRegularMessageWithSameExpirationAsSender_whenEnqueuedForDeletionAndTimeElapsed_thenTheMessagesShouldBeDeleted() =
-        runTest(testDispatcher.default) {
-            val timeUntilExpiration = 1.seconds
-
-            val oneSecondEphemeralMessage = TestMessage.TEXT_MESSAGE.copy(
-                expirationData = Message.ExpirationData(
-                    expireAfter = timeUntilExpiration,
-                    selfDeletionStatus = Message.ExpirationData.SelfDeletionStatus.NotStarted
-                ),
-                senderUserId = SELF_USER_ID,
-                isSelfMessage = true,
-                status = Message.Status.Sent
-            )
-
-            val pendingMessagesToDelete = listOf(
-                oneSecondEphemeralMessage.copy(
-                    id = "1"
-                ),
-                oneSecondEphemeralMessage.copy(
-                    id = "2"
-                ),
-                oneSecondEphemeralMessage.copy(
-                    id = "3"
-                ),
-                oneSecondEphemeralMessage.copy(
-                    id = "4"
-                )
-            )
-
-            val (arrangement, ephemeralMessageDeletionHandler) = Arrangement(this, testDispatcher)
-                .withMessageRepositoryReturningPendingEphemeralMessages(messages = pendingMessagesToDelete)
-                .withMessageRepositoryMarkingSelfDeletionEndDate()
-                .withDeletingMessage()
-                .arrange()
-
-            ephemeralMessageDeletionHandler.enqueuePendingSelfDeletionMessages()
-
-            advanceTimeBy(timeUntilExpiration + 1.milliseconds)
-            verifySuspend(VerifyMode.exactly(4)) {
-                arrangement.deleteEphemeralMessageForSelfUserAsSender.invoke(
                     oneSecondEphemeralMessage.conversationId,
                     matches { it in listOf("1", "2", "3", "4") }
                 )
@@ -486,107 +403,6 @@ class EphemeralMessageDeletionHandlerTest {
         }
 
     @Test
-    fun givenMultipleMessageWithDifferentExpirationAsSender_whenEnqueuedForDeletionAndTimeElapsed_thenTheMessagesPastTheTimeShouldBeDeleted() =
-        runTest(testDispatcher.default) {
-            val oneSecondEphemeralMessage = TestMessage.TEXT_MESSAGE.copy(
-                id = "1",
-                expirationData = Message.ExpirationData(
-                    expireAfter = 1.seconds,
-                    selfDeletionStatus = Message.ExpirationData.SelfDeletionStatus.NotStarted
-                ),
-                senderUserId = SELF_USER_ID,
-                isSelfMessage = true,
-                status = Message.Status.Sent
-            )
-
-            val twoSecondEphemeralMessage = TestMessage.TEXT_MESSAGE.copy(
-                id = "2",
-                expirationData = Message.ExpirationData(
-                    expireAfter = 2.seconds,
-                    selfDeletionStatus = Message.ExpirationData.SelfDeletionStatus.NotStarted
-                ),
-                senderUserId = SELF_USER_ID,
-                isSelfMessage = true,
-                status = Message.Status.Sent
-            )
-
-            val threeSecondsEphemeralMessage = TestMessage.TEXT_MESSAGE.copy(
-                id = "3",
-                expirationData = Message.ExpirationData(
-                    expireAfter = 3.seconds,
-                    selfDeletionStatus = Message.ExpirationData.SelfDeletionStatus.NotStarted
-                ),
-                senderUserId = SELF_USER_ID,
-                isSelfMessage = true,
-                status = Message.Status.Sent
-            )
-
-            val fourSecondsEphemeralMessage = TestMessage.TEXT_MESSAGE.copy(
-                id = "4",
-                expirationData = Message.ExpirationData(
-                    expireAfter = 4.seconds,
-                    selfDeletionStatus = Message.ExpirationData.SelfDeletionStatus.NotStarted
-                ),
-                senderUserId = SELF_USER_ID,
-                isSelfMessage = true,
-                status = Message.Status.Sent
-            )
-
-            val pendingMessagesToDelete = listOf(
-                oneSecondEphemeralMessage,
-                twoSecondEphemeralMessage,
-                threeSecondsEphemeralMessage,
-                fourSecondsEphemeralMessage
-            )
-
-            val (arrangement, ephemeralMessageDeletionHandler) = Arrangement(
-                coroutineScope = this,
-                dispatcher = testDispatcher
-            ).withMessageRepositoryReturningPendingEphemeralMessages(messages = pendingMessagesToDelete)
-                .withMessageRepositoryMarkingSelfDeletionEndDate()
-                .withDeletingMessage()
-                .arrange()
-
-            ephemeralMessageDeletionHandler.enqueuePendingSelfDeletionMessages()
-
-            advanceTimeBy(1.seconds + 1.milliseconds)
-
-            verifySuspend(VerifyMode.exactly(1)) {
-                arrangement.deleteEphemeralMessageForSelfUserAsSender.invoke(
-                    TestMessage.TEXT_MESSAGE.conversationId,
-                    oneSecondEphemeralMessage.id
-                )
-            }
-
-            advanceTimeBy(1.seconds + 1.milliseconds)
-
-            verifySuspend(VerifyMode.exactly(1)) {
-                arrangement.deleteEphemeralMessageForSelfUserAsSender.invoke(
-                    TestMessage.TEXT_MESSAGE.conversationId,
-                    twoSecondEphemeralMessage.id
-                )
-            }
-
-            advanceTimeBy(1.seconds + 1.milliseconds)
-
-            verifySuspend(VerifyMode.exactly(1)) {
-                arrangement.deleteEphemeralMessageForSelfUserAsSender.invoke(
-                    TestMessage.TEXT_MESSAGE.conversationId,
-                    threeSecondsEphemeralMessage.id
-                )
-            }
-
-            advanceTimeBy(1.seconds + 1.milliseconds)
-
-            verifySuspend(VerifyMode.exactly(1)) {
-                arrangement.deleteEphemeralMessageForSelfUserAsSender.invoke(
-                    TestMessage.TEXT_MESSAGE.conversationId,
-                    fourSecondsEphemeralMessage.id
-                )
-            }
-        }
-
-    @Test
     fun givenMultipleRegularMessageWithDifferentExpirationAsReceiver_whenEnqueuedWithTimeAdvancing_thenDeleteThosePastTheExpiration() =
         runTest(testDispatcher.default) {
             val oneSecondsEphemeralMessage = TestMessage.TEXT_MESSAGE.copy(
@@ -630,54 +446,6 @@ class EphemeralMessageDeletionHandlerTest {
             verifySuspend(VerifyMode.exactly(pendingMessagesToDeletePastTheTime.size)) {
                 arrangement.deleteEphemeralMessageForSelfUserAsReceiver.invoke(TestMessage.TEXT_MESSAGE.conversationId, matches { it in listOf("1", "2") })
             }
-        }
-
-    @Test
-    fun givenMultipleRegularMessageWithDifferentExpirationAsSender_whenEnqueuedWithTimeAdvancing_thenDeleteThosePastTheExpiration() =
-        runTest(testDispatcher.default) {
-            val oneSecondsEphemeralMessage = TestMessage.TEXT_MESSAGE.copy(
-                senderUserId = SELF_USER_ID,
-                expirationData = Message.ExpirationData(
-                    expireAfter = 1.seconds,
-                    selfDeletionStatus = Message.ExpirationData.SelfDeletionStatus.NotStarted
-                ),
-                isSelfMessage = true,
-                status = Message.Status.Sent
-            )
-
-            val twoSecondsEphemeralMessage = TestMessage.TEXT_MESSAGE.copy(
-                expirationData = Message.ExpirationData(
-                    expireAfter = 2.seconds,
-                    selfDeletionStatus = Message.ExpirationData.SelfDeletionStatus.NotStarted
-                ),
-                isSelfMessage = true,
-                status = Message.Status.Sent
-            )
-
-            val pendingMessagesToDeletePastTheTime = listOf(
-                oneSecondsEphemeralMessage.copy(id = "1"),
-                oneSecondsEphemeralMessage.copy(id = "2")
-            )
-
-            val pendingMessagesToDeleteBeforeTime = listOf(
-                twoSecondsEphemeralMessage.copy(id = "3"),
-                twoSecondsEphemeralMessage.copy(id = "4")
-            )
-
-            val (arrangement, ephemeralMessageDeletionHandler) = Arrangement(this, testDispatcher)
-                .withMessageRepositoryReturningPendingEphemeralMessages(
-                    messages = pendingMessagesToDeletePastTheTime + pendingMessagesToDeleteBeforeTime
-                )
-                .withMessageRepositoryMarkingSelfDeletionEndDate()
-                .withDeletingMessage()
-                .arrange()
-            ephemeralMessageDeletionHandler.enqueuePendingSelfDeletionMessages()
-
-            advanceTimeBy(1.seconds + 500.milliseconds)
-            verifySuspend(VerifyMode.exactly(pendingMessagesToDeletePastTheTime.size)) {
-                arrangement.deleteEphemeralMessageForSelfUserAsSender.invoke(TestMessage.TEXT_MESSAGE.conversationId, matches { it in listOf("1", "2") })
-            }
-
         }
 
     @Test

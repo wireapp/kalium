@@ -30,7 +30,6 @@ import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.message.decryptionFailureContent
 import com.wire.kalium.logic.data.message.MessageContent
 import com.wire.kalium.logic.data.message.getType
-import com.wire.kalium.logic.data.message.typeDescription
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.feature.message.StaleEpochVerifier
 import com.wire.kalium.common.functional.onFailure
@@ -300,7 +299,7 @@ internal class NewMessageEventHandlerImpl(
 
     private val MessageUnpackResult.messageTypeDescription
         get() = when (this) {
-            is MessageUnpackResult.ApplicationMessage -> content.messageContent.typeDescription()
+            is MessageUnpackResult.ApplicationMessage -> content.messageContent.getType()
             MessageUnpackResult.InvalidMessage -> "Invalid"
             MessageUnpackResult.HandshakeMessage -> "Handshake"
         }

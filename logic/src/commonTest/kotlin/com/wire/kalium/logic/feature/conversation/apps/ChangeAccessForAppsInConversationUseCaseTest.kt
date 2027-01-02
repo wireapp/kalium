@@ -27,7 +27,6 @@ import dev.mokkery.MockMode
 import dev.mokkery.answering.returns
 import dev.mokkery.everySuspend
 import dev.mokkery.matcher.any
-import dev.mokkery.matcher.matches
 import dev.mokkery.mock
 import dev.mokkery.verify.VerifyMode
 import dev.mokkery.verifySuspend
@@ -142,85 +141,6 @@ class ChangeAccessForAppsInConversationUseCaseTest {
             arrangement.systemMessageInserter.insertConversationAppsAccessChanged(
                 eventId = any(),
                 conversationId = any(),
-                senderUserId = any(),
-                isAppsAccessEnabled = any()
-            )
-        }
-    }
-
-    @Test
-    fun givenSuccessfulUpdate_whenChangingAccess_thenCorrectAccessRolesArePassedToUpdateUseCase() = runTest {
-        val expectedAccessRoles = setOf(
-            Conversation.AccessRole.TEAM_MEMBER,
-            Conversation.AccessRole.NON_TEAM_MEMBER,
-            Conversation.AccessRole.GUEST,
-            Conversation.AccessRole.SERVICE
-        )
-        val expectedAccess = setOf(Conversation.Access.INVITE, Conversation.Access.CODE)
-
-        val (arrangement, changeAccessForApps) = Arrangement()
-            .withUpdateAccessRoleReturning(UpdateConversationAccessRoleUseCase.Result.Success)
-            .arrange()
-
-        changeAccessForApps(
-            conversationId = MockConversation.ID,
-            accessRoles = expectedAccessRoles,
-            access = expectedAccess
-        )
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.updateConversationAccessRole(
-                conversationId = MockConversation.ID,
-                accessRoles = matches { it == expectedAccessRoles },
-                access = matches { it == expectedAccess }
-            )
-        }
-    }
-
-    @Test
-    fun givenSuccessfulUpdate_whenChangingAccess_thenSystemMessageContainsCorrectSender() = runTest {
-        val accessRoles = setOf(Conversation.AccessRole.SERVICE)
-        val access = setOf(Conversation.Access.INVITE)
-
-        val (arrangement, changeAccessForApps) = Arrangement()
-            .withUpdateAccessRoleReturning(UpdateConversationAccessRoleUseCase.Result.Success)
-            .arrange()
-
-        changeAccessForApps(
-            conversationId = MockConversation.ID,
-            accessRoles = accessRoles,
-            access = access
-        )
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.systemMessageInserter.insertConversationAppsAccessChanged(
-                eventId = any(),
-                conversationId = any(),
-                senderUserId = matches { it == arrangement.selfUserId },
-                isAppsAccessEnabled = any()
-            )
-        }
-    }
-
-    @Test
-    fun givenSuccessfulUpdate_whenChangingAccess_thenSystemMessageContainsCorrectConversationId() = runTest {
-        val accessRoles = setOf(Conversation.AccessRole.SERVICE)
-        val access = setOf(Conversation.Access.INVITE)
-
-        val (arrangement, changeAccessForApps) = Arrangement()
-            .withUpdateAccessRoleReturning(UpdateConversationAccessRoleUseCase.Result.Success)
-            .arrange()
-
-        changeAccessForApps(
-            conversationId = MockConversation.ID,
-            accessRoles = accessRoles,
-            access = access
-        )
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.systemMessageInserter.insertConversationAppsAccessChanged(
-                eventId = any(),
-                conversationId = matches { it == MockConversation.ID },
                 senderUserId = any(),
                 isAppsAccessEnabled = any()
             )

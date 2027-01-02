@@ -25,7 +25,6 @@ import com.wire.kalium.logic.feature.call.usecase.AnswerCallUseCaseTest.Companio
 import com.wire.kalium.logic.framework.TestCall
 import dev.mokkery.MockMode
 import dev.mokkery.answering.returns
-import dev.mokkery.verify.VerifyMode
 import dev.mokkery.everySuspend
 import dev.mokkery.mock
 import kotlinx.coroutines.flow.first

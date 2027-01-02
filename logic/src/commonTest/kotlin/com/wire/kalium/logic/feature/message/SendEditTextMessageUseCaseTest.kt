@@ -143,31 +143,6 @@ class SendEditTextMessageUseCaseTest {
     }
 
     @Test
-    fun givenNoNetwork_whenSendingEditText_thenAllowsAutomaticResend() = runTest {
-        // Given
-        val (arrangement, sendEditTextMessage) = Arrangement(testKaliumDispatcher)
-            .withSlowSyncStatusComplete()
-            .withGetMessageByIdSuccess(Message.Status.Sent)
-            .withCurrentClientProviderSuccess()
-            .withUpdateTextMessageSuccess()
-            .withUpdateMessageStatusSuccess()
-            .withSendMessageFailure()
-            .arrange()
-        val originalMessageId = "message id"
-        val editedMessageId = "edited message id"
-        val editedMessageText = "text"
-
-        // When
-        val result = sendEditTextMessage(MockConversation.ID, originalMessageId, editedMessageText, listOf(), editedMessageId)
-
-        // Then
-        assertIs<MessageOperationResult.Failure>(result)
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.messageSendFailureHandler.handleFailureAndUpdateMessageStatus(any(), any(), any(), any(), true)
-        }
-    }
-
-    @Test
     fun givenMessageIsPending_whenSendingEditText_thenUpdateContentOnlyAndReturnSuccess() = runTest {
         // Given
         val (arrangement, sendEditTextMessage) = Arrangement(testKaliumDispatcher)

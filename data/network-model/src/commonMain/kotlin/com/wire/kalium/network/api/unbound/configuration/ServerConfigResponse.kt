@@ -21,9 +21,6 @@ package com.wire.kalium.network.api.unbound.configuration
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-/**
- * data class representing the remote server config json
- */
 @Serializable
 data class ServerConfigResponse(
     @SerialName("endpoints") val endpoints: EndPoints,

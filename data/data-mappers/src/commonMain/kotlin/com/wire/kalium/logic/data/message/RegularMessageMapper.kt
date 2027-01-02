@@ -189,8 +189,6 @@ class RegularMessageMapper(
         // We store the unknown fields of the message in case we want to start handling them in the future
         is MessageContent.Unknown -> MessageEntityContent.Unknown(regularMessage.typeName, regularMessage.encodedData)
 
-        // We don't care about the content of these messages as they are only used to perform other actions, i.e. update the content of a
-        // previously stored message, delete the content of a previously stored message, etc... Therefore, we map their content to Unknown
         is MessageContent.Knock -> MessageEntityContent.Knock(hotKnock = regularMessage.hotKnock)
         is MessageContent.Composite -> MessageEntityContent.Composite(
             text = regularMessage.textContent?.let(this::toTextEntity),

@@ -28,66 +28,19 @@ import kotlin.concurrent.atomics.update
 
 /**
  * Controls SQLDelight query invalidations (`notifyListeners`).
- *
- * Purpose:
- * SQLDelight triggers `notifyListeners()` after most write operations,
- * which can cause excessive recompositions, Flow emissions and cache invalidations
- * when processing large batches of events.
- *
- * This controller allows temporarily *muting* invalidations and aggregating them:
- *
- * - While muted, all `notifyListeners` calls are intercepted.
- * - Query keys are accumulated and deduplicated.
- * - When the outermost mute scope finishes, all accumulated keys are flushed
- *   in a single `notifyListeners` call.
- *
- * This significantly reduces UI / Flow churn during batch processing
- * (e.g. Incremental Sync).
+ * While muted, query keys are collected without duplicates. Leaving the outermost [runMuted] notifies each key once.
+ * Used for event batches, where one notification per write would re-run every observed query.
  */
 class DbInvalidationController(
     private val enabled: Boolean,
     private val notifyKey: (String) -> Unit,
 ) {
-    /**
-     * Nesting depth of the mute scope.
-     *
-     * - `> 0` means invalidations are currently muted.
-     * - Supports re-entrant usage (nested `runMuted {}` calls).
-     * - Only when the depth returns to `0` are accumulated keys flushed.
-     */
     private val muteDepth = AtomicInt(0)
 
-    /**
-     * Total number of `notifyListeners` calls intercepted by this controller.
-     *
-     * This counts *all* invalidation attempts coming from SQLDelight,
-     * regardless of whether they were muted or passed through.
-     *
-     * Useful for understanding how "chatty" the database layer is.
-     */
     private val notifyCalls = AtomicInt(0)
 
-    /**
-     * Total number of query keys received while muted.
-     *
-     * Each call to `notifyListeners(vararg queryKeys)` may contain multiple keys.
-     * This counter reflects the *raw volume* of potential invalidations
-     * before deduplication.
-     *
-     * Example:
-     * - 300 notify calls
-     * - each touching ~5 tables
-     * -> notifyKeysTotal ≈ 1500
-     */
     private val notifyKeysTotal = AtomicInt(0)
 
-    /**
-     * Number of `notifyListeners` calls that were muted
-     * (i.e. intercepted and not forwarded immediately).
-     *
-     * High ratio of `notifyMutedCalls / notifyCalls`
-     * indicates effective batching and reduced UI churn.
-     */
     private val notifyMutedCalls = AtomicInt(0)
 
     // Accumulated keys while muted. We keep an immutable Set to update lock-free.
@@ -96,10 +49,6 @@ class DbInvalidationController(
     fun isEnabled(): Boolean = enabled
     fun isMuted(): Boolean = enabled && muteDepth.load() > 0
 
-    /**
-     * Runs [block] while invalidations are muted.
-     * Safe for nesting (re-entrant via muteDepth).
-     */
     suspend fun <T> runMuted(block: suspend () -> T): T {
         if (!enabled) return block()
 

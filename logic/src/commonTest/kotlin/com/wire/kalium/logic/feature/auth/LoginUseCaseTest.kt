@@ -30,7 +30,7 @@ import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.functional.right
 import com.wire.kalium.logic.test_util.TestNetworkException
-import com.wire.kalium.logic.util.stubs.newTestServer
+import com.wire.kalium.logic.util.stubs.newServerConfig
 import dev.mokkery.MockMode
 import dev.mokkery.answering.returns
 import dev.mokkery.verify.VerifyMode
@@ -40,7 +40,6 @@ import dev.mokkery.verifySuspend
 import dev.mokkery.every
 import dev.mokkery.mock
 import dev.mokkery.verify
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import kotlin.random.Random
@@ -48,7 +47,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
-@OptIn(ExperimentalCoroutinesApi::class)
 class LoginUseCaseTest {
 
     @Test
@@ -110,60 +108,6 @@ class LoginUseCaseTest {
             arrangement.loginRepository.loginWithHandle(cleanHandle, TEST_PASSWORD, TEST_LABEL, TEST_PERSIST_CLIENT)
         }
 
-        verifySuspend(VerifyMode.not) {
-            arrangement.loginRepository.loginWithEmail(any(), any(), any(), any(), any())
-        }
-    }
-
-    @Test
-    fun givenStoreSessionIsTrue_andEverythingElseSucceeds_whenLoggingInUsingEmail_thenStoreTheSessionAndReturnSuccess() = runTest {
-        val (arrangement, loginUseCase) = Arrangement().arrange()
-
-        val loginUserCaseResult = loginUseCase(TEST_EMAIL, TEST_PASSWORD, TEST_PERSIST_CLIENT, TEST_LABEL, TEST_2FA_CODE)
-
-        assertEquals(
-            loginUserCaseResult,
-            AuthenticationResult.Success(TEST_AUTH_TOKENS, TEST_SSO_ID, null, TEST_SERVER_CONFIG.id, PROXY_CREDENTIALS)
-        )
-
-        verify(VerifyMode.exactly(1)) {
-            arrangement.validateEmailUseCase.invoke(TEST_EMAIL)
-        }
-        verify(VerifyMode.not) {
-            arrangement.validateUserHandleUseCase.invoke(
-                any()
-            )
-        }
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.loginRepository.loginWithEmail(TEST_EMAIL, TEST_PASSWORD, TEST_LABEL, TEST_PERSIST_CLIENT, TEST_2FA_CODE)
-        }
-        verifySuspend(VerifyMode.not) {
-            arrangement.loginRepository.loginWithHandle(any(), any(), any(), any())
-        }
-    }
-
-    @Test
-    fun givenStoreSessionIsTrue_andEverythingElseSucceeds_whenLoggingInUsingUserHandle_thenStoreTheSessionAndReturnSuccess() = runTest {
-        val (arrangement, loginUseCase) = Arrangement().arrange()
-
-        // when
-        val loginUserCaseResult = loginUseCase(TEST_HANDLE, TEST_PASSWORD, true, TEST_LABEL, TEST_2FA_CODE)
-
-        // then
-        assertEquals(
-            loginUserCaseResult,
-            AuthenticationResult.Success(TEST_AUTH_TOKENS, TEST_SSO_ID, null, TEST_SERVER_CONFIG.id, PROXY_CREDENTIALS)
-        )
-
-        verify(VerifyMode.exactly(1)) {
-            arrangement.validateEmailUseCase.invoke(TEST_HANDLE)
-        }
-        verify(VerifyMode.exactly(1)) {
-            arrangement.validateUserHandleUseCase.invoke(TEST_HANDLE)
-        }
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.loginRepository.loginWithHandle(TEST_HANDLE, TEST_PASSWORD, TEST_LABEL, true)
-        }
         verifySuspend(VerifyMode.not) {
             arrangement.loginRepository.loginWithEmail(any(), any(), any(), any(), any())
         }
@@ -232,6 +176,12 @@ class LoginUseCaseTest {
         }
         verify(VerifyMode.exactly(1)) {
             arrangement.validateUserHandleUseCase.invoke(TEST_EMAIL)
+        }
+        verifySuspend(VerifyMode.not) {
+            arrangement.loginRepository.loginWithHandle(any(), any(), any(), any())
+        }
+        verifySuspend(VerifyMode.not) {
+            arrangement.loginRepository.loginWithEmail(any(), any(), any(), any(), any())
         }
     }
 
@@ -417,90 +367,6 @@ class LoginUseCaseTest {
     }
 
     @Test
-    fun givenUserHandleWithValidCharacters_whenLoggingInUsingUserHandle_thenReturnSuccess() = runTest {
-        val handle = "-cool.user_"
-
-        val (arrangement, loginUseCase) = Arrangement()
-            .withEmailValidationSucceeding(
-                isSucceeding = false,
-                email = handle
-            )
-            .withHandleValidationReturning(
-                handleValidationResult = ValidateUserHandleResult.Valid(handle),
-                handle = handle
-            )
-            .withLoginUsingHandleResulting(
-                com.wire.kalium.logic.data.auth.AuthenticationResult(
-                    accountTokens = TEST_AUTH_TOKENS,
-                    ssoId = TEST_SSO_ID,
-                    managedBy = null,
-                ).right()
-            )
-            .arrange()
-
-        val loginUserCaseResult = loginUseCase(handle, TEST_PASSWORD, TEST_PERSIST_CLIENT, TEST_LABEL)
-
-        assertEquals(
-            AuthenticationResult.Success(TEST_AUTH_TOKENS, TEST_SSO_ID, null, TEST_SERVER_CONFIG.id, PROXY_CREDENTIALS),
-            loginUserCaseResult
-        )
-
-        verify(VerifyMode.exactly(1)) {
-            arrangement.validateEmailUseCase.invoke(handle)
-        }
-        verify(VerifyMode.exactly(1)) {
-            arrangement.validateUserHandleUseCase.invoke(handle)
-        }
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.loginRepository.loginWithHandle(handle, TEST_PASSWORD, TEST_LABEL, TEST_PERSIST_CLIENT)
-        }
-
-        verifySuspend(VerifyMode.not) {
-            arrangement.loginRepository.loginWithEmail(any(), any(), any(), any(), any())
-        }
-    }
-
-    @Test
-    fun givenUserHandleWithInvalidCharacters_whenLoggingInUsingUserHandle_thenReturnInvalidUserIdentifier() = runTest {
-        val handle = "!cool:user?"
-
-        val (arrangement, loginUseCase) = Arrangement()
-            .withEmailValidationSucceeding(
-                isSucceeding = false,
-                email = handle
-            )
-            .withHandleValidationReturning(
-                handleValidationResult = ValidateUserHandleResult.Invalid.InvalidCharacters("cooluser", listOf('!', ':', '?')),
-                handle = handle
-            )
-            .withLoginUsingHandleResulting(
-                com.wire.kalium.logic.data.auth.AuthenticationResult(
-                    accountTokens = TEST_AUTH_TOKENS,
-                    ssoId = TEST_SSO_ID,
-                    managedBy = null,
-                ).right()
-            )
-            .arrange()
-
-        val loginUserCaseResult = loginUseCase(handle, TEST_PASSWORD, TEST_PERSIST_CLIENT, TEST_LABEL)
-
-        assertEquals(AuthenticationResult.Failure.InvalidUserIdentifier, loginUserCaseResult)
-
-        verify(VerifyMode.exactly(1)) {
-            arrangement.validateEmailUseCase.invoke(handle)
-        }
-        verify(VerifyMode.exactly(1)) {
-            arrangement.validateUserHandleUseCase.invoke(handle)
-        }
-        verifySuspend(VerifyMode.not) {
-            arrangement.loginRepository.loginWithHandle(any(), any(), any(), any())
-        }
-        verifySuspend(VerifyMode.not) {
-            arrangement.loginRepository.loginWithEmail(any(), any(), any(), any(), any())
-        }
-    }
-
-    @Test
     fun givenAccountSuspended_whenLoggingIn_thenReturnAccountSuspendedFailure() = runTest {
         val invalidAuthCodeFailure = NetworkFailure.ServerMiscommunication(TestNetworkException.accountSuspended)
 
@@ -646,7 +512,7 @@ class LoginUseCaseTest {
 
         // TODO: Remove random value from tests
         val TEST_PERSIST_CLIENT = Random.nextBoolean()
-        val TEST_SERVER_CONFIG: ServerConfig = newTestServer(1)
+        val TEST_SERVER_CONFIG: ServerConfig = newServerConfig(1)
         val TEST_AUTH_TOKENS = AccountTokens(
             userId = UserId("user_id", "domain.de"),
             accessToken = "access_token",

@@ -970,7 +970,6 @@ class ProtoContentMapperImpl(
                 unpackLocation(location)
             }
 
-            // Handle self-deleting Location messages when they are implemented
             is Ephemeral.Content.Image,
             null -> {
                 MessageContent.Ignored
@@ -981,8 +980,6 @@ class ProtoContentMapperImpl(
     }
 
     private fun unpackAsset(protoContent: GenericMessage.Content.Asset): MessageContent.Asset {
-        // Backend sends some preview asset messages just with img metadata and no
-        // keys or asset id,so we need to overwrite one with the other one
         return MessageContent.Asset(
             value = assetMapper.fromProtoAssetMessageToAssetContent(protoContent.value)
         )

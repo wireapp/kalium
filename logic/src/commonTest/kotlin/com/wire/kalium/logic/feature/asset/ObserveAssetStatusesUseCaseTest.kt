@@ -30,32 +30,15 @@ import dev.mokkery.answering.returns
 import dev.mokkery.everySuspend
 import dev.mokkery.matcher.any
 import dev.mokkery.mock
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
-import kotlin.test.AfterTest
-import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertTrue
 
-@OptIn(ExperimentalCoroutinesApi::class)
 class ObserveAssetStatusesUseCaseTest {
 
-    @BeforeTest
-    fun before() {
-        Dispatchers.setMain(testDispatcher.default)
-    }
-
-    @AfterTest
-    fun tearDown() {
-        Dispatchers.resetMain()
-    }
-
     @Test
-    fun givenStorageFailure_whenObservingAssetStatuses_thenEmptyMapShouldReturned() = runTest {
+    fun givenStorageFailure_whenObservingAssetStatuses_thenEmptyMapShouldReturned() = runTest(testDispatcher.default) {
         val (arrangement, observeAssetStatuses) = Arrangement()
             .withAssetStatuses(Either.Left(StorageFailure.DataNotFound))
             .arrange()
@@ -68,7 +51,7 @@ class ObserveAssetStatusesUseCaseTest {
     }
 
     @Test
-    fun givenAssetStatusList_whenObservingAssetStatuses_thenStatusesShouldBeProperlyMapped() = runTest {
+    fun givenAssetStatusList_whenObservingAssetStatuses_thenStatusesShouldBeProperlyMapped() = runTest(testDispatcher.default) {
         val (arrangement, observeAssetStatuses) = Arrangement()
             .withAssetStatuses(
                 Either.Right(

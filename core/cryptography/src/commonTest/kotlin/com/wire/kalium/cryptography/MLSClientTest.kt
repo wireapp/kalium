@@ -258,33 +258,6 @@ class MLSClientTest : BaseMLSClientTest() {
     }
 
     @Test
-    fun givenTwoClients_whenCallingAddMember_weCanProcessTheWelcomeMessage() = runTest {
-        val aliceArrangement = create(
-            ALICE1,
-            ::createMLSClient,
-        )
-
-        val bobArrangement = create(
-            BOB1,
-            ::createMLSClient,
-        )
-
-        val aliceClient = aliceArrangement.mlsClient
-        val bobClient = bobArrangement.mlsClient
-
-        val clientKeyPackageList = listOf(aliceClient.transaction { it.generateKeyPackages(1) }.first())
-
-        bobClient.transaction {
-            it.createConversation(MLS_CONVERSATION_ID, externalSenderKey)
-            it.addMember(MLS_CONVERSATION_ID, clientKeyPackageList)
-        }
-        val welcome = bobArrangement.sendCommitBundleFlow.first().welcome!!
-        val groupId = aliceClient.transaction { it.processWelcomeMessage(welcome) }
-
-        assertEquals(MLS_CONVERSATION_ID, groupId)
-    }
-
-    @Test
     fun givenThreeClients_whenCallingAddMember_weCanProcessTheHandshakeMessage() = runTest {
         val aliceArrangement = create(
             ALICE1,
@@ -528,7 +501,6 @@ class MLSClientTest : BaseMLSClientTest() {
             CryptoClientId("fb4b58152e20"),
             "Alice"
         )
-        val ALICE2 = ALICE1.copy(clientId = CryptoClientId("fb4b58152e21"))
         val BOB1 = SampleUser(
             CryptoQualifiedID("6980b74d-f358-4b1b-b7ad-557a77501e40", "wire.com"),
             CryptoClientId("ab4c8153e19"),
@@ -542,7 +514,6 @@ class MLSClientTest : BaseMLSClientTest() {
     }
 
     class Arrangement private constructor(
-        val user: SampleUser,
         val mlsClient: MLSClient,
         val sendCommitBundleFlow: MutableSharedFlow<CommitBundle>,
         val epochChangeFlow: MutableSharedFlow<Pair<MLSGroupId, ULong>>
@@ -583,7 +554,6 @@ class MLSClientTest : BaseMLSClientTest() {
                 )
 
                 return Arrangement(
-                    user,
                     mlsClient,
                     sendCommitBundleFlow,
                     epochChangeFlow

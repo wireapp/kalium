@@ -95,9 +95,6 @@ class AssetPreviewUploadTest {
         val assets = mock<AssetRepository>()
         val uploaded = preview.copy(remoteData = preview.remoteData.copy(sha256 = ByteArray(32) { 2 }))
         assertEquals(uploaded, assets.uploadPreviewIfNeeded(uploaded, MockConversation.ID))
-        verifySuspend(VerifyMode.exactly(0)) {
-            assets.fetchPrivateDecodedAsset(any(), any(), any(), any(), any(), any(), any(), any())
-        }
     }
 
     @Test

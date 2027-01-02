@@ -35,9 +35,6 @@ import kotlin.time.Instant
 object FeatureConfigResponseJson {
     private const val VERIFICATION_EXPIRATION = 1_000_000L
 
-    /**
-     * JSON Response
-     */
     private val featureConfigResponse = FeatureConfigResponse(
         FeatureConfigData.AppLock(
             AppLockConfigDTO(true, 0),

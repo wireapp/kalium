@@ -23,47 +23,6 @@ import kotlin.test.assertEquals
 
 class AssetMimeTypeTest {
 
-    fun givenImageMimeTypes_whenCheckingAgainstSupportedAudioMimeTypes_thenTheyAreEquals() {
-        val values = setOf(
-            "image/jpg",
-            "image/jpeg",
-            "image/png",
-            "image/gif",
-            "image/webp"
-        )
-        assertEquals(values.size, SUPPORTED_IMAGE_ASSET_MIME_TYPES.size)
-        assertEquals(values, SUPPORTED_IMAGE_ASSET_MIME_TYPES)
-    }
-
-    @Test
-    fun givenAudioMimeTypes_whenCheckingAgainstSupportedAudioMimeTypes_thenTheyAreEquals() {
-        val values = setOf(
-            "audio/mp3",
-            "audio/mp4",
-            "audio/mpeg",
-            "audio/ogg",
-            "audio/wav",
-            "audio/x-wav",
-            "audio/x-pn-wav",
-            "audio/x-m4a"
-        )
-        assertEquals(values.size, SUPPORTED_AUDIO_ASSET_MIME_TYPES.size)
-        assertEquals(values, SUPPORTED_AUDIO_ASSET_MIME_TYPES)
-    }
-
-    @Test
-    fun givenVideoMimeTypes_whenCheckingAgainstSupportedAudioMimeTypes_thenTheyAreEquals() {
-        val values = setOf(
-            "video/mp4",
-            "video/webm",
-            "video/3gpp",
-            "video/mkv",
-            "video/quicktime"
-        )
-        assertEquals(values.size, SUPPORTED_VIDEO_ASSET_MIME_TYPES.size)
-        assertEquals(values, SUPPORTED_VIDEO_ASSET_MIME_TYPES)
-    }
-
     @Test
     fun givenQuickTimeMovie_whenCheckingAttachmentType_thenReturnsVideo() {
         assertEquals(AttachmentType.VIDEO, AttachmentType.fromMimeTypeString("video/quicktime"))

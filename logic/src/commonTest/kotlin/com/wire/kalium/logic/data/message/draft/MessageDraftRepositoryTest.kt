@@ -87,7 +87,6 @@ class MessageDraftRepositoryTest {
     fun givenADraft_whenSavingDraftMessage_thenShouldMapItProperly() = runTest {
         // Given
         val (arrangement, messageDraftRepository) = Arrangement()
-            .withUpsertMessageDraft()
             .arrange()
 
         // When
@@ -105,7 +104,6 @@ class MessageDraftRepositoryTest {
     fun givenAConversationId_whenRemovingMessageDraft_thenShouldReturnSuccess() = runTest {
         // Given
         val (arrangement, messageDraftRepository) = Arrangement()
-            .withRemoveMessageDraftSucceeding()
             .arrange()
 
         // When
@@ -122,22 +120,10 @@ class MessageDraftRepositoryTest {
     private class Arrangement {
         val messageDraftDAO = mock<MessageDraftDAO>(mode = MockMode.autoUnit)
 
-        suspend fun withRemoveMessageDraftSucceeding() = apply {
-            everySuspend {
-                messageDraftDAO.removeMessageDraft(any())
-            }.returns(Unit)
-        }
-
         suspend fun withGetMessageDraft(result: MessageDraftEntity) = apply {
             everySuspend {
                 messageDraftDAO.getMessageDraft(any())
             } returns result
-        }
-
-        suspend fun withUpsertMessageDraft() = apply {
-            everySuspend {
-                messageDraftDAO.upsertMessageDraft(any())
-            }.returns(Unit)
         }
 
         fun arrange() = this to MessageDraftDataSource(

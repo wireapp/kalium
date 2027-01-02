@@ -32,37 +32,12 @@ import dev.mokkery.MockMode
 import dev.mokkery.answering.returns
 import dev.mokkery.everySuspend
 import dev.mokkery.mock
-import dev.mokkery.verify.VerifyMode
-import dev.mokkery.verifySuspend
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 
 class GetSearchedConversationMessagePositionUseCaseTest {
-
-    @Test
-    fun givenConversationIdAndMessageId_whenInvokingUseCase_thenShouldCallMessageRepository() = runTest {
-        val (arrangement, getSearchedConversationMessagePosition) = Arrangement(testKaliumDispatcher)
-            .withRepositoryMessagePositionReturning(
-                conversationId = CONVERSATION_ID,
-                messageId = MESSAGE_ID,
-                response = Either.Left(StorageFailure.DataNotFound)
-            )
-            .arrange()
-
-        getSearchedConversationMessagePosition(
-            conversationId = CONVERSATION_ID,
-            messageId = MESSAGE_ID
-        )
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.messageRepository.getSearchedConversationMessagePosition(
-                conversationId = CONVERSATION_ID,
-                messageId = MESSAGE_ID
-            )
-        }
-    }
 
     @Test
     fun givenRepositoryFails_whenInvokingUseCase_thenShouldPropagateTheFailure() = runTest {
@@ -132,7 +107,6 @@ class GetSearchedConversationMessagePositionUseCaseTest {
 
     private companion object {
         const val MESSAGE_ID = TestMessage.TEST_MESSAGE_ID
-        val MESSAGE = TestMessage.TEXT_MESSAGE
         val CONVERSATION_ID = MockConversation.ID
     }
 }

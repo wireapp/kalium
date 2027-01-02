@@ -30,12 +30,10 @@ import com.wire.kalium.logic.cache.SelfConversationIdProvider
 import com.wire.kalium.logic.configuration.UserConfigRepository
 import com.wire.kalium.logic.data.call.CallMetadata
 import com.wire.kalium.logic.data.call.CallRepository
-import com.wire.kalium.logic.data.call.CallStatus
 import com.wire.kalium.logic.data.call.CallType
 import com.wire.kalium.logic.data.call.VideoStateChecker
 import com.wire.kalium.logic.data.call.mapper.CallMapperImpl
 import com.wire.kalium.logic.data.conversation.ClientId
-import com.wire.kalium.logic.data.conversation.Conversation
 import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.id.CurrentClientIdProvider
 import com.wire.kalium.logic.data.id.FederatedIdMapper
@@ -66,7 +64,6 @@ import dev.mokkery.mock
 import dev.mokkery.verify
 import dev.mokkery.verify.VerifyMode
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -77,7 +74,6 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 
-@OptIn(ExperimentalCoroutinesApi::class)
 internal class CallManagerTest {
     private lateinit var testDispatcher: TestDispatcher
 
@@ -150,7 +146,7 @@ internal class CallManagerTest {
     fun givenMeetingCallManager_whenStartingCallForMeeting_then_wcall_start_IsCalledWithMeetingFlag() = runTest {
         val (arrangement, callManager) = Arrangement(testDispatcher.testKaliumDispatcher())
             .withCreateCallReturning()
-            .withCallMetadataReturning(CALL_CONV_ID, CALL_METADATA)
+            .withCallMetadataReturning(CALL_CONV_ID, TestCall.oneOnOneCallMetadata())
             .onWcallStartReturning(0)
             .arrange()
 
@@ -177,15 +173,7 @@ internal class CallManagerTest {
     @Test
     @Suppress("FunctionNaming") // native function has that name
     fun givenCallManager_whenSettingCallQualityInterval_then_wcall_set_network_quality_handler_IsCalled() = runTest {
-        val (arrangement, callManager) = Arrangement(testDispatcher.testKaliumDispatcher())
-            .onCurrentClientIdReturning(CLIENT_ID.right())
-            .onParseToFederatedIdReturning(USER_ID, USER_ID.toString())
-            .onParseToFederatedIdReturning(CALL_CONV_ID, CALL_CONV_ID.toString())
-            .onWcallCreateReturning(BASE_HANDLE)
-            .onWcallRecvMsgReturning(0)
-            .onGetCallConversationTypeReturning(ConversationTypeCalling.Conference)
-            .withFetchServerTimeReturning()
-            .arrange()
+        val (arrangement, callManager) = Arrangement(testDispatcher.testKaliumDispatcher()).arrange()
         callManager.waitUntilInitialized()
 
         // initially the default interval should be set when the call manager is created, so we verify that first
@@ -216,7 +204,6 @@ internal class CallManagerTest {
         val clients = "clients"
         val (arrangement, callManager) = Arrangement(testDispatcher.testKaliumDispatcher())
             .onParseToFederatedIdReturning(call, call.toString())
-            .withCallMetadataReturning(call, CALL_METADATA)
             .arrange()
 
         callManager.updateConversationClients(call, clients)
@@ -343,19 +330,6 @@ internal class CallManagerTest {
             status = Message.Status.Sent,
             isSelfMessage = false,
             expirationData = null
-        )
-        private val CALL_METADATA = CallMetadata(
-            callerId = TestCall.CALLER_ID,
-            isMuted = false,
-            isCameraOn = false,
-            isCbrEnabled = false,
-            conversationName = null,
-            conversationType = Conversation.Type.OneOnOne,
-            callerName = null,
-            callerTeamName = null,
-            establishedTime = null,
-            callStatus = CallStatus.INCOMING,
-            protocol = Conversation.ProtocolInfo.Proteus
         )
     }
 }

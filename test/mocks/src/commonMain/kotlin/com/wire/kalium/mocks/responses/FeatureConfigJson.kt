@@ -42,7 +42,6 @@ import com.wire.kalium.network.api.authenticated.featureConfigs.FeatureFlagStatu
 import com.wire.kalium.network.api.authenticated.featureConfigs.MLSConfigDTO
 import com.wire.kalium.network.api.authenticated.featureConfigs.MLSMigrationConfigDTO
 import com.wire.kalium.network.api.authenticated.featureConfigs.SelfDeletingMessagesConfigDTO
-import com.wire.kalium.network.api.model.GenericAPIErrorResponse
 import com.wire.kalium.network.api.model.SupportedProtocolDTO
 import kotlin.time.Instant
 
@@ -172,25 +171,4 @@ object FeatureConfigJson {
         ),
         featureConfigResponseSerializer
     )
-
-    private val invalidJsonProvider = { serializable: GenericAPIErrorResponse ->
-        """
-        |{
-        |   "code": "${serializable.code}",
-        |   "message": "${serializable.message}",
-        |   "label": "${serializable.label}"
-        |}
-        """.trimMargin()
-    }
-
-    val insufficientPermissionsErrorResponse = ValidJsonProvider(
-        serializableData = GenericAPIErrorResponse(code = 403, message = "Insufficient permissions", label = "operation-denied"),
-        jsonProvider = invalidJsonProvider
-    )
-
-    val teamNotFoundErrorResponse = ValidJsonProvider(
-        serializableData = GenericAPIErrorResponse(code = 404, "Team not found", "no-team"),
-        jsonProvider = invalidJsonProvider
-    )
-
 }

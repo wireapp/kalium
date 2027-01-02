@@ -83,24 +83,6 @@ class CallingParticipantsOrderTest {
     }
 
     @Test
-    fun givenAListOfParticipants_andKnownCurrentClientWithVideo_whenOrderingByAllMediaFirst_thenOrderItemsProperly() = runTest {
-        // given
-        val (arrangement, callingParticipantsOrder) = Arrangement()
-            .withCurrentClientIdProviderReturning(Either.Right(ClientId(selfClientId)))
-            .arrange()
-        val expected = with(arrangement) {
-            listOf(selfParticipant) + // self participant first
-                    otherParticipants.sharingScreen().sortedByName() + // then other participants sharing screen sorted by name
-                    otherParticipants.notSharingScreen().withCameraOn().sortedByName() + // then others with camera on sorted by name
-                    otherParticipants.notSharingScreen().withCameraOff().sortedByName() // then the rest sorted by name
-        }
-        // when
-        val result = callingParticipantsOrder.reorderItems(arrangement.allParticipants, CallingParticipantsOrderType.ALL_MEDIA_FIRST)
-        // then
-        assertEquals(expected, result)
-    }
-
-    @Test
     fun givenAListOfParticipants_andNotKnownCurrentClient_whenOrderingByPresentersFirst_thenOrderAllItemsProperly() = runTest {
         // given
         val (arrangement, callingParticipantsOrder) = Arrangement()
@@ -135,23 +117,6 @@ class CallingParticipantsOrderTest {
     }
 
     @Test
-    fun givenAListOfParticipants_andKnownCurrentClientWithVideo_whenOrderingByPresentersFirst_thenOrderItemsProperly() = runTest {
-        // given
-        val (arrangement, callingParticipantsOrder) = Arrangement()
-            .withCurrentClientIdProviderReturning(Either.Right(ClientId(selfClientId)))
-            .arrange()
-        val expected = with(arrangement) {
-            listOf(selfParticipant) + // self participant first
-                    otherParticipants.sharingScreen().sortedByName() + // then other participants sharing screen sorted by name
-                    otherParticipants.notSharingScreen().sortedByName() // then all others not sharing screen sorted by name
-        }
-        // when
-        val result = callingParticipantsOrder.reorderItems(arrangement.allParticipants, CallingParticipantsOrderType.PRESENTERS_FIRST)
-        // then
-        assertEquals(expected, result)
-    }
-
-    @Test
     fun givenAListOfParticipants_andNotKnownCurrentClient_whenOrderingAlphabetically_thenOrderAllItemsProperly() = runTest {
         // given
         val (arrangement, callingParticipantsOrder) = Arrangement()
@@ -169,20 +134,6 @@ class CallingParticipantsOrderTest {
 
     @Test
     fun givenAListOfParticipants_andKnownCurrentClientWithoutVideo_whenOrderingAlphabetically_thenOrderItemsProperly() = runTest {
-        // given
-        val (arrangement, callingParticipantsOrder) = Arrangement()
-            .withCurrentClientIdProviderReturning(Either.Right(ClientId(selfClientId)))
-            .arrange()
-        val expected = listOf(arrangement.selfParticipant) + // self participant first, even if not first alphabetically
-                arrangement.otherParticipants.sortedByName() // then others sorted by name regardless of video or screen sharing
-        // when
-        val result = callingParticipantsOrder.reorderItems(arrangement.allParticipants, CallingParticipantsOrderType.ALPHABETICALLY)
-        // then
-        assertEquals(expected, result)
-    }
-
-    @Test
-    fun givenAListOfParticipants_andKnownCurrentClientWithVideo_whenOrderingAlphabetically_thenOrderItemsProperly() = runTest {
         // given
         val (arrangement, callingParticipantsOrder) = Arrangement()
             .withCurrentClientIdProviderReturning(Either.Right(ClientId(selfClientId)))

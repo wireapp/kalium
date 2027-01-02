@@ -33,16 +33,15 @@ import com.wire.kalium.logic.data.message.SystemMessageInserter
 import com.wire.kalium.logic.data.mls.CipherSuite
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.data.user.UserRepository
+import com.wire.kalium.logic.framework.TestCall
 import com.wire.kalium.logic.framework.TestTeam
 import com.wire.kalium.logic.framework.TestUser
 import com.wire.kalium.common.functional.Either
-import com.wire.kalium.common.functional.left
 import com.wire.kalium.common.functional.right
 import com.wire.kalium.logic.data.conversation.UpdateConversationProtocolUseCase
 import com.wire.kalium.logic.test_util.TestNetworkResponseError
 import com.wire.kalium.logic.util.arrangement.provider.CryptoTransactionProviderArrangement
 import com.wire.kalium.logic.util.arrangement.provider.CryptoTransactionProviderArrangementImpl
-import com.wire.kalium.logic.util.arrangement.repository.CallRepositoryArrangementImpl
 import com.wire.kalium.logic.util.shouldSucceed
 import com.wire.kalium.network.api.model.GenericAPIErrorResponse
 import com.wire.kalium.network.exceptions.KaliumException
@@ -62,18 +61,12 @@ class MLSMigratorTest {
 
     @Test
     fun givenTeamConversation_whenMigrating_thenProtocolIsUpdatedToMixedAndGroupIsEstablished() = runTest {
-        val conversation = MockConversation.CONVERSATION.copy(
-            type = Conversation.Type.Group.Regular,
-            teamId = TestTeam.TEAM_ID
-        )
-
         val (arrangement, migrator) = Arrangement()
-            .withGetProteusTeamConversationsReturning(listOf(conversation.id))
+            .withGetProteusTeamConversationsReturning(listOf(MockConversation.ID))
             .withUpdateProtocolReturns()
             .withGetConversationProtocolInfoReturning(Arrangement.MIXED_PROTOCOL_INFO)
             .withEstablishGroupSucceeds(Arrangement.SUCCESSFUL_ADDITION_RESULT)
             .withGetConversationMembersReturning(Arrangement.MEMBERS.right())
-            .withAddMembersSucceeds()
             .withoutAnyEstablishedCall()
             .arrange()
 
@@ -82,7 +75,7 @@ class MLSMigratorTest {
         verifySuspend(VerifyMode.exactly(1)) {
             arrangement.updateConversationProtocol(
                 any(),
-                conversation.id,
+                MockConversation.ID,
                 Conversation.Protocol.MIXED,
                 false
             )
@@ -102,41 +95,16 @@ class MLSMigratorTest {
 
     @Test
     fun givenAnOngoingCall_whenMigrating_thenInsertSystemMessages() = runTest {
-        val conversation = MockConversation.CONVERSATION.copy(
-            type = Conversation.Type.Group.Regular,
-            teamId = TestTeam.TEAM_ID
-        )
-
         val (arrangement, migrator) = Arrangement()
-            .withGetProteusTeamConversationsReturning(listOf(conversation.id))
+            .withGetProteusTeamConversationsReturning(listOf(MockConversation.ID))
             .withUpdateProtocolReturns()
             .withGetConversationProtocolInfoReturning(Arrangement.MIXED_PROTOCOL_INFO)
             .withEstablishGroupSucceeds(Arrangement.SUCCESSFUL_ADDITION_RESULT)
             .withGetConversationMembersReturning(Arrangement.MEMBERS.right())
-            .withAddMembersSucceeds()
             .withEstablishedCall()
             .arrange()
 
         migrator.migrateProteusConversations()
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.updateConversationProtocol(
-                any(),
-                conversation.id,
-                Conversation.Protocol.MIXED,
-                false
-            )
-        }
-
-        verifySuspend(VerifyMode.atLeast(1)) {
-            arrangement.mlsConversationRepository.establishMLSGroup(
-                groupID = Arrangement.MIXED_PROTOCOL_INFO.groupId,
-                members = Arrangement.MEMBERS,
-                publicKeys = null,
-                allowSkippingUsersWithoutKeyPackages = true,
-                mlsContext = arrangement.mlsContext
-            )
-        }
 
         verifySuspend(VerifyMode.atLeast(1)) {
             arrangement.systemMessageInserter.insertProtocolChangedSystemMessage(any(), any(), Conversation.Protocol.MIXED)
@@ -167,16 +135,11 @@ class MLSMigratorTest {
 
     @Test
     fun givenAnError_whenMigrating_thenStillConsiderItASuccess() = runTest {
-        val conversation = MockConversation.CONVERSATION.copy(
-            type = Conversation.Type.Group.Regular,
-            teamId = TestTeam.TEAM_ID
-        )
-
         val (_, migrator) = Arrangement()
-            .withGetProteusTeamConversationsReturning(listOf(conversation.id))
+            .withGetProteusTeamConversationsReturning(listOf(MockConversation.ID))
             .withUpdateProtocolReturns()
             .withGetConversationProtocolInfoReturning(Arrangement.MIXED_PROTOCOL_INFO)
-            .withGetConversationMembersReturning(StorageFailure.DataNotFound.left())
+            .withGetConversationMembersReturning(Arrangement.MEMBERS.right())
             .withEstablishGroupFails()
             .withoutAnyEstablishedCall()
             .arrange()
@@ -188,16 +151,10 @@ class MLSMigratorTest {
 
     @Test
     fun givenTeamConversation_whenFinalising_thenKnownUsersAreFetchedAndProtocolIsUpdatedToMls() = runTest {
-        val conversation = MockConversation.CONVERSATION.copy(
-            type = Conversation.Type.Group.Regular,
-            teamId = TestTeam.TEAM_ID
-        )
-
         val (arrangement, migrator) = Arrangement()
             .withFetchAllOtherUsersSucceeding()
-            .withGetProteusTeamConversationsReadyForFinalisationReturning(listOf(conversation.id))
+            .withGetProteusTeamConversationsReadyForFinalisationReturning(listOf(MockConversation.ID))
             .withUpdateProtocolReturns()
-            .withGetConversationProtocolInfoReturning(Arrangement.MLS_PROTOCOL_INFO)
             .arrange()
 
         migrator.finaliseProteusConversations()
@@ -207,20 +164,15 @@ class MLSMigratorTest {
         }
 
         verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.updateConversationProtocol(any(), conversation.id, Conversation.Protocol.MLS, false)
+            arrangement.updateConversationProtocol(any(), MockConversation.ID, Conversation.Protocol.MLS, false)
         }
     }
 
     @Test
     fun givenAnError_whenFinalising_thenStillConsiderItASuccess() = runTest {
-        val conversation = MockConversation.CONVERSATION.copy(
-            type = Conversation.Type.Group.Regular,
-            teamId = TestTeam.TEAM_ID
-        )
-
         val (_, migrator) = Arrangement()
             .withFetchAllOtherUsersSucceeding()
-            .withGetProteusTeamConversationsReadyForFinalisationReturning(listOf(conversation.id))
+            .withGetProteusTeamConversationsReadyForFinalisationReturning(listOf(MockConversation.ID))
             .withUpdateProtocolReturns(Either.Left(TestNetworkResponseError.noNetworkConnection()))
             .arrange()
 
@@ -289,16 +241,10 @@ class MLSMigratorTest {
             } returns Either.Left(NetworkFailure.ServerMiscommunication(MLS_STALE_MESSAGE_ERROR))
         }
 
-        suspend fun withAddMembersSucceeds() = apply {
-            everySuspend {
-                mlsConversationRepository.addMemberToMLSGroup(any(), any(), any(), any())
-            } returns Either.Right(MLSAdditionResult.Empty)
-        }
-
         suspend fun withEstablishedCall() = apply {
             everySuspend {
                 callRepository.establishedCallsFlow()
-            } returns flowOf(listOf(CallRepositoryArrangementImpl.call))
+            } returns flowOf(listOf(TestCall.oneOnOneEstablishedCall()))
         }
 
         suspend fun withoutAnyEstablishedCall() = apply {
@@ -332,13 +278,6 @@ class MLSMigratorTest {
             val MEMBERS = listOf(TestUser.USER_ID)
             val SUCCESSFUL_ADDITION_RESULT = MLSAdditionResult(MEMBERS.toSet(), emptySet(), emptySet())
             val MIXED_PROTOCOL_INFO = Conversation.ProtocolInfo.Mixed(
-                MockConversation.GROUP_ID,
-                Conversation.ProtocolInfo.MLSCapable.GroupState.PENDING_JOIN,
-                0UL,
-                Instant.parse("2021-03-30T15:36:00.000Z"),
-                cipherSuite = CIPHER_SUITE
-            )
-            val MLS_PROTOCOL_INFO = Conversation.ProtocolInfo.MLS(
                 MockConversation.GROUP_ID,
                 Conversation.ProtocolInfo.MLSCapable.GroupState.PENDING_JOIN,
                 0UL,

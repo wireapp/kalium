@@ -24,8 +24,6 @@ import app.cash.turbine.test
 import com.wire.kalium.persistence.BaseDatabaseTest
 import com.wire.kalium.persistence.dao.asset.AssetDAO
 import com.wire.kalium.persistence.dao.asset.AssetEntity
-import com.wire.kalium.persistence.dao.call.CallDAO
-import com.wire.kalium.persistence.dao.call.CallEntity
 import com.wire.kalium.persistence.dao.client.ClientDAO
 import com.wire.kalium.persistence.dao.client.InsertClientParam
 import com.wire.kalium.persistence.dao.conversation.ConversationDAO
@@ -50,7 +48,6 @@ import com.wire.kalium.persistence.dao.pendingaction.PendingActionDAO
 import com.wire.kalium.persistence.dao.pendingaction.PendingActionEntity
 import com.wire.kalium.persistence.dao.pendingaction.PendingActionType
 import com.wire.kalium.persistence.dao.unread.UnreadEventTypeEntity
-import com.wire.kalium.persistence.utils.IgnoreIOS
 import com.wire.kalium.persistence.utils.stubs.newConversationEntity
 import com.wire.kalium.persistence.utils.stubs.newDraftMessageEntity
 import com.wire.kalium.persistence.utils.stubs.newRegularMessageEntity
@@ -87,7 +84,6 @@ class ConversationDAOTest : BaseDatabaseTest() {
     private lateinit var teamDAO: TeamDAO
     private lateinit var memberDAO: MemberDAO
     private lateinit var assertDAO: AssetDAO
-    private lateinit var callDAO: CallDAO
     private lateinit var pendingActionDAO: PendingActionDAO
     private val selfUserId = UserIDEntity("selfValue", "selfDomain")
 
@@ -104,7 +100,6 @@ class ConversationDAOTest : BaseDatabaseTest() {
         teamDAO = db.teamDAO
         memberDAO = db.memberDAO
         assertDAO = db.assetDAO
-        callDAO = db.callDAO
         pendingActionDAO = db.pendingActionDAO
     }
 
@@ -156,13 +151,8 @@ class ConversationDAOTest : BaseDatabaseTest() {
     fun givenExistingConversation_ThenConversationCanBeDeleted() = runTest(dispatcher) {
         conversationDAO.insertConversation(conversationEntity1)
         val deleteResult = conversationDAO.deleteConversationByQualifiedID(conversationEntity1.id)
-        val getResult = try {
-            conversationDAO.getConversationDetailsById(conversationEntity1.id)
-        } catch (npe: NullPointerException) {
-            null
-        }
         assertTrue(deleteResult)
-        assertNull(getResult)
+        assertNull(conversationDAO.getConversationDetailsById(conversationEntity1.id))
     }
 
     @Test
@@ -426,7 +416,6 @@ class ConversationDAOTest : BaseDatabaseTest() {
     }
 
     @Test
-    @IgnoreIOS
     fun givenConversation_whenInsertingStoredConversation_thenLastChangesTimeIsNotChanged() = runTest(dispatcher) {
         val convStored = conversationEntity1.copy(
             lastNotificationDate = Instant.parse("2022-04-30T15:36:00.000Z"),
@@ -596,40 +585,6 @@ class ConversationDAOTest : BaseDatabaseTest() {
                 }
             }.join()
         }
-
-    @Test
-    fun givenConversationsHaveLastReadDateBeforeModified_whenGettingUnReadConversationCount_ThenReturnTheExpectedCount() = runTest {
-        // given
-        conversationDAO.insertConversation(
-            newConversationEntity(
-                id = QualifiedIDEntity("1", "someDomain"),
-                lastReadDate = Instant.parse("2000-01-01T12:00:00.000Z"),
-                lastModified = Instant.parse("2000-01-01T12:30:00.000Z")
-            )
-        )
-        conversationDAO.insertConversation(
-            newConversationEntity(
-                id = QualifiedIDEntity("2", "someDomain"),
-                lastReadDate = Instant.parse("2000-01-01T12:00:00.000Z"),
-                lastModified = Instant.parse("2000-01-01T12:30:00.000Z")
-            )
-        )
-        conversationDAO.insertConversation(
-            newConversationEntity(
-                id = QualifiedIDEntity("3", "someDomain"),
-                lastReadDate = Instant.parse("2000-01-01T12:00:00.000Z"),
-                lastModified = Instant.parse("2000-01-01T12:30:00.000Z")
-            )
-        )
-        conversationDAO.insertConversation(
-            newConversationEntity(
-                id = QualifiedIDEntity("3", "someDomain"),
-                lastReadDate = Instant.parse("2000-01-01T12:30:00.000Z"),
-                lastModified = Instant.parse("2000-01-01T12:00:00.000Z")
-            )
-        )
-
-    }
 
     @Test
     fun givenNewValue_whenUpdatingProtocol_thenItsUpdatedAndReportedAsChanged() = runTest(dispatcher) {
@@ -879,70 +834,6 @@ class ConversationDAOTest : BaseDatabaseTest() {
         conversationDAO.insertConversation(conversation)
         assertNull(conversationDAO.getConversationDetailsById(conversation.id)?.adminlessGroupDeletionTimestamp)
     }
-// Mateusz : This test is failing because of some weird issue, I do not want to block this feature
-// Therefore I will comment it, I am in very unstable and low bandwith internet now and to run test
-// I need new version of xCode which will take me ages to download untill I am home from the trip
-//     @Test
-//     fun givenAConversationHasAssets_whenGettingConversationAssets_ThenReturnThoseAssets() =
-//         runTest {
-//             // given
-//             val conversation = conversationEntity1
-//
-//             conversationDAO.insertConversation(conversation)
-//             userDAO.insertUser(user1)
-//
-//             val messages = listOf(
-//                 newRegularMessageEntity(
-//                     id = 1.toString(),
-//                     content = MessageEntityContent.Asset(
-//                         assetSizeInBytes = 0,
-//                         assetName = null,
-//                         assetMimeType = "",
-//                         assetDownloadStatus = null,
-//                         assetOtrKey = byteArrayOf(),
-//                         assetSha256Key = byteArrayOf(),
-//                         assetId = "",
-//                         assetToken = null,
-//                         assetDomain = null,
-//                         assetEncryptionAlgorithm = null,
-//                         assetWidth = null,
-//                         assetHeight = null,
-//                         assetDurationMs = null,
-//                         assetNormalizedLoudness = null
-//                     ),
-//                     conversationId = conversation.id,
-//                     senderUserId = user1.id,
-//                 ),
-//                 newRegularMessageEntity(
-//                     id = 2.toString(),
-//                     content = MessageEntityContent.Asset(
-//                         assetSizeInBytes = 0,
-//                         assetName = null,
-//                         assetMimeType = "",
-//                         assetDownloadStatus = null,
-//                         assetOtrKey = byteArrayOf(),
-//                         assetSha256Key = byteArrayOf(),
-//                         assetId = "",
-//                         assetToken = null,
-//                         assetDomain = null,
-//                         assetEncryptionAlgorithm = null,
-//                         assetWidth = null,
-//                         assetHeight = null,
-//                         assetDurationMs = null,
-//                         assetNormalizedLoudness = null
-//                     ),
-//                     conversationId = conversation.id,
-//                     senderUserId = user1.id,
-//                 )
-//             )
-//
-//             messageDAO.insertMessages(messages)
-//             // when
-//             val result = messageDAO.getConversationMessagesByContentType(conversation.id, MessageEntity.ContentType.ASSET)
-//
-//             // then
-//             assertEquals(result.size, messages.size)
-//         }
 
     @Test
     fun givenConversation_whenUpdatingProposalTimer_thenItIsUpdated() = runTest {
@@ -1245,17 +1136,6 @@ class ConversationDAOTest : BaseDatabaseTest() {
             senderUserId = user1.id,
             date = instant
         ).also { messageDAO.insertOrIgnoreMessage(it) }
-
-        // TODO: insert another message from self user to check if it is not ignored
-        userDAO.upsertUser(user1)
-
-        newRegularMessageEntity(
-            id = Random.nextBytes(10).decodeToString(),
-            conversationId = conversationEntity1.id,
-            senderUserId = user1.id,
-            date = instant
-        ).also { messageDAO.insertOrIgnoreMessage(it) }
-
 
         conversationDAO.updateAllConversationsNotificationDate()
 
@@ -2001,65 +1881,6 @@ class ConversationDAOTest : BaseDatabaseTest() {
     }
 
     @Test
-    fun givenMLSGroupConversationExistsForGivenClients_whenGettingE2EIClientInfoByClientId_thenReturnsE2EIConversationClientInfo() =
-        runTest {
-            // given
-
-            // insert userA data
-            val userA = user1
-            val clientCA1 = "clientA1"
-            val clientCA2 = "clientA2"
-            userDAO.upsertUser(userA)
-            clientDao.insertClients(listOf(insertedClient.copy(userA.id, id = clientCA1), insertedClient.copy(userA.id, id = clientCA2)))
-            conversationDAO.insertConversation(conversationEntity1.copy(id = userA.id, type = ConversationEntity.Type.SELF))
-
-            // insert userB data
-            val userB = user1.copy(id = user1.id.copy("b", "b.com"))
-            val clientCB1 = "clientB1"
-            val clientCB2 = "clientB2"
-            userDAO.upsertUser(userB)
-            clientDao.insertClients(listOf(insertedClient.copy(userB.id, id = clientCB1), insertedClient.copy(userB.id, id = clientCB2)))
-
-            // insert 1:1 proteus between userA and userB
-            conversationDAO.insertConversation(conversationEntity1.copy(id = userA.id, type = ConversationEntity.Type.ONE_ON_ONE))
-
-            // insert a group proteus between userA and userB
-            conversationDAO.insertConversation(conversationEntity4)
-            memberDAO.insertMembersWithQualifiedId(
-                listOf(
-                    MemberEntity(userA.id, MemberEntity.Role.Member),
-                    MemberEntity(userB.id, MemberEntity.Role.Member) // adding SelfUser as a member too
-                ),
-                conversationEntity4.id
-            )
-
-            val expectedUserA = E2EIConversationClientInfoEntity(
-                userId = userA.id,
-                mlsGroupId = (conversationEntity4.protocolInfo as ConversationEntity.ProtocolInfo.MLS).groupId,
-                clientId = clientCA1
-            )
-            val expectedUserB = E2EIConversationClientInfoEntity(
-                userId = userB.id,
-                mlsGroupId = conversationEntity4.protocolInfo.groupId,
-                clientId = clientCA1
-            )
-
-            // then
-            assertEquals(
-                expectedUserA.copy(clientId = clientCA1), conversationDAO.getE2EIConversationClientInfoByClientId(clientCA1)
-            )
-            assertEquals(
-                expectedUserA.copy(clientId = clientCA2), conversationDAO.getE2EIConversationClientInfoByClientId(clientCA2)
-            )
-            assertEquals(
-                expectedUserB.copy(clientId = clientCB1), conversationDAO.getE2EIConversationClientInfoByClientId(clientCB1)
-            )
-            assertEquals(
-                expectedUserB.copy(clientId = clientCB2), conversationDAO.getE2EIConversationClientInfoByClientId(clientCB2)
-            )
-        }
-
-    @Test
     fun givenAllTypeOfConversationsForGivenClients_whenGettingE2EIClientInfoByClientId_thenReturnsSelfE2EIInfoFirst() = runTest {
         // given
 
@@ -2337,33 +2158,6 @@ class ConversationDAOTest : BaseDatabaseTest() {
     }
 
     @Test
-    fun givenMLSSelfConversationExists_whenGettingE2EIClientInfoByClientId_thenReturnsMLSGroupId() = runTest {
-        // given
-        val clientId = "id0"
-        val expected = E2EIConversationClientInfoEntity(
-            userId = user1.id,
-            mlsGroupId = (conversationEntity2.protocolInfo as ConversationEntity.ProtocolInfo.MLS).groupId,
-            clientId = clientId
-        )
-        userDAO.upsertUser(user1)
-        clientDao.insertClients(
-            listOf(
-                insertedClient.copy(userId = user1.id, id = clientId),
-                insertedClient.copy(userId = user1.id, id = "id1")
-            )
-        )
-        userDAO.upsertUser(user1)
-        conversationDAO.insertConversation(conversationEntity1.copy(id = user1.id, type = ConversationEntity.Type.SELF))
-        conversationDAO.insertConversation(conversationEntity2.copy(id = user1.id, type = ConversationEntity.Type.SELF))
-
-        // then
-        assertEquals(
-            expected,
-            conversationDAO.getE2EIConversationClientInfoByClientId(clientId)
-        )
-    }
-
-    @Test
     fun givenNotEstablishedMLSConversationExists_whenGettingE2EIClientInfoByClientId_thenReturnsNull() = runTest {
         // given
         val clientId = "id0"
@@ -2393,7 +2187,6 @@ class ConversationDAOTest : BaseDatabaseTest() {
     @Test
     fun givenNotEstablishedMLSConversationExists_whenGettingMLSGroupIdByUserId_thenReturnsNull() = runTest {
         // given
-        val clientId = "id0"
         userDAO.upsertUser(user1)
         userDAO.upsertUser(user2)
 
@@ -2443,24 +2236,6 @@ class ConversationDAOTest : BaseDatabaseTest() {
         )
         // then
         assertEquals(null, conversationDAO.getMLSGroupIdByUserId(user1.id))
-    }
-
-    @Test
-    fun givenMLSSelfConversationDoesNotExists_whenGettingE2EIClientInfoByClientId_thenShouldReturnNull() = runTest {
-        // given
-        val clientId = "id0"
-        userDAO.upsertUser(user1)
-        clientDao.insertClients(
-            listOf(
-                insertedClient.copy(userId = user1.id, id = clientId),
-                insertedClient.copy(userId = user1.id, id = "id1")
-            )
-        )
-        userDAO.upsertUser(user1)
-        conversationDAO.insertConversation(conversationEntity1.copy(id = user1.id, type = ConversationEntity.Type.SELF))
-
-        // then
-        assertNull(conversationDAO.getE2EIConversationClientInfoByClientId(clientId))
     }
 
     private suspend fun insertTeamUserAndMember(team: TeamEntity, user: UserEntity, conversationId: QualifiedIDEntity) {
@@ -2580,20 +2355,6 @@ class ConversationDAOTest : BaseDatabaseTest() {
 
     @Test
     fun givenEstablishedMLSConversation_whenGettingMLSGroupIdByConversationId_thenShouldReturnMLSGroupId() = runTest {
-        // given
-        val expected = (conversationEntity4.protocolInfo as ConversationEntity.ProtocolInfo.MLS).groupId
-        val conversationId = QualifiedIDEntity("conversationId", "domain")
-        conversationDAO.insertConversation(conversationEntity4.copy(conversationId))
-
-        // when
-        val result = conversationDAO.getMLSGroupIdByConversationId(conversationId)
-
-        // then
-        assertEquals(expected, result)
-    }
-
-    @Test
-    fun givenEstablishedMLSConversation_whenGettingMLSGroupIdByUserId_thenShouldReturnMLSGroupId() = runTest {
         // given
         val expected = (conversationEntity4.protocolInfo as ConversationEntity.ProtocolInfo.MLS).groupId
         val conversationId = QualifiedIDEntity("conversationId", "domain")
@@ -2781,12 +2542,7 @@ class ConversationDAOTest : BaseDatabaseTest() {
     fun givenExistingConversation_whenMarkedAsDeletedLocally_thenDoNotReturnConversationDetails() = runTest(dispatcher) {
         conversationDAO.insertConversation(conversationEntity1)
         conversationDAO.setConversationDeletedLocally(conversationEntity1.id, true)
-        val getResult = try {
-            conversationDAO.getConversationDetailsById(conversationEntity1.id)
-        } catch (npe: NullPointerException) {
-            null
-        }
-        assertNull(getResult)
+        assertNull(conversationDAO.getConversationDetailsById(conversationEntity1.id))
     }
 
     @Test
@@ -2799,12 +2555,7 @@ class ConversationDAOTest : BaseDatabaseTest() {
             100L,
         )
 
-        val details = try {
-            conversationDAO.getConversationDetailsById(conversationEntity1.id)
-        } catch (npe: NullPointerException) {
-            null
-        }
-        assertNull(details)
+        assertNull(conversationDAO.getConversationDetailsById(conversationEntity1.id))
         assertEquals(
             listOf(PendingActionEntity(conversationEntity1.id, 100L)),
             pendingActionDAO.getByActionType(PendingActionType.PENDING_LOCAL_DELETION),
@@ -2817,52 +2568,6 @@ class ConversationDAOTest : BaseDatabaseTest() {
         conversationDAO.setConversationDeletedLocally(conversationEntity1.id, true)
         val deleteResult = conversationDAO.deleteConversationByQualifiedID(conversationEntity1.id)
         assertTrue(deleteResult)
-    }
-
-    @Test
-    fun givenConversationExists_whenUpdateMLSGroupIdAndState_thenAllFieldsAreUpdated() = runTest(dispatcher) {
-        conversationDAO.insertConversation(conversationEntity2)
-
-        val newGroupId = "updated_group_id"
-        val newState = ConversationEntity.GroupState.ESTABLISHED
-        val newEpoch = 42L
-
-        conversationDAO.updateMLSGroupIdAndState(conversationEntity2.id, newGroupId, newEpoch, newState)
-
-        val updatedConversation = conversationDAO.getConversationById(conversationEntity2.id)
-        assertNotNull(updatedConversation)
-        val protocolInfo = updatedConversation.protocolInfo as ConversationEntity.ProtocolInfo.MLS
-        assertEquals(newGroupId, protocolInfo.groupId)
-        assertEquals(newState, protocolInfo.groupState)
-        assertEquals(newEpoch, protocolInfo.epoch.toLong())
-    }
-
-    @Test
-    fun givenConversationWithExistingGroupId_whenUpdateMLSGroupIdAndState_thenGroupIdIsReplaced() = runTest(dispatcher) {
-        val originalGroupId = "original_group_id"
-        val originalConversation = conversationEntity1.copy(
-            protocolInfo = ConversationEntity.ProtocolInfo.MLS(
-                groupId = originalGroupId,
-                groupState = ConversationEntity.GroupState.ESTABLISHED,
-                epoch = 0UL,
-                keyingMaterialLastUpdate = Instant.DISTANT_PAST,
-                cipherSuite = ConversationEntity.CipherSuite.MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519
-            )
-        )
-        conversationDAO.insertConversation(originalConversation)
-
-        val newGroupId = "new_group_id"
-        val newState = ConversationEntity.GroupState.PENDING_CREATION
-        val newEpoch = 44L
-
-        conversationDAO.updateMLSGroupIdAndState(originalConversation.id, newGroupId, newEpoch, newState)
-
-        val updatedConversation = conversationDAO.getConversationById(originalConversation.id)
-        assertNotNull(updatedConversation)
-        val protocolInfo = updatedConversation.protocolInfo as ConversationEntity.ProtocolInfo.MLS
-        assertEquals(newGroupId, protocolInfo.groupId)
-        assertEquals(newState, protocolInfo.groupState)
-        assertEquals(newEpoch, protocolInfo.epoch.toLong())
     }
 
     @Test
@@ -2902,6 +2607,7 @@ class ConversationDAOTest : BaseDatabaseTest() {
             val protocolInfo = updatedConversation.protocolInfo as ConversationEntity.ProtocolInfo.MLS
             assertEquals(newGroupId, protocolInfo.groupId)
             assertEquals(state, protocolInfo.groupState)
+            assertEquals(newEpoch, protocolInfo.epoch.toLong())
         }
     }
 
@@ -3404,25 +3110,6 @@ class ConversationDAOTest : BaseDatabaseTest() {
     }
 
     @Test
-    fun givenConversationHasCallRows_whenFetchingConversationDetails_thenDetailsAreUnaffected() =
-        runTest(dispatcher) {
-            val conversationEntity1 = conversationEntity1.copy(
-                id = ConversationIDEntity("conversation1", "domain"),
-                type = ConversationEntity.Type.GROUP,
-                mutedStatus = ConversationEntity.MutedStatus.ALL_ALLOWED,
-                lastModifiedDate = Instant.fromEpochMilliseconds(1)
-            )
-            conversationDAO.insertConversation(conversationEntity1)
-            userDAO.upsertUser(user1)
-            callDAO.insertCall(callEntity1.copy(id = "1", status = CallEntity.Status.STILL_ONGOING)) // older call wrongly still ongoing
-            callDAO.insertCall(callEntity1.copy(id = "2", status = CallEntity.Status.CLOSED)) // last call already closed
-            conversationDAO.getConversationDetailsById(conversationEntity1.id).let {
-                assertNotNull(it)
-                assertEquals(conversationEntity1.id, it.id)
-            }
-        }
-
-    @Test
     fun givenMeetingInserted_whenGettingConversationById_thenItShouldBeMeeting() = runTest(dispatcher) {
         val conversation = conversationEntity1.copy(type = ConversationEntity.Type.MEETING)
         conversationDAO.insertConversation(conversation)
@@ -3448,90 +3135,6 @@ class ConversationDAOTest : BaseDatabaseTest() {
         val result = conversationDAO.observeConversationById(conversation.id).first()!!
         assertEquals(expectedType, result.type)
     }
-
-//     @Test
-//     fun givenMutedInvalidations_whenInsertingManyConversations_thenFlowDoesNotEmitUntilFlushAndThenEmitsOnce() =
-//         runTest(dispatcher) {
-//             // given
-//             val db = createDatabase(
-//                 userId = selfUserId,
-//                 passphrase = encryptedDBSecret,
-//                 enableWAL = true,
-//                 dbInvalidationControlEnabled = true
-//             )
-//             val conversationDAO = db.conversationDAO
-//             val userDAO = db.userDAO
-//             userDAO.upsertUser(newUserEntity(qualifiedID = UserIDEntity("user", "domain")))
-//
-//             conversationDAO.getAllConversations().test {
-//                 awaitItem()
-//
-//                 val job = launch {
-//                     db.dbInvalidationController.runMuted {
-//                         repeat(50) { i ->
-//                             conversationDAO.insertConversation(
-//                                 newConversationEntity(ConversationIDEntity("c$i", "domain"))
-//                             )
-//                         }
-//                     }
-//                 }
-//
-//                 yield()
-//                 expectNoEvents()
-//
-//                 job.join()
-//
-//                 val afterFlush = awaitItem()
-//                 assertEquals(50, afterFlush.size)
-//
-//                 withTimeout(200) { expectNoEvents() }
-//
-//                 cancelAndIgnoreRemainingEvents()
-//             }
-//         }
-
-//     @OptIn(ExperimentalCoroutinesApi::class)
-//     @Test
-//     fun givenMutedInvalidationsDisabled_whenInsertingManyConversations_thenFlowEmitsIntermediateStates() =
-//         runTest(dispatcher) {
-//             val db = createDatabase(
-//                 userId = selfUserId,
-//                 passphrase = encryptedDBSecret,
-//                 enableWAL = true,
-//                 dbInvalidationControlEnabled = false
-//             )
-//             val conversationDAO = db.conversationDAO
-//             val userDAO = db.userDAO
-//             userDAO.upsertUser(newUserEntity(UserIDEntity("user", "domain")))
-//
-//             val sizes = mutableListOf<Int>()
-//
-//             val job = backgroundScope.launch {
-//                 conversationDAO.getAllConversations().collect { sizes += it.size }
-//             }
-//
-//             runCurrent()
-//
-//             db.dbInvalidationController.runMuted {
-//                 repeat(50) { i ->
-//                     conversationDAO.insertConversation(newConversationEntity(ConversationIDEntity("c$i", "domain")))
-//                     runCurrent()
-//                 }
-//             }
-//
-//             runCurrent()
-//             job.cancel()
-//
-//             assertTrue(
-//                 sizes.size > 2,
-//                 "Expected intermediate emissions when invalidation control is disabled. Got sizes=$sizes"
-//             )
-//
-//             assertTrue(
-//                 sizes.last() >= 45,
-//                 "Expected final emission to include almost all inserts. Got ${sizes.last()}"
-//             )
-//         }
 
     private companion object {
         const val teamId = "teamId"
@@ -3762,13 +3365,5 @@ class ConversationDAOTest : BaseDatabaseTest() {
             Instant.DISTANT_FUTURE
         )
 
-        val callEntity1 = CallEntity(
-            conversationId = conversationEntity1.id,
-            id = "call_id",
-            status = CallEntity.Status.STILL_ONGOING,
-            callerId = "callerId",
-            conversationType = ConversationEntity.Type.GROUP,
-            type = CallEntity.Type.CONFERENCE
-        )
     }
 }

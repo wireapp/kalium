@@ -23,7 +23,6 @@ package com.wire.kalium.persistence.backup.legacy
 import com.wire.kalium.persistence.dao.ConnectionEntity
 import com.wire.kalium.persistence.dao.ConversationIDEntity
 import com.wire.kalium.persistence.dao.QualifiedIDEntity
-import com.wire.kalium.persistence.dao.TeamEntity
 import com.wire.kalium.persistence.dao.UserAvailabilityStatusEntity
 import com.wire.kalium.persistence.dao.UserDetailsEntity
 import com.wire.kalium.persistence.dao.UserEntity
@@ -54,7 +53,6 @@ class UserDatabaseDataGenerator(
     private var generatedConversationsCount = 0
     private var generatedMessagesCount = 0
     private var generatedCallsCount = 0
-    private var generatedTeamCount = 0
     private var generatedAssetsCount = 0
 
     @Suppress("StringTemplate")
@@ -101,70 +99,6 @@ class UserDatabaseDataGenerator(
     }
 
     @Suppress("StringTemplate")
-    private suspend fun generateAssetMessages(
-        amount: Int,
-        conversationIDEntity: ConversationIDEntity
-    ): List<MessageEntity> {
-        val messagePrefix = "Asset${databasePrefix}Message${generatedAssetsCount}"
-        val messages = mutableListOf<MessageEntity>()
-
-        for (index in generatedAssetsCount + 1..amount) {
-            val senderUser = generateUser()
-            userDatabaseBuilder.userDAO.upsertUser(senderUser)
-
-            val visibility = MessageEntity.Visibility.entries[index % MessageEntity.Visibility.entries.size]
-
-            val sanitizedVisibility =
-                if (visibility == MessageEntity.Visibility.DELETED)
-                    MessageEntity.Visibility.entries[(index + 1) % MessageEntity.Visibility.entries.size]
-                else visibility
-
-            messages.add(
-                MessageEntity.Regular(
-                    id = "${messagePrefix}messageId",
-                    content = generateMessageAssetContent(),
-                    conversationId = conversationIDEntity,
-                    date = DEFAULT_DATE,
-                    senderUserId = senderUser.id,
-                    senderClientId = "${messagePrefix}senderClientId",
-                    status = MessageEntity.Status.entries[index % MessageEntity.Status.entries.size],
-                    editStatus = if (index % 2 == 0)
-                        MessageEntity.EditStatus.NotEdited else
-                        MessageEntity.EditStatus.Edited(DEFAULT_DATE),
-                    visibility = sanitizedVisibility,
-                    senderName = "$messagePrefix SenderName",
-                    readCount = 0
-                )
-            )
-
-            generatedAssetsCount += 1
-        }
-
-        return messages
-    }
-
-    @Suppress("StringTemplate")
-    private fun generateMessageAssetContent(): MessageEntityContent.Asset {
-        val messageAssetContentPrefix = "${databasePrefix}MessageAssetContent${generatedAssetsCount}"
-
-        return MessageEntityContent.Asset(
-            assetSizeInBytes = 256,
-            assetName = "${messageAssetContentPrefix}Name",
-            assetMimeType = "MP4",
-            assetOtrKey = byteArrayOf(1),
-            assetSha256Key = byteArrayOf(1),
-            assetId = "${messageAssetContentPrefix}AssetId",
-            assetToken = "${messageAssetContentPrefix}AssetToken",
-            assetDomain = "${messageAssetContentPrefix}AssetDomain",
-            assetEncryptionAlgorithm = "",
-            assetWidth = 256,
-            assetHeight = 256,
-            assetDurationMs = 10,
-            assetNormalizedLoudness = byteArrayOf(1)
-        )
-    }
-
-    @Suppress("StringTemplate")
     private fun generateUser(): UserEntity {
         val userPrefix = "${databasePrefix}User${generatedUsersCount}"
 
@@ -194,51 +128,9 @@ class UserDatabaseDataGenerator(
     }
 
     @Suppress("StringTemplate")
-    private suspend fun generateAndInsertSystemMessages(
-        amount: Int,
-        conversationIDEntity: ConversationIDEntity
-    ): List<MessageEntity> {
-        val messagePrefix = "system${databasePrefix}Message${generatedMessagesCount}"
-        val messages = mutableListOf<MessageEntity>()
-
-        for (index in generatedMessagesCount + 1..amount) {
-            val senderUser = generateUser()
-            userDatabaseBuilder.userDAO.upsertUser(senderUser)
-
-            val visibility = MessageEntity.Visibility.entries[index % MessageEntity.Visibility.entries.size]
-
-            val sanitizedVisibility =
-                if (visibility == MessageEntity.Visibility.DELETED)
-                    MessageEntity.Visibility.entries[(index + 1) % MessageEntity.Visibility.entries.size]
-                else visibility
-
-            messages.add(
-                MessageEntity.System(
-                    id = "${messagePrefix}messageId",
-                    content = MessageEntityContent.MissedCall,
-                    conversationId = conversationIDEntity,
-                    date = DEFAULT_DATE,
-                    senderUserId = senderUser.id,
-                    status = MessageEntity.Status.entries[index % MessageEntity.Status.entries.size],
-                    visibility = sanitizedVisibility,
-                    senderName = "$messagePrefix SenderName",
-                    expireAfterMs = null,
-                    selfDeletionEndDate = null,
-                    readCount = 0
-                )
-            )
-
-            generatedMessagesCount += 1
-        }
-
-        return messages
-    }
-
-    @Suppress("StringTemplate")
     suspend fun generateAndInsertConversations(
         conversationAmount: Int,
         messagePerConversation: Int,
-        messageType: MessageType
     ): List<ConversationEntity> {
         val conversationPrefix = "${databasePrefix}Conversation${generatedConversationsCount}"
 
@@ -289,11 +181,7 @@ class UserDatabaseDataGenerator(
             generatedConversationsCount += 1
 
             userDatabaseBuilder.messageDAO.insertOrIgnoreMessages(
-                if (messageType == MessageType.Regular) {
-                    generateAndInsertRegularMessages(messagePerConversation, conversationId)
-                } else {
-                    generateAndInsertSystemMessages(messagePerConversation, conversationId)
-                }
+                generateAndInsertRegularMessages(messagePerConversation, conversationId)
             )
         }
 
@@ -421,25 +309,6 @@ class UserDatabaseDataGenerator(
         }
 
         return conversationWithAssociatedCall
-    }
-
-    @Suppress("StringTemplate")
-    fun generateTeams(teamAmount: Int): List<TeamEntity> {
-        val teamPrefix = "${databasePrefix}Team${generatedTeamCount}"
-        val teams = mutableListOf<TeamEntity>()
-
-        for (index in generatedTeamCount + 1..teamAmount) {
-
-            TeamEntity(
-                id = "${teamPrefix}Id$index",
-                name = "${teamPrefix}name$index",
-                icon = "${teamPrefix}icon$index"
-            )
-
-            generatedTeamCount += 1
-        }
-
-        return teams
     }
 
     @Suppress("StringTemplate")
@@ -604,8 +473,4 @@ class UserDatabaseDataGenerator(
 
         return generatedAssets
     }
-}
-
-enum class MessageType {
-    Regular
 }

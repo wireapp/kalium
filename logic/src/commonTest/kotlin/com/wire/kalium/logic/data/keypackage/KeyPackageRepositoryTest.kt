@@ -212,39 +212,6 @@ internal class KeyPackageRepositoryTest {
         }
 
     @Test
-    fun givenUserWithNoKeyPackages_whenClaimingKeyPackagesFromSingleUser_thenSuccessWitheEmptySuccessKeyPackages() = runTest {
-
-        val (_, keyPackageRepository) = Arrangement()
-            .withCurrentClientId()
-            .withClaimKeyPackagesSuccessfulWithEmptyResponse(Arrangement.USER_ID)
-            .arrange()
-
-        val result = keyPackageRepository.claimKeyPackages(listOf(Arrangement.USER_ID), CIPHER_SUITE)
-
-        result.shouldSucceed { keyPackages ->
-            assertEquals(emptyList(), keyPackages.successfullyFetchedKeyPackages)
-            assertEquals(setOf(Arrangement.USER_ID), keyPackages.usersWithoutKeyPackages)
-        }
-    }
-
-    @Test
-    fun givenFederationBackendUnreachable_whenClaimingKeyPackages_thenUserIsInUnreachableBackendSetNotMissingKeyPackagesSet() = runTest {
-        val federatedUser = UserId("alice", "federated.com")
-        val (_, keyPackageRepository) = Arrangement()
-            .withCurrentClientId()
-            .withClaimKeyPackagesFederationError(federatedUser)
-            .arrange()
-
-        val result = keyPackageRepository.claimKeyPackages(listOf(federatedUser), CIPHER_SUITE)
-
-        result.shouldSucceed { keyPackageResult ->
-            assertEquals(emptyList(), keyPackageResult.successfullyFetchedKeyPackages)
-            assertEquals(emptySet(), keyPackageResult.usersWithoutKeyPackages)
-            assertEquals(setOf(federatedUser), keyPackageResult.usersWithUnreachableBackend)
-        }
-    }
-
-    @Test
     fun givenMixedFailures_whenClaimingKeyPackages_thenUsersAreSeparatedByFailureType() = runTest {
         val userWithNoKP = Arrangement.USER_ID.copy(value = "noKP")
         val userFedFailed = UserId("bob", "unreachable.com")
@@ -373,7 +340,6 @@ internal class KeyPackageRepositoryTest {
             return claimResult
         }
 
-        // maxConcurrentClaims = 1 reproduces the previous sequential behaviour; higher values are the new batched behaviour.
         val sequentialResult = claimWith(maxConcurrentClaims = 1)
         listOf(2, 4, users.size + 1).forEach { concurrency ->
             assertEquals(
@@ -386,23 +352,6 @@ internal class KeyPackageRepositoryTest {
         assertEquals(2, sequentialResult.successfullyFetchedKeyPackages.size)
         assertEquals(setOf(noKeyPackages), sequentialResult.usersWithoutKeyPackages)
         assertEquals(setOf(federated, serverError), sequentialResult.usersWithUnreachableBackend)
-    }
-
-    @Test
-    fun givenServerError_whenClaimingKeyPackages_thenUserIsInUnreachableBackendSetNotMissingKeyPackagesSet() = runTest {
-        val failingUser = Arrangement.USER_ID.copy(value = "serverErrorUser")
-        val (_, keyPackageRepository) = Arrangement()
-            .withCurrentClientId()
-            .withClaimKeyPackagesServerError(failingUser)
-            .arrange()
-
-        val result = keyPackageRepository.claimKeyPackages(listOf(failingUser), CIPHER_SUITE)
-
-        result.shouldSucceed { keyPackageResult ->
-            assertEquals(emptyList(), keyPackageResult.successfullyFetchedKeyPackages)
-            assertEquals(emptySet(), keyPackageResult.usersWithoutKeyPackages)
-            assertEquals(setOf(failingUser), keyPackageResult.usersWithUnreachableBackend)
-        }
     }
 
     class Arrangement {

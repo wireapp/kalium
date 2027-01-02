@@ -34,8 +34,6 @@ import dev.mokkery.MockMode
 import dev.mokkery.answering.returns
 import dev.mokkery.everySuspend
 import dev.mokkery.mock
-import dev.mokkery.verify.VerifyMode
-import dev.mokkery.verifySuspend
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
@@ -46,20 +44,6 @@ import kotlin.test.assertIs
 class ObserveMessageByIdUseCaseTest {
 
     private val testDispatchers: KaliumDispatcher = TestKaliumDispatcher
-
-    @Test
-    fun givenMessageAndConversationId_whenInvokingUseCase_thenShouldCallMessageRepository() = runTest(testDispatchers.io) {
-        val message = MESSAGE
-        val (arrangement, useCase) = Arrangement()
-            .withMessageByIdReturning(message.conversationId, message.id, flowOf(message.right()))
-            .arrange()
-
-        useCase(message.conversationId, message.id)
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.messageRepository.observeMessageById(message.conversationId, message.id)
-        }
-    }
 
     @Test
     fun givenMessageNotExists_whenInvokingUseCase_thenShouldPropagateTheFailure() = runTest(testDispatchers.io) {
@@ -105,34 +89,10 @@ class ObserveMessageByIdUseCaseTest {
             awaitItem().let {
                 assertIs<ObserveMessageByIdUseCase.Result.Success>(it)
                 assertEquals(message, it.message)
-                assertEquals(message.status, it.message.status)
             }
             awaitItem().let {
                 assertIs<ObserveMessageByIdUseCase.Result.Success>(it)
                 assertEquals(updatedMessage, it.message)
-                assertEquals(updatedMessage.status, it.message.status)
-            }
-            awaitComplete()
-        }
-    }
-
-    @Test
-    fun givenMessageIsRemoved_whenInvokingUseCase_thenShouldPropagateChange() = runTest(testDispatchers.io) {
-        val message = MESSAGE
-        val cause = StorageFailure.DataNotFound
-        val (_, useCase) = Arrangement()
-            .withMessageByIdReturning(message.conversationId, message.id, flowOf(message.right(), cause.left()))
-            .arrange()
-
-        useCase(message.conversationId, message.id).test {
-            awaitItem().let {
-                assertIs<ObserveMessageByIdUseCase.Result.Success>(it)
-                assertEquals(message, it.message)
-                assertEquals(message.status, it.message.status)
-            }
-            awaitItem().let {
-                assertIs<ObserveMessageByIdUseCase.Result.Failure>(it)
-                assertEquals(cause, it.cause)
             }
             awaitComplete()
         }

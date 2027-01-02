@@ -24,26 +24,6 @@ import com.wire.kalium.network.api.unbound.configuration.ApiVersionDTO
 import com.wire.kalium.network.api.unbound.configuration.ServerConfigDTO
 import com.wire.kalium.persistence.model.ServerConfigEntity
 
-internal fun newTestServer(id: Int) = ServerConfig(
-    id = "config-$id",
-    links = ServerConfig.Links(
-        api = "https://server$id-apiBaseUrl.de",
-        accounts = "https://server$id-accountBaseUrl.de",
-        webSocket = "https://server$id-webSocketBaseUrl.de",
-        blackList = "https://server$id-blackListUrl.de",
-        teams = "https://server$id-teamsUrl.de",
-        website = "https://server$id-websiteUrl.de",
-        title = "server$id-title",
-        false,
-        null
-    ),
-    metaData = ServerConfig.MetaData(
-        commonApiVersion = CommonApiVersionType.Valid(5),
-        domain = "domain$id.com",
-        federation = false
-    )
-)
-
 internal fun newServerConfig(id: Int, federationEnabled: Boolean = false, apiVersion: Int = 5) = ServerConfig(
     id = "config-$id",
     links = ServerConfig.Links(
