@@ -45,7 +45,6 @@ import com.wire.kalium.logic.data.message.linkpreview.LinkPreviewMapper
 import com.wire.kalium.logic.data.message.mention.MessageMentionMapper
 import com.wire.kalium.logic.data.message.reaction.ReactionsMapper
 import com.wire.kalium.logic.data.message.receipt.ReceiptsMapper
-import com.wire.kalium.logic.data.mlspublickeys.MLSPublicKeysMapper
 import com.wire.kalium.logic.data.notification.LocalNotificationMessageMapper
 import com.wire.kalium.logic.data.prekey.PreKeyMapper
 import com.wire.kalium.logic.data.service.ServiceMapper
@@ -85,7 +84,6 @@ internal object MapperBindings {
     @Provides @SingleIn(AccountScope::class) fun featureConfigMapper(): FeatureConfigMapper = MapperProvider.featureConfigMapper()
     @Provides @SingleIn(AccountScope::class) fun connectionMapper(): ConnectionMapper = MapperProvider.connectionMapper()
     @Provides @SingleIn(AccountScope::class) fun userTypeEntityMapper(): UserEntityTypeMapper = MapperProvider.userTypeEntityMapper()
-    @Provides @SingleIn(AccountScope::class) fun mlsPublicKeyMapper(): MLSPublicKeysMapper = MapperProvider.mlsPublicKeyMapper()
     @Provides @SingleIn(AccountScope::class) fun mlsCommitBundleMapper(): MLSCommitBundleMapper = MapperProvider.mlsCommitBundleMapper()
     @Provides @SingleIn(AccountScope::class) fun protocolInfoMapper(): ProtocolInfoMapper = MapperProvider.protocolInfoMapper()
     @Provides @SingleIn(AccountScope::class) fun receiptModeMapper(): ReceiptModeMapper = MapperProvider.receiptModeMapper()
