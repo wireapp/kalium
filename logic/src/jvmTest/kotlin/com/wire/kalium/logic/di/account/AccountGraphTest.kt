@@ -52,9 +52,10 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.job
 import kotlinx.coroutines.test.StandardTestDispatcher
-import kotlinx.coroutines.test.TestCoroutineScheduler
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
+import java.io.IOException
 import java.nio.file.Files
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -110,7 +111,18 @@ class AccountGraphTest {
     }
 
     @Test
-    fun givenAnAccountWithoutCredentials_whenStartingIt_thenTheCallerGetsTheFailureAndNoWorkExists() = runTest {
+    fun givenFoldersThatCannotBeCreated_whenStartingTheAccount_thenTheCallerGetsTheFailureAndNothingWasOpened() = runTest {
+        storeAccount()
+        val graph = createGraph(cachePath = root.resolve("file").apply { createNewFile() }.resolve("cache").path)
+
+        assertFailsWith<IOException> { graph.runtime.start() }
+
+        assertFalse(graph.runtime.backgroundWork.isInitialized())
+        assertNull(storageProvider.get(userId))
+    }
+
+    @Test
+    fun givenAnAccountThatIsNotStored_whenStartingIt_thenTheCallerGetsTheFailureAndNoWorkExists() = runTest {
         val graph = createGraph()
 
         assertFailsWith<IllegalStateException> { graph.runtime.start() }
@@ -119,15 +131,21 @@ class AccountGraphTest {
     }
 
     @Test
-    fun givenAnAccount_whenStartingIt_thenItsDatabaseIsOpenAndTheCallerDoesNotCreateTheWork() = runTest {
+    fun givenAnAccount_whenStartingIt_thenItsDatabaseIsOpenAndTheWorkStartsInItsOwnCoroutine() = runTest {
         storeAccount()
-        val neverRuns = CoroutineScope(Job() + StandardTestDispatcher(TestCoroutineScheduler()))
-        val graph = createGraph(scope = neverRuns)
+        val scope = CoroutineScope(Job() + StandardTestDispatcher(testScheduler))
+        val graph = createGraph(scope = scope)
 
         graph.runtime.start()
 
         assertNotNull(storageProvider.get(userId))
         assertFalse(graph.runtime.backgroundWork.isInitialized())
+
+        runCurrent()
+
+        assertTrue(graph.runtime.backgroundWork.isInitialized())
+        assertTrue(scope.coroutineContext.job.children.any())
+        scope.coroutineContext.job.cancelAndJoin()
     }
 
     @Test
@@ -157,7 +175,7 @@ class AccountGraphTest {
         val resources = runtime.javaClass.declaredFields.single { it.type == AccountResources::class.java }
             .also { it.isAccessible = true }.get(runtime).lazies()
         assertEquals(setOf("backgroundWork", "syncExecutor", "cells", "callManager"), runtimeObjects.keys)
-        assertEquals(setOf("proteusClientProvider", "mlsClientProvider", "network", "storage"), resources.keys)
+        assertEquals(setOf("proteusClientProvider", "mlsClientProvider", "network", "storage", "fileSystem"), resources.keys)
         assertEquals(emptySet(), (runtimeObjects + resources).filterValues { !it.isInitialized() }.keys)
     }
 
@@ -195,6 +213,7 @@ class AccountGraphTest {
         rootPathsProvider: RootPathsProvider = logic.rootPathsProvider,
         userStorageProvider: UserStorageProvider = storageProvider,
         scope: CoroutineScope = accountScope,
+        cachePath: String = "$root/cache",
     ): AccountGraph = createGraphFactory<AccountGraph.Factory>().create(
         AccountInputs(
             userId = userId,
@@ -207,7 +226,7 @@ class AccountGraphTest {
             globalDatabase = globalDatabase,
             authenticationScopeProvider = logic.authenticationScopeProvider,
             rootPathsProvider = rootPathsProvider,
-            dataStoragePaths = DataStoragePaths(AssetsStorageFolder("$root/assets"), CacheFolder("$root/cache"), DBFolder("$root/db")),
+            dataStoragePaths = DataStoragePaths(AssetsStorageFolder("$root/assets"), CacheFolder(cachePath), DBFolder("$root/db")),
             userStorageProvider = userStorageProvider,
             platformUserStorageProperties = PlatformUserStorageProperties(root.absolutePath, DatabaseStorageType.InMemory),
             networkProvider = networkProvider,

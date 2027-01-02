@@ -17,6 +17,7 @@
  */
 package com.wire.kalium.logic.runtime
 
+import com.wire.kalium.logic.data.asset.KaliumFileSystem
 import com.wire.kalium.logic.data.client.MLSClientProvider
 import com.wire.kalium.logic.data.client.ProteusClientProvider
 import com.wire.kalium.network.networkContainer.AuthenticatedNetworkContainer
@@ -30,9 +31,11 @@ internal class AccountResources(
     private val mlsClientProvider: Lazy<MLSClientProvider>,
     private val network: Lazy<AuthenticatedNetworkContainer>,
     private val storage: Lazy<UserStorage>,
+    private val fileSystem: Lazy<KaliumFileSystem>,
 ) {
-    /** The database comes first: if it cannot open, there is nothing else to close. */
+    /** The account's folders come first, then the database: if either fails, there is nothing to close. */
     fun open() {
+        fileSystem.value
         storage.value
         network.value
     }

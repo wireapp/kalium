@@ -92,6 +92,12 @@ class AccountRuntimeTest {
         syncExecutor = lazy { error("Not started here") },
         cells = lazy { error("Not used here") },
         callManager = callManager,
-        resources = AccountResources(lazyOf(proteus), lazyOf(mls), lazyOf(network), lazy { error("Not opened here") }),
+        resources = AccountResources(
+            proteusClientProvider = lazyOf(proteus),
+            mlsClientProvider = lazyOf(mls),
+            network = lazyOf(network),
+            storage = lazy { error("Not opened here") },
+            fileSystem = lazy { error("Not opened here") },
+        ),
     )
 }

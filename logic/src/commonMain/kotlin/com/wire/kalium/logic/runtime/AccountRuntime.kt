@@ -46,7 +46,7 @@ internal class AccountRuntime(
 ) {
     /**
      * Starts the work that runs for as long as the user is logged in. Call it once.
-     * An account without a usable database or credentials fails here, before any work exists.
+     * An account without usable folders, database or credentials fails here, before any work exists.
      * The caller does not wait for the work to be created.
      */
     fun start() {

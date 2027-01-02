@@ -55,8 +55,8 @@ work starts something.
 
 ### Starting and stopping
 
-- `AccountRuntime.start()` opens the database and then the network client, so opening an account without either fails for
-  the caller. The `*BackgroundWork` classes, one per area, are then created and started in the account's own coroutine:
+- `AccountRuntime.start()` creates the account's folders, then opens the database and the network client, so a failure in
+  any of them reaches the caller. The `*BackgroundWork` classes, one per area, are then created and started in the account's own coroutine:
   opening several accounts at once must not hold up the first screen of the app. To add a job, inject it into the class of
   its area, or of `AccountUpkeep` for the account itself, and start it there. Jobs run independently, and sync starts last.
 - `stopWork()` cancels the account's job first, then waits a limited time for uploads, workers and calls to end.
