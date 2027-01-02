@@ -1,0 +1,1 @@
+On Android, creating `GlobalKaliumScope` no longer starts WorkManager. The daily server version check is posted to the main thread, so when the scope is created there, a WorkManager configuration that needs `CoreLogic` works.

@@ -104,12 +104,13 @@ public class GlobalKaliumScope internal constructor(
 
     override val coroutineContext: CoroutineContext = SupervisorJob()
 
-    internal val sessionRepository: SessionRepository
-        get() = SessionDataSource(
+    internal val sessionRepository: SessionRepository by lazy {
+        SessionDataSource(
             globalDatabase.accountsDAO,
             globalPreferences.authTokenStorage,
             globalDatabase.serverConfigurationDAO
         )
+    }
 
     public val observePersistentWebSocketConnectionStatus: ObservePersistentWebSocketConnectionStatusUseCase
         get() = ObservePersistentWebSocketConnectionStatusUseCaseImpl(sessionRepository)
@@ -120,13 +121,15 @@ public class GlobalKaliumScope internal constructor(
     private val notificationTokenRepository: NotificationTokenRepository
         get() = NotificationTokenDataSource(globalPreferences.tokenStorage)
 
-    private val customServerConfigRepository: CustomServerConfigRepository
-        get() = CustomServerConfigDataSource(
+    private val customServerConfigRepository: CustomServerConfigRepository by lazy {
+        CustomServerConfigDataSource(
             network.unboundContainer.versionApi,
             network.unboundContainer.serverConfigApi,
             developmentApiEnabled = kaliumConfigs.developmentApiEnabled,
             globalDatabase.serverConfigurationDAO
         )
+    }
+
     public val validateEmailUseCase: ValidateEmailUseCase get() = ValidateEmailUseCaseImpl()
     public val validateSSOCodeUseCase: ValidateSSOCodeUseCase get() = ValidateSSOCodeUseCaseImpl()
     public val validateUserHandleUseCase: ValidateUserHandleUseCase get() = ValidateUserHandleUseCaseImpl()
@@ -144,7 +147,7 @@ public class GlobalKaliumScope internal constructor(
         )
     }
 
-    public val session: SessionScope get() = SessionScope(sessionRepository)
+    public val session: SessionScope by lazy { SessionScope(sessionRepository) }
     public val fetchServerConfigFromDeepLink: GetServerConfigUseCase get() = GetServerConfigUseCase(customServerConfigRepository)
     public val updateApiVersions: UpdateApiVersionsUseCase
         get() = UpdateApiVersionsUseCaseImpl(
