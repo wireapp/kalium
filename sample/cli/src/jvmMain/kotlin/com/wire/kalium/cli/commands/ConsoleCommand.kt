@@ -73,7 +73,7 @@ class ConsoleCommand : CliktCommand(name = "console") {
 
     private fun startObservingVideoState() {
         GlobalScope.launch {
-            userSession.calls.allCallsWithSortedParticipants().collect { sessionCalls ->
+            userSession.calls.observeEstablishedCallWithSortedParticipants().collect { sessionCalls ->
                 sessionCalls?.let { call ->
                     if (call.status == CallStatus.ESTABLISHED) {
                         userSession.calls.setTestRemoteVideoStates(

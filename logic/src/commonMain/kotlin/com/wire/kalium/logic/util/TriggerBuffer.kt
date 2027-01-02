@@ -17,32 +17,25 @@
  */
 package com.wire.kalium.logic.util
 
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /**
  * A buffer that will collect items and emit list of all items buffered since last emitted list only when trigger emits true.
+ * It has one observer, which also gets the items added before it started observing.
  */
-@OptIn(FlowPreview::class)
-internal class TriggerBuffer<T>(trigger: Flow<Boolean>, scope: CoroutineScope) {
+internal class TriggerBuffer<T>(private val trigger: Flow<Boolean>) {
 
     private val buffer = mutableListOf<T>()
     private val mutex = Mutex()
-    private val newItemFlow = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
-    private val sharedFlow = combine(newItemFlow, trigger, ::Pair)
-        .filter { (_, trigger) -> trigger }
-        .map { getAllAndClear() }
-        .shareIn(scope, SharingStarted.Eagerly, 1)
+    private val newItemFlow = MutableSharedFlow<Unit>(replay = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
     suspend fun add(value: T) = mutex.withLock {
         if (!buffer.contains(value)) {
             buffer.add(value)
@@ -54,5 +47,8 @@ internal class TriggerBuffer<T>(trigger: Flow<Boolean>, scope: CoroutineScope) {
         buffer.toList().also { buffer.clear() }
     }
 
-    fun observe(): Flow<List<T>> = sharedFlow.filter { it.isNotEmpty() }
+    fun observe(): Flow<List<T>> = combine(newItemFlow, trigger, ::Pair)
+        .filter { (_, trigger) -> trigger }
+        .map { getAllAndClear() }
+        .filter { it.isNotEmpty() }
 }

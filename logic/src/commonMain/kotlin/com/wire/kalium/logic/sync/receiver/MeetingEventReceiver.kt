@@ -26,9 +26,11 @@ import com.wire.kalium.logic.sync.receiver.meeting.MeetingCreateEventHandler
 import com.wire.kalium.logic.sync.receiver.meeting.MeetingDeleteEventHandler
 import com.wire.kalium.logic.sync.receiver.meeting.MeetingMemberAddEventHandler
 import com.wire.kalium.logic.sync.receiver.meeting.MeetingUpdateEventHandler
+import dev.zacsweers.metro.Inject
 
 internal interface MeetingEventReceiver : EventReceiver<Event.Meeting>
 
+@Inject
 internal class MeetingEventReceiverImpl(
     private val meetingCreateEventHandler: MeetingCreateEventHandler,
     private val meetingDeleteEventHandler: MeetingDeleteEventHandler,

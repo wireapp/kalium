@@ -21,13 +21,19 @@ package com.wire.kalium.logic.data.message.timeline
 import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.id.toDao
 import com.wire.kalium.logic.data.user.UserId
+import com.wire.kalium.logic.di.account.AccountScope
+import com.wire.kalium.logic.di.account.SelfUserId
 import com.wire.kalium.persistence.dao.message.MessageTimelineDAO
 import com.wire.kalium.persistence.dao.message.MessageTimelineSession
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 
 /** Account-scoped access to timeline sessions and paging sources. */
+@Inject
+@SingleIn(AccountScope::class)
 internal class MessageTimelineRepository(
     private val dao: MessageTimelineDAO,
-    private val selfUserId: UserId,
+    @SelfUserId private val selfUserId: UserId,
 ) {
     val maxPageSize: Int get() = MessageTimelineSession.MAX_PAGE_SIZE
 

@@ -26,7 +26,11 @@ import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.di.MapperProvider
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.error.wrapStorageRequest
+import com.wire.kalium.logic.di.account.AccountScope
+import com.wire.kalium.logic.di.account.SelfUserId
 import com.wire.kalium.persistence.dao.reaction.ReactionDAO
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlin.time.Instant
@@ -66,8 +70,10 @@ internal interface ReactionRepository {
     ): Flow<List<MessageReaction>>
 }
 
+@Inject
+@SingleIn(AccountScope::class)
 internal class ReactionRepositoryImpl(
-    private val selfUserId: UserId,
+    @SelfUserId private val selfUserId: UserId,
     private val reactionsDAO: ReactionDAO,
     private val reactionsMapper: ReactionsMapper = MapperProvider.reactionsMapper()
 ) : ReactionRepository {

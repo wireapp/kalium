@@ -34,7 +34,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.cancelChildren
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.TimeoutCancellationException
@@ -50,6 +50,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class UserSessionScopeProviderLogoutTest {
@@ -70,9 +71,9 @@ class UserSessionScopeProviderLogoutTest {
         try {
             val owner = first.getSessionScope(userId)
             val cached = second.getSessionScope(userId)
-            val database = owner.userStorage.database
+            val database = owner.graph.userStorage.database
             // Only GLOBAL shares the builder. LOCAL providers have independent connections.
-            if (database !== cached.userStorage.database) return
+            if (database !== cached.graph.userStorage.database) return
             database.metadataDAO.insertValue("old", "test")
             // A database may only be closed once nothing uses it. The cached session itself stays active.
             listOf(owner, cached).forEach { it.stopBackgroundWork() }
@@ -83,7 +84,7 @@ class UserSessionScopeProviderLogoutTest {
             val replacement = second.getSessionScope(userId)
             assertTrue(cached !== replacement)
             first.deleteSessionScope(userId)
-            assertNull(replacement.userStorage.database.metadataDAO.valueByKey("test"))
+            assertNull(replacement.graph.userStorage.database.metadataDAO.valueByKey("test"))
         } finally {
             first.deleteSessionScope(userId)
             second.deleteSessionScope(userId)
@@ -163,15 +164,15 @@ class UserSessionScopeProviderLogoutTest {
         val provider = logic.userSessionScopeProvider.value
         try {
             val scope = provider.getOrCreate(userId)
-            val metadata = scope.userStorage.database.metadataDAO
+            val metadata = scope.graph.userStorage.database.metadataDAO
             metadata.insertValue("kept", "test")
             assertEquals("kept", metadata.valueByKey("test"))
             assertTrue(provider.logout(userId, scope, prepare = {}, clearLocalData = {}))
             assertFailsWith<IllegalStateException> { metadata.valueByKey("test") }
 
             val reopened = provider.getOrCreate(userId)
-            assertEquals("kept", reopened.userStorage.database.metadataDAO.valueByKey("test"))
-            assertTrue(provider.logout(userId, reopened, prepare = {}, clearLocalData = { reopened.userStorage.database.nuke() }))
+            assertEquals("kept", reopened.graph.userStorage.database.metadataDAO.valueByKey("test"))
+            assertTrue(provider.logout(userId, reopened, prepare = {}, clearLocalData = { reopened.graph.userStorage.database.nuke() }))
         } finally {
             provider.delete(userId)
             logic.getGlobalScope().coroutineContext.job.cancel()
@@ -193,7 +194,7 @@ class UserSessionScopeProviderLogoutTest {
         try {
             withContext(Dispatchers.Default) {
                 val scope = provider.getOrCreate(userId)
-                val proteus = scope.proteusClientProvider.getOrCreate()
+                val proteus = scope.graph.proteusClientProvider.getOrCreate()
                 proteus.transaction("fingerprint") { it.getLocalFingerprint() }
                 assertTrue(provider.logout(userId, scope, prepare = {}, clearLocalData = {}))
                 assertFails { proteus.transaction("fingerprint") { it.getLocalFingerprint() } }
@@ -218,10 +219,10 @@ class UserSessionScopeProviderLogoutTest {
         val logic = newCore()
         try {
             val global = logic.getGlobalScope()
-            val sessions = global.getAllSessions
+            val sessions = global.session.allSessionsIncludingInvalid
             assertIs<GetAllSessionsResult.Success>(sessions())
             val scope = logic.getSessionScope(userId)
-            val metadata = scope.userStorage.database.metadataDAO
+            val metadata = scope.graph.userStorage.database.metadataDAO
             metadata.insertValue("kept", "test")
             val worker = scope.launch(start = CoroutineStart.UNDISPATCHED) { awaitCancellation() }
 
@@ -237,7 +238,7 @@ class UserSessionScopeProviderLogoutTest {
 
             val reopened = newCore()
             try {
-                assertEquals("kept", reopened.getSessionScope(userId).userStorage.database.metadataDAO.valueByKey("test"))
+                assertEquals("kept", reopened.getSessionScope(userId).graph.userStorage.database.metadataDAO.valueByKey("test"))
             } finally {
                 reopened.shutdown()
             }
@@ -263,7 +264,7 @@ class UserSessionScopeProviderLogoutTest {
                 // Coroutine stack trace recovery may wrap the original exception on dispatcher changes.
                 assertTrue(generateSequence<Throwable>(failure) { it.cause }.any { it is TimeoutCancellationException })
             }
-            assertTrue(scope.userStorage.database.isClosed)
+            assertTrue(scope.graph.userStorage.database.isClosed)
         } finally {
             release.complete(Unit)
             worker.join()
@@ -281,6 +282,27 @@ class UserSessionScopeProviderLogoutTest {
             assertFailsWith<IllegalStateException> { logic.getSessionScope(UserId("unused", "example.com")) }
             assertFalse(logic.userSessionScopeProvider.isInitialized())
         } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun sessionSharesTheMLSKeyCacheAndThePkiEnvironmentLock() = runTest {
+        val root = Files.createTempDirectory("shared-state").toFile()
+        val userId = UserId("shared-state", "example.com")
+        storeAccount(root, userId)
+        val logic = CoreLogic(root.absolutePath, KaliumConfigs(enableCalling = false, mockedRequests = emptyList()), "shared-state-test")
+        try {
+            val scope = logic.getSessionScope(userId)
+            // Both keep state in the instance, so a second one would have its own cache or lock.
+            assertSame(scope.graph.mlsPublicKeysRepository, scope.graph.mlsPublicKeysRepository)
+            assertSame(scope.graph.e2eiRepository, scope.graph.e2eiRepository)
+            listOf<UserSessionScope.() -> Any>(
+                { client }, { conversations }, { channels }, { debug }, { messages }, { giphy }, { users }, { search }, { team },
+                { service }, { apps }, { calls }, { connection }, { meetings }, { multiPlatformBackup }, { cells }, { longWork },
+            ).forEach { read -> assertSame(scope.read(), scope.read()) }
+        } finally {
+            withContext(Dispatchers.Default) { logic.shutdown() }
             root.deleteRecursively()
         }
     }
@@ -308,9 +330,9 @@ class UserSessionScopeProviderLogoutTest {
 
     private suspend fun UserSessionScope.stopBackgroundWork() {
         val job = coroutineContext.job
+        // Work that is still starting can add jobs, so wait only for the ones that were cancelled.
         while (job.children.any()) {
-            job.cancelChildren()
-            job.children.forEach { it.join() }
+            job.children.toList().forEach { it.cancelAndJoin() }
         }
     }
 

@@ -53,5 +53,5 @@ public actual suspend fun UserSessionScope.attachRemoteVideoView(
     view: PlatformView,
 ): RemoteVideoViewAttachment {
     val avsUserId = federatedIdMapper.parseToFederatedId(participantId)
-    return globalCallManager.flowManagerService.attachRemoteVideoView(view, avsUserId, clientId)
+    return graph.globalCallManager.flowManagerService.attachRemoteVideoView(view, avsUserId, clientId)
 }

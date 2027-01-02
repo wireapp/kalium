@@ -47,6 +47,7 @@ import com.wire.kalium.logic.sync.receiver.handler.CodeUpdatedHandler
 import com.wire.kalium.logic.sync.receiver.handler.TypingIndicatorHandler
 import com.wire.kalium.logic.util.createEventProcessingLogger
 import com.wire.kalium.network.exceptions.isRetryableServerResponse
+import dev.zacsweers.metro.Inject
 import kotlin.time.Clock
 
 internal interface ConversationEventReceiver : EventReceiver<Event.Conversation> {
@@ -56,6 +57,7 @@ internal interface ConversationEventReceiver : EventReceiver<Event.Conversation>
 // Suppressed as it's an old issue
 // TODO(refactor): Create a `MessageEventReceiver` to offload some logic from here
 @Suppress("LongParameterList", "TooManyFunctions", "ComplexMethod")
+@Inject
 internal class ConversationEventReceiverImpl(
     private val newMessageHandler: NewMessageEventHandler,
     private val newConversationHandler: NewConversationEventHandler,

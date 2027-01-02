@@ -30,9 +30,12 @@ import com.wire.kalium.logic.data.id.GroupID
 import com.wire.kalium.logic.data.id.SubconversationId
 import com.wire.kalium.logic.data.id.toApi
 import com.wire.kalium.logic.data.id.toDao
+import com.wire.kalium.logic.di.account.AccountScope
 import com.wire.kalium.network.api.authenticated.conversation.SubconversationDeleteRequest
 import com.wire.kalium.network.api.base.authenticated.conversation.ConversationApi
 import com.wire.kalium.persistence.dao.conversation.SubconversationDAO
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 
 internal interface SubconversationRepository {
 
@@ -70,6 +73,8 @@ internal interface SubconversationRepository {
     ): Either<NetworkFailure, SubConversation>
 }
 
+@Inject
+@SingleIn(AccountScope::class)
 internal class SubconversationRepositoryImpl(
     private val conversationApi: ConversationApi,
     private val subconversations: SubconversationDAO,

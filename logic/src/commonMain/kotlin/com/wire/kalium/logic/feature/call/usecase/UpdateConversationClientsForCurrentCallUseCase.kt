@@ -19,6 +19,7 @@ package com.wire.kalium.logic.feature.call.usecase
 
 import com.wire.kalium.logic.data.call.CallRepository
 import com.wire.kalium.logic.data.id.ConversationId
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
@@ -30,6 +31,7 @@ public interface UpdateConversationClientsForCurrentCallUseCase {
     public suspend operator fun invoke(conversationId: ConversationId)
 }
 
+@Inject
 internal class UpdateConversationClientsForCurrentCallUseCaseImpl(
     private val callRepository: CallRepository,
     private val conversationClientsInCallUpdater: ConversationClientsInCallUpdater

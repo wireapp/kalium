@@ -43,11 +43,13 @@ import com.wire.kalium.logic.sync.receiver.handler.MeetingsConfigHandler
 import com.wire.kalium.logic.sync.receiver.handler.PreventAdminlessGroupsConfigHandler
 import com.wire.kalium.logic.util.EventLoggingStatus
 import com.wire.kalium.logic.util.createEventProcessingLogger
+import dev.zacsweers.metro.Inject
 
 @Deprecated("These events are not received/sent to clients anymore", ReplaceWith("SyncFeatureConfigsUseCase"))
 internal interface FeatureConfigEventReceiver : EventReceiver<Event.FeatureConfig>
 
 @Suppress("LongParameterList")
+@Inject
 internal class FeatureConfigEventReceiverImpl internal constructor(
     private val guestRoomConfigHandler: GuestRoomConfigHandler,
     private val fileSharingConfigHandler: FileSharingConfigHandler,

@@ -1,6 +1,6 @@
 /*
  * Wire
- * Copyright (C) 2025 Wire Swiss GmbH
+ * Copyright (C) 2024 Wire Swiss GmbH
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -15,49 +15,18 @@
  * You should have received a copy of the GNU General Public License
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
-@file:Suppress("konsist.useCasesShouldNotAccessDaoLayerDirectly")
 
 package com.wire.kalium.logic.feature.backup
 
-import kotlinx.coroutines.CoroutineScope
-import com.wire.kalium.logic.feature.conversation.RefreshConversationsWithoutMetadataUseCase
-import com.wire.kalium.logic.data.asset.KaliumFileSystem
-import com.wire.kalium.logic.data.backup.BackupRepository
-import com.wire.kalium.logic.data.user.UserId
-import com.wire.kalium.logic.data.user.UserRepository
 import kotlinx.coroutines.CoroutineDispatcher
 
-@Suppress("LongParameterList")
-public class MultiPlatformBackupScope internal constructor(
-    private val selfUserId: UserId,
-    private val kaliumFileSystem: KaliumFileSystem,
-    private val backupRepository: BackupRepository,
-    private val userRepository: UserRepository,
-    private val refreshConversationsWithoutMetadata: RefreshConversationsWithoutMetadataUseCase,
-    private val userSessionScope: CoroutineScope,
-    private val waitUntilSyncLive: suspend () -> Unit,
-) {
-
-    public val create: CreateMPBackupUseCase
-        get() = CreateMPBackupUseCaseImpl(
-            backupRepository = backupRepository,
-            userRepository = userRepository,
-            kaliumFileSystem = kaliumFileSystem,
-        )
+public class MultiPlatformBackupScope internal constructor(private val account: MultiPlatformBackupAccessors) {
+    public val create: CreateMPBackupUseCase get() = account.createMPBackup
 
     /** Checks a cross-platform backup before [restore]. On Android, `LegacyBackupScope.verify` also recognizes legacy backups. */
-    public val verify: VerifyBackupUseCase
-        get() = VerifyMPBackupUseCaseImpl(selfUserId)
+    public val verify: VerifyBackupUseCase get() = account.verifyMPBackup
 
-    public val restore: RestoreMPBackupUseCase
-        get() = RestoreMPBackupUseCaseImpl(
-            selfUserId = selfUserId,
-            refreshConversationsWithoutMetadata = refreshConversationsWithoutMetadata,
-            userSessionScope = userSessionScope,
-            waitUntilSyncLive = waitUntilSyncLive,
-            backupRepository = backupRepository,
-            kaliumFileSystem = kaliumFileSystem,
-        )
+    public val restore: RestoreMPBackupUseCase get() = account.restoreMPBackup.create(progressDispatcher = null)
 
     /**
      * Creates a restore use case that dispatches progress callbacks on [progressDispatcher].
@@ -65,13 +34,17 @@ public class MultiPlatformBackupScope internal constructor(
      * The existing `restore` property continues to dispatch progress on the main dispatcher.
      */
     public fun restore(progressDispatcher: CoroutineDispatcher): RestoreMPBackupUseCase =
-        RestoreMPBackupUseCaseImpl(
-            selfUserId = selfUserId,
-            refreshConversationsWithoutMetadata = refreshConversationsWithoutMetadata,
-            userSessionScope = userSessionScope,
-            waitUntilSyncLive = waitUntilSyncLive,
-            backupRepository = backupRepository,
-            kaliumFileSystem = kaliumFileSystem,
-            progressDispatcher = progressDispatcher,
-        )
+        account.restoreMPBackup.create(progressDispatcher)
+}
+
+/** What [MultiPlatformBackupScope] reads from the account graph. Each read creates only the object that is read. */
+internal interface MultiPlatformBackupAccessors {
+    val createMPBackup: CreateMPBackupUseCase
+    val verifyMPBackup: VerifyBackupUseCase
+    val restoreMPBackup: RestoreMPBackupUseCaseFactory
+}
+
+/** Without a dispatcher, progress is reported on the main dispatcher. */
+internal fun interface RestoreMPBackupUseCaseFactory {
+    fun create(progressDispatcher: CoroutineDispatcher?): RestoreMPBackupUseCase
 }

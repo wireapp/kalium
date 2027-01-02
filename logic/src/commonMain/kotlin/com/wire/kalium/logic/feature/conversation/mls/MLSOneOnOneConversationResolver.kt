@@ -33,6 +33,7 @@ import com.wire.kalium.common.logger.kaliumLogger
 import com.wire.kalium.cryptography.CryptoTransactionContext
 import com.wire.kalium.logic.data.client.wrapInMLSContext
 import com.wire.kalium.logic.data.conversation.FetchMLSOneToOneConversationUseCase
+import dev.zacsweers.metro.Inject
 
 /**
  * Attempts to find an existing MLS-capable one-on-one conversation,
@@ -55,6 +56,7 @@ internal interface MLSOneOnOneConversationResolver {
     ): Either<CoreFailure, ConversationId>
 }
 
+@Inject
 internal class MLSOneOnOneConversationResolverImpl(
     private val conversationRepository: ConversationRepository,
     private val joinExistingMLSConversationUseCase: JoinExistingMLSConversationUseCase,

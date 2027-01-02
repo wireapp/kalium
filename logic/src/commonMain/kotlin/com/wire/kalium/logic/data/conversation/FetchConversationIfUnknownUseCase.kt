@@ -22,6 +22,9 @@ import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.functional.isLeft
 import com.wire.kalium.cryptography.CryptoTransactionContext
 import com.wire.kalium.logic.data.id.ConversationId
+import com.wire.kalium.logic.di.account.AccountScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 
 /**
  * Use case responsible for ensuring that a conversation is available locally.
@@ -37,6 +40,8 @@ internal interface FetchConversationIfUnknownUseCase {
     ): Either<CoreFailure, Unit>
 }
 
+@Inject
+@SingleIn(AccountScope::class)
 internal class FetchConversationIfUnknownUseCaseImpl(
     private val conversationRepository: ConversationRepository,
     private val fetchConversation: FetchConversationUseCase

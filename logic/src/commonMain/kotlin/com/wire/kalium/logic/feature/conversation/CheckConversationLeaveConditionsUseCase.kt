@@ -24,6 +24,8 @@ import com.wire.kalium.logic.data.conversation.Conversation
 import com.wire.kalium.logic.data.conversation.ConversationRepository
 import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.user.UserId
+import com.wire.kalium.logic.di.account.SelfUserId
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.flow.firstOrNull
 
 /**
@@ -43,10 +45,11 @@ public interface CheckConversationLeaveConditionsUseCase {
     }
 }
 
+@Inject
 internal class CheckConversationLeaveConditionsUseCaseImpl(
     private val conversationRepository: ConversationRepository,
     private val observeEligibleMembers: ObserveEligibleMembersForConversationAdminRoleUseCase,
-    private val selfUserId: UserId,
+    @SelfUserId private val selfUserId: UserId,
 ) : CheckConversationLeaveConditionsUseCase {
 
     override suspend fun invoke(conversationId: ConversationId): CheckConversationLeaveConditionsUseCase.Result {

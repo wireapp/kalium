@@ -33,6 +33,7 @@ import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.message.Message
 import com.wire.kalium.logic.data.message.decryptionFailureMessage
 import com.wire.kalium.logic.data.message.MessageContent
+import com.wire.kalium.logic.di.account.SelfUserId
 import com.wire.kalium.persistence.dao.message.MessageDAO
 import com.wire.kalium.logic.data.message.cryptoSessionResetMessage
 import com.wire.kalium.logic.data.message.PersistMessageUseCase
@@ -56,6 +57,7 @@ import com.wire.kalium.logic.sync.receiver.handler.MessageTextEditHandler
 import com.wire.kalium.logic.sync.receiver.handler.PollVoteHandler
 import com.wire.kalium.logic.sync.receiver.handler.ReceiptMessageHandler
 import com.wire.kalium.logic.util.MessageContentEncoder
+import dev.zacsweers.metro.Inject
 import kotlin.time.Instant
 
 internal interface ApplicationMessageHandler {
@@ -85,6 +87,7 @@ internal interface ApplicationMessageHandler {
 }
 
 @Suppress("LongParameterList", "TooManyFunctions")
+@Inject
 internal class ApplicationMessageHandlerImpl(
     private val userRepository: UserRepository,
     private val messageDAO: MessageDAO,
@@ -107,7 +110,7 @@ internal class ApplicationMessageHandlerImpl(
     private val messageCompositeEditHandler: MessageCompositeEditHandler,
     private val callingMessageHandler: CallingMessageHandler,
     private val pollVoteHandler: PollVoteHandler,
-    private val selfUserId: UserId,
+    @SelfUserId private val selfUserId: UserId,
     baseLogger: KaliumLogger = kaliumLogger,
 ) : ApplicationMessageHandler {
 

@@ -35,9 +35,11 @@ import com.wire.kalium.logic.data.notification.NotificationEventsManager
 import com.wire.kalium.logic.data.notification.toLocalNotificationMessageAuthor
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.data.user.UserRepository
+import com.wire.kalium.logic.di.account.SelfUserId
 import com.wire.kalium.logic.feature.conversation.delete.DeleteConversationUseCase
 import com.wire.kalium.logic.util.EventLoggingStatus
 import com.wire.kalium.logic.util.createEventProcessingLogger
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.flow.firstOrNull
 
 internal interface DeletedConversationEventHandler {
@@ -45,8 +47,9 @@ internal interface DeletedConversationEventHandler {
 }
 
 @Suppress("LongParameterList")
+@Inject
 internal class DeletedConversationEventHandlerImpl(
-    private val selfUserId: UserId,
+    @SelfUserId private val selfUserId: UserId,
     private val userRepository: UserRepository,
     private val conversationRepository: ConversationRepository,
     private val meetingRepository: MeetingRepository,

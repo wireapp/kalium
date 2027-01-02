@@ -23,6 +23,7 @@ import com.wire.kalium.logic.data.app.AppRepository
 import com.wire.kalium.logic.data.id.QualifiedID
 import com.wire.kalium.logic.data.service.ServiceDetails
 import com.wire.kalium.logic.di.MapperProvider
+import dev.zacsweers.metro.Inject
 
 /**
  * This use case is responsible for getting Service Details from given App ID.
@@ -34,6 +35,7 @@ public interface GetAppByIdUseCase {
     public suspend operator fun invoke(appId: QualifiedID): ServiceDetails?
 }
 
+@Inject
 internal class GetAppByIdUseCaseImpl internal constructor(
     private val appRepository: AppRepository,
     private val appMapper: AppMapper = MapperProvider.appMapper()

@@ -22,6 +22,7 @@ import com.wire.kalium.logic.data.asset.AssetMessage
 import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.message.MessageRepository
 import com.wire.kalium.util.KaliumDispatcher
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.withContext
 
 public interface GetImageAssetMessagesForConversationUseCase {
@@ -37,6 +38,7 @@ public interface GetImageAssetMessagesForConversationUseCase {
     ): List<AssetMessage>
 }
 
+@Inject
 internal class GetImageAssetMessagesForConversationUseCaseImpl internal constructor(
     private val dispatcher: KaliumDispatcher,
     private val messageRepository: MessageRepository,

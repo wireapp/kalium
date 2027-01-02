@@ -25,12 +25,17 @@ import com.wire.kalium.logic.data.message.Message
 import com.wire.kalium.logic.data.message.MessageContent
 import com.wire.kalium.logic.data.user.User
 import com.wire.kalium.logic.di.MapperProvider
+import com.wire.kalium.logic.di.account.AccountScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 
 /**
  * Publishes regular notification checks and ephemeral notifications within one user session.
  */
+@Inject
+@SingleIn(AccountScope::class)
 internal class NotificationEventsManagerImpl : NotificationEventsManager {
 
     private val mapper by lazy { MapperProvider.localNotificationMessageMapper() }

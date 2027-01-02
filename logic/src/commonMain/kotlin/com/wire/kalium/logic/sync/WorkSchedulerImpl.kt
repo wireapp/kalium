@@ -20,16 +20,22 @@ package com.wire.kalium.logic.sync
 
 import com.wire.kalium.logic.GlobalKaliumScope
 import com.wire.kalium.logic.data.id.ConversationId
-import com.wire.kalium.logic.feature.UserSessionScope
+import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.feature.message.MessageSendingScheduler
 import com.wire.kalium.logic.sync.periodic.MeetingOccurrencesSyncScheduler
 import com.wire.kalium.logic.sync.periodic.UpdateApiVersionsScheduler
 import com.wire.kalium.logic.sync.periodic.UserConfigSyncScheduler
+import com.wire.kalium.logic.sync.periodic.UserConfigSyncWorker
 import com.wire.kalium.logic.sync.receiver.asset.AudioNormalizedLoudnessScheduler
+import kotlinx.coroutines.CoroutineScope
 
 internal interface WorkSchedulerProvider {
     fun globalWorkScheduler(scope: GlobalKaliumScope): GlobalWorkScheduler
-    fun userSessionWorkScheduler(scope: UserSessionScope): UserSessionWorkScheduler
+    fun userSessionWorkScheduler(
+        userId: UserId,
+        scope: CoroutineScope,
+        userConfigSyncWorker: Lazy<UserConfigSyncWorker>,
+    ): UserSessionWorkScheduler
 }
 
 internal interface GlobalWorkScheduler : UpdateApiVersionsScheduler {
@@ -37,13 +43,15 @@ internal interface GlobalWorkScheduler : UpdateApiVersionsScheduler {
 }
 
 internal interface UserSessionWorkScheduler :
-    MessageSendingScheduler, UserConfigSyncScheduler, AudioNormalizedLoudnessScheduler, MeetingOccurrencesSyncScheduler {
-    val scope: UserSessionScope
-}
+    MessageSendingScheduler, UserConfigSyncScheduler, AudioNormalizedLoudnessScheduler, MeetingOccurrencesSyncScheduler
 
 internal expect class WorkSchedulerProviderImpl : WorkSchedulerProvider {
     override fun globalWorkScheduler(scope: GlobalKaliumScope): GlobalWorkScheduler
-    override fun userSessionWorkScheduler(scope: UserSessionScope): UserSessionWorkScheduler
+    override fun userSessionWorkScheduler(
+        userId: UserId,
+        scope: CoroutineScope,
+        userConfigSyncWorker: Lazy<UserConfigSyncWorker>,
+    ): UserSessionWorkScheduler
 }
 
 internal expect class GlobalWorkSchedulerImpl : GlobalWorkScheduler {
@@ -53,7 +61,6 @@ internal expect class GlobalWorkSchedulerImpl : GlobalWorkScheduler {
 }
 
 internal expect class UserSessionWorkSchedulerImpl : UserSessionWorkScheduler {
-    override val scope: UserSessionScope
     override fun scheduleSendingOfPendingMessages()
     override fun cancelScheduledSendingOfPendingMessages()
     override fun schedulePeriodicUserConfigSync()

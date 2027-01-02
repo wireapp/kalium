@@ -22,18 +22,17 @@ import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.common.error.MLSFailure
 import com.wire.kalium.common.error.wrapApiRequest
 import com.wire.kalium.common.functional.Either
-import com.wire.kalium.common.functional.flatMap
-import com.wire.kalium.common.functional.flatMapLeft
-import com.wire.kalium.common.functional.left
 import com.wire.kalium.common.functional.map
-import com.wire.kalium.common.functional.onFailure
 import com.wire.kalium.common.functional.onSuccess
 import com.wire.kalium.common.functional.right
-import com.wire.kalium.common.logger.kaliumLogger
 import com.wire.kalium.logic.data.mls.CipherSuite
 import com.wire.kalium.logic.data.mls.MLSPublicKeys
 import com.wire.kalium.logic.di.MapperProvider
+import com.wire.kalium.logic.di.account.AccountScope
 import com.wire.kalium.network.api.base.authenticated.serverpublickey.MLSPublicKeyApi
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.OptionalBinding
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlin.io.encoding.Base64
@@ -54,13 +53,14 @@ internal class NoKeyFoundException(cipherSuite: String) : IllegalStateException(
 internal interface MLSPublicKeysRepository {
     suspend fun fetchKeys(): Either<CoreFailure, MLSPublicKeys>
     suspend fun getKeys(): Either<CoreFailure, MLSPublicKeys>
-    suspend fun getKeyForCipherSuite(cipherSuite: CipherSuite): Either<CoreFailure, ByteArray>
 }
 
+// One per account: the periodic refresh must update the cache everyone reads.
+@Inject
+@SingleIn(AccountScope::class)
 internal class MLSPublicKeysRepositoryImpl(
     private val mlsPublicKeyApi: MLSPublicKeyApi,
-    private val mlsPublicKeysMapper: MLSPublicKeysMapper = MapperProvider.mlsPublicKeyMapper(),
-    initialPublicKeys: MLSPublicKeys? = null, // for testing purposes
+    @OptionalBinding initialPublicKeys: MLSPublicKeys? = null, // for testing purposes
 ) : MLSPublicKeysRepository {
 
     private val mutex = Mutex()
@@ -80,32 +80,5 @@ internal class MLSPublicKeysRepositoryImpl(
 
     override suspend fun getKeys(): Either<CoreFailure, MLSPublicKeys> = mutex.withLock {
         publicKeys?.right() ?: executeLockedFetchKeysRequest()
-    }
-
-    override suspend fun getKeyForCipherSuite(cipherSuite: CipherSuite): Either<CoreFailure, ByteArray> = mutex.withLock {
-        publicKeys.getRemovalKey(cipherSuite, mlsPublicKeysMapper)
-            .flatMapLeft {
-                if (it is MLSFailure.Generic && it.rootCause is NoKeyFoundException) {
-                    kaliumLogger.i("$TAG: No key found for cipher suite $cipherSuite, trying to fetch keys again")
-                    executeLockedFetchKeysRequest()
-                        .flatMap { newKeys ->
-                            newKeys.getRemovalKey(cipherSuite, mlsPublicKeysMapper)
-                                .onFailure {
-                                    if (it is MLSFailure.Generic && it.rootCause is NoKeyFoundException) {
-                                        kaliumLogger.e("$TAG: No key found after fetching again for cipher suite $cipherSuite")
-                                    } else {
-                                        kaliumLogger.e("$TAG: Failed to get key after fetching again for cipher suite $cipherSuite")
-                                    }
-                                }
-                        }
-                } else {
-                    kaliumLogger.e("$TAG: Failed to get key for cipher suite $cipherSuite")
-                    it.left()
-                }
-            }
-    }
-
-    internal companion object {
-        private const val TAG = "MLSPublicKeysRepository"
     }
 }

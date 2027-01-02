@@ -17,7 +17,9 @@
  */
 package com.wire.kalium.logic.feature.message.ephemeral
 
+import com.wire.kalium.logic.di.account.SelfUserId
 import com.wire.kalium.logic.sync.SyncStateObserver
+import dev.zacsweers.metro.Inject
 import kotlin.uuid.Uuid
 import com.wire.kalium.logger.KaliumLogger.Companion.ApplicationFlow.ASSETS
 import com.wire.kalium.common.error.CoreFailure
@@ -58,12 +60,13 @@ internal interface DeleteEphemeralMessageForSelfUserAsReceiverUseCase {
 }
 
 @Suppress("LongParameterList")
+@Inject
 internal class DeleteEphemeralMessageForSelfUserAsReceiverUseCaseImpl(
     private val messageRepository: MessageRepository,
     private val assetRepository: AssetRepository,
     private val currentClientIdProvider: CurrentClientIdProvider,
     private val messageSender: MessageSender,
-    private val selfUserId: UserId,
+    @SelfUserId private val selfUserId: UserId,
     private val selfConversationIdProvider: SelfConversationIdProvider,
     private val syncManager: SyncStateObserver,
 ) : DeleteEphemeralMessageForSelfUserAsReceiverUseCase {

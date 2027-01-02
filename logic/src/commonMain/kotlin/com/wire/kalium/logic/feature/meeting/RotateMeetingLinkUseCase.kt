@@ -10,6 +10,7 @@ import com.wire.kalium.common.functional.fold
 import com.wire.kalium.logic.data.id.MeetingId
 import com.wire.kalium.logic.data.meeting.Meeting
 import com.wire.kalium.logic.data.meeting.MeetingRepository
+import dev.zacsweers.metro.Inject
 
 /**
  * Revokes the previous guest link and persists the updated link and password protection status.
@@ -24,6 +25,7 @@ public interface RotateMeetingLinkUseCase {
     }
 }
 
+@Inject
 internal class RotateMeetingLinkUseCaseImpl(
     private val meetingRepository: MeetingRepository,
 ) : RotateMeetingLinkUseCase {

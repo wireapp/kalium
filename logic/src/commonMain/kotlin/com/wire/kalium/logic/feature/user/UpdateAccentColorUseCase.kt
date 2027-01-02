@@ -23,6 +23,7 @@ import com.wire.kalium.common.functional.fold
 import com.wire.kalium.logic.data.user.AccountRepository
 import com.wire.kalium.util.KaliumDispatcher
 import com.wire.kalium.util.KaliumDispatcherImpl
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.withContext
 
 /**
@@ -36,6 +37,7 @@ public fun interface UpdateAccentColorUseCase {
     public suspend operator fun invoke(accentId: Int): UpdateAccentColorResult
 }
 
+@Inject
 internal class UpdateAccentColorUseCaseImpl(
     private val accountRepository: AccountRepository,
     private val dispatchers: KaliumDispatcher = KaliumDispatcherImpl

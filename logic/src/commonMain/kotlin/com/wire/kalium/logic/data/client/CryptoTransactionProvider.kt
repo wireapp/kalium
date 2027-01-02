@@ -29,7 +29,10 @@ import com.wire.kalium.cryptography.CryptoTransactionContext
 import com.wire.kalium.cryptography.MlsCoreCryptoContext
 import com.wire.kalium.cryptography.ProteusCoreCryptoContext
 import com.wire.kalium.cryptography.exceptions.ProteusException
+import com.wire.kalium.logic.di.account.AccountScope
 import com.wire.kalium.util.InternalCryptoAccess
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 
 /**
  * Provides transactional access to cryptographic operations using either
@@ -69,6 +72,8 @@ internal interface CryptoTransactionProvider {
     ): Either<CoreFailure, R>
 }
 
+@Inject
+@SingleIn(AccountScope::class)
 internal class CryptoTransactionProviderImpl(
     override val mlsClientProvider: MLSClientProvider,
     override val proteusClientProvider: ProteusClientProvider

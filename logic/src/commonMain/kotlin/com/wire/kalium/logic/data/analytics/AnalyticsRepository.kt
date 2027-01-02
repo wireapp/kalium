@@ -24,8 +24,12 @@ import com.wire.kalium.common.functional.Either
 import com.wire.kalium.logic.data.id.TeamId
 import com.wire.kalium.logic.data.id.toDao
 import com.wire.kalium.logic.data.user.UserId
+import com.wire.kalium.logic.di.account.AccountScope
+import com.wire.kalium.logic.di.account.SelfUserId
 import com.wire.kalium.persistence.dao.MetadataDAO
 import com.wire.kalium.persistence.dao.UserDAO
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlin.time.Instant
 
 internal interface AnalyticsRepository {
@@ -39,10 +43,12 @@ internal interface AnalyticsRepository {
     suspend fun countTeamMembersAmount(teamId: TeamId): Either<CoreFailure, Int>
 }
 
+@Inject
+@SingleIn(AccountScope::class)
 internal class AnalyticsDataSource(
     private val userDAO: UserDAO,
     private val metadataDAO: MetadataDAO,
-    private val selfUserId: UserId
+    @SelfUserId private val selfUserId: UserId
 ) : AnalyticsRepository {
 
     override suspend fun getContactsAmountCached(): Either<StorageFailure, Int> = wrapStorageRequest {

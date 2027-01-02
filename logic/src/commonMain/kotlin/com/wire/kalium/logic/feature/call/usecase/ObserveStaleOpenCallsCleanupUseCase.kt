@@ -19,6 +19,7 @@ package com.wire.kalium.logic.feature.call.usecase
 
 import com.wire.kalium.logic.data.call.CallRepository
 import kotlinx.coroutines.flow.Flow
+import dev.zacsweers.metro.Inject
 
 /**
  * This use case is responsible for observing the state of the cleanup of stale open calls.
@@ -30,6 +31,7 @@ public interface ObserveStaleOpenCallsCleanupUseCase {
     public operator fun invoke(): Flow<Boolean>
 }
 
+@Inject
 internal class ObserveStaleOpenCallsCleanupUseCaseImpl(private val callRepository: CallRepository) : ObserveStaleOpenCallsCleanupUseCase {
     override fun invoke(): Flow<Boolean> = callRepository.observeStaleOpenCallsCleanupFinished()
 }

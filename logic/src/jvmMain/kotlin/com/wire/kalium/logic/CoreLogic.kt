@@ -114,7 +114,7 @@ public actual class CoreLogic(
     public suspend fun releaseSessionScope(userId: UserId): Unit = withContext(NonCancellable) {
         val provider = userSessionScopeProvider.value
         try {
-            provider.get(userId)?.closeAccountResources()
+            provider.get(userId)?.runtime?.close()
         } finally {
             provider.delete(userId)
         }
@@ -190,7 +190,7 @@ public actual class CoreLogic(
         cleanup { initializedGlobalScope?.coroutineContext?.job?.join() }
         cleanup { callScope.coroutineContext.job.join() }
         for ((userId, scope) in accounts) {
-            cleanup { scope.stopAccountWork() }
+            cleanup { scope.runtime.stopWork() }
             cleanup { sessions.value.delete(userId) }
         }
         cleanup { globalDatabaseBuilder.close() }

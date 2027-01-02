@@ -33,6 +33,9 @@ import com.wire.kalium.logic.data.id.CurrentClientIdProvider
 import com.wire.kalium.logic.data.id.toCrypto
 import com.wire.kalium.logic.data.user.SelfUser
 import com.wire.kalium.logic.data.user.UserRepository
+import com.wire.kalium.logic.di.account.AccountScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlin.time.Duration
@@ -50,6 +53,8 @@ internal interface X509CredentialAcquisitionConfigProvider {
     suspend fun getDebugCertificateExpirationOverride(): Long?
 }
 
+@Inject
+@SingleIn(AccountScope::class)
 internal class X509CredentialAcquisitionConfigProviderImpl(
     private val currentClientIdProvider: CurrentClientIdProvider,
     private val mlsClientProvider: MLSClientProvider,

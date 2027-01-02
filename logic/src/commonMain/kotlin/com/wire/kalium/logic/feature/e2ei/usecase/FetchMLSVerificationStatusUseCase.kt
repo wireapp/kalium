@@ -44,6 +44,10 @@ import com.wire.kalium.logic.data.id.GroupID
 import com.wire.kalium.logic.data.message.PersistMessageUseCase
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.data.user.UserRepository
+import com.wire.kalium.logic.di.account.AccountScope
+import com.wire.kalium.logic.di.account.SelfUserId
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlin.uuid.Uuid
 import kotlin.time.Clock
 
@@ -64,12 +68,14 @@ internal data class VerificationStatusData(
 )
 
 @Suppress("LongParameterList")
+@Inject
+@SingleIn(AccountScope::class)
 internal class FetchMLSVerificationStatusUseCaseImpl(
     private val mlsClientProvider: MLSClientProvider,
     private val conversationRepository: ConversationRepository,
     private val persistMessage: PersistMessageUseCase,
     private val mlsConversationRepository: MLSConversationRepository,
-    private val selfUserId: UserId,
+    @SelfUserId private val selfUserId: UserId,
     private val userRepository: UserRepository,
     kaliumLogger: KaliumLogger
 ) : FetchMLSVerificationStatusUseCase {

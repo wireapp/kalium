@@ -25,6 +25,7 @@ import com.wire.kalium.logic.data.message.MessageMetadataRepository
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.functional.flatMap
+import dev.zacsweers.metro.Inject
 
 internal interface ButtonActionConfirmationHandler {
     suspend fun handle(
@@ -34,6 +35,7 @@ internal interface ButtonActionConfirmationHandler {
     ): Either<CoreFailure, Unit>
 }
 
+@Inject
 internal class ButtonActionConfirmationHandlerImpl internal constructor(
     private val compositeMessageRepository: CompositeMessageRepository,
     private val messageMetadataRepository: MessageMetadataRepository

@@ -23,13 +23,19 @@ import com.wire.kalium.logic.data.event.Event
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.logger.kaliumLogger
+import com.wire.kalium.logic.di.account.AccountScope
+import com.wire.kalium.logic.di.account.SelfUserId
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 
 internal interface LegalHoldRequestHandler {
     suspend fun handle(legalHoldRequest: Event.User.LegalHoldRequest): Either<CoreFailure, Unit>
 }
 
+@Inject
+@SingleIn(AccountScope::class)
 internal class LegalHoldRequestHandlerImpl internal constructor(
-    private val selfUserId: UserId,
+    @SelfUserId private val selfUserId: UserId,
     private val userConfigRepository: UserConfigRepository
 ) : LegalHoldRequestHandler {
     override suspend fun handle(legalHoldRequest: Event.User.LegalHoldRequest): Either<CoreFailure, Unit> {

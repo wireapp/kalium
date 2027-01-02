@@ -46,12 +46,16 @@ import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.id.GroupID
 import com.wire.kalium.logic.data.id.toCrypto
 import com.wire.kalium.logic.data.user.UserId
+import com.wire.kalium.logic.di.account.AccountScope
+import com.wire.kalium.logic.di.account.SelfUserId
 import com.wire.kalium.logic.featureFlags.KaliumConfigs
 import com.wire.kalium.network.api.authenticated.conversation.ConvProtocol
 import com.wire.kalium.network.api.authenticated.conversation.ConversationResponse as NetworkConversationResponse
 import com.wire.kalium.network.exceptions.KaliumException
 import com.wire.kalium.network.exceptions.isMlsStaleMessage
 import com.wire.kalium.util.ConversationPersistenceApi
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 
 /**
  * Reset an MLS conversation which cannot be recovered by any other means.
@@ -77,8 +81,10 @@ public interface ResetMLSConversationUseCase {
 }
 
 @Suppress("ReturnCount", "LongParameterList")
+@Inject
+@SingleIn(AccountScope::class)
 internal class ResetMLSConversationUseCaseImpl(
-    private val selfUserId: UserId,
+    @SelfUserId private val selfUserId: UserId,
     private val userConfig: UserConfigRepository,
     private val transactionProvider: CryptoTransactionProvider,
     private val conversationRepository: ConversationRepository,

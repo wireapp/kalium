@@ -20,6 +20,7 @@ package com.wire.kalium.logic.feature.service
 import com.wire.kalium.logic.data.service.ServiceDetails
 import com.wire.kalium.logic.data.service.ServiceRepository
 import com.wire.kalium.common.functional.fold
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -33,6 +34,7 @@ public interface SearchServicesByNameUseCase {
     public operator fun invoke(search: String): Flow<List<ServiceDetails>>
 }
 
+@Inject
 internal class SearchServicesByNameUseCaseImpl internal constructor(
     private val serviceRepository: ServiceRepository
 ) : SearchServicesByNameUseCase {

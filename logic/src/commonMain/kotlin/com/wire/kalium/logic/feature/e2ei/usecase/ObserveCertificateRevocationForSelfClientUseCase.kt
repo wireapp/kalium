@@ -22,12 +22,14 @@ import com.wire.kalium.logger.KaliumLogger
 import com.wire.kalium.logic.configuration.UserConfigRepository
 import com.wire.kalium.logic.data.id.CurrentClientIdProvider
 import com.wire.kalium.logic.feature.e2ei.MLSClientE2EIStatus
+import dev.zacsweers.metro.Inject
 
 internal interface ObserveCertificateRevocationForSelfClientUseCase {
     suspend operator fun invoke()
 }
 
 @Suppress("LongParameterList")
+@Inject
 internal class ObserveCertificateRevocationForSelfClientUseCaseImpl(
     private val userConfigRepository: UserConfigRepository,
     private val currentClientIdProvider: CurrentClientIdProvider,

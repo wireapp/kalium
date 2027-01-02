@@ -19,6 +19,7 @@ package com.wire.kalium.logic.feature.debug
 
 import com.wire.kalium.logic.data.client.X509CredentialAcquisitionConfigProvider
 import com.wire.kalium.util.DebugKaliumApi
+import dev.zacsweers.metro.Inject
 import kotlin.time.Duration.Companion.days
 
 /**
@@ -42,6 +43,7 @@ public interface SetDebugE2EICertificateExpirationUseCase {
     public suspend operator fun invoke(seconds: Long)
 }
 
+@Inject
 internal class GetDebugE2EICertificateExpirationUseCaseImpl(
     private val x509CredentialAcquisitionConfigProvider: X509CredentialAcquisitionConfigProvider
 ) : GetDebugE2EICertificateExpirationUseCase {
@@ -51,6 +53,7 @@ internal class GetDebugE2EICertificateExpirationUseCaseImpl(
             ?: DEFAULT_E2EI_CERTIFICATE_EXPIRATION_SECONDS
 }
 
+@Inject
 internal class SetDebugE2EICertificateExpirationUseCaseImpl(
     private val x509CredentialAcquisitionConfigProvider: X509CredentialAcquisitionConfigProvider
 ) : SetDebugE2EICertificateExpirationUseCase {

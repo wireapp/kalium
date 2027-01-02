@@ -21,7 +21,10 @@ package com.wire.kalium.logic.data.notification
 import com.wire.kalium.common.error.StorageFailure
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.error.wrapStorageRequest
+import com.wire.kalium.logic.di.account.AccountScope
 import com.wire.kalium.persistence.dao.MetadataDAO
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -39,6 +42,8 @@ internal interface PushTokenRepository {
     suspend fun setUpdateFirebaseTokenFlag(shouldUpdate: Boolean): Either<StorageFailure, Unit>
 }
 
+@Inject
+@SingleIn(AccountScope::class)
 internal class PushTokenDataSource internal constructor(private val metadataDAO: MetadataDAO) : PushTokenRepository {
 
     override suspend fun setUpdateFirebaseTokenFlag(shouldUpdate: Boolean) =

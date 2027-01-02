@@ -29,6 +29,8 @@ import com.wire.kalium.logic.feature.e2ei.usecase.GetMLSClientIdentityUseCase
 import com.wire.kalium.logic.featureFlags.FeatureSupport
 import com.wire.kalium.util.DateTimeUtil
 import com.wire.kalium.util.KaliumDispatcherImpl
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.OptionalBinding
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -54,13 +56,14 @@ public interface ObserveE2EIRequiredUseCase {
     public suspend operator fun invoke(): Flow<E2EIRequiredResult>
 }
 
+@Inject
 internal class ObserveE2EIRequiredUseCaseImpl(
     private val userConfigRepository: UserConfigRepository,
     private val featureSupport: FeatureSupport,
     private val mlsClientIdentity: GetMLSClientIdentityUseCase,
     private val currentClientIdProvider: CurrentClientIdProvider,
-    private val dispatcher: CoroutineDispatcher = KaliumDispatcherImpl.io,
-    private val renewCertificateRandomDelay: Duration = RENEW_RANDOM_DELAY
+    @OptionalBinding private val dispatcher: CoroutineDispatcher = KaliumDispatcherImpl.io,
+    @OptionalBinding private val renewCertificateRandomDelay: Duration = RENEW_RANDOM_DELAY
 ) : ObserveE2EIRequiredUseCase {
 
     @OptIn(ExperimentalCoroutinesApi::class)

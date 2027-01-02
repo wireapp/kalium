@@ -20,6 +20,7 @@ package com.wire.kalium.logic.data.sync
 
 import app.cash.turbine.test
 import com.wire.kalium.common.error.NetworkFailure
+import com.wire.kalium.common.logger.kaliumLogger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -44,7 +45,7 @@ internal class IncrementalSyncRepositoryTest {
 
     @BeforeTest
     fun setup() {
-        incrementalSyncRepository = InMemoryIncrementalSyncRepository()
+        incrementalSyncRepository = InMemoryIncrementalSyncRepository(kaliumLogger)
     }
 
     @Test

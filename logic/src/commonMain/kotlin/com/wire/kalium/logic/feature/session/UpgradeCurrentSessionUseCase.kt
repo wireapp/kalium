@@ -21,6 +21,7 @@ package com.wire.kalium.logic.feature.session
 
 import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.logic.data.conversation.ClientId
+import com.wire.kalium.logic.di.account.AccountScope
 import com.wire.kalium.logic.feature.session.token.AccessTokenRefresher
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.functional.flatMap
@@ -28,6 +29,8 @@ import com.wire.kalium.common.functional.map
 import com.wire.kalium.common.error.wrapStorageRequest
 import com.wire.kalium.network.networkContainer.AuthenticatedNetworkContainer
 import com.wire.kalium.network.session.SessionManager
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 
 /**
  * Upgrade the current login session to be associated with self user's client ID
@@ -36,6 +39,8 @@ internal interface UpgradeCurrentSessionUseCase {
     suspend operator fun invoke(clientId: ClientId): Either<CoreFailure, Unit>
 }
 
+@Inject
+@SingleIn(AccountScope::class)
 internal class UpgradeCurrentSessionUseCaseImpl(
     private val authenticatedNetworkContainer: AuthenticatedNetworkContainer,
     private val accessTokenRefresher: AccessTokenRefresher,

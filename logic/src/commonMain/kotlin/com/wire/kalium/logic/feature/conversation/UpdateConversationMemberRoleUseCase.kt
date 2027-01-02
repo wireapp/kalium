@@ -24,6 +24,7 @@ import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.common.functional.fold
 import com.wire.kalium.common.logger.kaliumLogger
+import dev.zacsweers.metro.Inject
 
 public interface UpdateConversationMemberRoleUseCase {
     /**
@@ -41,6 +42,7 @@ public interface UpdateConversationMemberRoleUseCase {
     ): UpdateConversationMemberRoleResult
 }
 
+@Inject
 internal class UpdateConversationMemberRoleUseCaseImpl(
     private val conversationRepository: ConversationRepository
 ) : UpdateConversationMemberRoleUseCase {

@@ -9,10 +9,12 @@ import com.wire.kalium.logic.data.id.toApi
 import com.wire.kalium.logic.data.id.toDao
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.di.MapperProvider
+import com.wire.kalium.logic.di.account.SelfUserId
 import com.wire.kalium.logic.sync.KaliumSyncException
 import com.wire.kalium.network.api.base.authenticated.client.ClientApi
 import com.wire.kalium.persistence.dao.client.ClientDAO
 import com.wire.kalium.persistence.dao.client.DeviceTypeEntity
+import dev.zacsweers.metro.Inject
 
 /** Required reads and refreshes for durable legal hold transitions; failures must prevent acknowledgement. */
 internal interface LegalHoldClients {
@@ -20,8 +22,9 @@ internal interface LegalHoldClients {
     suspend fun refresh(userId: UserId)
 }
 
+@Inject
 internal class LegalHoldClientsImpl(
-    private val selfUserId: UserId,
+    @SelfUserId private val selfUserId: UserId,
     private val clients: ClientDAO,
     private val api: ClientApi,
     private val remote: ClientRemoteRepository,

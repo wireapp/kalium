@@ -34,6 +34,7 @@ import com.wire.kalium.logic.data.event.Event
 import com.wire.kalium.logic.data.message.SystemMessageInserter
 import com.wire.kalium.logic.sync.receiving.isConversationUnavailable
 import com.wire.kalium.logic.util.createEventProcessingLogger
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.flow.first
 
 internal interface ProtocolUpdateEventHandler {
@@ -43,6 +44,7 @@ internal interface ProtocolUpdateEventHandler {
     ): Either<CoreFailure, Unit>
 }
 
+@Inject
 internal class ProtocolUpdateEventHandlerImpl(
     private val systemMessageInserter: SystemMessageInserter,
     private val callRepository: CallRepository,

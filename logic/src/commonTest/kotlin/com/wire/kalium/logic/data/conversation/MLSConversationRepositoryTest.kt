@@ -80,13 +80,13 @@ import dev.mokkery.answering.throws
 import dev.mokkery.every
 import dev.mokkery.everySuspend
 import dev.mokkery.matcher.any
+import dev.mokkery.matcher.collections.contentEq
 import dev.mokkery.matcher.matches
 import dev.mokkery.mock
 import dev.mokkery.verify.VerifyMode
 import dev.mokkery.verifySuspend
 import kotlin.io.encoding.Base64
 import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.test.runTest
 import kotlin.time.Instant
 import kotlin.test.Test
@@ -121,7 +121,7 @@ class MLSConversationRepositoryTest {
             .withGetDefaultCipherSuite(CipherSuite.MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519)
             .withCommitPendingProposalsSuccessful()
             .withClaimKeyPackagesSuccessful()
-            .withKeyForCipherSuite()
+            .withFetchKeysSuccessful()
             .withAddMLSMemberSuccessful()
             .arrange()
 
@@ -134,7 +134,7 @@ class MLSConversationRepositoryTest {
         result.shouldSucceed()
 
         verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.mlsContext.createConversation(Arrangement.RAW_GROUP_ID, Arrangement.CRYPTO_MLS_PUBLIC_KEY)
+            arrangement.mlsContext.createConversation(Arrangement.RAW_GROUP_ID, contentEq(Arrangement.CRYPTO_MLS_PUBLIC_KEY))
         }
 
         verifySuspend(VerifyMode.exactly(1)) {
@@ -150,7 +150,7 @@ class MLSConversationRepositoryTest {
             .withGetDefaultCipherSuite(CipherSuite.MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519)
             .withCommitPendingProposalsSuccessful()
             .withClaimKeyPackagesSuccessful(usersWithoutKeyPackages = usersMissingKeyPackages)
-            .withKeyForCipherSuite()
+            .withFetchKeysSuccessful()
             .withAddMLSMemberSuccessful()
             .arrange()
 
@@ -165,7 +165,7 @@ class MLSConversationRepositoryTest {
         }
 
         verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.mlsContext.createConversation(Arrangement.RAW_GROUP_ID, Arrangement.CRYPTO_MLS_PUBLIC_KEY)
+            arrangement.mlsContext.createConversation(Arrangement.RAW_GROUP_ID, contentEq(Arrangement.CRYPTO_MLS_PUBLIC_KEY))
         }
 
         verifySuspend(VerifyMode.not) {
@@ -184,7 +184,7 @@ class MLSConversationRepositoryTest {
             .withGetDefaultCipherSuite(CipherSuite.MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519)
             .withCommitPendingProposalsSuccessful()
             .withClaimKeyPackagesSuccessful(usersWithoutKeyPackages = setOf(userMissingKeyPackage))
-            .withKeyForCipherSuite()
+            .withFetchKeysSuccessful()
             .withAddMLSMemberSuccessful()
             .arrange()
 
@@ -210,7 +210,7 @@ class MLSConversationRepositoryTest {
             .withGetDefaultCipherSuite(CipherSuite.MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519)
             .withCommitPendingProposalsSuccessful()
             .withClaimKeyPackagesSuccessful(keyPackages = listOf(keyPackageSuccess), usersWithoutKeyPackages = usersMissingKeyPackages)
-            .withKeyForCipherSuite()
+            .withFetchKeysSuccessful()
             .withAddMLSMemberSuccessful()
             .arrange()
 
@@ -226,7 +226,7 @@ class MLSConversationRepositoryTest {
         }
 
         verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.mlsContext.createConversation(Arrangement.RAW_GROUP_ID, Arrangement.CRYPTO_MLS_PUBLIC_KEY)
+            arrangement.mlsContext.createConversation(Arrangement.RAW_GROUP_ID, contentEq(Arrangement.CRYPTO_MLS_PUBLIC_KEY))
         }
 
         verifySuspend(VerifyMode.exactly(1)) {
@@ -247,7 +247,7 @@ class MLSConversationRepositoryTest {
             .withGetDefaultCipherSuite(CipherSuite.MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519)
             .withCommitPendingProposalsSuccessful()
             .withClaimKeyPackagesSuccessful()
-            .withKeyForCipherSuite()
+            .withFetchKeysSuccessful()
             .withAddMLSMemberSuccessful()
             .arrange()
 
@@ -275,7 +275,7 @@ class MLSConversationRepositoryTest {
         }
 
         verifySuspend(VerifyMode.not) {
-            arrangement.mlsPublicKeysRepository.getKeyForCipherSuite(any())
+            arrangement.mlsPublicKeysRepository.fetchKeys()
         }
     }
 
@@ -285,7 +285,7 @@ class MLSConversationRepositoryTest {
             .withGetDefaultCipherSuite(CipherSuite.MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519)
             .withCommitPendingProposalsSuccessful()
             .withClaimKeyPackagesSuccessful()
-            .withKeyForCipherSuite()
+            .withFetchKeysSuccessful()
             .withAddMLSMemberSuccessful()
             .arrange()
 
@@ -307,7 +307,7 @@ class MLSConversationRepositoryTest {
         }
 
         verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.mlsPublicKeysRepository.getKeyForCipherSuite(any())
+            arrangement.mlsPublicKeysRepository.fetchKeys()
         }
     }
 
@@ -317,7 +317,7 @@ class MLSConversationRepositoryTest {
             .withGetDefaultCipherSuite(CipherSuite.MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519)
             .withCommitPendingProposalsSuccessful()
             .withClaimKeyPackagesSuccessful()
-            .withKeyForCipherSuite()
+            .withFetchKeysSuccessful()
             .withAddMLSMemberThrowing(MLS_CLIENT_MISMATCH_ERROR, times = 1)
             .arrange()
 
@@ -340,7 +340,7 @@ class MLSConversationRepositoryTest {
             .withGetDefaultCipherSuite(CipherSuite.MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519)
             .withCommitPendingProposalsSuccessful()
             .withClaimKeyPackagesSuccessful()
-            .withKeyForCipherSuite()
+            .withFetchKeysSuccessful()
             .withAddMLSMemberThrowing(Exception(Arrangement.MLS_STALE_MESSAGE_ERROR.message))
             .arrange()
 
@@ -367,7 +367,7 @@ class MLSConversationRepositoryTest {
             .withGetDefaultCipherSuite(CipherSuite.MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519)
             .withCommitPendingProposalsSuccessful()
             .withClaimKeyPackagesSuccessful()
-            .withKeyForCipherSuite()
+            .withFetchKeysSuccessful()
             .withAddMLSMemberSuccessful()
             .arrange()
 
@@ -395,7 +395,7 @@ class MLSConversationRepositoryTest {
             .withGetDefaultCipherSuite(CipherSuite.MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519)
             .withCommitPendingProposalsSuccessful()
             .withClaimKeyPackagesSuccessful(keyPackages = emptyList())
-            .withKeyForCipherSuite()
+            .withFetchKeysSuccessful()
             .withUpdateKeyingMaterialSuccessful()
             .arrange()
 
@@ -1213,7 +1213,7 @@ class MLSConversationRepositoryTest {
                 .withClaimKeyPackagesSuccessful(emptyList()) // empty cause members is empty in case of establishMLSSubConversationGroup
                 .withGetMLSGroupIdByConversationIdReturns(Arrangement.GROUP_ID.value)
                 .withExternalSender(Arrangement.EXTERNAL_SENDER_KEY.value)
-                .withKeyForCipherSuite()
+                .withFetchKeysSuccessful()
                 .withUpdateKeyingMaterialSuccessful()
                 .withGetDefaultCipherSuite(defaultCipherSuite)
                 .arrange()
@@ -1242,7 +1242,7 @@ class MLSConversationRepositoryTest {
             .withGetMLSGroupIdByConversationIdReturns(Arrangement.GROUP_ID.value)
             .withExternalSender(Arrangement.EXTERNAL_SENDER_KEY.value)
             .withGetDefaultCipherSuite(CIPHER_SUITE)
-            .withKeyForCipherSuite()
+            .withFetchKeysSuccessful()
             .withUpdateKeyingMaterialThrowing(Arrangement.MLS_COMMIT_MISSING_REFERENCES_ERROR, times = 1)
             .arrange()
 
@@ -1261,7 +1261,7 @@ class MLSConversationRepositoryTest {
             .withClaimKeyPackagesSuccessful(emptyList())
             .withGetMLSGroupIdByConversationIdReturns(Arrangement.GROUP_ID.value)
             .withExternalSender(Arrangement.EXTERNAL_SENDER_KEY.value)
-            .withKeyForCipherSuite()
+            .withFetchKeysSuccessful()
             .withGetDefaultCipherSuite(CIPHER_SUITE)
             .withUpdateKeyingMaterialThrowing(Arrangement.MLS_STALE_MESSAGE_ERROR, times = 1)
             .arrange()
@@ -1281,7 +1281,7 @@ class MLSConversationRepositoryTest {
             .withGetDefaultCipherSuite(CIPHER_SUITE)
             .withGetMLSGroupIdByConversationIdReturns(Arrangement.GROUP_ID.value)
             .withExternalSender(Arrangement.EXTERNAL_SENDER_KEY.value)
-            .withKeyForCipherSuite()
+            .withFetchKeysSuccessful()
             .withUpdateKeyingMaterialSuccessful()
             .withUpdateKeyingMaterialThrowing(Arrangement.INVALID_REQUEST_ERROR, times = 1)
             .arrange()
@@ -1297,29 +1297,29 @@ class MLSConversationRepositoryTest {
     @Test
     fun givenGroupWithSelfBackendKey_whenCheckingExternalSender_thenItIsNotWrong() = runTest {
         val (arrangement, mlsConversationRepository) = Arrangement()
-            .withKeyForCipherSuite()
+            .withFetchKeysSuccessful()
             .withExternalSender(Arrangement.CRYPTO_MLS_PUBLIC_KEY)
             .arrange()
 
-        mlsConversationRepository.hasWrongExternalSender(arrangement.mlsContext, Arrangement.GROUP_ID, Arrangement.CIPHER_SUITE)
+        mlsConversationRepository.hasWrongExternalSender(arrangement.mlsContext, Arrangement.GROUP_ID, ED25519_CIPHER_SUITE)
             .shouldSucceed { assertFalse(it) }
     }
 
     @Test
     fun givenGroupWithOtherBackendKey_whenCheckingExternalSender_thenItIsWrong() = runTest {
         val (arrangement, mlsConversationRepository) = Arrangement()
-            .withKeyForCipherSuite()
+            .withFetchKeysSuccessful()
             .withExternalSender(OTHER_BACKEND_KEY)
             .arrange()
 
-        mlsConversationRepository.hasWrongExternalSender(arrangement.mlsContext, Arrangement.GROUP_ID, Arrangement.CIPHER_SUITE)
+        mlsConversationRepository.hasWrongExternalSender(arrangement.mlsContext, Arrangement.GROUP_ID, ED25519_CIPHER_SUITE)
             .shouldSucceed { assertTrue(it) }
     }
 
     @Test
     fun givenGroupWithOtherBackendKeyAndUnknownCipherSuite_whenCheckingExternalSender_thenItIsWrong() = runTest {
         val (arrangement, mlsConversationRepository) = Arrangement()
-            .withGetPublicKeysSuccessful()
+            .withFetchKeysSuccessful()
             .withExternalSender(OTHER_BACKEND_KEY)
             .arrange()
 
@@ -1338,17 +1338,13 @@ class MLSConversationRepositoryTest {
         val keyPackageLimitsProvider: KeyPackageLimitsProvider = mock(mode = MockMode.autoUnit)
         val mlsClient: MLSClient = mock(mode = MockMode.autoUnit)
 
-        val proposalTimersFlow = MutableSharedFlow<ProposalTimer>()
-
         suspend fun arrange() = this to MLSConversationDataSource(
             TestUser.SELF.id,
             keyPackageRepository,
             conversationDAO,
             clientApi,
             mlsPublicKeysRepository,
-            proposalTimersFlow,
             keyPackageLimitsProvider,
-            mutex = Mutex()
         )
 
         fun withClearProposalTimerSuccessful() = apply {
@@ -1380,16 +1376,10 @@ class MLSConversationRepositoryTest {
             } returns result
         }
 
-        fun withGetPublicKeysSuccessful() = apply {
+        fun withFetchKeysSuccessful() = apply {
             everySuspend {
-                mlsPublicKeysRepository.getKeys()
+                mlsPublicKeysRepository.fetchKeys()
             } returns Either.Right(MLS_PUBLIC_KEY)
-        }
-
-        fun withKeyForCipherSuite() = apply {
-            everySuspend {
-                mlsPublicKeysRepository.getKeyForCipherSuite(any())
-            } returns Either.Right(CRYPTO_MLS_PUBLIC_KEY)
         }
 
         fun withExternalSender(key: ByteArray) = apply {
@@ -1742,6 +1732,7 @@ class MLSConversationRepositoryTest {
     }
 
     private companion object {
+        val ED25519_CIPHER_SUITE = CipherSuite.MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519
         val OTHER_BACKEND_KEY = "otherBackendKey".encodeToByteArray()
     }
 }

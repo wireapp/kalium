@@ -22,6 +22,7 @@ import com.wire.kalium.logic.data.meeting.MeetingRepository
 import com.wire.kalium.util.KaliumDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOn
+import dev.zacsweers.metro.Inject
 
 /**
  * Use case for observing a meeting occurrence by its ID.
@@ -30,6 +31,7 @@ public interface ObserveMeetingOccurrenceUseCase {
     public suspend fun invoke(occurrenceId: String): Flow<MeetingOccurrence?>
 }
 
+@Inject
 internal class ObserveMeetingOccurrenceUseCaseImpl(
     private val dispatcher: KaliumDispatcher,
     private val meetingRepository: MeetingRepository,

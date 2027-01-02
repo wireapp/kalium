@@ -23,13 +23,16 @@ import com.wire.kalium.common.logger.kaliumLogger
 import com.wire.kalium.logic.data.client.ClientRepository
 import com.wire.kalium.logic.data.sync.IncrementalSyncRepository
 import com.wire.kalium.logic.data.sync.IncrementalSyncStatus
+import com.wire.kalium.logic.di.account.AccountCoroutineScope
+import com.wire.kalium.logic.di.account.AccountScope
 import com.wire.kalium.logic.feature.TimestampKeyRepository
 import com.wire.kalium.logic.feature.TimestampKeys.LAST_KEY_PACKAGE_COUNT_CHECK
 import com.wire.kalium.logic.featureFlags.FeatureSupport
 import com.wire.kalium.util.KaliumDispatcher
 import com.wire.kalium.util.KaliumDispatcherImpl
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -44,10 +47,13 @@ internal val KEY_PACKAGE_COUNT_CHECK_DURATION = 1.hours
  * Observes the MLS key package count and uploads new key packages when necessary.
  */
 internal interface KeyPackageManager {
+    fun start()
     fun scheduleRefill()
 }
 
 @Suppress("LongParameterList")
+@Inject
+@SingleIn(AccountScope::class)
 internal class KeyPackageManagerImpl(
     private val featureSupport: FeatureSupport,
     private val incrementalSyncRepository: IncrementalSyncRepository,
@@ -55,7 +61,7 @@ internal class KeyPackageManagerImpl(
     private val refillKeyPackagesUseCase: Lazy<RefillKeyPackagesUseCase>,
     private val keyPackageCountUseCase: Lazy<MLSKeyPackageCountUseCase>,
     private val timestampKeyRepository: Lazy<TimestampKeyRepository>,
-    sessionScope: CoroutineScope,
+    @AccountCoroutineScope sessionScope: CoroutineScope,
     kaliumDispatcher: KaliumDispatcher = KaliumDispatcherImpl
 ) : KeyPackageManager {
     /**
@@ -66,13 +72,11 @@ internal class KeyPackageManagerImpl(
 
     private val refillKeyPackagesScope = CoroutineScope(sessionScope.coroutineContext + dispatcher)
 
-    private var refillKeyPackageJob: Job? = null
-
     // Batches commit separately, so without this two refills could read the same count and both top up.
     private val refillMutex = Mutex()
 
-    init {
-        refillKeyPackageJob = refillKeyPackagesScope.launch {
+    override fun start() {
+        refillKeyPackagesScope.launch {
             incrementalSyncRepository.incrementalSyncState.collect { syncState ->
                 ensureActive()
                 if (syncState is IncrementalSyncStatus.Live) {

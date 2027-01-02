@@ -22,6 +22,7 @@ import com.wire.kalium.common.error.StorageFailure
 import com.wire.kalium.logic.data.user.OtherUser
 import com.wire.kalium.logic.data.user.UserRepository
 import com.wire.kalium.common.functional.fold
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -34,6 +35,7 @@ public interface GetAllContactsUseCase {
     public suspend operator fun invoke(): Flow<GetAllContactsResult>
 }
 
+@Inject
 internal class GetAllContactsUseCaseImpl internal constructor(
     private val userRepository: UserRepository
 ) : GetAllContactsUseCase {

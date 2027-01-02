@@ -21,7 +21,9 @@ import com.wire.kalium.logic.data.client.ProteusMigrationRecoveryHandler
 import com.wire.kalium.logic.data.logout.LogoutReason
 import com.wire.kalium.logic.feature.auth.LogoutUseCase
 import com.wire.kalium.common.logger.kaliumLogger
+import dev.zacsweers.metro.Inject
 
+@Inject
 internal class ProteusMigrationRecoveryHandlerImpl(
     private val logoutUseCase: Lazy<LogoutUseCase>
 ) : ProteusMigrationRecoveryHandler {

@@ -19,6 +19,9 @@ package com.wire.kalium.logic.data.call
 
 import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.user.UserId
+import com.wire.kalium.logic.di.account.AccountScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -30,6 +33,8 @@ internal interface InCallReactionsRepository {
     fun observeInCallReactions(conversationId: ConversationId): Flow<InCallReactionMessage>
 }
 
+@Inject
+@SingleIn(AccountScope::class)
 internal class InCallReactionsDataSource : InCallReactionsRepository {
 
     private val inCallReactionsFlow: MutableSharedFlow<InCallReactionMessage> =

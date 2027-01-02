@@ -27,6 +27,7 @@ import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.id.SelfTeamIdProvider
 import com.wire.kalium.logic.data.team.TeamRepository
 import com.wire.kalium.logic.feature.conversation.delete.DeleteConversationUseCase
+import dev.zacsweers.metro.Inject
 
 public fun interface DeleteTeamConversationUseCase {
 
@@ -40,6 +41,7 @@ public fun interface DeleteTeamConversationUseCase {
     public suspend operator fun invoke(conversationId: ConversationId): Result
 }
 
+@Inject
 internal class DeleteTeamConversationUseCaseImpl(
     private val selfTeamIdProvider: SelfTeamIdProvider,
     private val teamRepository: TeamRepository,

@@ -20,6 +20,7 @@ package com.wire.kalium.logic.feature.conversation.createconversation
 import com.wire.kalium.logic.data.conversation.CreateConversationParam
 import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.user.UserId
+import dev.zacsweers.metro.Inject
 
 /**
  * Use case to create a regular group conversation.
@@ -31,6 +32,7 @@ public interface CreateRegularGroupUseCase {
     public suspend fun discardPendingMLSGroupCreation(conversationId: ConversationId): Boolean
 }
 
+@Inject
 internal class CreateRegularGroupUseCaseImpl(
     private val createGroupConversation: GroupConversationCreator
 ) : CreateRegularGroupUseCase {

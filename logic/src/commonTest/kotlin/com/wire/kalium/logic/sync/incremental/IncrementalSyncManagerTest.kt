@@ -424,7 +424,7 @@ class IncrementalSyncManagerTest {
     fun cancellationDuringAnyFailurePublicationRestoresPending() = runTest {
         for (phase in listOf("initial", "scheduled", "attempting")) {
             val entered = CompletableDeferred<Unit>()
-            val base = InMemoryIncrementalSyncRepository()
+            val base = InMemoryIncrementalSyncRepository(kaliumLogger)
             val blocking = object : IncrementalSyncRepository by base {
                 override suspend fun updateIncrementalSyncState(newState: IncrementalSyncStatus) {
                     base.updateIncrementalSyncState(newState)
@@ -454,7 +454,7 @@ class IncrementalSyncManagerTest {
     private class Arrangement(
         val exponentialDurationHelper: ExponentialDurationHelper = mock(mode = MockMode.autoUnit),
         private val configureDefaultExponentialDuration: Boolean = true,
-        val incrementalSyncRepository: IncrementalSyncRepository = InMemoryIncrementalSyncRepository(),
+        val incrementalSyncRepository: IncrementalSyncRepository = InMemoryIncrementalSyncRepository(kaliumLogger),
     ) {
 
         val incrementalSyncWorker = mock<IncrementalSyncWorker>()

@@ -20,6 +20,7 @@ package com.wire.kalium.logic.feature.user
 import com.wire.kalium.common.functional.fold
 import com.wire.kalium.logic.configuration.UserConfigRepository
 import com.wire.kalium.logic.data.user.SupportedProtocol
+import dev.zacsweers.metro.Inject
 
 /**
  * Get the Default Protocol [SupportedProtocol]
@@ -31,6 +32,7 @@ public interface GetDefaultProtocolUseCase {
     public suspend operator fun invoke(): SupportedProtocol
 }
 
+@Inject
 internal class GetDefaultProtocolUseCaseImpl(
     private val userConfigRepository: UserConfigRepository
 ) : GetDefaultProtocolUseCase {

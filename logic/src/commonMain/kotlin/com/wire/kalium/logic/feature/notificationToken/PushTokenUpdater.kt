@@ -33,7 +33,9 @@ import com.wire.kalium.common.functional.getOrElse
 import com.wire.kalium.common.functional.isRight
 import com.wire.kalium.common.functional.onFailure
 import com.wire.kalium.common.logger.kaliumLogger
+import com.wire.kalium.logic.di.account.SelfUserId
 import com.wire.kalium.network.exceptions.KaliumException
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
@@ -42,12 +44,13 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 
 @OptIn(ExperimentalCoroutinesApi::class)
+@Inject
 internal class PushTokenUpdater(
     private val clientRepository: ClientRepository,
     private val notificationTokenRepository: NotificationTokenRepository,
     private val pushTokenRepository: PushTokenRepository,
     private val sessionRepository: SessionRepository,
-    private val userId: UserId,
+    @SelfUserId private val userId: UserId,
 ) {
 
     suspend fun monitorTokenChanges() {

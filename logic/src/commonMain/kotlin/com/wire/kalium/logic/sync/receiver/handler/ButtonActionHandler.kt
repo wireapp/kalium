@@ -24,6 +24,8 @@ import com.wire.kalium.logic.data.id.MessageButtonId
 import com.wire.kalium.logic.data.id.MessageId
 import com.wire.kalium.logic.data.message.CompositeMessageRepository
 import com.wire.kalium.logic.data.user.UserId
+import com.wire.kalium.logic.di.account.SelfUserId
+import dev.zacsweers.metro.Inject
 
 internal interface ButtonActionHandler {
     suspend fun handle(
@@ -34,8 +36,9 @@ internal interface ButtonActionHandler {
     )
 }
 
+@Inject
 internal class ButtonActionHandlerImpl internal constructor(
-    private val selfUserId: UserId,
+    @SelfUserId private val selfUserId: UserId,
     private val compositeMessageRepository: CompositeMessageRepository,
     logger: KaliumLogger = kaliumLogger,
 ) : ButtonActionHandler {

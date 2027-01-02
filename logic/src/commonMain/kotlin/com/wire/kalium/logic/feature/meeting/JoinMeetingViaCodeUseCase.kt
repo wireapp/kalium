@@ -26,6 +26,7 @@ import com.wire.kalium.network.exceptions.KaliumException
 import com.wire.kalium.network.exceptions.isInvitationLinkFeatureUnavailable
 import com.wire.kalium.network.exceptions.isMeetingNotFound
 import com.wire.kalium.network.exceptions.isWrongMeetingPassword
+import dev.zacsweers.metro.Inject
 
 /** Joins a meeting guest link and persists its meeting and conversation for the meeting list. */
 public interface JoinMeetingViaCodeUseCase {
@@ -40,6 +41,7 @@ public interface JoinMeetingViaCodeUseCase {
     }
 }
 
+@Inject
 internal class JoinMeetingViaCodeUseCaseImpl(
     private val meetingRepository: MeetingRepository,
     private val transactionProvider: CryptoTransactionProvider,

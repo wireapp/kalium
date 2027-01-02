@@ -27,11 +27,13 @@ import com.wire.kalium.common.functional.flatMap
 import com.wire.kalium.common.functional.getOrElse
 import com.wire.kalium.common.functional.left
 import com.wire.kalium.common.logger.kaliumLogger
+import dev.zacsweers.metro.Inject
 
 internal interface OneOnOneProtocolSelector {
     suspend fun getProtocolForUser(userId: UserId): Either<CoreFailure, SupportedProtocol>
 }
 
+@Inject
 internal class OneOnOneProtocolSelectorImpl(
     private val userRepository: UserRepository
 ) : OneOnOneProtocolSelector {

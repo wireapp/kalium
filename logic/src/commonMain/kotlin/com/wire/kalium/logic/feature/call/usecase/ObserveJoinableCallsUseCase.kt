@@ -22,6 +22,7 @@ import com.wire.kalium.logic.data.call.Call
 import com.wire.kalium.logic.data.call.CallRepository
 import com.wire.kalium.logic.data.id.ConversationId
 import kotlinx.coroutines.flow.Flow
+import dev.zacsweers.metro.Inject
 
 /**
  * Observes calls that can be joined from conversation UI.
@@ -30,6 +31,7 @@ public interface ObserveJoinableCallsUseCase {
     public operator fun invoke(): Flow<Map<ConversationId, Call>>
 }
 
+@Inject
 internal class ObserveJoinableCallsUseCaseImpl(
     private val callRepository: CallRepository
 ) : ObserveJoinableCallsUseCase {

@@ -18,6 +18,7 @@
 package com.wire.kalium.logic.feature.call.usecase
 
 import com.wire.kalium.logic.feature.call.CallBackgroundManager
+import dev.zacsweers.metro.Inject
 
 /**
  * This use case is responsible for informing AVS about the app being in the background.
@@ -29,6 +30,7 @@ public interface SetBackgroundUseCase {
     public suspend operator fun invoke(background: Boolean)
 }
 
+@Inject
 internal class SetBackgroundUseCaseImpl(
     private val callBackgroundManager: CallBackgroundManager
 ) : SetBackgroundUseCase {

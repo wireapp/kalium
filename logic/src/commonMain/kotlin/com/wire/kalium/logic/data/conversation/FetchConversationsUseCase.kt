@@ -26,6 +26,7 @@ import com.wire.kalium.common.logger.kaliumLogger
 import com.wire.kalium.cryptography.CryptoTransactionContext
 import com.wire.kalium.logger.KaliumLogger.Companion.ApplicationFlow.CONVERSATIONS
 import com.wire.kalium.util.ConversationPersistenceApi
+import dev.zacsweers.metro.Inject
 
 /**
  * Use case responsible for fetching all available conversations from the backend,
@@ -39,6 +40,7 @@ internal interface FetchConversationsUseCase {
 }
 
 @OptIn(ConversationPersistenceApi::class)
+@Inject
 internal class FetchConversationsUseCaseImpl(
     private val conversationRepository: ConversationRepository,
     private val persistConversations: PersistConversationsUseCase

@@ -33,10 +33,12 @@ import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.message.AssetContent
 import com.wire.kalium.logic.data.message.MessageContent
 import com.wire.kalium.logic.data.message.MessageRepository
+import com.wire.kalium.logic.di.account.AccountCoroutineScope
 import com.wire.kalium.logic.sync.receiver.asset.AudioNormalizedLoudnessScheduler
 import com.wire.kalium.network.exceptions.KaliumException
 import com.wire.kalium.network.exceptions.isNotFoundLabel
 import com.wire.kalium.util.KaliumDispatcher
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -61,12 +63,13 @@ public interface GetMessageAssetUseCase {
 }
 
 @Suppress("LongParameterList")
+@Inject
 internal class GetMessageAssetUseCaseImpl(
     private val assetRepository: AssetRepository,
     private val messageRepository: MessageRepository,
     private val updateAssetMessageTransferStatus: UpdateAssetMessageTransferStatusUseCase,
     private val audioNormalizedLoudnessScheduler: AudioNormalizedLoudnessScheduler,
-    private val scope: CoroutineScope,
+    @AccountCoroutineScope private val scope: CoroutineScope,
     private val dispatcher: KaliumDispatcher
 ) : GetMessageAssetUseCase {
 

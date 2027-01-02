@@ -101,7 +101,7 @@ class InvalidApplicationMessageSyncTest {
         val handler = NewMessageEventHandlerImpl(
             ProteusMessageUnpackerImpl(TestUser.SELF.id, mapper),
             MLSMessageUnpackerImpl(conversationRepository, mock(), mlsRepository, mock(), TestUser.SELF.id, mapper),
-            applications, mock(), { _, _ -> }, { _, _ -> }, TestUser.SELF.id, mock(), mock(), mock(), mock(),
+            applications, mock(), mock(), mock(), TestUser.SELF.id, mock(), mock(), mock(), mock(),
         )
         val eventProcessor = mock<EventProcessor>()
         everySuspend { eventProcessor.flushPendingSideEffects() } returns Either.Right(Unit)

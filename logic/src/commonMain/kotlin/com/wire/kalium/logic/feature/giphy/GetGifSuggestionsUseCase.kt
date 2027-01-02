@@ -4,6 +4,7 @@ package com.wire.kalium.logic.feature.giphy
 
 import com.wire.kalium.common.functional.getOrElse
 import com.wire.kalium.logic.data.giphy.GiphyRepository
+import dev.zacsweers.metro.Inject
 
 /** Suggests Giphy search terms that complete [invoke]'s query. */
 public interface GetGifSuggestionsUseCase {
@@ -11,6 +12,7 @@ public interface GetGifSuggestionsUseCase {
     public suspend operator fun invoke(query: String): List<String>
 }
 
+@Inject
 internal class GetGifSuggestionsUseCaseImpl(private val giphyRepository: GiphyRepository) : GetGifSuggestionsUseCase {
     override suspend fun invoke(query: String): List<String> {
         val trimmed = query.trim()

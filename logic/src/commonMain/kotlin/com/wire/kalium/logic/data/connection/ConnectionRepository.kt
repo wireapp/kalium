@@ -54,6 +54,7 @@ import com.wire.kalium.logic.data.user.ConnectionState.PENDING
 import com.wire.kalium.logic.data.user.ConnectionState.SENT
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.di.MapperProvider
+import com.wire.kalium.logic.di.account.AccountScope
 import com.wire.kalium.logic.failure.InvalidMappingFailure
 import com.wire.kalium.network.api.authenticated.connection.ConnectionDTO
 import com.wire.kalium.network.api.authenticated.connection.ConnectionStateDTO
@@ -69,6 +70,8 @@ import com.wire.kalium.persistence.dao.conversation.ConversationDAO
 import com.wire.kalium.persistence.dao.member.MemberDAO
 import com.wire.kalium.persistence.dao.member.MemberEntity
 import com.wire.kalium.util.ConversationPersistenceApi
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -102,6 +105,8 @@ internal fun interface AcceptedConnectionEventPersistence {
 }
 
 @Suppress("LongParameterList", "TooManyFunctions")
+@Inject
+@SingleIn(AccountScope::class)
 internal class ConnectionDataSource(
     private val conversationDAO: ConversationDAO,
     private val memberDAO: MemberDAO,

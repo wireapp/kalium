@@ -33,6 +33,7 @@ import com.wire.kalium.logic.data.conversation.ClientId
 import com.wire.kalium.logic.data.id.toCrypto
 import com.wire.kalium.logic.data.prekey.PreKeyRepository
 import com.wire.kalium.logic.data.user.UserId
+import dev.zacsweers.metro.Inject
 
 /**
  * Retrieves the Proteus-specific fingerprint of a client.
@@ -46,6 +47,7 @@ public interface ClientFingerprintUseCase {
     public suspend operator fun invoke(userId: UserId, clientId: ClientId): Result
 }
 
+@Inject
 internal class ClientFingerprintUseCaseImpl internal constructor(
     private val transactionProvider: CryptoTransactionProvider,
     private val prekeyRepository: PreKeyRepository

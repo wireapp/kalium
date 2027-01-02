@@ -25,6 +25,7 @@ import com.wire.kalium.logic.data.message.MessageContent
 import com.wire.kalium.persistence.dao.message.MessageDAO
 import com.wire.kalium.common.functional.onSuccess
 import com.wire.kalium.common.logger.kaliumLogger
+import dev.zacsweers.metro.Inject
 
 internal interface DeleteForMeHandler {
     suspend fun handle(
@@ -33,6 +34,7 @@ internal interface DeleteForMeHandler {
     )
 }
 
+@Inject
 internal class DeleteForMeHandlerImpl internal constructor(
     private val messageDAO: MessageDAO,
     private val isMessageSentInSelfConversation: IsMessageSentInSelfConversationUseCase,

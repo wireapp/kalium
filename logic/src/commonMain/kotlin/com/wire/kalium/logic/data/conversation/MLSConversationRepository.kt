@@ -37,6 +37,7 @@ import com.wire.kalium.common.functional.left
 import com.wire.kalium.common.functional.map
 import com.wire.kalium.common.functional.onFailure
 import com.wire.kalium.common.functional.onSuccess
+import com.wire.kalium.common.functional.right
 import com.wire.kalium.common.logger.kaliumLogger
 import com.wire.kalium.cryptography.CryptoCredentialRef
 import com.wire.kalium.cryptography.CryptoQualifiedClientId
@@ -64,10 +65,14 @@ import com.wire.kalium.logic.data.mlspublickeys.MLSPublicKeysRepository
 import com.wire.kalium.logic.data.mlspublickeys.getRemovalKey
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.di.MapperProvider
+import com.wire.kalium.logic.di.account.AccountScope
+import com.wire.kalium.logic.di.account.SelfUserId
 import com.wire.kalium.network.api.base.authenticated.client.ClientApi
 import com.wire.kalium.persistence.dao.conversation.ConversationDAO
 import com.wire.kalium.persistence.dao.conversation.ConversationEntity
 import com.wire.kalium.util.DateTimeUtil
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlin.io.encoding.Base64
 import kotlin.time.Duration
 import kotlinx.coroutines.flow.Flow
@@ -298,18 +303,21 @@ private fun CoreFailure.getStrategy(
 // TODO: refactor this repository as it's doing too much.
 // A Repository should be a dummy class that get and set some values
 @Suppress("TooManyFunctions", "LongParameterList", "LargeClass")
+@Inject
+@SingleIn(AccountScope::class)
 internal class MLSConversationDataSource(
-    private val selfUserId: UserId,
+    @SelfUserId private val selfUserId: UserId,
     private val keyPackageRepository: KeyPackageRepository,
     private val conversationDAO: ConversationDAO,
     private val clientApi: ClientApi,
     private val mlsPublicKeysRepository: MLSPublicKeysRepository,
-    private val proposalTimersFlow: MutableSharedFlow<ProposalTimer>,
     private val keyPackageLimitsProvider: KeyPackageLimitsProvider,
-    private val mutex: Mutex,
     private val idMapper: IdMapper = MapperProvider.idMapper(),
     private val conversationMapper: ConversationMapper = MapperProvider.conversationMapper(selfUserId),
 ) : MLSConversationRepository {
+
+    private val mutex = Mutex()
+    private val proposalTimersFlow = MutableSharedFlow<ProposalTimer>()
 
     private val logger = kaliumLogger.withTextTag("MLSConversationDataSource")
 
@@ -371,13 +379,17 @@ internal class MLSConversationDataSource(
         selfBackendRemovalKeys(cipherSuite).map { selfBackendKeys -> selfBackendKeys.none { it.contentEquals(externalSender) } }
     }
 
+    // Fetched, because the keys cached for the session may be the ones that were replaced. This also refreshes the cache
+    // that a following reset establishes the group with.
     // The stored cipher suite stays unknown when another client established the group (e.g. after a reset) until the
     // conversation is fetched again, so it is compared with all the self backend's removal keys.
     private suspend fun selfBackendRemovalKeys(cipherSuite: CipherSuite): Either<CoreFailure, List<ByteArray>> =
-        if (cipherSuite is CipherSuite.UNKNOWN) {
-            mlsPublicKeysRepository.getKeys().map { keys -> keys.removal.orEmpty().values.map { Base64.decode(it) } }
-        } else {
-            mlsPublicKeysRepository.getKeyForCipherSuite(cipherSuite).map { listOf(it) }
+        mlsPublicKeysRepository.fetchKeys().flatMap { keys ->
+            if (cipherSuite is CipherSuite.UNKNOWN) {
+                keys.removal.orEmpty().values.map { Base64.decode(it) }.right()
+            } else {
+                keys.getRemovalKey(cipherSuite).map { listOf(it) }
+            }
         }
 
     override suspend fun getLocalGroupEpoch(
@@ -664,7 +676,8 @@ internal class MLSConversationDataSource(
         logger.d("Establishing MLS group ${groupID.toLogString()}")
         return mutex.withLock {
             val cipherSuite = mlsContext.getDefaultCipherSuite().toModel()
-            val keys = publicKeys?.getRemovalKey(cipherSuite) ?: mlsPublicKeysRepository.getKeyForCipherSuite(cipherSuite)
+            val keys = publicKeys?.getRemovalKey(cipherSuite)
+                ?: mlsPublicKeysRepository.fetchKeys().flatMap { it.getRemovalKey(cipherSuite) }
 
             keys.flatMap { externalSenders ->
                 establishMLSGroup(

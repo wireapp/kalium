@@ -17,49 +17,25 @@
  */
 package com.wire.kalium.logic.feature.service
 
-import com.wire.kalium.logic.configuration.UserConfigRepository
-import com.wire.kalium.logic.data.id.SelfTeamIdProvider
-import com.wire.kalium.logic.data.service.ServiceRepository
-import com.wire.kalium.logic.data.team.TeamRepository
 import com.wire.kalium.logic.feature.featureConfig.ObserveIsAppsAllowedForUsageUseCase
-import com.wire.kalium.logic.feature.featureConfig.ObserveIsAppsAllowedForUsageUseCaseImpl
 
-public class ServiceScope internal constructor(
-    private val serviceRepository: ServiceRepository,
-    private val teamRepository: TeamRepository,
-    private val userConfigRepository: UserConfigRepository,
-    private val selfTeamIdProvider: SelfTeamIdProvider
-) {
+public class ServiceScope internal constructor(private val account: ServiceAccessors) {
+    public val getServiceById: GetServiceByIdUseCase get() = account.getServiceById
+    public val observeIsServiceMember: ObserveIsServiceMemberUseCase get() = account.observeIsServiceMember
+    public val observeAllServices: ObserveAllServicesUseCase get() = account.observeAllServices
+    public val hasWhitelistedServices: HasWhitelistedServicesUseCase get() = account.hasWhitelistedServices
+    public val syncServices: SyncServicesUseCase get() = account.syncServices
+    public val searchServicesByName: SearchServicesByNameUseCase get() = account.searchServicesByName
+    public val observeIsAppsAllowedForUsage: ObserveIsAppsAllowedForUsageUseCase get() = account.observeIsAppsAllowedForUsage
+}
 
-    public val getServiceById: GetServiceByIdUseCase
-        get() = GetServiceByIdUseCaseImpl(
-            serviceRepository = serviceRepository
-        )
-
-    public val observeIsServiceMember: ObserveIsServiceMemberUseCase
-        get() = ObserveIsServiceMemberUseCaseImpl(
-            serviceRepository = serviceRepository
-        )
-
-    public val observeAllServices: ObserveAllServicesUseCase
-        get() = ObserveAllServicesUseCaseImpl(
-            serviceRepository = serviceRepository
-        )
-
-    public val hasWhitelistedServices: HasWhitelistedServicesUseCase
-        get() = HasWhitelistedServicesUseCaseImpl(teamRepository, selfTeamIdProvider)
-
-    public val syncServices: SyncServicesUseCase
-        get() = SyncServicesUseCaseImpl(
-            teamRepository = teamRepository,
-            selfTeamIdProvider = selfTeamIdProvider
-        )
-
-    public val searchServicesByName: SearchServicesByNameUseCase
-        get() = SearchServicesByNameUseCaseImpl(
-            serviceRepository = serviceRepository
-        )
-
-    public val observeIsAppsAllowedForUsage: ObserveIsAppsAllowedForUsageUseCase
-        get() = ObserveIsAppsAllowedForUsageUseCaseImpl(userConfigRepository, selfTeamIdProvider)
+/** What [ServiceScope] reads from the account graph. */
+internal interface ServiceAccessors {
+    val getServiceById: GetServiceByIdUseCase
+    val observeIsServiceMember: ObserveIsServiceMemberUseCase
+    val observeAllServices: ObserveAllServicesUseCase
+    val hasWhitelistedServices: HasWhitelistedServicesUseCase
+    val syncServices: SyncServicesUseCase
+    val searchServicesByName: SearchServicesByNameUseCase
+    val observeIsAppsAllowedForUsage: ObserveIsAppsAllowedForUsageUseCase
 }

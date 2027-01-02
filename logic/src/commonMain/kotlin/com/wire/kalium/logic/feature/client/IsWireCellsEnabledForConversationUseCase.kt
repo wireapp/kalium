@@ -20,6 +20,7 @@ package com.wire.kalium.logic.feature.client
 import com.wire.kalium.common.functional.fold
 import com.wire.kalium.logic.data.conversation.ConversationRepository
 import com.wire.kalium.logic.data.id.ConversationId
+import dev.zacsweers.metro.Inject
 
 /**
  * Use case to check if Wire Cells feature is enabled for a specific conversation.
@@ -28,6 +29,7 @@ public interface IsWireCellsEnabledForConversationUseCase {
     public suspend operator fun invoke(conversationId: ConversationId): Boolean
 }
 
+@Inject
 internal class IsWireCellsEnabledForConversationUseCaseImpl(
     private val conversationRepository: ConversationRepository,
 ) : IsWireCellsEnabledForConversationUseCase {

@@ -18,6 +18,8 @@
 
 package com.wire.kalium.logic.feature.conversation
 
+import com.wire.kalium.logic.di.account.SelfUserId
+import dev.zacsweers.metro.Inject
 import kotlin.uuid.Uuid
 import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.logic.cache.SelfConversationIdProvider
@@ -51,10 +53,11 @@ public interface ClearConversationContentUseCase {
 }
 
 @Suppress("LongParameterList")
+@Inject
 internal class ClearConversationContentUseCaseImpl(
     private val conversationRepository: ConversationRepository,
     private val messageSender: MessageSender,
-    private val selfUserId: UserId,
+    @SelfUserId private val selfUserId: UserId,
     private val currentClientIdProvider: CurrentClientIdProvider,
     private val selfConversationIdProvider: SelfConversationIdProvider,
     private val clearLocalConversationAssets: ClearConversationAssetsLocallyUseCase,

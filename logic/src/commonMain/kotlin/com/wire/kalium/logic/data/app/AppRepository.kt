@@ -38,6 +38,8 @@ import com.wire.kalium.logic.data.id.toDao
 import com.wire.kalium.logic.data.id.toModel
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.di.MapperProvider
+import com.wire.kalium.logic.di.account.AccountScope
+import com.wire.kalium.logic.di.account.SelfUserId
 import com.wire.kalium.network.api.authenticated.userDetails.ListUserRequest
 import com.wire.kalium.network.api.authenticated.userDetails.qualifiedIds
 import com.wire.kalium.network.api.base.authenticated.TeamsApi
@@ -47,6 +49,8 @@ import com.wire.kalium.network.api.model.UserTypeDTO
 import com.wire.kalium.network.exceptions.KaliumException
 import com.wire.kalium.persistence.dao.AppDAO
 import com.wire.kalium.persistence.dao.TeamDAO
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.firstOrNull
@@ -64,8 +68,10 @@ internal interface AppRepository {
     ): Flow<Either<StorageFailure, UserId?>>
 }
 
+@Inject
+@SingleIn(AccountScope::class)
 internal class AppDataSource internal constructor(
-    private val selfUserId: UserId,
+    @SelfUserId private val selfUserId: UserId,
     private val appDAO: AppDAO,
     private val teamDAO: TeamDAO,
     private val teamsApi: TeamsApi,

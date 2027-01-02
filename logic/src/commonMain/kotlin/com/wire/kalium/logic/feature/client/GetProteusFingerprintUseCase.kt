@@ -22,6 +22,7 @@ import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.common.error.wrapProteusRequest
 import com.wire.kalium.common.functional.fold
 import com.wire.kalium.logic.data.client.CryptoTransactionProvider
+import dev.zacsweers.metro.Inject
 
 /**
  * Use case to get fingerprint of current user client (device). Only applies to proteus devices.
@@ -30,6 +31,7 @@ public interface GetProteusFingerprintUseCase {
     public suspend operator fun invoke(): GetProteusFingerprintResult
 }
 
+@Inject
 internal class GetProteusFingerprintUseCaseImpl internal constructor(
     private val transactionProvider: CryptoTransactionProvider
 ) : GetProteusFingerprintUseCase {

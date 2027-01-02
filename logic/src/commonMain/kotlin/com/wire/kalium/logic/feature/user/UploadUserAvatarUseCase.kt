@@ -25,7 +25,9 @@ import com.wire.kalium.logic.data.user.UserRepository
 import com.wire.kalium.common.functional.flatMap
 import com.wire.kalium.common.functional.fold
 import com.wire.kalium.common.functional.map
+import com.wire.kalium.util.KaliumDispatcher
 import com.wire.kalium.util.KaliumDispatcherImpl
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.withContext
 import okio.Path
 
@@ -40,10 +42,11 @@ public interface UploadUserAvatarUseCase {
     public suspend operator fun invoke(imageDataPath: Path, imageDataSize: Long): UploadAvatarResult
 }
 
+@Inject
 internal class UploadUserAvatarUseCaseImpl(
     private val userDataSource: UserRepository,
     private val assetDataSource: AssetRepository,
-    private val dispatcher: KaliumDispatcherImpl = KaliumDispatcherImpl
+    private val dispatcher: KaliumDispatcher = KaliumDispatcherImpl
 ) : UploadUserAvatarUseCase {
 
     override suspend operator fun invoke(imageDataPath: Path, imageDataSize: Long): UploadAvatarResult {

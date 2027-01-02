@@ -28,6 +28,7 @@ import com.wire.kalium.common.functional.flatMap
 import com.wire.kalium.persistence.dao.message.MessageDAO
 import com.wire.kalium.common.functional.map
 import com.wire.kalium.common.functional.onSuccess
+import dev.zacsweers.metro.Inject
 
 internal interface MessageTextEditHandler {
     suspend fun handle(
@@ -36,6 +37,7 @@ internal interface MessageTextEditHandler {
     ): Either<CoreFailure, Unit>
 }
 
+@Inject
 internal class MessageTextEditHandlerImpl internal constructor(
     private val messageRepository: MessageRepository,
     private val messageDAO: MessageDAO,

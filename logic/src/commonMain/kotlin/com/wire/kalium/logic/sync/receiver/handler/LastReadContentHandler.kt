@@ -28,6 +28,10 @@ import com.wire.kalium.logic.data.message.Message
 import com.wire.kalium.logic.data.message.MessageContent
 import com.wire.kalium.logic.data.notification.NotificationEventsManager
 import com.wire.kalium.logic.data.user.UserId
+import com.wire.kalium.logic.di.account.AccountScope
+import com.wire.kalium.logic.di.account.SelfUserId
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 
 internal interface LastReadContentHandler {
     suspend fun handle(
@@ -39,9 +43,11 @@ internal interface LastReadContentHandler {
 }
 
 // This class handles the messages that arrive when some client has read the conversation.
+@Inject
+@SingleIn(AccountScope::class)
 internal class LastReadContentHandlerImpl internal constructor(
     private val conversationRepository: ConversationRepository,
-    private val selfUserId: UserId,
+    @SelfUserId private val selfUserId: UserId,
     private val isMessageSentInSelfConversation: IsMessageSentInSelfConversationUseCase,
     private val notificationEventsManager: NotificationEventsManager
 ) : LastReadContentHandler {

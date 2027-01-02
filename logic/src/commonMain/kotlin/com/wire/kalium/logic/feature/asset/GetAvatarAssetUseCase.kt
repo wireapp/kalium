@@ -24,6 +24,7 @@ import com.wire.kalium.logic.data.asset.AssetRepository
 import com.wire.kalium.logic.data.user.UserAssetId
 import com.wire.kalium.logic.data.user.UserRepository
 import com.wire.kalium.common.functional.fold
+import dev.zacsweers.metro.Inject
 import okio.Path
 
 public interface GetAvatarAssetUseCase {
@@ -37,6 +38,7 @@ public interface GetAvatarAssetUseCase {
     public suspend operator fun invoke(assetKey: UserAssetId): PublicAssetResult
 }
 
+@Inject
 internal class GetAvatarAssetUseCaseImpl(
     private val assetDataSource: AssetRepository,
     private val userRepository: UserRepository

@@ -36,6 +36,7 @@ import com.wire.kalium.logic.di.MapperProvider
 import com.wire.kalium.logic.feature.message.SessionResetSender
 import com.wire.kalium.util.KaliumDispatcher
 import com.wire.kalium.util.KaliumDispatcherImpl
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.withContext
 
 /**
@@ -45,6 +46,7 @@ public interface ResetSessionUseCase {
     public suspend operator fun invoke(conversationId: ConversationId, userId: UserId, clientId: ClientId): ResetSessionResult
 }
 
+@Inject
 internal class ResetSessionUseCaseImpl internal constructor(
     private val transactionProvider: CryptoTransactionProvider,
     private val sessionResetSender: SessionResetSender,

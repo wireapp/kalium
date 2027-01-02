@@ -24,6 +24,7 @@ import com.wire.kalium.logic.data.client.ClientRepository
 import com.wire.kalium.logic.data.client.DeviceType
 import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.user.UserId
+import dev.zacsweers.metro.Inject
 
 /**
  * Returns list of ids of conversation members having a legal hold client.
@@ -32,6 +33,7 @@ internal interface MembersHavingLegalHoldClientUseCase {
     suspend operator fun invoke(conversationId: ConversationId): Either<CoreFailure, List<UserId>>
 }
 
+@Inject
 internal class MembersHavingLegalHoldClientUseCaseImpl(
     private val clientRepository: ClientRepository,
 ) : MembersHavingLegalHoldClientUseCase {

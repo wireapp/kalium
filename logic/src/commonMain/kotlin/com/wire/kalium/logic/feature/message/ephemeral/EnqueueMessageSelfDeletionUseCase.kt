@@ -18,6 +18,7 @@
 package com.wire.kalium.logic.feature.message.ephemeral
 
 import com.wire.kalium.logic.data.id.ConversationId
+import dev.zacsweers.metro.Inject
 
 /**
  * This use case enqueue the self deletion of a [Message] for a specific conversation id and message id
@@ -26,6 +27,7 @@ public interface EnqueueMessageSelfDeletionUseCase {
     public operator fun invoke(conversationId: ConversationId, messageId: String)
 }
 
+@Inject
 internal class EnqueueMessageSelfDeletionUseCaseImpl(
     private val ephemeralMessageDeletionHandler: EphemeralMessageDeletionHandler
 ) : EnqueueMessageSelfDeletionUseCase {

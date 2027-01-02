@@ -18,6 +18,8 @@
 
 package com.wire.kalium.logic.sync.receiver
 
+import com.wire.kalium.logic.di.account.SelfUserId
+import dev.zacsweers.metro.Inject
 import kotlin.uuid.Uuid
 import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.logic.data.connection.ConnectionRepository
@@ -51,13 +53,14 @@ import kotlin.time.Clock
 internal interface FederationEventReceiver : EventReceiver<Event.Federation>
 
 @Suppress("LongParameterList")
+@Inject
 internal class FederationEventReceiverImpl internal constructor(
     private val conversationRepository: ConversationRepository,
     private val connectionRepository: ConnectionRepository,
     private val userRepository: UserRepository,
     private val memberDAO: MemberDAO,
     private val persistMessage: PersistMessageUseCase,
-    private val selfUserId: UserId,
+    @SelfUserId private val selfUserId: UserId,
     private val dispatchers: KaliumDispatcher = KaliumDispatcherImpl
 ) : FederationEventReceiver {
 

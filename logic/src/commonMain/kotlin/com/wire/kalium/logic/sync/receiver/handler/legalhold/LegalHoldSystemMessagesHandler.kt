@@ -17,6 +17,10 @@
  */
 package com.wire.kalium.logic.sync.receiver.handler.legalhold
 
+import com.wire.kalium.logic.di.account.AccountScope
+import com.wire.kalium.logic.di.account.SelfUserId
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlin.uuid.Uuid
 import com.wire.kalium.logic.data.conversation.Conversation
 import com.wire.kalium.logic.data.conversation.ConversationRepository
@@ -55,8 +59,10 @@ internal interface LegalHoldSystemMessagesHandler {
     suspend fun handleDisabledForConversation(conversationId: ConversationId, systemMessageInstant: Instant, noticeId: String? = null)
 }
 
+@Inject
+@SingleIn(AccountScope::class)
 internal class LegalHoldSystemMessagesHandlerImpl(
-    private val selfUserId: UserId,
+    @SelfUserId private val selfUserId: UserId,
     private val persistMessage: PersistMessageUseCase,
     private val conversationRepository: ConversationRepository,
     private val messageRepository: MessageRepository,

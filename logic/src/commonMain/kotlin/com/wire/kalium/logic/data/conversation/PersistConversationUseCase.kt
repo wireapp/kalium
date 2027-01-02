@@ -26,6 +26,7 @@ import com.wire.kalium.cryptography.CryptoTransactionContext
 import com.wire.kalium.logger.KaliumLogger.Companion.ApplicationFlow.CONVERSATIONS
 import com.wire.kalium.logic.data.id.toModel
 import com.wire.kalium.network.api.authenticated.conversation.ConversationResponse
+import dev.zacsweers.metro.Inject
 
 /**
  * Use case responsible for persisting a single conversation, if it doesn't already exist
@@ -48,6 +49,7 @@ internal interface PersistConversationUseCase {
     ): Either<CoreFailure, Boolean>
 }
 
+@Inject
 internal class PersistConversationUseCaseImpl(
     private val conversationRepository: ConversationRepository,
     private val persistConversations: PersistConversationsUseCase,

@@ -25,7 +25,10 @@ import com.wire.kalium.common.functional.onFailure
 import com.wire.kalium.common.logger.kaliumLogger
 import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.id.toDao
+import com.wire.kalium.logic.di.account.AccountScope
 import com.wire.kalium.persistence.dao.message.draft.MessageDraftDAO
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -39,6 +42,8 @@ internal interface MessageDraftRepository {
     suspend fun consumePlainText(conversationId: ConversationId, revision: Long)
 }
 
+@Inject
+@SingleIn(AccountScope::class)
 internal class MessageDraftDataSource internal constructor(
     private val messageDraftDAO: MessageDraftDAO,
 ) : MessageDraftRepository {

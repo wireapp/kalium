@@ -20,6 +20,7 @@ package com.wire.kalium.logic.feature.conversation
 import com.wire.kalium.common.functional.getOrNull
 import com.wire.kalium.logic.data.conversation.ConversationRepository
 import com.wire.kalium.logic.data.id.ConversationId
+import dev.zacsweers.metro.Inject
 
 /**
  * Reads once how many members a conversation has, including self and services. Returns null when the read fails.
@@ -28,6 +29,7 @@ public fun interface GetConversationMemberCountUseCase {
     public suspend operator fun invoke(conversationId: ConversationId): Int?
 }
 
+@Inject
 internal class GetConversationMemberCountUseCaseImpl(
     private val conversationRepository: ConversationRepository,
 ) : GetConversationMemberCountUseCase {

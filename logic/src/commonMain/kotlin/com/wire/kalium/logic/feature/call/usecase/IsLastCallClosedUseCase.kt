@@ -22,6 +22,7 @@ import com.wire.kalium.logic.data.call.CallRepository
 import com.wire.kalium.logic.data.id.ConversationId
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import dev.zacsweers.metro.Inject
 
 /**
  * This use case checks whether the last call in a conversation is closed or not.
@@ -35,6 +36,7 @@ public interface IsLastCallClosedUseCase {
     public operator fun invoke(conversationId: ConversationId, startedTime: Long): Flow<Boolean>
 }
 
+@Inject
 internal class IsLastCallClosedUseCaseImpl(
     private val callRepository: CallRepository
 ) : IsLastCallClosedUseCase {

@@ -21,11 +21,13 @@ package com.wire.kalium.logic.feature.user
 import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.logic.data.properties.UserPropertyRepository
+import dev.zacsweers.metro.Inject
 
 internal interface SyncUserPropertiesUseCase {
     suspend operator fun invoke(): Either<CoreFailure, Unit>
 }
 
+@Inject
 internal class SyncUserPropertiesUseCaseImpl internal constructor(
     private val userPropertyRepository: UserPropertyRepository
 ) : SyncUserPropertiesUseCase {

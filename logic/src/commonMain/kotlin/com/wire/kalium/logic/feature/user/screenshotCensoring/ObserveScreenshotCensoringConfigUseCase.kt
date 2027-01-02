@@ -22,6 +22,7 @@ import com.wire.kalium.logic.configuration.UserConfigRepository
 import com.wire.kalium.logic.data.message.TeamSelfDeleteTimer
 import com.wire.kalium.common.functional.mapRight
 import com.wire.kalium.common.functional.mapToRightOr
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 
@@ -32,6 +33,7 @@ public interface ObserveScreenshotCensoringConfigUseCase {
     public operator fun invoke(): Flow<ObserveScreenshotCensoringConfigResult>
 }
 
+@Inject
 internal class ObserveScreenshotCensoringConfigUseCaseImpl(
     private val userConfigRepository: UserConfigRepository,
 ) : ObserveScreenshotCensoringConfigUseCase {

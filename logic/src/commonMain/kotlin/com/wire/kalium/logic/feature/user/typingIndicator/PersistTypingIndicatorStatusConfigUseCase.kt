@@ -23,6 +23,7 @@ import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.logic.data.properties.UserPropertyRepository
 import com.wire.kalium.common.functional.fold
 import com.wire.kalium.common.logger.kaliumLogger
+import dev.zacsweers.metro.Inject
 
 /**
  * UseCase allowing to persist the global configuration flag regarding User Typing Indicator feature
@@ -31,6 +32,7 @@ public interface PersistTypingIndicatorStatusConfigUseCase {
     public suspend operator fun invoke(enabled: Boolean): TypingIndicatorConfigResult
 }
 
+@Inject
 internal class PersistTypingIndicatorStatusConfigUseCaseImpl(
     private val userPropertyRepository: UserPropertyRepository,
 ) : PersistTypingIndicatorStatusConfigUseCase {

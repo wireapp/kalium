@@ -26,8 +26,11 @@ import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.functional.map
 import com.wire.kalium.common.error.wrapStorageRequest
+import com.wire.kalium.logic.di.account.AccountScope
 import com.wire.kalium.persistence.dao.UserIDEntity
 import com.wire.kalium.persistence.dao.message.MessageMetadataDAO
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 
 internal interface MessageMetadataRepository {
     suspend fun originalSenderId(
@@ -36,6 +39,8 @@ internal interface MessageMetadataRepository {
     ): Either<StorageFailure, UserId>
 }
 
+@Inject
+@SingleIn(AccountScope::class)
 internal class MessageMetadataSource internal constructor(
     private val messageMetaDataDAO: MessageMetadataDAO
 ) : MessageMetadataRepository {

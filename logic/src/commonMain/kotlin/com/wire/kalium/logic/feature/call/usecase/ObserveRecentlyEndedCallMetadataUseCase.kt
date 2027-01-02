@@ -20,6 +20,7 @@ package com.wire.kalium.logic.feature.call.usecase
 import com.wire.kalium.logic.data.call.CallRepository
 import com.wire.kalium.logic.data.call.RecentlyEndedCallMetadata
 import kotlinx.coroutines.flow.Flow
+import dev.zacsweers.metro.Inject
 
 /**
  * Use case to observe recently ended call metadata. This gives us all metadata assigned to a call.
@@ -29,6 +30,7 @@ public interface ObserveRecentlyEndedCallMetadataUseCase {
     public suspend operator fun invoke(): Flow<RecentlyEndedCallMetadata>
 }
 
+@Inject
 internal class ObserveRecentlyEndedCallMetadataUseCaseImpl internal constructor(
     private val callRepository: CallRepository,
 ) : ObserveRecentlyEndedCallMetadataUseCase {

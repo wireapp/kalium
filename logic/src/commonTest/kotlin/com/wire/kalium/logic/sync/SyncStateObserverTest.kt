@@ -20,6 +20,7 @@ package com.wire.kalium.logic.sync
 
 import app.cash.turbine.test
 import com.wire.kalium.common.error.CoreFailure
+import com.wire.kalium.common.logger.kaliumLogger
 import com.wire.kalium.logic.data.sync.InMemoryIncrementalSyncRepository
 import com.wire.kalium.logic.data.sync.IncrementalSyncRepository
 import com.wire.kalium.logic.data.sync.IncrementalSyncStatus
@@ -352,11 +353,11 @@ class SyncStateObserverTest {
         val database = TestUserDatabase(UserIDEntity("SELF_USER", "DOMAIN"), dispatcher = testDispatcher)
         val slowSyncRepository: SlowSyncRepository = SlowSyncRepositoryImpl(database.builder.metadataDAO)
 
-        val incrementalSyncRepository: IncrementalSyncRepository = InMemoryIncrementalSyncRepository()
+        val incrementalSyncRepository: IncrementalSyncRepository = InMemoryIncrementalSyncRepository(kaliumLogger)
 
         fun arrange(): Pair<Arrangement, SyncStateObserver> = this to SyncStateObserverImpl(
-            slowSyncRepository, incrementalSyncRepository, scope
-        )
+            slowSyncRepository, incrementalSyncRepository, scope, kaliumLogger
+        ).also { it.start() }
 
         fun withSlowSyncFailureState() = apply {
             slowSyncRepository.updateSlowSyncStatus(slowSyncFailureStatus)

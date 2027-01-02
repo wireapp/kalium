@@ -20,6 +20,7 @@ package com.wire.kalium.logic.feature.client
 
 import com.wire.kalium.logic.data.client.ClientRepository
 import com.wire.kalium.logic.data.conversation.ClientId
+import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -29,6 +30,7 @@ public interface ObserveCurrentClientIdUseCase {
     public suspend operator fun invoke(): Flow<ClientId?>
 }
 
+@Inject
 internal class ObserveCurrentClientIdUseCaseImpl internal constructor(
     private val clientRepository: ClientRepository
 ) : ObserveCurrentClientIdUseCase {

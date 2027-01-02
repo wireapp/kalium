@@ -20,7 +20,7 @@ package com.wire.kalium.logic.sync
 import com.wire.kalium.logic.feature.client.MLSClientManager
 import com.wire.kalium.logic.feature.conversation.keyingmaterials.KeyingMaterialsManager
 import com.wire.kalium.logic.feature.conversation.mls.RecoverPendingMLSGroupJoinsUseCase
-import com.wire.kalium.logic.feature.conversation.mls.RecoverPendingOneOnOneResolutionsUseCase
+import com.wire.kalium.logic.feature.conversation.mls.RequestPendingOneOnOneResolutions
 import com.wire.kalium.logic.feature.e2ei.SyncCertificateRevocationListUseCase
 import com.wire.kalium.logic.feature.e2ei.usecase.ObserveCertificateRevocationForSelfClientUseCase
 import com.wire.kalium.logic.feature.mlsmigration.MLSMigrationManager
@@ -28,6 +28,8 @@ import com.wire.kalium.logic.feature.server.UpdateApiVersionsUseCase
 import com.wire.kalium.logic.sync.periodic.UserConfigSyncWorker
 import com.wire.kalium.util.KaliumDispatcher
 import com.wire.kalium.util.KaliumDispatcherImpl
+import dev.zacsweers.metro.Inject
+import kotlin.time.Duration
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -41,6 +43,7 @@ public interface ForegroundActionsUseCase {
 }
 
 @Suppress("LongParameterList")
+@Inject
 internal class ForegroundActionsUseCaseImpl(
     private val updateApiVersionsUseCase: UpdateApiVersionsUseCase,
     private val userConfigSyncWorker: UserConfigSyncWorker,
@@ -50,7 +53,7 @@ internal class ForegroundActionsUseCaseImpl(
     private val mlsMigrationManager: MLSMigrationManager,
     private val keyingMaterialsManager: KeyingMaterialsManager,
     private val recoverPendingMLSGroupJoinsUseCase: RecoverPendingMLSGroupJoinsUseCase,
-    private val recoverPendingOneOnOneResolutionsUseCase: RecoverPendingOneOnOneResolutionsUseCase,
+    private val requestPendingOneOnOneResolutions: RequestPendingOneOnOneResolutions,
     private val dispatchers: KaliumDispatcher = KaliumDispatcherImpl,
 ) : ForegroundActionsUseCase {
 
@@ -63,7 +66,7 @@ internal class ForegroundActionsUseCaseImpl(
         { mlsMigrationManager() },
         { keyingMaterialsManager() },
         { recoverPendingMLSGroupJoinsUseCase() },
-        { recoverPendingOneOnOneResolutionsUseCase() },
+        { requestPendingOneOnOneResolutions(Duration.ZERO) },
     )
 
     override suspend operator fun invoke() = withContext(dispatchers.io) {
