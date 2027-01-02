@@ -37,6 +37,7 @@ import com.wire.kalium.common.functional.left
 import com.wire.kalium.common.functional.map
 import com.wire.kalium.common.functional.onFailure
 import com.wire.kalium.common.functional.onSuccess
+import com.wire.kalium.common.functional.right
 import com.wire.kalium.common.logger.kaliumLogger
 import com.wire.kalium.cryptography.CryptoCredentialRef
 import com.wire.kalium.cryptography.CryptoQualifiedClientId
@@ -371,13 +372,17 @@ internal class MLSConversationDataSource(
         selfBackendRemovalKeys(cipherSuite).map { selfBackendKeys -> selfBackendKeys.none { it.contentEquals(externalSender) } }
     }
 
+    // Fetched, because the keys cached for the session may be the ones that were replaced. This also refreshes the cache
+    // that a following reset establishes the group with.
     // The stored cipher suite stays unknown when another client established the group (e.g. after a reset) until the
     // conversation is fetched again, so it is compared with all the self backend's removal keys.
     private suspend fun selfBackendRemovalKeys(cipherSuite: CipherSuite): Either<CoreFailure, List<ByteArray>> =
-        if (cipherSuite is CipherSuite.UNKNOWN) {
-            mlsPublicKeysRepository.getKeys().map { keys -> keys.removal.orEmpty().values.map { Base64.decode(it) } }
-        } else {
-            mlsPublicKeysRepository.getKeyForCipherSuite(cipherSuite).map { listOf(it) }
+        mlsPublicKeysRepository.fetchKeys().flatMap { keys ->
+            if (cipherSuite is CipherSuite.UNKNOWN) {
+                keys.removal.orEmpty().values.map { Base64.decode(it) }.right()
+            } else {
+                keys.getRemovalKey(cipherSuite).map { listOf(it) }
+            }
         }
 
     override suspend fun getLocalGroupEpoch(
@@ -664,7 +669,8 @@ internal class MLSConversationDataSource(
         logger.d("Establishing MLS group ${groupID.toLogString()}")
         return mutex.withLock {
             val cipherSuite = mlsContext.getDefaultCipherSuite().toModel()
-            val keys = publicKeys?.getRemovalKey(cipherSuite) ?: mlsPublicKeysRepository.getKeyForCipherSuite(cipherSuite)
+            val keys = publicKeys?.getRemovalKey(cipherSuite)
+                ?: mlsPublicKeysRepository.fetchKeys().flatMap { it.getRemovalKey(cipherSuite) }
 
             keys.flatMap { externalSenders ->
                 establishMLSGroup(
