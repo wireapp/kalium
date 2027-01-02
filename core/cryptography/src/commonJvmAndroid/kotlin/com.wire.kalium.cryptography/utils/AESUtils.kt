@@ -39,17 +39,13 @@ internal class AESEncrypt {
     internal fun encryptFile(assetDataSource: Source, key: AES256Key, outputSink: Sink): Long {
         var encryptedDataSize = 0L
         try {
-            // Fetch AES256 Algorithm
             val cipher = Cipher.getInstance(KEY_ALGORITHM_CONFIGURATION)
 
-            // Parse Secret Key from our custom AES256Key model object
             val symmetricAESKey = SecretKeySpec(key.data, 0, key.data.size, KEY_ALGORITHM)
 
-            // Create random iv
             val iv = ByteArray(IV_SIZE)
             SecureRandom().nextBytes(iv)
 
-            // Init the encryption
             cipher.init(Cipher.ENCRYPT_MODE, symmetricAESKey, IvParameterSpec(iv))
 
             // we append the IV to the beginning of the file data
@@ -57,7 +53,6 @@ internal class AESEncrypt {
             outputBuffer.write(cipher.iv)
             outputBuffer.flush()
 
-            // Encrypt and write the data to given outputPath
             outputBuffer.cipherSink(cipher).buffer().use { cipheredSink ->
                 val contentBuffer = Buffer()
                 var byteCount: Long
@@ -82,17 +77,13 @@ internal class AESEncrypt {
     }
 
     internal fun encryptData(assetData: PlainData, key: AES256Key): EncryptedData {
-        // Fetch AES256 Algorithm
         val cipher = Cipher.getInstance(KEY_ALGORITHM_CONFIGURATION)
 
-        // Parse Secret Key from our custom AES256Key model object
         val symmetricAESKey = SecretKeySpec(key.data, 0, key.data.size, KEY_ALGORITHM)
 
-        // Create random iv
         val iv = ByteArray(IV_SIZE)
         SecureRandom().nextBytes(iv)
 
-        // Do the encryption
         cipher.init(Cipher.ENCRYPT_MODE, symmetricAESKey, IvParameterSpec(iv))
         val cipherData = cipher.doFinal(assetData.data)
 
@@ -101,7 +92,6 @@ internal class AESEncrypt {
     }
 
     internal fun generateRandomAES256Key(): AES256Key {
-        // AES256 Symmetric secret key generation
         val keygen = KeyGenerator.getInstance(KEY_ALGORITHM)
         keygen.init(AES_KEYGEN_SIZE)
         return AES256Key(keygen.generateKey().encoded)
@@ -114,10 +104,8 @@ internal class AESDecrypt(private val secretKey: AES256Key) {
     internal fun decryptFile(encryptedDataSource: Source, outputSink: Sink): Long {
         var size = 0L
         try {
-            // Fetch AES256 Algorithm
             val cipher = Cipher.getInstance(KEY_ALGORITHM_CONFIGURATION)
 
-            // Parse Secret Key from our custom AES256Key model object
             val symmetricAESKey = SecretKeySpec(secretKey.data, 0, secretKey.data.size, KEY_ALGORITHM)
 
             // Read the first 16 bytes to get the IV
@@ -125,10 +113,8 @@ internal class AESDecrypt(private val secretKey: AES256Key) {
             encryptedDataSource.read(buffer, IV_SIZE.toLong())
             val iv = buffer.readByteArray()
 
-            // Init the decryption
             cipher.init(Cipher.DECRYPT_MODE, symmetricAESKey, IvParameterSpec(iv))
 
-            // Decrypt and write the data to given outputPath
             encryptedDataSource.cipherSource(cipher).buffer().use { bufferedSource ->
                 val source = bufferedSource.inputStream().source()
                 val contentBuffer = Buffer()
@@ -151,16 +137,13 @@ internal class AESDecrypt(private val secretKey: AES256Key) {
     }
 
     internal fun decryptData(encryptedData: EncryptedData): PlainData {
-        // Fetch AES256 Algorithm
         val cipher = Cipher.getInstance(KEY_ALGORITHM_CONFIGURATION)
 
-        // Parse Secret Key from our custom AES256Key model object
         val symmetricAESKey = SecretKeySpec(secretKey.data, 0, secretKey.data.size, KEY_ALGORITHM)
 
         // Get first 16 as they belong to the IV
         val iv = encryptedData.data.copyOfRange(0, IV_SIZE)
 
-        // Do the decryption
         cipher.init(Cipher.DECRYPT_MODE, symmetricAESKey, IvParameterSpec(iv))
         val decryptedData = cipher.doFinal(encryptedData.data)
 

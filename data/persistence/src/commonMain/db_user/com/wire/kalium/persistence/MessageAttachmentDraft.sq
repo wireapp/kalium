@@ -1,8 +1,5 @@
 import com.wire.kalium.persistence.dao.QualifiedIDEntity;
-import kotlin.Boolean;
-import kotlin.Float;
 import kotlin.Int;
-import kotlin.String;
 
 CREATE TABLE MessageAttachmentDraft (
       attachment_id TEXT NOT NULL,
@@ -65,6 +62,3 @@ DELETE FROM MessageAttachmentDraft WHERE attachment_id = ?;
 
 deleteDraftsForConversation:
 DELETE FROM MessageAttachmentDraft WHERE conversation_id = ?;
-
-selectChanges:
-SELECT changes();

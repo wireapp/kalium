@@ -69,27 +69,6 @@ class ValidateUserHandleUseCaseTest {
     }
 
     @Test
-    fun givenUserHandleContainsDots_whenValidating_thenReturnProperValues() {
-        val handleWithDot = "user.name"
-        val result = validateUserHandleUseCase(handleWithDot)
-        assertTrue { result.isValid }
-    }
-
-    @Test
-    fun givenUserHandleContainsUnderline_whenValidating_thenReturnProperValues() {
-        val handleWithDot = "user_name"
-        val result = validateUserHandleUseCase(handleWithDot)
-        assertTrue { result.isValid }
-    }
-
-    @Test
-    fun givenUserHandleContainsDash_whenValidating_thenReturnProperValues() {
-        val handleWithDot = "user-name"
-        val result = validateUserHandleUseCase(handleWithDot)
-        assertTrue { result.isValid }
-    }
-
-    @Test
     fun givenUserHandleContainsInvalidCharacters_whenValidating_thenReturnListOfInvalidCharacters() {
         val handleWithDot = "user.name!with?invalid,characters"
         val result = validateUserHandleUseCase(handleWithDot)

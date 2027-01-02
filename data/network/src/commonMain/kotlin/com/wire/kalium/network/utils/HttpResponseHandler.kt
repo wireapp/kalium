@@ -56,7 +56,8 @@ internal suspend inline fun <reified ResponseType : Any> wrapRequest(
  *
  * @param performRequest An HTTP response producer
  * @param customErrorInterceptor An optional interceptor for custom error responses.
- * This interceptor will be executed **after** [UnauthorizedResponseInterceptor] but **before** other default interceptors.
+ * This interceptor will be executed **after** [UnauthorizedResponseInterceptor], [federationErrorResponseInterceptor]
+ * and [MLSErrorResponseHandler], but **before** [BaseErrorResponseInterceptor].
  * This allows overriding the default error handling for specific cases.
  * @param successHandler A handler for successful HTTP responses (status codes 200..299).
  * By default, it will deserialize the body to the wanted [ResponseType].
@@ -110,25 +111,9 @@ private inline fun <reified ResponseType : Any> handlingNetworkException(
 
 internal fun interface ErrorResponseInterceptor<out ResponseType : Any> {
 
-    /**
-     * Intercepts the provided HTTP response to determine if it can be mapped to a specific `NetworkResponse`.
-     *
-     * @param ResponseType the type of the successful response body expected.
-     * @param httpResponseData the HTTP response to be intercepted, containing headers, status code, and body.
-     * @return a specific `NetworkResponse` instance if the response can be mapped, or null if it cannot.
-     */
     suspend fun intercept(httpResponseData: HttpResponseData): NetworkResponse<ResponseType>?
 }
 
-/**
- * Checks whether the HTTP response has a status code of 401 (Unauthorized).
- * If the response status code matches [HttpStatusCode.Unauthorized], it maps the response to a [NetworkResponse.Error]
- * containing an [KaliumException.Unauthorized] exception with the HTTP status code as its error code.
- *
- * @see ErrorResponseInterceptor
- * @see NetworkResponse.Error
- * @see KaliumException.Unauthorized
- */
 internal object UnauthorizedResponseInterceptor : ErrorResponseInterceptor<Unit> {
     override suspend fun intercept(
         httpResponseData: HttpResponseData

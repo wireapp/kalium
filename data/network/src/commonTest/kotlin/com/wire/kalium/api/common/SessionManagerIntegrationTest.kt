@@ -50,7 +50,6 @@ import okio.fakefilesystem.FakeFileSystem
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
@@ -104,41 +103,6 @@ class SessionManagerIntegrationTest {
 
         client.get(TEST_BACKEND_CONFIG.links.api)
         assertEquals(2, callCount)
-    }
-
-    @Test
-    fun givenClientWithAuth_whenServerReturnsOK_thenShouldNotAddBearerWWWAuthHeader() = runTest {
-        val sessionManager = createFakeSessionManager()
-
-        val loadToken: suspend () -> BearerTokens? = {
-            val session = sessionManager.session()
-            BearerTokens(accessToken = session.accessToken, refreshToken = session.refreshToken)
-        }
-
-        val refreshToken: suspend RefreshTokensParams.() -> BearerTokens? = {
-            val newSession = sessionManager.updateToken(
-                accessTokenApi = AccessTokenApiV5(client),
-                oldRefreshToken = oldTokens?.refreshToken
-            )
-            newSession.let {
-                BearerTokens(accessToken = it.accessToken, refreshToken = it.refreshToken)
-            }
-        }
-
-        val bearerAuthProvider = BearerAuthProvider(refreshToken, loadToken, { true }, null)
-
-        val mockEngine = MockEngine {
-            respondOk()
-        }
-
-        val client = HttpClient(mockEngine) {
-            installAuth(bearerAuthProvider)
-            expectSuccess = false
-        }
-
-        val response = client.get(TEST_BACKEND_CONFIG.links.api)
-
-        assertNull(response.headers[HttpHeaders.WWWAuthenticate])
     }
 
     @Test

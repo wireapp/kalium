@@ -678,15 +678,6 @@ class MeetingRepositoryTest {
         )
 
         assertEquals(failure, assertIs<Either.Left<MeetingDataSource.SavedMeetingFailure>>(result).value.reason)
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.meetingApi.createNewMeeting(arrangement.meetingMapper.fromModelToCreateApi(createMeeting))
-            arrangement.persistConversations(
-                transactionContext = arrangement.transactionContext,
-                conversations = listOf(response.conversation),
-                invalidateMembers = true,
-                reason = ConversationSyncReason.Other
-            )
-        }
         verifySuspend(VerifyMode.not) {
             arrangement.meetingDao.upsertMeetings(any(), any())
             arrangement.mlsConversationRepository.establishMLSGroup(any(), any(), any(), any(), any())
@@ -703,7 +694,6 @@ class MeetingRepositoryTest {
             .withPersistConversationsSuccess()
             .withPersistMeetingFailure(error)
             .arrange()
-        val expectedMeetingEntity = requireNotNull(arrangement.meetingMapper.fromApiToDao(response.toMeetingDTO()))
 
         val result = repository.createNewMeeting(
             meeting = createMeeting,
@@ -711,19 +701,6 @@ class MeetingRepositoryTest {
         )
 
         assertIs<Either.Left<MeetingDataSource.SavedMeetingFailure>>(result)
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.meetingApi.createNewMeeting(arrangement.meetingMapper.fromModelToCreateApi(createMeeting))
-            arrangement.persistConversations(
-                transactionContext = arrangement.transactionContext,
-                conversations = listOf(response.conversation),
-                invalidateMembers = true,
-                reason = ConversationSyncReason.Other
-            )
-            arrangement.meetingDao.upsertMeetings(
-                meetings = listOf(expectedMeetingEntity),
-                generateOccurrencesWindow = any()
-            )
-        }
         verifySuspend(VerifyMode.not) {
             arrangement.mlsConversationRepository.establishMLSGroup(any(), any(), any(), any(), any())
         }
@@ -751,13 +728,6 @@ class MeetingRepositoryTest {
         assertEquals(response.conversation.id.toModel(), resultFailure.conversationId)
         assertIs<CoreFailure.MissingKeyPackages>(resultFailure.reason)
         verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.meetingApi.createNewMeeting(arrangement.meetingMapper.fromModelToCreateApi(createMeeting))
-            arrangement.persistConversations(
-                transactionContext = arrangement.transactionContext,
-                conversations = listOf(response.conversation),
-                invalidateMembers = true,
-                reason = ConversationSyncReason.Other
-            )
             arrangement.meetingDao.upsertMeetings(
                 meetings = listOf(expectedMeetingEntity),
                 generateOccurrencesWindow = any()
@@ -775,7 +745,6 @@ class MeetingRepositoryTest {
             .withCreateNewMeetingSuccess(createMeeting, response)
             .withPersistConversationsSuccess()
             .arrange()
-        val expectedMeetingEntity = requireNotNull(arrangement.meetingMapper.fromApiToDao(response.toMeetingDTO()))
 
         val result = repository.createNewMeeting(
             meeting = createMeeting,
@@ -784,19 +753,6 @@ class MeetingRepositoryTest {
 
         assertTrue(result.isRight())
         assertEquals(CreateNewMeetingResult(response.conversation.id.toModel(), MLSAdditionResult.Empty, meetingId = response.meetingId.toModel()), result.getOrNull())
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.meetingApi.createNewMeeting(arrangement.meetingMapper.fromModelToCreateApi(createMeeting))
-            arrangement.persistConversations(
-                transactionContext = arrangement.transactionContext,
-                conversations = listOf(response.conversation),
-                invalidateMembers = true,
-                reason = ConversationSyncReason.Other
-            )
-            arrangement.meetingDao.upsertMeetings(
-                meetings = listOf(expectedMeetingEntity),
-                generateOccurrencesWindow = any()
-            )
-        }
         verifySuspend(VerifyMode.not) {
             arrangement.mlsConversationRepository.establishMLSGroup(any(), any(), any(), any(), any())
             arrangement.pendingActionsRepository.enqueuePendingMLSGroupJoin(any())
@@ -880,14 +836,6 @@ class MeetingRepositoryTest {
         )
 
         assertIs<Either.Left<NetworkFailure.ServerMiscommunication>>(result)
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.meetingDao.getMeeting(meetingId.toDao())
-            arrangement.conversationRepository.getConversationById(conversationId)
-            arrangement.meetingApi.updateMeeting(
-                meetingId = meetingId.toApi(),
-                request = arrangement.meetingMapper.fromModelToUpdateApi(meeting)
-            )
-        }
         verifySuspend(VerifyMode.not) {
             arrangement.persistConversations(any(), any(), any(), any())
             arrangement.meetingDao.upsertMeetings(any(), any())
@@ -900,8 +848,6 @@ class MeetingRepositoryTest {
         val meetingId = MeetingId("meeting1", "domain")
         val meeting = UPDATE_MEETING
         val response = upsertMeetingResponse(epoch = 1UL)
-        val generateOccurrencesFrom = Instant.parse("2026-05-01T00:00:00Z")
-        val generateOccurrencesUntil = Instant.parse("2026-07-01T00:00:00Z")
         val conversationId = response.conversationId.toModel()
         val conversation = meetingConversation(conversationId = conversationId)
         val persistenceException = RuntimeException("An error occurred persisting the meeting")
@@ -914,16 +860,10 @@ class MeetingRepositoryTest {
             .withPersistConversationsSuccess()
             .withPersistMeetingFailure(persistenceException)
             .arrange()
-        val responseWithUpdatedConversationName = response.withConversationName(meeting.title)
-        val expectedMeetingEntity = requireNotNull(
-            arrangement.meetingMapper.fromApiToDao(responseWithUpdatedConversationName.toMeetingDTO())
-        )
 
         val result = repository.updateMeeting(
             meetingId = meetingId,
             meeting = meeting,
-            generateOccurrencesFrom = generateOccurrencesFrom,
-            generateOccurrencesUntil = generateOccurrencesUntil,
             transactionContext = arrangement.transactionContext,
         )
 
@@ -931,29 +871,6 @@ class MeetingRepositoryTest {
             persistenceException,
             assertIs<StorageFailure.Generic>(assertIs<Either.Left<MeetingDataSource.SavedMeetingFailure>>(result).value.reason).rootCause
         )
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.meetingDao.getMeeting(meetingId.toDao())
-            arrangement.conversationRepository.getConversationById(conversationId)
-            arrangement.conversationRepository.getConversationMembers(conversationId = conversationId)
-            arrangement.meetingApi.updateMeeting(
-                meetingId = meetingId.toApi(),
-                request = arrangement.meetingMapper.fromModelToUpdateApi(meeting)
-            )
-            arrangement.conversationRepository.changeConversationName(
-                conversationId = conversationId,
-                conversationName = meeting.title
-            )
-            arrangement.persistConversations(
-                transactionContext = arrangement.transactionContext,
-                conversations = listOf(responseWithUpdatedConversationName.conversation),
-                invalidateMembers = true,
-                reason = ConversationSyncReason.Other,
-            )
-            arrangement.meetingDao.upsertMeetings(
-                meetings = listOf(expectedMeetingEntity),
-                generateOccurrencesWindow = GenerationLimit.Window(generateOccurrencesFrom, generateOccurrencesUntil)
-            )
-        }
     }
 
     @Test
@@ -1072,14 +989,6 @@ class MeetingRepositoryTest {
         val resultFailure = assertIs<Either.Left<MeetingDataSource.UpdateConversationNameFailure>>(result).value
         assertEquals(failure, resultFailure.reason)
         verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.meetingDao.getMeeting(meetingId.toDao())
-            arrangement.conversationRepository.getConversationById(conversationId)
-            arrangement.conversationRepository.getConversationMembers(conversationId = conversationId)
-            arrangement.meetingApi.updateMeeting(
-                meetingId = meetingId.toApi(),
-                request = arrangement.meetingMapper.fromModelToUpdateApi(meeting)
-            )
-            arrangement.conversationRepository.changeConversationName(conversationId = conversationId, conversationName = meeting.title)
             arrangement.persistConversations(
                 transactionContext = arrangement.transactionContext,
                 conversations = listOf(response.conversation),
@@ -1124,10 +1033,6 @@ class MeetingRepositoryTest {
             .withMlsContext()
             .withEstablishMlsGroupSuccess(groupId, meeting.otherParticipants + TestUser.SELF.id, expectedMlsAdditionResult)
             .arrange()
-        val responseWithUpdatedConversationName = response.withConversationName(meeting.title)
-        val expectedMeetingEntity = requireNotNull(
-            arrangement.meetingMapper.fromApiToDao(responseWithUpdatedConversationName.toMeetingDTO())
-        )
 
         val result = repository.updateMeeting(
             meetingId = meetingId,
@@ -1137,23 +1042,6 @@ class MeetingRepositoryTest {
 
         assertTrue(result.isRight())
         verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.meetingDao.getMeeting(meetingId.toDao())
-            arrangement.conversationRepository.getConversationById(conversationId)
-            arrangement.meetingApi.updateMeeting(
-                meetingId = meetingId.toApi(),
-                request = arrangement.meetingMapper.fromModelToUpdateApi(meeting)
-            )
-            arrangement.conversationRepository.changeConversationName(
-                conversationId = conversationId,
-                conversationName = meeting.title
-            )
-            arrangement.persistConversations(
-                transactionContext = arrangement.transactionContext,
-                conversations = listOf(responseWithUpdatedConversationName.conversation),
-                invalidateMembers = true,
-                reason = ConversationSyncReason.Other,
-            )
-            arrangement.meetingDao.upsertMeetings(meetings = listOf(expectedMeetingEntity), generateOccurrencesWindow = any())
             arrangement.mlsConversationRepository.establishMLSGroup(
                 mlsContext = arrangement.mlsContext,
                 groupID = groupId,
@@ -1202,10 +1090,6 @@ class MeetingRepositoryTest {
             .withChangeConversationNameSuccess(conversationId, meeting.title)
             .withPersistConversationsSuccess()
             .arrange()
-        val responseWithUpdatedConversationName = response.withConversationName(meeting.title)
-        val expectedMeetingEntity = requireNotNull(
-            arrangement.meetingMapper.fromApiToDao(responseWithUpdatedConversationName.toMeetingDTO())
-        )
 
         val result = repository.updateMeeting(
             meetingId = meetingId,
@@ -1216,9 +1100,6 @@ class MeetingRepositoryTest {
         assertTrue(result.isRight())
         assertEquals(expectedMlsAdditionResult, result.getOrNull())
         verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.meetingDao.getMeeting(meetingId.toDao())
-            arrangement.conversationRepository.getConversationById(conversationId)
-            arrangement.conversationRepository.getConversationMembers(conversationId = conversationId)
             arrangement.mlsConversationRepository.removeMembersFromMLSGroup(
                 mlsContext = arrangement.mlsContext,
                 groupID = groupId,
@@ -1230,24 +1111,6 @@ class MeetingRepositoryTest {
                 userIdList = listOf(participantToAdd),
                 cipherSuite = CipherSuite.fromTag(mlsCipherSuiteTag),
                 allowPartialMemberList = true,
-            )
-            arrangement.meetingApi.updateMeeting(
-                meetingId = meetingId.toApi(),
-                request = arrangement.meetingMapper.fromModelToUpdateApi(meeting)
-            )
-            arrangement.conversationRepository.changeConversationName(
-                conversationId = conversationId,
-                conversationName = meeting.title
-            )
-            arrangement.persistConversations(
-                transactionContext = arrangement.transactionContext,
-                conversations = listOf(responseWithUpdatedConversationName.conversation),
-                invalidateMembers = true,
-                reason = ConversationSyncReason.Other,
-            )
-            arrangement.meetingDao.upsertMeetings(
-                meetings = listOf(expectedMeetingEntity),
-                generateOccurrencesWindow = any()
             )
         }
         verifySuspend(VerifyMode.not) {
@@ -1283,10 +1146,6 @@ class MeetingRepositoryTest {
             .withChangeConversationNameSuccess(conversationId, meeting.title)
             .withPersistConversationsSuccess()
             .arrange()
-        val responseWithUpdatedConversationName = response.withConversationName(meeting.title)
-        val expectedMeetingEntity = requireNotNull(
-            arrangement.meetingMapper.fromApiToDao(responseWithUpdatedConversationName.toMeetingDTO())
-        )
 
         val result = repository.updateMeeting(
             meetingId = meetingId,
@@ -1296,29 +1155,6 @@ class MeetingRepositoryTest {
 
         assertTrue(result.isRight())
         assertEquals(MLSAdditionResult.Empty, result.getOrNull())
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.meetingDao.getMeeting(meetingId.toDao())
-            arrangement.conversationRepository.getConversationById(conversationId)
-            arrangement.conversationRepository.getConversationMembers(conversationId = conversationId)
-            arrangement.meetingApi.updateMeeting(
-                meetingId = meetingId.toApi(),
-                request = arrangement.meetingMapper.fromModelToUpdateApi(meeting)
-            )
-            arrangement.conversationRepository.changeConversationName(
-                conversationId = conversationId,
-                conversationName = meeting.title
-            )
-            arrangement.persistConversations(
-                transactionContext = arrangement.transactionContext,
-                conversations = listOf(responseWithUpdatedConversationName.conversation),
-                invalidateMembers = true,
-                reason = ConversationSyncReason.Other,
-            )
-            arrangement.meetingDao.upsertMeetings(
-                meetings = listOf(expectedMeetingEntity),
-                generateOccurrencesWindow = any()
-            )
-        }
         verifySuspend(VerifyMode.not) {
             arrangement.mlsConversationRepository.establishMLSGroup(any(), any(), any(), any(), any())
             arrangement.mlsConversationRepository.addMemberToMLSGroup(any(), any(), any(), any(), any())

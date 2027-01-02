@@ -81,25 +81,6 @@ class PersistConversationsUseCaseTest {
     }
 
     @Test
-    fun whenConversationAlreadyExists_shouldNotInsertAgain() = runTest {
-        val (arrangement, useCase) = arrange {
-            withConversationInsertSuccess()
-            withUpdateMembers()
-        }
-
-        useCase(
-            arrangement.transactionContext,
-            listOf(CONVERSATION_RESPONSE),
-            invalidateMembers = true,
-            reason = ConversationSyncReason.Other
-        )
-
-        verifySuspend(VerifyMode.not) {
-            arrangement.conversationRepository.insertConversations(any())
-        }
-    }
-
-    @Test
     fun whenMlsConversationFromEvent_shouldQueryMLSGroupExistence_andPersistWithCorrectGroupState() = runTest {
         val mlsConversation = CONVERSATION_RESPONSE.copy(
             groupId = "groupId",

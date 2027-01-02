@@ -69,43 +69,9 @@ class AcceptConnectionRequestUseCaseTest {
                 ConnectionState.ACCEPTED
             )
         }
-    }
-
-    @Test
-    fun givenSuccess_whenInvokingUseCase_thenShouldUpdateConversationModifiedDate() = runTest {
-        // given
-        val (arrangement, acceptConnectionRequestUseCase) = arrange {
-            withUpdateConnectionStatus(Either.Right(CONNECTION))
-            withFetchConversationSucceeding()
-            withUpdateConversationModifiedDate(Either.Right(Unit))
-            withResolveOneOnOneConversationWithUserIdReturning(Either.Right(MockConversation.ID))
-        }
-
-        // when
-        val result = acceptConnectionRequestUseCase(USER_ID)
-
-        // then
-        assertEquals(AcceptConnectionRequestUseCaseResult.Success, result)
         verifySuspend(VerifyMode.exactly(1)) {
             arrangement.conversationRepository.updateConversationModifiedDate(CONNECTION.qualifiedConversationId, mokkeryAny())
         }
-    }
-
-    @Test
-    fun givenSuccess_whenInvokingUseCase_thenShouldResolveActiveOneOnOneConversation() = runTest {
-        // given
-        val (arrangement, acceptConnectionRequestUseCase) = arrange {
-            withUpdateConnectionStatus(Either.Right(CONNECTION))
-            withFetchConversationSucceeding()
-            withUpdateConversationModifiedDate(Either.Right(Unit))
-            withResolveOneOnOneConversationWithUserIdReturning(Either.Right(MockConversation.ID))
-        }
-
-        // when
-        val result = acceptConnectionRequestUseCase(USER_ID)
-
-        // then
-        assertEquals(AcceptConnectionRequestUseCaseResult.Success, result)
         verifySuspend(VerifyMode.exactly(1)) {
             arrangement.oneOnOneResolver.resolveOneOnOneConversationWithUserId(
                 mokkeryAny(),

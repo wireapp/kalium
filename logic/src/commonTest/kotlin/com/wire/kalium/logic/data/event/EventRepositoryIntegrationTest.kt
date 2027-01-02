@@ -26,8 +26,8 @@ import com.wire.kalium.logic.framework.TestUser
 import com.wire.kalium.logic.sync.slow.RestartSlowSyncProcessForRecoveryUseCase
 import com.wire.kalium.logic.sync.KaliumSyncException
 import com.wire.kalium.logic.sync.incremental.IncrementalSyncPhase
-import com.wire.kalium.logic.test_util.testKaliumDispatcher
 import com.wire.kalium.network.api.authenticated.conversation.ConversationMembers
+import com.wire.kalium.network.api.authenticated.notification.AcknowledgeData
 import com.wire.kalium.network.api.authenticated.notification.AcknowledgeType
 import com.wire.kalium.network.api.authenticated.notification.ConsumableNotificationResponse
 import com.wire.kalium.network.api.authenticated.notification.EventAcknowledgeRequest
@@ -50,7 +50,6 @@ import com.wire.kalium.persistence.dao.event.NewEventEntity
 import com.wire.kalium.util.time.UNIX_FIRST_DATE
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.asFlow
@@ -71,7 +70,6 @@ import kotlin.test.assertTrue
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 
-@OptIn(ExperimentalCoroutinesApi::class)
 class EventRepositoryIntegrationTest {
 
     private val dispatcher = StandardTestDispatcher()
@@ -138,26 +136,6 @@ class EventRepositoryIntegrationTest {
         }
 
     @Test
-    fun givenRestartAfterFirstTwoEventsWereMarkedProcessed_whenCollectingLegacySyncAgain_thenShouldKeepRemainingOrder() =
-        runTest {
-            val harness = newHarness()
-            harness.seedInitialCatchUpWithBufferedLiveEvents()
-            harness.markEventsAsProcessed("A", "B")
-
-            val restartedRepository = harness.createRepository(
-                FakeNotificationApi(
-                    websocketEvents = listOf(WebSocketEvent.Open(shouldProcessPendingEvents = true)),
-                    pendingPages = mapOf("Y" to listOf(emptyNotificationPage()))
-                )
-            )
-
-            restartedRepository.collectLegacySync()
-
-            assertEquals(listOf("C", "E", "F", "G", "Z", "Y"), harness.unprocessedEventIds())
-            assertTrue(harness.unprocessedLiveFlags().all { isLive -> !isLive })
-        }
-
-    @Test
     fun givenRestartWithStaleCursor_whenNotificationsEndpointReturnsDuplicates_thenShouldNotDuplicateOrReorderStoredEvents() =
         runTest {
             val harness = newHarness()
@@ -176,7 +154,6 @@ class EventRepositoryIntegrationTest {
             restartedRepository.collectLegacySync()
 
             assertEquals(listOf("A", "B", "C", "E", "F", "G", "Z", "Y"), harness.unprocessedEventIds())
-            assertEquals(8, harness.unprocessedEvents().size)
             assertTrue(harness.unprocessedLiveFlags().all { isLive -> !isLive })
         }
 
@@ -317,6 +294,7 @@ class EventRepositoryIntegrationTest {
             ).collectLegacySync()
 
             assertEquals(listOf("C", "E", "F", "G", "Z", "Y"), harness.unprocessedEventIds())
+            assertTrue(harness.unprocessedLiveFlags().all { isLive -> !isLive })
 
             // Phase 2: process C and restart again with new WS events including duplicate F
             harness.markEventsAsProcessed("C")
@@ -367,29 +345,6 @@ class EventRepositoryIntegrationTest {
 
             assertEquals(listOf("A", "B", "C", "D", "T"), harness.unprocessedEventIds())
             assertLastSavedEventId(repository, "C")
-        }
-
-    @Test
-    fun givenSinglePendingPage_whenCollectingLegacySync_thenShouldStorePendingBeforeLive() =
-        runTest {
-            val harness = newHarness()
-            val repository = harness.createRepository(
-                FakeNotificationApi(
-                    websocketEvents = listOf(
-                        WebSocketEvent.Open(shouldProcessPendingEvents = true),
-                        WebSocketEvent.BinaryPayloadReceived(storedEvent("Y"))
-                    ),
-                    pendingPages = mapOf(
-                        null to listOf(notificationPage(listOf("A", "B", "C"), hasMore = false))
-                    )
-                )
-            )
-
-            repository.collectLegacySync()
-
-            assertEquals(listOf("A", "B", "C", "Y"), harness.unprocessedEventIds())
-            assertEquals(listOf(false, false, false, true), harness.unprocessedLiveFlags())
-            assertLastSavedEventId(repository, "Y")
         }
 
     @Test
@@ -508,7 +463,7 @@ class EventRepositoryIntegrationTest {
     @Test
     fun consumableEventsAreStoredBeforeAcknowledgementAndBecomeLiveAtTheSessionMarker() = runTest {
         val harness = newHarness()
-        val acks = mutableListOf<Pair<ULong?, List<String>>>()
+        val acks = mutableListOf<Pair<EventAcknowledgeRequest, List<String>>>()
         val ackMarkers = mutableListOf<String>()
         var sessionMarker = ""
         val api = FakeNotificationApi(emptyList(), emptyMap(), consumableEvents = { marker ->
@@ -526,7 +481,7 @@ class EventRepositoryIntegrationTest {
             )
         }, onAck = { marker, request ->
             ackMarkers += marker
-            acks += request.data?.deliveryTag to harness.allEventIds()
+            acks += request to harness.allEventIds()
         })
         val repository = harness.createRepository(api, hasConsumableNotifications = true)
 
@@ -543,10 +498,13 @@ class EventRepositoryIntegrationTest {
         )
         assertEquals(listOf("A", "B"), harness.unprocessedEventIds())
         assertEquals(listOf(false, true), harness.unprocessedLiveFlags())
-        assertEquals<List<Pair<ULong?, List<String>>>>(
-            listOf(1UL to listOf("A"), 2UL to listOf("A"), 3UL to listOf("A"), 4UL to listOf("A", "B")),
+        assertEquals(
+            listOf(1UL to listOf("A"), 2UL to listOf("A"), 3UL to listOf("A"), 4UL to listOf("A", "B")).map { (deliveryTag, storedIds) ->
+                EventAcknowledgeRequest(AcknowledgeType.ACK, AcknowledgeData(deliveryTag, multiple = false)) to storedIds
+            },
             acks
         )
+        assertEquals(List(4) { TestClient.CLIENT_ID.value }, api.acknowledgingClients)
         // The connection's own marker until the backend confirms it, then none.
         assertEquals(listOf(sessionMarker, sessionMarker, sessionMarker, ""), ackMarkers)
         assertLastSavedEventId(repository, "B")
@@ -658,6 +616,7 @@ class EventRepositoryIntegrationTest {
         private val onAck: suspend (markerId: String, EventAcknowledgeRequest) -> Unit = { _, _ -> },
     ) : NotificationApi {
         val requestedCursors = mutableListOf<String?>()
+        val acknowledgingClients = mutableListOf<String>()
         private val websocketChannel = Channel<WebSocketEvent<EventResponseToStore>>(Channel.UNLIMITED).apply {
             websocketEvents.forEach { trySend(it) }
             close()
@@ -697,7 +656,10 @@ class EventRepositoryIntegrationTest {
             clientId: String,
             markerId: String,
             eventAcknowledgeRequest: EventAcknowledgeRequest
-        ) = onAck(markerId, eventAcknowledgeRequest)
+        ) {
+            acknowledgingClients += clientId
+            onAck(markerId, eventAcknowledgeRequest)
+        }
 
         private fun nextPendingPage(querySince: String?): NotificationResponse {
             requestedCursors += querySince

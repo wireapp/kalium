@@ -17,22 +17,7 @@
  */
 package com.wire.kalium.util
 
-/**
- * This API is internal to the conversation persistence layer.
- *
- * Use only from the following designated use-cases:
- * - [FetchConversationsUseCase]
- * - [FetchConversationUseCase]
- * - [PersistConversationsUseCase]
- * - [PersistConversationUseCase]
- * - [UpdateConversationProtocolUseCase]
- *
- * Any direct usage outside of these use-cases may result in inconsistencies
- * such as missing MLS metadata, incorrect member state, or bypassed validation logic.
- *
- * If you believe you need to use this API, consider using or extending one of the above use-cases,
- * or explicitly opt-in using `@OptIn(ConversationPersistenceApi::class)` and document your reason.
- */
+/** Marks crypto access that must go through `CryptoTransactionProvider.transaction()`. */
 @Target(
     AnnotationTarget.CLASS,
     AnnotationTarget.FUNCTION,

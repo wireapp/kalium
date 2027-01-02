@@ -54,7 +54,6 @@ import dev.mokkery.verifySuspend
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -261,7 +260,6 @@ class UploadAssetUseCaseTest {
         }
     }
 
-    @OptIn(ExperimentalCoroutinesApi::class)
     @Test
     fun givenMessageSendPending_whenUploadSucceeds_thenAwaitActualSend() = runTest(testDispatcher.default) {
         val sendGate = CompletableDeferred<Unit>()

@@ -22,7 +22,6 @@ import com.wire.kalium.logic.data.properties.UserPropertyRepository
 import com.wire.kalium.logic.test_util.TestKaliumDispatcher
 import dev.mokkery.MockMode
 import dev.mokkery.answering.returns
-import dev.mokkery.every
 import dev.mokkery.everySuspend
 import dev.mokkery.matcher.any
 import dev.mokkery.mock
@@ -39,7 +38,6 @@ class TypingIndicatorOutgoingRepositoryTest {
         runTest(TestKaliumDispatcher.default) {
             val (arrangement, typingIndicatorRepository) = Arrangement()
                 .withTypingIndicatorStatus(false)
-                .withSenderHandlerCall()
                 .arrange()
 
             typingIndicatorRepository.sendTypingIndicatorStatus(conversationOne, Conversation.TypingIndicatorMode.STARTED)
@@ -58,7 +56,6 @@ class TypingIndicatorOutgoingRepositoryTest {
         runTest(TestKaliumDispatcher.default) {
             val (arrangement, typingIndicatorRepository) = Arrangement()
                 .withTypingIndicatorStatus(true)
-                .withSenderHandlerCall()
                 .arrange()
 
             typingIndicatorRepository.sendTypingIndicatorStatus(conversationOne, Conversation.TypingIndicatorMode.STARTED)
@@ -77,7 +74,6 @@ class TypingIndicatorOutgoingRepositoryTest {
         runTest(TestKaliumDispatcher.default) {
             val (arrangement, typingIndicatorRepository) = Arrangement()
                 .withTypingIndicatorStatus(true)
-                .withSenderHandlerStoppedCall()
                 .arrange()
 
             typingIndicatorRepository.sendTypingIndicatorStatus(conversationOne, Conversation.TypingIndicatorMode.STOPPED)
@@ -99,18 +95,6 @@ class TypingIndicatorOutgoingRepositoryTest {
             everySuspend {
                 userPropertyRepository.getTypingIndicatorStatus()
             }.returns(enabled)
-        }
-
-        fun withSenderHandlerStoppedCall() = apply {
-            every {
-                typingIndicatorSenderHandler.sendStoppingEvent(any())
-            }.returns(Unit)
-        }
-
-        fun withSenderHandlerCall() = apply {
-            every {
-                typingIndicatorSenderHandler.sendStartedAndEnqueueStoppingEvent(any())
-            }.returns(Unit)
         }
 
         fun arrange() = this to TypingIndicatorOutgoingRepositoryImpl(

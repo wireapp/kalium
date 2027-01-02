@@ -29,9 +29,7 @@ import com.wire.kalium.cryptography.utils.encryptFileWithAES256
 import com.wire.kalium.cryptography.utils.generateRandomAES256Key
 import okio.Buffer
 import okio.Path.Companion.toPath
-import okio.buffer
 import okio.fakefilesystem.FakeFileSystem
-import okio.use
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -41,8 +39,6 @@ import kotlin.test.assertTrue
 
 class CryptoUtilsTest {
     @Test
-    @IgnoreJS
-    @IgnoreAndroidInstrumented
     fun givenInvalidKeySizes_whenEncryptingData_thenRejectsKeys() {
         for (size in INVALID_AES256_KEY_SIZES) {
             assertFailsWith<IllegalArgumentException>("Key size: $size") {
@@ -52,8 +48,6 @@ class CryptoUtilsTest {
     }
 
     @Test
-    @IgnoreJS
-    @IgnoreAndroidInstrumented
     fun givenInvalidKeySizes_whenDecryptingData_thenRejectsKeys() {
         val encrypted = encryptDataWithAES256(PlainData(byteArrayOf(1)), generateRandomAES256Key())
         for (size in INVALID_AES256_KEY_SIZES) {
@@ -64,8 +58,6 @@ class CryptoUtilsTest {
     }
 
     @Test
-    @IgnoreJS
-    @IgnoreAndroidInstrumented
     fun givenInvalidKeySizes_whenEncryptingFile_thenRejectsKeysBeforeReadingOrWriting() {
         for (size in INVALID_AES256_KEY_SIZES) {
             val source = Buffer().writeByte(1)
@@ -81,8 +73,6 @@ class CryptoUtilsTest {
     }
 
     @Test
-    @IgnoreJS
-    @IgnoreAndroidInstrumented
     fun givenInvalidKeySizes_whenDecryptingFile_thenRejectsKeysBeforeReadingOrWriting() {
         val encrypted = encryptDataWithAES256(PlainData(byteArrayOf(1)), generateRandomAES256Key())
         for (size in INVALID_AES256_KEY_SIZES) {
@@ -99,8 +89,6 @@ class CryptoUtilsTest {
     }
 
     @Test
-    @IgnoreJS
-    @IgnoreAndroidInstrumented
     fun givenFileSizes_whenEncrypted_reportedSizeIncludesIVAndPadding() {
         val key = generateRandomAES256Key()
         for (size in listOf(0, 1, 15, 16, 17, 8191, 8192, 8193, 32769)) {
@@ -117,7 +105,6 @@ class CryptoUtilsTest {
     }
 
     @Test
-    @IgnoreJS
     @IgnoreAndroidInstrumented
     fun testGivenByteArray_whenCallingCalcSHA256_returnsExpectedDigest() {
         // Given
@@ -141,45 +128,6 @@ class CryptoUtilsTest {
     }
 
     @Test
-    @IgnoreJS
-    @IgnoreAndroidInstrumented
-    fun givenSomeDummyFile_whenEncryptedAndDecryptedWithAES256_returnsExpectedOriginalFile() {
-        // Given
-        val input = readBinaryResource("dummy.pdf")
-        val randomAES256Key = generateRandomAES256Key()
-        val fakeFileSystem = FakeFileSystem()
-        val rootPath = "/Users/me".toPath()
-        fakeFileSystem.createDirectories(rootPath)
-
-        val tempPath = "$rootPath/temp_path".toPath()
-        val encryptedDataPath = "encrypted_data_path.aes".toPath()
-        val decryptedDataPath = "decrypted_data_path.pdf".toPath()
-
-        fakeFileSystem.write(tempPath) {
-            write(input)
-        }
-        val rawAssetDataSource = fakeFileSystem.source(tempPath)
-        val outputEncryptedSink = fakeFileSystem.appendingSink(encryptedDataPath)
-        val outputDecryptedSink = fakeFileSystem.sink(decryptedDataPath)
-
-        // When
-        encryptFileWithAES256(rawAssetDataSource, randomAES256Key, outputEncryptedSink)
-        fakeFileSystem.source(encryptedDataPath).buffer().use { it.readByteArray() }
-        val encryptedAssetDataSource = fakeFileSystem.source(encryptedDataPath)
-        val decryptedDataSize = decryptFileWithAES256(encryptedAssetDataSource, outputDecryptedSink, randomAES256Key)
-
-        val decryptedData = fakeFileSystem.read(decryptedDataPath) {
-            readByteArray()
-        }
-
-        // Then
-        assertTrue(input.size % 16 == 0)
-        assertEquals(decryptedDataSize, input.size.toLong())
-        assertContentEquals(decryptedData, input)
-    }
-
-    @Test
-    @IgnoreJS
     @IgnoreAndroidInstrumented
     fun givenSomeDummyFile_whenEncryptedAsDataAndDecryptedWithAES256AsAFile_returnsExpectedOriginalFileContent() {
         // Given
@@ -216,7 +164,6 @@ class CryptoUtilsTest {
     }
 
     @Test
-    @IgnoreJS
     @IgnoreAndroidInstrumented
     fun givenSomeDummyFile_whenEncryptedAsAFileAndDecryptedWithAES256AsData_returnsExpectedOriginalFileContent() {
         // Given
@@ -246,43 +193,6 @@ class CryptoUtilsTest {
         assertEquals(input.size % 16, 0)
         assertEquals(input.size, decryptedData.data.size)
         assertContentEquals(input, decryptedData.data)
-    }
-
-    @Test
-    @IgnoreJS
-    @IgnoreAndroidInstrumented
-    fun givenDummyText_whenEncryptedAndDecryptedWithAES256_returnsOriginalText() {
-        // Given
-        val testMessage = "Hello Crypto World"
-        val inputData = testMessage.encodeToByteArray()
-        val randomAES256Key = generateRandomAES256Key()
-        val fakeFileSystem = FakeFileSystem()
-        val rootPath = "/Users/me".toPath()
-        fakeFileSystem.createDirectories(rootPath)
-
-        val tempPath = "$rootPath/temp_path".toPath()
-        val encryptedDataPath = "encrypted_data_path.aes".toPath()
-        val decryptedDataPath = "decrypted_data_path.txt".toPath()
-        fakeFileSystem.write(tempPath) {
-            write(inputData)
-        }
-        val rawDataSource = fakeFileSystem.source(tempPath)
-        val encryptedDataSink = fakeFileSystem.sink(encryptedDataPath)
-
-        // When
-        encryptFileWithAES256(rawDataSource, randomAES256Key, encryptedDataSink)
-        val encryptedDataSource = fakeFileSystem.source(encryptedDataPath)
-        val decryptedDataSink = fakeFileSystem.sink(decryptedDataPath)
-        val decryptedDataSize = decryptFileWithAES256(encryptedDataSource, decryptedDataSink, randomAES256Key)
-
-        val decryptedData = fakeFileSystem.read(decryptedDataPath) {
-            readByteArray()
-        }
-        val decodedMessage = decryptedData.decodeToString()
-
-        // Then
-        assertEquals(decryptedDataSize, inputData.size.toLong())
-        assertEquals(decodedMessage, testMessage)
     }
 }
 

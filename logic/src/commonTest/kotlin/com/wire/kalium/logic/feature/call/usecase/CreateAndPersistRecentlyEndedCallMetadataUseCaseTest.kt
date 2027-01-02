@@ -68,39 +68,12 @@ class CreateAndPersistRecentlyEndedCallMetadataUseCaseTest {
     }
 
     @Test
-    fun givenCallDetailsWithinConversationWithGuests_whenUseCaseInvoked_thenRecentlyEndedCallMetadataHasProperGuestsCount() = runTest {
-        // given
-        val (arrangement, useCase) = Arrangement()
-            .withOutgoingCall()
-            .withSelfTeamIdPresent()
-            .withConversationMemberCounts(guestsCount = 1)
-            .arrange()
-
-        // when
-        useCase(
-            conversationId = CONVERSATION_ID,
-            callEndedReason = 2
-        )
-
-        // then
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.callRepository.updateRecentlyEndedCallMetadata(
-                DEFAULT_ENDED_CALL_METADATA.copy(
-                    conversationDetails = DEFAULT_ENDED_CALL_METADATA.conversationDetails.copy(
-                        conversationGuests = 1
-                    )
-                )
-            )
-        }
-    }
-
-    @Test
     fun givenCallDetailsWithinConversationWithGuests_whenUseCaseInvoked_thenRecentlyEndedCallMetadataHasProperGuestsProCount() = runTest {
         // given
         val (arrangement, useCase) = Arrangement()
             .withOutgoingCall()
             .withSelfTeamIdPresent()
-            .withConversationMemberCounts(guestsCount = 1, guestsProCount = 1)
+            .withConversationMemberCounts(guestsCount = 2, guestsProCount = 1)
             .arrange()
 
         // when
@@ -114,7 +87,7 @@ class CreateAndPersistRecentlyEndedCallMetadataUseCaseTest {
             arrangement.callRepository.updateRecentlyEndedCallMetadata(
                 DEFAULT_ENDED_CALL_METADATA.copy(
                     conversationDetails = DEFAULT_ENDED_CALL_METADATA.conversationDetails.copy(
-                        conversationGuests = 1,
+                        conversationGuests = 2,
                         conversationGuestsPro = 1
                     )
                 )

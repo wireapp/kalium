@@ -44,11 +44,5 @@ interface SelfApi : BaseApi {
     suspend fun updateEmailAddress(email: String): NetworkResponse<Boolean>
     suspend fun deleteAccount(password: String?): NetworkResponse<Unit>
 
-    /**
-     * Update the supported protocols of the current user.
-     * @param protocols The updated list of supported protocols.
-     * @return A [NetworkResponse] with the result of the operation.
-     * true if the protocols were updated.
-     */
     suspend fun updateSupportedProtocols(protocols: List<SupportedProtocolDTO>): NetworkResponse<Unit>
 }

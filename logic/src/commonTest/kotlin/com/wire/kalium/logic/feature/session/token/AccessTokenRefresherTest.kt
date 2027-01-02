@@ -62,14 +62,7 @@ class AccessTokenRefresherTest {
     fun givenPersistFails_whenRefreshing_thenShouldPropagateFailure(): TestResult = runTest {
         val failure = StorageFailure.DataNotFound
         val (_, accessTokenRefresher) = arrange {
-            withRefreshTokenReturning(
-                Either.Right(
-                    AccessTokenRefreshResult(
-                        AccessToken("access", "refresh"),
-                        RefreshToken("hey")
-                    )
-                )
-            )
+            withRefreshTokenReturning(Either.Right(TEST_REFRESH_RESULT))
             withPersistReturning(Either.Left(failure))
         }
 
@@ -88,22 +81,10 @@ class AccessTokenRefresherTest {
             withPersistReturning(Either.Right(expected))
         }
 
-        accessTokenRefresher.refreshTokenAndPersistSession("egal")
+        accessTokenRefresher.refreshTokenAndPersistSession("egal").shouldSucceed { }
         verifySuspend(VerifyMode.exactly(1)) {
             arrangement.repository.persistTokens(TEST_REFRESH_RESULT.accessToken, TEST_REFRESH_RESULT.refreshToken)
         }
-    }
-
-    @Test
-    fun givenEverythingSucceeds_whenRefreshing_thenShouldPropagateSuccess(): TestResult = runTest {
-
-        val expected = AccountTokens(userId = TestUser.USER_ID, TEST_REFRESH_RESULT.accessToken, TEST_REFRESH_RESULT.refreshToken, null)
-        val (_, accessTokenRefresher) = arrange {
-            withRefreshTokenReturning(Either.Right(TEST_REFRESH_RESULT))
-            withPersistReturning(Either.Right(expected))
-        }
-
-        accessTokenRefresher.refreshTokenAndPersistSession("egal").shouldSucceed { }
     }
 
     private class Arrangement(private val configure: suspend Arrangement.() -> Unit) {

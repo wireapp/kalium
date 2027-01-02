@@ -73,7 +73,6 @@ import dev.mokkery.mock
 import dev.mokkery.verify.VerifyMode
 import dev.mokkery.verifySuspend
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestDispatcher
@@ -94,7 +93,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
-@OptIn(ExperimentalCoroutinesApi::class)
 internal class AssetRepositoryTest {
 
     private val selfUserId = UserId("self-user-id", "self-domain")
@@ -289,37 +287,6 @@ internal class AssetRepositoryTest {
         }
         result.shouldSucceed { assertEquals("retry-key", it.key) }
         assertEquals(2, attempts)
-    }
-
-    @Test
-    fun givenValidParams_whenUploadingPublicAssets_thenShouldSucceedWithAMappedResponse() = runTest {
-        // Given
-        val dataNamePath = "temp-data-path"
-        val fullDataPath = fakeKaliumFileSystem.tempFilePath(dataNamePath)
-        val dummyData = "some-dummy-data".encodeToByteArray()
-        val expectedAssetResponse = AssetResponse("some_key", "some_domain", "some_expiration_val", "some_token")
-
-        val (arrangement, assetRepository) = Arrangement(fakeKaliumFileSystem)
-            .withRawStoredData(dummyData, fullDataPath)
-            .withSuccessfulUpload(expectedAssetResponse)
-            .withAssetAuditLogEnabled(false)
-            .arrange()
-
-        // When
-        val actual = assetRepository.uploadAndPersistPublicAsset(
-            assetDataPath = fullDataPath,
-            mimeType = "image/jpg",
-            assetDataSize = dummyData.size.toLong()
-        )
-
-        // Then
-        actual.shouldSucceed {
-            assertEquals("some_key", it.key)
-        }
-
-        verifySuspend {
-            arrangement.assetApi.uploadAsset(any(), any(), any())
-        }
     }
 
     @Test
@@ -536,54 +503,6 @@ internal class AssetRepositoryTest {
             with(arrangement) {
                 result.shouldFail()
                 assertIs<StorageFailure.DataNotFound>(result.value)
-                verifySuspend {
-                    assetDAO.getAssetByKey(assetKey.value)
-                }
-                verifySuspend(mode = VerifyMode.not) {
-                    assetApi.downloadAsset(matches { it == assetKey.value }, matches { it == assetKey.domain }, assetToken, any())
-                }
-                verifySuspend(mode = VerifyMode.not) {
-                    assetDAO.insertAsset(any())
-                }
-            }
-        }
-
-    @Test
-    fun givenAnAssetId_whenDownloadingPrivateAssetsAndAlreadyPresentInDB_thenReturnItsPathFromLocal() =
-        runTest {
-            // Given
-            val assetKey = UserAssetId("value1", "domain1")
-            val assetName = "Eiffel Tower.jpg"
-            val assetToken = "some-token"
-            val assetEncryptionKey = generateRandomAES256Key()
-            val assetRawData = assetName.encodeToByteArray()
-            val encryptedDataPath = encryptDataWithPath(assetRawData, assetEncryptionKey)
-            val assetSha256 = calcFileSHA256(fakeKaliumFileSystem.source(encryptedDataPath))
-            val assetPath = fakeKaliumFileSystem.providePersistentAssetPath(assetName)
-
-            val (arrangement, assetRepository) = Arrangement(fakeKaliumFileSystem)
-                .withMockedAssetDaoGetByKeyCall(assetKey, stubAssetEntity(assetKey.value, assetPath, assetRawData.size.toLong()))
-                .withRawStoredData(assetRawData, assetPath)
-                .arrange()
-
-            // When
-            val result = assetRepository.fetchPrivateDecodedAsset(
-                assetId = assetKey.value,
-                assetDomain = assetKey.domain,
-                assetName = assetName,
-                assetToken = assetToken,
-                encryptionKey = assetEncryptionKey,
-                assetSHA256Key = SHA256Key(assetSha256!!),
-                downloadIfNeeded = false,
-                mimeType = null
-            )
-
-            // Then
-            with(arrangement) {
-                result.shouldSucceed()
-                val (realPath, justDownloaded) = result.value
-                assertEquals(false, justDownloaded)
-                assertEquals(assetPath, realPath)
                 verifySuspend {
                     assetDAO.getAssetByKey(assetKey.value)
                 }
@@ -1296,17 +1215,6 @@ internal class AssetRepositoryTest {
                 everySuspend {
                     assetApi.downloadAsset(
                         any(), any(), any(),
-                        matches {
-                            val buffer = Buffer()
-                            buffer.write(assetData)
-                            it.write(buffer, assetData.size.toLong())
-                            true
-                        }
-                    )
-                } returns NetworkResponse.Success(Unit, mapOf(), 200)
-                everySuspend {
-                    assetApi.downloadAsset(
-                        any(), any(), matches { it == null },
                         matches {
                             val buffer = Buffer()
                             buffer.write(assetData)

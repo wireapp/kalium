@@ -17,7 +17,6 @@ import dev.mokkery.answering.returns
 import dev.mokkery.every
 import dev.mokkery.mock
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,7 +27,6 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Duration
 
-@OptIn(ExperimentalCoroutinesApi::class)
 class ComposerSendingTest {
     @Test
     fun givenSlowSyncComplete_whenAwaitingImport_thenWaitForProcessedIncrementalLive() = runTest {

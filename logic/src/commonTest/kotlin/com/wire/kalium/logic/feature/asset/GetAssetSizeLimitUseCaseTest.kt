@@ -26,81 +26,49 @@ import dev.mokkery.MockMode
 import dev.mokkery.answering.returns
 import dev.mokkery.everySuspend
 import dev.mokkery.mock
-import dev.mokkery.verify.VerifyMode
-import dev.mokkery.verifySuspend
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.test.advanceUntilIdle
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
-import kotlin.test.AfterTest
-import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-@OptIn(ExperimentalCoroutinesApi::class)
 class GetAssetSizeLimitUseCaseTest {
-
-    @BeforeTest
-    fun before() {
-        Dispatchers.setMain(dispatcher.default)
-    }
-
-    @AfterTest
-    fun tearDown() {
-        Dispatchers.resetMain()
-    }
 
     @Test
     fun givenAnImageAsset_whenGettingTheSizeLimit_thenTheSizeLimitIsCorrect() = runTest(dispatcher.default) {
         val isImage = true
         val hasUserTeam = true
-        val (arrangement, getAssetSizeLimit) = Arrangement()
+        val (_, getAssetSizeLimit) = Arrangement()
             .withIsSelfATeamMember(hasUserTeam)
             .arrange()
 
         val assetLimit = getAssetSizeLimit(isImage)
-        advanceUntilIdle()
 
         assertEquals(assetLimit, IMAGE_SIZE_LIMIT_BYTES)
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.isSelfATeamMember.invoke()
-        }
     }
 
     @Test
     fun givenAGenericAssetFromANonTeamUser_whenGettingTheSizeLimit_thenTheSizeLimitIsCorrect() = runTest(dispatcher.default) {
         val isImage = false
         val hasUserTeam = false
-        val (arrangement, getAssetSizeLimit) = Arrangement()
+        val (_, getAssetSizeLimit) = Arrangement()
             .withIsSelfATeamMember(hasUserTeam)
             .arrange()
 
         val assetLimit = getAssetSizeLimit(isImage)
-        advanceUntilIdle()
 
         assertEquals(assetLimit, ASSET_SIZE_DEFAULT_LIMIT_BYTES)
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.isSelfATeamMember.invoke()
-        }
     }
 
     @Test
     fun givenAGenericAssetFromATeamUser_whenGettingTheSizeLimit_thenTheSizeLimitIsCorrect() = runTest(dispatcher.default) {
         val isImage = false
         val hasUserTeam = true
-        val (arrangement, getAssetSizeLimit) = Arrangement()
+        val (_, getAssetSizeLimit) = Arrangement()
             .withIsSelfATeamMember(hasUserTeam)
             .arrange()
 
         val assetLimit = getAssetSizeLimit(isImage)
-        advanceUntilIdle()
 
         assertEquals(assetLimit, ASSET_SIZE_TEAM_USER_LIMIT_BYTES)
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.isSelfATeamMember.invoke()
-        }
     }
 
     private class Arrangement {

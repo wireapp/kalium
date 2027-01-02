@@ -19,7 +19,6 @@
 package com.wire.kalium.persistence.dao.message
 
 import app.cash.sqldelight.Query
-import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.db.QueryResult
 import app.cash.sqldelight.db.SqlCursor
 import app.cash.sqldelight.db.SqlDriver

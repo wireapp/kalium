@@ -51,7 +51,6 @@ import kotlin.time.Duration.Companion.hours
  * The separate scope models UniFFI's GlobalScope callbacks. It shares the test scheduler,
  * but it cannot inherit the enclosing crypto operation's account admission context.
  */
-@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class AppleAccountResourceCallbackTest {
     @Test
     fun suspensionDrainsMlsTransportAuthenticationCallback() = runTest {

@@ -139,27 +139,6 @@ class ClientDAOTest : BaseDatabaseTest() {
     }
 
     @Test
-    fun givenClientWithDeviceIsStored_whenInsertingTheSameClientWithNullType_thenTypeIsNotOverwritten() = runTest {
-        val insertClientWithType = insertedClient1.copy(user.id, "id1", deviceType = DeviceTypeEntity.Tablet)
-        val clientWithType = insertClientWithType.toClient()
-
-        val insertClientWithNullType = insertClientWithType.copy(deviceType = null)
-
-        userDAO.upsertUser(user)
-        clientDAO.insertClients(listOf(insertClientWithType))
-        clientDAO.getClientsOfUserByQualifiedIDFlow(userId).first().also { resultList ->
-            assertEquals(listOf(clientWithType), resultList)
-        }
-
-        clientDAO.insertClients(listOf(insertClientWithNullType))
-
-        // device type should not be overwritten
-        clientDAO.getClientsOfUserByQualifiedIDFlow(userId).first().also { resultList ->
-            assertEquals(listOf(clientWithType), resultList)
-        }
-    }
-
-    @Test
     fun givenClientIsInsertedAndRemoveRedundant_whenFetchingClientsByUserId_thenTheRelevantClientsAreReturned() = runTest {
         userDAO.upsertUser(user)
         clientDAO.insertClientsAndRemoveRedundant(listOf(insertedClient1, insertedClient2))

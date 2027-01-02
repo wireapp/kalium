@@ -27,16 +27,10 @@ import io.ktor.http.HttpStatusCode
 
 object ClientRequests {
 
-    /**
-     * URL Paths
-     */
     private const val PATH_CLIENTS = "${CommonResponses.BASE_PATH_V8}clients"
     private const val PATH_ACCESS = "${CommonResponses.BASE_PATH_V8}access"
     private const val PATH_ANDROID = "${CommonResponses.BASE_PATH}android"
 
-    /**
-     * Request / Responses
-     */
     private val registerClientsRequestSuccess = TestRequestHandler(
         path = PATH_CLIENTS,
         httpMethod = HttpMethod.Post,

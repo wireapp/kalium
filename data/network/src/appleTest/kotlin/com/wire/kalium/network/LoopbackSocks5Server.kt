@@ -1,7 +1,6 @@
 /* Wire, Copyright (C) 2026 Wire Swiss GmbH, SPDX-License-Identifier: GPL-3.0-or-later */
 package com.wire.kalium.network
 
-import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.alloc
 import kotlinx.cinterop.convert
@@ -37,7 +36,6 @@ import platform.posix.socklen_tVar
 import platform.posix.timeval
 
 /** A real SOCKS5 endpoint. It never resolves or connects to the requested destination. */
-@OptIn(ExperimentalForeignApi::class)
 internal class LoopbackSocks5Server(
     private val requireAuthentication: Boolean,
     private val webSocket: Boolean = false,

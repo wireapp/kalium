@@ -35,17 +35,10 @@ public interface KaliumFileSystem {
 
     /**
      * Opens an output stream that will be used to write the data on the given [outputPath]
-     * @param outputPath the path where the data will be eventually written
      * @param mustCreate whether to force the creation of the outputPath if it doesn't exist on the current file system
-     * @return the [Sink] stream of data to be written
      */
     public fun sink(outputPath: Path, mustCreate: Boolean = false): Sink
 
-    /**
-     * Creates an input stream that will be used to read the data from the given [inputPath]
-     * @param inputPath the path from where the data will be read
-     * @return the [Source] stream of data to be read
-     */
     public fun source(inputPath: Path): Source
 
     /**
@@ -61,28 +54,23 @@ public interface KaliumFileSystem {
 
     /**
      * This will delete the content of the given file [path]
-     * @param path the path to be deleted
      * @param mustExist whether it is certain that [path] exists before the deletion
      */
     public fun delete(path: Path, mustExist: Boolean = false)
 
     /**
      * This will delete recursively the given [dir] and all its content
-     * @param dir the directory to be deleted
      * @param mustExist whether it is certain that [dir] exists before the deletion
      */
     public fun deleteContents(dir: Path, mustExist: Boolean = false)
 
     /**
      * Checks whether the given [path] is already created and exists on the current file system
-     * @return whether the given [path] exists in the current file system
      */
     public fun exists(path: Path): Boolean
 
     /**
      * Copies effectively the content of [sourcePath] into [targetPath]
-     * @param sourcePath the path of the content to be copied
-     * @param targetPath the destination path where the data will be copied into
      */
     public fun copy(sourcePath: Path, targetPath: Path)
 
@@ -103,24 +91,16 @@ public interface KaliumFileSystem {
      */
     public fun selfUserAvatarPath(): Path
 
-    /**
-     * Reads the data of the given path as a byte array
-     * @param inputPath the path pointing to the stored data
-     */
     public suspend fun readByteArray(inputPath: Path): ByteArray
 
     /**
      * Writes the data contained on [dataSource] into the provided [outputSink]
-     * @param outputSink the data sink used to write the data from [dataSource]
-     * @param dataSource the data source that kaliumFileSystem will read from to write the data to the [outputSink]
      * @return the number of bytes written
      */
     public suspend fun writeData(outputSink: Sink, dataSource: Source): Long
 
     /**
      * Provides a list of paths found in the given [dir] path from where the call is being invoked.
-     * @param dir the path from where the list of paths will be fetched
-     * @return the list of paths found.
      */
     public suspend fun listDirectories(dir: Path): List<Path>
     public fun size(path: Path): Long?

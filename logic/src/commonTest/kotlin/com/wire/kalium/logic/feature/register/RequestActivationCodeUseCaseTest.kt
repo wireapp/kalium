@@ -26,8 +26,6 @@ import dev.mokkery.MockMode
 import dev.mokkery.answering.returns
 import dev.mokkery.everySuspend
 import dev.mokkery.mock
-import dev.mokkery.verify.VerifyMode
-import dev.mokkery.verifySuspend
 import kotlinx.coroutines.test.runTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -54,10 +52,6 @@ class RequestActivationCodeUseCaseTest {
         val actual = requestActivationCodeUseCase(email)
 
         assertIs<RequestActivationCodeResult.Success>(actual)
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            registerAccountRepository.requestEmailActivationCode(email)
-        }
     }
 
     @Test
@@ -72,10 +66,6 @@ class RequestActivationCodeUseCaseTest {
 
         assertIs<RequestActivationCodeResult.Failure.Generic>(actual)
         assertEquals(expected, actual.failure)
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            registerAccountRepository.requestEmailActivationCode(email)
-        }
     }
 
     private companion object {

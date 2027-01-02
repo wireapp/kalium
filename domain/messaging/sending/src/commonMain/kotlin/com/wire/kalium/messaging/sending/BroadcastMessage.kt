@@ -20,7 +20,7 @@ package com.wire.kalium.messaging.sending
 import com.wire.kalium.logic.data.conversation.ClientId
 import com.wire.kalium.logic.data.message.Message
 import com.wire.kalium.logic.data.message.MessageContent
-import com.wire.kalium.logic.data.message.typeDescription
+import com.wire.kalium.logic.data.message.getType
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.util.serialization.toJsonElement
 import kotlin.time.Instant
@@ -58,7 +58,7 @@ data class BroadcastMessage(
             "senderUserId" to senderUserId.toLogString(),
             "status" to "$status",
             "senderClientId" to senderClientId.toLogString(),
-            "type" to content.typeDescription(),
+            "type" to content.getType(),
         )
 
         extraProperties.putAll(standardProperties)

@@ -18,6 +18,8 @@
 
 package com.wire.kalium.cryptography
 
+import com.wire.kalium.cryptography.PkiTrustAnchorsTest.Companion.FIRST_TRUST_ANCHOR
+import com.wire.kalium.cryptography.PkiTrustAnchorsTest.Companion.SECOND_TRUST_ANCHOR
 import kotlinx.coroutines.test.runTest
 import java.nio.file.Files
 import kotlin.test.Test
@@ -70,31 +72,5 @@ class PkiTrustAnchorAdditionIntegrationTest {
 
         override suspend fun fetchBackendAccessToken(dpop: String): String =
             error("No backend access token is expected while adding roots")
-    }
-
-    private companion object {
-        const val FIRST_TRUST_ANCHOR = """-----BEGIN CERTIFICATE-----
-MIIBkzCCAUWgAwIBAgIUHFYIFRkm33GKIOb4xLeNtkjl3TIwBQYDK2VwMDcxFTAT
-BgNVBAMMDFRlc3QgUm9vdCBDQTERMA8GA1UECgwIVGVzdCBPcmcxCzAJBgNVBAYT
-AlVTMB4XDTI2MDUyODE1MzA0NFoXDTM2MDUyNTE1MzA0NFowNzEVMBMGA1UEAwwM
-VGVzdCBSb290IENBMREwDwYDVQQKDAhUZXN0IE9yZzELMAkGA1UEBhMCVVMwKjAF
-BgMrZXADIQDa0nMgIgBZeNM2ysNUVp80zwjZNqPJt7HYK3GX7GPp9aNjMGEwHQYD
-VR0OBBYEFHA0MmaaNGOTuBvdo3zzQoKFJ3p5MB8GA1UdIwQYMBaAFHA0MmaaNGOT
-uBvdo3zzQoKFJ3p5MA8GA1UdEwEB/wQFMAMBAf8wDgYDVR0PAQH/BAQDAgEGMAUG
-AytlcANBAJffPzL50OWnmEBo9mGBQfPVzKRIfFc8EaXox1D5VF9cC1r8nRa0hUq+
-LOVS/gxNk618+PKA2bYq67MZQXCYGgk=
------END CERTIFICATE-----"""
-
-        const val SECOND_TRUST_ANCHOR = """-----BEGIN CERTIFICATE-----
-MIIBfTCCAS+gAwIBAgIUOl/otqM7pBrpk59PsDIGFmXv1rUwBQYDK2VwMDQxHjAc
-BgNVBAMMFUthbGl1bSBUcnVzdCBBbmNob3IgMjESMBAGA1UECgwJV2lyZSBUZXN0
-MB4XDTI2MDgyMzE1MzMyNVoXDTM2MDgyMDE1MzMyNVowNDEeMBwGA1UEAwwVS2Fs
-aXVtIFRydXN0IEFuY2hvciAyMRIwEAYDVQQKDAlXaXJlIFRlc3QwKjAFBgMrZXAD
-IQAKSGiM5AnUQUv6q/AtMbwXZ06s4aAwDXOoFaJbTmFJQqNTMFEwHQYDVR0OBBYE
-FJH7SBnNlMEGneJxpITt9mpGrrHnMB8GA1UdIwQYMBaAFJH7SBnNlMEGneJxpITt
-9mpGrrHnMA8GA1UdEwEB/wQFMAMBAf8wBQYDK2VwA0EARQzenrwPqog9DtgcQiYn
-byPUXy7sb/MOs+XT97KoIuAsaQorurP2z7DMBVT8Dy4QN1A5GHIPTfdKLVoNJt7k
-Bw==
------END CERTIFICATE-----"""
     }
 }

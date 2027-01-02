@@ -19,12 +19,8 @@
 package com.wire.kalium.persistence
 
 import com.wire.kalium.persistence.db.GlobalDatabaseBuilder
-import kotlinx.coroutines.test.StandardTestDispatcher
-import kotlinx.coroutines.test.TestDispatcher
 
-class TestGlobalDatabase(
-    private val dispatcher: TestDispatcher = StandardTestDispatcher()
-) {
+class TestGlobalDatabase {
 
     val provider: GlobalDatabaseBuilder
 

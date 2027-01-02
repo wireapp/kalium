@@ -28,15 +28,11 @@ import com.wire.kalium.common.functional.Either
 import com.wire.kalium.common.functional.left
 import com.wire.kalium.cryptography.CredentialType
 import com.wire.kalium.cryptography.CryptoCertificateStatus
-import com.wire.kalium.cryptography.CryptoCredential
 import com.wire.kalium.cryptography.CryptoCredentialRef
 import com.wire.kalium.cryptography.CryptoQualifiedClientId
 import com.wire.kalium.cryptography.ExternalSenderKey
-import com.wire.kalium.cryptography.GroupInfoBundle
-import com.wire.kalium.cryptography.GroupInfoEncryptionType
 import com.wire.kalium.cryptography.MLSClient
 import com.wire.kalium.cryptography.MLSDecryptResult
-import com.wire.kalium.cryptography.RatchetTreeType
 import com.wire.kalium.cryptography.WireIdentity
 import com.wire.kalium.logic.data.MockConversation
 import com.wire.kalium.logic.data.MockProtocolInfo
@@ -51,7 +47,6 @@ import com.wire.kalium.logic.data.conversation.MLSConversationRepositoryTest.Arr
 import com.wire.kalium.logic.data.conversation.MLSConversationRepositoryTest.Arrangement.Companion.TEST_FAILURE
 import com.wire.kalium.logic.data.conversation.MLSConversationRepositoryTest.Arrangement.Companion.WIRE_IDENTITY
 import com.wire.kalium.logic.data.conversation.mls.KeyPackageClaimResult
-import com.wire.kalium.logic.data.event.Event
 import com.wire.kalium.logic.data.id.GroupID
 import com.wire.kalium.logic.data.id.QualifiedClientID
 import com.wire.kalium.logic.data.id.toCrypto
@@ -71,17 +66,13 @@ import com.wire.kalium.logic.util.shouldFail
 import com.wire.kalium.logic.util.shouldSucceed
 import com.wire.kalium.network.api.authenticated.client.DeviceTypeDTO
 import com.wire.kalium.network.api.authenticated.client.SimpleClientResponse
-import com.wire.kalium.network.api.authenticated.conversation.ConversationMemberRemovedDTO
 import com.wire.kalium.network.api.authenticated.keypackage.KeyPackageDTO
-import com.wire.kalium.network.api.authenticated.notification.EventContentDTO
-import com.wire.kalium.network.api.authenticated.notification.MemberLeaveReasonDTO
 import com.wire.kalium.network.api.base.authenticated.client.ClientApi
 import com.wire.kalium.network.utils.NetworkResponse
 import com.wire.kalium.persistence.dao.UserIDEntity
 import com.wire.kalium.persistence.dao.conversation.ConversationDAO
 import com.wire.kalium.persistence.dao.conversation.ConversationEntity
 import com.wire.kalium.persistence.dao.conversation.E2EIConversationClientInfoEntity
-import com.wire.kalium.util.time.UNIX_FIRST_DATE
 import dev.mokkery.MockMode
 import dev.mokkery.answering.calls
 import dev.mokkery.answering.returns
@@ -94,10 +85,8 @@ import dev.mokkery.mock
 import dev.mokkery.verify.VerifyMode
 import dev.mokkery.verifySuspend
 import kotlin.io.encoding.Base64
-import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.yield
 import kotlin.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -129,7 +118,7 @@ class MLSConversationRepositoryTest {
     fun givenSuccessfulResponses_whenCallingEstablishMLSGroup_thenGroupIsCreatedAndCommitBundleIsSentAndAccepted() = runTest {
         val (arrangement, mlsConversationRepository) = Arrangement()
             .withGetDefaultCipherSuite(CipherSuite.MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519)
-            .withCommitPendingProposalsReturningNothing()
+            .withCommitPendingProposalsSuccessful()
             .withClaimKeyPackagesSuccessful()
             .withKeyForCipherSuite()
             .withAddMLSMemberSuccessful()
@@ -158,7 +147,7 @@ class MLSConversationRepositoryTest {
         val usersMissingKeyPackages = setOf(userMissingKeyPackage)
         val (arrangement, mlsConversationRepository) = Arrangement()
             .withGetDefaultCipherSuite(CipherSuite.MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519)
-            .withCommitPendingProposalsReturningNothing()
+            .withCommitPendingProposalsSuccessful()
             .withClaimKeyPackagesSuccessful(usersWithoutKeyPackages = usersMissingKeyPackages)
             .withKeyForCipherSuite()
             .withAddMLSMemberSuccessful()
@@ -192,7 +181,7 @@ class MLSConversationRepositoryTest {
         val userMissingKeyPackage = TestUser.USER_ID.copy(value = "missingKP")
         val (arrangement, mlsConversationRepository) = Arrangement()
             .withGetDefaultCipherSuite(CipherSuite.MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519)
-            .withCommitPendingProposalsReturningNothing()
+            .withCommitPendingProposalsSuccessful()
             .withClaimKeyPackagesSuccessful(usersWithoutKeyPackages = setOf(userMissingKeyPackage))
             .withKeyForCipherSuite()
             .withAddMLSMemberSuccessful()
@@ -218,7 +207,7 @@ class MLSConversationRepositoryTest {
         val keyPackageSuccess = KEY_PACKAGE.copy(userId = userWithKeyPackage.value, domain = userWithKeyPackage.domain)
         val (arrangement, mlsConversationRepository) = Arrangement()
             .withGetDefaultCipherSuite(CipherSuite.MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519)
-            .withCommitPendingProposalsReturningNothing()
+            .withCommitPendingProposalsSuccessful()
             .withClaimKeyPackagesSuccessful(keyPackages = listOf(keyPackageSuccess), usersWithoutKeyPackages = usersMissingKeyPackages)
             .withKeyForCipherSuite()
             .withAddMLSMemberSuccessful()
@@ -255,7 +244,7 @@ class MLSConversationRepositoryTest {
     fun givenPublicKeysIsNotNull_whenCallingEstablishMLSGroup_ThenGetPublicKeysRepositoryNotCalled() = runTest {
         val (arrangement, mlsConversationRepository) = Arrangement()
             .withGetDefaultCipherSuite(CipherSuite.MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519)
-            .withCommitPendingProposalsReturningNothing()
+            .withCommitPendingProposalsSuccessful()
             .withClaimKeyPackagesSuccessful()
             .withKeyForCipherSuite()
             .withAddMLSMemberSuccessful()
@@ -293,7 +282,7 @@ class MLSConversationRepositoryTest {
     fun givenPublicKeysIsNull_whenCallingEstablishMLSGroup_ThenGetPublicKeysRepositoryIsCalled() = runTest {
         val (arrangement, mlsConversationRepository) = Arrangement()
             .withGetDefaultCipherSuite(CipherSuite.MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519)
-            .withCommitPendingProposalsReturningNothing()
+            .withCommitPendingProposalsSuccessful()
             .withClaimKeyPackagesSuccessful()
             .withKeyForCipherSuite()
             .withAddMLSMemberSuccessful()
@@ -325,7 +314,7 @@ class MLSConversationRepositoryTest {
     fun givenMlsClientMismatchError_whenCallingEstablishMLSGroup_thenClearCommitAndRetry() = runTest {
         val (arrangement, mlsConversationRepository) = Arrangement()
             .withGetDefaultCipherSuite(CipherSuite.MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519)
-            .withCommitPendingProposalsReturningNothing()
+            .withCommitPendingProposalsSuccessful()
             .withClaimKeyPackagesSuccessful()
             .withKeyForCipherSuite()
             .withAddMLSMemberThrowing(MLS_CLIENT_MISMATCH_ERROR, times = 1)
@@ -348,7 +337,7 @@ class MLSConversationRepositoryTest {
     fun givenMlsStaleMessageError_whenCallingEstablishMLSGroup_thenAbortCommitAndWipeData() = runTest(TestKaliumDispatcher.default) {
         val (arrangement, mlsConversationRepository) = Arrangement()
             .withGetDefaultCipherSuite(CipherSuite.MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519)
-            .withCommitPendingProposalsReturningNothing()
+            .withCommitPendingProposalsSuccessful()
             .withClaimKeyPackagesSuccessful()
             .withKeyForCipherSuite()
             .withAddMLSMemberThrowing(Exception(Arrangement.MLS_STALE_MESSAGE_ERROR.message))
@@ -375,7 +364,7 @@ class MLSConversationRepositoryTest {
     fun givenSuccessfulResponses_whenCallingEstablishMLSGroup_thenKeyPackagesAreClaimedForMembers() = runTest {
         val (arrangement, mlsConversationRepository) = Arrangement()
             .withGetDefaultCipherSuite(CipherSuite.MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519)
-            .withCommitPendingProposalsReturningNothing()
+            .withCommitPendingProposalsSuccessful()
             .withClaimKeyPackagesSuccessful()
             .withKeyForCipherSuite()
             .withAddMLSMemberSuccessful()
@@ -403,7 +392,7 @@ class MLSConversationRepositoryTest {
     fun givenNoOtherClients_whenCallingEstablishMLSGroup_thenCommitIsCreatedByUpdatingKeyMaterial() = runTest {
         val (arrangement, mlsConversationRepository) = Arrangement()
             .withGetDefaultCipherSuite(CipherSuite.MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519)
-            .withCommitPendingProposalsReturningNothing()
+            .withCommitPendingProposalsSuccessful()
             .withClaimKeyPackagesSuccessful(keyPackages = emptyList())
             .withKeyForCipherSuite()
             .withUpdateKeyingMaterialSuccessful()
@@ -421,7 +410,7 @@ class MLSConversationRepositoryTest {
     @Test
     fun givenSuccessfulResponses_whenCallingAddMemberToMLSGroup_thenCommitBundleIsSentAndAccepted() = runTest {
         val (arrangement, mlsConversationRepository) = Arrangement()
-            .withCommitPendingProposalsReturningNothing()
+            .withCommitPendingProposalsSuccessful()
             .withClaimKeyPackagesSuccessful()
             .withAddMLSMemberSuccessful()
             .arrange()
@@ -463,7 +452,7 @@ class MLSConversationRepositoryTest {
     @Test
     fun givenMlsClientMismatchError_whenCallingAddMemberToMLSGroup_thenRetry() = runTest {
         val (arrangement, mlsConversationRepository) = Arrangement()
-            .withCommitPendingProposalsReturningNothing()
+            .withCommitPendingProposalsSuccessful()
             .withClaimKeyPackagesSuccessful()
             .withAddMLSMemberThrowing(MLS_CLIENT_MISMATCH_ERROR, times = 1)
             .arrange()
@@ -490,7 +479,7 @@ class MLSConversationRepositoryTest {
             ), TEST_CAUSE
         )
         val (arrangement, mlsConversationRepository) = Arrangement()
-            .withCommitPendingProposalsReturningNothing()
+            .withCommitPendingProposalsSuccessful()
             .withGetConversationByGroupID(
                 MockConversation.entity().copy(protocolInfo = MockProtocolInfo.mlsEntity())
             )
@@ -524,7 +513,7 @@ class MLSConversationRepositoryTest {
             ), TEST_CAUSE
         )
         val (arrangement, mlsConversationRepository) = Arrangement()
-            .withCommitPendingProposalsReturningNothing()
+            .withCommitPendingProposalsSuccessful()
             .withGetConversationByGroupID(
                 MockConversation.entity().copy(protocolInfo = MockProtocolInfo.mlsEntity())
             )
@@ -704,7 +693,7 @@ class MLSConversationRepositoryTest {
     @Test
     fun givenSuccessfulResponses_whenCallingRemoveMemberFromGroup_thenCommitBundleIsSentAndAccepted() = runTest {
         val (arrangement, mlsConversationRepository) = Arrangement()
-            .withCommitPendingProposalsReturningNothing()
+            .withCommitPendingProposalsSuccessful()
             .withRemoveMemberSuccessful()
             .withFetchClientsOfUsersSuccessful()
             .arrange()
@@ -764,7 +753,7 @@ class MLSConversationRepositoryTest {
     @Test
     fun givenClientMismatchError_whenCallingRemoveMemberFromGroup_thenClearCommitAndRetry() = runTest {
         val (arrangement, mlsConversationRepository) = Arrangement()
-            .withCommitPendingProposalsReturningNothing()
+            .withCommitPendingProposalsSuccessful()
             .withFetchClientsOfUsersSuccessful()
             .withRemoveMemberThrowing(MLS_CLIENT_MISMATCH_ERROR, times = 1)
             .arrange()
@@ -781,7 +770,7 @@ class MLSConversationRepositoryTest {
     @Test
     fun givenStaleMessageError_whenCallingRemoveMemberFromGroup_thenRetry() = runTest {
         val (arrangement, mlsConversationRepository) = Arrangement()
-            .withCommitPendingProposalsReturningNothing(times = 1)
+            .withCommitPendingProposalsSuccessful()
             .withFetchClientsOfUsersSuccessful()
             .withRemoveMemberThrowing(Arrangement.MLS_STALE_MESSAGE_ERROR, times = 1)
             .withClearProposalTimerSuccessful()
@@ -801,7 +790,7 @@ class MLSConversationRepositoryTest {
         val clients = listOf(QualifiedClientID(ClientId("client_a"), TestUser.USER_ID))
 
         val (arrangement, mlsConversationRepository) = Arrangement()
-            .withCommitPendingProposalsReturningNothing()
+            .withCommitPendingProposalsSuccessful()
             .withRemoveMemberSuccessful()
             .withFetchClientsOfUsersSuccessful()
             .withMembers(clients.map {
@@ -825,7 +814,7 @@ class MLSConversationRepositoryTest {
         val clients = listOf(QualifiedClientID(ClientId("client_a"), TestUser.USER_ID))
 
         val (arrangement, mlsConversationRepository) = Arrangement()
-            .withCommitPendingProposalsReturningNothing()
+            .withCommitPendingProposalsSuccessful()
             .withRemoveMemberSuccessful()
             .withFetchClientsOfUsersSuccessful()
             .withMembers(listOf())
@@ -879,7 +868,7 @@ class MLSConversationRepositoryTest {
     @Test
     fun givenClientMismatchError_whenCallingRemoveMemberFromGroup_thenFail() = runTest {
         val (arrangement, mlsConversationRepository) = Arrangement()
-            .withCommitPendingProposalsReturningNothing()
+            .withCommitPendingProposalsSuccessful()
             .withFetchClientsOfUsersSuccessful()
             .withRemoveMemberThrowing(MLS_CLIENT_MISMATCH_ERROR, times = 1)
             .arrange()
@@ -894,7 +883,7 @@ class MLSConversationRepositoryTest {
         val clients = listOf(QualifiedClientID(ClientId("client_a"), TestUser.USER_ID))
 
         val (arrangement, mlsConversationRepository) = Arrangement()
-            .withCommitPendingProposalsReturningNothing(times = 1)
+            .withCommitPendingProposalsSuccessful()
             .withFetchClientsOfUsersSuccessful()
             .withRemoveMemberThrowing(Arrangement.MLS_STALE_MESSAGE_ERROR, times = 1)
             .withClearProposalTimerSuccessful()
@@ -982,38 +971,6 @@ class MLSConversationRepositoryTest {
     }
 
     @Test
-    fun givenSuccessResponse_whenSendingCommitBundle_thenEmitEpochChange() = runTest(TestKaliumDispatcher.default) {
-        val (arrangement, mlsConversationRepository) = Arrangement()
-            .withUpdateKeyingMaterialSuccessful()
-            .arrange()
-
-        val epochChange = async(TestKaliumDispatcher.default) {
-            Arrangement.GROUP_ID
-        }
-        yield()
-
-        mlsConversationRepository.updateKeyingMaterial(arrangement.mlsContext, Arrangement.GROUP_ID)
-
-        assertEquals(Arrangement.GROUP_ID, epochChange.await())
-    }
-
-    @Test
-    fun givenSuccessResponse_whenSendingExternalCommitBundle_thenEmitEpochChange() = runTest(TestKaliumDispatcher.default) {
-        val (arrangement, mlsConversationRepository) = Arrangement()
-            .withJoinByExternalCommitSuccessful()
-            .arrange()
-
-        val epochChange = async(TestKaliumDispatcher.default) {
-            Arrangement.GROUP_ID
-        }
-        yield()
-
-        mlsConversationRepository.joinGroupByExternalCommit(arrangement.mlsContext, Arrangement.GROUP_ID, ByteArray(0))
-
-        assertEquals(Arrangement.GROUP_ID, epochChange.await())
-    }
-
-    @Test
     fun givenConversationUsesBasicCredentialWithSameSigningKey_whenMigrating_thenUpdatesToX509() = runTest {
         val signingKeyHash = byteArrayOf(1)
         val (arrangement, mlsConversationRepository) = Arrangement()
@@ -1062,7 +1019,7 @@ class MLSConversationRepositoryTest {
     fun givenInstalledCredential_whenPreparingKeyPackages_thenReplacesAnyUncheckpointedLocalBatchFirst() = runTest {
         val keyPackages = listOf("key-package".encodeToByteArray())
         val (arrangement, mlsConversationRepository) = Arrangement()
-            .withGetDefaultCipherSuiteSuccessful()
+            .withGetDefaultCipherSuite(CIPHER_SUITE)
             .withKeyPackageLimits(10)
             .withGenerateKeyPackageSuccessful(keyPackages)
             .withRemoveKeyPackagesSuccessful()
@@ -1251,10 +1208,10 @@ class MLSConversationRepositoryTest {
             val defaultCipherSuite = CipherSuite.MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519
 
             val (arrangement, mlsConversationRepository) = Arrangement()
-                .withCommitPendingProposalsReturningNothing()
+                .withCommitPendingProposalsSuccessful()
                 .withClaimKeyPackagesSuccessful(emptyList()) // empty cause members is empty in case of establishMLSSubConversationGroup
                 .withGetMLSGroupIdByConversationIdReturns(Arrangement.GROUP_ID.value)
-                .withGetExternalSenderKeySuccessful()
+                .withExternalSender(Arrangement.EXTERNAL_SENDER_KEY.value)
                 .withKeyForCipherSuite()
                 .withUpdateKeyingMaterialSuccessful()
                 .withGetDefaultCipherSuite(defaultCipherSuite)
@@ -1277,73 +1234,13 @@ class MLSConversationRepositoryTest {
         }
 
     @Test
-    fun givenHandleWithSchemeAndDomain_whenGetUserIdentity_thenHandleShouldReturnProperValues() = runTest {
-        // given
-        val scheme = "wireapp"
-        val handle = "handle"
-        val domain = "domain.com"
-        val handleWithSchemeAndDomain = "$scheme://%40$handle@$domain"
-        val groupId = Arrangement.GROUP_ID.value
-        val wireIdentity = WIRE_IDENTITY.copy(
-            x509Identity = WIRE_IDENTITY.x509Identity!!.copy(
-                handle = WireIdentity.Handle.fromString(handleWithSchemeAndDomain, domain)
-            )
-        )
-        val (arrangement, mlsConversationRepository) = Arrangement()
-            .withGetEstablishedSelfMLSGroupIdReturns(groupId)
-            .withGetUserIdentitiesReturn(mapOf(groupId to listOf(wireIdentity)))
-            .arrange()
-        // when
-        val result = mlsConversationRepository.getUserIdentity(arrangement.mlsContext, TestUser.USER_ID)
-        // then
-        result.shouldSucceed() {
-            it.forEach {
-                assertEquals(scheme, it.x509Identity?.handle?.scheme)
-                assertEquals(handle, it.x509Identity?.handle?.handle)
-                assertEquals(domain, it.x509Identity?.handle?.domain)
-            }
-        }
-    }
-
-    @Test
-    fun givenHandleWithSchemeAndDomain_whenGetMemberIdentities_thenHandleShouldReturnProperValues() = runTest {
-        // given
-        val scheme = "wireapp"
-        val handle = "handle"
-        val domain = "domain.com"
-        val handleWithSchemeAndDomain = "$scheme://%40$handle@$domain"
-        val groupId = Arrangement.GROUP_ID.value
-        val wireIdentity = WIRE_IDENTITY.copy(
-            x509Identity = WIRE_IDENTITY.x509Identity!!.copy(
-                handle = WireIdentity.Handle.fromString(handleWithSchemeAndDomain, domain)
-            )
-        )
-        val (arrangement, mlsConversationRepository) = Arrangement()
-            .withGetMLSGroupIdByConversationIdReturns(groupId)
-            .withGetUserIdentitiesReturn(mapOf(groupId to listOf(wireIdentity)))
-            .arrange()
-        // when
-        val result = mlsConversationRepository.getMembersIdentities(arrangement.mlsClient, MockConversation.ID, listOf(TestUser.USER_ID))
-        // then
-        result.shouldSucceed() {
-            it.values.forEach {
-                it.forEach {
-                    assertEquals(scheme, it.x509Identity?.handle?.scheme)
-                    assertEquals(handle, it.x509Identity?.handle?.handle)
-                    assertEquals(domain, it.x509Identity?.handle?.domain)
-                }
-            }
-        }
-    }
-
-    @Test
     fun givenMlsCommitMissingReferencesError_whenEstablishMLSSubConversationGroup_thenShouldDiscardAndRetry() = runTest {
         val (arrangement, mlsConversationRepository) = Arrangement()
-            .withCommitPendingProposalsReturningNothing()
+            .withCommitPendingProposalsSuccessful()
             .withClaimKeyPackagesSuccessful(emptyList())
             .withGetMLSGroupIdByConversationIdReturns(Arrangement.GROUP_ID.value)
-            .withGetExternalSenderKeySuccessful()
-            .withGetDefaultCipherSuiteSuccessful()
+            .withExternalSender(Arrangement.EXTERNAL_SENDER_KEY.value)
+            .withGetDefaultCipherSuite(CIPHER_SUITE)
             .withKeyForCipherSuite()
             .withUpdateKeyingMaterialThrowing(Arrangement.MLS_COMMIT_MISSING_REFERENCES_ERROR, times = 1)
             .arrange()
@@ -1362,9 +1259,9 @@ class MLSConversationRepositoryTest {
             .withCommitPendingProposalsSuccessful()
             .withClaimKeyPackagesSuccessful(emptyList())
             .withGetMLSGroupIdByConversationIdReturns(Arrangement.GROUP_ID.value)
-            .withGetExternalSenderKeySuccessful()
+            .withExternalSender(Arrangement.EXTERNAL_SENDER_KEY.value)
             .withKeyForCipherSuite()
-            .withGetDefaultCipherSuiteSuccessful()
+            .withGetDefaultCipherSuite(CIPHER_SUITE)
             .withUpdateKeyingMaterialThrowing(Arrangement.MLS_STALE_MESSAGE_ERROR, times = 1)
             .arrange()
 
@@ -1378,11 +1275,11 @@ class MLSConversationRepositoryTest {
     @Test
     fun givenUnexpectedError_whenEstablishMLSSubConversationGroup_thenShouldAbort() = runTest {
         val (arrangement, mlsConversationRepository) = Arrangement()
-            .withCommitPendingProposalsReturningNothing()
+            .withCommitPendingProposalsSuccessful()
             .withClaimKeyPackagesSuccessful(emptyList())
-            .withGetDefaultCipherSuiteSuccessful()
+            .withGetDefaultCipherSuite(CIPHER_SUITE)
             .withGetMLSGroupIdByConversationIdReturns(Arrangement.GROUP_ID.value)
-            .withGetExternalSenderKeySuccessful()
+            .withExternalSender(Arrangement.EXTERNAL_SENDER_KEY.value)
             .withKeyForCipherSuite()
             .withUpdateKeyingMaterialSuccessful()
             .withUpdateKeyingMaterialThrowing(Arrangement.INVALID_REQUEST_ERROR, times = 1)
@@ -1435,13 +1332,10 @@ class MLSConversationRepositoryTest {
         val mlsPublicKeysRepository: MLSPublicKeysRepository = mock(mode = MockMode.autoUnit)
         val conversationDAO: ConversationDAO = mock(mode = MockMode.autoUnit)
         val clientApi: ClientApi = mock(mode = MockMode.autoUnit)
-        val credential: CryptoCredential = mock(mode = MockMode.autoUnit)
         val previousCredentialRef: CryptoCredentialRef = mock(mode = MockMode.autoUnit)
         val newCredentialRef: CryptoCredentialRef = mock(mode = MockMode.autoUnit)
         val keyPackageLimitsProvider: KeyPackageLimitsProvider = mock(mode = MockMode.autoUnit)
-        val epochChangesObserver: EpochChangesObserver = mock(mode = MockMode.autoUnit)
         val mlsClient: MLSClient = mock(mode = MockMode.autoUnit)
-        val epochsFlow = MutableSharedFlow<GroupID>()
 
         suspend fun arrange() = this to MLSConversationDataSource(
             TestUser.SELF.id,
@@ -1493,20 +1387,8 @@ class MLSConversationRepositoryTest {
             } returns Either.Right(CRYPTO_MLS_PUBLIC_KEY)
         }
 
-        fun withGetDefaultCipherSuiteSuccessful() = apply {
-            every {
-                mlsContext.getDefaultCipherSuite()
-            } returns CIPHER_SUITE.toCrypto()
-        }
-
         fun withExternalSender(key: ByteArray) = apply {
             everySuspend { mlsContext.getExternalSenders(any()) } returns ExternalSenderKey(key)
-        }
-
-        fun withGetExternalSenderKeySuccessful() = apply {
-            everySuspend {
-                mlsContext.getExternalSenders(any())
-            } returns EXTERNAL_SENDER_KEY
         }
 
         fun withGenerateKeyPackageSuccessful(keyPackages: List<ByteArray>) = apply {
@@ -1538,10 +1420,6 @@ class MLSConversationRepositoryTest {
 
         fun withSetConversationCredentialSuccessful() = apply {
             everySuspend { mlsContext.setConversationCredential(any(), any()) } returns Unit
-        }
-
-        fun withSetConversationCredentialThrowing(exception: Exception) = apply {
-            everySuspend { mlsContext.setConversationCredential(any(), any()) } throws exception
         }
 
         fun withRemoveKeyPackagesSuccessful() = apply {
@@ -1594,7 +1472,6 @@ class MLSConversationRepositoryTest {
             } returns epoch
         }
 
-
         fun withJoinByExternalCommitSuccessful(groupId: String = MLS_GROUP_ID) = apply {
             everySuspend {
                 mlsContext.joinByExternalCommit(any())
@@ -1636,14 +1513,6 @@ class MLSConversationRepositoryTest {
                 }
         }
 
-        fun withCommitPendingProposalsReturningNothing(times: Int = Int.MAX_VALUE) = apply {
-            withCommitPendingProposalsSuccessful()
-            var invocationCounter = 0
-            everySuspend {
-                mlsContext.commitPendingProposals(matches { invocationCounter += 1; invocationCounter <= times })
-            } returns Unit
-        }
-
         fun withUpdateKeyingMaterialSuccessful() = apply {
             everySuspend {
                 mlsContext.updateKeyingMaterial(any())
@@ -1661,10 +1530,6 @@ class MLSConversationRepositoryTest {
                         Unit
                     }
                 }
-        }
-
-        fun withDecryptMLSMessageSuccessful(decryptedMessage: com.wire.kalium.cryptography.DecryptedMessageBundle) = apply {
-            withDecryptMLSMessageReturning(MLSDecryptResult.Success(listOf(decryptedMessage)))
         }
 
         fun withDecryptMLSMessageReturning(result: MLSDecryptResult) = apply {
@@ -1697,7 +1562,6 @@ class MLSConversationRepositoryTest {
                 clientApi.listClientsOfUsers(any())
             } returns NetworkResponse.Success(value = CLIENTS_OF_USERS_RESPONSE, headers = mapOf(), httpCode = 200)
         }
-
 
         fun withGetMLSGroupIdByUserIdReturns(result: String?) = apply {
             everySuspend {
@@ -1747,11 +1611,9 @@ class MLSConversationRepositoryTest {
         companion object {
             val CIPHER_SUITE = CipherSuite.MLS_128_DHKEMP256_AES128GCM_SHA256_P256
             val TEST_FAILURE = Either.Left(CoreFailure.Unknown(Throwable("an error")))
-            const val EPOCH = 5UL
             const val RAW_GROUP_ID = "groupId"
             val GROUP_ID = GroupID(RAW_GROUP_ID)
             const val MLS_GROUP_ID = RAW_GROUP_ID
-            val TIME = Instant.DISTANT_PAST
             val TEST_CAUSE = Throwable("TEST! This is just a stub for a Cause")
             val INVALID_REQUEST_ERROR = CommonizedMLSException(MLSFailure.Generic(TEST_CAUSE), TEST_CAUSE)
             val MLS_STALE_MESSAGE_ERROR = CommonizedMLSException(
@@ -1783,15 +1645,9 @@ class MLSConversationRepositoryTest {
                 Base64.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).encode("keyPackageRef".encodeToByteArray()),
                 "user1"
             )
-            val WELCOME = "welcome".encodeToByteArray()
             val EXTERNAL_SENDER_KEY = ExternalSenderKey("externalSenderKey".encodeToByteArray())
             val COMMIT = "commit".encodeToByteArray()
             val PUBLIC_GROUP_STATE = "public_group_state".encodeToByteArray()
-            val PUBLIC_GROUP_STATE_BUNDLE = GroupInfoBundle(
-                GroupInfoEncryptionType.PLAINTEXT,
-                RatchetTreeType.FULL,
-                PUBLIC_GROUP_STATE
-            )
             val CRYPTO_CLIENT_ID = CryptoQualifiedClientId("clientId", MockConversation.USER_1.toCrypto())
             val WIRE_IDENTITY =
                 WireIdentity(
@@ -1815,23 +1671,6 @@ class MLSConversationRepositoryTest {
                 )
             val E2EI_CONVERSATION_CLIENT_INFO_ENTITY =
                 E2EIConversationClientInfoEntity(UserIDEntity(Uuid.random().toString(), "domain.com"), "clientId", "groupId")
-            val DECRYPTED_MESSAGE_BUNDLE = com.wire.kalium.cryptography.DecryptedMessageBundle.Commit(
-                isActive = true,
-                identity = null
-            )
-            val MEMBER_LEAVE_EVENT = EventContentDTO.Conversation.MemberLeaveDTO(
-                MockConversation.NETWORK_ID,
-                MockConversation.NETWORK_USER_ID1,
-                Instant.UNIX_FIRST_DATE,
-                ConversationMemberRemovedDTO(emptyList(), MemberLeaveReasonDTO.LEFT),
-                MockConversation.NETWORK_USER_ID1.value
-            )
-            val WELCOME_EVENT = Event.Conversation.MLSWelcome(
-                "eventId",
-                MockConversation.ID,
-                TestUser.USER_ID,
-                Base64.encode(WELCOME),
-            )
             private val SIMPLE_CLIENT_RESPONSE = SimpleClientResponse("an ID", DeviceTypeDTO.Desktop)
 
             val CLIENTS_OF_USERS_RESPONSE = mapOf(TestUser.NETWORK_ID to listOf(SIMPLE_CLIENT_RESPONSE))
@@ -1894,36 +1733,6 @@ class MLSConversationRepositoryTest {
 
         result.shouldFail {
             assertIs<StorageFailure.Generic>(it)
-        }
-    }
-
-    @Test
-    fun givenDifferentGroupStates_whenUpdateGroupIdAndState_thenShouldUpdateCorrectly() = runTest {
-        val conversationId = MockConversation.ID
-        val newGroupId = GroupID("new_group_id")
-        val states = listOf(
-            ConversationEntity.GroupState.PENDING_CREATION,
-            ConversationEntity.GroupState.PENDING_JOIN,
-            ConversationEntity.GroupState.PENDING_WELCOME_MESSAGE,
-            ConversationEntity.GroupState.ESTABLISHED
-        )
-
-        states.forEach { state ->
-            val (arrangement, mlsConversationRepository) = Arrangement()
-                .withUpdateMLSGroupIdAndStateSuccessful()
-                .arrange()
-
-            val result = mlsConversationRepository.updateGroupIdAndState(conversationId, newGroupId, 0L, state)
-
-            result.shouldSucceed()
-            verifySuspend(VerifyMode.exactly(1)) {
-                arrangement.conversationDAO.updateMLSGroupIdAndState(
-                    conversationId.toDao(),
-                    newGroupId.toCrypto(),
-                    0L,
-                    state
-                )
-            }
         }
     }
 

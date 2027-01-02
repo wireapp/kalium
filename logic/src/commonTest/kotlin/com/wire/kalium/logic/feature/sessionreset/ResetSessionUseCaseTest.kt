@@ -20,7 +20,6 @@ package com.wire.kalium.logic.feature.sessionreset
 
 import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.common.functional.Either
-import com.wire.kalium.cryptography.CryptoUserID
 import com.wire.kalium.logic.data.id.IdMapper
 import com.wire.kalium.logic.data.message.MessageRepository
 import com.wire.kalium.logic.feature.message.SessionResetSender
@@ -100,7 +99,6 @@ class ResetSessionUseCaseTest {
     }
 
     companion object {
-        val CRYPTO_USER_ID = CryptoUserID("client-id", "domain")
         val failure = CoreFailure.Unknown(null)
     }
 

@@ -15,23 +15,15 @@
  * You should have received a copy of the GNU General Public License
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
-@file:OptIn(ExperimentalUuidApi::class)
 
 package com.wire.kalium.logic.data
 
 import com.wire.kalium.logic.data.id.QualifiedID
 import com.wire.kalium.persistence.dao.QualifiedIDEntity
-import kotlin.uuid.ExperimentalUuidApi
-
-fun QualifiedID.Companion.fake(base: Int) = QualifiedID(
-    value = "fakeId[$base]",
-    domain = "domain[$base]",
-)
 
 fun QualifiedIDEntity.Companion.fake(base: Int) = QualifiedIDEntity(
     value = "fakeId[$base]",
     domain = "domain[$base]",
 )
 
-fun QualifiedID.toEntity() = QualifiedIDEntity(value, domain)
 fun QualifiedIDEntity.toModel() = QualifiedID(value, domain)

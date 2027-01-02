@@ -54,7 +54,8 @@ class KeyPackageManagerTests {
         runTest(TestKaliumDispatcher.default) {
 
             val (arrangement, _) = Arrangement()
-                .withIsMLSSupported(false)
+                .withIsMLSSupported(true)
+                .withHasRegisteredMLSClient(true)
                 .withLastKeyPackageCountCheck(false)
                 .withKeyPackageCountFailed()
                 .arrange()
@@ -106,7 +107,6 @@ class KeyPackageManagerTests {
                 .withHasRegisteredMLSClient(true)
                 .withLastKeyPackageCountCheck(true)
                 .withRefillKeyPackagesUseCaseSuccessful()
-                .withKeyPackageCountFailed()
                 .withUpdateLastKeyPackageCountCheckSuccessful()
                 .arrange()
 

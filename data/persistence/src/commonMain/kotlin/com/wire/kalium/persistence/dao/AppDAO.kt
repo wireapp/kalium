@@ -20,14 +20,12 @@ package com.wire.kalium.persistence.dao
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import app.cash.sqldelight.coroutines.asFlow
 import app.cash.sqldelight.coroutines.mapToOneOrNull
-import com.wire.kalium.persistence.App
 import com.wire.kalium.persistence.AppsQueries
 import com.wire.kalium.persistence.db.ReadDispatcher
 import com.wire.kalium.persistence.db.WriteDispatcher
 import com.wire.kalium.persistence.util.mapToList
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 
 data class AppEntity(
@@ -58,17 +56,6 @@ private fun mapToAppEntity(
     previewAssetId = previewAssetId,
     completeAssetId = completeAssetId
 )
-
-private fun mapAppToAppEntity(app: App): AppEntity =
-    mapToAppEntity(
-        id = app.id,
-        name = app.name,
-        description = app.description,
-        category = app.category,
-        teamId = app.team_id,
-        previewAssetId = app.preview_asset_id,
-        completeAssetId = app.complete_asset_id
-    )
 
 interface AppDAO {
     suspend fun insert(appEntity: AppEntity)
@@ -123,17 +110,8 @@ internal class AppDAOImpl(
     }
 
     /**
-     *  Returns the userId only if the given user is a member of the conversation.
-     *
-     *  NOTE:
-     *  This may look redundant since it returns the same userId that is passed in.
-     *  However, this follows the existing patter used for legacy bots/services,
-     *  where a serviceId is resolved to a userId via Member table.
-     *
-     *  We keep this behavior for consistency while old bots/services and new Apps coexist.
-     *  Effectively, this acts as a member check + userId passthrough.
-     *
-     *  Can be refactored to a boolean check (isMember) in the future once old bots/services dependencies are removed.
+     * Returns [appId] only if the app is a member of the conversation.
+     * It is an id and not a Boolean to match the lookup of legacy bots/services, which resolves a serviceId to a userId.
      */
     override fun observeIsAppMember(
         appId: QualifiedIDEntity,
@@ -145,16 +123,14 @@ internal class AppDAOImpl(
             .flowOn(readDispatcher.value)
 
     override fun observeAllApps(): Flow<List<AppEntity>> =
-        appsQueries.getAll()
+        appsQueries.getAll(::mapToAppEntity)
             .asFlow()
             .mapToList()
-            .map { it.map(::mapAppToAppEntity) }
             .flowOn(readDispatcher.value)
 
     override fun searchAppsByName(query: String): Flow<List<AppEntity>> =
-        appsQueries.searchByName(query)
+        appsQueries.searchByName(query, ::mapToAppEntity)
             .asFlow()
             .mapToList()
-            .map { it.map(::mapAppToAppEntity) }
             .flowOn(readDispatcher.value)
 }

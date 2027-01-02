@@ -28,7 +28,6 @@ import app.cash.turbine.test
 import com.wire.kalium.logic.test_util.TestKaliumDispatcher
 import com.wire.kalium.network.CurrentNetwork
 import com.wire.kalium.network.NetworkState
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.runner.RunWith
@@ -41,7 +40,6 @@ import org.robolectric.shadows.ShadowNetworkInfo
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-@OptIn(ExperimentalCoroutinesApi::class)
 @Suppress("MaxLineLength")
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [Build.VERSION_CODES.TIRAMISU])

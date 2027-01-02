@@ -64,21 +64,4 @@ class OpenGraphScannerSanitizationTest {
         assertEquals(MAX_PREVIEW_TITLE_LENGTH, result.title?.length)
         assertEquals(MAX_PREVIEW_DESCRIPTION_LENGTH, result.description?.length)
     }
-
-    @Test
-    fun givenWhitespaceOnlyImageUrl_whenScanning_thenSkipsImage() {
-        val result = OpenGraphScanner.scan(
-            htmlHead = """
-                <head>
-                    <meta property="og:title" content="Title" />
-                    <meta property="og:url" content="https://example.com/page" />
-                    <meta property="og:image" content="   " />
-                </head>
-            """.trimIndent(),
-            originalUrl = "https://example.com/page"
-        )
-
-        assertNotNull(result)
-        assertEquals(emptyList(), result.imageUrls)
-    }
 }

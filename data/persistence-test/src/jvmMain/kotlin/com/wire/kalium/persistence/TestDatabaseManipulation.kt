@@ -28,7 +28,6 @@ import com.wire.kalium.persistence.db.globalDatabaseProvider
 import com.wire.kalium.persistence.db.inMemoryDatabase
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestDispatcher
-import java.nio.file.Files
 
 internal actual fun createTestDatabase(userId: UserIDEntity, dispatcher: TestDispatcher): UserDatabaseBuilder {
     return inMemoryDatabase(userId, dispatcher)
@@ -47,9 +46,5 @@ internal actual fun createTestGlobalDatabase(): GlobalDatabaseBuilder {
 }
 
 internal actual fun deleteTestGlobalDatabase() {
-    getGlobalDatabaseFile().delete()
+    // The global test database is in memory, so there is no file to delete.
 }
-
-private fun getGlobalDatabaseFile() = getTempDatabaseFile("TEST_GLOBAL_DATABASE.db")
-
-private fun getTempDatabaseFile(fileName: String) = Files.createTempDirectory("test-storage").toFile().resolve(fileName)

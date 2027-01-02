@@ -24,9 +24,7 @@ import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.feature.call.CallManager
 import com.wire.kalium.logic.test_util.TestKaliumDispatcher
 import dev.mokkery.MockMode
-import dev.mokkery.answering.returns
 import dev.mokkery.verify.VerifyMode
-import dev.mokkery.everySuspend
 import dev.mokkery.verifySuspend
 import dev.mokkery.mock
 import kotlinx.coroutines.test.runTest
@@ -49,14 +47,6 @@ class RejectCallUseCaseTest {
     @Test
     fun givenCallingParams_whenRunningUseCase_thenInvokeRejectCallOnce() = runTest(TestKaliumDispatcher.main) {
         val conversationId = ConversationId("someone", "wire.com")
-
-        everySuspend {
-            callManager.rejectCall(conversationId)
-        } returns (Unit)
-
-        everySuspend {
-            callRepository.updateCallStatusById(conversationId, CallStatus.REJECTED)
-        } returns (Unit)
 
         rejectCallUseCase.invoke(conversationId)
 

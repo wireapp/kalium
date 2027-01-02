@@ -98,7 +98,6 @@ private class RetainedKeychainAttributes(
     )
 }
 
-@OptIn(ExperimentalForeignApi::class)
 internal val KeychainAccessibility.secAttrValue: CFStringRef?
     get() = when (this) {
         KeychainAccessibility.WhenUnlocked -> kSecAttrAccessibleWhenUnlocked

@@ -61,10 +61,6 @@ class AnswerCallUseCaseTest {
             observeOngoingAndIncomingCalls()
         } returns (flowOf(listOf(call.copy(isCameraOn = true))))
 
-        everySuspend {
-            callManager.answerCall(conversationId, configs.forceConstantBitrateCalls, any())
-        } returns (Unit)
-
         val answerCallWithCBR = AnswerCallUseCaseImpl(
             observeOngoingAndIncomingCalls = observeOngoingAndIncomingCalls,
             muteCall = muteCall,

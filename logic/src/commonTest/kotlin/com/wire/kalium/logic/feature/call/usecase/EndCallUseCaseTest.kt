@@ -30,7 +30,6 @@ import com.wire.kalium.logic.feature.user.ShouldAskCallFeedbackUseCaseResult
 import com.wire.kalium.logic.test_util.TestKaliumDispatcher
 import dev.mokkery.MockMode
 import dev.mokkery.answering.returns
-import dev.mokkery.every
 import dev.mokkery.everySuspend
 import dev.mokkery.matcher.any
 import dev.mokkery.mock
@@ -49,9 +48,7 @@ class EndCallUseCaseTest {
     fun givenAnEstablishedCall_whenEndCallIsInvoked_thenUpdateStatusAndInvokeEndCallOnce() = runTest(TestKaliumDispatcher.main) {
 
         val (arrangement, endCall) = Arrangement().arrange {
-            withEndCall()
             withCallsFlow(flowOf(listOf(call)))
-            withUpdateIsCameraOnById()
         }
 
         endCall.invoke(conversationId)
@@ -82,9 +79,7 @@ class EndCallUseCaseTest {
             conversationType = Conversation.Type.Group.Regular
         )
         val (arrangement, endCall) = Arrangement().arrange {
-            withEndCall()
             withCallsFlow(flowOf(listOf(stillOngoingCall)))
-            withUpdateIsCameraOnById()
         }
 
         endCall.invoke(conversationId)
@@ -115,9 +110,7 @@ class EndCallUseCaseTest {
             conversationType = Conversation.Type.Group.Regular
         )
         val (arrangement, endCall) = Arrangement().arrange {
-            withEndCall()
             withCallsFlow(flowOf(listOf(stillOngoingCall)))
-            withUpdateIsCameraOnById()
         }
 
         endCall.invoke(conversationId)
@@ -148,9 +141,7 @@ class EndCallUseCaseTest {
             conversationType = Conversation.Type.Group.Regular
         )
         val (arrangement, endCall) = Arrangement().arrange {
-            withEndCall()
             withCallsFlow(flowOf(listOf(stillOngoingCall)))
-            withUpdateIsCameraOnById()
         }
 
         endCall.invoke(conversationId)
@@ -180,9 +171,7 @@ class EndCallUseCaseTest {
             status = CallStatus.CLOSED
         )
         val (arrangement, endCall) = Arrangement().arrange {
-            withEndCall()
             withCallsFlow(flowOf(listOf(closedCall)))
-            withUpdateIsCameraOnById()
         }
 
         endCall.invoke(conversationId)
@@ -215,7 +204,6 @@ class EndCallUseCaseTest {
         fun arrange(block: suspend Arrangement.() -> Unit): Pair<Arrangement, EndCallUseCase> {
             runBlocking {
                 withShouldAskCallFeedback()
-                withOnCallEndedAskForFeedback()
             }
             runBlocking { block() }
             return this to EndCallUseCaseImpl(
@@ -227,26 +215,14 @@ class EndCallUseCaseTest {
             )
         }
 
-        suspend fun withEndCall() {
-            everySuspend { callManager.endCall(any()) } returns (Unit)
-        }
-
         suspend fun withCallsFlow(flow: Flow<List<Call>>) {
             everySuspend { callRepository.callsFlow() } returns (flow)
-        }
-
-        fun withUpdateIsCameraOnById() {
-            every { callRepository.updateIsCameraOnById(any(), any()) } returns (Unit)
         }
 
         suspend fun withShouldAskCallFeedback(
             result: ShouldAskCallFeedbackUseCaseResult = ShouldAskCallFeedbackUseCaseResult.ShouldAskCallFeedback(100)
         ) {
             everySuspend { shouldAskCallFeedback.invoke(any(), any()) } returns (result)
-        }
-
-        suspend fun withOnCallEndedAskForFeedback() {
-            everySuspend { endCallResultListener.onCallEndedAskForFeedback(any()) } returns (Unit)
         }
     }
 

@@ -31,20 +31,8 @@ import dev.mokkery.verify.VerifyMode
 import dev.mokkery.verifySuspend
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
-import kotlin.test.assertEquals
 
 class PersistWebSocketStatusUseCaseTest {
-
-    @Test
-    fun givenATrueValue_persistWebSocketInvoked() = runTest {
-        val expectedValue = Unit
-        val (_, persistPersistentWebSocketConnectionStatusUseCase) = Arrangement()
-            .withSuccessfulResponse()
-            .arrange()
-
-        val actual = persistPersistentWebSocketConnectionStatusUseCase(true)
-        assertEquals(expectedValue, actual)
-    }
 
     @Test
     fun givenStorageFailure_thenDataNotFoundReturned() = runTest {
@@ -58,7 +46,7 @@ class PersistWebSocketStatusUseCaseTest {
         persistPersistentWebSocketConnectionStatusUseCase(true)
 
         verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.sessionRepository.updatePersistentWebSocketStatus(any(), any())
+            arrangement.sessionRepository.updatePersistentWebSocketStatus(UserId("test", "domain"), true)
         }
     }
 
@@ -68,14 +56,6 @@ class PersistWebSocketStatusUseCaseTest {
 
         val persistPersistentWebSocketConnectionStatusUseCaseImpl =
             PersistPersistentWebSocketConnectionStatusUseCaseImpl(UserId("test", "domain"), sessionRepository)
-
-        suspend fun withSuccessfulResponse(): Arrangement {
-            everySuspend {
-                sessionRepository.updatePersistentWebSocketStatus(any(), any())
-            } returns Either.Right(Unit)
-
-            return this
-        }
 
         suspend fun withPersistWebSocketErrorResponse(storageFailure: StorageFailure): Arrangement {
             everySuspend {

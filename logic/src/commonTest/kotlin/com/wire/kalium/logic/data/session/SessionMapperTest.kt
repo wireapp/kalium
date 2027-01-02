@@ -18,13 +18,11 @@
 
 package com.wire.kalium.logic.data.session
 
-import com.wire.kalium.logic.data.user.SsoId
 import com.wire.kalium.logic.data.user.UserId
 import com.wire.kalium.logic.data.auth.AccountTokens
 import com.wire.kalium.network.api.model.SessionDTO
 import com.wire.kalium.persistence.client.AuthTokenEntity
 import com.wire.kalium.persistence.dao.UserIDEntity
-import com.wire.kalium.persistence.model.SsoIdEntity
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -85,8 +83,5 @@ class SessionMapperTest {
             refreshToken = "refresh_token",
             cookieLabel = "cookie_label"
         )
-
-        val TEST_SSO_ID = SsoId("scim_external", "subject", null)
-        val TEST_SSO_ID_ENTITY = SsoIdEntity("scim_external", "subject", null)
     }
 }

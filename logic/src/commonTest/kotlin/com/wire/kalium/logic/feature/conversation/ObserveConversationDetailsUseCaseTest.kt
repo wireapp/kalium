@@ -31,8 +31,6 @@ import dev.mokkery.answering.returns
 import dev.mokkery.everySuspend
 import dev.mokkery.matcher.any
 import dev.mokkery.mock
-import dev.mokkery.verify.VerifyMode
-import dev.mokkery.verifySuspend
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.consumeAsFlow
 import kotlinx.coroutines.flow.flowOf
@@ -57,22 +55,6 @@ class ObserveConversationDetailsUseCaseTest {
     }
 
     @Test
-    fun givenAConversationId_whenObservingConversationUseCase_thenTheConversationRepositoryShouldBeCalledWithTheCorrectID() =
-        runTest(TestKaliumDispatcher.main) {
-            val conversationId = MockConversation.ID
-
-            everySuspend {
-                conversationRepository.observeConversationDetailsById(any())
-            } returns flowOf()
-
-            observeConversationsUseCase(conversationId)
-
-            verifySuspend(VerifyMode.exactly(1)) {
-                conversationRepository.observeConversationDetailsById(conversationId)
-            }
-        }
-
-    @Test
     fun givenTheConversationIsUpdated_whenObservingConversationUseCase_thenThisUpdateIsPropagatedInTheFlow() =
         runTest(TestKaliumDispatcher.main) {
             val conversation = MockConversation.group(teamId = TestTeam.TEAM_ID)
@@ -95,7 +77,7 @@ class ObserveConversationDetailsUseCaseTest {
             val conversationDetailsUpdates = Channel<Either<StorageFailure, ConversationDetails>>(Channel.UNLIMITED)
 
             everySuspend {
-                conversationRepository.observeConversationDetailsById(any())
+                conversationRepository.observeConversationDetailsById(MockConversation.ID)
             } returns conversationDetailsUpdates.consumeAsFlow()
 
             observeConversationsUseCase(MockConversation.ID).test {

@@ -27,11 +27,8 @@ import com.wire.kalium.logic.data.id.QualifiedIdMapper
 import com.wire.kalium.logic.framework.TestUser
 import com.wire.kalium.network.tools.KtxSerializer
 import dev.mokkery.MockMode
-import dev.mokkery.answering.returns
 import dev.mokkery.verify.VerifyMode
-import dev.mokkery.matcher.any
 import dev.mokkery.verifySuspend
-import dev.mokkery.every
 import dev.mokkery.mock
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
@@ -83,12 +80,6 @@ class OnActiveSpeakersTest {
         val callRepository = mock<CallRepository>(mode = MockMode.autoUnit)
 
         val qualifiedIdMapper = QualifiedIdMapper(TestUser.SELF.id)
-
-        init {
-            every {
-                callRepository.updateParticipantsActiveSpeaker(any(), any())
-            } returns (Unit)
-        }
 
         fun arrange() = this to OnActiveSpeakers(callRepository, qualifiedIdMapper, KtxSerializer.json)
     }

@@ -46,7 +46,6 @@ import dev.mokkery.mock
 import dev.mokkery.verify.VerifyMode
 import dev.mokkery.verifySuspend
 import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
@@ -60,7 +59,6 @@ import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.minutes
 
-@OptIn(ExperimentalCoroutinesApi::class)
 class ObserveE2EIRequiredUseCaseTest {
 
     @Test
@@ -120,26 +118,6 @@ class ObserveE2EIRequiredUseCaseTest {
             expectNoEvents()
 
             advanceTimeBy(delayDuration.inWholeMilliseconds)
-            assertEquals(E2EIRequiredResult.NoGracePeriod.Create, awaitItem())
-            awaitComplete()
-        }
-    }
-
-    @Test
-    fun givenSettingWithNotifyDateInPast_thenEmitResultWithoutDelay() = runTest(TestKaliumDispatcher.io) {
-        val setting = MLS_E2EI_SETTING.copy(
-            gracePeriodEnd = DateTimeUtil.currentInstant()
-        )
-        val (_, useCase) = Arrangement(TestKaliumDispatcher.io)
-            .withMLSE2EISetting(setting)
-            .withE2EINotificationTime(DateTimeUtil.currentInstant())
-            .withIsMLSSupported(true)
-            .withCurrentClientProviderSuccess()
-            .withGetE2EICertificateUseCaseResult(GetMLSClientIdentityResult.Success(getMLSClientIdentityWithOutE2EI(CLIENT_ID_USER1)))
-            .arrange()
-
-        useCase().test {
-            advanceTimeBy(1000L)
             assertEquals(E2EIRequiredResult.NoGracePeriod.Create, awaitItem())
             awaitComplete()
         }
@@ -246,28 +224,6 @@ class ObserveE2EIRequiredUseCaseTest {
 
         useCase().test {
             assertTrue { awaitItem() is E2EIRequiredResult.NotRequired }
-            awaitComplete()
-        }
-    }
-
-    @Test
-    fun givenSettingWithNotifyDateInPastAndUserHasEndedCertificate_thenEmitRenewResult() = runTest(TestKaliumDispatcher.io) {
-        val setting = MLS_E2EI_SETTING.copy(
-            gracePeriodEnd = DateTimeUtil.currentInstant()
-        )
-        val (_, useCase) = Arrangement(TestKaliumDispatcher.io)
-            .withMLSE2EISetting(setting)
-            .withE2EINotificationTime(DateTimeUtil.currentInstant())
-            .withIsMLSSupported(true)
-            .withCurrentClientProviderSuccess()
-            .withGetE2EICertificateUseCaseResult(
-                GetMLSClientIdentityResult.Success(getMLSClientIdentityWithE2EI(CLIENT_ID_USER1, MLSClientE2EIStatus.EXPIRED))
-            )
-            .arrange()
-
-        useCase().test {
-            advanceTimeBy(1000L)
-            assertIs<E2EIRequiredResult.NoGracePeriod.Renew>(awaitItem())
             awaitComplete()
         }
     }

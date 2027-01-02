@@ -26,7 +26,6 @@ import com.wire.kalium.logic.data.sync.SyncRetryStatus
 import com.wire.kalium.logic.sync.SyncRetryController
 import com.wire.kalium.logic.data.sync.SlowSyncStep
 import com.wire.kalium.logic.fakes.network.FakeNetworkStateObserver
-import com.wire.kalium.logic.test_util.TestKaliumDispatcher
 import com.wire.kalium.logic.util.ExponentialDurationHelper
 import com.wire.kalium.logic.util.flowThatFailsOnFirstTime
 import com.wire.kalium.network.NetworkState
@@ -46,7 +45,6 @@ import dev.mokkery.verifySuspend
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -69,12 +67,10 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Duration
-import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import com.wire.kalium.logic.sync.slow.migration.SyncMigrationStepsProvider
 
-@OptIn(ExperimentalCoroutinesApi::class)
 class SlowSyncManagerTest {
 
     @Test
@@ -181,22 +177,6 @@ class SlowSyncManagerTest {
     }
 
     @Test
-    fun givenItWasCompletedRecently_whenCriteriaAreMet_thenShouldNotUpdateLastCompletedDate() = runTest {
-        val initialTime = DateTimeUtil.currentInstant()
-
-        val (arrangement, slowSyncManager) = Arrangement().arrange {
-            withSatisfiedCriteria()
-            withLastSlowSyncPerformedAt(flowOf(initialTime))
-        }
-
-        advanceUntilIdle()
-
-        verifySuspend(VerifyMode.not) {
-            arrangement.slowSyncRepository.setLastSlowSyncCompletionInstant(any<Instant>())
-        }
-    }
-
-    @Test
     fun givenItWasCompletedRecentlyAndVersionIsOutdated_whenCriteriaAreMet_thenShouldUpdateSlowSyncVersion() =
         runTest {
             val (arrangement, slowSyncManager) = Arrangement().arrange {
@@ -213,23 +193,6 @@ class SlowSyncManagerTest {
             }
 
             verifySuspend(VerifyMode.exactly(1)) {
-                arrangement.slowSyncRepository.setSlowSyncVersion(any())
-            }
-        }
-
-    @Test
-    fun givenItWasCompletedRecentlyAndVersionIsUpToDate_whenCriteriaAreMet_thenShouldNotUpdateSlowSyncVersion() =
-        runTest {
-            val (arrangement, slowSyncManager) = Arrangement().arrange {
-                withSatisfiedCriteria()
-                withLastSlowSyncPerformedAt(flowOf(DateTimeUtil.currentInstant()))
-                withSlowSyncWorkerReturning(emptyFlow())
-                withLastSlowSyncPerformedOnANewVersion()
-            }
-
-            advanceUntilIdle()
-
-            verifySuspend(VerifyMode.not) {
                 arrangement.slowSyncRepository.setSlowSyncVersion(any())
             }
         }
@@ -282,33 +245,7 @@ class SlowSyncManagerTest {
     }
 
     @Test
-    fun givenItWasPerformedRecently_whenCriteriaAreMet_thenShouldNotStartSlowSync() = runTest {
-        val criteriaChannel = Channel<SyncCriteriaResolution>(Channel.UNLIMITED)
-        val stepSharedFlow = MutableSharedFlow<SlowSyncStep>(extraBufferCapacity = 1)
-        stepSharedFlow.emit(SlowSyncStep.CONVERSATIONS)
-        val (arrangement, slowSyncManager) = Arrangement().arrange {
-            withSatisfiedCriteria()
-            withSlowSyncWorkerReturning(stepSharedFlow)
-            withLastSlowSyncPerformedAt(flowOf(DateTimeUtil.currentInstant()))
-        }
-
-        criteriaChannel.send(SyncCriteriaResolution.Ready)
-        advanceUntilIdle()
-
-        // Never updated to Ongoing
-        verify(VerifyMode.not) {
-            arrangement.slowSyncRepository.updateSlowSyncStatus(ofType<SlowSyncStatus.Ongoing>())
-        }
-
-        // No collectors
-        assertEquals(0, stepSharedFlow.subscriptionCount.value)
-    }
-
-    @Test
     fun givenItWasPerformedRecently_whenLastPerformedIsCleared_thenShouldStartSlowSyncAgain() = runTest {
-        val criteriaChannel = Channel<SyncCriteriaResolution>(Channel.UNLIMITED)
-        criteriaChannel.send(SyncCriteriaResolution.Ready)
-
         val lastPerformedInstant = Channel<Instant?>(Channel.UNLIMITED)
         lastPerformedInstant.send(DateTimeUtil.currentInstant())
 
@@ -508,6 +445,8 @@ class SlowSyncManagerTest {
         verifySuspend(VerifyMode.exactly(0)) {
             arrangement.slowSyncWorker.slowSyncStepsFlow(any())
             arrangement.slowSyncRepository.setLastSlowSyncApiVersion(any())
+            arrangement.slowSyncRepository.setSlowSyncVersion(any())
+            arrangement.slowSyncRepository.setLastSlowSyncCompletionInstant(any())
         }
     }
 
@@ -703,11 +642,6 @@ class SlowSyncManagerTest {
             }
             withLastSlowSyncPerformedOnANewVersion()
             withLastSlowSyncApiVersion(5)
-            apply {
-                everySuspend {
-                    slowSyncRepository.setSlowSyncVersion(any())
-                } returns Unit
-            }
             block()
             this to slowSyncManager
         }

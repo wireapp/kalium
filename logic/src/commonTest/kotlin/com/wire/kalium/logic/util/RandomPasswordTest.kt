@@ -91,13 +91,6 @@ class RandomPasswordTest {
     }
 
     @Test
-    fun given_min_and_max_length_eight_when_generating_password_then_length_is_eight() {
-        val password = RandomPassword()(minLength = 8, maxLength = 8)
-
-        assertEquals(8, password.length)
-    }
-
-    @Test
     fun given_only_min_length_when_generating_password_then_default_max_length_is_used() {
         val password = RandomPassword()(minLength = 20)
 

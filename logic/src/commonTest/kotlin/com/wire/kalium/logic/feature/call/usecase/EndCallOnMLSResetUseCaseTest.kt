@@ -28,7 +28,6 @@ import com.wire.kalium.logic.framework.TestCall
 import dev.mokkery.MockMode
 import dev.mokkery.answering.calls
 import dev.mokkery.answering.returns
-import dev.mokkery.answering.throws
 import dev.mokkery.every
 import dev.mokkery.everySuspend
 import dev.mokkery.matcher.any
@@ -120,29 +119,13 @@ class EndCallOnMLSResetUseCaseTest {
 
         suspend fun arrange(
             calls: List<Call>,
-            endCallFailure: Exception? = null,
-            updateStatusFailure: Exception? = null,
         ): Pair<Arrangement, EndCallOnMLSResetUseCase> {
             activeCalls.value = calls
             every { callRepository.activeCallsFlow() } returns activeCalls
-            every { callRepository.updateIsCameraOnById(any(), any()) } returns Unit
-
-            if (updateStatusFailure == null) {
-                everySuspend {
-                    callRepository.updateCallStatusById(any(), any())
-                } calls {
-                    activeCalls.value = emptyList()
-                }
-            } else {
-                everySuspend {
-                    callRepository.updateCallStatusById(any(), any())
-                } throws updateStatusFailure
-            }
-
-            if (endCallFailure == null) {
-                everySuspend { callManager.endCall(any()) } returns Unit
-            } else {
-                everySuspend { callManager.endCall(any()) } throws endCallFailure
+            everySuspend {
+                callRepository.updateCallStatusById(any(), any())
+            } calls {
+                activeCalls.value = emptyList()
             }
 
             return this to EndCallOnMLSResetUseCaseImpl(

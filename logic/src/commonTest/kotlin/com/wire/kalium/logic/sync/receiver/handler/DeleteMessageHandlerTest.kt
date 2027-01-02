@@ -68,7 +68,6 @@ class DeleteMessageHandlerTest {
 
         val (arrangement, handler) = arrange {
             withGetMessageById(Either.Right(originalMessage))
-            withDeleteMessage()
         }
 
         handler(
@@ -139,7 +138,6 @@ class DeleteMessageHandlerTest {
             )
         val (arrangement, handler) = arrange {
             withGetMessageById(Either.Right(originalMessage))
-            withMarkAsDeleted()
         }
 
         handler(
@@ -181,7 +179,6 @@ class DeleteMessageHandlerTest {
             )
         val (arrangement, handler) = arrange {
             withGetMessageById(Either.Right(originalMessage))
-            withDeleteMessage()
         }
 
         handler(content = content, senderUserId = deleteMessageSenderID, conversationId = conversationId)
@@ -221,7 +218,6 @@ class DeleteMessageHandlerTest {
             )
         val (arrangement, handler) = arrange {
             withGetMessageById(Either.Right(originalMessage))
-            withDeleteMessage()
         }
 
         handler(content = content, senderUserId = deleteMessageSenderID, conversationId = conversationId)
@@ -259,7 +255,6 @@ class DeleteMessageHandlerTest {
         )
         val (arrangement, handler) = arrange {
             withGetMessageById(Either.Right(originalMessage))
-            withMarkAsDeleted()
             withDeleteAssetLocally(Either.Right(Unit))
         }
 
@@ -385,18 +380,6 @@ class DeleteMessageHandlerTest {
             everySuspend {
                 messageRepository.getMessageById(any(), any())
             } returns result
-        }
-
-        suspend fun withDeleteMessage() = apply {
-            everySuspend {
-                messageDAO.deleteMessage(any(), any())
-            } returns Unit
-        }
-
-        suspend fun withMarkAsDeleted() = apply {
-            everySuspend {
-                messageDAO.markMessageAsDeleted(any(), any())
-            } returns Unit
         }
 
         suspend fun withDeleteAssetLocally(result: Either<com.wire.kalium.common.error.CoreFailure, Unit>) = apply {

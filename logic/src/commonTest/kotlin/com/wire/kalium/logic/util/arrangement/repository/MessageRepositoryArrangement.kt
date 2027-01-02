@@ -17,22 +17,17 @@
  */
 package com.wire.kalium.logic.util.arrangement.repository
 
-import com.wire.kalium.common.error.CoreFailure
 import com.wire.kalium.common.error.StorageFailure
 import com.wire.kalium.common.functional.Either
 import com.wire.kalium.logic.data.id.ConversationId
 import com.wire.kalium.logic.data.message.Message
-import com.wire.kalium.logic.data.message.MessageContent
 import com.wire.kalium.logic.data.message.MessageRepository
 import com.wire.kalium.logic.data.message.SystemMessageInserter
-import com.wire.kalium.logic.data.notification.LocalNotification
-import dev.mokkery.matcher.any
 import dev.mokkery.everySuspend
 import dev.mokkery.matcher.matches
 import dev.mokkery.MockMode
 import dev.mokkery.answering.returns
 import dev.mokkery.mock
-import kotlin.time.Instant
 
 internal interface MessageRepositoryArrangement {
 
@@ -44,43 +39,6 @@ internal interface MessageRepositoryArrangement {
         messageID: (String) -> Boolean = { true },
         conversationId: (ConversationId) -> Boolean = { true }
     )
-
-    suspend fun withDeleteMessage(
-        result: Either<CoreFailure, Unit>,
-        messageID: (String) -> Boolean = { true },
-        conversationId: (ConversationId) -> Boolean = { true }
-    )
-
-    suspend fun withMarkAsDeleted(
-        result: Either<StorageFailure, Unit>,
-        messageID: (String) -> Boolean = { true },
-        conversationId: (ConversationId) -> Boolean = { true }
-    )
-
-    suspend fun withLocalNotifications(list: Either<CoreFailure, List<LocalNotification>>)
-
-    suspend fun withMoveMessagesToAnotherConversation(
-        result: Either<StorageFailure, Unit>,
-        originalConversation: (ConversationId) -> Boolean = { true },
-        targetConversation: (ConversationId) -> Boolean = { true }
-    )
-
-    suspend fun withEditCompositeMessage(
-        result: Either<StorageFailure, Unit>,
-        conversationId: (ConversationId) -> Boolean = { true },
-        content: (MessageContent.CompositeEdited) -> Boolean = { true },
-        messageId: (String) -> Boolean = { true },
-        date: (Instant) -> Boolean = { true }
-    ) {
-        everySuspend {
-            messageRepository.updateCompositeMessage(
-                matches { conversationId(it) },
-                matches { content(it) },
-                matches { messageId(it) },
-                matches { date(it) }
-            )
-        }.returns(result)
-    }
 }
 
 internal open class MessageRepositoryArrangementImpl : MessageRepositoryArrangement {
@@ -97,68 +55,6 @@ internal open class MessageRepositoryArrangementImpl : MessageRepositoryArrangem
             messageRepository.getMessageById(
                 matches { conversationId(it) },
                 matches { messageID(it) }
-            )
-        }.returns(result)
-    }
-
-    override suspend fun withDeleteMessage(
-        result: Either<CoreFailure, Unit>,
-        messageID: (String) -> Boolean,
-        conversationId: (ConversationId) -> Boolean
-    ) {
-        everySuspend {
-            messageRepository.deleteMessage(
-                matches { messageID(it) },
-                matches { conversationId(it) }
-            )
-        }.returns(result)
-    }
-
-    override suspend fun withMarkAsDeleted(
-        result: Either<StorageFailure, Unit>,
-        messageID: (String) -> Boolean,
-        conversationId: (ConversationId) -> Boolean
-    ) {
-        everySuspend {
-            messageRepository.markMessageAsDeleted(
-                matches { messageID(it) },
-                matches { conversationId(it) }
-            )
-        }.returns(result)
-    }
-
-    override suspend fun withLocalNotifications(list: Either<CoreFailure, List<LocalNotification>>) {
-        everySuspend {
-            messageRepository.getNotificationMessage(any())
-        }.returns(list)
-    }
-
-    override suspend fun withMoveMessagesToAnotherConversation(
-        result: Either<StorageFailure, Unit>,
-        originalConversation: (ConversationId) -> Boolean,
-        targetConversation: (ConversationId) -> Boolean
-    ) {
-        everySuspend {
-            messageRepository.moveMessagesToAnotherConversation(
-                matches { originalConversation(it) },
-                matches { targetConversation(it) }
-            )
-        }.returns(result)
-    }
-
-    override suspend fun withEditCompositeMessage(
-        result: Either<StorageFailure, Unit>,
-        conversationId: (ConversationId) -> Boolean,
-        content: (MessageContent.CompositeEdited) -> Boolean,
-        messageId: (String) -> Boolean,
-        date: (Instant) -> Boolean
-    ) {
-        everySuspend {
-            messageRepository.updateCompositeMessage(
-                matches { conversationId(it) },
-                matches { content(it) },
-                matches { messageId(it) },
-                matches { date(it) }
             )
         }.returns(result)
     }

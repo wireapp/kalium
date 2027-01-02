@@ -42,7 +42,7 @@ class AccountRepositoryTest {
     @Test
     fun givenANewDisplayName_whenUpdatingFails_thenShouldNotPersistLocallyTheName() = runTest {
         val (arrangement, userRepository) = Arrangement()
-            .withUpdateDisplayNameApiRequestResponse(TestNetworkResponseError.genericResponseError())
+            .withUpdateSelfResponse(TestNetworkResponseError.genericResponseError())
             .arrange()
 
         userRepository.updateSelfDisplayName("newDisplayName").shouldFail()
@@ -58,7 +58,7 @@ class AccountRepositoryTest {
     @Test
     fun givenANewDisplayName_whenUpdatingOk_thenShouldSucceedAndPersistTheNameLocally() = runTest {
         val (arrangement, userRepository) = Arrangement()
-            .withUpdateDisplayNameApiRequestResponse(NetworkResponse.Success(Unit, mapOf(), HttpStatusCode.OK.value))
+            .withUpdateSelfResponse(NetworkResponse.Success(Unit, mapOf(), HttpStatusCode.OK.value))
             .arrange()
 
         userRepository.updateSelfDisplayName("newDisplayName").shouldSucceed()
@@ -103,7 +103,6 @@ class AccountRepositoryTest {
     @Test
     fun givenRequestToDeleteAccount_thenCallTheCorrectAPi() = runTest {
         val (arrangement, userRepository) = Arrangement()
-            .withDeleteAccountRequest()
             .withDeleteAccountRequest(NetworkResponse.Success(Unit, mapOf(), 200))
             .arrange()
 
@@ -117,7 +116,6 @@ class AccountRepositoryTest {
     @Test
     fun givenError_whenCallTheDeleteAccountAPi_thenErrorIsPropagated() = runTest {
         val (arrangement, userRepository) = Arrangement()
-            .withDeleteAccountRequest()
             .withDeleteAccountRequest(NetworkResponse.Error(KaliumException.GenericError(IOException())))
             .arrange()
 
@@ -131,7 +129,7 @@ class AccountRepositoryTest {
     @Test
     fun givenANewAccent_whenUpdatingFails_thenShouldNotPersistLocallyTheAccent() = runTest {
         val (arrangement, userRepository) = Arrangement()
-            .withUpdateAccentApiRequestResponse(TestNetworkResponseError.genericResponseError())
+            .withUpdateSelfResponse(TestNetworkResponseError.genericResponseError())
             .arrange()
 
         userRepository.updateSelfAccentColor(5).shouldFail()
@@ -143,7 +141,7 @@ class AccountRepositoryTest {
     @Test
     fun givenANewAccent_whenUpdatingOk_thenShouldSucceedAndPersistTheAccentLocally() = runTest {
         val (arrangement, userRepository) = Arrangement()
-            .withUpdateAccentApiRequestResponse(NetworkResponse.Success(Unit, mapOf(), 200))
+            .withUpdateSelfResponse(NetworkResponse.Success(Unit, mapOf(), 200))
             .arrange()
 
         userRepository.updateSelfAccentColor(7).shouldSucceed()
@@ -167,7 +165,7 @@ class AccountRepositoryTest {
             )
         }
 
-        suspend fun withUpdateDisplayNameApiRequestResponse(response: NetworkResponse<Unit>) = apply {
+        suspend fun withUpdateSelfResponse(response: NetworkResponse<Unit>) = apply {
             everySuspend {
                 selfApi.updateSelf(any())
             }.returns(response)
@@ -183,10 +181,6 @@ class AccountRepositoryTest {
             everySuspend {
                 selfApi.deleteAccount(any())
             }.returns(result)
-        }
-
-        suspend fun withUpdateAccentApiRequestResponse(response: NetworkResponse<Unit>) = apply {
-            everySuspend { selfApi.updateSelf(any()) }.returns(response)
         }
 
         fun arrange() = this to accountRepo

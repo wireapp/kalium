@@ -20,6 +20,4 @@ package com.wire.kalium.mocks.mocks.domain
 object DomainMocks {
 
     const val domain = "domain.com"
-    const val federatedDomain = "federated.com"
-
 }

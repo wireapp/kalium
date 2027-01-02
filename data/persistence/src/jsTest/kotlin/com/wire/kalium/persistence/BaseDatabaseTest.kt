@@ -79,10 +79,6 @@ actual open class BaseDatabaseTest actual constructor() {
         return userId.toString()
     }
 
-    actual fun doesDatabaseExist(
-        userId: UserIDEntity
-    ): Boolean = true
-
     actual val encryptedDBSecret: UserDBSecret
         get() = UserDBSecret(ByteArray(0))
 

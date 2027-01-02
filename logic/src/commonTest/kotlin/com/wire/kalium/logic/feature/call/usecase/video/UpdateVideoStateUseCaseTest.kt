@@ -29,7 +29,6 @@ import dev.mokkery.MockMode
 import dev.mokkery.answering.returns
 import dev.mokkery.verify.VerifyMode
 import dev.mokkery.everySuspend
-import dev.mokkery.every
 import dev.mokkery.mock
 import dev.mokkery.verify
 import kotlinx.coroutines.flow.flowOf
@@ -46,7 +45,6 @@ class UpdateVideoStateUseCaseTest {
     @BeforeTest
     fun setup() {
         updateVideoStateUseCase = UpdateVideoStateUseCase(callRepository)
-        every { callRepository.updateIsCameraOnById(conversationId, isCameraOn) } returns (Unit)
     }
 
     @Test

@@ -23,6 +23,7 @@ import com.wire.kalium.common.functional.Either
 import com.wire.kalium.logic.data.call.CallRepository
 import com.wire.kalium.logic.data.conversation.UpdateConversationProtocolUseCase
 import com.wire.kalium.logic.data.message.SystemMessageInserter
+import com.wire.kalium.logic.framework.TestCall
 import com.wire.kalium.logic.framework.TestEvent
 import com.wire.kalium.logic.sync.receiver.conversation.ProtocolUpdateEventHandler
 import com.wire.kalium.logic.sync.receiver.conversation.ProtocolUpdateEventHandlerImpl
@@ -154,23 +155,6 @@ class ProtocolUpdateEventHandlerTest {
     }
 
     @Test
-    fun givenProtocolWasNotAlreadyUpdated_whenHandlerInvoked_thenSystemMessageIsInserted() = runTest {
-        val event = TestEvent.newConversationProtocolEvent()
-
-        val (arrangement, useCase) = arrange {
-            withUpdateProtocolUpdateReturns(Either.Right(true))
-            withInsertProtocolChangedSystemMessage()
-            withoutAnyEstablishedCall()
-        }
-
-        useCase.handle(arrangement.transactionContext, event).shouldSucceed()
-
-        verifySuspend(VerifyMode.exactly(1)) {
-            arrangement.updateConversationProtocol(any(), event.conversationId, event.protocol, true)
-        }
-    }
-
-    @Test
     fun givenProtocolWasAlreadyUpdated_whenHandlerInvoked_thenSystemMessageIsNotInserted() = runTest {
         val event = TestEvent.newConversationProtocolEvent()
 
@@ -217,7 +201,7 @@ class ProtocolUpdateEventHandlerTest {
         suspend fun withEstablishedCall() {
             everySuspend {
                 callRepository.establishedCallsFlow()
-            } returns flowOf(listOf(com.wire.kalium.logic.util.arrangement.repository.CallRepositoryArrangementImpl.call))
+            } returns flowOf(listOf(TestCall.oneOnOneEstablishedCall()))
         }
 
         suspend fun withoutAnyEstablishedCall() {

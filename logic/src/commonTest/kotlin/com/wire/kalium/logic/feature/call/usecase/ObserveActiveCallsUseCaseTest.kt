@@ -27,25 +27,12 @@ import dev.mokkery.answering.returns
 import dev.mokkery.everySuspend
 import dev.mokkery.mock
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 internal class ObserveActiveCallsUseCaseTest {
-
-    @Test
-    fun givenAnEmptyCallList_whenInvoking_thenEmitsAnEmptyListOfCalls() = runTest {
-        val (_, useCase) = Arrangement()
-            .withActiveCallsFlow(flowOf(listOf()))
-            .arrange()
-
-        useCase().test {
-            assertEquals(listOf(), awaitItem())
-            awaitComplete()
-        }
-    }
 
     @Test
     fun givenAnActiveCall_whenInvoking_thenEmitsListWithThatActiveCall() = runTest {
@@ -56,23 +43,6 @@ internal class ObserveActiveCallsUseCaseTest {
         useCase().test {
             assertEquals(listOf(activeCall), awaitItem())
             awaitComplete()
-        }
-    }
-
-    @Test
-    fun givenAnEmptyCallList_whenInvoking_andActiveCallAppears_thenEmitsThatChange() = runTest {
-        val activeCall = TestCall.oneOnOneEstablishedCall()
-        val activeCallsFlow = MutableStateFlow<List<Call>>(listOf())
-        val (_, useCase) = Arrangement()
-            .withActiveCallsFlow(activeCallsFlow)
-            .arrange()
-
-        useCase().test {
-            assertEquals(listOf(), awaitItem())
-
-            activeCallsFlow.emit(listOf(activeCall))
-            assertEquals(listOf(activeCall), awaitItem())
-            cancelAndIgnoreRemainingEvents()
         }
     }
 

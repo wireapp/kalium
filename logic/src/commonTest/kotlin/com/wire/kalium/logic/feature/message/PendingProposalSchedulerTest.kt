@@ -53,7 +53,6 @@ import kotlin.test.Test
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -66,7 +65,6 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.yield
 
-@OptIn(ExperimentalCoroutinesApi::class)
 class PendingProposalSchedulerTest {
 
     private fun TestScope.testDispatcher(): KaliumDispatcher =
@@ -76,7 +74,6 @@ class PendingProposalSchedulerTest {
     fun givenConversation_onScheduleCommit_thenProposalTimerIsScheduled() = runTest {
         val (arrangement, pendingProposalsScheduler) = Arrangement()
             .withSubconversationRepositoryDoesNotContainGroup()
-            .withScheduleProposalTimerSuccessful()
             .arrange(testDispatcher())
 
         pendingProposalsScheduler.scheduleCommit(Arrangement.PROPOSAL_TIMER.groupID, Arrangement.PROPOSAL_TIMER.timestamp)
@@ -90,7 +87,6 @@ class PendingProposalSchedulerTest {
     fun givenSubconversation_onScheduleCommit_thenProposalTimerIsPersisted() = runTest {
         val (arrangement, pendingProposalsScheduler) = Arrangement()
             .withSubconversationRepositoryContainsGroup(Arrangement.PROPOSAL_TIMER.groupID)
-            .withScheduleProposalTimerSuccessful()
             .arrange(testDispatcher())
 
         pendingProposalsScheduler.scheduleCommit(Arrangement.PROPOSAL_TIMER.groupID, Arrangement.PROPOSAL_TIMER.timestamp)
@@ -206,7 +202,6 @@ class PendingProposalSchedulerTest {
         val (arrangement, _) = Arrangement()
             .withScheduledProposalTimers(listOf(ProposalTimer(MockConversation.GROUP_ID, Arrangement.INSTANT_PAST)))
             .withCommitPendingProposalsFailing(MLSFailure.ConversationNotFound)
-            .withClearProposalTimerSuccessful()
             .arrange(testDispatcher())
 
         arrangement.incrementalSyncRepository.updateIncrementalSyncState(IncrementalSyncStatus.Live)
@@ -227,7 +222,6 @@ class PendingProposalSchedulerTest {
             val (arrangement, _) = Arrangement()
                 .withScheduledProposalTimers(listOf(ProposalTimer(MockConversation.GROUP_ID, Arrangement.INSTANT_PAST)))
                 .withCommitPendingProposalsFailing(NetworkFailure.ServerMiscommunication(TestNetworkException.noConversation))
-                .withClearProposalTimerSuccessful()
                 .arrange(testDispatcher())
 
             arrangement.incrementalSyncRepository.updateIncrementalSyncState(IncrementalSyncStatus.Live)
@@ -247,7 +241,6 @@ class PendingProposalSchedulerTest {
         val (arrangement, _) = Arrangement()
             .withScheduledProposalTimers(listOf(ProposalTimer(MockConversation.GROUP_ID, Arrangement.INSTANT_PAST)))
             .withCommitPendingProposalsFailing(MLSFailure.StaleProposal)
-            .withClearProposalTimerSuccessful()
             .arrange(testDispatcher())
 
         arrangement.incrementalSyncRepository.updateIncrementalSyncState(IncrementalSyncStatus.Live)
@@ -267,7 +260,6 @@ class PendingProposalSchedulerTest {
         val (arrangement, _) = Arrangement()
             .withScheduledProposalTimers(listOf(ProposalTimer(MockConversation.GROUP_ID, Arrangement.INSTANT_PAST)))
             .withCommitPendingProposalsFailing(CoreFailure.Unknown(null))
-            .withClearProposalTimerSuccessful()
             .arrange(testDispatcher())
 
         arrangement.incrementalSyncRepository.updateIncrementalSyncState(IncrementalSyncStatus.Live)
@@ -405,12 +397,6 @@ class PendingProposalSchedulerTest {
             } returns true
         }
 
-        suspend fun withScheduleProposalTimerSuccessful() = apply {
-            everySuspend {
-                mlsConversationRepository.setProposalTimer(any(), any())
-            } returns Unit
-        }
-
         suspend fun withCommitPendingProposalsSuccessful() = apply {
             everySuspend {
                 mlsConversationRepository.commitPendingProposals(any(), any())
@@ -435,12 +421,6 @@ class PendingProposalSchedulerTest {
 
         suspend fun withNativeConversationLookupFailing() = apply {
             everySuspend { mlsContext.conversationExists(any()) } throws IllegalStateException("Native lookup failed")
-        }
-
-        suspend fun withClearProposalTimerSuccessful() = apply {
-            everySuspend {
-                mlsConversationRepository.clearProposalTimer(any())
-            } returns Unit
         }
 
         suspend fun withScheduledProposalTimers(timers: List<ProposalTimer>) = apply {

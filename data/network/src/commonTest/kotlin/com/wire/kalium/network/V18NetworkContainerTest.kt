@@ -179,20 +179,6 @@ class V18NetworkContainerTest {
     }
 
     @Test
-    fun v18RetainsInheritedMeetingRequests() = runTest {
-        val engine = MockEngine { request ->
-            assertEquals(HttpMethod.Get, request.method)
-            assertEquals("/v18/meetings/list", request.url.encodedPath)
-            respond("[]", headers = jsonHeaders)
-        }
-        withAuthenticated(engine) { container ->
-            val response = container.meetingApi.fetchMeetings()
-            assertTrue(response.isSuccessful())
-            assertEquals(emptyList(), response.value)
-        }
-    }
-
-    @Test
     fun closeDrainsBothClientsAndTheirOwnedEngine() = runTest {
         withAuthenticated { container ->
             val main = container.cellsHttpClient

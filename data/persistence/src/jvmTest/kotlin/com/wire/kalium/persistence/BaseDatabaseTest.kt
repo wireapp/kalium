@@ -30,7 +30,6 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
-import java.io.File
 import java.nio.file.Files
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -64,10 +63,6 @@ actual open class BaseDatabaseTest actual constructor() {
 
     actual fun deleteDatabase(userId: UserIDEntity) {
         userId.databaseFile.delete()
-    }
-
-    actual fun doesDatabaseExist(userId: UserIDEntity): Boolean {
-        return databasePath(userId).let { File(it).exists() }
     }
 
     actual fun createDatabase(
