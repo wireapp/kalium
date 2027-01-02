@@ -669,7 +669,8 @@ internal class MLSConversationDataSource(
         logger.d("Establishing MLS group ${groupID.toLogString()}")
         return mutex.withLock {
             val cipherSuite = mlsContext.getDefaultCipherSuite().toModel()
-            val keys = publicKeys?.getRemovalKey(cipherSuite) ?: mlsPublicKeysRepository.getKeyForCipherSuite(cipherSuite)
+            val keys = publicKeys?.getRemovalKey(cipherSuite)
+                ?: mlsPublicKeysRepository.fetchKeys().flatMap { it.getRemovalKey(cipherSuite) }
 
             keys.flatMap { externalSenders ->
                 establishMLSGroup(

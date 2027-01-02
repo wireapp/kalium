@@ -1,4 +1,4 @@
-Each session now shares one MLS public key cache and one E2EI repository. The periodic refresh updates the keys that MLS operations use, and certificate refreshes and credential checks can no longer replace the PKI hooks while an enrollment acquires its credential.
+Each session now shares one MLS public key cache and one E2EI repository. The periodic refresh updates the cached keys, creating a group still fetches them again, and certificate refreshes and credential checks can no longer replace the PKI hooks while an enrollment acquires its credential.
 
   - ABI: unchanged.
   - Source: unchanged.
