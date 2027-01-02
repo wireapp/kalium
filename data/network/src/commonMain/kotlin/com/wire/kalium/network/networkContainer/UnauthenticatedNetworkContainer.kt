@@ -61,11 +61,9 @@ interface UnauthenticatedNetworkContainer {
             if (version !in SupportedApiVersions && version !in DevelopmentApiVersions) error("Unsupported version: $version")
 
             KaliumUserAgentProvider.setUserAgent(userAgent)
-            val engine = httpEngineConfig.newEngine(serverConfigDTO.links.apiProxy, proxyCredentials)
-
             return UnauthenticatedNetworkContainerImpl(
                 version = version,
-                engine = engine,
+                newEngine = { httpEngineConfig.newEngine(serverConfigDTO.links.apiProxy, proxyCredentials) },
                 backendLinks = serverConfigDTO,
                 developmentApiEnabled = developmentApiEnabled,
                 wireClientInfo = wireClientInfo,
@@ -80,10 +78,8 @@ internal interface UnauthenticatedNetworkClientProvider {
 
 internal class UnauthenticatedNetworkClientProviderImpl internal constructor(
     backendLinks: ServerConfigDTO,
-    engine: HttpClientEngine,
+    newEngine: () -> HttpClientEngine,
     wireClientInfo: WireClientInfo? = null,
 ) : UnauthenticatedNetworkClientProvider {
-    override val unauthenticatedNetworkClient by lazy {
-        UnauthenticatedNetworkClient(engine, backendLinks, wireClientInfo)
-    }
+    override val unauthenticatedNetworkClient = UnauthenticatedNetworkClient(newEngine, backendLinks, wireClientInfo)
 }
